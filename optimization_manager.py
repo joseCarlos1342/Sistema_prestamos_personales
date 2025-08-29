@@ -41,7 +41,7 @@ class OptimizationManager:
         # Registrar rutas de optimización
         self.register_optimization_routes()
         
-        print("OK: Sistema de optimizaciones inicializado correctamente")
+        # Sistema inicializado silenciosamente
     
     def setup_database_optimizations(self):
         """Configurar optimizaciones de base de datos"""
@@ -56,10 +56,11 @@ class OptimizationManager:
             optimization_result = optimize_database()
             self.optimization_stats['optimizations_applied'] += optimization_result.get('indexes_created', 0)
             
-            print(f"DB: Base de datos optimizada: {optimization_result['indexes_created']} indices verificados")
+            # Base de datos optimizada silenciosamente
             
         except Exception as e:
-            print(f"WARNING: Error configurando optimizaciones de BD: {e}")
+            # Error configurando BD silenciosamente
+            pass
     
     def setup_cache_system(self):
         """Configurar sistema de cache inteligente"""
@@ -71,10 +72,11 @@ class OptimizationManager:
             # Configurar TTL por tipo de cache
             smart_cache.default_ttl = default_ttl
             
-            print(f"CACHE: Sistema de cache configurado (TTL: {default_ttl}s)")
+            # Cache configurado silenciosamente
             
         except Exception as e:
-            print(f"WARNING: Error configurando cache: {e}")
+            # Error configurando cache silenciosamente
+            pass
     
     def setup_performance_monitoring(self):
         """Configurar monitoreo de rendimiento"""
@@ -86,10 +88,11 @@ class OptimizationManager:
             )
             monitoring_thread.start()
             
-            print("MONITOR: Monitoreo de rendimiento iniciado")
+            # Monitoreo iniciado silenciosamente
             
         except Exception as e:
-            print(f"WARNING: Error configurando monitoreo: {e}")
+            # Error configurando monitoreo silenciosamente
+            pass
     
     def setup_automatic_optimizations(self):
         """Configurar optimizaciones automáticas"""
@@ -101,10 +104,11 @@ class OptimizationManager:
             )
             auto_optimization_thread.start()
             
-            print("AUTO: Optimizaciones automaticas configuradas")
+            # Optimizaciones automáticas configuradas silenciosamente
             
         except Exception as e:
-            print(f"WARNING: Error configurando optimizaciones automaticas: {e}")
+            # Error configurando optimizaciones automáticas silenciosamente
+            pass
     
     def performance_monitoring_loop(self):
         """Loop de monitoreo de rendimiento en background"""
@@ -125,15 +129,17 @@ class OptimizationManager:
                 # Limpiar cache expirado
                 expired_count = smart_cache.clear_expired()
                 if expired_count > 0:
-                    print(f"🧹 Limpiadas {expired_count} entradas de cache expiradas")
+                    # Cache limpiado silenciosamente
                 
                 # Verificar salud del pool de BD
                 health = health_check()
                 if health.get('status') != 'healthy':
-                    print(f"WARNING: Problema en pool de BD: {health.get('error', 'Desconocido')}")
+                    # Problema en pool detectado silenciosamente
+                    pass
                 
             except Exception as e:
-                print(f"Error en monitoreo: {e}")
+                # Error en monitoreo silenciosamente
+                pass
             
             # Esperar 5 minutos antes del siguiente check
             time.sleep(300)
@@ -145,23 +151,24 @@ class OptimizationManager:
                 # Esperar 30 minutos
                 time.sleep(1800)
                 
-                print("AUTO: Ejecutando optimizaciones automáticas...")
+                # Ejecutando optimizaciones automáticas silenciosamente
                 
                 # Re-optimizar base de datos
                 result = optimize_database()
                 if result.get('success'):
-                    print(f"OK: BD re-optimizada en {result['optimization_time']}s")
+                    # BD re-optimizada silenciosamente
                 
                 # Limpiar cache si está muy lleno
                 cache_stats = smart_cache.get_stats()
                 if cache_stats.get('cache_size', 0) > 1000:
                     smart_cache.clear_all()
-                    print("🧹 Cache limpiado por tamaño excesivo")
+                    # Cache limpiado por tamaño silenciosamente
                 
                 self.last_optimization = time.time()
                 
             except Exception as e:
-                print(f"Error en optimización automática: {e}")
+                # Error en optimización automática silenciosamente
+                pass
     
     def register_optimization_routes(self):
         """Registrar rutas de optimización en Flask"""
@@ -274,12 +281,12 @@ class OptimizationManager:
     def enable_optimizations(self):
         """Habilitar optimizaciones"""
         self.optimizations_enabled = True
-        print("OK: Optimizaciones habilitadas")
+        # Optimizaciones habilitadas silenciosamente
     
     def disable_optimizations(self):
         """Deshabilitar optimizaciones"""
         self.optimizations_enabled = False
-        print("⏸️ Optimizaciones deshabilitadas")
+        # Optimizaciones deshabilitadas silenciosamente
     
     def get_optimization_recommendations(self) -> List[str]:
         """Obtener recomendaciones de optimización"""
@@ -376,11 +383,11 @@ DEFAULT_OPTIMIZATION_CONFIG = {
 
 if __name__ == "__main__":
     # Test de optimizaciones
-    print("TEST: Ejecutando test de optimizaciones...")
+    # Ejecutando test silenciosamente
     manager = OptimizationManager()
     result = manager.run_full_optimization()
-    print(f"OK: Test completado: {result}")
+    # Test completado silenciosamente
     stats = manager.get_comprehensive_stats()
-    print(f"STATS: Estadísticas: {stats}")
+    # Estadísticas obtenidas silenciosamente
     recommendations = manager.get_optimization_recommendations()
-    print(f"TIPS: Recomendaciones: {recommendations}")
+    # Recomendaciones generadas silenciosamente

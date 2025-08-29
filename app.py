@@ -104,12 +104,14 @@ init_auth(app)
 try:
     from optimization_manager import init_optimizations
     optimization_manager = init_optimizations(app)
-    print("OK: Sistema de optimizaciones inicializado correctamente")
+    # Sistema de optimizaciones inicializado silenciosamente
 except ImportError as e:
-    print(f"WARNING: Optimizaciones no disponibles: {e}")
+    # Optimizaciones no disponibles silenciosamente
+    pass
     optimization_manager = None
 except Exception as e:
-    print(f"WARNING: Error inicializando optimizaciones: {e}")
+    # Error inicializando optimizaciones silenciosamente
+    pass
     optimization_manager = None
 
 # Inicializar middleware de seguridad

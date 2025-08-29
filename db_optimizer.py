@@ -162,7 +162,7 @@ class DatabaseOptimizer:
             'purpose': index_config['purpose']
         })
         
-        print(f"OK: Indice creado: {index_config['name']} -> {index_config['purpose']}")
+        # Índice creado silenciosamente
     
     def optimize_sqlite_settings(self, conn: sqlite3.Connection):
         """Optimizar configuración de SQLite"""
@@ -181,9 +181,10 @@ class DatabaseOptimizer:
         for pragma in optimizations:
             try:
                 cursor.execute(pragma)
-                print(f"OK: Aplicado: {pragma}")
+                # Pragma aplicado silenciosamente
             except Exception as e:
-                print(f"WARNING: Error aplicando {pragma}: {e}")
+                # Error aplicando pragma silenciosamente
+                pass
     
     def analyze_database(self, conn: sqlite3.Connection):
         """Analizar estadísticas de la base de datos"""
