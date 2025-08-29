@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}Información del Sistema - Gestión de Préstamos{% endblock %}
+
+{% block content %}
+<div class="system-info-container">
+    <div class="system-info-header">
+        <h1>📊 Información del Sistema</h1>
+        <p class="subtitle">Monitoreo completo del estado del sistema y la aplicación</p>
+        <a href="{{ url_for('admin_panel') }}" class="btn-volver">
+            ← Volver al Panel
+        </a>
+    </div>
+
+    <div class="system-info-grid">
+        <!-- Sistema Operativo -->
+        <div class="info-card os-card">
+            <div class="info-card-header">
+                <h3>🖥️ Sistema Operativo</h3>
+            </div>
+            <div class="info-card-content">
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">💻 Plataforma:</span>
+                        <span class="info-value">{{ system.platform }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">🌐 Sistema:</span>
+                        <span class="info-value">{{ system.system }} {{ system.release }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">🏗️ Arquitectura:</span>
+                        <span class="info-value">{{ system.architecture }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">⚡ Procesador:</span>
+                        <span class="info-value">{{ system.processor or 'No disponible' }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">🏠 Hostname:</span>
+                        <span class="info-value">{{ system.hostname }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Información de la Aplicación -->
+        <div class="info-card app-card">
+            <div class="info-card-header">
+                <h3>🚀 Aplicación</h3>
+            </div>
+            <div class="info-card-content">
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">📦 Versión:</span>
+                        <span class="info-value">{{ app.version }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">🐛 Modo Debug:</span>
+                        <span class="info-value">
+                            {% if app.debug_mode %}
+                                <span class="status-badge warning">⚠️ Activado</span>
+                            {% else %}
+                                <span class="status-badge success">✅ Desactivado</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">🗄️ Base de Datos:</span>
+                        <span class="info-value">{{ app.database_path }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">🔐 SECRET_KEY:</span>
+                        <span class="info-value">
+                            {% if app.secret_key_length > 0 %}
+                                <span class="status-badge success">✅ Configurada ({{ app.secret_key_length }} chars)</span>
+                            {% else %}
+                                <span class="status-badge error">❌ No configurada</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">🐍 Python:</span>
+                        <span class="info-value">{{ system.python_version.split()[0] }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="system-info-grid">
+        <!-- Recursos del Sistema -->
+        <div class="info-card resources-card">
+            <div class="info-card-header">
+                <h3>💾 Recursos del Sistema</h3>
+            </div>
+            <div class="info-card-content">
+                {% if system.memory_total > 0 %}
+                <div class="resource-item">
+                    <div class="resource-header">
+                        <span class="resource-label">🧠 Memoria RAM</span>
+                        <span class="resource-percentage">{{ system.memory_percent|round(1) }}%</span>
+                    </div>
+                    <div class="progress-bar-custom">
+                        <div class="progress-fill memory" style="width: {{ system.memory_percent }}%"></div>
+                    </div>
+                    <div class="resource-details">
+                        {{ "%.1f"|format(system.memory_available/(1024**3)) }} GB disponible de 
+                        {{ "%.1f"|format(system.memory_total/(1024**3)) }} GB total
+                    </div>
+                </div>
+                
+                <div class="resource-item">
+                    <div class="resource-header">
+                        <span class="resource-label">💿 Espacio en Disco</span>
+                        <span class="resource-percentage">{{ system.disk_percent|round(1) }}%</span>
+                    </div>
+                    <div class="progress-bar-custom">
+                        <div class="progress-fill disk" style="width: {{ system.disk_percent }}%"></div>
+                    </div>
+                    <div class="resource-details">
+                        {{ "%.1f"|format(system.disk_free/(1024**3)) }} GB libre de 
+                        {{ "%.1f"|format(system.disk_total/(1024**3)) }} GB total
+                    </div>
+                </div>
+                {% else %}
+                <div class="info-alert">
+                    <span class="alert-icon">ℹ️</span>
+                    <span class="alert-text">Información de recursos no disponible</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Base de Datos -->
+        <div class="info-card database-card">
+            <div class="info-card-header">
+                <h3>🗄️ Base de Datos</h3>
+            </div>
+            <div class="info-card-content">
+                {% if database.error %}
+                <div class="info-alert error">
+                    <span class="alert-icon">❌</span>
+                    <span class="alert-text">{{ database.error }}</span>
+                </div>
+                {% else %}
+                <div class="database-stats">
+                    <div class="stat-box">
+                        <span class="stat-icon">👥</span>
+                        <div class="stat-content">
+                            <span class="stat-number">{{ database.total_clientes }}</span>
+                            <span class="stat-label">Clientes</span>
+                        </div>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-icon">💰</span>
+                        <div class="stat-content">
+                            <span class="stat-number">{{ database.total_prestamos }}</span>
+                            <span class="stat-label">Préstamos</span>
+                        </div>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-icon">💳</span>
+                        <div class="stat-content">
+                            <span class="stat-number">{{ database.total_abonos }}</span>
+                            <span class="stat-label">Abonos</span>
+                        </div>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-icon">📊</span>
+                        <div class="stat-content">
+                            <span class="stat-number">
+                                {% if database.db_size < 1024*1024 %}
+                                    {{ "%.1f"|format(database.db_size/1024) }} KB
+                                {% else %}
+                                    {{ "%.1f"|format(database.db_size/(1024*1024)) }} MB
+                                {% endif %}
+                            </span>
+                            <span class="stat-label">Tamaño DB</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Acciones Rápidas -->
+    <div class="quick-actions-section">
+        <div class="info-card actions-card">
+            <div class="info-card-header">
+                <h3>⚡ Acciones Rápidas</h3>
+            </div>
+            <div class="info-card-content">
+                <div class="actions-grid">
+                    <div class="action-item">
+                        <div class="action-icon-wrapper security">
+                            <span class="action-icon">🔒</span>
+                        </div>
+                        <div class="action-content">
+                            <h4>Seguridad</h4>
+                            <p>Sistema protegido con autenticación activa</p>
+                            <span class="status-badge success">✅ Activo</span>
+                        </div>
+                    </div>
+                    
+                    <div class="action-item">
+                        <div class="action-icon-wrapper backup">
+                            <span class="action-icon">💾</span>
+                        </div>
+                        <div class="action-content">
+                            <h4>Respaldos</h4>
+                            <p>Gestione el historial de respaldos de la base de datos</p>
+                            <a href="{{ url_for('backup_history') }}" class="action-btn">
+                                📚 Ver Historial de Respaldos
+                            </a>
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

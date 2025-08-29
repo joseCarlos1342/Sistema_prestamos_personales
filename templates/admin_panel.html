@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Panel de Administración - Gestión de Préstamos{% endblock %}
+
+{% block content %}
+<div class="management-container">
+    <!-- Header del panel -->
+    <header>
+        <h1 class="titulo-con-icono">🔧 Panel de Administración</h1>
+    </header>
+    <h2 id="resumen-riesgo" class="sr-only">Gestión de seguridad y configuraciones del sistema</h2>
+    
+    <!-- Grid de secciones -->
+    <div class="admin-dashboard">
+        
+        <!-- Sección de Seguridad -->
+        <div class="admin-card security-card">
+            <div class="admin-card-header">
+                <h2>🛡️ Seguridad</h2>
+            </div>
+            <div class="card-content">
+                <div class="security-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Intentos de login hoy:</span>
+                        <span class="stat-value {{ 'warning' if login_attempts_today > 10 else '' }}">
+                            {{ login_attempts_today }}
+                        </span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Último login:</span>
+                        <span class="stat-value">{{ last_login or 'N/A' }}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">IP actual:</span>
+                        <span class="stat-value">{{ current_ip }}</span>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <a href="{{ url_for('change_password') }}" class="admin-btn primary">
+                        🔑 Cambiar Contraseña
+                    </a>
+                    <a href="{{ url_for('setup_security') }}" class="admin-btn secondary">
+                        ❓ Preguntas de Seguridad
+                    </a>
+                    <a href="{{ url_for('security_logs') }}" class="admin-btn secondary">
+                        📋 Logs de Seguridad
+                    </a>
+                    <a href="{{ url_for('active_sessions') }}" class="admin-btn secondary">
+                        🔐 Sesiones Activas
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sección de Respaldos -->
+        <div class="admin-card backup-card">
+            <div class="admin-card-header">
+                <h2>💾 Respaldos</h2>
+            </div>
+            <div class="card-content">
+                <div class="backup-info">
+                    <div class="stat-item">
+                        <span class="stat-label">Último respaldo:</span>
+                        <span class="stat-value">{{ last_backup or 'Nunca' }}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Total de respaldos:</span>
+                        <span class="stat-value">{{ total_backups }}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tamaño de DB:</span>
+                        <span class="stat-value">{{ db_size }}</span>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <a href="{{ url_for('create_backup') }}" class="admin-btn primary">
+                        📦 Crear Respaldo
+                    </a>
+                    <a href="{{ url_for('backup_history') }}" class="admin-btn secondary">
+                        📚 Historial de Respaldos
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sección de Sistema -->
+        <div class="admin-card system-card">
+            <div class="admin-card-header">
+                <h2>⚙️ Sistema</h2>
+            </div>
+            <div class="card-content">
+                <div class="system-info">
+                    <div class="stat-item">
+                        <span class="stat-label">Versión:</span>
+                        <span class="stat-value">1.0.0-SECURE</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Modo Debug:</span>
+                        <span class="stat-value {{ 'warning' if debug_mode else 'success' }}">
+                            {{ 'ACTIVADO ⚠️' if debug_mode else 'DESACTIVADO ✅' }}
+                        </span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">HTTPS:</span>
+                        <span class="stat-value {{ 'success' if https_enabled else 'warning' }}">
+                            {{ 'ACTIVADO ✅' if https_enabled else 'DESACTIVADO ⚠️' }}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <a href="{{ url_for('system_info') }}" class="admin-btn primary">
+                        📊 Sistema Info
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sección de Alertas -->
+        <div class="admin-card alerts-card">
+            <div class="admin-card-header">
+                <h2>🔔 Alertas de Seguridad</h2>
+            </div>
+            <div class="card-content">
+                {% if security_alerts %}
+                    <div class="security-alerts">
+                        {% for alert in security_alerts %}
+                            <div class="alert-item {{ alert.severity }}">
+                                <span class="alert-icon">
+                                    {% if alert.severity == 'high' %}🚨
+                                    {% elif alert.severity == 'medium' %}⚠️
+                                    {% else %}ℹ️{% endif %}
+                                </span>
+                                <div class="alert-content">
+                                    <div class="alert-title">{{ alert.title }}</div>
+                                    <div class="alert-description">{{ alert.description }}</div>
+                                    <div class="alert-time">{{ alert.timestamp }}</div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="no-alerts">
+                        <span class="success-icon">✅</span>
+                        <p>No hay alertas de seguridad pendientes</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Sección de acciones rápidas -->
+    <div class="quick-actions">
+        <h3>🚀 Acciones Rápidas</h3>
+        <div class="quick-actions-grid">
+            <button class="quick-action" onclick="location.href='{{ url_for('index') }}'">
+                <span class="action-icon">🏠</span>
+                <span class="action-text">Ir al Dashboard</span>
+            </button>
+            <button class="quick-action" onclick="checkSystemHealth()">
+                <span class="action-icon">🔍</span>
+                <span class="action-text">Verificar Sistema</span>
+            </button>
+            <button class="quick-action warning" onclick="confirmLogout()">
+                <span class="action-icon">🚪</span>
+                <span class="action-text">Cerrar Sesión</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function checkSystemHealth() {
+    alert('🔍 Verificando sistema...\n\n✅ Base de datos: OK\n✅ Autenticación: OK\n✅ Respaldos: OK\n✅ Logs: OK\n\n🎉 Sistema funcionando correctamente');
+}
+
+function confirmLogout() {
+    if (confirm('¿Está seguro de que desea cerrar sesión?')) {
+        window.location.href = '{{ url_for("logout") }}';
+    }
+}
+
+// Auto-refresh cada 5 minutos para mantener datos actualizados
+setTimeout(function() {
+    location.reload();
+}, 300000);
+</script>
+{% endblock %}

@@ -1,0 +1,5123 @@
+"""
+Sistema de Gestión de Préstamos - Aplicación Principal
+
+Aplicación Flask para gestión completa de préstamos con dashboard,
+análisis de riesgo, flujo de caja y generación de reportes.
+
+Características principales:
+• CRUD de préstamos y abonos
+• Dashboard con métricas en tiempo real  
+• Análisis de riesgo crediticio
+• Simulador de préstamos con PDF
+• Gestión de flujo de caja proyectado
+• Sistema de consolidación de deudas
+• Panel de alertas y notificaciones
+
+Optimizado para rendimiento y mantenibilidad.
+"""
+
+# =============================================================================
+# IMPORTS Y DEPENDENCIAS
+# =============================================================================
+
+import io
+import os
+import re
+import secrets
+import sqlite3
+from datetime import datetime, date, timedelta
+from functools import lru_cache
+from typing import Dict, List, Any, Tuple, Optional, Union
+
+from flask import Flask, render_template, request, redirect, url_for, flash, send_file, jsonify, session
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+
+from config import get_config
+from utils import calcular_proxima_fecha_pago, hash_color, formatear_moneda
+from auth import init_auth, login_required, get_auth_manager
+from security_middleware import SecurityMiddleware, rate_limit
+from db import (
+    get_db_connection, crear_base_datos,
+    migrar_agregar_tipo_abono, migrar_agregar_frecuencia_pago,
+    migrar_agregar_distribucion_abono, migrar_agregar_datos_json_logs,
+    migrar_crear_tabla_riesgo, migrar_crear_tabla_clientes,
+    migrar_crear_tablas_consolidacion, migrar_crear_tablas_flujo_caja,
+    migrar_agregar_fecha_vencimiento, migrar_agregar_campos_interes_mora,
+    migrar_agregar_condonacion_mora, migrar_agregar_condonacion_interes,
+    # Funciones de sesiones activas
+    registrar_sesion_activa, actualizar_ultima_actividad, obtener_sesiones_activas,
+    desactivar_sesion, desactivar_todas_las_sesiones, limpiar_sesiones_antiguas,
+    migrar_crear_tabla_sesiones_activas,
+    
+    listar_prestamos, listar_prestamos_por_cliente, registrar_prestamo,
+    actualizar_prestamo, eliminar_prestamo_bd, eliminar_abonos_por_prestamo,
+    obtener_saldo_pendiente, registrar_abono, listar_abonos, eliminar_abono,
+    contar_abonos, obtener_interes_estimado, obtener_prestamos_entregados_mes,
+    obtener_total_recuperado_mes, obtener_inversion_total, obtener_ganancias_totales,
+    obtener_ganancias_mensuales, obtener_rotacion_cartera, obtener_comparativa_clientes,
+    obtener_alertas, obtener_alertas_vencidas, proyectar_cuotas, simular_prestamo,
+    registrar_log, obtener_logs, obtener_estadisticas_logs, obtener_info_mora_cliente,
+    obtener_interes_mora, calcular_dias_mora, obtener_estadisticas_riesgo,
+    condonar_interes_mora, obtener_interes_mora_pendiente,
+    obtener_intereses_totales_pendientes, obtener_intereses_totales_pendientes_corregido,
+    condonar_interes_corriente, esta_prestamo_completamente_saldado,
+    eliminar_condonacion_interes_mora, eliminar_condonacion_interes_corriente,
+    obtener_condonaciones_activas,
+    obtener_prestamos_por_riesgo, poblar_datos_clientes_existentes,
+    obtener_tendencias_cliente_simplificadas, actualizar_puntaje_cliente,
+    calcular_estadisticas_cliente, calcular_rentabilidad_cliente, obtener_recomendaciones_cliente,
+    obtener_prestamos_consolidables, calcular_consolidacion_propuesta,
+    ejecutar_consolidacion, obtener_historial_consolidaciones,
+    obtener_detalles_consolidacion, deshacer_consolidacion, calcular_flujo_caja_proyectado,
+    registrar_movimiento_proyectado, obtener_movimientos_proyectados,
+    generar_alertas_flujo_caja, obtener_alertas_flujo_activas,
+    marcar_alerta_como_leida, analizar_capacidad_prestamo,
+    obtener_resumen_flujo_caja, obtener_flujo_semanal,
+    obtener_configuracion_flujo, actualizar_configuracion_flujo,
+    fecha_para_objetivo_liquidez, calcular_saldo_total_pendiente
+)
+
+# =============================================================================
+# CONFIGURACIÓN DE LA APLICACIÓN
+# =============================================================================
+
+app = Flask(__name__)
+config = get_config()
+app.config.from_object(config)
+
+# Configuraciones adicionales de seguridad
+app.config['SESSION_COOKIE_SECURE'] = False  # Permitir HTTP para desarrollo local
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'  # Configuración estándar
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=12)  # Sesiones de 12 horas
+
+# Inicializar sistema de autenticación
+init_auth(app)
+
+# =============================================================================  
+# SISTEMA DE OPTIMIZACIONES AVANZADAS
+# =============================================================================
+try:
+    from optimization_manager import init_optimizations
+    optimization_manager = init_optimizations(app)
+    print("OK: Sistema de optimizaciones inicializado correctamente")
+except ImportError as e:
+    print(f"WARNING: Optimizaciones no disponibles: {e}")
+    optimization_manager = None
+except Exception as e:
+    print(f"WARNING: Error inicializando optimizaciones: {e}")
+    optimization_manager = None
+
+# Inicializar middleware de seguridad
+security_middleware = SecurityMiddleware(app, app.config.get('DATABASE_PATH', 'database.sqlite'))
+
+# =============================================================================
+# CLASES UTILITARIAS CENTRALIZADAS
+# =============================================================================
+
+class FrequencyCalculator:
+    """Centraliza todos los cálculos relacionados con frecuencias de pago."""
+    
+    FREQUENCIES = {
+        'mensual': {'days': 30, 'rate_multiplier': 1.0, 'name': 'Mensual'},
+        'quincenal': {'days': 15, 'rate_multiplier': 15/30, 'name': 'Quincenal'},
+        '20dias': {'days': 20, 'rate_multiplier': 20/30, 'name': 'Cada 20 días'}
+    }
+    
+    @classmethod
+    def normalize_frequency(cls, frequency: Optional[str]) -> str:
+        if not frequency:
+            return 'mensual'
+        return frequency.lower().replace(' ', '')
+    
+    @classmethod
+    def get_frequency_config(cls, frequency: Optional[str]) -> Dict[str, Any]:
+        normalized = cls.normalize_frequency(frequency)
+        return cls.FREQUENCIES.get(normalized, cls.FREQUENCIES['mensual'])
+    
+    @classmethod
+    def adjust_interest_rate(cls, monthly_rate: float, frequency: Optional[str]) -> float:
+        config = cls.get_frequency_config(frequency)
+        return monthly_rate * config['rate_multiplier']
+    
+    @classmethod
+    def get_frequency_text(cls, frequency: Optional[str]) -> str:
+        config = cls.get_frequency_config(frequency)
+        return config['name']
+
+
+def safe_float_conversion(value: Any, default: float = 0.0) -> float:
+    """Conversión segura a float."""
+    try:
+        return float(value) if value else default
+    except (ValueError, TypeError):
+        return default
+
+
+def safe_int_conversion(value: Any, default: int = 0) -> int:
+    """Conversión segura a int."""
+    try:
+        return int(value) if value else default
+    except (ValueError, TypeError):
+        return default
+
+
+class BaseValidator:
+    """Métodos estandarizados de validación para formularios."""
+    
+    @staticmethod
+    def validate_positive_float(value: Any, field_name: str) -> Tuple[bool, Optional[str], float]:
+        try:
+            float_val = safe_float_conversion(value)
+            if float_val <= 0:
+                return False, f"{field_name} debe ser mayor que cero", 0.0
+            return True, None, float_val
+        except:
+            return False, f"Error en {field_name}: debe ser un número válido", 0.0
+    
+    @staticmethod
+    def validate_non_negative_float(value: Any, field_name: str) -> Tuple[bool, Optional[str], float]:
+        try:
+            float_val = safe_float_conversion(value)
+            if float_val < 0:
+                return False, f"{field_name} no puede ser negativo", 0.0
+            return True, None, float_val
+        except:
+            return False, f"Error en {field_name}: debe ser un número válido", 0.0
+    
+    @staticmethod
+    def validate_required_string(value: Any, field_name: str) -> Tuple[bool, Optional[str], str]:
+        if not value or not str(value).strip():
+            return False, f"{field_name} es requerido", ""
+        return True, None, str(value).strip()
+    
+    @staticmethod
+    def validate_optional_int(value: Any, field_name: str) -> Tuple[bool, Optional[str], Optional[int]]:
+        if not value:
+            return True, None, None
+        try:
+            int_val = safe_int_conversion(value)
+            if int_val <= 0:
+                return False, f"{field_name} debe ser mayor que cero", None
+            return True, None, int_val
+        except:
+            return False, f"Error en {field_name}: debe ser un número entero válido", None
+
+
+class LogManager:
+    """Sistema centralizado de logging para auditoría."""
+    
+    @staticmethod
+    def log_prestamo(prestamo_id: int, form_data: Dict, cuotas: Optional[int]) -> None:
+        monto = safe_float_conversion(form_data.get('monto'))
+        interes = safe_float_conversion(form_data.get('interes'))
+        monto_formateado = formatear_moneda(monto)
+        
+        registrar_log(
+            "Registro de préstamo",
+            f"Cliente: {form_data.get('nombre', '')}, Monto: {monto_formateado}, " +
+            f"Interés: {interes}%, Fecha: {form_data.get('fecha', '')}, " +
+            f"Cuotas: {cuotas or 1}, Frecuencia: {form_data.get('frecuencia', 'mensual')}",
+            {
+                "prestamo_id": prestamo_id,
+                "cliente": form_data.get('nombre', ''),
+                "monto": monto,
+                "interes": interes / 100,
+                "fecha": form_data.get('fecha', ''),
+                "observaciones": form_data.get('observaciones', ''),
+                "cuotas": cuotas,
+                "frecuencia": form_data.get('frecuencia', 'mensual')
+            }
+        )
+    
+    @staticmethod
+    def log_abono(abono_id: int, prestamo_id: int, nombre_cliente: str, monto: float, form_data: Dict) -> None:
+        monto_formateado = formatear_moneda(monto)
+        
+        registrar_log(
+            "Registro de abono",
+            f"Cliente: {nombre_cliente}, Monto: {monto_formateado}, " +
+            f"Préstamo ID: {prestamo_id}, Fecha: {form_data.get('fecha', '')}, " +
+            f"Tipo: {form_data.get('tipo', 'capital')}",
+            {
+                "abono_id": abono_id,
+                "prestamo_id": prestamo_id,
+                "cliente": nombre_cliente,
+                "monto": monto,
+                "fecha": form_data.get('fecha', ''),
+                "observaciones": form_data.get('observaciones', ''),
+                "tipo": form_data.get('tipo', 'capital')
+            }
+        )
+    
+    @staticmethod
+    def log_operacion_generica(accion: str, descripcion: str, datos: Dict[str, Any]) -> None:
+        """Registra una operación genérica."""
+        registrar_log(accion, descripcion, datos)
+
+# =============================================================================
+# CONFIGURACIÓN DE CONTEXTO FLASK
+# =============================================================================
+
+@app.context_processor
+def inyectar_alertas() -> Dict[str, int]:
+    """Inyecta contador de alertas en templates."""
+    return {'cantidad_alertas': len(obtener_alertas())}
+
+# =============================================================================
+# FUNCIONES AUXILIARES INTERNAS
+# =============================================================================
+
+def _procesar_prestamos_con_saldo(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
+    """Convierte tuplas de BD a diccionarios con saldo calculado."""
+    return [
+        {
+            "id": p[0], "cliente": p[1], "monto": p[2], "interes": p[3],
+            "fecha": p[4], "observaciones": p[5], "cuotas": p[6], 
+            "frecuencia": p[7], "saldo": obtener_saldo_pendiente(p[0]),
+            "estado": "Pagado" if esta_prestamo_completamente_saldado(p[0]) else "Activo"
+        } 
+        for p in prestamos
+    ]
+
+
+def _aplicar_filtros_prestamos(
+    prestamos: List[Dict[str, Any]], buscar: str, frecuencia: str,
+    fecha_inicio: str, filtro: str
+) -> List[Dict[str, Any]]:
+    """Aplica filtros de búsqueda, fecha y estado a préstamos."""
+    resultado = prestamos
+    
+    if buscar:
+        buscar_lower = buscar.lower()
+        resultado = [p for p in resultado if buscar_lower in p["cliente"].lower()]
+    
+    if frecuencia:
+        frecuencia_normalizada = frecuencia.lower().replace(" ", "")
+        resultado = [
+            p for p in resultado 
+            if (p["frecuencia"] or "").lower().replace(" ", "") == frecuencia_normalizada
+        ]
+    
+    if fecha_inicio:
+        resultado = [p for p in resultado if p["fecha"] >= fecha_inicio]
+    
+    if filtro == "activos":
+        resultado = [p for p in resultado if p["saldo"] > 0]
+    elif filtro == "pagados":
+        resultado = [p for p in resultado if esta_prestamo_completamente_saldado(p["id"])]
+        
+    return resultado
+
+
+def _calcular_resumen_prestamos(
+    prestamos_originales: List[Tuple], prestamos_filtrados: List[Dict[str, Any]]
+) -> Dict[str, Union[int, float]]:
+    """Calcula estadísticas para dashboard principal."""
+    return {
+        "prestamos_activos": len([p for p in prestamos_filtrados if p["saldo"] > 0]),
+        "capital_total": sum(p["saldo"] for p in prestamos_filtrados if p["saldo"] > 0),
+        "interes_estimado": obtener_interes_estimado(),
+        "total_abonos": contar_abonos(),
+        "entregados_mes": obtener_prestamos_entregados_mes(),
+        "recuperado_mes": obtener_total_recuperado_mes()
+    }
+
+
+def _validar_datos_prestamo(form_data: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
+    """
+    Valida los datos del formulario de préstamo.
+    
+    Args:
+        form_data: Datos del formulario
+        
+    Returns:
+        Tupla (es_valido, mensaje_error)
+    """
+    # Validar monto (requerido, positivo)
+    is_valid, error, _ = BaseValidator.validate_positive_float(
+        form_data.get("monto"), "El monto"
+    )
+    if not is_valid:
+        return False, error
+    
+    # Validar interés (requerido, no negativo)
+    is_valid, error, _ = BaseValidator.validate_non_negative_float(
+        form_data.get("interes"), "El interés"
+    )
+    if not is_valid:
+        return False, error
+    
+    # Validar nombre cliente (requerido)
+    is_valid, error, _ = BaseValidator.validate_required_string(
+        form_data.get("nombre"), "El nombre del cliente"
+    )
+    if not is_valid:
+        return False, error
+    
+    # Validar fecha (requerida)
+    is_valid, error, _ = BaseValidator.validate_required_string(
+        form_data.get("fecha"), "La fecha"
+    )
+    if not is_valid:
+        return False, error
+    
+    return True, None
+
+
+def _procesar_cuotas(cuotas_raw: str) -> Optional[int]:
+    """
+    Procesa y valida el campo de cuotas del formulario.
+    
+    Args:
+        cuotas_raw: Valor crudo del campo cuotas
+        
+    Returns:
+        Número de cuotas validado o None
+    """
+    cuotas_str = cuotas_raw.strip()
+    if cuotas_str.isdigit():
+        cuotas = int(cuotas_str)
+        return cuotas if cuotas > 0 else None
+    return None
+
+
+# =============================================================================
+# RUTAS DE AUTENTICACIÓN Y SEGURIDAD
+# =============================================================================
+
+@app.route("/login", methods=["GET", "POST"])
+@rate_limit(max_requests=25, window_minutes=15)  # 25 intentos cada 15 minutos
+def login():
+    """Página de inicio de sesión."""
+    # Si ya está autenticado, redirigir al dashboard
+    if 'user_id' in session:
+        return redirect(url_for('index'))
+    
+    if request.method == "POST":
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        
+        if not username or not password:
+            flash('Por favor, complete todos los campos', 'danger')
+            return render_template('login.html')
+        
+        # Obtener información del cliente para logging
+        ip_address = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
+        user_agent = request.headers.get('User-Agent', '')
+        
+        # Intentar autenticación
+        success, message = get_auth_manager().authenticate(username, password, ip_address, user_agent)
+        
+        if success:
+            # Generar token único para la sesión
+            session_token = secrets.token_urlsafe(32)
+            
+            session['user_id'] = username  # Simplificado para esta implementación
+            session['username'] = username
+            session['session_token'] = session_token
+            session.permanent = True
+            
+            # Registrar la sesión activa
+            try:
+                registrar_sesion_activa(username, session_token, ip_address, user_agent)
+            except Exception as e:
+                print(f"[WARNING] No se pudo registrar sesión activa: {e}")
+            
+            # Verificar si necesita configurar preguntas de seguridad
+            questions = get_auth_manager().get_security_questions(username)
+            if not questions:
+                flash('Bienvenido. Por favor, configure sus preguntas de seguridad para mayor protección.', 'warning')
+                return redirect(url_for('setup_security'))
+            
+            flash('Inicio de sesión exitoso', 'success')
+            next_page = request.args.get('next')
+            return redirect(next_page) if next_page else redirect(url_for('index'))
+        else:
+            flash(message, 'danger')
+            return render_template('login.html')
+    
+    return render_template('login.html')
+
+
+@app.route("/logout")
+def logout():
+    """Cerrar sesión."""
+    username = session.get('username')
+    session_token = session.get('session_token')
+    
+    # Desactivar la sesión en la base de datos
+    if session_token:
+        try:
+            desactivar_sesion(session_token)
+        except Exception as e:
+            print(f"[WARNING] No se pudo desactivar sesión: {e}")
+    
+    session.clear()
+    
+    if username:
+        # Log del logout
+        ip_address = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
+        user_agent = request.headers.get('User-Agent', '')
+        get_auth_manager()._log_security_event(None, 'logout', ip_address, user_agent, True, f'Logout: {username}')
+    
+    flash('Sesión cerrada correctamente', 'success')
+    return redirect(url_for('login'))
+
+
+@app.route("/setup_security", methods=["GET", "POST"])
+@login_required
+def setup_security():
+    """Configurar preguntas de seguridad."""
+    username = session.get('username')
+    
+    if request.method == "POST":
+        questions_answers = []
+        
+        for i in range(1, 4):
+            question_select = request.form.get(f'question{i}')
+            custom_question = request.form.get(f'custom{i}_text')
+            answer = request.form.get(f'answer{i}', '').strip()
+            
+            # Determinar la pregunta final
+            if question_select == f'custom{i}' and custom_question:
+                question = custom_question.strip()
+            else:
+                question = question_select
+            
+            if question and answer:
+                questions_answers.append((question, answer))
+        
+        if len(questions_answers) != 3:
+            flash('Debe completar las 3 preguntas de seguridad', 'danger')
+            return render_template('setup_security.html')
+        
+        # Verificar que no se repitan preguntas
+        questions = [qa[0] for qa in questions_answers]
+        if len(set(questions)) != 3:
+            flash('No puede usar la misma pregunta más de una vez', 'danger')
+            return render_template('setup_security.html')
+        
+        if get_auth_manager().set_security_questions(username, questions_answers):
+            flash('Preguntas de seguridad configuradas correctamente', 'success')
+            return redirect(url_for('index'))
+        else:
+            flash('Error al configurar las preguntas de seguridad', 'danger')
+    
+    return render_template('setup_security.html')
+
+
+@app.route("/forgot_password", methods=["GET", "POST"])
+@rate_limit(max_requests=15, window_minutes=30)  # 15 intentos cada 30 minutos
+def forgot_password():
+    """Recuperar contraseña mediante preguntas de seguridad."""
+    if request.method == "POST":
+        step = request.form.get('step')
+        username = request.form.get('username', '').strip()
+        
+        if step == 'verify_questions':
+            # Paso 2: Verificar respuestas de seguridad
+            questions = get_auth_manager().get_security_questions(username)
+            if not questions:
+                flash('Usuario no tiene preguntas de seguridad configuradas', 'danger')
+                return redirect(url_for('login'))
+            
+            answers = []
+            for i in range(len(questions)):
+                answer = request.form.get(f'answer_{i}', '').strip()
+                answers.append(answer)
+            
+            if get_auth_manager().verify_security_answers(username, answers):
+                return render_template('forgot_password.html', 
+                                     username=username, 
+                                     questions=questions, 
+                                     verified=True)
+            else:
+                flash('Respuestas incorrectas. Intente nuevamente.', 'danger')
+                return render_template('forgot_password.html', 
+                                     username=username, 
+                                     questions=questions, 
+                                     verified=False)
+        
+        elif step == 'change_password':
+            # Paso 3: Cambiar contraseña
+            new_password = request.form.get('new_password', '')
+            confirm_password = request.form.get('confirm_password', '')
+            
+            if new_password != confirm_password:
+                flash('Las contraseñas no coinciden', 'danger')
+                return render_template('forgot_password.html', 
+                                     username=username, 
+                                     questions=[], 
+                                     verified=True)
+            
+            try:
+                # Para este caso, necesitamos un método especial que no requiera contraseña actual
+                # Temporalmente usaremos un método directo
+                import bcrypt
+                import sqlite3
+                
+                password_hash = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt())
+                
+                with sqlite3.connect(get_auth_manager().db_path) as conn:
+                    cursor = conn.cursor()
+                    cursor.execute("""
+                        UPDATE usuarios 
+                        SET password_hash = ?, failed_attempts = 0, locked_until = NULL
+                        WHERE username = ?
+                    """, (password_hash, username))
+                    conn.commit()
+                
+                flash('Contraseña cambiada correctamente. Ya puede iniciar sesión.', 'success')
+                return redirect(url_for('login'))
+                
+            except Exception as e:
+                flash('Error al cambiar la contraseña. Intente nuevamente.', 'danger')
+        
+        else:
+            # Paso 1: Verificar usuario y mostrar preguntas
+            if not username:
+                flash('Por favor, ingrese su nombre de usuario', 'danger')
+                return render_template('forgot_password.html')
+            
+            questions = get_auth_manager().get_security_questions(username)
+            if not questions:
+                flash('Usuario no encontrado o sin preguntas de seguridad configuradas', 'danger')
+                return render_template('forgot_password.html')
+            
+            return render_template('forgot_password.html', 
+                                 username=username, 
+                                 questions=questions, 
+                                 verified=False)
+    
+    return render_template('forgot_password.html')
+
+
+@app.route("/admin")
+@login_required
+def admin_panel():
+    """Panel de administración seguro."""
+    # Obtener estadísticas de seguridad
+    login_attempts_today = _get_login_attempts_today()
+    last_login = _get_last_login()
+    current_ip = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
+    
+    # Información de respaldos
+    last_backup, total_backups = _get_backup_info()
+    db_size = _get_database_size()
+    
+    # Estado del sistema
+    debug_mode = app.config.get('DEBUG', False)
+    https_enabled = request.is_secure
+    
+    # Alertas de seguridad
+    security_alerts = _get_security_alerts()
+    
+    return render_template('admin_panel.html',
+                         login_attempts_today=login_attempts_today,
+                         last_login=last_login,
+                         current_ip=current_ip,
+                         last_backup=last_backup,
+                         total_backups=total_backups,
+                         db_size=db_size,
+                         debug_mode=debug_mode,
+                         https_enabled=https_enabled,
+                         security_alerts=security_alerts)
+
+
+@app.route("/admin/change_password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    """Cambiar contraseña del administrador."""
+    if request.method == "POST":
+        current_password = request.form.get('current_password', '')
+        new_password = request.form.get('new_password', '')
+        confirm_password = request.form.get('confirm_password', '')
+        
+        if not all([current_password, new_password, confirm_password]):
+            flash('Todos los campos son obligatorios', 'danger')
+            return render_template('change_password.html')
+        
+        if new_password != confirm_password:
+            flash('Las contraseñas nuevas no coinciden', 'danger')
+            return render_template('change_password.html')
+        
+        if len(new_password) < 8:
+            flash('La nueva contraseña debe tener al menos 8 caracteres', 'danger')
+            return render_template('change_password.html')
+        
+        username = session.get('username')
+        if get_auth_manager().change_password(username, current_password, new_password):
+            flash('Contraseña cambiada exitosamente', 'success')
+            return redirect(url_for('admin_panel'))
+        else:
+            flash('Contraseña actual incorrecta', 'danger')
+    
+    return render_template('change_password.html')
+
+
+@app.route("/admin/security_logs")
+@login_required  
+def security_logs():
+    """Ver logs de seguridad."""
+    logs = get_auth_manager().get_security_logs(limit=100)
+    return render_template('security_logs.html', logs=logs)
+
+
+@app.route("/admin/create_backup")
+@login_required
+def create_backup():
+    """Crear respaldo manual de la base de datos."""
+    try:
+        backup_filename = crear_respaldo_manual()
+        flash(f'Respaldo creado exitosamente: {backup_filename}', 'success')
+    except Exception as e:
+        flash(f'Error al crear respaldo: {str(e)}', 'danger')
+    
+    return redirect(url_for('admin_panel'))
+
+
+@app.route("/admin/backup_history")
+@login_required
+def backup_history():
+    """Mostrar historial de respaldos de la base de datos."""
+    import os
+    import glob
+    from datetime import datetime
+    
+    try:
+        # Buscar archivos de respaldo (.db y .sqlite)
+        backup_dir = app.config.get('BACKUP_DIR', 'backups')
+        
+        # Asegurar que el directorio existe
+        if not os.path.exists(backup_dir):
+            flash(f'Directorio de respaldos no encontrado: {backup_dir}', 'warning')
+            return render_template('backup_history.html', backups=[])
+            
+        backup_patterns = [
+            os.path.join(backup_dir, '*.db'),
+            os.path.join(backup_dir, '*.sqlite')
+        ]
+        backup_files = []
+        for pattern in backup_patterns:
+            backup_files.extend(glob.glob(pattern))
+        
+        # Información de cada respaldo
+        backups = []
+        for backup_file in backup_files:
+            try:
+                # Obtener información del archivo
+                file_stats = os.stat(backup_file)
+                file_size = file_stats.st_size
+                file_date = datetime.fromtimestamp(file_stats.st_mtime)
+                
+                # Formato amigable del tamaño
+                if file_size < 1024:
+                    size_str = f"{file_size} bytes"
+                elif file_size < 1024 * 1024:
+                    size_str = f"{file_size / 1024:.1f} KB"
+                else:
+                    size_str = f"{file_size / (1024 * 1024):.1f} MB"
+                
+                backups.append({
+                    'filename': os.path.basename(backup_file),
+                    'full_path': backup_file,
+                    'created': file_date,
+                    'size': file_size,
+                    'date_formatted': file_date.strftime("%d/%m/%Y %H:%M:%S")
+                })
+            except Exception as e:
+                continue
+        
+        # Ordenar por fecha (más reciente primero)
+        backups.sort(key=lambda x: x['created'], reverse=True)
+        
+        return render_template('backup_history.html', backups=backups)
+        
+    except Exception as e:
+        flash(f'Error al cargar historial de respaldos: {str(e)}', 'danger')
+        return redirect(url_for('admin_panel'))
+
+
+@app.route("/admin/system_info")
+@login_required
+def system_info():
+    """Mostrar información detallada del sistema."""
+    import platform
+    import os
+    from datetime import datetime
+    
+    # Intentar importar psutil de forma segura
+    PSUTIL_AVAILABLE = False
+    try:
+        import psutil
+        PSUTIL_AVAILABLE = True
+    except (ImportError, ModuleNotFoundError):
+        PSUTIL_AVAILABLE = False
+    
+    try:
+        # Información del sistema (formato esperado por el template)
+        system = {
+            'platform': platform.platform(),
+            'system': platform.system(),
+            'release': platform.release(),
+            'architecture': platform.architecture()[0],
+            'processor': platform.processor() or 'No disponible',
+            'hostname': platform.node(),
+            'python_version': platform.python_version()
+        }
+        
+        # Agregar información de recursos del sistema
+        if PSUTIL_AVAILABLE:
+            try:
+                memory = psutil.virtual_memory()
+                disk = psutil.disk_usage('.')
+                
+                system.update({
+                    'memory_total': memory.total,
+                    'memory_available': memory.available,
+                    'memory_percent': memory.percent,
+                    'disk_total': disk.total,
+                    'disk_free': disk.free,
+                    'disk_percent': (disk.used / disk.total) * 100
+                })
+            except Exception:
+                system.update({
+                    'memory_total': 0,
+                    'memory_available': 0,
+                    'memory_percent': 0,
+                    'disk_total': 0,
+                    'disk_free': 0,
+                    'disk_percent': 0
+                })
+        else:
+            system.update({
+                'memory_total': 0,
+                'memory_available': 0,
+                'memory_percent': 0,
+                'disk_total': 0,
+                'disk_free': 0,
+                'disk_percent': 0
+            })
+        
+        # Información de la aplicación (formato esperado por el template)
+        app_info = {
+            'version': '1.0.0-SECURE',
+            'debug_mode': app.config.get('DEBUG', False),
+            'database_path': 'prestamos.db',
+            'secret_key_length': len(app.secret_key) if app.secret_key else 0
+        }
+        
+        # Información de la base de datos
+        database = {
+            'error': None,
+            'total_clientes': 0,
+            'total_prestamos': 0,
+            'total_abonos': 0,
+            'db_size': 0
+        }
+        
+        try:
+            with get_db_connection() as conn:
+                cursor = conn.cursor()
+                
+                # Contar clientes
+                cursor.execute("SELECT COUNT(*) FROM clientes")
+                database['total_clientes'] = cursor.fetchone()[0]
+                
+                # Contar préstamos
+                cursor.execute("SELECT COUNT(*) FROM prestamos")
+                database['total_prestamos'] = cursor.fetchone()[0]
+                
+                # Contar abonos
+                cursor.execute("SELECT COUNT(*) FROM abonos")
+                database['total_abonos'] = cursor.fetchone()[0]
+                
+                # Obtener tamaño de la base de datos
+                if os.path.exists('prestamos.db'):
+                    database['db_size'] = os.path.getsize('prestamos.db')
+                
+        except Exception as db_error:
+            database['error'] = f"Error al acceder a la base de datos: {str(db_error)}"
+        
+    except Exception as e:
+        flash(f'Error al obtener información del sistema: {str(e)}', 'danger')
+        return redirect(url_for('admin_panel'))
+    
+    return render_template('system_info.html',
+                         system=system,
+                         app=app_info,
+                         database=database)
+
+
+@app.route("/admin/active_sessions")
+@login_required
+def active_sessions():
+    """Mostrar sesiones activas y permitir gestionarlas."""
+    try:
+        # Obtener todas las sesiones activas
+        sesiones = obtener_sesiones_activas()
+        
+        # Enriquecer la información de cada sesión
+        for sesion in sesiones:
+            # Parsear user agent para obtener información del navegador
+            ua = sesion.get('user_agent', '')
+            if 'Chrome' in ua:
+                sesion['browser'] = '🌐 Chrome'
+            elif 'Firefox' in ua:
+                sesion['browser'] = '🦊 Firefox'
+            elif 'Safari' in ua:
+                sesion['browser'] = '🧭 Safari'
+            elif 'Edge' in ua:
+                sesion['browser'] = '🔷 Edge'
+            else:
+                sesion['browser'] = '🖥️ Desconocido'
+            
+            # Detectar tipo de dispositivo (mejorado)
+            ua_lower = ua.lower()
+            if any(mobile_indicator in ua_lower for mobile_indicator in 
+                   ['mobile', 'android', 'iphone', 'ipod', 'blackberry', 
+                    'windows phone', 'opera mini', 'iemobile']):
+                sesion['device'] = '📱 Móvil'
+            elif any(tablet_indicator in ua_lower for tablet_indicator in 
+                     ['tablet', 'ipad', 'kindle', 'silk', 'playbook']):
+                sesion['device'] = '📱 Tablet'
+            else:
+                sesion['device'] = '💻 Escritorio'
+            
+            # Marcar la sesión actual
+            current_token = session.get('session_token')
+            sesion['is_current'] = sesion['session_token'] == current_token
+            
+            # Formatear fechas de manera amigable
+            try:
+                created = datetime.strptime(sesion['created_at'], '%Y-%m-%d %H:%M:%S')
+                last_seen = datetime.strptime(sesion['last_seen'], '%Y-%m-%d %H:%M:%S')
+                
+                sesion['created_friendly'] = created.strftime('%d/%m/%Y %H:%M')
+                sesion['last_seen_friendly'] = last_seen.strftime('%d/%m/%Y %H:%M')
+                
+                # Tiempo desde última actividad
+                time_diff = datetime.now() - last_seen
+                if time_diff.seconds < 60:
+                    sesion['activity'] = 'Ahora mismo'
+                elif time_diff.seconds < 3600:
+                    mins = time_diff.seconds // 60
+                    sesion['activity'] = f'Hace {mins} min'
+                else:
+                    hours = time_diff.seconds // 3600
+                    sesion['activity'] = f'Hace {hours}h'
+                    
+            except:
+                sesion['created_friendly'] = sesion['created_at']
+                sesion['last_seen_friendly'] = sesion['last_seen']
+                sesion['activity'] = 'Desconocido'
+        
+        return render_template('active_sessions.html', sesiones=sesiones)
+        
+    except Exception as e:
+        flash(f'Error al obtener sesiones activas: {str(e)}', 'danger')
+        return redirect(url_for('admin_panel'))
+
+
+@app.route("/admin/logout_session/<session_token>", methods=["POST"])
+@login_required
+def logout_remote_session(session_token):
+    """Cerrar una sesión específica remotamente."""
+    try:
+        current_token = session.get('session_token')
+        
+        # Prevenir cerrar la sesión actual
+        if session_token == current_token:
+            flash('No puedes cerrar tu propia sesión desde aquí. Usa el logout normal.', 'warning')
+            return redirect(url_for('active_sessions'))
+        
+        # Desactivar la sesión
+        success = desactivar_sesion(session_token)
+        
+        if success:
+            flash('Sesión cerrada exitosamente', 'success')
+            
+            # Log de seguridad
+            ip_address = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
+            user_agent = request.headers.get('User-Agent', '')
+            username = session.get('username', 'unknown')
+            get_auth_manager()._log_security_event(None, 'remote_logout', ip_address, user_agent, True, 
+                                                 f'Admin {username} cerró sesión remota: {session_token[:8]}...')
+        else:
+            flash('No se pudo cerrar la sesión. Puede que ya esté inactiva.', 'warning')
+            
+    except Exception as e:
+        flash(f'Error al cerrar sesión: {str(e)}', 'danger')
+    
+    return redirect(url_for('active_sessions'))
+
+
+@app.route("/admin/logout_all_sessions", methods=["POST"])
+@login_required
+def logout_all_sessions():
+    """Cerrar todas las sesiones excepto la actual."""
+    try:
+        current_token = session.get('session_token')
+        user_id = session.get('user_id')
+        
+        # Desactivar todas las sesiones excepto la actual
+        count = desactivar_todas_las_sesiones(user_id, current_token)
+        
+        if count > 0:
+            flash(f'Se cerraron {count} sesiones remotas exitosamente', 'success')
+            
+            # Log de seguridad
+            ip_address = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
+            user_agent = request.headers.get('User-Agent', '')
+            username = session.get('username', 'unknown')
+            get_auth_manager()._log_security_event(None, 'logout_all_remote', ip_address, user_agent, True, 
+                                                 f'Admin {username} cerró {count} sesiones remotas')
+        else:
+            flash('No había otras sesiones activas para cerrar', 'info')
+            
+    except Exception as e:
+        flash(f'Error al cerrar sesiones: {str(e)}', 'danger')
+    
+    return redirect(url_for('active_sessions'))
+
+
+@app.route("/health")
+def health_check():
+    """Endpoint de verificación de salud del sistema."""
+    try:
+        # Verificar conexión a base de datos
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        
+        # Verificar autenticación
+        auth_status = "OK" if auth_manager else "ERROR"
+        
+        # Obtener información del sistema
+        health_info = {
+            "status": "healthy",
+            "timestamp": datetime.now().isoformat(),
+            "database": "connected",
+            "authentication": auth_status,
+            "debug_mode": app.config.get('DEBUG', False),
+            "version": "1.0.0-SECURE"
+        }
+        
+        # Si está en modo debug, incluir más detalles
+        if app.config.get('DEBUG'):
+            health_info.update({
+                "secret_key_length": len(app.config.get('SECRET_KEY', '')),
+                "database_path": app.config.get('DATABASE_PATH'),
+                "session_config": {
+                    "secure": app.config.get('SESSION_COOKIE_SECURE'),
+                    "httponly": app.config.get('SESSION_COOKIE_HTTPONLY'),
+                    "samesite": app.config.get('SESSION_COOKIE_SAMESITE')
+                }
+            })
+        
+        return jsonify(health_info), 200
+        
+    except Exception as e:
+        error_info = {
+            "status": "unhealthy", 
+            "timestamp": datetime.now().isoformat(),
+            "error": str(e),
+            "version": "1.0.0-SECURE"
+        }
+        return jsonify(error_info), 503
+
+
+@app.route("/security-status")  
+@login_required
+def security_status():
+    """Endpoint para verificar el estado de seguridad (requiere autenticación)."""
+    try:
+        # Validar configuración de producción si aplica
+        security_issues = []
+        if not app.config.get('DEBUG'):
+            from config import ProductionConfig
+            security_issues = ProductionConfig.validate_security()
+        
+        # Obtener estadísticas de seguridad
+        login_attempts = _get_login_attempts_today()
+        security_alerts = _get_security_alerts()
+        
+        security_info = {
+            "status": "secure" if not security_issues and not security_alerts else "warnings",
+            "timestamp": datetime.now().isoformat(),
+            "issues": security_issues,
+            "alerts_count": len(security_alerts),
+            "login_attempts_today": login_attempts,
+            "https_enabled": request.is_secure,
+            "user": session.get('username'),
+            "session_secure": app.config.get('SESSION_COOKIE_SECURE', False)
+        }
+        
+        return jsonify(security_info), 200
+        
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "timestamp": datetime.now().isoformat(),
+            "error": str(e)
+        }), 500
+
+
+# =============================================================================
+# RUTAS PWA (PROGRESSIVE WEB APP)
+# =============================================================================
+
+@app.route('/manifest.json')
+def serve_manifest():
+    """Sirve el manifest.json para la PWA."""
+    try:
+        return send_file('static/manifest.json', mimetype='application/json')
+    except Exception as e:
+        LogManager.log_error('serve_manifest', f"Error sirviendo manifest: {str(e)}")
+        return jsonify({"error": "Manifest no disponible"}), 404
+
+
+@app.route('/sw.js')
+def serve_service_worker():
+    """Sirve el service worker para la PWA."""
+    try:
+        return send_file('static/sw.js', mimetype='application/javascript')
+    except Exception as e:
+        LogManager.log_error('serve_service_worker', f"Error sirviendo service worker: {str(e)}")
+        return "console.error('Service Worker no disponible');", 404, {'Content-Type': 'application/javascript'}
+
+
+@app.route('/offline')
+def offline_page():
+    """Página que se muestra cuando no hay conexión."""
+    return render_template('offline.html')
+
+
+@app.route('/pwa-install-prompt')
+def pwa_install_prompt():
+    """Endpoint para mostrar instrucciones de instalación PWA."""
+    user_agent = request.headers.get('User-Agent', '').lower()
+    
+    # Detectar dispositivo/navegador
+    is_ios = 'iphone' in user_agent or 'ipad' in user_agent
+    is_android = 'android' in user_agent
+    is_chrome = 'chrome' in user_agent and 'edg' not in user_agent
+    is_firefox = 'firefox' in user_agent
+    is_safari = 'safari' in user_agent and 'chrome' not in user_agent
+    
+    instructions = {
+        'can_install': True,
+        'platform': 'unknown',
+        'browser': 'unknown',
+        'steps': []
+    }
+    
+    # Instrucciones específicas por plataforma
+    if is_ios:
+        instructions.update({
+            'platform': 'iOS',
+            'browser': 'Safari' if is_safari else 'Chrome/Firefox',
+            'steps': [
+                'Abre esta página en Safari (requerido para iOS)',
+                'Toca el botón de compartir ↗️ en la parte inferior',
+                'Desplázate hacia abajo y toca "Agregar a pantalla de inicio"',
+                'Personaliza el nombre si deseas y toca "Agregar"',
+                'La app aparecerá en tu escritorio como una app nativa'
+            ] if is_safari else [
+                'Para instalar en iOS, debes usar Safari',
+                'Copia esta URL y ábrela en Safari',
+                'Luego sigue las instrucciones estándar de instalación'
+            ]
+        })
+    elif is_android:
+        if is_chrome:
+            instructions.update({
+                'platform': 'Android',
+                'browser': 'Chrome',
+                'steps': [
+                    'Chrome debería mostrar un banner de instalación automáticamente',
+                    'Si no aparece, toca el menú ⋮ (tres puntos)',
+                    'Selecciona "Agregar a pantalla de inicio" o "Instalar app"',
+                    'Confirma la instalación',
+                    'La app se agregará como cualquier otra app instalada'
+                ]
+            })
+        elif is_firefox:
+            instructions.update({
+                'platform': 'Android',
+                'browser': 'Firefox',
+                'steps': [
+                    'Toca el menú ☰ en Firefox',
+                    'Selecciona "Agregar a pantalla de inicio"',
+                    'Confirma el nombre de la app',
+                    'Toca "Agregar"',
+                    'La app aparecerá en tu pantalla de inicio'
+                ]
+            })
+        else:
+            instructions.update({
+                'platform': 'Android',
+                'browser': 'Otro',
+                'steps': [
+                    'Busca la opción "Agregar a pantalla de inicio" en el menú',
+                    'Si no está disponible, usa Chrome o Firefox para mejores resultados'
+                ]
+            })
+    else:
+        # Desktop
+        instructions.update({
+            'platform': 'Escritorio',
+            'browser': 'Chrome/Edge' if is_chrome else 'Firefox' if is_firefox else 'Otro',
+            'steps': [
+                'Busca el ícono de instalación ⊕ en la barra de direcciones',
+                'Haz clic en "Instalar" cuando aparezca la opción',
+                'La app se abrirá en su propia ventana',
+                'También aparecerá en tu menú de aplicaciones'
+            ] if is_chrome else [
+                'La instalación PWA funciona mejor en Chrome o Edge',
+                'En otros navegadores, puedes agregar como marcador'
+            ]
+        })
+    
+    return jsonify(instructions)
+
+
+# =============================================================================
+# FUNCIONES AUXILIARES PARA ADMINISTRACIÓN
+# =============================================================================
+
+def _get_login_attempts_today():
+    """Obtiene el número de intentos de login del día actual."""
+    try:
+        return get_auth_manager().get_login_attempts_today()
+    except Exception as e:
+        return 0
+
+def _get_last_login():
+    """Obtiene la fecha del último login exitoso."""
+    try:
+        logs = get_auth_manager().get_security_logs(limit=50)
+        for log in logs:
+            if log[2] == 'login_success' and log[1] == session.get('username'):
+                return log[0]
+        return None
+    except:
+        return None
+
+def _get_backup_info():
+    """Obtiene información sobre los respaldos."""
+    try:
+        import os
+        backup_dir = app.config.get('BACKUP_DIR', 'backups')
+        if os.path.exists(backup_dir):
+            backups = [f for f in os.listdir(backup_dir) if f.endswith('.sqlite')]
+            total_backups = len(backups)
+            if backups:
+                backups.sort(reverse=True)
+                last_backup = backups[0]
+                # Extraer fecha del nombre del archivo
+                try:
+                    partes = last_backup.replace(".sqlite", "").split("_")
+                    if len(partes) >= 3:
+                        # Para archivos backup_manual_YYYY-MM-DD_HH-MM-SS.sqlite
+                        if partes[1] == "manual":
+                            date_part = "_".join(partes[2:4])  # 2025-08-23_13-10-10
+                        else:
+                            date_part = "_".join(partes[1:3])  # 2025-08-23_13-10-10
+                        
+                        last_backup_date = datetime.strptime(date_part, '%Y-%m-%d_%H-%M-%S').strftime('%Y-%m-%d %H:%M')
+                    else:
+                        last_backup_date = last_backup
+                except:
+                    last_backup_date = last_backup
+                return last_backup_date, total_backups
+            else:
+                return None, 0
+        else:
+            return None, 0
+    except:
+        return None, 0
+
+def _get_database_size():
+    """Obtiene el tamaño de la base de datos."""
+    try:
+        import os
+        db_path = app.config.get('DATABASE_PATH', 'database.sqlite')
+        if os.path.exists(db_path):
+            size_bytes = os.path.getsize(db_path)
+            # Convertir a MB
+            size_mb = size_bytes / (1024 * 1024)
+            return f"{size_mb:.2f} MB"
+        return "N/A"
+    except:
+        return "N/A"
+
+def _get_security_alerts():
+    """Genera alertas de seguridad basadas en el estado del sistema."""
+    alerts = []
+    
+    # Verificar si está en modo debug
+    if app.config.get('DEBUG'):
+        alerts.append({
+            'severity': 'high',
+            'title': 'Modo Debug Activado',
+            'description': 'El modo debug está activado. Desactivar antes de ir a producción.',
+            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M')
+        })
+    
+    # Verificar SECRET_KEY por defecto
+    if 'predeterminada' in app.config.get('SECRET_KEY', '') or 'cambiar' in app.config.get('SECRET_KEY', '').lower():
+        alerts.append({
+            'severity': 'high',
+            'title': 'SECRET_KEY Insegura',
+            'description': 'Usando SECRET_KEY por defecto. Cambiar en producción.',
+            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M')
+        })
+    
+    # Verificar HTTPS
+    if not request.is_secure and not app.config.get('DEBUG'):
+        alerts.append({
+            'severity': 'medium',
+            'title': 'HTTPS No Configurado',
+            'description': 'La aplicación no está usando HTTPS. Configurar certificado SSL.',
+            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M')
+        })
+    
+    # Verificar intentos de login excesivos
+    login_attempts = _get_login_attempts_today()
+    if login_attempts > 20:
+        alerts.append({
+            'severity': 'medium',
+            'title': 'Intentos de Login Elevados',
+            'description': f'{login_attempts} intentos de login hoy. Posible actividad sospechosa.',
+            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M')
+        })
+    
+    return alerts
+
+def crear_respaldo_manual():
+    """Crea un respaldo manual de la base de datos."""
+    import shutil
+    import os
+    from datetime import datetime
+    
+    backup_dir = app.config.get('BACKUP_DIR', 'backups')
+    os.makedirs(backup_dir, exist_ok=True)
+    
+    timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+    backup_filename = f"backup_manual_{timestamp}.sqlite"
+    backup_path = os.path.join(backup_dir, backup_filename)
+    
+    db_path = app.config.get('DATABASE_PATH', 'database.sqlite')
+    shutil.copy2(db_path, backup_path)
+    
+    return backup_filename
+
+
+def _validate_production_security():
+    """Valida la configuración de seguridad en producción."""
+    issues = []
+    
+    # Verificar SECRET_KEY
+    secret_key = app.config.get('SECRET_KEY', '')
+    if ('predeterminada' in secret_key.lower() or 
+        'cambiar' in secret_key.lower() or 
+        len(secret_key) < 32):
+        issues.append("⚠️ SECRET_KEY insegura detectada")
+    
+    # Verificar DEBUG
+    if app.config.get('DEBUG'):
+        issues.append("🚨 DEBUG=True en producción")
+    
+    # Verificar configuración de sesiones
+    if not app.config.get('SESSION_COOKIE_SECURE') and not app.config.get('DEBUG'):
+        issues.append("⚠️ SESSION_COOKIE_SECURE no configurado para HTTPS")
+    
+    # Mostrar resultados
+    if issues:
+        print("[⚠️ ADVERTENCIAS DE SEGURIDAD]")
+        for issue in issues:
+            print(f"  {issue}")
+        print("[RECOMENDACIÓN] Revisar configuración antes del deployment")
+    else:
+        print("[✅] Configuración de seguridad validada")
+
+
+# =============================================================================
+# RUTAS PRINCIPALES - DASHBOARD Y NAVEGACIÓN  
+# =============================================================================
+
+@app.route("/")
+@login_required
+def index():
+    """Página principal con listado de préstamos y filtros."""
+    filtro = request.args.get("filtro", "todos")
+    buscar = request.args.get("buscar", "").strip().lower()
+    frecuencia = request.args.get("frecuencia", "")
+    fecha_inicio = request.args.get("fecha_inicio", "")
+
+    prestamos = listar_prestamos()
+    prestamos_con_saldo = _procesar_prestamos_con_saldo(prestamos)
+    prestamos_filtrados = _aplicar_filtros_prestamos(
+        prestamos_con_saldo, buscar, frecuencia, fecha_inicio, filtro
+    )
+    resumen = _calcular_resumen_prestamos(prestamos, prestamos_filtrados)
+
+    return render_template("index.html", prestamos=prestamos_filtrados, 
+                         resumen=resumen, filtro=filtro)
+
+
+@app.route("/nuevo", methods=["GET", "POST"])
+@login_required
+def nuevo_prestamo():
+    """
+    Gestiona el registro de nuevos préstamos.
+    
+    Returns:
+        Redirección a index o plantilla de nuevo préstamo
+    """
+    if request.method == "POST":
+        # Validar datos
+        es_valido, mensaje_error = _validar_datos_prestamo(request.form)
+        if not es_valido:
+            flash(mensaje_error, "danger")
+            return render_template("nuevo.html")
+        
+        try:
+            # Procesar datos del formulario
+            cuotas = _procesar_cuotas(request.form.get("cuotas", ""))
+            
+            # Registrar préstamo
+            monto = safe_float_conversion(request.form["monto"])
+            interes = safe_float_conversion(request.form["interes"]) / 100
+            
+            # Obtener fecha de vencimiento si fue proporcionada
+            fecha_vencimiento = request.form.get("fecha_vencimiento")
+            if fecha_vencimiento and fecha_vencimiento.strip() == "":
+                fecha_vencimiento = None
+            
+            prestamo_id = registrar_prestamo(
+                nombre_cliente=request.form["nombre"],
+                monto=monto,
+                interes=interes,
+                fecha=request.form["fecha"],
+                observaciones=request.form.get("observaciones", ""),
+                cuotas=cuotas,
+                frecuencia_pago=request.form.get("frecuencia", "mensual"),
+                fecha_vencimiento=fecha_vencimiento
+            )
+            
+            # Registrar en el log
+            LogManager.log_prestamo(prestamo_id, request.form, cuotas)
+            
+            flash("Préstamo registrado correctamente", "success")
+            return redirect(url_for("index"))
+            
+        except Exception as e:
+            flash(f"Ocurrió un error al registrar el préstamo: {e}", "danger")
+            
+    return render_template("nuevo.html")
+
+
+@app.route("/abonar", methods=["GET", "POST"])
+@login_required
+def abonar():
+    """
+    Gestiona el registro de abonos a préstamos existentes.
+    
+    Returns:
+        Redirección a index o plantilla de abono
+    """
+    if request.method == "POST":
+        try:
+            # Validar y procesar datos
+            prestamo_id = safe_int_conversion(request.form["prestamo_id"])
+            monto = safe_float_conversion(request.form["monto"])
+            
+            if prestamo_id <= 0:
+                raise ValueError("ID de préstamo inválido")
+            
+            if monto <= 0:
+                raise ValueError("El monto del abono debe ser mayor que cero")
+            
+            # Obtener información del cliente
+            nombre_cliente = _obtener_nombre_cliente(prestamo_id)
+            
+            # Registrar abono
+            abono_id = registrar_abono(
+                prestamo_id=prestamo_id,
+                monto=monto,
+                fecha=request.form["fecha"],
+                observaciones=request.form.get("observaciones", ""),
+                tipo=request.form.get("tipo", "capital")
+            )
+            
+            # Registrar en el log
+            LogManager.log_abono(abono_id, prestamo_id, nombre_cliente, monto, request.form)
+            
+            flash("Abono registrado correctamente", "success")
+            return redirect(url_for("index"))
+            
+        except ValueError as e:
+            flash(f"Error de validación: {str(e)}", "danger")
+        except Exception as e:
+            flash(f"Ocurrió un error al registrar el abono: {e}", "danger")
+    
+    # Para GET, mostrar formulario con préstamos activos
+    prestamos_activos = _obtener_prestamos_activos()
+    return render_template("abonar.html", prestamos=prestamos_activos)
+
+
+@app.route("/alertas")
+@login_required
+def alertas():
+    """
+    Muestra alertas de pagos próximos y vencidos.
+    
+    Returns:
+        Plantilla renderizada con datos de alertas
+    """
+    alertas_proximas = obtener_alertas()
+    vencidos = obtener_alertas_vencidas()
+    return render_template("alertas.html", alertas=alertas_proximas, vencidos=vencidos)
+
+
+@app.route("/historial/<int:prestamo_id>")
+@login_required
+def historial(prestamo_id: int):
+    """
+    Muestra el historial de abonos de un préstamo específico.
+    
+    Args:
+        prestamo_id: ID del préstamo a consultar
+        
+    Returns:
+        Plantilla renderizada con historial de abonos
+    """
+    # Obtener datos del préstamo y abonos
+    abonos = listar_abonos(prestamo_id)
+    prestamo = _obtener_prestamo_por_id(prestamo_id)
+    
+    if not prestamo:
+        flash("Préstamo no encontrado", "danger")
+        return redirect(url_for("index"))
+    
+    # Obtener información de mora
+    interes_mora = obtener_interes_mora(prestamo_id)
+    dias_mora = calcular_dias_mora(prestamo_id)
+    
+    # Procesar información del préstamo
+    datos_prestamo = _procesar_datos_prestamo(prestamo, prestamo_id, interes_mora, abonos)
+    
+    # Obtener condonaciones activas
+    condonaciones_activas = obtener_condonaciones_activas(prestamo_id)
+    
+    return render_template(
+        "historial.html",
+        abonos=abonos,
+        prestamo_id=prestamo_id,
+        **datos_prestamo,
+        interes_mora=interes_mora,
+        dias_mora=dias_mora,
+        condonaciones_activas=condonaciones_activas
+    )
+
+
+# ==================== FUNCIONES AUXILIARES DE SOPORTE ====================
+
+def _obtener_nombre_cliente(prestamo_id: int) -> str:
+    """Obtiene el nombre del cliente de un préstamo."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT nombre_cliente FROM prestamos WHERE id = ?", (prestamo_id,))
+        resultado = cursor.fetchone()
+        return resultado[0] if resultado else ""
+
+
+def _obtener_prestamos_activos() -> List[Tuple]:
+    """Obtiene la lista de préstamos con saldo pendiente."""
+    return [
+        p for p in listar_prestamos() 
+        if obtener_saldo_pendiente(p[0]) > 0
+    ]
+
+
+def _obtener_prestamo_por_id(prestamo_id: int) -> Optional[Tuple]:
+    """Obtiene un préstamo específico por su ID."""
+    return next(
+        (p for p in listar_prestamos() if p[0] == prestamo_id), 
+        None
+    )
+
+
+def _procesar_datos_prestamo(prestamo: Tuple, prestamo_id: int, interes_mora: float, abonos: List) -> Dict:
+    """Procesa y estructura los datos de un préstamo para la vista."""
+    cliente = prestamo[1]
+    monto = prestamo[2]
+    cuotas = prestamo[6]
+    saldo_pendiente = obtener_saldo_pendiente(prestamo_id)
+    
+    es_cuotas = cuotas and cuotas > 1
+    cuota_actual = None
+    capital_cuota = None
+    
+    if es_cuotas and interes_mora > 0:
+        capital_cuota = monto / cuotas
+        abonos_capital = [a for a in abonos if a[5] == 'capital']
+        total_abonado = sum(a[2] for a in abonos_capital) if abonos_capital else 0
+        cuota_actual = int(total_abonado / capital_cuota) + 1 if capital_cuota > 0 else 1
+    
+    return {
+        "cliente": cliente,
+        "monto": monto,
+        "saldo_pendiente": saldo_pendiente,
+        "es_cuotas": es_cuotas,
+        "cuotas": cuotas,
+        "cuota_actual": cuota_actual,
+        "capital_cuota": capital_cuota
+    }
+
+
+
+
+# ==================== OPERACIONES CRUD ====================
+
+@app.route("/eliminar_abono/<int:abono_id>/<int:prestamo_id>", methods=["POST"])
+@login_required
+def eliminar_abono_route(abono_id: int, prestamo_id: int):
+    """
+    Elimina un abono específico.
+    
+    Args:
+        abono_id: ID del abono a eliminar
+        prestamo_id: ID del préstamo al que pertenece el abono
+        
+    Returns:
+        Redirección a la página de historial del préstamo
+    """
+    try:
+        # Obtener información antes de eliminar
+        info_abono = _obtener_info_abono(abono_id)
+        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
+        
+        if not info_abono or not info_cliente:
+            flash("No se encontró información del abono o préstamo", "danger")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Eliminar el abono
+        eliminar_abono(abono_id)
+        
+        # Registrar en el log
+        _registrar_log_eliminacion_abono(
+            abono_id, prestamo_id, info_cliente['nombre'], 
+            info_abono['monto'], info_abono['fecha'], info_abono['tipo']
+        )
+        
+        flash("Abono eliminado correctamente", "success")
+        
+    except Exception as e:
+        flash(f"Error al eliminar el abono: {e}", "danger")
+    
+    return redirect(url_for("historial", prestamo_id=prestamo_id))
+
+
+@app.route("/condonar_interes_mora/<int:prestamo_id>", methods=["POST"])
+@login_required
+def condonar_interes_mora_route(prestamo_id: int):
+    """
+    Condona los intereses de mora de un préstamo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        Redirección a la página de historial del préstamo
+    """
+    try:
+        # Obtener información del cliente para el log
+        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
+        if not info_cliente:
+            flash("No se encontró información del préstamo", "danger")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Obtener monto actual de intereses de mora
+        interes_mora_actual = obtener_interes_mora(prestamo_id)
+        
+        # Condonar todos los intereses de mora
+        if condonar_interes_mora(prestamo_id):
+            # Registrar en el log
+            registrar_log(
+                "Condonación de intereses de mora",
+                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
+                f"Monto condonado: ${interes_mora_actual:,.2f}",
+                {
+                    "prestamo_id": prestamo_id,
+                    "cliente": info_cliente['nombre'],
+                    "tipo_condonacion": "interes_mora",
+                    "monto_condonado": interes_mora_actual
+                }
+            )
+            
+            flash(f"Intereses de mora condonados: ${interes_mora_actual:,.2f}", "success")
+        else:
+            flash("Error al condonar los intereses de mora", "danger")
+            
+    except Exception as e:
+        flash(f"Error al condonar intereses de mora: {e}", "danger")
+    
+    return redirect(url_for("historial", prestamo_id=prestamo_id))
+
+
+@app.route("/condonar_interes_corriente/<int:prestamo_id>", methods=["POST"])
+@login_required
+def condonar_interes_corriente_route(prestamo_id: int):
+    """
+    Condona los intereses corrientes de un préstamo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        Redirección a la página de historial del préstamo
+    """
+    try:
+        # Obtener información del cliente para el log
+        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
+        if not info_cliente:
+            flash("No se encontró información del préstamo", "danger")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Obtener monto actual de intereses corrientes pendientes
+        saldo_detalle = calcular_saldo_total_pendiente(prestamo_id)
+        interes_corriente_total = saldo_detalle['interes_corriente_pendiente']
+        
+        # Obtener monto a condonar del formulario
+        monto_condonar_str = request.form.get('monto_condonar', '').strip()
+        
+        if monto_condonar_str:
+            try:
+                monto_condonar = float(monto_condonar_str)
+                if monto_condonar <= 0:
+                    flash("El monto a condonar debe ser mayor a 0", "danger")
+                    return redirect(url_for("historial", prestamo_id=prestamo_id))
+                elif monto_condonar > interes_corriente_total:
+                    flash(f"El monto a condonar (${monto_condonar:,.2f}) no puede ser mayor al interés pendiente (${interes_corriente_total:,.2f})", "danger")
+                    return redirect(url_for("historial", prestamo_id=prestamo_id))
+            except ValueError:
+                flash("Monto a condonar inválido", "danger")
+                return redirect(url_for("historial", prestamo_id=prestamo_id))
+        else:
+            # Si no se especifica monto, condonar todo
+            monto_condonar = None
+        
+        # Condonar intereses corrientes (parcial o total)
+        if condonar_interes_corriente(prestamo_id, monto_condonar):
+            # Determinar el monto realmente condonado
+            monto_realmente_condonado = monto_condonar if monto_condonar else interes_corriente_total
+            
+            # Registrar en el log
+            registrar_log(
+                "Condonación de intereses corrientes",
+                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
+                f"Monto condonado: ${monto_realmente_condonado:,.2f}",
+                {
+                    "prestamo_id": prestamo_id,
+                    "cliente": info_cliente['nombre'],
+                    "tipo_condonacion": "interes_corriente",
+                    "monto_condonado": monto_realmente_condonado,
+                    "monto_personalizado": monto_condonar is not None
+                }
+            )
+            
+            flash(f"Intereses corrientes condonados: ${monto_realmente_condonado:,.2f}", "success")
+        else:
+            flash("Error al condonar los intereses corrientes", "danger")
+            
+    except Exception as e:
+        flash(f"Error al condonar intereses corrientes: {e}", "danger")
+    
+    return redirect(url_for("historial", prestamo_id=prestamo_id))
+
+
+@app.route("/eliminar_condonacion_mora/<int:prestamo_id>", methods=["POST"])
+@login_required
+def eliminar_condonacion_mora_route(prestamo_id: int):
+    """
+    Elimina (deshace) la condonación de intereses de mora de un préstamo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        Redirección a la página de historial del préstamo
+    """
+    try:
+        # Obtener información del cliente para el log
+        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
+        if not info_cliente:
+            flash("No se encontró información del préstamo", "danger")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Obtener monto actual condonado antes de eliminar
+        condonaciones = obtener_condonaciones_activas(prestamo_id)
+        monto_condonado = condonaciones['interes_mora_condonado']
+        
+        if monto_condonado <= 0:
+            flash("No hay condonación de intereses de mora para eliminar", "warning")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Eliminar la condonación
+        if eliminar_condonacion_interes_mora(prestamo_id):
+            # Registrar en el log
+            registrar_log(
+                "Eliminación de condonación de intereses de mora",
+                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
+                f"Monto restaurado: ${monto_condonado:,.2f}",
+                {
+                    "prestamo_id": prestamo_id,
+                    "cliente": info_cliente['nombre'],
+                    "tipo_operacion": "eliminar_condonacion_mora",
+                    "monto_restaurado": monto_condonado
+                }
+            )
+            
+            flash(f"Condonación de intereses de mora eliminada. Monto restaurado: ${monto_condonado:,.2f}", "success")
+        else:
+            flash("Error al eliminar la condonación de intereses de mora", "danger")
+            
+    except Exception as e:
+        flash(f"Error al eliminar condonación de mora: {e}", "danger")
+    
+    return redirect(url_for("historial", prestamo_id=prestamo_id))
+
+
+@app.route("/eliminar_condonacion_corriente/<int:prestamo_id>", methods=["POST"])
+@login_required
+def eliminar_condonacion_corriente_route(prestamo_id: int):
+    """
+    Elimina (deshace) la condonación de intereses corrientes de un préstamo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        Redirección a la página de historial del préstamo
+    """
+    try:
+        # Obtener información del cliente para el log
+        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
+        if not info_cliente:
+            flash("No se encontró información del préstamo", "danger")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Obtener monto actual condonado antes de eliminar
+        condonaciones = obtener_condonaciones_activas(prestamo_id)
+        monto_condonado = condonaciones['interes_corriente_condonado']
+        
+        if monto_condonado <= 0:
+            flash("No hay condonación de intereses corrientes para eliminar", "warning")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Eliminar la condonación
+        if eliminar_condonacion_interes_corriente(prestamo_id):
+            # Registrar en el log
+            registrar_log(
+                "Eliminación de condonación de intereses corrientes",
+                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
+                f"Monto restaurado: ${monto_condonado:,.2f}",
+                {
+                    "prestamo_id": prestamo_id,
+                    "cliente": info_cliente['nombre'],
+                    "tipo_operacion": "eliminar_condonacion_corriente",
+                    "monto_restaurado": monto_condonado
+                }
+            )
+            
+            flash(f"Condonación de intereses corrientes eliminada. Monto restaurado: ${monto_condonado:,.2f}", "success")
+        else:
+            flash("Error al eliminar la condonación de intereses corrientes", "danger")
+            
+    except Exception as e:
+        flash(f"Error al eliminar condonación corriente: {e}", "danger")
+    
+    return redirect(url_for("historial", prestamo_id=prestamo_id))
+
+
+@app.route("/editar/<int:prestamo_id>", methods=["GET", "POST"])
+@login_required
+def editar_prestamo(prestamo_id: int):
+    """
+    Permite editar un préstamo existente.
+    
+    Args:
+        prestamo_id: ID del préstamo a editar
+        
+    Returns:
+        Redirección a index o plantilla de edición
+    """
+    # Buscar el préstamo
+    prestamo = _obtener_prestamo_por_id(prestamo_id)
+    if not prestamo:
+        flash("Préstamo no encontrado.", "danger")
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        # Validar datos
+        es_valido, mensaje_error = _validar_datos_prestamo(request.form)
+        if not es_valido:
+            flash(mensaje_error, "danger")
+            return render_template("editar.html", prestamo=prestamo)
+        
+        try:
+            # Obtener datos originales para el log
+            datos_originales = _obtener_datos_prestamo_completos(prestamo_id)
+            
+            if not datos_originales:
+                flash("No se encontró el préstamo", "danger")
+                return redirect(url_for("index"))
+            
+            # Procesar datos del formulario
+            cuotas = _procesar_cuotas(request.form.get("cuotas", ""))
+            
+            # Actualizar el préstamo
+            actualizar_prestamo(
+                prestamo_id=prestamo_id,
+                nombre_cliente=request.form["nombre"],
+                monto=float(request.form["monto"]),
+                interes=float(request.form["interes"]) / 100,
+                fecha=request.form["fecha"],
+                observaciones=request.form.get("observaciones", ""),
+                cuotas=cuotas,
+                frecuencia_pago=request.form.get("frecuencia", "mensual")
+            )
+            
+            # Registrar en el log
+            _registrar_log_edicion_prestamo(
+                prestamo_id, datos_originales, request.form, cuotas
+            )
+            
+            flash("Préstamo actualizado correctamente", "success")
+            return redirect(url_for("index"))
+            
+        except Exception as e:
+            flash(f"Error al actualizar el préstamo: {e}", "danger")
+            
+    return render_template("editar.html", prestamo=prestamo)
+
+
+@app.route("/eliminar/<int:prestamo_id>", methods=["POST"])
+@login_required
+def eliminar_prestamo(prestamo_id: int):
+    """
+    Elimina un préstamo y todos sus abonos asociados.
+    
+    Args:
+        prestamo_id: ID del préstamo a eliminar
+        
+    Returns:
+        Redirección a index
+    """
+    try:
+        # Obtener información antes de eliminar
+        info_prestamo = _obtener_datos_prestamo_completos(prestamo_id)
+        
+        if not info_prestamo:
+            flash("No se encontró el préstamo", "danger")
+            return redirect(url_for("index"))
+        
+        # Contar abonos asociados
+        total_abonos = _contar_abonos_prestamo(prestamo_id)
+        
+        # Eliminar abonos y préstamo
+        eliminar_abonos_por_prestamo(prestamo_id)
+        eliminar_prestamo_bd(prestamo_id)
+        
+        # Registrar en el log
+        _registrar_log_eliminacion_prestamo(
+            prestamo_id, info_prestamo, total_abonos
+        )
+        
+        flash("Préstamo eliminado correctamente", "success")
+        
+    except Exception as e:
+        flash(f"Error al eliminar el préstamo: {e}", "danger")
+    
+    return redirect(url_for("index"))
+
+
+# ==================== VISTAS DE ANÁLISIS ====================
+
+
+@app.route("/cliente/<nombre>")
+@login_required
+def perfil_cliente(nombre: str):
+    """
+    Muestra el perfil de un cliente con sus préstamos y detalles.
+    
+    Args:
+        nombre: Nombre del cliente a consultar
+        
+    Returns:
+        Plantilla renderizada con datos del cliente
+    """
+    # Obtener y procesar préstamos del cliente
+    prestamos = listar_prestamos_por_cliente(nombre)
+    prestamos_detalle = _procesar_prestamos_cliente(prestamos)
+    
+    # Obtener información de mora
+    prestamos_en_mora = obtener_info_mora_cliente(nombre)
+    
+    # Calcular totales
+    totales = _calcular_totales_cliente(prestamos_detalle)
+    
+    return render_template(
+        "perfil_cliente.html",
+        nombre=nombre.title(),
+        prestamos=prestamos_detalle,
+        prestamos_en_mora=prestamos_en_mora,
+        **totales
+    )
+
+
+@app.route("/calendario")
+@login_required
+def calendario():
+    """
+    Muestra un calendario de pagos avanzado con múltiples vistas y funcionalidades.
+    
+    Returns:
+        Plantilla renderizada con eventos de pago y datos extendidos
+    """
+    # Obtener parámetros de filtro
+    filtro_cliente = request.args.get('cliente', '')
+    filtro_estado = request.args.get('estado', '')
+    vista_actual = request.args.get('vista', 'lista')
+    
+    # Manejar exportación
+    formato_export = request.args.get('export', '')
+    if formato_export:
+        return _exportar_calendario(formato_export, filtro_cliente, filtro_estado)
+    
+    # Generar datos del calendario
+    datos_calendario = _generar_datos_calendario_avanzado(filtro_cliente, filtro_estado)
+    
+    return render_template(
+        "calendario.html",
+        **datos_calendario,
+        filtro_cliente=filtro_cliente,
+        filtro_estado=filtro_estado,
+        vista_actual=vista_actual
+    )
+
+
+@app.route("/dashboard_unificado", methods=["GET", "POST"])
+@login_required
+def dashboard_unificado():
+    """
+    Vista unificada de dashboard y estadísticas del negocio.
+    Combina métricas actuales, análisis histórico y proyecciones.
+    
+    Returns:
+        Plantilla renderizada con dashboard completo y estadísticas
+    """
+    # Obtener datos de estadísticas
+    datos_estadisticas = _obtener_datos_estadisticas()
+    
+    # Procesar proyección
+    cantidad_meses = int(request.form.get("meses", 12))
+    proyeccion = _calcular_proyeccion_capital(
+        datos_estadisticas['inversion'], 
+        datos_estadisticas['tasa_mensual'], 
+        cantidad_meses
+    )
+    
+    # Preparar datos para gráficos
+    datos_graficos = _preparar_datos_graficos(datos_estadisticas)
+    
+    # Obtener métricas de cartera (del dashboard original)
+    metricas_cartera = _calcular_metricas_cartera()
+    
+    # Obtener vencimientos
+    vencidos = obtener_alertas_vencidas()
+    cartera_vencida = _calcular_cartera_vencida(vencidos)
+    
+    # Calcular indicadores
+    indicadores = _calcular_indicadores_dashboard(
+        metricas_cartera, cartera_vencida
+    )
+    
+    # Preparar datos para gráfico de pastel
+    datos_graficos_dashboard = _preparar_datos_graficos_dashboard(
+        metricas_cartera, cartera_vencida
+    )
+    
+    return render_template(
+        "dashboard_unificado.html",
+        # Datos de estadísticas
+        **datos_estadisticas,
+        **datos_graficos,
+        **proyeccion,
+        cantidad_meses=cantidad_meses,
+        # Datos del dashboard
+        **metricas_cartera,
+        cartera_vencida=cartera_vencida,
+        cartera_pagada=indicadores['cartera_pagada'],
+        porcentaje_mora=indicadores['porcentaje_mora'],
+        **datos_graficos_dashboard
+    )
+
+
+# ==================== FUNCIONES AUXILIARES DE CRUD ====================
+
+def _obtener_info_abono(abono_id: int) -> Optional[Dict[str, Any]]:
+    """Obtiene información de un abono específico."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT monto, fecha, tipo FROM abonos WHERE id = ?", 
+            (abono_id,)
+        )
+        resultado = cursor.fetchone()
+        if resultado:
+            return {
+                'monto': resultado[0],
+                'fecha': resultado[1],
+                'tipo': resultado[2]
+            }
+    return None
+
+
+def _obtener_info_cliente_prestamo(prestamo_id: int) -> Optional[Dict[str, str]]:
+    """Obtiene información del cliente de un préstamo."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT nombre_cliente FROM prestamos WHERE id = ?", 
+            (prestamo_id,)
+        )
+        resultado = cursor.fetchone()
+        if resultado:
+            return {'nombre': resultado[0]}
+    return None
+
+
+def _obtener_datos_prestamo_completos(prestamo_id: int) -> Optional[Dict[str, Any]]:
+    """Obtiene todos los datos de un préstamo."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT nombre_cliente, monto, interes, fecha, observaciones, 
+                      cuotas, frecuencia_pago 
+               FROM prestamos WHERE id = ?""", 
+            (prestamo_id,)
+        )
+        resultado = cursor.fetchone()
+        if resultado:
+            return {
+                'nombre_cliente': resultado[0],
+                'monto': resultado[1],
+                'interes': resultado[2],
+                'fecha': resultado[3],
+                'observaciones': resultado[4],
+                'cuotas': resultado[5],
+                'frecuencia': resultado[6]
+            }
+    return None
+
+
+def _contar_abonos_prestamo(prestamo_id: int) -> int:
+    """Cuenta los abonos asociados a un préstamo."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?", 
+            (prestamo_id,)
+        )
+        return cursor.fetchone()[0]
+
+
+# ==================== FUNCIONES AUXILIARES DE ANÁLISIS ====================
+
+def _obtener_datos_estadisticas() -> Dict[str, Any]:
+    """Obtiene todos los datos necesarios para la vista de estadísticas."""
+    inversion = obtener_inversion_total()
+    total_ganancias = obtener_ganancias_totales()
+    ganancias_mensuales = obtener_ganancias_mensuales()
+    rotacion = obtener_rotacion_cartera()
+    comparativa_clientes = obtener_comparativa_clientes()
+    
+    # Calcular tasa promedio mensual
+    prestamos = listar_prestamos()
+    tasas = [p[3] / p[6] for p in prestamos if p[6] and p[6] > 0]
+    tasa_mensual = round(sum(tasas) / len(tasas), 4) if tasas else 0.01
+    
+    return {
+        'inversion': inversion,
+        'total_ganancias': total_ganancias,
+        'ganancias_mensuales': ganancias_mensuales,
+        'rotacion': rotacion,
+        'comparativa_clientes': comparativa_clientes,
+        'tasa_mensual': tasa_mensual
+    }
+
+
+def _calcular_proyeccion_capital(
+    capital_inicial: float, 
+    tasa_mensual: float, 
+    meses: int
+) -> Dict[str, List]:
+    """Calcula la proyección de capital a futuro."""
+    capital = capital_inicial
+    proyeccion_capital = []
+    proyeccion_meses = []
+    
+    for i in range(meses):
+        capital += capital * tasa_mensual
+        proyeccion_capital.append(round(capital, 2))
+        proyeccion_meses.append(f"{i+1} {'mes' if i==0 else 'meses'}")
+    
+    return {
+        'proyeccion_capital': proyeccion_capital,
+        'proyeccion_meses': proyeccion_meses
+    }
+
+
+def _preparar_datos_graficos(datos: Dict) -> Dict[str, List]:
+    """Prepara los datos para los gráficos de estadísticas."""
+    ganancias_mensuales = datos['ganancias_mensuales']
+    rotacion = datos['rotacion']
+    comparativa_clientes = datos['comparativa_clientes']
+    
+    return {
+        'meses': [fila[0] for fila in ganancias_mensuales],
+        'montos': [fila[1] for fila in ganancias_mensuales],
+        'colores': [hash_color(fila[0]) for fila in ganancias_mensuales],
+        'meses_rotacion': [r[0] for r in rotacion],
+        'cantidad_rotacion': [r[1] for r in rotacion],
+        'clientes_nombres': [c[0] for c in comparativa_clientes],
+        'clientes_montos': [c[1] for c in comparativa_clientes]
+    }
+
+
+def _procesar_prestamos_cliente(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
+    """Procesa los préstamos de un cliente con información detallada."""
+    prestamos_detalle = []
+    
+    for p in prestamos:
+        saldo = obtener_saldo_pendiente(p[0])
+        abonos = listar_abonos(p[0])
+        cuotas_proyectadas = proyectar_cuotas(p[0])
+        interes_mora = obtener_interes_mora(p[0])
+        dias_mora = calcular_dias_mora(p[0])
+        
+        prestamos_detalle.append({
+            "id": p[0],
+            "monto": p[2],
+            "interes": p[3],
+            "fecha": p[4],
+            "observaciones": p[5],
+            "cuotas": p[6],
+            "frecuencia": p[7],
+            "saldo": saldo,
+            "interes_mora": interes_mora,
+            "dias_mora": dias_mora,
+            "estado": "Pagado" if esta_prestamo_completamente_saldado(p[0]) else "Activo",
+            "cuotas_proyectadas": cuotas_proyectadas,
+            "total_abonado": sum(a[2] for a in abonos if a[5] in ('capital', 'interes', 'interes_mora', 'total'))
+        })
+    
+    return prestamos_detalle
+
+
+def _calcular_desglose_abonos_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]:
+    """
+    Calcula el desglose detallado de abonos por tipo para un cliente.
+    
+    Args:
+        prestamos_detalle: Lista de préstamos del cliente
+        
+    Returns:
+        Dict con totales de abonos por tipo
+    """
+    total_abonado_capital = 0
+    total_abonado_interes_corriente = 0 
+    total_abonado_interes_mora = 0
+    
+    for p in prestamos_detalle:
+        prestamo_id = p["id"]
+        
+        # Obtener abonos del préstamo
+        abonos = listar_abonos(prestamo_id)
+        
+        # Calcular totales por tipo usando los datos de abonos
+        for abono in abonos:
+            if abono[5] == 'capital':  # tipo
+                total_abonado_capital += abono[2]  # monto
+            elif abono[5] == 'interes':
+                total_abonado_interes_corriente += abono[2]
+            elif abono[5] == 'interes_mora':
+                total_abonado_interes_mora += abono[2]
+            elif abono[5] == 'total':
+                # Para abonos tipo total, usar los montos desglosados
+                monto_total = abono[2]  # monto total del abono
+                monto_capital = abono[6] or 0  # monto_capital
+                monto_interes = abono[7] or 0  # monto_interes
+                monto_mora = 0
+                
+                # Obtener monto de mora si existe
+                if len(abono) > 8:
+                    monto_mora = abono[8] or 0
+                
+                # Si los montos desglosados no suman el total, 
+                # la diferencia se asigna a interés de mora
+                diferencia = monto_total - (monto_capital + monto_interes + monto_mora)
+                if diferencia > 0.01:  # Si hay diferencia significativa
+                    monto_mora += diferencia
+                
+                total_abonado_capital += monto_capital
+                total_abonado_interes_corriente += monto_interes
+                total_abonado_interes_mora += monto_mora
+    
+    return {
+        'total_abonado_capital': total_abonado_capital,
+        'total_abonado_interes_corriente': total_abonado_interes_corriente,
+        'total_abonado_interes_mora': total_abonado_interes_mora
+    }
+
+
+def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]:
+    """Calcula los totales para un cliente con desglose detallado de abonos."""
+    total_prestado = sum(p["monto"] for p in prestamos_detalle)
+    total_abonado = sum(p["total_abonado"] for p in prestamos_detalle)
+    total_pendiente = sum(p["saldo"] for p in prestamos_detalle)
+    total_interes_mora = sum(p["interes_mora"] for p in prestamos_detalle)
+    
+    # Calcular total de intereses pendientes (corrientes + mora) con lógica corregida
+    total_intereses_pendientes = 0
+    total_interes_corriente_pendiente = 0
+    
+    for p in prestamos_detalle:
+        # CORRECCIÓN: Incluir todos los préstamos, no solo los activos
+        # Un préstamo con capital pagado puede tener intereses pendientes
+        intereses_prestamo = obtener_intereses_totales_pendientes_corregido(p["id"])
+        total_intereses_pendientes += intereses_prestamo["total_intereses"]
+        total_interes_corriente_pendiente += intereses_prestamo["interes_corriente"]
+    
+    # Calcular desglose detallado de abonos para todos los préstamos del cliente
+    desglose_abonos = _calcular_desglose_abonos_cliente(prestamos_detalle)
+    
+    # Calcular capital pendiente (total prestado - capital abonado)
+    capital_pendiente = total_prestado - desglose_abonos['total_abonado_capital']
+    
+    return {
+        'total_prestado': total_prestado,
+        'total_abonado': total_abonado,
+        'total_pendiente': total_pendiente,
+        'capital_pendiente': capital_pendiente,
+        'total_interes_mora': total_interes_mora,
+        'total_intereses_pendientes': total_intereses_pendientes,
+        'total_interes_corriente_pendiente': total_interes_corriente_pendiente,
+        **desglose_abonos
+    }
+
+
+def _generar_eventos_calendario() -> List[Tuple[str, str, float]]:
+    """Genera eventos de pago para el calendario."""
+    prestamos = listar_prestamos()
+    eventos = []
+    hoy = date.today()
+    
+    for p in prestamos:
+        saldo = obtener_saldo_pendiente(p[0])
+        if esta_prestamo_completamente_saldado(p[0]):
+            continue
+        
+        # Determinar última fecha de referencia
+        abonos = listar_abonos(p[0])
+        if abonos:
+            ultima_fecha = datetime.strptime(abonos[-1][3], "%Y-%m-%d").date()
+        else:
+            ultima_fecha = datetime.strptime(p[4], "%Y-%m-%d").date()
+        
+        # Calcular próxima fecha de pago
+        proxima = calcular_proxima_fecha_pago(ultima_fecha, p[7])
+        
+        # Añadir evento si la fecha es futura
+        if proxima >= hoy:
+            eventos.append((proxima.strftime("%Y-%m-%d"), p[1], saldo))
+    
+    # Ordenar eventos por fecha
+    eventos.sort(key=lambda x: x[0])
+    return eventos
+
+
+def _generar_datos_calendario_avanzado(filtro_cliente: str = '', filtro_estado: str = '') -> Dict[str, Any]:
+    """
+    Genera datos completos para el calendario avanzado.
+    
+    Args:
+        filtro_cliente: Filtro por nombre de cliente
+        filtro_estado: Filtro por estado (vencido, proximo, futuro)
+        
+    Returns:
+        Diccionario con todos los datos del calendario
+    """
+    prestamos = listar_prestamos()
+    eventos_detallados = []
+    eventos_calendario = []
+    hoy = date.today()
+    
+    # Obtener clientes activos para filtros
+    clientes_activos = set()
+    
+    for p in prestamos:
+        saldo = obtener_saldo_pendiente(p[0])
+        if esta_prestamo_completamente_saldado(p[0]):
+            continue
+            
+        clientes_activos.add(p[1])
+        
+        # Aplicar filtro de cliente
+        if filtro_cliente and p[1].lower() != filtro_cliente.lower():
+            continue
+        
+        # Determinar última fecha de referencia
+        abonos = listar_abonos(p[0])
+        if abonos:
+            ultima_fecha = datetime.strptime(abonos[-1][3], "%Y-%m-%d").date()
+        else:
+            ultima_fecha = datetime.strptime(p[4], "%Y-%m-%d").date()
+        
+        # Calcular próxima fecha de pago
+        proxima = calcular_proxima_fecha_pago(ultima_fecha, p[7])
+        dias_diferencia = (proxima - hoy).days
+        
+        # Determinar estado
+        if dias_diferencia < 0:
+            estado = 'vencido'
+        elif dias_diferencia <= 7:
+            estado = 'proximo'
+        else:
+            estado = 'futuro'
+        
+        # Aplicar filtro de estado
+        if filtro_estado and estado != filtro_estado:
+            continue
+        
+        # Obtener información adicional
+        interes_mora = obtener_interes_mora(p[0])
+        dias_mora = calcular_dias_mora(p[0])
+        
+        # Obtener teléfono del cliente (si existe)
+        telefono = _obtener_telefono_cliente(p[1])
+        
+        evento_detallado = {
+            'fecha': proxima.strftime("%Y-%m-%d"),
+            'fecha_formateada': proxima.strftime("%d/%m/%Y"),
+            'cliente': p[1],
+            'prestamo_id': p[0],
+            'saldo': saldo,
+            'interes_mora': interes_mora,
+            'dias_mora': dias_mora,
+            'frecuencia': p[7] or 'mensual',
+            'estado': estado,
+            'dias_diferencia': dias_diferencia,
+            'telefono': telefono
+        }
+        
+        eventos_detallados.append(evento_detallado)
+        
+        # Para vista de calendario
+        eventos_calendario.append({
+            'fecha': proxima.strftime("%Y-%m-%d"),
+            'cliente': p[1],
+            'prestamo_id': p[0],
+            'saldo': saldo,
+            'estado': estado
+        })
+    
+    # Ordenar eventos
+    eventos_detallados.sort(key=lambda x: (x['fecha'], x['estado']))
+    
+    # Generar resumen
+    resumen = _calcular_resumen_calendario(eventos_detallados, hoy)
+    
+    # Generar resumen semanal
+    resumen_semanal = _generar_resumen_semanal(eventos_detallados, hoy)
+    
+    return {
+        'eventos': [(e['fecha'], e['cliente'], e['saldo']) for e in eventos_detallados[:20]],  # Compatibilidad
+        'eventos_detallados': eventos_detallados,
+        'eventos_calendario': eventos_calendario,
+        'resumen': resumen,
+        'resumen_semanal': resumen_semanal,
+        'clientes_activos': sorted(list(clientes_activos))
+    }
+
+
+def _calcular_resumen_calendario(eventos: List[Dict], hoy: date) -> Dict[str, Any]:
+    """Calcula métricas de resumen para el calendario."""
+    fecha_limite_30d = hoy + timedelta(days=30)
+    fecha_limite_7d = hoy + timedelta(days=7)
+    
+    pagos_vencidos = 0
+    monto_vencido = 0.0
+    pagos_proximos_7d = 0
+    monto_proximo_7d = 0.0
+    pagos_esperados_30d = 0
+    total_esperado_30d = 0.0
+    pagos_al_dia = 0
+    
+    for evento in eventos:
+        fecha_evento = datetime.strptime(evento['fecha'], "%Y-%m-%d").date()
+        
+        if evento['estado'] == 'vencido':
+            pagos_vencidos += 1
+            monto_vencido += evento['saldo'] + evento['interes_mora']
+        elif evento['estado'] == 'proximo':
+            pagos_proximos_7d += 1
+            monto_proximo_7d += evento['saldo']
+        else:
+            pagos_al_dia += 1
+        
+        # Contar para totales de 30 días
+        if fecha_evento <= fecha_limite_30d:
+            pagos_esperados_30d += 1
+            total_esperado_30d += evento['saldo']
+    
+    return {
+        'pagos_vencidos': pagos_vencidos,
+        'monto_vencido': monto_vencido,
+        'pagos_proximos_7d': pagos_proximos_7d,
+        'monto_proximo_7d': monto_proximo_7d,
+        'pagos_esperados_30d': pagos_esperados_30d,
+        'total_esperado_30d': total_esperado_30d,
+        'pagos_al_dia': pagos_al_dia
+    }
+
+
+def _generar_resumen_semanal(eventos: List[Dict], hoy: date) -> List[Dict[str, Any]]:
+    """Genera resumen agrupado por semanas."""
+    semanas = []
+    
+    for i in range(4):  # Próximas 4 semanas
+        inicio_semana = hoy + timedelta(weeks=i)
+        fin_semana = inicio_semana + timedelta(days=6)
+        
+        eventos_semana = [
+            e for e in eventos
+            if inicio_semana <= datetime.strptime(e['fecha'], "%Y-%m-%d").date() <= fin_semana
+        ]
+        
+        if eventos_semana:
+            monto_total = sum(e['saldo'] for e in eventos_semana)
+            clientes_unicos = len(set(e['cliente'] for e in eventos_semana))
+            
+            # Identificar eventos importantes
+            eventos_importantes = []
+            for evento in eventos_semana:
+                if evento['estado'] == 'vencido':
+                    eventos_importantes.append({
+                        'tipo': 'vencido',
+                        'descripcion': f"Pago vencido de {evento['cliente']} por ${evento['saldo']:,.0f}"
+                    })
+                elif evento['saldo'] > 1000000:  # Montos altos
+                    eventos_importantes.append({
+                        'tipo': 'alto',
+                        'descripcion': f"Pago importante de {evento['cliente']} por ${evento['saldo']:,.0f}"
+                    })
+            
+            semana_data = {
+                'numero': i + 1,
+                'fecha_inicio': inicio_semana.strftime("%d/%m"),
+                'fecha_fin': fin_semana.strftime("%d/%m"),
+                'total_pagos': len(eventos_semana),
+                'monto_total': monto_total,
+                'clientes_unicos': clientes_unicos,
+                'eventos_importantes': eventos_importantes[:3]  # Máximo 3
+            }
+            
+            semanas.append(semana_data)
+    
+    return semanas
+
+
+def _obtener_telefono_cliente(nombre_cliente: str) -> str:
+    """Obtiene el teléfono de un cliente si está disponible."""
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT telefono FROM clientes WHERE LOWER(nombre) = LOWER(?)",
+                (nombre_cliente,)
+            )
+            resultado = cursor.fetchone()
+            return resultado[0] if resultado and resultado[0] else ""
+    except Exception:
+        return ""
+
+
+def _exportar_calendario(formato: str, filtro_cliente: str = '', filtro_estado: str = ''):
+    """
+    Exporta el calendario en diferentes formatos.
+    
+    Args:
+        formato: Formato de exportación (excel, pdf, csv)
+        filtro_cliente: Filtro por cliente
+        filtro_estado: Filtro por estado
+        
+    Returns:
+        Response con archivo para descarga
+    """
+    from flask import Response
+    import io
+    
+    # Obtener datos
+    datos = _generar_datos_calendario_avanzado(filtro_cliente, filtro_estado)
+    eventos = datos['eventos_detallados']
+    
+    if formato == 'csv':
+        return _exportar_csv(eventos)
+    elif formato == 'excel':
+        return _exportar_excel(eventos)
+    elif formato == 'pdf':
+        return _exportar_pdf(eventos, datos['resumen'])
+    else:
+        return "Formato no soportado", 400
+
+
+def _exportar_csv(eventos: List[Dict]):
+    """Exporta eventos a CSV."""
+    import csv
+    import io
+    from flask import Response
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    # Encabezados
+    writer.writerow([
+        'Fecha', 'Cliente', 'Préstamo ID', 'Saldo', 'Estado', 
+        'Días Mora', 'Interés Mora', 'Frecuencia'
+    ])
+    
+    # Datos
+    for evento in eventos:
+        writer.writerow([
+            evento['fecha_formateada'],
+            evento['cliente'],
+            evento['prestamo_id'],
+            f"${evento['saldo']:,.2f}",
+            evento['estado'].title(),
+            evento['dias_mora'],
+            f"${evento['interes_mora']:,.2f}",
+            evento['frecuencia'].title()
+        ])
+    
+    output.seek(0)
+    
+    return Response(
+        output.getvalue(),
+        mimetype='text/csv',
+        headers={
+            'Content-Disposition': 'attachment; filename=calendario_pagos.csv'
+        }
+    )
+
+
+def _exportar_excel(eventos: List[Dict]):
+    """Exporta eventos a Excel (implementación básica)."""
+    # Nota: Para una implementación completa se necesitaría openpyxl
+    # Por ahora retornamos CSV con extensión xlsx
+    return _exportar_csv(eventos)
+
+
+def _exportar_pdf(eventos: List[Dict], resumen: Dict):
+    """Exporta calendario a PDF (implementación básica)."""
+    # Nota: Para una implementación completa se necesitaría reportlab
+    # Por ahora retornamos texto plano
+    from flask import Response
+    
+    contenido = f"""CALENDARIO DE PAGOS
+===================
+
+RESUMEN:
+- Pagos vencidos: {resumen['pagos_vencidos']} (${resumen['monto_vencido']:,.2f})
+- Próximos 7 días: {resumen['pagos_proximos_7d']} (${resumen['monto_proximo_7d']:,.2f})
+- Esperados 30 días: {resumen['pagos_esperados_30d']} (${resumen['total_esperado_30d']:,.2f})
+
+DETALLE DE PAGOS:
+"""
+    
+    for evento in eventos[:50]:  # Limitar a 50 eventos
+        contenido += f"""
+Fecha: {evento['fecha_formateada']}
+Cliente: {evento['cliente']}
+Préstamo: #{evento['prestamo_id']}
+Saldo: ${evento['saldo']:,.2f}
+Estado: {evento['estado'].title()}
+{'─' * 40}"""
+    
+    return Response(
+        contenido,
+        mimetype='text/plain',
+        headers={
+            'Content-Disposition': 'attachment; filename=calendario_pagos.txt'
+        }
+    )
+
+
+def _calcular_metricas_cartera() -> Dict[str, float]:
+    """Calcula las métricas principales de la cartera."""
+    prestamos = listar_prestamos()
+    cartera_total = sum(p[2] for p in prestamos)
+    saldos = [obtener_saldo_pendiente(p[0]) for p in prestamos]
+    cartera_activa = sum(saldo for saldo in saldos if saldo > 0)
+    
+    # Calcular total recuperado
+    abonos = [a for p in prestamos for a in listar_abonos(p[0])]
+    total_recuperado = sum(a[2] for a in abonos)
+    
+    # Calcular ganancia del mes actual
+    hoy = date.today()
+    inicio_mes = hoy.replace(day=1)
+    ganancia_mes = sum(
+        a[2] for a in abonos
+        if a[5] in ('interes', 'interes_mora') and a[3] >= inicio_mes.strftime("%Y-%m-%d")
+    )
+    
+    return {
+        'cartera_total': cartera_total,
+        'cartera_activa': cartera_activa,
+        'total_recuperado': total_recuperado,
+        'ganancia_mes': ganancia_mes
+    }
+
+
+def _calcular_cartera_vencida(vencidos: List) -> float:
+    """Calcula el total de cartera vencida."""
+    return sum(obtener_saldo_pendiente(id) for id, _, _, _ in vencidos)
+
+
+def _calcular_indicadores_dashboard(
+    metricas: Dict[str, float], 
+    cartera_vencida: float
+) -> Dict[str, float]:
+    """Calcula indicadores para el dashboard."""
+    cartera_activa = metricas['cartera_activa']
+    cartera_total = metricas['cartera_total']
+    
+    porcentaje_mora = (
+        round((cartera_vencida / cartera_activa) * 100, 2) 
+        if cartera_activa > 0 else 0
+    )
+    cartera_pagada = cartera_total - cartera_activa
+    
+    return {
+        'porcentaje_mora': porcentaje_mora,
+        'cartera_pagada': cartera_pagada
+    }
+
+
+def _preparar_datos_graficos_dashboard(
+    metricas: Dict[str, float], 
+    cartera_vencida: float
+) -> Dict[str, List]:
+    """Prepara datos para los gráficos del dashboard."""
+    cartera_activa = metricas['cartera_activa']
+    cartera_pagada = metricas['cartera_total'] - cartera_activa
+    
+    return {
+        'labels_pastel': ["Activa", "Pagada", "Vencida"],
+        'datos_pastel': [
+            cartera_activa - cartera_vencida, 
+            cartera_pagada, 
+            cartera_vencida
+        ]
+    }
+
+
+# ==================== FUNCIONES DE REGISTRO EN LOG ====================
+
+def _registrar_log_eliminacion_abono(
+    abono_id: int, 
+    prestamo_id: int, 
+    nombre_cliente: str,
+    monto: float, 
+    fecha: str, 
+    tipo: str
+) -> None:
+    """Registra la eliminación de un abono en el log."""
+    monto_formateado = formatear_moneda(monto)
+    
+    registrar_log(
+        "Eliminación de abono",
+        f"Abono ID: {abono_id} del préstamo ID: {prestamo_id} eliminado. " +
+        f"Cliente: {nombre_cliente}, Monto: {monto_formateado}, " +
+        f"Tipo: {tipo}, Fecha: {fecha}",
+        {
+            "abono_id": abono_id,
+            "prestamo_id": prestamo_id,
+            "cliente": nombre_cliente,
+            "monto": monto,
+            "fecha": fecha,
+            "tipo": tipo
+        }
+    )
+
+
+def _registrar_log_edicion_prestamo(
+    prestamo_id: int, 
+    datos_originales: Dict, 
+    form_data: Dict,
+    cuotas: Optional[int]
+) -> None:
+    """Registra la edición de un préstamo en el log."""
+    monto_original = formatear_moneda(datos_originales['monto'])
+    monto_nuevo = formatear_moneda(float(form_data['monto']))
+    
+    registrar_log(
+        "Edición de préstamo",
+        f"ID: {prestamo_id}, Cliente: {form_data['nombre']}, " +
+        f"Monto original: {monto_original} → Nuevo: {monto_nuevo}, " +
+        f"Interés original: {datos_originales['interes']*100:.2f}% → " +
+        f"Nuevo: {form_data['interes']}%, " +
+        f"Fecha original: {datos_originales['fecha']} → Nueva: {form_data['fecha']}",
+        {
+            "prestamo_id": prestamo_id,
+            "cliente_original": datos_originales['nombre_cliente'],
+            "monto_original": datos_originales['monto'],
+            "interes_original": datos_originales['interes'],
+            "fecha_original": datos_originales['fecha'],
+            "cuotas_original": datos_originales['cuotas'],
+            "frecuencia_original": datos_originales['frecuencia'],
+            "cliente_nuevo": form_data['nombre'],
+            "monto_nuevo": float(form_data['monto']),
+            "interes_nuevo": float(form_data['interes'])/100,
+            "fecha_nueva": form_data['fecha'],
+            "cuotas_nuevo": cuotas,
+            "frecuencia_nueva": form_data.get('frecuencia', 'mensual')
+        }
+    )
+
+
+def _registrar_log_eliminacion_prestamo(
+    prestamo_id: int, 
+    info_prestamo: Dict, 
+    total_abonos: int
+) -> None:
+    """Registra la eliminación de un préstamo en el log."""
+    monto_formateado = formatear_moneda(info_prestamo['monto'])
+    
+    registrar_log(
+        "Eliminación de préstamo",
+        f"Préstamo ID: {prestamo_id} eliminado. " +
+        f"Cliente: {info_prestamo['nombre_cliente']}, " +
+        f"Monto: {monto_formateado}, " +
+        f"Interés: {info_prestamo['interes']*100:.2f}%, " +
+        f"Fecha: {info_prestamo['fecha']}, " +
+        f"Abonos eliminados: {total_abonos}",
+        {
+            "prestamo_id": prestamo_id,
+            "cliente": info_prestamo['nombre_cliente'],
+            "monto": info_prestamo['monto'],
+            "interes": info_prestamo['interes'],
+            "fecha": info_prestamo['fecha'],
+            "total_abonos_eliminados": total_abonos
+        }
+    )
+
+
+# ==================== HISTORIAL Y AUDITORÍA ====================
+
+@app.route("/historial_acciones", methods=["GET"])
+@login_required
+def historial_acciones():
+    """
+    Muestra un historial de acciones realizadas en el sistema con filtros.
+    
+    Returns:
+        Plantilla renderizada con historial de logs
+    """
+    # Obtener parámetros de filtro
+    filtros = _obtener_filtros_historial()
+    
+    # Configurar paginación
+    registros_por_pagina = 50
+    offset = (filtros['pagina'] - 1) * registros_por_pagina
+    
+    try:
+        # Obtener logs filtrados
+        logs = obtener_logs(
+            limit=registros_por_pagina, 
+            offset=offset,
+            accion=filtros['accion'] or None,
+            fecha_inicio=filtros['fecha_inicio'] or None,
+            fecha_fin=filtros['fecha_fin'] or None
+        )
+        
+        # Obtener estadísticas y tipos de acciones
+        estadisticas = _obtener_estadisticas_logs_safe()
+        tipos_acciones = _obtener_tipos_acciones()
+        
+        return render_template(
+            "historial_acciones.html", 
+            logs=logs, 
+            estadisticas=estadisticas,
+            tipos_acciones=tipos_acciones,
+            filtros=filtros
+        )
+        
+    except Exception as e:
+        # En caso de error, mostrar los últimos 200 logs sin filtros
+        logs = obtener_logs(200)
+        return render_template(
+            "historial_acciones.html", 
+            logs=logs, 
+            error=str(e)
+        )
+
+
+@app.route("/simulador", methods=["GET", "POST"])
+@login_required
+def simulador():
+    """
+    Simulador de préstamos con cálculo de cuotas.
+    
+    Returns:
+        Plantilla renderizada con resultados de simulación
+    """
+    resultado = None
+    detalle = None
+    
+    if request.method == "POST":
+        try:
+            # Validar y procesar datos
+            datos_simulacion = _validar_datos_simulacion(request.form)
+            
+            if not datos_simulacion['valido']:
+                raise ValueError(datos_simulacion['error'])
+            
+            # Realizar simulación
+            monto = datos_simulacion['monto']
+            interes = datos_simulacion['interes_original']  # Usar tasa original, no ajustada
+            cuotas = datos_simulacion['cuotas']
+            frecuencia = datos_simulacion['frecuencia']
+            
+            detalle, total_interes = simular_prestamo(monto, interes, cuotas, frecuencia)
+            
+            # Preparar resultado
+            resultado = {
+                "monto": monto,
+                "interes_mensual": interes,
+                "cuotas": cuotas,
+                "frecuencia": frecuencia,
+                "frecuencia_texto": datos_simulacion['frecuencia_texto'],
+                "total_interes": total_interes,
+                "total_pagar": monto + total_interes,
+                "cuota_aprox": (monto + total_interes) / cuotas
+            }
+            
+        except ValueError as e:
+            resultado = {"error": f"Error de validación: {str(e)}"}
+        except Exception as e:
+            resultado = {"error": str(e)}
+            
+    return render_template("simulador.html", resultado=resultado, detalle=detalle)
+
+
+@app.route("/exportar_simulacion_pdf", methods=["POST"])
+@login_required
+def exportar_simulacion_pdf():
+    """
+    Exporta la simulación de préstamo actual a un archivo PDF.
+    
+    Returns:
+        Archivo PDF para descargar
+    """
+    try:
+        # Validar y procesar datos
+        datos_simulacion = _validar_datos_simulacion(request.form)
+        
+        if not datos_simulacion['valido']:
+            flash(datos_simulacion['error'], "danger")
+            return redirect(url_for("simulador"))
+        
+        # Obtener datos adicionales
+        nombre_cliente = request.form.get("nombre_cliente", "").strip()
+        
+        # Simular préstamo
+        detalle, total_interes = simular_prestamo(
+            datos_simulacion['monto'],
+            datos_simulacion['interes_original'],
+            datos_simulacion['cuotas'],
+            datos_simulacion['frecuencia']
+        )
+        
+        # Generar PDF
+        buffer = _generar_pdf_simulacion(
+            datos_simulacion, 
+            detalle, 
+            total_interes, 
+            nombre_cliente
+        )
+        
+        # Preparar nombre del archivo
+        nombre_archivo = _generar_nombre_archivo_pdf(nombre_cliente)
+        
+        return send_file(
+            buffer,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=nombre_archivo
+        )
+    
+    except ValueError as e:
+        flash(f"Error de validación: {str(e)}", "danger")
+        return redirect(url_for("simulador"))
+    except Exception as e:
+        flash(f"Error al generar PDF: {str(e)}", "danger")
+        return redirect(url_for("simulador"))
+
+
+@app.route("/diagnostico_logs")
+@login_required
+def diagnostico_logs():
+    """
+    Página de diagnóstico para verificar el estado de los logs.
+    
+    Returns:
+        Plantilla renderizada con información de diagnóstico
+    """
+    try:
+        diagnostico = _obtener_diagnostico_logs()
+        
+        return render_template(
+            "diagnostico_logs.html",
+            **diagnostico
+        )
+    except Exception as e:
+        return f"Error en diagnóstico: {str(e)}"
+
+
+@app.route("/panel_riesgo")
+@login_required
+def panel_riesgo():
+    """
+    Muestra el panel de control de riesgo con clasificación de préstamos.
+    
+    Returns:
+        Plantilla renderizada con datos de análisis de riesgo
+    """
+    # Obtener estadísticas generales
+    estadisticas = obtener_estadisticas_riesgo()
+    
+    # Obtener préstamos por nivel de riesgo
+    nivel_filtro = request.args.get("nivel", None)
+    prestamos = obtener_prestamos_por_riesgo(nivel_filtro)
+    
+    # Preparar datos para gráficos
+    datos_graficos = _preparar_datos_graficos_riesgo(estadisticas)
+    
+    return render_template(
+        "panel_riesgo.html",
+        estadisticas=estadisticas,
+        prestamos=prestamos,
+        nivel_filtro=nivel_filtro,
+        **datos_graficos
+    )
+
+
+# ==================== FUNCIONES AUXILIARES DE HISTORIAL ====================
+
+def _obtener_filtros_historial() -> Dict[str, Any]:
+    """Obtiene y procesa los filtros del historial de acciones."""
+    return {
+        'accion': request.args.get("accion", ""),
+        'fecha_inicio': request.args.get("fecha_inicio", ""),
+        'fecha_fin': request.args.get("fecha_fin", ""),
+        'pagina': int(request.args.get("pagina", 1))
+    }
+
+
+def _obtener_estadisticas_logs_safe() -> Optional[Dict]:
+    """Obtiene estadísticas de logs de forma segura."""
+    try:
+        return obtener_estadisticas_logs()
+    except Exception:
+        return None
+
+
+def _obtener_tipos_acciones() -> List[str]:
+    """Obtiene los tipos únicos de acciones desde la BD."""
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT DISTINCT accion FROM logs ORDER BY accion")
+            return [row[0] for row in cursor.fetchall()]
+    except Exception:
+        return []
+
+
+# ==================== FUNCIONES AUXILIARES DE SIMULACIÓN ====================
+
+def _validar_datos_simulacion(form_data: Dict) -> Dict[str, Any]:
+    """
+    Valida y procesa los datos de simulación.
+    
+    Args:
+        form_data: Datos del formulario
+        
+    Returns:
+        Diccionario con datos validados y procesados
+    """
+    try:
+        monto = float(form_data["monto"])
+        interes = float(form_data["interes"])
+        cuotas = int(form_data["cuotas"])
+        frecuencia = form_data.get("frecuencia", "mensual")
+        
+        # Validaciones
+        if monto <= 0:
+            return {'valido': False, 'error': "El monto debe ser mayor que cero"}
+        
+        if interes < 0:
+            return {'valido': False, 'error': "El interés no puede ser negativo"}
+        
+        if cuotas <= 0:
+            return {'valido': False, 'error': "El número de cuotas debe ser mayor que cero"}
+        
+        # Ajustar interés según frecuencia
+        interes_ajustado = FrequencyCalculator.adjust_interest_rate(interes, frecuencia)
+        
+        return {
+            'valido': True,
+            'monto': monto,
+            'interes_original': interes,
+            'interes_ajustado': interes_ajustado,
+            'cuotas': cuotas,
+            'frecuencia': frecuencia,
+            'frecuencia_texto': FrequencyCalculator.get_frequency_text(frecuencia)
+        }
+        
+    except (ValueError, KeyError) as e:
+        return {'valido': False, 'error': f"Error en los datos: {str(e)}"}
+
+
+
+
+# ==================== FUNCIONES DE GENERACIÓN DE PDF ====================
+
+def _generar_pdf_simulacion(
+    datos_simulacion: Dict,
+    detalle: List[Dict],
+    total_interes: float,
+    nombre_cliente: str
+) -> io.BytesIO:
+    """
+    Genera el PDF de la simulación.
+    
+    Returns:
+        Buffer con el PDF generado
+    """
+    buffer = io.BytesIO()
+    
+    # Configurar documento
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=letter,
+        rightMargin=36,
+        leftMargin=36,
+        topMargin=36,
+        bottomMargin=36
+    )
+    
+    # Preparar elementos
+    elements = []
+    estilos = _obtener_estilos_pdf()
+    colores = _obtener_colores_pdf()
+    
+    # Añadir encabezado
+    elements.append(Paragraph("SIMULACIÓN DE PRÉSTAMO", estilos['titulo']))
+    
+    # Añadir información del cliente y fecha
+    elements.extend(_generar_seccion_info_pdf(nombre_cliente, colores))
+    
+    # Añadir resumen
+    elements.append(Paragraph("Resumen de la Simulación", estilos['subtitulo']))
+    elements.append(_generar_tabla_resumen_pdf(
+        datos_simulacion, total_interes, estilos, colores
+    ))
+    elements.append(Spacer(1, 0.4*inch))
+    
+    # Añadir detalle de cuotas
+    elements.append(Paragraph("Detalle de Cuotas", estilos['subtitulo']))
+    elements.append(_generar_tabla_cuotas_pdf(detalle, estilos, colores))
+    
+    # Añadir notas finales
+    elements.extend(_generar_notas_finales_pdf(estilos))
+    
+    # Construir el PDF
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return buffer
+
+
+@lru_cache(maxsize=1)
+def _obtener_estilos_pdf() -> Dict[str, ParagraphStyle]:
+    """Obtiene los estilos para el PDF."""
+    styles = getSampleStyleSheet()
+    color_primario = colors.Color(0.12, 0.29, 0.43)
+    color_secundario = colors.Color(0.20, 0.60, 0.86)
+    color_gris_oscuro = colors.Color(0.28, 0.33, 0.41)
+    
+    return {
+        'titulo': ParagraphStyle(
+            'TituloPrincipal',
+            parent=styles['Heading1'],
+            fontName='Helvetica-Bold',
+            fontSize=18,
+            textColor=color_primario,
+            spaceAfter=16,
+            alignment=1
+        ),
+        'subtitulo': ParagraphStyle(
+            'Subtitulo',
+            parent=styles['Heading2'],
+            fontName='Helvetica-Bold',
+            fontSize=14,
+            textColor=color_secundario,
+            spaceBefore=16,
+            spaceAfter=10
+        ),
+        'normal': ParagraphStyle(
+            'Normal',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=10,
+            textColor=color_gris_oscuro,
+            spaceBefore=2,
+            spaceAfter=2
+        ),
+        'nota': ParagraphStyle(
+            'Nota',
+            parent=styles['Normal'],
+            fontName='Helvetica-Oblique',
+            fontSize=8,
+            textColor=color_gris_oscuro,
+            alignment=1
+        )
+    }
+
+
+@lru_cache(maxsize=1)
+def _obtener_colores_pdf() -> Dict[str, colors.Color]:
+    """Obtiene la paleta de colores para el PDF."""
+    return {
+        'primario': colors.Color(0.12, 0.29, 0.43),
+        'secundario': colors.Color(0.20, 0.60, 0.86),
+        'acento': colors.Color(0.16, 0.75, 0.69),
+        'gris_claro': colors.Color(0.97, 0.98, 0.99),
+        'gris_medio': colors.Color(0.89, 0.91, 0.94),
+        'gris_oscuro': colors.Color(0.28, 0.33, 0.41)
+    }
+
+
+def _generar_seccion_info_pdf(
+    nombre_cliente: str, 
+    colores: Dict
+) -> List:
+    """Genera la sección de información del cliente y fecha."""
+    info_data = []
+    
+    if nombre_cliente:
+        info_data.append(["Cliente:", nombre_cliente])
+    
+    fecha_actual = datetime.now().strftime("%d/%m/%Y %H:%M")
+    info_data.append(["Fecha de generación:", fecha_actual])
+    
+    info_table = Table(info_data, colWidths=[150, 320])
+    info_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (0, -1), colores['gris_claro']),
+        ('TEXTCOLOR', (0, 0), (0, -1), colores['primario']),
+        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('GRID', (0, 0), (-1, -1), 0.5, colores['gris_medio']),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 10),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+    ]))
+    
+    return [info_table, Spacer(1, 0.3*inch)]
+
+
+def _generar_tabla_resumen_pdf(
+    datos: Dict, 
+    total_interes: float, 
+    estilos: Dict, 
+    colores: Dict
+) -> Table:
+    """Genera la tabla de resumen para el PDF."""
+    monto = datos['monto']
+    cuotas = datos['cuotas']
+    total_pagar = monto + total_interes
+    
+    resumen_data = [
+        [Paragraph("<b>Monto del préstamo:</b>", estilos['normal']), 
+         Paragraph(f"${monto:,.2f}", estilos['normal'])],
+        
+        [Paragraph("<b>Número de cuotas:</b>", estilos['normal']), 
+         Paragraph(f"{cuotas}", estilos['normal'])],
+        
+        [Paragraph("<b>Tasa de interés:</b>", estilos['normal']), 
+         Paragraph(f"{datos['interes_original']:.2f}% ({datos['frecuencia_texto']})", estilos['normal'])],
+        
+        [Paragraph("<b>Total interés:</b>", estilos['normal']), 
+         Paragraph(f"${total_interes:,.2f}", estilos['normal'])],
+        
+        [Paragraph("<b>Total a pagar:</b>", estilos['normal']), 
+         Paragraph(f"<font color='{colors.toColor(colores['primario'])}'><b>${total_pagar:,.2f}</b></font>", estilos['normal'])],
+        
+        [Paragraph("<b>Valor por cuota:</b>", estilos['normal']), 
+         Paragraph(f"<font color='{colors.toColor(colores['primario'])}'><b>${total_pagar/cuotas:,.2f}</b></font>", estilos['normal'])]
+    ]
+    
+    resumen_table = Table(resumen_data, colWidths=[180, 290])
+    resumen_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (0, -1), colores['gris_claro']),
+        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+        ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+        ('GRID', (0, 0), (-1, -1), 0.5, colores['gris_medio']),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('LEFTPADDING', (0, 0), (0, -1), 10),
+        ('RIGHTPADDING', (1, 0), (1, -1), 20),
+        ('BACKGROUND', (0, 4), (1, 5), colors.Color(0.94, 0.97, 1.0))
+    ]))
+    
+    return resumen_table
+
+
+def _generar_tabla_cuotas_pdf(
+    detalle: List[Dict], 
+    estilos: Dict, 
+    colores: Dict
+) -> Table:
+    """Genera la tabla de cuotas para el PDF."""
+    # Encabezados
+    cuotas_headers = ["Cuota", "Saldo Inicial", "Capital", "Interés", "Total Cuota", "Saldo Final"]
+    
+    # Datos de las cuotas
+    cuotas_data = [[
+        Paragraph(f"<font color='white'><b>{h}</b></font>", estilos['normal'])
+        for h in cuotas_headers
+    ]]
+    
+    # Agregar filas de datos
+    for c in detalle:
+        cuotas_data.append([
+            Paragraph(f"{c['nro']}", estilos['normal']),
+            Paragraph(f"${c['saldo_inicial']:,.2f}", estilos['normal']),
+            Paragraph(f"${c['capital']:,.2f}", estilos['normal']),
+            Paragraph(f"${c['interes']:,.2f}", estilos['normal']),
+            Paragraph(f"<font color='{colors.toColor(colores['secundario'])}'><b>${c['total']:,.2f}</b></font>", estilos['normal']),
+            Paragraph(f"${c['saldo_final']:,.2f}", estilos['normal'])
+        ])
+    
+    # Crear tabla de cuotas
+    col_widths = [50, 100, 80, 80, 80, 100]
+    cuotas_table = Table(cuotas_data, colWidths=col_widths, repeatRows=1)
+    
+    # Estilo para tabla de cuotas
+    estilo_cuotas = [
+        ('BACKGROUND', (0, 0), (-1, 0), colores['primario']),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        ('ALIGN', (0, 1), (0, -1), 'CENTER'),
+        ('ALIGN', (1, 1), (-1, -1), 'RIGHT'),
+        ('GRID', (0, 0), (-1, -1), 0.5, colores['gris_medio']),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+        ('TOPPADDING', (0, 0), (-1, 0), 8),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 6),
+        ('TOPPADDING', (0, 1), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+    ]
+    
+    # Alternar color de fondo para las filas
+    for i in range(1, len(cuotas_data), 2):
+        estilo_cuotas.append(('BACKGROUND', (0, i), (-1, i), colores['gris_claro']))
+    
+    cuotas_table.setStyle(TableStyle(estilo_cuotas))
+    
+    return cuotas_table
+
+
+def _generar_notas_finales_pdf(estilos: Dict) -> List:
+    """Genera las notas finales del PDF."""
+    return [
+        Spacer(1, 0.5*inch),
+        Paragraph(
+            "Este documento es una simulación y no constituye un compromiso de préstamo.",
+            estilos['nota']
+        ),
+        Spacer(1, 0.1*inch),
+        Paragraph(
+            f"Generado el {datetime.now().strftime('%d/%m/%Y')} a las {datetime.now().strftime('%H:%M:%S')}",
+            estilos['nota']
+        )
+    ]
+
+
+def _generar_nombre_archivo_pdf(nombre_cliente: str) -> str:
+    """Genera el nombre del archivo PDF."""
+    nombre_archivo = "simulacion_prestamo"
+    if nombre_cliente:
+        nombre_archivo += f"_{nombre_cliente.replace(' ', '_')}"
+    nombre_archivo += f"_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+    return nombre_archivo
+
+
+# ==================== FUNCIONES AUXILIARES DE DIAGNÓSTICO ====================
+
+def _obtener_diagnostico_logs() -> Dict[str, Any]:
+    """Obtiene información de diagnóstico de los logs."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Obtener estructura de la tabla
+        cursor.execute("PRAGMA table_info(logs)")
+        columnas = cursor.fetchall()
+        
+        # Obtener estadísticas básicas
+        cursor.execute("SELECT COUNT(*) FROM logs")
+        total_logs = cursor.fetchone()[0]
+        
+        # Obtener distribución por tipo de acción
+        cursor.execute("SELECT accion, COUNT(*) FROM logs GROUP BY accion")
+        logs_por_accion = cursor.fetchall()
+        
+        # Verificar si existe la columna datos_json
+        tiene_datos_json = any(col[1] == 'datos_json' for col in columnas)
+        
+        # Obtener ejemplos de logs recientes
+        cursor.execute("SELECT * FROM logs ORDER BY id DESC LIMIT 5")
+        ejemplos_logs = cursor.fetchall()
+        
+        return {
+            'columnas': columnas,
+            'total_logs': total_logs,
+            'logs_por_accion': logs_por_accion,
+            'tiene_datos_json': tiene_datos_json,
+            'ejemplos_logs': ejemplos_logs
+        }
+
+
+# ==================== FUNCIONES AUXILIARES DE RIESGO ====================
+
+def _preparar_datos_graficos_riesgo(estadisticas: Dict) -> Dict[str, List]:
+    """Prepara los datos para los gráficos del panel de riesgo."""
+    etiquetas_nivel = [item['nivel'] for item in estadisticas['distribucion']]
+    cantidades_nivel = [item['cantidad'] for item in estadisticas['distribucion']]
+    
+    # Colores estándar para niveles de riesgo
+    colores_nivel = ['#4CAF50', '#FFC107', '#F44336']  # Verde, Amarillo, Rojo
+    
+    return {
+        'etiquetas_nivel': etiquetas_nivel,
+        'cantidades_nivel': cantidades_nivel,
+        'colores_nivel': colores_nivel
+    }
+
+# ==================== GESTIÓN DE CLIENTES ====================
+
+@app.route("/clientes")
+@login_required
+def lista_clientes():
+    """
+    Muestra la lista de clientes con sus puntajes y estadísticas.
+    
+    Returns:
+        Plantilla renderizada con lista de clientes
+    """
+    # Actualizar puntajes de todos los clientes activos
+    actualizar_puntajes_todos_clientes()
+    
+    # Obtener parámetros de filtro
+    filtros = _obtener_filtros_clientes()
+    
+    # Obtener datos de clientes
+    clientes = _obtener_clientes_filtrados(filtros)
+    estadisticas = _obtener_estadisticas_clientes()
+    
+    return render_template(
+        "clientes_avanzado.html", 
+        clientes=clientes,
+        estadisticas=estadisticas,
+        **filtros
+    )
+
+
+@app.route("/cliente/<nombre>/detalle")
+@login_required
+def cliente_detalle_avanzado(nombre: str):
+    """
+    Muestra vista detallada de un cliente con análisis completo.
+    
+    Args:
+        nombre: Nombre del cliente
+        
+    Returns:
+        Plantilla renderizada con análisis detallado del cliente
+    """
+    # Actualizar puntaje del cliente
+    actualizar_puntaje_cliente(nombre)
+    
+    # Obtener datos del cliente
+    datos_cliente = _obtener_datos_cliente_completos(nombre)
+    
+    if not datos_cliente:
+        flash("Cliente no encontrado.", "danger")
+        return redirect(url_for("lista_clientes"))
+    
+    # Obtener datos adicionales
+    historial_puntajes = _obtener_historial_puntajes(datos_cliente['id'])
+    estadisticas = calcular_estadisticas_cliente(nombre)
+    recomendaciones = obtener_recomendaciones_cliente(nombre)
+    
+    # Preparar datos para gráficos
+    graficos = _preparar_graficos_cliente(datos_cliente['id'], nombre)
+    
+    # Calcular métricas de rendimiento
+    metricas = _calcular_metricas_rendimiento_cliente(estadisticas)
+    
+    # Calcular rentabilidad del cliente
+    rentabilidad = calcular_rentabilidad_cliente(nombre)
+    
+    # Obtener historial de consolidaciones del cliente
+    historial_consolidaciones = obtener_historial_consolidaciones(nombre)
+    
+    return render_template(
+        "cliente_detalle_avanzado.html",
+        nombre=nombre.title(),
+        cliente=datos_cliente,
+        estadisticas=estadisticas,
+        recomendaciones=recomendaciones,
+        historial_puntajes=historial_puntajes,
+        prestamos=graficos['prestamos_detalle'],
+        historial_consolidaciones=historial_consolidaciones,
+        rentabilidad=rentabilidad,
+        **graficos['datos_graficos'],
+        **metricas
+    )
+
+
+@app.route("/cliente/<nombre>/actualizar_puntaje", methods=["POST"])
+@login_required
+def actualizar_puntaje_manual(nombre: str):
+    """
+    Actualiza manualmente el puntaje de un cliente.
+    
+    Args:
+        nombre: Nombre del cliente
+        
+    Returns:
+        Redirección a detalle del cliente
+    """
+    try:
+        if actualizar_puntaje_cliente(nombre):
+            registrar_log(
+                "Actualización manual de puntaje",
+                f"Puntaje del cliente {nombre} actualizado manualmente",
+                {"cliente": nombre, "accion": "actualizacion_manual_puntaje"}
+            )
+            flash("Puntaje actualizado correctamente.", "success")
+        else:
+            flash("Error al actualizar el puntaje.", "danger")
+    except Exception as e:
+        flash(f"Error: {str(e)}", "danger")
+    
+    return redirect(url_for("cliente_detalle_avanzado", nombre=nombre))
+
+
+@app.route("/registrar_abono", methods=["POST"])
+@login_required
+def registrar_abono_rapido():
+    """
+    API endpoint para registro rápido de abonos desde el calendario.
+    
+    Returns:
+        JSON con resultado de la operación
+    """
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return {"success": False, "error": "No se recibieron datos"}, 400
+        
+        prestamo_id = int(data.get('prestamo_id', 0))
+        monto = float(data.get('monto', 0))
+        tipo = data.get('tipo', 'mixto')
+        observaciones = data.get('observaciones', '')
+        
+        if not prestamo_id or monto <= 0:
+            return {"success": False, "error": "Datos inválidos"}, 400
+        
+        # Registrar abono
+        abono_id = registrar_abono(
+            prestamo_id=prestamo_id,
+            monto=monto,
+            fecha=date.today().strftime("%Y-%m-%d"),
+            tipo_abono=tipo,
+            observaciones=observaciones or "Pago registrado desde calendario"
+        )
+        
+        if abono_id:
+            # Registrar en log
+            registrar_log(
+                "Registro de abono desde calendario",
+                f"Abono de ${monto:,.2f} registrado para préstamo {prestamo_id}",
+                {"prestamo_id": prestamo_id, "monto": monto, "tipo": tipo}
+            )
+            
+            return {"success": True, "abono_id": abono_id}
+        else:
+            return {"success": False, "error": "No se pudo registrar el abono"}, 500
+            
+    except Exception as e:
+        return {"success": False, "error": f"Error interno: {str(e)}"}, 500
+
+
+@app.route("/clientes/actualizar_todos", methods=["POST"])
+@login_required
+def actualizar_todos_puntajes():
+    """
+    Actualiza los puntajes de todos los clientes.
+    
+    Returns:
+        Redirección a lista de clientes
+    """
+    try:
+        cantidad_actualizados = actualizar_puntajes_todos_clientes()
+        
+        registrar_log(
+            "Actualización masiva de puntajes",
+            f"Actualizados puntajes de {cantidad_actualizados} clientes",
+            {"cantidad_clientes": cantidad_actualizados, "accion": "actualizacion_masiva"}
+        )
+        
+        flash(f"Se actualizaron los puntajes de {cantidad_actualizados} clientes.", "success")
+        
+    except Exception as e:
+        flash(f"Error en actualización masiva: {str(e)}", "danger")
+    
+    return redirect(url_for("lista_clientes"))
+
+
+
+@app.route("/api/cliente/<nombre>/tendencias")
+@login_required
+def api_cliente_tendencias(nombre: str):
+    """
+    API endpoint que devuelve datos de tendencias para gráficos dinámicos.
+    
+    Args:
+        nombre: Nombre del cliente
+        
+    Returns:
+        JSON con datos de tendencias
+    """
+    try:
+        print(f"[INFO] Obteniendo tendencias para cliente: {nombre}")
+        
+        # Verificar que el cliente existe
+        prestamos = listar_prestamos_por_cliente(nombre)
+        if not prestamos:
+            print(f"[WARNING] No se encontraron préstamos para {nombre}")
+            return {
+                "error": f"No se encontraron datos para el cliente {nombre}",
+                "evolucion_abonos": {"meses": [], "montos": []},
+                "puntualidad": {"meses": [], "porcentajes": []}
+            }, 404
+        
+        # Obtener datos de tendencias
+        datos = obtener_tendencias_cliente_simplificadas(nombre)
+        
+        # Validar estructura de respuesta
+        if not isinstance(datos, dict):
+            print(f"[ERROR] Datos inválidos recibidos: {type(datos)}")
+            raise ValueError("Formato de datos inválido")
+        
+        # Asegurar estructura mínima
+        respuesta = {
+            "evolucion_abonos": {
+                "meses": datos.get("evolucion_abonos", {}).get("meses", []),
+                "montos": datos.get("evolucion_abonos", {}).get("montos", [])
+            },
+            "puntualidad": {
+                "meses": datos.get("puntualidad", {}).get("meses", []),
+                "porcentajes": datos.get("puntualidad", {}).get("porcentajes", [])
+            }
+        }
+        
+        print(f"[INFO] Tendencias calculadas correctamente para {nombre}")
+        print(f"[DEBUG] Meses de abonos: {len(respuesta['evolucion_abonos']['meses'])}")
+        print(f"[DEBUG] Montos de abonos: {len(respuesta['evolucion_abonos']['montos'])}")
+        
+        return respuesta
+        
+    except Exception as e:
+        print(f"[ERROR] Error procesando tendencias para {nombre}: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        
+        return {
+            "error": f"Error interno del servidor: {str(e)}",
+            "evolucion_abonos": {"meses": [], "montos": []},
+            "puntualidad": {"meses": [], "porcentajes": []}
+        }, 500
+
+
+
+# ==================== CONSOLIDACIÓN DE PRÉSTAMOS ====================
+
+@app.route("/consolidacion")
+@login_required
+def consolidacion_inicio():
+    """Página principal de consolidación de préstamos."""
+    clientes_elegibles = _obtener_clientes_elegibles_consolidacion()
+    
+    return render_template(
+        "consolidacion_inicio.html", 
+        clientes=clientes_elegibles
+    )
+
+
+@app.route("/consolidacion/cliente/<nombre_cliente>")
+@login_required
+def consolidacion_cliente(nombre_cliente: str):
+    """
+    Muestra los préstamos consolidables de un cliente específico.
+    
+    Args:
+        nombre_cliente: Nombre del cliente
+        
+    Returns:
+        Plantilla con préstamos consolidables
+    """
+    prestamos_consolidables = obtener_prestamos_consolidables(nombre_cliente)
+    
+    if len(prestamos_consolidables) < 2:
+        flash(
+            f"El cliente {nombre_cliente} no tiene suficientes préstamos activos para consolidar.", 
+            "warning"
+        )
+        return redirect(url_for("consolidacion_inicio"))
+    
+    historial = obtener_historial_consolidaciones(nombre_cliente)
+    
+    return render_template(
+        "consolidacion_cliente.html", 
+        cliente=nombre_cliente.title(),
+        prestamos=prestamos_consolidables,
+        historial=historial
+    )
+
+
+@app.route("/consolidacion/simular", methods=["POST"])
+@login_required
+def consolidacion_simular():
+    """API endpoint para simular una consolidación."""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return {"error": "No se recibieron datos"}, 400
+        
+        # Validar y procesar datos
+        datos_simulacion = _validar_datos_consolidacion(data)
+        
+        if not datos_simulacion['valido']:
+            return {"error": datos_simulacion['error']}, 400
+        
+        # Calcular propuesta de consolidación
+        analisis = calcular_consolidacion_propuesta(
+            datos_simulacion['prestamos_ids'],
+            datos_simulacion['nueva_tasa'],
+            datos_simulacion['nuevas_cuotas'],
+            datos_simulacion['nueva_frecuencia']
+        )
+        
+        if "error" in analisis:
+            return {"error": analisis["error"]}, 400
+        
+        return analisis
+        
+    except Exception as e:
+        return {"error": f"Error procesando simulación: {str(e)}"}, 500
+
+
+@app.route("/consolidacion/ejecutar", methods=["POST"])
+@login_required
+def consolidacion_ejecutar():
+    """Ejecuta la consolidación de préstamos."""
+    try:
+        # Validar datos del formulario
+        datos = _procesar_formulario_consolidacion(request.form)
+        
+        if not datos['valido']:
+            flash(datos['error'], "danger")
+            return redirect(request.referrer or url_for("consolidacion_inicio"))
+        
+        # Ejecutar consolidación
+        resultado = ejecutar_consolidacion(
+            datos['prestamos_ids'],
+            datos['nueva_tasa'],
+            datos['nuevas_cuotas'],
+            datos['nueva_frecuencia'],
+            datos['observaciones']
+        )
+        
+        if "error" in resultado:
+            flash(f"Error en la consolidación: {resultado['error']}", "danger")
+            return redirect(request.referrer or url_for("consolidacion_inicio"))
+        
+        # Registrar en log
+        _registrar_log_consolidacion(resultado, datos)
+        
+        flash(
+            f"¡Consolidación exitosa! Nuevo préstamo #{resultado['nuevo_prestamo_id']} creado. " +
+            f"Ahorro estimado: ${resultado['analisis']['beneficios']['ahorro_total']:,.2f}", 
+            "success"
+        )
+        
+        return redirect(url_for("historial", prestamo_id=resultado["nuevo_prestamo_id"]))
+        
+    except Exception as e:
+        flash(f"Error ejecutando consolidación: {str(e)}", "danger")
+        return redirect(request.referrer or url_for("consolidacion_inicio"))
+
+
+@app.route("/consolidacion/historial")
+@login_required
+def consolidacion_historial():
+    """Muestra el historial completo de consolidaciones realizadas."""
+    # Obtener filtro por cliente
+    cliente_filtro = request.args.get("cliente", "").strip()
+    
+    # Obtener datos
+    consolidaciones = _obtener_consolidaciones_filtradas(cliente_filtro)
+    clientes_con_consolidaciones = _obtener_clientes_con_consolidaciones()
+    
+    return render_template(
+        "consolidacion_historial.html", 
+        consolidaciones=consolidaciones,
+        clientes=clientes_con_consolidaciones,
+        cliente_filtro=cliente_filtro
+    )
+
+
+@app.route("/consolidacion/detalle/<int:consolidacion_id>")
+@login_required
+def consolidacion_detalle(consolidacion_id: int):
+    """
+    Muestra detalles específicos de una consolidación.
+    
+    Args:
+        consolidacion_id: ID de la consolidación
+        
+    Returns:
+        Plantilla con detalles de consolidación
+    """
+    consolidacion = obtener_detalles_consolidacion(consolidacion_id)
+    
+    if not consolidacion:
+        flash("Consolidación no encontrada.", "danger")
+        return redirect(url_for("consolidacion_historial"))
+    
+    return render_template(
+        "consolidacion_detalle.html", 
+        consolidacion=consolidacion
+    )
+
+
+@app.route("/consolidacion/deshacer/<int:consolidacion_id>", methods=["POST"])
+@login_required
+def consolidacion_deshacer(consolidacion_id: int):
+    """
+    Deshace una consolidación, reactivando los préstamos originales.
+    
+    Args:
+        consolidacion_id: ID de la consolidación a deshacer
+        
+    Returns:
+        Redirect con mensaje de resultado
+    """
+    try:
+        resultado = deshacer_consolidacion(consolidacion_id)
+        
+        if "error" in resultado:
+            flash(f"Error al deshacer consolidación: {resultado['error']}", "danger")
+        else:
+            flash(
+                f"¡Consolidación deshecha exitosamente! "
+                f"{len(resultado['prestamos_reactivados'])} préstamos reactivados para {resultado['cliente']}. "
+                f"Se eliminaron {resultado['abonos_eliminados']} abonos de consolidación.",
+                "success"
+            )
+            
+            # Log de la operación
+            _registrar_log_consolidacion({
+                "operacion": "DESHACER",
+                "consolidacion_id": consolidacion_id,
+                "prestamos_reactivados": resultado['prestamos_reactivados'],
+                "cliente": resultado['cliente']
+            }, {"accion": "deshacer_consolidacion"})
+    
+    except Exception as e:
+        flash(f"Error inesperado al deshacer consolidación: {str(e)}", "danger")
+    
+    return redirect(url_for("consolidacion_historial"))
+
+
+# ==================== FUNCIONES AUXILIARES DE CLIENTES ====================
+
+def _obtener_filtros_clientes() -> Dict[str, Any]:
+    """Obtiene y procesa los filtros de la lista de clientes."""
+    return {
+        'filtro_categoria': request.args.get("categoria", ""),
+        'ordenar_por': request.args.get("orden", "puntaje_desc"),
+        'buscar': request.args.get("buscar", "").strip()
+    }
+
+
+def _obtener_clientes_filtrados(filtros: Dict) -> List[Dict]:
+    """Obtiene la lista de clientes aplicando filtros."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Construir consulta
+        query = """
+            SELECT c.id, c.nombre, c.puntaje_crediticio, c.categoria_riesgo,
+                   c.total_prestamos_historicos, c.prestamos_activos, c.prestamos_finalizados,
+                   c.total_abonado_historico, c.promedio_dias_pago, c.ultimo_prestamo
+            FROM clientes c
+            WHERE 1=1
+        """
+        params = []
+        
+        # Aplicar filtros
+        if filtros['filtro_categoria']:
+            query += " AND c.categoria_riesgo = ?"
+            params.append(filtros['filtro_categoria'])
+        
+        if filtros['buscar']:
+            query += " AND LOWER(c.nombre) LIKE ?"
+            params.append(f"%{filtros['buscar'].lower()}%")
+        
+        # Aplicar ordenamiento
+        orden_map = {
+            "puntaje_desc": "c.puntaje_crediticio DESC",
+            "puntaje_asc": "c.puntaje_crediticio ASC",
+            "nombre": "c.nombre ASC",
+            "ultimo_prestamo": "c.ultimo_prestamo DESC"
+        }
+        query += f" ORDER BY {orden_map.get(filtros['ordenar_por'], 'c.puntaje_crediticio DESC')}"
+        
+        cursor.execute(query, params)
+        clientes_raw = cursor.fetchall()
+        
+        # Procesar datos
+        clientes = []
+        for cliente in clientes_raw:
+            recomendaciones = obtener_recomendaciones_cliente(cliente[1])
+            
+            clientes.append({
+                'id': cliente[0],
+                'nombre': cliente[1],
+                'puntaje': cliente[2],
+                'categoria': cliente[3],
+                'total_prestamos': cliente[4],
+                'activos': cliente[5],
+                'finalizados': cliente[6],
+                'total_abonado': cliente[7] or 0,
+                'promedio_dias': cliente[8],
+                'ultimo_prestamo': cliente[9],
+                'recomendaciones': recomendaciones[:2]
+            })
+        
+        return clientes
+
+
+def _obtener_estadisticas_clientes() -> Dict[str, Any]:
+    """Obtiene estadísticas generales de clientes."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                COUNT(*) as total_clientes,
+                AVG(puntaje_crediticio) as puntaje_promedio,
+                COUNT(CASE WHEN categoria_riesgo = 'BAJO' THEN 1 END) as bajo_riesgo,
+                COUNT(CASE WHEN categoria_riesgo = 'MEDIO' THEN 1 END) as medio_riesgo,
+                COUNT(CASE WHEN categoria_riesgo = 'ALTO' THEN 1 END) as alto_riesgo
+            FROM clientes
+        """)
+        
+        stats = cursor.fetchone()
+        
+        return {
+            'total_clientes': stats[0],
+            'puntaje_promedio': round(stats[1], 0) if stats[1] else 500,
+            'bajo_riesgo': stats[2],
+            'medio_riesgo': stats[3],
+            'alto_riesgo': stats[4]
+        }
+
+
+def _obtener_datos_cliente_completos(nombre: str) -> Optional[Dict]:
+    """Obtiene todos los datos de un cliente."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT * FROM clientes WHERE LOWER(nombre) = LOWER(?)",
+            (nombre,)
+        )
+        cliente_data = cursor.fetchone()
+        
+        if cliente_data:
+            return dict(cliente_data)
+    return None
+
+
+def _obtener_historial_puntajes(cliente_id: int) -> List:
+    """Obtiene el historial de cambios de puntaje de un cliente."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT puntaje_anterior, puntaje_nuevo, motivo, fecha_cambio
+            FROM historial_puntajes
+            WHERE cliente_id = ?
+            ORDER BY fecha_cambio DESC
+            LIMIT 10
+        """, (cliente_id,))
+        
+        return cursor.fetchall()
+
+
+def _preparar_graficos_cliente(cliente_id: int, nombre: str) -> Dict:
+    """Prepara los datos para los gráficos del cliente."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Evolución de puntaje
+        cursor.execute("""
+            SELECT fecha_cambio, puntaje_nuevo
+            FROM historial_puntajes
+            WHERE cliente_id = ?
+            ORDER BY fecha_cambio ASC
+        """, (cliente_id,))
+        
+        evolucion_puntaje = cursor.fetchall()
+        
+        if evolucion_puntaje:
+            fechas_puntaje = [row[0][:10] for row in evolucion_puntaje]
+            valores_puntaje = [row[1] for row in evolucion_puntaje]
+        else:
+            fecha_actual = datetime.now().strftime("%Y-%m-%d")
+            fechas_puntaje = [fecha_actual]
+            cursor.execute(
+                "SELECT puntaje_crediticio FROM clientes WHERE id = ?",
+                (cliente_id,)
+            )
+            valores_puntaje = [cursor.fetchone()[0]]
+        
+        # Distribución de préstamos por monto
+        prestamos = listar_prestamos_por_cliente(nombre)
+        distribucion_montos = _calcular_distribucion_montos(prestamos)
+        
+        # Procesar préstamos con proyección
+        prestamos_detalle = _procesar_prestamos_cliente(prestamos)
+        
+        return {
+            'datos_graficos': {
+                'fechas_puntaje': fechas_puntaje,
+                'valores_puntaje': valores_puntaje,
+                'labels_montos': list(distribucion_montos.keys()),
+                'datos_montos': list(distribucion_montos.values())
+            },
+            'prestamos_detalle': prestamos_detalle
+        }
+
+
+def _calcular_distribucion_montos(prestamos: List) -> Dict[str, int]:
+    """Calcula la distribución de préstamos por categoría de monto."""
+    distribucion = {
+        'Pequeño (< $500K)': 0,
+        'Mediano ($500K-$2M)': 0,
+        'Grande (> $2M)': 0
+    }
+    
+    for prestamo in prestamos:
+        monto = prestamo[2]
+        if monto < 500000:
+            distribucion['Pequeño (< $500K)'] += 1
+        elif monto < 2000000:
+            distribucion['Mediano ($500K-$2M)'] += 1
+        else:
+            distribucion['Grande (> $2M)'] += 1
+    
+    return distribucion
+
+
+def _calcular_metricas_rendimiento_cliente(estadisticas: Dict) -> Dict[str, float]:
+    """Calcula métricas de rendimiento para un cliente."""
+    total_prestado = estadisticas.get('monto_total_historico', 0)
+    total_abonado = estadisticas.get('total_abonado', 0)
+    
+    porcentaje_recuperacion = (
+        (total_abonado / total_prestado * 100) 
+        if total_prestado > 0 else 0
+    )
+    
+    return {
+        'porcentaje_recuperacion': round(porcentaje_recuperacion, 2),
+        'total_prestado': total_prestado,
+        'total_abonado': total_abonado
+    }
+
+
+def actualizar_puntajes_todos_clientes() -> int:
+    """
+    Actualiza los puntajes de todos los clientes registrados.
+    
+    Returns:
+        Número de clientes actualizados
+    """
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            
+            # Obtener todos los clientes
+            cursor.execute("SELECT nombre FROM clientes")
+            clientes = cursor.fetchall()
+            
+            # Si no hay clientes, poblar desde préstamos
+            if not clientes:
+                poblar_datos_clientes_existentes()
+                cursor.execute("SELECT nombre FROM clientes")
+                clientes = cursor.fetchall()
+            
+            cantidad_actualizados = 0
+            
+            for (nombre_cliente,) in clientes:
+                if actualizar_puntaje_cliente(nombre_cliente):
+                    cantidad_actualizados += 1
+            
+            return cantidad_actualizados
+            
+    except Exception as e:
+        print(f"[ERROR] Error en actualización masiva: {e}")
+        return 0
+
+
+# ==================== FUNCIONES AUXILIARES DE CONSOLIDACIÓN ====================
+
+def _obtener_clientes_elegibles_consolidacion() -> List[Dict]:
+    """Obtiene clientes elegibles para consolidación."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT p.nombre_cliente, COUNT(*) as total_prestamos,
+                   SUM(p.monto) as capital_total,
+                   AVG(p.interes) as promedio_interes
+            FROM prestamos p
+            LEFT JOIN consolidacion_prestamos cp ON p.id = cp.prestamo_original_id
+            WHERE cp.prestamo_original_id IS NULL
+            GROUP BY LOWER(p.nombre_cliente)
+            HAVING COUNT(*) >= 2
+            ORDER BY COUNT(*) DESC, p.nombre_cliente
+        """)
+        
+        clientes_raw = cursor.fetchall()
+        clientes_elegibles = []
+        
+        for c in clientes_raw:
+            nombre_cliente = c[0]
+            prestamos_consolidables = obtener_prestamos_consolidables(nombre_cliente)
+            
+            # Solo incluir si hay al menos 2 préstamos con saldo > 0
+            prestamos_activos = [
+                p for p in prestamos_consolidables 
+                if p["saldo_actual"] > 1
+            ]
+            
+            if len(prestamos_activos) >= 2:
+                total_saldo_pendiente = sum(p["saldo_actual"] for p in prestamos_activos)
+                
+                clientes_elegibles.append({
+                    "nombre": nombre_cliente,
+                    "total_prestamos": len(prestamos_activos),
+                    "capital_total": c[2],
+                    "saldo_pendiente": total_saldo_pendiente,
+                    "promedio_interes": c[3],
+                    "prestamos": prestamos_activos
+                })
+        
+        return clientes_elegibles
+
+
+def _validar_datos_consolidacion(data: Dict) -> Dict[str, Any]:
+    """Valida los datos de consolidación."""
+    try:
+        prestamos_ids = data.get("prestamos_ids", [])
+        nueva_tasa = float(data.get("nueva_tasa", 0)) / 100
+        nuevas_cuotas = data.get("nuevas_cuotas")
+        nueva_frecuencia = data.get("nueva_frecuencia", "mensual")
+        
+        if nuevas_cuotas:
+            nuevas_cuotas = int(nuevas_cuotas)
+            
+        if not prestamos_ids or len(prestamos_ids) < 2:
+            return {
+                'valido': False,
+                'error': "Debe seleccionar al menos 2 préstamos"
+            }
+        
+        if nueva_tasa < 0:
+            return {
+                'valido': False,
+                'error': "La tasa no puede ser negativa"
+            }
+        
+        return {
+            'valido': True,
+            'prestamos_ids': prestamos_ids,
+            'nueva_tasa': nueva_tasa,
+            'nuevas_cuotas': nuevas_cuotas,
+            'nueva_frecuencia': nueva_frecuencia
+        }
+        
+    except (ValueError, TypeError) as e:
+        return {
+            'valido': False,
+            'error': f"Error en los datos: {str(e)}"
+        }
+
+
+def _procesar_formulario_consolidacion(form_data: Dict) -> Dict[str, Any]:
+    """Procesa y valida el formulario de consolidación."""
+    try:
+        prestamos_ids = form_data.getlist("prestamos_ids")
+        prestamos_ids = [int(id) for id in prestamos_ids if id]
+        
+        if len(prestamos_ids) < 2:
+            return {
+                'valido': False,
+                'error': "Debe seleccionar al menos 2 préstamos para consolidar."
+            }
+        
+        nueva_tasa = float(form_data["nueva_tasa"]) / 100
+        nuevas_cuotas = form_data.get("nuevas_cuotas")
+        nueva_frecuencia = form_data.get("nueva_frecuencia", "mensual")
+        observaciones = form_data.get("observaciones", "")
+        
+        if nuevas_cuotas:
+            nuevas_cuotas = int(nuevas_cuotas)
+        
+        return {
+            'valido': True,
+            'prestamos_ids': prestamos_ids,
+            'nueva_tasa': nueva_tasa,
+            'nuevas_cuotas': nuevas_cuotas,
+            'nueva_frecuencia': nueva_frecuencia,
+            'observaciones': observaciones
+        }
+        
+    except (ValueError, TypeError) as e:
+        return {
+            'valido': False,
+            'error': f"Error de validación: {str(e)}"
+        }
+
+
+def _registrar_log_consolidacion(resultado: Dict, datos: Dict) -> None:
+    """Registra la consolidación en el log."""
+    registrar_log(
+        "Consolidación de préstamos",
+        f"Cliente: {resultado['analisis']['cliente']}, " +
+        f"Préstamos consolidados: {resultado['prestamos_consolidados']}, " +
+        f"Nuevo préstamo ID: {resultado['nuevo_prestamo_id']}, " +
+        f"Nueva tasa: {datos['nueva_tasa']*100:.2f}%, " +
+        f"Ahorro estimado: ${resultado['analisis']['beneficios']['ahorro_total']:,.2f}",
+        {
+            "consolidacion_id": resultado["consolidacion_id"],
+            "nuevo_prestamo_id": resultado["nuevo_prestamo_id"],
+            "prestamos_consolidados": datos['prestamos_ids'],
+            "cliente": resultado["analisis"]["cliente"],
+            "nueva_tasa": datos['nueva_tasa'],
+            "nuevas_cuotas": datos['nuevas_cuotas'],
+            "ahorro_estimado": resultado["analisis"]["beneficios"]["ahorro_total"]
+        }
+    )
+
+
+def _obtener_consolidaciones_filtradas(cliente_filtro: str) -> List:
+    """Obtiene consolidaciones aplicando filtros."""
+    if cliente_filtro:
+        return obtener_historial_consolidaciones(cliente_filtro)
+    return obtener_historial_consolidaciones()
+
+
+def _obtener_clientes_con_consolidaciones() -> List[str]:
+    """Obtiene lista de clientes que tienen consolidaciones."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT DISTINCT p.nombre_cliente
+            FROM consolidaciones c
+            JOIN prestamos p ON c.prestamo_consolidado_id = p.id
+            ORDER BY p.nombre_cliente
+        """)
+        return [row[0] for row in cursor.fetchall()]
+
+
+# app.py - Parte 5 (Final)
+
+# ==================== FLUJO DE CAJA ====================
+
+@app.route("/flujo_caja")
+@login_required
+def flujo_caja_inicio():
+    """
+    Página principal del flujo de caja proyectado.
+
+    Returns:
+        Plantilla renderizada con resumen y gráficos del flujo de caja
+    """
+    try:
+        # Generar alertas actualizadas
+        generar_alertas_flujo_caja()
+
+        # Obtener datos para el dashboard
+        resumen = obtener_resumen_flujo_caja()
+        alertas = obtener_alertas_flujo_activas()
+        flujo_semanal = obtener_flujo_semanal()
+
+        return render_template(
+            "flujo_caja_inicio.html",
+            resumen=resumen,
+            alertas=alertas,
+            flujo_semanal=flujo_semanal
+        )
+    except Exception as e:
+        flash(f"Error al cargar flujo de caja: {str(e)}", "danger")
+        return redirect(url_for("index"))
+
+
+@app.route("/flujo_caja/detallado")
+@login_required
+def flujo_caja_detallado():
+    """
+    Vista detallada del flujo de caja día por día.
+
+    Returns:
+        Plantilla renderizada con flujo detallado
+    """
+    # Obtener parámetros
+    dias_proyeccion = int(request.args.get('dias', 90))
+
+    # Calcular flujo de caja
+    flujo = calcular_flujo_caja_proyectado(dias_proyeccion)
+
+    # Obtener movimientos manuales
+    movimientos_manuales = obtener_movimientos_proyectados(
+        flujo['fecha_inicio'],
+        flujo['fecha_fin']
+    )
+
+    return render_template(
+        "flujo_caja_detallado.html",
+        flujo=flujo,
+        movimientos_manuales=movimientos_manuales,
+        dias_proyeccion=dias_proyeccion
+    )
+
+
+@app.route("/flujo_caja/movimiento", methods=["GET", "POST"])
+@login_required
+def flujo_caja_movimiento():
+    """
+    Gestiona el registro de movimientos manuales proyectados.
+    
+    Returns:
+        Formulario de registro o redirección tras guardar
+    """
+    if request.method == "POST":
+        try:
+            # Validar datos
+            datos_movimiento = _validar_datos_movimiento(request.form)
+            
+            if not datos_movimiento['valido']:
+                flash(datos_movimiento['error'], "danger")
+                return redirect(request.url)
+            
+            # Registrar movimiento
+            movimiento_id = registrar_movimiento_proyectado(
+                **datos_movimiento['datos']
+            )
+            
+            # Registrar en log
+            _registrar_log_movimiento(movimiento_id, datos_movimiento['datos'])
+            
+            flash(
+                f"Movimiento {datos_movimiento['datos']['tipo_movimiento'].lower()} registrado exitosamente.", 
+                "success"
+            )
+            return redirect(url_for("flujo_caja_inicio"))
+            
+        except Exception as e:
+            flash(f"Error al registrar movimiento: {str(e)}", "danger")
+    
+    # Para GET, mostrar formulario
+    fecha_minima = date.today().strftime('%Y-%m-%d')
+    return render_template("flujo_caja_movimiento.html", fecha_minima=fecha_minima)
+
+
+@app.route("/flujo_caja/analizar_prestamo", methods=["GET", "POST"])
+@login_required
+def flujo_caja_analizar_prestamo():
+    """
+    Analiza la viabilidad de un nuevo préstamo basado en flujo de caja.
+    
+    Returns:
+        Formulario de análisis o resultados
+    """
+    analisis = None
+    
+    if request.method == "POST":
+        try:
+            # Validar datos
+            datos_analisis = _validar_datos_analisis_prestamo(request.form)
+            
+            if not datos_analisis['valido']:
+                flash(datos_analisis['error'], "danger")
+                return redirect(request.url)
+            
+            # Realizar análisis
+            analisis = analizar_capacidad_prestamo(
+                datos_analisis['monto_solicitado'],
+                datos_analisis['fecha_entrega']
+            )
+            
+            # Registrar consulta en log
+            _registrar_log_analisis_prestamo(datos_analisis, analisis)
+            
+        except Exception as e:
+            flash(f"Error en análisis: {str(e)}", "danger")
+    
+    fecha_minima = date.today().strftime('%Y-%m-%d')
+    return render_template("flujo_caja_analizar.html", analisis=analisis, fecha_minima=fecha_minima)
+
+
+@app.route("/flujo_caja/configuracion", methods=["GET", "POST"])
+@login_required
+def flujo_caja_configuracion():
+    """
+    Gestiona la configuración del sistema de flujo de caja.
+
+    Returns:
+        Formulario de configuración
+    """
+    if request.method == "POST":
+        try:
+            # Validar configuraciones
+            config_validada = _validar_configuracion_flujo(request.form)
+            
+            if not config_validada['valido']:
+                flash(config_validada['error'], "danger")
+                return redirect(request.url)
+            
+            # Actualizar configuraciones
+            _actualizar_configuraciones_flujo(config_validada['valores'])
+            
+            # Registrar en log
+            _registrar_log_configuracion_flujo(config_validada['valores'])
+            
+            flash("Configuración actualizada exitosamente.", "success")
+            return redirect(url_for("flujo_caja_inicio"))
+
+        except Exception as e:
+            flash(f"Error al actualizar configuración: {str(e)}", "danger")
+
+    # Obtener configuración actual
+    configuracion = _obtener_configuracion_actual_flujo()
+    return render_template("flujo_caja_configuracion.html", configuracion=configuracion)
+
+
+@app.route("/flujo_caja/alertas")
+@login_required
+def flujo_caja_alertas():
+    """
+    Muestra las alertas de flujo de caja.
+
+    Returns:
+        Plantilla renderizada con alertas
+    """
+    alertas = obtener_alertas_flujo_activas()
+    return render_template("flujo_caja_alertas.html", alertas=alertas)
+
+
+@app.route("/flujo_caja/alerta/<int:alerta_id>/marcar_leida", methods=["POST"])
+@login_required
+def flujo_caja_marcar_alerta_leida(alerta_id: int):
+    """
+    Marca una alerta como leída.
+
+    Args:
+        alerta_id: ID de la alerta
+
+    Returns:
+        Redirección a alertas
+    """
+    try:
+        if marcar_alerta_como_leida(alerta_id):
+            flash("Alerta marcada como leída.", "success")
+        else:
+            flash("No se pudo marcar la alerta.", "danger")
+    except Exception as e:
+        flash(f"Error al marcar alerta: {str(e)}", "danger")
+
+    return redirect(url_for("flujo_caja_alertas"))
+
+# Alias permanente para compatibilidad hacia atrás
+
+
+
+@app.route("/api/flujo_caja/datos")
+@login_required
+def api_flujo_caja_datos():
+    """
+    API endpoint que devuelve datos del flujo de caja para gráficos.
+
+    Returns:
+        JSON con datos del flujo de caja
+    """
+    try:
+        dias = int(request.args.get('dias', 30))
+        flujo = calcular_flujo_caja_proyectado(dias)
+
+        # Preparar datos para gráficos
+        datos_graficos = _preparar_datos_graficos_flujo(flujo)
+        
+        return {
+            **datos_graficos,
+            'saldo_inicial': flujo['saldo_inicial'],
+            'saldo_final': flujo['saldo_final_proyectado']
+        }
+
+    except Exception as e:
+        return {'error': str(e)}, 500
+    
+@app.route("/api/flujo_caja/objetivo")
+@login_required
+def api_flujo_caja_objetivo():
+    """
+    Devuelve la fecha estimada para alcanzar un monto objetivo.
+    Parámetros GET:
+    - monto: número (obligatorio)
+    - tipo: 'interes' (default) o 'liquidez'
+    """
+    try:
+        monto = float(request.args.get('monto', '0'))
+        tipo = request.args.get('tipo', 'interes').lower()
+        if monto <= 0:
+            return {'ok': False, 'error': 'El monto debe ser > 0'}, 400
+
+        solo_intereses = (tipo == 'interes')
+        fecha = fecha_para_objetivo_liquidez(monto, solo_intereses=solo_intereses)
+        return {'ok': True, 'fecha': fecha, 'tipo': tipo}
+    except Exception as e:
+        return {'ok': False, 'error': str(e)}, 500
+
+
+# =============================================================================
+# APIs DE BÚSQUEDA OPTIMIZADA
+# =============================================================================
+
+@app.route("/api/search/clients")
+@login_required
+def search_clients_api():
+    """API para búsqueda de clientes en tiempo real"""
+    try:
+        query = request.args.get('q', '').strip()
+        if len(query) < 2:
+            return jsonify({'results': []})
+        
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            
+            # Búsqueda por nombre
+            cursor.execute("""
+                SELECT c.nombre, c.puntaje_crediticio, c.categoria_riesgo, c.prestamos_activos,
+                       c.total_prestamos_historicos
+                FROM clientes c
+                WHERE c.nombre LIKE ?
+                ORDER BY c.nombre
+                LIMIT 10
+            """, (f'%{query}%',))
+            
+            results = []
+            for row in cursor.fetchall():
+                results.append({
+                    'id': row[0],  # Nombre como ID
+                    'title': row[0],  # Nombre
+                    'subtitle': f"Puntaje: {row[1]} • Riesgo: {row[2]} • {row[4]} préstamos históricos",
+                    'type': 'client',
+                    'url': f'/cliente/{row[0]}'
+                })
+            
+            return jsonify({'results': results})
+            
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route("/api/search/loans")
+@login_required  
+def search_loans_api():
+    """API para búsqueda de préstamos en tiempo real"""
+    try:
+        query = request.args.get('q', '').strip()
+        if len(query) < 2:
+            return jsonify({'results': []})
+        
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            
+            # Búsqueda por cliente o ID de préstamo
+            cursor.execute("""
+                SELECT p.id, p.nombre_cliente, p.monto, p.fecha, p.fecha_vencimiento
+                FROM prestamos p
+                WHERE CAST(p.id AS TEXT) LIKE ? OR p.nombre_cliente LIKE ?
+                ORDER BY p.fecha DESC
+                LIMIT 10
+            """, (f'%{query}%', f'%{query}%'))
+            
+            results = []
+            for row in cursor.fetchall():
+                monto_formateado = f"${row[2]:,.0f}" if row[2] else "N/A"
+                results.append({
+                    'id': row[0],
+                    'title': f"Préstamo #{row[0]}",
+                    'subtitle': f"{row[1]} • {monto_formateado} • {row[3][:10] if row[3] else 'N/A'}",
+                    'type': 'loan', 
+                    'url': f'/prestamo/{row[0]}'
+                })
+            
+            return jsonify({'results': results})
+            
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route("/api/lazy/<data_type>")
+@login_required
+def lazy_load_data_api(data_type):
+    """API para lazy loading de datos pesados"""
+    try:
+        offset = int(request.args.get('offset', 0))
+        limit = int(request.args.get('limit', 20))
+        
+        if data_type == 'loans':
+            return _lazy_load_loans(offset, limit)
+        elif data_type == 'payments':
+            return _lazy_load_payments(offset, limit) 
+        elif data_type == 'clients':
+            return _lazy_load_clients(offset, limit)
+        else:
+            return jsonify({'error': 'Tipo de datos no válido'}), 400
+            
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+def _lazy_load_loans(offset, limit):
+    """Cargar préstamos paginados"""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, nombre_cliente, monto, fecha, fecha_vencimiento
+            FROM prestamos 
+            ORDER BY fecha DESC
+            LIMIT ? OFFSET ?
+        """, (limit, offset))
+        
+        loans = cursor.fetchall()
+        html_rows = []
+        
+        for loan in loans:
+            monto_fmt = f"${loan[2]:,.0f}" if loan[2] else "N/A"
+            fecha_fmt = loan[3][:10] if loan[3] else "N/A"
+            venc_fmt = loan[4][:10] if loan[4] else "N/A"
+            
+            html_rows.append(f"""
+                <tr data-loan-id="{loan[0]}">
+                    <td>{loan[0]}</td>
+                    <td class="loan-client">{loan[1]}</td>
+                    <td class="loan-amount">{monto_fmt}</td>
+                    <td class="loan-date">{fecha_fmt}</td>
+                    <td>{venc_fmt}</td>
+                </tr>
+            """)
+        
+        return jsonify({'html': ''.join(html_rows)})
+
+def _lazy_load_payments(offset, limit):
+    """Cargar abonos paginados"""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT a.id, p.nombre_cliente, a.monto, a.fecha, a.tipo
+            FROM abonos a
+            JOIN prestamos p ON a.prestamo_id = p.id
+            ORDER BY a.fecha DESC
+            LIMIT ? OFFSET ?
+        """, (limit, offset))
+        
+        payments = cursor.fetchall()
+        html_rows = []
+        
+        for payment in payments:
+            monto_fmt = f"${payment[2]:,.0f}" if payment[2] else "N/A"
+            fecha_fmt = payment[3][:10] if payment[3] else "N/A"
+            
+            html_rows.append(f"""
+                <tr>
+                    <td>{payment[0]}</td>
+                    <td>{payment[1]}</td>
+                    <td>{monto_fmt}</td>
+                    <td>{fecha_fmt}</td>
+                    <td>{payment[4] or 'capital'}</td>
+                </tr>
+            """)
+        
+        return jsonify({'html': ''.join(html_rows)})
+
+def _lazy_load_clients(offset, limit):
+    """Cargar clientes paginados"""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT c.nombre, c.puntaje_crediticio, c.categoria_riesgo,
+                   c.prestamos_activos
+            FROM clientes c
+            ORDER BY c.nombre
+            LIMIT ? OFFSET ?
+        """, (limit, offset))
+        
+        clients = cursor.fetchall()
+        html_rows = []
+        
+        for client in clients:
+            html_rows.append(f"""
+                <tr data-client-id="{client[0]}">
+                    <td class="client-name">{client[0]}</td>
+                    <td>{client[1]}</td>
+                    <td class="client-category">{client[2]}</td>
+                    <td>{client[3]}</td>
+                </tr>
+            """)
+        
+        return jsonify({'html': ''.join(html_rows)})
+
+
+
+@app.route('/api/dashboard-stats')
+def api_dashboard_stats():
+    """API para obtener estadísticas rápidas del dashboard"""
+    try:
+        with get_pooled_connection() as conn:
+            cursor = conn.cursor()
+            
+            # Préstamos activos
+            cursor.execute("SELECT COUNT(*) FROM prestamos WHERE estado = 'activo'")
+            prestamos_activos = cursor.fetchone()[0]
+            
+            # Total cartera
+            cursor.execute("SELECT SUM(saldo_pendiente) FROM prestamos WHERE estado = 'activo'")
+            total_cartera = cursor.fetchone()[0] or 0
+            
+            # Vencidos
+            cursor.execute("""
+                SELECT COUNT(*) FROM prestamos 
+                WHERE estado = 'activo' AND fecha_vencimiento < date('now')
+            """)
+            vencidos = cursor.fetchone()[0]
+            
+            # Total clientes
+            cursor.execute("SELECT COUNT(*) FROM clientes")
+            total_clientes = cursor.fetchone()[0]
+            
+            return jsonify({
+                'prestamos_activos': prestamos_activos,
+                'total_cartera': round(total_cartera, 2),
+                'vencidos': vencidos,
+                'total_clientes': total_clientes
+            })
+            
+    except Exception as e:
+        logger.error(f"Error obteniendo estadísticas: {e}")
+        return jsonify({
+            'prestamos_activos': 0,
+            'total_cartera': 0,
+            'vencidos': 0,
+            'total_clientes': 0
+        })
+
+
+# ==================== FUNCIONES AUXILIARES DE FLUJO DE CAJA ====================
+
+def _validar_datos_movimiento(form_data: Dict) -> Dict[str, Any]:
+    """Valida y procesa datos de movimiento proyectado."""
+    try:
+        monto = float(form_data["monto"])
+        
+        if monto <= 0:
+            return {'valido': False, 'error': "El monto debe ser mayor que cero."}
+        
+        # Procesar recurrencia
+        es_recurrente = 'es_recurrente' in form_data
+        frecuencia_recurrencia = None
+        fecha_fin_recurrencia = None
+        
+        if es_recurrente:
+            frecuencia_recurrencia = form_data.get("frecuencia_recurrencia")
+            fecha_fin_recurrencia = form_data.get("fecha_fin_recurrencia")
+        
+        return {
+            'valido': True,
+            'datos': {
+                'fecha_movimiento': form_data["fecha_movimiento"],
+                'tipo_movimiento': form_data["tipo_movimiento"],
+                'concepto': form_data["concepto"],
+                'monto': monto,
+                'cliente_nombre': form_data.get("cliente_nombre", "").strip() or None,
+                'es_recurrente': es_recurrente,
+                'frecuencia_recurrencia': frecuencia_recurrencia,
+                'fecha_fin_recurrencia': fecha_fin_recurrencia,
+                'observaciones': form_data.get("observaciones", "").strip() or None
+            }
+        }
+    except (ValueError, KeyError) as e:
+        return {'valido': False, 'error': f"Error en los datos: {str(e)}"}
+
+
+def _validar_datos_analisis_prestamo(form_data: Dict) -> Dict[str, Any]:
+    """Valida datos para análisis de préstamo."""
+    try:
+        monto_solicitado = float(form_data["monto_solicitado"])
+        fecha_entrega = form_data["fecha_entrega"]
+        
+        if monto_solicitado <= 0:
+            return {'valido': False, 'error': "El monto debe ser mayor que cero."}
+        
+        return {
+            'valido': True,
+            'monto_solicitado': monto_solicitado,
+            'fecha_entrega': fecha_entrega
+        }
+    except (ValueError, KeyError) as e:
+        return {'valido': False, 'error': f"Error en los datos: {str(e)}"}
+
+
+def _validar_configuracion_flujo(form_data: Dict) -> Dict[str, Any]:
+    """Valida la configuración del flujo de caja."""
+    try:
+        saldo_inicial = float(form_data["saldo_inicial"])
+        dias_proyeccion = int(form_data["dias_proyeccion"])
+        umbral_deficit = float(form_data["umbral_deficit"])
+        umbral_liquidez = float(form_data["umbral_liquidez"])
+        
+        # Validaciones
+        if saldo_inicial < 0:
+            return {'valido': False, 'error': "El saldo inicial no puede ser negativo."}
+        
+        if not 30 <= dias_proyeccion <= 365:
+            return {'valido': False, 'error': "Los días de proyección deben estar entre 30 y 365."}
+        
+        if umbral_deficit <= 0:
+            return {'valido': False, 'error': "El umbral de déficit debe ser mayor que cero."}
+        
+        if umbral_liquidez <= 0:
+            return {'valido': False, 'error': "El umbral de liquidez debe ser mayor que cero."}
+        
+        if umbral_deficit <= umbral_liquidez:
+            return {
+                'valido': False, 
+                'error': "El umbral de déficit debe ser mayor al umbral de liquidez saludable."
+            }
+        
+        return {
+            'valido': True,
+            'valores': {
+                'saldo_inicial': str(saldo_inicial),
+                'dias_proyeccion': str(dias_proyeccion),
+                'umbral_deficit': str(umbral_deficit),
+                'umbral_liquidez': str(umbral_liquidez)
+            }
+        }
+    except (ValueError, KeyError) as e:
+        return {'valido': False, 'error': f"Error en los datos: {str(e)}"}
+
+
+def _actualizar_configuraciones_flujo(valores: Dict[str, str]) -> None:
+    """Actualiza las configuraciones del flujo de caja."""
+    for parametro, valor in valores.items():
+        actualizar_configuracion_flujo(parametro, valor)
+
+
+def _obtener_configuracion_actual_flujo() -> Dict[str, str]:
+    """Obtiene la configuración actual del flujo de caja."""
+    return {
+        'saldo_inicial': obtener_configuracion_flujo('saldo_inicial') or '0',
+        'dias_proyeccion': obtener_configuracion_flujo('dias_proyeccion') or '90',
+        'umbral_deficit': obtener_configuracion_flujo('umbral_deficit') or '3000000',
+        'umbral_liquidez': obtener_configuracion_flujo('umbral_liquidez') or '1000000'
+    }
+
+
+def _preparar_datos_graficos_flujo(flujo: Dict) -> Dict[str, List]:
+    """Prepara datos del flujo para gráficos."""
+    fechas = []
+    saldos = []
+    ingresos = []
+    egresos = []
+    
+    for dia in flujo['flujo_diario']:
+        fechas.append(dia['fecha'])
+        saldos.append(dia['saldo_final'])
+        ingresos.append(dia['ingresos'])
+        egresos.append(dia['egresos'])
+    
+    return {
+        'fechas': fechas,
+        'saldos': saldos,
+        'ingresos': ingresos,
+        'egresos': egresos
+    }
+
+
+# ==================== FUNCIONES DE REGISTRO EN LOG - FLUJO DE CAJA ====================
+
+def _registrar_log_movimiento(movimiento_id: int, datos: Dict) -> None:
+    """Registra un movimiento en el log."""
+    registrar_log(
+        "Registro de movimiento proyectado",
+        f"Tipo: {datos['tipo_movimiento']}, Concepto: {datos['concepto']}, " +
+        f"Monto: ${datos['monto']:,.2f}, Fecha: {datos['fecha_movimiento']}" +
+        (f", Recurrente: {datos['frecuencia_recurrencia']}" if datos['es_recurrente'] else ""),
+        {
+            "movimiento_id": movimiento_id,
+            "tipo": datos['tipo_movimiento'],
+            "monto": datos['monto'],
+            "fecha": datos['fecha_movimiento'],
+            "es_recurrente": datos['es_recurrente'],
+            "cliente": datos.get('cliente_nombre')
+        }
+    )
+
+
+def _registrar_log_analisis_prestamo(datos: Dict, analisis: Dict) -> None:
+    """Registra un análisis de préstamo en el log."""
+    registrar_log(
+        "Análisis de capacidad de préstamo",
+        f"Monto: ${datos['monto_solicitado']:,.2f}, Fecha: {datos['fecha_entrega']}, " +
+        f"Resultado: {'Viable' if analisis['es_viable'] else 'No viable'}, " +
+        f"Riesgo: {analisis['nivel_riesgo']}",
+        {
+            "monto_solicitado": datos['monto_solicitado'],
+            "fecha_entrega": datos['fecha_entrega'],
+            "es_viable": analisis["es_viable"],
+            "nivel_riesgo": analisis["nivel_riesgo"],
+            "saldo_despues": analisis.get("liquidez_despues_prestamo", 0)
+        }
+    )
+
+
+def _registrar_log_configuracion_flujo(valores: Dict[str, str]) -> None:
+    """Registra cambios en la configuración del flujo de caja."""
+    registrar_log(
+        "Actualización de configuración de flujo de caja",
+        f"Saldo inicial: ${float(valores['saldo_inicial']):,.2f}, " +
+        f"Días proyección: {valores['dias_proyeccion']}, " +
+        f"Umbral déficit: ${float(valores['umbral_deficit']):,.2f}, " +
+        f"Umbral liquidez: ${float(valores['umbral_liquidez']):,.2f}",
+        {
+            "saldo_inicial": float(valores['saldo_inicial']),
+            "dias_proyeccion": int(valores['dias_proyeccion']),
+            "umbral_deficit": float(valores['umbral_deficit']),
+            "umbral_liquidez": float(valores['umbral_liquidez'])
+        }
+    )
+
+
+# ==================== FUNCIONES DE UTILIDAD ====================
+
+def crear_respaldo() -> None:
+    """
+    Crea un respaldo de la base de datos y elimina copias antiguas.
+    """
+    origen = app.config['DATABASE_PATH']
+    destino_dir = app.config['BACKUP_DIR']
+    dias_retencion = app.config['BACKUP_RETENTION_DAYS']
+    
+    # Crear directorio si no existe
+    os.makedirs(destino_dir, exist_ok=True)
+    
+    # Verificar que exista la BD
+    if not os.path.exists(origen):
+        print(f"[ERROR] No se encontró la base de datos '{origen}' para respaldar.")
+        return
+    
+    # Generar nombre con timestamp
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    nombre_backup = f"backup_{timestamp}.sqlite"
+    destino_archivo = os.path.join(destino_dir, nombre_backup)
+
+    try:
+        import shutil
+        shutil.copy(origen, destino_archivo)
+        
+        # Limpiar respaldos antiguos
+        _limpiar_respaldos_antiguos(destino_dir, dias_retencion)
+        
+    except Exception as e:
+        print(f"[ERROR] No se pudo crear el respaldo: {str(e)}")
+
+
+def _limpiar_respaldos_antiguos(directorio: str, dias_antiguedad: int) -> None:
+    """
+    Elimina respaldos más antiguos que el número de días especificado.
+    
+    Args:
+        directorio: Ruta al directorio de respaldos
+        dias_antiguedad: Días de antigüedad máxima permitida
+    """
+    ahora = datetime.now()
+    
+    for archivo in os.listdir(directorio):
+        if not (archivo.startswith("backup_") and archivo.endswith(".sqlite")):
+            continue
+            
+        try:
+            # Extraer fecha del nombre del archivo
+            # Formato: backup_2025-08-23_13-10-10.sqlite o backup_manual_2025-08-23_13-10-10.sqlite
+            partes = archivo.replace(".sqlite", "").split("_")
+            if len(partes) >= 3:
+                # Para archivos backup_manual_YYYY-MM-DD_HH-MM-SS.sqlite
+                if partes[1] == "manual":
+                    fecha_str = "_".join(partes[2:4])  # 2025-08-23_13-10-10
+                else:
+                    fecha_str = "_".join(partes[1:3])  # 2025-08-23_13-10-10
+                
+                fecha_archivo = datetime.strptime(fecha_str, "%Y-%m-%d_%H-%M-%S")
+            else:
+                continue  # Saltar archivos con formato incorrecto
+            
+            # Eliminar si es muy antiguo
+            if (ahora - fecha_archivo).days > dias_antiguedad:
+                os.remove(os.path.join(directorio, archivo))
+                print(f"[LIMPIEZA] Backup eliminado por antigüedad: {archivo}")
+                
+        except Exception as e:
+            print(f"[ERROR] No se pudo analizar o eliminar '{archivo}': {e}")
+
+
+# ==================== INICIALIZACIÓN DE LA APLICACIÓN ====================
+
+def inicializar_aplicacion() -> None:
+    """
+    Inicializa la aplicación: crea tablas, ejecuta migraciones y crea respaldo.
+    """
+    
+    # Validación de seguridad en producción
+    if not app.config.get('DEBUG'):
+        _validate_production_security()
+    
+    # Crear y migrar base de datos
+    _inicializar_base_datos()
+    
+    # Ejecutar migraciones
+    _ejecutar_migraciones()
+    
+    # Poblar datos iniciales si es necesario
+    _poblar_datos_iniciales()
+    
+    # Crear respaldo inicial
+    crear_respaldo()
+    
+
+
+def _inicializar_base_datos() -> None:
+    """Crea las tablas principales de la base de datos."""
+    crear_base_datos()
+
+
+def _ejecutar_migraciones() -> None:
+    """Ejecuta todas las migraciones de la base de datos."""
+    migraciones = [
+        migrar_agregar_tipo_abono,
+        migrar_agregar_frecuencia_pago,
+        migrar_agregar_distribucion_abono,
+        migrar_agregar_datos_json_logs,
+        migrar_crear_tabla_riesgo,
+        migrar_crear_tabla_clientes,
+        migrar_crear_tablas_consolidacion,
+        migrar_crear_tablas_flujo_caja,
+        migrar_agregar_fecha_vencimiento,
+        migrar_agregar_campos_interes_mora,
+        migrar_agregar_condonacion_mora,
+        migrar_agregar_condonacion_interes,
+        migrar_crear_tabla_sesiones_activas
+    ]
+    
+    for migracion in migraciones:
+        try:
+            migracion()
+        except Exception as e:
+            print(f"[ERROR] Error en migración {migracion.__name__}: {e}")
+
+
+def _poblar_datos_iniciales() -> None:
+    """Pobla datos iniciales si es necesario."""
+    try:
+        poblar_datos_clientes_existentes()
+    except Exception as e:
+        print(f"[ERROR] Error poblando datos iniciales: {e}")
+
+
+# ==================== PUNTO DE ENTRADA ====================
+
+if __name__ == "__main__":
+    import os
+    # Solo inicializar en el proceso principal, no en reinicios de debug
+    if not os.environ.get('WERKZEUG_RUN_MAIN'):
+        inicializar_aplicacion()
+    
+    # Configurar y ejecutar la aplicación
+    debug_mode = app.config.get('DEBUG', False)
+    port = int(os.environ.get('PORT', 5000))
+    host = os.environ.get('HOST', '0.0.0.0')
+    
+    
+    app.run(
+        debug=debug_mode,
+        host=host,
+        port=port
+    )

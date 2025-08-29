@@ -1,0 +1,219 @@
+
+{% extends 'base.html' %}
+{% block title %}Historial de Consolidaciones{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">📜 Historial de Consolidaciones</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <section aria-labelledby="filtros-consolidacion" class="controles-clientes">
+        <h2 id="filtros-consolidacion" class="sr-only">Filtros de búsqueda</h2>
+        
+        <div class="filtro-container">
+            <!-- Botón toggle solo visible en móvil - FUERA del form -->
+            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
+                🔍 Filtros <span class="toggle-icon">▼</span>
+            </button>
+            
+            <form method="get" class="filtro-form" autocomplete="off">
+                <fieldset>
+                    <legend class="sr-only">Filtrar consolidaciones por cliente</legend>
+                    
+                    <div class="filtro-grid">
+                        <div class="filtro-item">
+                            <label for="cliente" class="filtro-label">Filtrar por cliente:</label>
+                            <select name="cliente" id="cliente" class="filtro-control" aria-describedby="cliente-help">
+                                <option value="">Todos los clientes</option>
+                                {% for cliente_nombre in clientes %}
+                                    <option value="{{ cliente_nombre }}" 
+                                            {% if cliente_filtro == cliente_nombre %}selected{% endif %}>
+                                        {{ cliente_nombre }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <small id="cliente-help" class="sr-only">
+                                Filtrar consolidaciones por cliente específico
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item filtro-acciones">
+                            <label class="filtro-label">Acciones:</label>
+                            <div class="filtro-botones">
+                                <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Filtrar</button>
+                                {% if cliente_filtro %}
+                                    <a href="{{ url_for('consolidacion_historial') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            </form>
+        </div>
+    </section>
+
+    {% if consolidaciones %}
+    <section aria-labelledby="estadisticas-consolidacion" class="estadisticas-consolidacion">
+        <h2 id="estadisticas-consolidacion" class="sr-only">Estadísticas de consolidaciones</h2>
+        
+        {% set total_consolidaciones = consolidaciones|length %}
+        {% set total_prestamos_consolidados = consolidaciones|sum(attribute='total_prestamos_originales') %}
+        {% set total_ahorro = consolidaciones|sum(attribute='ahorro_estimado') %}
+        
+        <article class="stat-card">
+            <div class="stat-value">{{ total_consolidaciones }}</div>
+            <div class="stat-label">Consolidaciones realizadas</div>
+        </article>
+        
+        <article class="stat-card">
+            <div class="stat-value">{{ total_prestamos_consolidados }}</div>
+            <div class="stat-label">Préstamos consolidados</div>
+        </article>
+        
+        <article class="stat-card">
+            <div class="stat-value">${{ "{:,.2f}".format(total_ahorro) }}</div>
+            <div class="stat-label">Ahorro total estimado</div>
+        </article>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="tabla-historial" class="tabla-contenedor">
+        <h2 id="tabla-historial" class="sr-only">Lista de consolidaciones</h2>
+        
+        {% if consolidaciones %}
+            <table class="tabla-historial" aria-label="Historial de consolidaciones realizadas">
+                <caption class="sr-only">
+                    Registro completo de todas las consolidaciones de préstamos realizadas
+                    {% if cliente_filtro %}para el cliente {{ cliente_filtro }}{% endif %}
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">Préstamos Consolidados</th>
+                        <th scope="col">Nuevo Préstamo ID</th>
+                        <th scope="col">Saldo Original</th>
+                        <th scope="col">Nuevo Capital</th>
+                        <th scope="col">Nueva Tasa</th>
+                        <th scope="col">Ahorro Estimado</th>
+                        <th scope="col">Reducción Cuota</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for consolidacion in consolidaciones %}
+                        <tr>
+                            <td>
+                                <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
+                            </td>
+                            <td class="texto-izquierda">
+                                <strong>{{ consolidacion.cliente }}</strong>
+                            </td>
+                            <td class="texto-centro">
+                                <span class="badge-consolidados">{{ consolidacion.total_prestamos_originales }}</span>
+                            </td>
+                            <td class="texto-centro">
+                                <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}" 
+                                    class="link-prestamo"
+                                    aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
+                                    #{{ consolidacion.prestamo_consolidado_id }}
+                                </a>
+                            </td>
+                            <td class="texto-derecha monto-destacado">
+                                ${{ "{:,.2f}".format(consolidacion.saldo_original) }}
+                            </td>
+                            <td class="texto-derecha monto-destacado">
+                                ${{ "{:,.2f}".format(consolidacion.nuevo_capital) }}
+                            </td>
+                            <td class="texto-centro">
+                                {{ (consolidacion.nueva_tasa * 100)|round(2) }}%
+                            </td>
+                            <td class="texto-derecha">
+                                {% if consolidacion.ahorro_estimado > 0 %}
+                                    <span class="monto-positivo">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
+                                {% else %}
+                                    <span class="monto-neutro">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="texto-derecha">
+                                {% if consolidacion.reduccion_cuota > 0 %}
+                                    <span class="monto-positivo">${{ "{:,.2f}".format(consolidacion.reduccion_cuota) }}</span>
+                                {% elif consolidacion.reduccion_cuota < 0 %}
+                                    <span class="monto-negativo">${{ "{:,.2f}".format(consolidacion.reduccion_cuota|abs) }}</span>
+                                {% else %}
+                                    <span class="monto-neutro">$0.00</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="acciones">
+                                    <a href="{{ url_for('consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
+                                        title="Ver detalles completos" 
+                                        class="accion-btn">👁️</a>
+                                    <a href="{{ url_for('perfil_cliente', nombre=consolidacion.cliente|lower) }}" 
+                                        title="Ver perfil del cliente" 
+                                        class="accion-btn">👤</a>
+                                    <button type="button" 
+                                            onclick="confirmarDeshacerConsolidacion({{ consolidacion.id }}, '{{ consolidacion.cliente }}', {{ consolidacion.total_prestamos_originales }})"
+                                            title="Deshacer consolidación - ADVERTENCIA: Esto reactivará los préstamos originales" 
+                                            class="accion-btn accion-btn-peligro">🔄</button>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="mensaje-vacio">
+                <p>No se han realizado consolidaciones de préstamos.</p>
+                {% if cliente_filtro %}
+                    <p><small>No se encontraron consolidaciones para el cliente "{{ cliente_filtro }}".</small></p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </section>
+
+    <nav class="acciones-historial">
+        <a href="{{ url_for('consolidacion_inicio') }}" class="btn-nueva-consolidacion">
+            🔗 Nueva Consolidación
+        </a>
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+
+<script>
+function confirmarDeshacerConsolidacion(consolidacionId, cliente, totalPrestamos) {
+    const mensaje = `⚠️ ADVERTENCIA: Esta acción DESHARÁ la consolidación de ${cliente}.\n\n` +
+                   `Esto significa que:\n` +
+                   `• Se eliminarán los abonos de consolidación\n` +
+                   `• Se reactivarán los ${totalPrestamos} préstamos originales\n` +
+                   `• El préstamo consolidado será eliminado\n\n` +
+                   `Esta operación NO se puede deshacer.\n\n` +
+                   `¿Está COMPLETAMENTE seguro de que desea continuar?`;
+    
+    if (confirm(mensaje)) {
+        // Crear formulario para enviar POST
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/consolidacion/deshacer/${consolidacionId}`;
+        
+        // Agregar token CSRF si existe
+        const csrfToken = document.querySelector('meta[name="csrf-token"]');
+        if (csrfToken) {
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = 'csrf_token';
+            csrfInput.value = csrfToken.getAttribute('content');
+            form.appendChild(csrfInput);
+        }
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+</script>
+
+{% endblock %}

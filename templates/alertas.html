@@ -1,0 +1,92 @@
+
+{% extends 'base.html' %}
+{% block title %}Alertas de Pagos{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">✉️ Alertas de Pagos Próximos</h1>
+    </header>
+
+    <section aria-labelledby="alertas-proximas" class="seccion-alertas">
+        <h2 id="alertas-proximas" class="sr-only">Alertas de pagos próximos</h2>
+        
+        <div class="tabla-contenedor">
+            {% if alertas %}
+                <table class="tabla-alertas" aria-label="Tabla de pagos próximos">
+                    <caption class="sr-only">
+                        Lista de préstamos con pagos próximos en los siguientes 3 días
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width: 15%;">ID Préstamo</th>
+                            <th scope="col" style="width: 45%;" class="texto-izquierda">Cliente</th>
+                            <th scope="col" style="width: 25%;">Fecha Venc.</th>
+                            <th scope="col" style="width: 15%;">Días Restantes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for id, cliente, fecha, dias in alertas %}
+                            <tr>
+                                <td>{{ id }}</td>
+                                <td class="texto-izquierda">{{ cliente }}</td>
+                                <td>{{ fecha }}</td>
+                                <td>{{ dias }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="mensaje-vacio">
+                    <p class="texto-suave">No hay pagos próximos en los siguientes 3 días.</p>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <hr class="separador-seccion-largo">
+
+    <section aria-labelledby="pagos-vencidos" class="seccion-alertas">
+        <header>
+            <h2 id="pagos-vencidos" class="subtitulo-seccion texto-error">⚠️ Pagos Vencidos</h2>
+        </header>
+
+        <div class="tabla-contenedor">
+            {% if vencidos %}
+                <table class="tabla-alertas" aria-label="Tabla de pagos vencidos">
+                    <caption class="sr-only">
+                        Lista de préstamos con pagos vencidos
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width: 15%;">ID Préstamo</th>
+                            <th scope="col" style="width: 45%;" class="texto-izquierda">Cliente</th>
+                            <th scope="col" style="width: 25%;">Fecha Venc.</th>
+                            <th scope="col" style="width: 15%;">Días de Retraso</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for id, cliente, fecha, dias in vencidos %}
+                            <tr>
+                                <td>{{ id }}</td>
+                                <td class="texto-izquierda">{{ cliente }}</td>
+                                <td>{{ fecha }}</td>
+                                <td class="dias-retraso">{{ dias }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="mensaje-vacio">
+                    <p class="texto-suave">No hay pagos vencidos por el momento.</p>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+
+{% endblock %}

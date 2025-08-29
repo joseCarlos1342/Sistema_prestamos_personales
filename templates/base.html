@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>{% block title %}Gestión de Préstamos{% endblock %}</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#3498DB">
+    <meta name="description" content="Sistema completo de gestión de préstamos y microcréditos con análisis de riesgo y flujo de caja">
+    
+    <!-- Apple iOS PWA Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Préstamos">
+    
+    <!-- Microsoft Windows PWA Tags -->
+    <meta name="msapplication-TileColor" content="#1E4B6D">
+    <meta name="msapplication-navbutton-color" content="#3498DB">
+    <meta name="application-name" content="Sistema de Préstamos">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="{{ url_for('serve_manifest') }}">
+    
+    <!-- Iconos para diferentes dispositivos -->
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link rel="apple-touch-icon" sizes="192x192" href="/static/icons/icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/static/icons/icon-152x152.png">
+    <link rel="apple-touch-icon" sizes="144x144" href="/static/icons/icon-144x144.png">
+    <link rel="apple-touch-icon" sizes="128x128" href="/static/icons/icon-128x128.png">
+    <link rel="apple-touch-icon" sizes="96x96" href="/static/icons/icon-96x96.png">
+    <link rel="apple-touch-icon" sizes="72x72" href="/static/icons/icon-72x72.png">
+    
+    <!-- Favicon para diferentes tamaños -->
+    <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512x512.png">
+    <link rel="icon" type="image/png" sizes="384x384" href="/static/icons/icon-384x384.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/static/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="72x72" href="/static/icons/icon-72x72.png">
+    
+    <!-- iOS Splash Screens -->
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-iphone-se.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-iphone-6.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-6plus.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-x.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-iphone-xr.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-xs-max.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 360px) and (device-height: 780px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-12-mini.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-12.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-12-max.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-ipad.png">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-ipad-pro.png">
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
+    <!-- Precargar recursos críticos -->
+    <link rel="preload" href="{{ url_for('static', filename='style.css') }}" as="style">
+    <link rel="preload" href="{{ url_for('static', filename='js/validacion.js') }}" as="script">
+
+</head>
+<body>
+
+    <header>
+        <nav class="nav-principal">
+            <!-- Botón hamburguesa - solo visible en móvil -->
+            <button class="nav-toggle" aria-label="Abrir menú" aria-expanded="false">
+                <span class="hamburger"></span>
+                <span class="hamburger"></span>
+                <span class="hamburger"></span>
+            </button>
+            
+            <!-- Logo/Brand - opcional -->
+            <div class="nav-brand">
+                <a href="{{ url_for('index') }}" class="brand-link">💼 Préstamos</a>
+            </div>
+
+            <!-- Enlaces de navegación -->
+            <div class="nav-links">
+                <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
+                <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
+                <a href="{{ url_for('abonar') }}" class="nav-link">💵 Registrar Abono</a>
+                <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard y Estadísticas</a>
+                <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
+                <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
+                <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link">🌊 Flujo de Caja</a>
+                <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link">🔗 Consolidación</a>
+                <a href="{{ url_for('panel_riesgo') }}" class="nav-link">🛡️ Panel de Riesgo</a>
+                <a href="{{ url_for('calendario') }}" class="nav-link">🗓️ Calendario</a>
+
+                <a href="{{ url_for('alertas') }}" class="nav-link">
+                    🔔 Alertas
+                    {% if cantidad_alertas > 0 %}
+                        <span class="alerta-notificacion"></span>
+                    {% endif %}
+                </a>
+                
+                <a href="{{ url_for('historial_acciones') }}" class="nav-link">📜 Historial</a>
+                
+                <!-- Enlaces de usuario - aparecerán al final en móvil -->
+                {% if session.username %}
+                <a href="{{ url_for('admin_panel') }}" class="nav-link admin-link" title="Administración">⚙️ Administración</a>
+                <a href="{{ url_for('logout') }}" class="nav-link logout-link" title="Cerrar sesión">🚪 Cerrar Sesión</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main class="container">
+        
+        <div class="mensajes-flash">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alerta-base alerta-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        {% block content %}
+        {% endblock %}
+
+    </main>
+
+    {% block scripts %}
+    {% endblock %}
+
+    <!-- JavaScript para menú móvil -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const navToggle = document.querySelector('.nav-toggle');
+            const navLinks = document.querySelector('.nav-links');
+            
+            if (navToggle && navLinks) {
+                navToggle.addEventListener('click', function() {
+                    const isExpanded = navToggle.getAttribute('aria-expanded') === 'true';
+                    
+                    navToggle.setAttribute('aria-expanded', !isExpanded);
+                    navToggle.classList.toggle('active');
+                    navLinks.classList.toggle('active');
+                });
+                
+                // Cerrar menú al hacer clic en un enlace
+                navLinks.addEventListener('click', function(e) {
+                    if (e.target.classList.contains('nav-link')) {
+                        navToggle.classList.remove('active');
+                        navLinks.classList.remove('active');
+                        navToggle.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
+        });
+        
+        // JavaScript ULTRA SIMPLE para filtros móvil
+        const toggleBtn = document.querySelector('.filtros-toggle');
+        
+        if (toggleBtn) {
+            console.log('Botón encontrado!'); // Debug
+            
+            toggleBtn.addEventListener('click', function() {
+                console.log('Click en botón!'); // Debug
+                
+                const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+                
+                // Toggle estado
+                toggleBtn.setAttribute('aria-expanded', !isExpanded);
+                
+                // Buscar elementos de filtros - tanto directos como dentro de forms
+                const filtroGrid = document.querySelector('.filtro-grid');
+                const filtroForm = document.querySelector('.filtro-container .filtro-form');
+                
+                console.log('Grid encontrado:', !!filtroGrid); // Debug
+                console.log('Form encontrado:', !!filtroForm); // Debug
+                
+                // Aplicar clase expanded
+                if (filtroGrid) {
+                    filtroGrid.classList.toggle('expanded');
+                }
+                
+                if (filtroForm) {
+                    filtroForm.classList.toggle('expanded');
+                }
+                
+                // Cambiar texto del botón
+                if (!isExpanded) {
+                    toggleBtn.innerHTML = '🔍 Ocultar filtros <span class="toggle-icon">▲</span>';
+                } else {
+                    toggleBtn.innerHTML = '🔍 Filtros <span class="toggle-icon">▼</span>';
+                }
+            });
+        } else {
+            console.log('Botón NO encontrado!'); // Debug
+        }
+    </script>
+
+    <!-- JavaScript de PWA -->
+    <script>
+        // ============================================================================
+        // PWA SERVICE WORKER REGISTRATION
+        // ============================================================================
+        
+        // Registrar Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(function(registration) {
+                        console.log('✅ Service Worker registrado exitosamente:', registration.scope);
+                        
+                        // Actualizar service worker cuando hay una nueva versión
+                        registration.addEventListener('updatefound', () => {
+                            console.log('🔄 Nueva versión de la app disponible');
+                            const newWorker = registration.installing;
+                            
+                            newWorker.addEventListener('statechange', () => {
+                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                    // Nueva versión instalada, mostrar notificación opcional
+                                    mostrarNotificacionActualizacion();
+                                }
+                            });
+                        });
+                    })
+                    .catch(function(error) {
+                        console.log('❌ Error registrando Service Worker:', error);
+                    });
+            });
+        }
+        
+        // Escuchar mensajes del Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', event => {
+                if (event.data && event.data.type === 'SYNC_SUCCESS') {
+                    console.log('✅ Datos sincronizados exitosamente');
+                    mostrarMensajeSync('Datos sincronizados exitosamente');
+                }
+            });
+        }
+        
+        // Mostrar prompt de instalación personalizado
+        let deferredPrompt;
+        let installButton = null;
+        
+        window.addEventListener('beforeinstallprompt', (e) => {
+            console.log('💾 PWA puede ser instalada');
+            e.preventDefault();
+            deferredPrompt = e;
+            
+            // Mostrar botón de instalación personalizado
+            mostrarBotonInstalacion();
+        });
+        
+        // Manejar cuando la app es instalada
+        window.addEventListener('appinstalled', (evt) => {
+            console.log('✅ PWA instalada exitosamente');
+            ocultarBotonInstalacion();
+            mostrarMensajeSync('¡App instalada exitosamente! 🎉');
+            
+            // Log del evento
+            if (typeof LogManager !== 'undefined') {
+                LogManager.log_info('pwa_installed', 'PWA instalada por el usuario');
+            }
+        });
+        
+        // Función para mostrar botón de instalación
+        function mostrarBotonInstalacion() {
+            // Verificar si ya existe el botón
+            if (document.getElementById('pwa-install-btn')) return;
+            
+            // Crear botón de instalación
+            const installBtn = document.createElement('button');
+            installBtn.id = 'pwa-install-btn';
+            installBtn.innerHTML = '📱 Instalar App';
+            installBtn.className = 'btn btn-acento pwa-install-button';
+            installBtn.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                right: 20px;
+                z-index: 1000;
+                padding: 12px 20px;
+                border: none;
+                border-radius: 25px;
+                background: linear-gradient(45deg, #29C0B1, #3498DB);
+                color: white;
+                font-weight: 600;
+                font-size: 14px;
+                cursor: pointer;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                transition: all 0.3s ease;
+                animation: pulseInstall 2s infinite;
+            `;
+            
+            // Agregar estilos de animación
+            if (!document.getElementById('pwa-styles')) {
+                const style = document.createElement('style');
+                style.id = 'pwa-styles';
+                style.textContent = `
+                    @keyframes pulseInstall {
+                        0%, 100% { transform: scale(1); }
+                        50% { transform: scale(1.05); }
+                    }
+                    .pwa-install-button:hover {
+                        transform: scale(1.08) translateY(-2px) !important;
+                        box-shadow: 0 6px 20px rgba(0,0,0,0.2) !important;
+                    }
+                    .pwa-sync-message {
+                        position: fixed;
+                        top: 20px;
+                        right: 20px;
+                        background: #2ECC71;
+                        color: white;
+                        padding: 12px 20px;
+                        border-radius: 8px;
+                        z-index: 1001;
+                        font-weight: 500;
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                        transform: translateX(100%);
+                        transition: transform 0.3s ease;
+                    }
+                    .pwa-sync-message.show {
+                        transform: translateX(0);
+                    }
+                    .pwa-update-banner {
+                        position: fixed;
+                        top: 0;
+                        left: 0;
+                        right: 0;
+                        background: #3498DB;
+                        color: white;
+                        text-align: center;
+                        padding: 10px;
+                        z-index: 1002;
+                        transform: translateY(-100%);
+                        transition: transform 0.3s ease;
+                    }
+                    .pwa-update-banner.show {
+                        transform: translateY(0);
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+            
+            installBtn.addEventListener('click', async () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    const { outcome } = await deferredPrompt.userChoice;
+                    console.log(`👤 Usuario eligió: ${outcome}`);
+                    deferredPrompt = null;
+                    ocultarBotonInstalacion();
+                } else {
+                    // Mostrar instrucciones manuales
+                    mostrarInstruccionesInstalacion();
+                }
+            });
+            
+            document.body.appendChild(installBtn);
+            installButton = installBtn;
+            
+            // Auto-ocultar después de 10 segundos
+            setTimeout(() => {
+                if (installButton && installButton.style.display !== 'none') {
+                    installButton.style.opacity = '0.7';
+                }
+            }, 10000);
+        }
+        
+        // Función para ocultar botón de instalación
+        function ocultarBotonInstalacion() {
+            const btn = document.getElementById('pwa-install-btn');
+            if (btn) {
+                btn.style.transform = 'scale(0)';
+                setTimeout(() => btn.remove(), 300);
+            }
+        }
+        
+        // Función para mostrar instrucciones de instalación
+        async function mostrarInstruccionesInstalacion() {
+            try {
+                const response = await fetch('/pwa-install-prompt');
+                const instructions = await response.json();
+                
+                let mensaje = `<strong>📱 Cómo instalar en ${instructions.platform}:</strong><br><br>`;
+                instructions.steps.forEach((step, index) => {
+                    mensaje += `${index + 1}. ${step}<br>`;
+                });
+                
+                // Mostrar modal simple
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: rgba(0,0,0,0.7);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 2000;
+                `;
+                
+                modal.innerHTML = `
+                    <div style="
+                        background: white;
+                        padding: 30px;
+                        border-radius: 12px;
+                        max-width: 500px;
+                        margin: 20px;
+                        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                    ">
+                        <div style="margin-bottom: 20px; line-height: 1.6;">
+                            ${mensaje}
+                        </div>
+                        <button onclick="this.closest('.modal').remove()" 
+                                style="
+                                    background: #3498DB;
+                                    color: white;
+                                    border: none;
+                                    padding: 10px 20px;
+                                    border-radius: 6px;
+                                    cursor: pointer;
+                                    width: 100%;
+                                    font-weight: 500;
+                                ">
+                            Entendido
+                        </button>
+                    </div>
+                `;
+                modal.className = 'modal';
+                
+                document.body.appendChild(modal);
+                
+                // Cerrar al hacer click fuera
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.remove();
+                    }
+                });
+                
+            } catch (error) {
+                console.error('Error obteniendo instrucciones de instalación:', error);
+            }
+        }
+        
+        // Función para mostrar mensajes de sincronización
+        function mostrarMensajeSync(mensaje) {
+            const syncMsg = document.createElement('div');
+            syncMsg.className = 'pwa-sync-message';
+            syncMsg.textContent = mensaje;
+            
+            document.body.appendChild(syncMsg);
+            
+            setTimeout(() => {
+                syncMsg.classList.add('show');
+            }, 100);
+            
+            setTimeout(() => {
+                syncMsg.classList.remove('show');
+                setTimeout(() => syncMsg.remove(), 300);
+            }, 3000);
+        }
+        
+        // Función para mostrar notificación de actualización
+        function mostrarNotificacionActualizacion() {
+            const updateBanner = document.createElement('div');
+            updateBanner.className = 'pwa-update-banner';
+            updateBanner.innerHTML = `
+                <div>
+                    🔄 Nueva versión disponible
+                    <button onclick="location.reload()" style="
+                        background: rgba(255,255,255,0.2);
+                        border: 1px solid white;
+                        color: white;
+                        padding: 5px 15px;
+                        border-radius: 4px;
+                        margin-left: 10px;
+                        cursor: pointer;
+                    ">
+                        Actualizar
+                    </button>
+                    <button onclick="this.closest('.pwa-update-banner').remove()" style="
+                        background: transparent;
+                        border: none;
+                        color: white;
+                        padding: 5px 10px;
+                        margin-left: 10px;
+                        cursor: pointer;
+                    ">
+                        ✕
+                    </button>
+                </div>
+            `;
+            
+            document.body.appendChild(updateBanner);
+            
+            setTimeout(() => {
+                updateBanner.classList.add('show');
+            }, 100);
+        }
+        
+        // Manejar cambios en el estado de conexión
+        window.addEventListener('online', () => {
+            console.log('🌐 Conexión restaurada');
+            mostrarMensajeSync('Conexión restaurada - Sincronizando...');
+            
+            // Intentar sincronizar datos pendientes
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.ready.then(registration => {
+                    registration.active.postMessage({ type: 'SYNC_PENDING_REQUESTS' });
+                });
+            }
+        });
+        
+        window.addEventListener('offline', () => {
+            console.log('📡 Sin conexión');
+            mostrarMensajeSync('Sin conexión - Los datos se guardarán para sincronizar después');
+        });
+        
+        // Detectar si la app se está ejecutando como PWA instalada
+        if (window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) {
+            console.log('📱 Ejecutándose como PWA instalada');
+            document.body.classList.add('pwa-mode');
+            
+            // Agregar estilos específicos para PWA instalada
+            if (!document.getElementById('pwa-standalone-styles')) {
+                const style = document.createElement('style');
+                style.id = 'pwa-standalone-styles';
+                style.textContent = `
+                    .pwa-mode {
+                        /* Ajustes para PWA instalada */
+                    }
+                    /* Ocultar elementos que no son necesarios en PWA */
+                    .pwa-mode .browser-only {
+                        display: none !important;
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+        
+        console.log('🚀 PWA JavaScript cargado exitosamente');
+    </script>
+
+    <!-- ===== SISTEMA DE OPTIMIZACIONES AVANZADAS ===== -->
+    <link rel="stylesheet" href="/static/css/loading.css">
+    
+    <script src="/static/js/loading-manager.js?v=20250826003" defer></script>
+    <script src="/static/js/real-time-validation.js?v=20250826003" defer></script>
+    <script src="/static/js/keyboard-shortcuts.js?v=20250826003" defer></script>
+    <script src="/static/js/search-system.js?v=20250826003" defer></script>
+    <script src="/static/js/lazy-loading.js?v=20250826003" defer></script>
+    <script src="/static/js/performance-optimizer.js?v=20250826003" defer></script>
+    
+    <script>
+        // Inicialización de optimizaciones
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Inicializando sistema de optimizaciones...');
+            
+            // Verificar que keyboard shortcuts se haya cargado
+            setTimeout(() => {
+                if (typeof keyboardShortcuts !== 'undefined') {
+                    console.log('✅ Keyboard shortcuts cargado correctamente');
+                    console.log('Shortcuts disponibles:', window.Shortcuts);
+                } else {
+                    console.error('❌ ERROR: Keyboard shortcuts no cargó');
+                }
+            }, 500);
+            
+            // Configurar validación en tiempo real para formularios de préstamos
+            if (document.querySelector('.loan-form, .simulador')) {
+                if (typeof Validator !== 'undefined') {
+                    Validator.setupLoanCalculator();
+                    console.log('✅ Calculadora de préstamos optimizada');
+                }
+            }
+            
+            // Mostrar mensaje de optimizaciones cargadas solo en dashboard
+            if (window.location.pathname === '/' || window.location.pathname === '/dashboard_unificado') {
+                setTimeout(() => {
+                    if (typeof Loading !== 'undefined') {
+                        Loading.info('Ver atajos ctrl + /', 3000);
+                    }
+                }, 1000);
+            }
+            
+            console.log('✅ Optimizaciones inicializadas correctamente');
+        });
+    </script>
+
+</body>
+</html>

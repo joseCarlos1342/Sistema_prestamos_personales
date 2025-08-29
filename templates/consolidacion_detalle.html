@@ -1,0 +1,108 @@
+
+{% extends 'base.html' %}
+{% block title %}Detalle de Consolidación{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">🔍 Detalle de Consolidación #{{ consolidacion.id }}</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <article class="detalle-consolidacion">
+        <section aria-labelledby="info-general" class="panel-info">
+            <h2 id="info-general" class="subtitulo-seccion">📋 Información General</h2>
+            <dl class="info-grid">
+                <div class="info-item">
+                    <dt class="info-label">Cliente:</dt>
+                    <dd class="info-valor">{{ consolidacion.cliente }}</dd>
+                </div>
+                <div class="info-item">
+                    <dt class="info-label">Fecha:</dt>
+                    <dd class="info-valor">
+                        <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
+                    </dd>
+                </div>
+                <div class="info-item">
+                    <dt class="info-label">Nuevo Préstamo ID:</dt>
+                    <dd class="info-valor">
+                        <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}"
+                            aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
+                            #{{ consolidacion.prestamo_consolidado_id }}
+                        </a>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section aria-labelledby="beneficios" class="panel-beneficios">
+            <h2 id="beneficios" class="subtitulo-seccion">💰 Beneficios de la Consolidación</h2>
+            <dl class="beneficios-grid">
+                <div class="beneficio-item">
+                    <dt class="beneficio-label">Ahorro Estimado:</dt>
+                    <dd class="beneficio-valor monto-positivo">
+                        ${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}
+                    </dd>
+                </div>
+                <div class="beneficio-item">
+                    <dt class="beneficio-label">Reducción de Cuota:</dt>
+                    <dd class="beneficio-valor">
+                        {% if consolidacion.reduccion_cuota > 0 %}
+                            <span class="monto-positivo">${{ "{:,.2f}".format(consolidacion.reduccion_cuota) }}</span>
+                        {% else %}
+                            <span class="monto-neutro">${{ "{:,.2f}".format(consolidacion.reduccion_cuota) }}</span>
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section aria-labelledby="prestamos-originales" class="panel-prestamos-originales">
+            <h2 id="prestamos-originales" class="subtitulo-seccion">📜 Préstamos Consolidados</h2>
+            <div class="tabla-contenedor">
+                <table class="tabla-prestamos-originales" 
+                        aria-label="Lista de préstamos que fueron consolidados">
+                    <caption class="sr-only">
+                        Detalle de los préstamos originales que se consolidaron en el préstamo #{{ consolidacion.prestamo_consolidado_id }}
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">ID Original</th>
+                            <th scope="col">Saldo Consolidado</th>
+                            <th scope="col">Tasa Original</th>
+                            <th scope="col">Fecha Original</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prestamo_original in consolidacion.prestamos_originales %}
+                            <tr>
+                                <td>#{{ prestamo_original[0] }}</td>
+                                <td class="monto-destacado">${{ "{:,.2f}".format(prestamo_original[1]) }}</td>
+                                <td>{{ (prestamo_original[2] * 100)|round(2) }}%</td>
+                                <td>
+                                    <time datetime="{{ prestamo_original[3] }}">{{ prestamo_original[3] }}</time>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        {% if consolidacion.observaciones %}
+        <section aria-labelledby="observaciones" class="panel-observaciones">
+            <h2 id="observaciones" class="subtitulo-seccion">📝 Observaciones</h2>
+            <p>{{ consolidacion.observaciones }}</p>
+        </section>
+        {% endif %}
+    </article>
+
+    <nav class="navegacion">
+        <a href="{{ url_for('consolidacion_historial') }}" class="btn-volver">🔙 Volver al Historial</a>
+        <a href="{{ url_for('perfil_cliente', nombre=consolidacion.cliente|lower) }}" class="btn-perfil">👤 Ver Perfil del Cliente</a>
+    </nav>
+</main>
+
+{% endblock %}

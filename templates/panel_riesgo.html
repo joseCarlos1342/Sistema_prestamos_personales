@@ -1,0 +1,219 @@
+
+{% extends 'base.html' %}
+{% block title %}Panel de Control de Riesgo{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">⚠️ Panel de Control de Riesgo</h1>
+    </header>
+    
+    <h2 id="resumen-riesgo" class="sr-only">Resumen de análisis de riesgo</h2>
+    <section aria-labelledby="resumen-riesgo" class="dashboard-grid">
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">🔍</span>
+            <div class="card-info-contenido">
+                <h3>Préstamos analizados</h3>
+                <p class="card-valor">{{ estadisticas.cantidad_total }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">🟠</span>
+            <div class="card-info-contenido">
+                <h3>Riesgo medio</h3>
+                <p class="card-valor">{{ estadisticas.cantidad_medio_riesgo }}</p>
+                <p class="card-secundario">{{ estadisticas.porcentaje_medio_riesgo }}% del total</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">🔴</span>
+            <div class="card-info-contenido">
+                <h3>Alto riesgo</h3>
+                <p class="card-valor">{{ estadisticas.cantidad_alto_riesgo }}</p>
+                <p class="card-secundario">{{ estadisticas.porcentaje_alto_riesgo }}% del total</p>
+            </div>
+        </article>
+    </section>
+    
+    <h2 id="capital-riesgo" class="sr-only">Capital en riesgo</h2>
+    <section aria-labelledby="capital-riesgo" class="dashboard-grid mt-4">
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">💰</span>
+            <div class="card-info-contenido">
+                <h3>Capital en riesgo medio</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(estadisticas.monto_medio_riesgo) }}</p>
+                <p class="card-secundario">{{ estadisticas.porcentaje_monto_medio_riesgo }}% de la cartera</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">💰</span>
+            <div class="card-info-contenido">
+                <h3>Capital en alto riesgo</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(estadisticas.monto_alto_riesgo) }}</p>
+                <p class="card-secundario">{{ estadisticas.porcentaje_monto_alto_riesgo }}% de la cartera</p>
+            </div>
+        </article>
+    </section>
+
+    <section aria-labelledby="filtros-riesgo">
+        <h2 id="filtros-riesgo" class="titulo-con-icono mt-5">📋 Préstamos por nivel de riesgo</h2>
+        
+        <nav class="filtro-riesgo" aria-label="Filtros de nivel de riesgo">
+            <a href="{{ url_for('panel_riesgo') }}" 
+                class="filtro-btn {% if not nivel_filtro %}activo{% endif %}"
+                {% if not nivel_filtro %}aria-current="page"{% endif %}>
+                Todos
+            </a>
+            <a href="{{ url_for('panel_riesgo', nivel='BAJO') }}" 
+                class="filtro-btn filtro-bajo {% if nivel_filtro == 'BAJO' %}activo{% endif %}"
+                {% if nivel_filtro == 'BAJO' %}aria-current="page"{% endif %}>
+                Riesgo Bajo
+            </a>
+            <a href="{{ url_for('panel_riesgo', nivel='MEDIO') }}" 
+                class="filtro-btn filtro-medio {% if nivel_filtro == 'MEDIO' %}activo{% endif %}"
+                {% if nivel_filtro == 'MEDIO' %}aria-current="page"{% endif %}>
+                Riesgo Medio
+            </a>
+            <a href="{{ url_for('panel_riesgo', nivel='ALTO') }}" 
+                class="filtro-btn filtro-alto {% if nivel_filtro == 'ALTO' %}activo{% endif %}"
+                {% if nivel_filtro == 'ALTO' %}aria-current="page"{% endif %}>
+                Riesgo Alto
+            </a>
+        </nav>
+    </section>
+
+    <section aria-labelledby="tabla-prestamos-riesgo" class="tabla-contenedor">
+        <h3 id="tabla-prestamos-riesgo" class="sr-only">Lista de préstamos por riesgo</h3>
+        
+        <table class="tabla-prestamos" aria-label="Préstamos clasificados por nivel de riesgo">
+            <caption class="sr-only">
+                Lista de préstamos ordenados por nivel de riesgo
+                {% if nivel_filtro %}filtrados por nivel: {{ nivel_filtro }}{% endif %}
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Monto</th>
+                    <th scope="col">Saldo</th>
+                    <th scope="col">Nivel</th>
+                    <th scope="col">Probabilidad</th>
+                    <th scope="col">Días atraso</th>
+                    <th scope="col">Razón</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in prestamos %}
+                    <tr class="riesgo-{{ p.nivel_riesgo|lower }}">
+                        <td>{{ p.id }}</td>
+                        <td>{{ p.cliente }}</td>
+                        <td>${{ "{:,.2f}".format(p.monto) }}</td>
+                        <td>${{ "{:,.2f}".format(p.saldo) }}</td>
+                        <td>
+                            <span class="badge-riesgo {{ p.nivel_riesgo|lower }}"
+                                    aria-label="Nivel de riesgo {{ p.nivel_riesgo|lower }}">
+                                {{ p.nivel_riesgo }}
+                            </span>
+                        </td>
+                        <td>{{ p.probabilidad }}%</td>
+                        <td>
+                            {% if p.dias_atraso > 0 %}
+                                <span class="texto-error">{{ p.dias_atraso }}</span>
+                            {% else %}
+                                {{ p.dias_atraso }}
+                            {% endif %}
+                        </td>
+                        <td class="texto-izquierda razon-riesgo">{{ p.razon }}</td>
+                        <td>
+                            <div class="acciones">
+                                <a href="{{ url_for('historial', prestamo_id=p.id) }}" 
+                                    title="Ver abonos del préstamo {{ p.id }}" 
+                                    class="accion-btn"
+                                    aria-label="Ver abonos del préstamo {{ p.id }} de {{ p.cliente }}">📄</a>
+                                <a href="{{ url_for('perfil_cliente', nombre=p.cliente|lower) }}" 
+                                    title="Ver perfil de {{ p.cliente }}" 
+                                    class="accion-btn"
+                                    aria-label="Ver perfil completo de {{ p.cliente }}">👤</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="9" class="texto-centro">
+                            No hay préstamos con el nivel de riesgo seleccionado.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const etiquetasNivel = {{ etiquetas_nivel|tojson|safe }};
+    const cantidadesNivel = {{ cantidades_nivel|tojson|safe }};
+    const coloresNivel = {{ colores_nivel|tojson|safe }};
+
+    if (document.getElementById('graficaRiesgo')) {
+        new Chart(document.getElementById('graficaRiesgo').getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: etiquetasNivel,
+                datasets: [{
+                    label: 'Préstamos por nivel de riesgo',
+                    data: cantidadesNivel,
+                    backgroundColor: coloresNivel,
+                    borderWidth: 1,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            font: {
+                                size: 14
+                            },
+                            padding: 20
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.raw || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                                return `${label}: ${value} préstamos (${percentage}%)`;
+                            }
+                        }
+                    }
+                },
+                layout: {
+                    padding: {
+                        top: 20,
+                        bottom: 20
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}
+
+{% endblock %}

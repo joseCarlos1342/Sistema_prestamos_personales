@@ -1,0 +1,505 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard y Estadísticas{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">📊 Dashboard y Estadísticas del Negocio</h1>
+    </header>
+
+    <h2 id="metricas-principales" class="sr-only">Métricas principales del negocio</h2> 
+    <section aria-labelledby="metricas-principales" class="dashboard-grid">
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">💼</span>
+            <div class="card-info-contenido">
+                <h3>Cartera total</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(cartera_total) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">🔵</span>
+            <div class="card-info-contenido">
+                <h3>Cartera activa</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(cartera_activa) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">✅</span>
+            <div class="card-info-contenido">
+                <h3>Cartera pagada</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(cartera_pagada) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">⚠️</span>
+            <div class="card-info-contenido">
+                <h3>Cartera vencida</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(cartera_vencida) }}</p>
+                <p class="card-secundario">{{ porcentaje_mora }}% en mora</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">💰</span>
+            <div class="card-info-contenido">
+                <h3>Inversión total</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(inversion) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">📈</span>
+            <div class="card-info-contenido">
+                <h3>Ganancias totales</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(total_ganancias) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">💸</span>
+            <div class="card-info-contenido">
+                <h3>Total recuperado</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(total_recuperado) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">📅</span>
+            <div class="card-info-contenido">
+                <h3>Ganancia del mes</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(ganancia_mes) }}</p>
+            </div>
+        </article>
+    </section>
+
+    <hr class="separador-seccion">
+
+    <div class="analisis-grid">
+        <section aria-labelledby="estado-cartera" class="panel-grafico">
+            <h2 id="estado-cartera" class="titulo-con-icono">🍰 Estado de la Cartera</h2>
+            <div class="grafico-contenedor">
+                <canvas id="pastelCartera" 
+                        aria-label="Gráfico circular mostrando la distribución del estado de la cartera"></canvas>
+            </div>
+        </section>
+
+        <section aria-labelledby="ganancias-mensuales" class="panel-grafico">
+            <h2 id="ganancias-mensuales" class="titulo-con-icono">📅 Ganancias Mensuales</h2>
+            <div class="grafico-contenedor">
+                <canvas id="graficaGanancias" 
+                        width="400" 
+                        height="200"
+                        aria-label="Gráfico de barras mostrando las ganancias mensuales"></canvas>
+            </div>
+        </section>
+    </div>
+
+    <hr class="separador-seccion">
+
+    <section aria-labelledby="proyeccion-capital" class="panel-grafico panel-doble">
+        <h2 id="proyeccion-capital" class="titulo-con-icono">📉 Proyección de Capital Reinvertido</h2>
+
+        <form method="post" action="{{ url_for('dashboard_unificado') }}" class="form-proyeccion">
+            <label for="meses">Meses a proyectar:</label>
+            <select name="meses" id="meses" onchange="this.form.submit()" aria-label="Seleccionar período de proyección">
+                {% for i in [6, 12, 18, 24, 36] %}
+                    <option value="{{ i }}" {% if i == cantidad_meses %}selected{% endif %}>{{ i }} meses</option>
+                {% endfor %}
+            </select>
+        </form>
+
+        <dl class="resumen-stats">
+            <div class="stat-item">
+                <dt class="stat-label">Capital inicial usado en la proyección:</dt>
+                <dd class="stat-value">${{ "{:,.2f}".format(inversion) }}</dd>
+            </div>
+            <div class="stat-item">
+                <dt class="stat-label">Tasa mensual promedio estimada:</dt>
+                <dd class="stat-value">{{ "{:.2%}".format(tasa_mensual) }}</dd>
+            </div>
+        </dl>
+
+        <div class="grafico-contenedor">
+            <canvas id="graficaProyeccion" 
+                    width="400" 
+                    height="200"
+                    aria-label="Gráfico de línea mostrando la proyección de capital reinvertido"></canvas>
+        </div>
+    </section>
+
+    <hr class="separador-seccion-grande">
+
+    <div class="analisis-grid">
+        <section aria-labelledby="rotacion-cartera" class="panel-grafico">
+            <h2 id="rotacion-cartera" class="titulo-con-icono">🔁 Rotación de Cartera</h2>
+            <p class="ayuda-texto">Préstamos pagados por mes</p>
+            <div class="grafico-contenedor">
+                <canvas id="graficoRotacion" 
+                        width="400" 
+                        height="200"
+                        aria-label="Gráfico de barras mostrando préstamos pagados por mes"></canvas>
+            </div>
+        </section>
+        
+        <section aria-labelledby="comparativa-clientes" class="panel-grafico">
+            <h2 id="comparativa-clientes" class="titulo-con-icono">👥 Top Clientes por Abonos</h2>
+            <p class="ayuda-texto">Total abonado por cliente</p>
+            <div class="grafico-contenedor">
+                <canvas id="graficoClientes" 
+                        width="400" 
+                        height="200"
+                        aria-label="Gráfico de barras comparando el total abonado por cada cliente"></canvas>
+            </div>
+        </section>
+    </div>
+
+    <section aria-labelledby="detalle-ganancias" class="mt-30">
+        <h2 id="detalle-ganancias" class="titulo-con-icono">📋 Detalle de Ganancias Mensuales</h2>
+        <div class="tabla-contenedor">
+            <table class="tabla-stats" aria-label="Ganancias mensuales detalladas">
+                <caption class="sr-only">
+                    Detalle de ganancias obtenidas por mes
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Mes</th>
+                        <th scope="col">Ganancia</th>
+                        <th scope="col">% del Total</th>
+                        <th scope="col">Acumulado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set acumulado = namespace(valor=0) %}
+                    {% for mes, monto in ganancias_mensuales %}
+                        {% set acumulado.valor = acumulado.valor + monto %}
+                        <tr>
+                            <td>{{ mes }}</td>
+                            <td class="monto-destacado">${{ "{:,.2f}".format(monto) }}</td>
+                            <td>{{ "{:.1f}%".format((monto / total_ganancias * 100) if total_ganancias > 0 else 0) }}</td>
+                            <td class="resaltado">${{ "{:,.2f}".format(acumulado.valor) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr style="font-weight: bold; background-color: var(--color-gris-200);">
+                        <td>TOTAL</td>
+                        <td class="resaltado">${{ "{:,.2f}".format(total_ganancias) }}</td>
+                        <td>100%</td>
+                        <td class="resaltado">${{ "{:,.2f}".format(total_ganancias) }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+
+    <nav class="navegacion-principal mt-30">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
+    </nav>
+</main>
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const labelsPastel = {{ labels_pastel|tojson|safe }};
+const datosPastel = {{ datos_pastel|tojson|safe }};
+
+if (document.getElementById('pastelCartera')) {
+    new Chart(document.getElementById('pastelCartera').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: labelsPastel,
+            datasets: [{
+                label: 'Estado de la cartera',
+                data: datosPastel,
+                backgroundColor: ['#3578e5', '#44c4a1', '#ff5e5e'],
+                borderWidth: 3,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 1, // Hace que sea cuadrado
+            plugins: {
+                legend: { 
+                    display: true, 
+                    position: 'bottom',
+                    labels: {
+                        padding: 20,
+                        font: {
+                            size: 12
+                        }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.label || '';
+                            const value = context.parsed || 0;
+                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                            return `${label}: $${value.toLocaleString()} (${percentage}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+const meses = {{ meses|tojson|safe }};
+const montos = {{ montos|tojson|safe }};
+const colores = {{ colores|tojson|safe }};
+
+if (document.getElementById('graficaGanancias')) {
+    new Chart(document.getElementById('graficaGanancias').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: meses,
+            datasets: [{
+                label: 'Ganancia mensual',
+                data: montos,
+                backgroundColor: colores,
+                borderWidth: 1,
+                borderRadius: 6,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 1.2, // Ligeramente más ancho que alto para barras
+            plugins: { 
+                legend: { 
+                    display: false 
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return 'Ganancia: $' + context.parsed.y.toLocaleString();
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: { 
+                    beginAtZero: true, 
+                    ticks: { 
+                        callback: value => '$' + value.toLocaleString(),
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                },
+                x: {
+                    ticks: {
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+}
+
+const proyeccionMeses = {{ proyeccion_meses|tojson|safe }};
+const proyeccionCapital = {{ proyeccion_capital|tojson|safe }};
+
+if (document.getElementById('graficaProyeccion')) {
+    new Chart(document.getElementById('graficaProyeccion').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: proyeccionMeses,
+            datasets: [{
+                label: 'Capital proyectado',
+                data: proyeccionCapital,
+                borderColor: '#3578e5',
+                backgroundColor: 'rgba(53,120,229,0.10)',
+                tension: 0.3,
+                fill: true,
+                borderWidth: 3,
+                pointBackgroundColor: '#3578e5',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 2, // Más ancho para la proyección
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top'
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return 'Capital: $' + context.parsed.y.toLocaleString();
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: { 
+                    beginAtZero: true, 
+                    ticks: { 
+                        callback: value => '$' + value.toLocaleString(),
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                },
+                x: {
+                    ticks: {
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+}
+
+const mesesRotacion = {{ meses_rotacion|tojson|safe }};
+const cantidadRotacion = {{ cantidad_rotacion|tojson|safe }};
+
+if (document.getElementById('graficoRotacion')) {
+    new Chart(document.getElementById('graficoRotacion').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: mesesRotacion,
+            datasets: [{
+                label: 'Préstamos pagados',
+                data: cantidadRotacion,
+                backgroundColor: '#44c4a1',
+                borderRadius: 6,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 1.2, // Mismo que ganancias mensuales
+            plugins: { 
+                legend: { 
+                    display: false 
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return 'Préstamos pagados: ' + context.parsed.y;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: { 
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1,
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                },
+                x: {
+                    ticks: {
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+}
+
+const clientesNombres = {{ clientes_nombres|tojson|safe }};
+const clientesMontos = {{ clientes_montos|tojson|safe }};
+
+if (document.getElementById('graficoClientes')) {
+    new Chart(document.getElementById('graficoClientes').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: clientesNombres,
+            datasets: [{
+                label: 'Total abonado',
+                data: clientesMontos,
+                backgroundColor: '#ffb84c',
+                borderRadius: 6,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 1.2, // Mismo que otros gráficos de barras
+            plugins: { 
+                legend: { 
+                    display: false 
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return 'Total abonado: $' + context.parsed.y.toLocaleString();
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: { 
+                    beginAtZero: true, 
+                    ticks: { 
+                        callback: value => '$' + value.toLocaleString(),
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                },
+                x: {
+                    ticks: {
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}
+
+{% endblock %}

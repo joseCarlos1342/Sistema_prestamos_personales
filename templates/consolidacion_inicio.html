@@ -1,0 +1,100 @@
+
+{% extends 'base.html' %}
+{% block title %}Consolidación de Préstamos{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">🔗 Consolidación de Préstamos</h1>
+    </header>
+    
+    <section aria-labelledby="info-consolidacion" class="info-consolidacion">
+        <article class="info-card">
+            <h2 id="info-consolidacion">¿Qué es la consolidación de préstamos?</h2>
+            <p>La consolidación permite unificar múltiples préstamos activos de un mismo cliente en uno solo, 
+            potencialmente con mejores condiciones de tasa de interés y plazo.</p>
+            
+            <h3>Beneficios:</h3>
+            <ul role="list">
+                <li>✅ Simplificación de pagos</li>
+                <li>✅ Posible reducción de tasa de interés</li>
+                <li>✅ Mejor organización del historial crediticio</li>
+                <li>✅ Flexibilidad en nuevas condiciones de pago</li>
+            </ul>
+        </article>
+    </section>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <section aria-labelledby="clientes-elegibles">
+        <h2 id="clientes-elegibles" class="subtitulo-seccion">👥 Clientes Elegibles para Consolidación</h2>
+        
+        {% if clientes %}
+            <div class="tabla-contenedor">
+                <table class="tabla-consolidacion" aria-label="Clientes elegibles para consolidación">
+                    <caption class="sr-only">
+                        Lista de clientes que tienen múltiples préstamos activos y pueden optar por consolidación
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Préstamos Activos</th>
+                            <th scope="col">Capital Total</th>
+                            <th scope="col">Saldo Pendiente</th>
+                            <th scope="col">Tasa Promedio</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cliente in clientes %}
+                            <tr>
+                                <td class="texto-izquierda">
+                                    <strong>{{ cliente.nombre }}</strong>
+                                </td>
+                                <td class="texto-centro">
+                                    <span class="badge-prestamos" 
+                                            aria-label="{{ cliente.total_prestamos }} préstamos activos">
+                                        {{ cliente.total_prestamos }}
+                                    </span>
+                                </td>
+                                <td class="texto-derecha monto-destacado">
+                                    ${{ "{:,.2f}".format(cliente.capital_total) }}
+                                </td>
+                                <td class="texto-derecha monto-destacado">
+                                    ${{ "{:,.2f}".format(cliente.saldo_pendiente) }}
+                                </td>
+                                <td class="texto-centro">
+                                    {{ (cliente.promedio_interes * 100)|round(2) }}%
+                                </td>
+                                <td>
+                                    <div class="acciones">
+                                        <a href="{{ url_for('consolidacion_cliente', nombre_cliente=cliente.nombre|lower) }}" 
+                                            title="Iniciar consolidación para {{ cliente.nombre }}" 
+                                            class="btn-consolidar">
+                                            🔗 Consolidar
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="mensaje-vacio">
+                <p>No hay clientes con múltiples préstamos activos elegibles para consolidación.</p>
+                <p><small>Para ser elegible, un cliente debe tener al menos 2 préstamos activos con saldo pendiente.</small></p>
+            </div>
+        {% endif %}
+    </section>
+
+    <nav class="acciones-consolidacion">
+        <a href="{{ url_for('consolidacion_historial') }}" class="btn-historial">
+            📜 Ver Historial de Consolidaciones
+        </a>
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+
+{% endblock %}

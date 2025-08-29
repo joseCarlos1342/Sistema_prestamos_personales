@@ -1,0 +1,9 @@
+
+{# Macro reutilizable para mostrar mensajes flash con accesibilidad mejorada #}
+{% macro mostrar_mensajes() %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            </section>
+        {% endif %}
+    {% endwith %}
+{% endmacro %}

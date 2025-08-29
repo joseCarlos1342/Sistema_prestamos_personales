@@ -1,0 +1,267 @@
+
+{% extends 'base.html' %}
+{% block title %}Flujo de Caja Detallado{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">📅 Flujo de Caja Detallado</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <section aria-labelledby="controles-flujo" class="controles-flujo">
+        <h2 id="controles-flujo" class="sr-only">Controles de proyección</h2>
+        
+        <form method="get" class="filtro-dias">
+            <div class="filtro-item">
+                <label for="dias">Días a proyectar:</label>
+                <select name="dias" 
+                        id="dias" 
+                        onchange="this.form.submit()"
+                        aria-label="Seleccionar período de proyección">
+                    <option value="30" {% if dias_proyeccion == 30 %}selected{% endif %}>30 días</option>
+                    <option value="60" {% if dias_proyeccion == 60 %}selected{% endif %}>60 días</option>
+                    <option value="90" {% if dias_proyeccion == 90 %}selected{% endif %}>90 días</option>
+                    <option value="120" {% if dias_proyeccion == 120 %}selected{% endif %}>120 días</option>
+                    <option value="180" {% if dias_proyeccion == 180 %}selected{% endif %}>6 meses</option>
+                </select>
+            </div>
+        </form>
+    </section>
+    
+    <h2 id="resumen-periodo" class="sr-only">Resumen del período</h2>
+    <section aria-labelledby="resumen-periodo" class="resumen-periodo">
+        
+        <dl class="resumen-item">
+            <dt class="resumen-label">Período:</dt>
+            <dd class="resumen-valor">
+                <time datetime="{{ flujo.fecha_inicio }}">{{ flujo.fecha_inicio }}</time> a 
+                <time datetime="{{ flujo.fecha_fin }}">{{ flujo.fecha_fin }}</time>
+            </dd>
+        </dl>
+        <dl class="resumen-item">
+            <dt class="resumen-label">Saldo inicial:</dt>
+            <dd class="resumen-valor">${{ "{:,.2f}".format(flujo.saldo_inicial) }}</dd>
+        </dl>
+        <dl class="resumen-item">
+            <dt class="resumen-label">Saldo final proyectado:</dt>
+            <dd class="resumen-valor">${{ "{:,.2f}".format(flujo.saldo_final_proyectado) }}</dd>
+        </dl>
+        <dl class="resumen-item">
+            <dt class="resumen-label">Total ingresos:</dt>
+            <dd class="resumen-valor monto-positivo">${{ "{:,.2f}".format(flujo.total_ingresos_proyectados) }}</dd>
+        </dl>
+        <dl class="resumen-item">
+            <dt class="resumen-label">Total egresos:</dt>
+            <dd class="resumen-valor monto-negativo">${{ "{:,.2f}".format(flujo.total_egresos_proyectados) }}</dd>
+        </dl>
+    </section>
+
+    <section aria-labelledby="grafico-evolucion">
+        <h2 id="grafico-evolucion" class="subtitulo-seccion">📊 Evolución Diaria del Saldo</h2>
+        <div class="grafico-contenedor">
+            <div class="grafico-flujo-wrapper">
+                <canvas id="graficoEvolucionDiaria" 
+                        aria-label="Gráfico de línea mostrando la evolución diaria del saldo"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <section aria-labelledby="detalle-diario" class="tabla-contenedor">
+        <h2 id="detalle-diario" class="subtitulo-seccion">📋 Detalle Día por Día</h2>
+        
+        <table class="tabla-flujo-detallado" aria-label="Flujo de caja diario detallado">
+            <caption class="sr-only">
+                Detalle día por día del flujo de caja para el período seleccionado
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Saldo Inicial</th>
+                    <th scope="col">Ingresos</th>
+                    <th scope="col">Egresos</th>
+                    <th scope="col">Saldo Final</th>
+                    <th scope="col">Movimientos</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dia in flujo.flujo_diario %}
+                    <tr class="{% if dia.saldo_final < 0 %}fila-deficit{% elif dia.ingresos > 0 or dia.egresos > 0 %}fila-con-movimientos{% endif %}">
+                        <td class="fecha-celda">
+                            <time datetime="{{ dia.fecha }}">{{ dia.fecha }}</time>
+                        </td>
+                        <td class="monto-celda">${{ "{:,.2f}".format(dia.saldo_inicial) }}</td>
+                        <td class="monto-celda {% if dia.ingresos > 0 %}monto-positivo{% endif %}">
+                            {% if dia.ingresos > 0 %}+${{ "{:,.2f}".format(dia.ingresos) }}{% else %}-{% endif %}
+                        </td>
+                        <td class="monto-celda {% if dia.egresos > 0 %}monto-negativo{% endif %}">
+                            {% if dia.egresos > 0 %}-${{ "{:,.2f}".format(dia.egresos) }}{% else %}-{% endif %}
+                        </td>
+                        <td class="monto-celda saldo-final {% if dia.saldo_final < 0 %}saldo-deficit{% endif %}">
+                            ${{ "{:,.2f}".format(dia.saldo_final) }}
+                        </td>
+                        <td class="movimientos-celda">
+                            {% if dia.movimientos %}
+                                <div class="movimientos-lista">
+                                    {% for mov in dia.movimientos[:3] %}
+                                        <div class="movimiento-item movimiento-{{ mov.tipo|lower }}"
+                                            title="{{ mov.concepto }} - ${{ '{:,.0f}'.format(mov.monto) }}">
+                                            <span class="movimiento-concepto">{{ mov.concepto[:30] }}{% if mov.concepto|length > 30 %}...{% endif %}</span>
+                                            <span class="movimiento-monto">${{ "{:,.0f}".format(mov.monto) }}</span>
+                                        </div>
+                                    {% endfor %}
+                                    {% if dia.movimientos|length > 3 %}
+                                        <div class="movimientos-mas">+{{ dia.movimientos|length - 3 }} más</div>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <span class="sin-movimientos">Sin movimientos</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    {% if movimientos_manuales %}
+    <section aria-labelledby="movimientos-manuales" class="movimientos-manuales-panel">
+        <h2 id="movimientos-manuales" class="subtitulo-seccion">📝 Movimientos Manuales Registrados</h2>
+        
+        <div class="tabla-contenedor">
+            <table class="tabla-movimientos-manuales" aria-label="Lista de movimientos manuales registrados">
+                <caption class="sr-only">
+                    Movimientos manuales que han sido registrados en el sistema para el período
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Concepto</th>
+                        <th scope="col">Monto</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mov in movimientos_manuales %}
+                        <tr>
+                            <td>
+                                <time datetime="{{ mov.fecha }}">{{ mov.fecha }}</time>
+                            </td>
+                            <td>
+                                <span class="tipo-movimiento tipo-{{ mov.tipo|lower }}">{{ mov.tipo }}</span>
+                            </td>
+                            <td>{{ mov.concepto }}</td>
+                            <td class="monto-celda">${{ "{:,.2f}".format(mov.monto) }}</td>
+                            <td>{{ mov.cliente or '-' }}</td>
+                            <td>
+                                <span class="estado-movimiento estado-{{ mov.estado|lower }}">{{ mov.estado }}</span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <nav class="navegacion-flujo">
+        <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-volver">🔙 Volver a Flujo de Caja</a>
+        <a href="{{ url_for('flujo_caja_movimiento') }}" class="btn-nuevo-movimiento">➕ Nuevo Movimiento</a>
+    </nav>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Preparar datos para gráfico diario
+    const flujo = {{ flujo|tojson|safe }};
+    
+    if (flujo && flujo.flujo_diario && flujo.flujo_diario.length > 0) {
+        const fechas = flujo.flujo_diario.map(d => d.fecha);
+        const saldos = flujo.flujo_diario.map(d => d.saldo_final);
+        const ingresos = flujo.flujo_diario.map(d => d.ingresos);
+        const egresos = flujo.flujo_diario.map(d => d.egresos);
+        
+        const ctx = document.getElementById('graficoEvolucionDiaria');
+        if (ctx) {
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: fechas,
+                    datasets: [
+                        {
+                            label: 'Saldo Diario',
+                            data: saldos,
+                            borderColor: 'var(--color-primario)',
+                            backgroundColor: 'rgba(30, 75, 109, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Ingresos',
+                            data: ingresos,
+                            borderColor: 'var(--color-exito)',
+                            backgroundColor: 'transparent',
+                            borderWidth: 1,
+                            fill: false,
+                            pointRadius: 2
+                        },
+                        {
+                            label: 'Egresos',
+                            data: egresos,
+                            borderColor: 'var(--color-error)',
+                            backgroundColor: 'transparent',
+                            borderWidth: 1,
+                            fill: false,
+                            pointRadius: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        },
+                        y: {
+                            display: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': $' + context.parsed.y.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,419 @@
+
+{% extends 'base.html' %}
+{% block title %}Consolidar Préstamos - {{ cliente }}{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">🔗 Consolidar Préstamos de {{ cliente }}</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <header>
+        <h2 id="consolidacion-form" class="subtitulo-seccion">📋 Préstamos Disponibles para Consolidar</h2>
+    </header>
+    
+    <form id="form-consolidacion" method="post" action="{{ url_for('consolidacion_ejecutar') }}">
+        <div class="tabla-contenedor">
+            <table class="tabla-prestamos-consolidacion" aria-label="Préstamos de {{ cliente }} para consolidar">
+                <caption class="sr-only">
+                    Seleccione los préstamos que desea consolidar en uno solo
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col" style="text-align: center;">
+                            <div style="display: flex; align-items: center; justify-content: center; gap: 8px; color: white;">
+                                <input type="checkbox" 
+                                        id="select-all" 
+                                        onchange="toggleAllPrestamos(this)"
+                                        aria-describedby="select-all-help"
+                                        style="margin: 0;">
+                                <label for="select-all" style="margin: 0; color: white; font-weight: normal;">
+                                    Seleccionar todos
+                                </label>
+                            </div>
+                            <span id="select-all-help" class="sr-only">Marcar para seleccionar todos los préstamos</span>
+                        </th>
+                        <th scope="col">ID</th>
+                        <th scope="col">Monto Original</th>
+                        <th scope="col">Tasa Actual</th>
+                        <th scope="col">Saldo Pendiente</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Cuotas</th>
+                        <th scope="col">Frecuencia</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for prestamo in prestamos %}
+                        <tr class="fila-prestamo">
+                            <td>
+                                <label for="prestamo-{{ prestamo.id }}" class="sr-only">
+                                    Seleccionar préstamo {{ prestamo.id }}
+                                </label>
+                                <input type="checkbox" 
+                                        name="prestamos_ids" 
+                                        value="{{ prestamo.id }}" 
+                                        id="prestamo-{{ prestamo.id }}"
+                                        class="prestamo-checkbox" 
+                                        onchange="actualizarSeleccion()">
+                            </td>
+                            <td>{{ prestamo.id }}</td>
+                            <td class="monto-destacado">${{ "{:,.2f}".format(prestamo.monto_original) }}</td>
+                            <td>{{ (prestamo.interes * 100)|round(2) }}%</td>
+                            <td class="monto-destacado">${{ "{:,.2f}".format(prestamo.saldo_actual) }}</td>
+                            <td>
+                                <time datetime="{{ prestamo.fecha }}">{{ prestamo.fecha }}</time>
+                            </td>
+                            <td>{{ prestamo.cuotas or 'N/A' }}</td>
+                            <td>{{ prestamo.frecuencia|title }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <section class="panel-configuracion">
+            <h3 class="titulo-panel">⚙️ Configuración del Nuevo Préstamo Consolidado</h3>
+                        
+                        <div class="config-grid">
+                            <div class="config-item">
+                                <label for="nueva_tasa">Nueva tasa de interés (% mensual):</label>
+                                <input type="number" 
+                                        name="nueva_tasa" 
+                                        id="nueva_tasa" 
+                                        step="0.01" 
+                                        min="0" 
+                                        max="50" 
+                                        required
+                                        placeholder="Ej: 8.5" 
+                                        onchange="simularConsolidacion()"
+                                        aria-describedby="nueva-tasa-help">
+                                <small id="nueva-tasa-help" class="ayuda-texto">
+                                    Tasa de interés mensual para el nuevo préstamo consolidado
+                                </small>
+                            </div>
+                            
+                            <div class="config-item">
+                                <label for="nuevas_cuotas">Nuevo número de cuotas (opcional):</label>
+                                <input type="number" 
+                                        name="nuevas_cuotas" 
+                                        id="nuevas_cuotas" 
+                                        min="1" 
+                                        max="120" 
+                                        placeholder="Dejar vacío para pago único"
+                                        onchange="simularConsolidacion()"
+                                        aria-describedby="nuevas-cuotas-help">
+                                <small id="nuevas-cuotas-help" class="ayuda-texto">
+                                    Si no especifica cuotas, será un préstamo de pago único
+                                </small>
+                            </div>
+                            
+                            <div class="config-item">
+                                <label for="nueva_frecuencia">Nueva frecuencia de pago:</label>
+                                <select name="nueva_frecuencia" 
+                                        id="nueva_frecuencia" 
+                                        onchange="simularConsolidacion()">
+                                    <option value="mensual">Mensual</option>
+                                    <option value="quincenal">Quincenal</option>
+                                    <option value="20dias">Cada 20 días</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="config-item config-observaciones">
+                            <label for="observaciones">Observaciones de la consolidación:</label>
+                            <textarea name="observaciones" 
+                                        id="observaciones" 
+                                        placeholder="Motivos, condiciones especiales, etc."
+                                        aria-describedby="observaciones-help"></textarea>
+                            <small id="observaciones-help" class="ayuda-texto">
+                                Información adicional sobre esta consolidación
+                            </small>
+                        </div>
+                    </aside>
+
+                    <section aria-labelledby="simulacion-title" 
+                                class="panel-simulacion" 
+                                id="panel-simulacion" 
+                                style="display: none;">
+                        <h3 id="simulacion-title" class="titulo-panel">📊 Simulación de Consolidación</h3>
+                        <div id="resultado-simulacion" aria-live="polite">
+                        </div>
+                    </section>
+
+                    <div class="acciones-consolidacion">
+                        <button type="button" 
+                                id="btn-simular" 
+                                onclick="simularConsolidacion()" 
+                                class="btn-simular" 
+                                disabled
+                                aria-describedby="btn-simular-help">
+                            🧮 Simular Consolidación
+                        </button>
+                        <span id="btn-simular-help" class="sr-only">
+                            Primero seleccione al menos 2 préstamos para habilitar la simulación
+                        </span>
+                        
+                        <button type="submit" 
+                                id="btn-ejecutar" 
+                                class="btn-ejecutar" 
+                                disabled
+                                aria-describedby="btn-ejecutar-help">
+                            ✅ Ejecutar Consolidación
+                        </button>
+                        <span id="btn-ejecutar-help" class="sr-only">
+                            Ejecute primero una simulación para habilitar esta opción
+                        </span>
+                    </div>
+        </section>
+    </form>
+
+    {% if historial %}
+    <section aria-labelledby="historial-consolidaciones" class="panel-historial-cliente">
+        <header>
+            <h2 id="historial-consolidaciones" class="subtitulo-seccion">📜 Historial de Consolidaciones</h2>
+        </header>
+        
+        <div class="tabla-contenedor">
+            <table class="tabla-historial-consolidaciones" 
+                    aria-label="Historial de consolidaciones realizadas por {{ cliente }}">
+                <caption class="sr-only">
+                    Registro de consolidaciones anteriores del cliente {{ cliente }}
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Préstamos Consolidados</th>
+                        <th scope="col">Nuevo Préstamo ID</th>
+                        <th scope="col">Saldo Original</th>
+                        <th scope="col">Nueva Tasa</th>
+                        <th scope="col">Ahorro Estimado</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for consolidacion in historial %}
+                        <tr>
+                            <td>
+                                <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
+                            </td>
+                            <td>{{ consolidacion.total_prestamos_originales }}</td>
+                            <td>
+                                <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}"
+                                    aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
+                                    #{{ consolidacion.prestamo_consolidado_id }}
+                                </a>
+                            </td>
+                            <td class="monto-destacado">${{ "{:,.2f}".format(consolidacion.saldo_original) }}</td>
+                            <td>{{ (consolidacion.nueva_tasa * 100)|round(2) }}%</td>
+                            <td class="monto-positivo">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</td>
+                            <td>
+                                <a href="{{ url_for('consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
+                                    title="Ver detalles de la consolidación" 
+                                    class="accion-btn">👁️</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <nav class="navegacion">
+        <a href="{{ url_for('consolidacion_inicio') }}" class="btn-volver">🔙 Volver a Consolidación</a>
+        <a href="{{ url_for('perfil_cliente', nombre=cliente|lower) }}" class="btn-perfil">👤 Ver Perfil del Cliente</a>
+    </nav>
+</main>
+
+<script>
+let simulacionActual = null;
+
+function toggleAllPrestamos(checkbox) {
+    const prestamosCheckboxes = document.querySelectorAll('.prestamo-checkbox');
+    prestamosCheckboxes.forEach(cb => {
+        cb.checked = checkbox.checked;
+        if (checkbox.checked) {
+            cb.closest('.fila-prestamo').classList.add('seleccionada');
+        } else {
+            cb.closest('.fila-prestamo').classList.remove('seleccionada');
+        }
+    });
+    actualizarSeleccion();
+}
+
+function actualizarSeleccion() {
+    const checkboxes = document.querySelectorAll('.prestamo-checkbox');
+    const seleccionados = document.querySelectorAll('.prestamo-checkbox:checked');
+    const btnSimular = document.getElementById('btn-simular');
+    const btnEjecutar = document.getElementById('btn-ejecutar');
+    const selectAll = document.getElementById('select-all');
+    
+    // Actualizar estilos visuales
+    checkboxes.forEach(cb => {
+        if (cb.checked) {
+            cb.closest('.fila-prestamo').classList.add('seleccionada');
+        } else {
+            cb.closest('.fila-prestamo').classList.remove('seleccionada');
+        }
+    });
+    
+    // Actualizar estado del checkbox "select all"
+    selectAll.indeterminate = seleccionados.length > 0 && seleccionados.length < checkboxes.length;
+    selectAll.checked = seleccionados.length === checkboxes.length;
+    
+    // Habilitar/deshabilitar botones
+    const minSeleccionados = seleccionados.length >= 2;
+    btnSimular.disabled = !minSeleccionados;
+    btnEjecutar.disabled = !minSeleccionados || !simulacionActual;
+    
+    // Ocultar panel de simulación si no hay selección suficiente
+    if (!minSeleccionados) {
+        document.getElementById('panel-simulacion').style.display = 'none';
+        simulacionActual = null;
+    }
+}
+
+function simularConsolidacion() {
+    const seleccionados = document.querySelectorAll('.prestamo-checkbox:checked');
+    
+    if (seleccionados.length < 2) {
+        // No mostrar alert aquí - la validación ya se hace en los botones
+        return;
+    }
+    
+    const nuevaTasa = document.getElementById('nueva_tasa').value;
+    if (!nuevaTasa || nuevaTasa <= 0) {
+        // Enfocar el campo sin mostrar alert
+        document.getElementById('nueva_tasa').focus();
+        return;
+    }
+    
+    // Recopilar datos
+    const prestamosIds = Array.from(seleccionados).map(cb => parseInt(cb.value));
+    const nuevasCuotas = document.getElementById('nuevas_cuotas').value;
+    const nuevaFrecuencia = document.getElementById('nueva_frecuencia').value;
+    
+    const btnSimular = document.getElementById('btn-simular');
+    btnSimular.disabled = true;
+    btnSimular.textContent = '⏳ Simulando...';
+    
+    // Enviar petición AJAX
+    fetch('{{ url_for("consolidacion_simular") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            prestamos_ids: prestamosIds,
+            nueva_tasa: parseFloat(nuevaTasa),
+            nuevas_cuotas: nuevasCuotas ? parseInt(nuevasCuotas) : null,
+            nueva_frecuencia: nuevaFrecuencia
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            console.error('Error en la simulación:', data.error);
+            // Mostrar error en la interfaz en lugar de alert
+            const container = document.getElementById('resultado-simulacion');
+            container.innerHTML = `<div style="color: #e74c3c; text-align: center; padding: 20px;">Error: ${data.error}</div>`;
+            return;
+        }
+        
+        simulacionActual = data;
+        mostrarResultadoSimulacion(data);
+        document.getElementById('btn-ejecutar').disabled = false;
+        document.getElementById('panel-simulacion').style.display = 'block';
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        // Mostrar error en la interfaz en lugar de alert
+        const container = document.getElementById('resultado-simulacion');
+        container.innerHTML = `<div style="color: #e74c3c; text-align: center; padding: 20px;">Error al simular la consolidación. Por favor intente nuevamente.</div>`;
+        document.getElementById('panel-simulacion').style.display = 'block';
+    })
+    .finally(() => {
+        btnSimular.disabled = false;
+        btnSimular.textContent = '🧮 Simular Consolidación';
+    });
+}
+
+function mostrarResultadoSimulacion(data) {
+    const container = document.getElementById('resultado-simulacion');
+    
+    const html = `
+        <div class="simulacion-grid">
+            <div class="simulacion-item">
+                <div class="simulacion-label">Préstamos a Consolidar</div>
+                <div class="simulacion-valor">${data.prestamos_originales}</div>
+            </div>
+            <div class="simulacion-item">
+                <div class="simulacion-label">Saldo Total Actual</div>
+                <div class="simulacion-valor">$${data.situacion_actual.saldo_pendiente.toLocaleString()}</div>
+            </div>
+            <div class="simulacion-item">
+                <div class="simulacion-label">Tasa Promedio Actual</div>
+                <div class="simulacion-valor">${(data.situacion_actual.promedio_interes * 100).toFixed(2)}%</div>
+            </div>
+            <div class="simulacion-item">
+                <div class="simulacion-label">Nueva Tasa</div>
+                <div class="simulacion-valor">${(data.situacion_nueva.tasa_interes * 100).toFixed(2)}%</div>
+            </div>
+            <div class="simulacion-item">
+                <div class="simulacion-label">Diferencia de Tasa</div>
+                <div class="simulacion-valor ${data.beneficios.diferencia_tasa > 0 ? 'beneficio-positivo' : 'beneficio-negativo'}">
+                    ${data.beneficios.diferencia_tasa > 0 ? '+' : ''}${(data.beneficios.diferencia_tasa * 100).toFixed(2)}%
+                </div>
+            </div>
+            <div class="simulacion-item">
+                <div class="simulacion-label">Ahorro Estimado Total</div>
+                <div class="simulacion-valor ${data.beneficios.ahorro_total > 0 ? 'beneficio-positivo' : 'beneficio-negativo'}">
+                    ${data.beneficios.ahorro_total.toLocaleString()}
+                </div>
+            </div>
+        </div>
+        
+        <div class="comparativa-section">
+            <h4>📊 Comparativa Detallada</h4>
+            <div class="comparativa-grid">
+                <div class="comparativa-item">
+                    <h4>🔴 Situación Actual</h4>
+                    <ul>
+                        <li><span>Préstamos:</span> <span>${data.situacion_actual.total_prestamos}</span></li>
+                        <li><span>Saldo pendiente:</span> <span>${data.situacion_actual.saldo_pendiente.toLocaleString()}</span></li>
+                        <li><span>Tasa promedio:</span> <span>${(data.situacion_actual.promedio_interes * 100).toFixed(2)}%</span></li>
+                        <li><span>Cuota mensual estimada:</span> <span>${data.situacion_actual.cuota_mensual_estimada.toLocaleString()}</span></li>
+                    </ul>
+                </div>
+                <div class="comparativa-item">
+                    <h4>🟢 Situación Propuesta</h4>
+                    <ul>
+                        <li><span>Préstamos:</span> <span>1 (consolidado)</span></li>
+                        <li><span>Capital:</span> <span>${data.situacion_nueva.capital.toLocaleString()}</span></li>
+                        <li><span>Nueva tasa:</span> <span>${(data.situacion_nueva.tasa_interes * 100).toFixed(2)}%</span></li>
+                        <li><span>Cuota estimada:</span> <span>${data.situacion_nueva.cuota_estimada.toLocaleString()}</span></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 1rem; padding: 1rem; background: ${data.es_beneficiosa ? 'rgba(46, 125, 50, 0.1)' : 'rgba(198, 40, 40, 0.1)'}; border-radius: 8px;">
+                <strong style="color: ${data.es_beneficiosa ? '#2E7D32' : '#C62828'};">
+                    ${data.es_beneficiosa ? '✅ Esta consolidación es beneficiosa' : '⚠️ Esta consolidación podría no ser beneficiosa'}
+                </strong>
+            </div>
+        </div>
+    `;
+    
+    container.innerHTML = html;
+}
+
+// Inicialización
+document.addEventListener('DOMContentLoaded', function() {
+    actualizarSeleccion();
+});
+</script>
+
+{% endblock %}

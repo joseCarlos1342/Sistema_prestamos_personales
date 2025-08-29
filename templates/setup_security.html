@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Configurar Seguridad - Gestión de Préstamos{% endblock %}
+
+{% block content %}
+<div class="setup-container">
+    <header>
+        <h1 class="titulo-con-icono">🛡️ Configuración de Seguridad</h1>
+    </header>
+    <h2 id="busqueda-clientes" class="sr-only">Configure preguntas de seguridad para recuperar su contraseña</h2>
+        
+        <div class="setup-form">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <div class="info-box">
+                <span class="icon">💡</span>
+                <strong>¿Por qué configurar preguntas de seguridad?</strong><br>
+                Estas preguntas le permitirán recuperar el acceso a su cuenta si olvida su contraseña. 
+                Elija preguntas cuyas respuestas sean fáciles de recordar para usted pero difíciles de adivinar para otros.
+            </div>
+            
+            <form method="POST" action="{{ url_for('setup_security') }}">
+                <div class="question-group">
+                    <div class="question-number">1</div>
+                    <div class="form-group">
+                        <label for="question1">Primera Pregunta de Seguridad</label>
+                        <select id="question1" name="question1" required>
+                            <option value="">Seleccione una pregunta...</option>
+                            <option value="¿Cuál es el nombre de su primera mascota?">¿Cuál es el nombre de su primera mascota?</option>
+                            <option value="¿En qué ciudad nació?">¿En qué ciudad nació?</option>
+                            <option value="¿Cuál es el nombre de soltera de su madre?">¿Cuál es el nombre de soltera de su madre?</option>
+                            <option value="¿Cuál es el nombre de su escuela primaria?">¿Cuál es el nombre de su escuela primaria?</option>
+                            <option value="¿Cuál es su comida favorita?">¿Cuál es su comida favorita?</option>
+                            <option value="¿Cuál es el nombre de su mejor amigo de la infancia?">¿Cuál es el nombre de su mejor amigo de la infancia?</option>
+                            <option value="custom1">Pregunta personalizada...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="custom1_group" style="display: none;">
+                        <label for="custom1_text">Escriba su pregunta personalizada:</label>
+                        <input type="text" id="custom1_text" name="custom1_text" placeholder="Ej: ¿Cuál es su película favorita?">
+                    </div>
+                    <div class="form-group">
+                        <label for="answer1">Respuesta</label>
+                        <input type="text" id="answer1" name="answer1" required placeholder="Su respuesta (no distingue mayúsculas)">
+                    </div>
+                </div>
+                
+                <div class="question-group">
+                    <div class="question-number">2</div>
+                    <div class="form-group">
+                        <label for="question2">Segunda Pregunta de Seguridad</label>
+                        <select id="question2" name="question2" required>
+                            <option value="">Seleccione una pregunta...</option>
+                            <option value="¿Cuál es el nombre de su primera mascota?">¿Cuál es el nombre de su primera mascota?</option>
+                            <option value="¿En qué ciudad nació?">¿En qué ciudad nació?</option>
+                            <option value="¿Cuál es el nombre de soltera de su madre?">¿Cuál es el nombre de soltera de su madre?</option>
+                            <option value="¿Cuál es el nombre de su escuela primaria?">¿Cuál es el nombre de su escuela primaria?</option>
+                            <option value="¿Cuál es su comida favorita?">¿Cuál es su comida favorita?</option>
+                            <option value="¿Cuál es el nombre de su mejor amigo de la infancia?">¿Cuál es el nombre de su mejor amigo de la infancia?</option>
+                            <option value="custom2">Pregunta personalizada...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="custom2_group" style="display: none;">
+                        <label for="custom2_text">Escriba su pregunta personalizada:</label>
+                        <input type="text" id="custom2_text" name="custom2_text" placeholder="Ej: ¿Cuál es su libro favorito?">
+                    </div>
+                    <div class="form-group">
+                        <label for="answer2">Respuesta</label>
+                        <input type="text" id="answer2" name="answer2" required placeholder="Su respuesta (no distingue mayúsculas)">
+                    </div>
+                </div>
+                
+                <div class="question-group">
+                    <div class="question-number">3</div>
+                    <div class="form-group">
+                        <label for="question3">Tercera Pregunta de Seguridad</label>
+                        <select id="question3" name="question3" required>
+                            <option value="">Seleccione una pregunta...</option>
+                            <option value="¿Cuál es el nombre de su primera mascota?">¿Cuál es el nombre de su primera mascota?</option>
+                            <option value="¿En qué ciudad nació?">¿En qué ciudad nació?</option>
+                            <option value="¿Cuál es el nombre de soltera de su madre?">¿Cuál es el nombre de soltera de su madre?</option>
+                            <option value="¿Cuál es el nombre de su escuela primaria?">¿Cuál es el nombre de su escuela primaria?</option>
+                            <option value="¿Cuál es su comida favorita?">¿Cuál es su comida favorita?</option>
+                            <option value="¿Cuál es el nombre de su mejor amigo de la infancia?">¿Cuál es el nombre de su mejor amigo de la infancia?</option>
+                            <option value="custom3">Pregunta personalizada...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="custom3_group" style="display: none;">
+                        <label for="custom3_text">Escriba su pregunta personalizada:</label>
+                        <input type="text" id="custom3_text" name="custom3_text" placeholder="Ej: ¿Cuál es su color favorito?">
+                    </div>
+                    <div class="form-group">
+                        <label for="answer3">Respuesta</label>
+                        <input type="text" id="answer3" name="answer3" required placeholder="Su respuesta (no distingue mayúsculas)">
+                    </div>
+                </div>
+                
+                <button type="submit" class="setup-btn">
+                    Guardar Configuración de Seguridad
+                </button>
+            </form>
+            
+            <div class="skip-option">
+                <a href="{{ url_for('index') }}" class="skip-link">
+                    Configurar más tarde (no recomendado)
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Mostrar/ocultar campos de pregunta personalizada
+        document.addEventListener('DOMContentLoaded', function() {
+            for (let i = 1; i <= 3; i++) {
+                const select = document.getElementById(`question${i}`);
+                const customGroup = document.getElementById(`custom${i}_group`);
+                const customInput = document.getElementById(`custom${i}_text`);
+                
+                select.addEventListener('change', function() {
+                    if (this.value === `custom${i}`) {
+                        customGroup.style.display = 'block';
+                        customInput.required = true;
+                    } else {
+                        customGroup.style.display = 'none';
+                        customInput.required = false;
+                        customInput.value = '';
+                    }
+                });
+            }
+            
+            // Validar que no se repitan preguntas
+            const form = document.querySelector('form');
+            form.addEventListener('submit', function(e) {
+                const questions = [];
+                for (let i = 1; i <= 3; i++) {
+                    const select = document.getElementById(`question${i}`);
+                    const customInput = document.getElementById(`custom${i}_text`);
+                    const question = select.value === `custom${i}` ? customInput.value : select.value;
+                    
+                    if (questions.includes(question)) {
+                        e.preventDefault();
+                        alert('No puede usar la misma pregunta más de una vez. Por favor, elija preguntas diferentes.');
+                        return;
+                    }
+                    questions.push(question);
+                }
+            });
+        });
+    </script>
+{% endblock %}

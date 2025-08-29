@@ -1,0 +1,207 @@
+
+{% extends "base.html" %}
+{% block title %}Perfil de {{ nombre }}{% endblock %}
+{% block content %}
+
+<main class="seccion-principal" aria-labelledby="perfil-cliente-titulo">
+    <header>
+        <h1 id="perfil-cliente-titulo" class="titulo-con-icono perfil-cliente">👤 Perfil del Cliente: {{ nombre }}</h1>
+    </header>
+
+    <h2 id="resumen-financiero" class="sr-only">Resumen financiero del cliente</h2>
+    <section aria-labelledby="resumen-financiero" class="lista-resumen-cliente">
+        
+        <dl class="resumen-item">
+            <dt class="resumen-label">Total prestado</dt>
+            <dd class="resumen-valor monto-destacado">${{ "{:,.2f}".format(total_prestado) }}</dd>
+        </dl>
+        
+        <dl class="resumen-item">
+            <dt class="resumen-label">Total abonado</dt>
+            <dd class="resumen-valor monto-positivo">${{ "{:,.2f}".format(total_abonado) }}</dd>
+            <div class="desglose-pequeño">
+                <small>Capital: ${{ "{:,.2f}".format(total_abonado_capital) }}</small>
+                <small>Interés corriente: ${{ "{:,.2f}".format(total_abonado_interes_corriente) }}</small>
+                {% if total_abonado_interes_mora > 0 %}<small>Interés mora: ${{ "{:,.2f}".format(total_abonado_interes_mora) }}</small>{% endif %}
+            </div>
+        </dl>
+        
+        {% if capital_pendiente > 0 %}
+            <dl class="resumen-item">
+                <dt class="resumen-label">Capital pendiente</dt>
+                <dd class="resumen-valor monto-destacado">${{ "{:,.2f}".format(capital_pendiente) }}</dd>
+            </dl>
+        {% endif %}
+        
+        <dl class="resumen-item">
+            <dt class="resumen-label">Saldo pendiente</dt>
+            <dd class="resumen-valor monto-destacado">${{ "{:,.2f}".format(total_pendiente) }}</dd>
+        </dl>
+        
+        {% if total_interes_corriente_pendiente > 0 %}
+            <dl class="resumen-item">
+                <dt class="resumen-label">Intereses corrientes pendientes</dt>
+                <dd class="resumen-valor monto-atencion">${{ "{:,.2f}".format(total_interes_corriente_pendiente) }}</dd>
+            </dl>
+        {% endif %}
+        
+        {% if total_intereses_pendientes > 0 %}
+            <dl class="resumen-item">
+                <dt class="resumen-label">Total intereses pendientes</dt>
+                <dd class="resumen-valor monto-atencion">${{ "{:,.2f}".format(total_intereses_pendientes) }}</dd>
+            </dl>
+        {% endif %}
+        
+        {% if total_interes_mora > 0 %}
+            <dl class="resumen-item">
+                <dt class="resumen-label">Intereses en mora</dt>
+                <dd class="resumen-valor monto-negativo">${{ "{:,.2f}".format(total_interes_mora) }}</dd>
+            </dl>
+        {% endif %}
+    </section>
+
+    {% if prestamos_en_mora %}
+    <section aria-labelledby="alertas-mora" class="alerta-mora">
+        <header>
+            <h2 id="alertas-mora">⚠️ Préstamos en Mora</h2>
+        </header>
+        
+        <ul class="mora-lista" role="list">
+            {% for prestamo in prestamos_en_mora %}
+                <li class="mora-item">
+                    <div class="mora-id">ID #{{ prestamo.id }}</div>
+                    <div class="mora-detalles">
+                        {% if prestamo.es_cuotas %}
+                            <span class="mora-etiqueta">Cuota {{ prestamo.cuota_actual }}/{{ prestamo.total_cuotas }}</span>
+                            <span class="mora-valor">(Capital de cuota: ${{ "{:,.2f}".format(prestamo.capital_cuota) }})</span>
+                        {% else %}
+                            <span class="mora-valor">${{ "{:,.2f}".format(prestamo.monto) }}</span>
+                        {% endif %}
+                        <span class="mora-dias">{{ prestamo.dias_mora }} días de atraso</span>
+                        <span class="mora-interes">Interés en mora: ${{ "{:,.2f}".format(prestamo.interes_mora) }}</span>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="prestamos-registrados">
+        <h2 id="prestamos-registrados" class="subtitulo-seccion">📋 Préstamos registrados</h2>
+        
+        <div class="tabla-contenedor">
+            <table class="tabla-prestamos-perfil" aria-label="Préstamos de {{ nombre }}">
+                <caption class="sr-only">
+                    Lista completa de préstamos registrados para {{ nombre }}, 
+                    incluyendo información de cuotas proyectadas cuando aplique
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Monto</th>
+                        <th scope="col">Interés</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Saldo</th>
+                        <th scope="col">Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in prestamos %}
+                        <tr>
+                            <td>{{ p.id }}</td>
+                            <td class="monto-destacado">${{ "{:,.2f}".format(p.monto) }}</td>
+                            <td>{{ p.interes * 100 }}%</td>
+                            <td>
+                                <time datetime="{{ p.fecha }}">{{ p.fecha }}</time>
+                            </td>
+                            <td class="monto-destacado">${{ "{:,.2f}".format(p.saldo) }}</td>
+                            <td>
+                                {% if p.estado == 'Pagado' %}
+                                    <span class="estado-pagado">{{ p.estado }}</span>
+                                {% else %}
+                                    <span class="estado-pendiente">{{ p.estado }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        
+                        {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
+                            <tr class="fila-cuotas">
+                                <td colspan="6" class="celda-cuotas">
+                                    <div class="tabla-cuotas-contenedor">
+                                        <table class="tabla-cuotas-perfil" 
+                                                aria-label="Cuotas proyectadas para préstamo #{{ p.id }}">
+                                            <caption class="sr-only">
+                                                Plan de cuotas para el préstamo #{{ p.id }} de ${{ "{:,.2f}".format(p.monto) }}
+                                            </caption>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Cuota</th>
+                                                    <th scope="col">Fecha</th>
+                                                    <th scope="col">Capital</th>
+                                                    <th scope="col">Interés</th>
+                                                    <th scope="col">Total</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for cuota in p.cuotas_proyectadas %}
+                                                    <tr {% if cuota.estado == 'Pagada' %}class="cuota-pagada"{% endif %}>
+                                                        <td>{{ cuota.nro }}</td>
+                                                        <td>
+                                                            <time datetime="{{ cuota.fecha }}">{{ cuota.fecha }}</time>
+                                                        </td>
+                                                        <td>${{ "{:,.2f}".format(cuota.capital) }}</td>
+                                                        <td>${{ "{:,.2f}".format(cuota.interes) }}</td>
+                                                        <td>
+                                                            <strong>${{ "{:,.2f}".format(cuota.total) }}</strong>
+                                                        </td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="texto-centro">
+                                No hay préstamos registrados para este cliente.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
+    </nav>
+</main>
+
+<style>
+/* Estilos para el desglose pequeño debajo del total abonado */
+.desglose-pequeño {
+    margin-top: 8px;
+    padding: 6px 0;
+    border-top: 1px solid rgba(0,0,0,0.1);
+}
+
+.desglose-pequeño small {
+    display: block;
+    color: #666;
+    font-size: 0.85em;
+    margin: 2px 0;
+    font-weight: 500;
+}
+
+.desglose-pequeño small:first-child {
+    margin-top: 0;
+}
+
+.desglose-pequeño small:last-child {
+    margin-bottom: 0;
+}
+</style>
+
+{% endblock %}

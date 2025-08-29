@@ -1,0 +1,129 @@
+{
+  "name": "Sistema de Gestión de Préstamos",
+  "short_name": "Préstamos",
+  "description": "Gestión completa de microcréditos y préstamos personales",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1E4B6D",
+  "theme_color": "#3498DB",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "lang": "es-ES",
+  "categories": ["finance", "business", "productivity"],
+  "icons": [
+    {
+      "src": "/static/icons/icon-72x72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/static/icons/icon-96x96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/static/icons/icon-128x128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/static/icons/icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/static/icons/icon-152x152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/static/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/static/icons/icon-384x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/static/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/static/screenshots/dashboard-mobile.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow"
+    },
+    {
+      "src": "/static/screenshots/dashboard-desktop.png", 
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nuevo Préstamo",
+      "short_name": "Nuevo",
+      "description": "Crear un nuevo préstamo",
+      "url": "/nuevo",
+      "icons": [
+        {
+          "src": "/static/icons/shortcut-new.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Registrar Abono",
+      "short_name": "Abonar",
+      "description": "Registrar un pago",
+      "url": "/abonar",
+      "icons": [
+        {
+          "src": "/static/icons/shortcut-payment.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Alertas",
+      "short_name": "Alertas",
+      "description": "Ver préstamos vencidos",
+      "url": "/alertas",
+      "icons": [
+        {
+          "src": "/static/icons/shortcut-alerts.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Clientes",
+      "short_name": "Clientes",
+      "description": "Gestión de clientes",
+      "url": "/clientes",
+      "icons": [
+        {
+          "src": "/static/icons/shortcut-clients.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

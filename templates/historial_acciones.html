@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}Historial de Acciones{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">🕓 Historial de Acciones / Auditoría</h1>
+    </header>
+
+    {% if estadisticas is defined %}
+    <h2 id="estadisticas-auditoria" class="sr-only">Estadísticas de auditoría</h2>
+    <section aria-labelledby="estadisticas-auditoria" class="panel-estadisticas-logs">
+        
+        <article class="stat-card">
+            <div class="stat-value">{{ estadisticas.total }}</div>
+            <div class="stat-label">Total de registros</div>
+        </article>
+        
+        <article class="stat-card">
+            <div class="stat-value">{{ estadisticas.ultimo_dia }}</div>
+            <div class="stat-label">Acciones en las últimas 24h</div>
+        </article>
+        
+        {% for accion, cantidad in estadisticas.por_accion[:3] %}
+            <article class="stat-card">
+                <div class="stat-value">{{ cantidad }}</div>
+                <div class="stat-label">{{ accion }}</div>
+            </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if tipos_acciones is defined %}
+    <section aria-labelledby="filtros-auditoria" class="controles-clientes">
+        <h2 id="filtros-auditoria" class="sr-only">Filtros de búsqueda</h2>
+        
+        <div class="filtro-container">
+            <!-- Botón toggle solo visible en móvil - FUERA del form -->
+            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
+                🔍 Filtros <span class="toggle-icon">▼</span>
+            </button>
+            
+            <form method="get" class="filtro-form">
+                <fieldset>
+                    <legend class="sr-only">Filtrar registros de auditoría</legend>
+                    
+                    <div class="filtro-grid">
+                        <div class="filtro-item">
+                            <label for="accion" class="filtro-label">Tipo de Acción:</label>
+                            <select name="accion" 
+                                    id="accion" 
+                                    class="filtro-control"
+                                    aria-describedby="accion-help">
+                                <option value="">Todas las acciones</option>
+                                {% for tipo in tipos_acciones %}
+                                    <option value="{{ tipo }}" 
+                                            {% if filtros.accion == tipo %}selected{% endif %}>
+                                        {{ tipo }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <small id="accion-help" class="sr-only">
+                                Filtrar por tipo específico de acción realizada
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item">
+                            <label for="fecha_inicio" class="filtro-label">Desde:</label>
+                            <input type="date" 
+                                    name="fecha_inicio" 
+                                    id="fecha_inicio" 
+                                    class="filtro-control" 
+                                    value="{{ filtros.fecha_inicio }}"
+                                    aria-describedby="fecha-inicio-help">
+                            <small id="fecha-inicio-help" class="sr-only">
+                                Fecha de inicio del período a consultar
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item">
+                            <label for="fecha_fin" class="filtro-label">Hasta:</label>
+                            <input type="date" 
+                                    name="fecha_fin" 
+                                    id="fecha_fin" 
+                                    class="filtro-control" 
+                                    value="{{ filtros.fecha_fin }}"
+                                    aria-describedby="fecha-fin-help">
+                            <small id="fecha-fin-help" class="sr-only">
+                                Fecha de fin del período a consultar
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item filtro-acciones">
+                            <label class="filtro-label">Acciones:</label>
+                            <div class="filtro-botones">
+                                <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Filtrar</button>
+                                <a href="{{ url_for('historial_acciones') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="tabla-auditoria" class="tabla-contenedor">
+        <h2 id="tabla-auditoria" class="sr-only">Registro de acciones</h2>
+        
+        <table aria-label="Registro de acciones en el sistema" class="tabla-logs">
+            <caption class="sr-only">
+                Historial de todas las acciones realizadas en el sistema
+                {% if filtros.accion %}filtradas por acción: {{ filtros.accion }}{% endif %}
+                {% if filtros.fecha_inicio and filtros.fecha_fin %}
+                    del {{ filtros.fecha_inicio }} al {{ filtros.fecha_fin }}
+                {% endif %}
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Fecha y hora</th>
+                    <th scope="col">Acción</th>
+                    <th scope="col">Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                    <tr>
+                        <td>{{ log[0] }}</td>
+                        <td>
+                            <time datetime="{{ log[1] }}">{{ log[1] }}</time>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ log[2]|lower|replace(' ', '-') }}"
+                                    title="{{ log[2] }}">
+                                {{ log[2] }}
+                            </span>
+                        </td>
+                        <td>{{ log[3] }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" class="texto-centro texto-suave">
+                            No hay acciones registradas para estos filtros.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    {% if filtros is defined %}
+    <nav aria-label="Paginación del historial" class="paginacion">
+        {% if filtros.pagina > 1 %}
+            <a href="{{ url_for('historial_acciones', pagina=filtros.pagina-1, accion=filtros.accion, fecha_inicio=filtros.fecha_inicio, fecha_fin=filtros.fecha_fin) }}" 
+                class="pag-btn"
+                aria-label="Ir a página anterior">
+                &laquo; Anterior
+            </a>
+        {% endif %}
+        
+        <span class="pag-info" 
+                aria-current="page"
+                aria-label="Página actual {{ filtros.pagina }}">
+            Página {{ filtros.pagina }}
+        </span>
+        
+        {% if logs|length == 50 %}
+            <a href="{{ url_for('historial_acciones', pagina=filtros.pagina+1, accion=filtros.accion, fecha_inicio=filtros.fecha_inicio, fecha_fin=filtros.fecha_fin) }}" 
+                class="pag-btn"
+                aria-label="Ir a página siguiente">
+                Siguiente &raquo;
+            </a>
+        {% endif %}
+    </nav>
+    {% endif %}
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+
+{% endblock %}

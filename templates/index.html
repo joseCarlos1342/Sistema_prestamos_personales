@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block title %}Lista de Préstamos{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <section aria-labelledby="resumen-operativo">
+        <h1 id="resumen-operativo" class="titulo-con-icono">📊 Resumen Operativo</h1>
+        
+        <div class="resumen-general">
+            <article class="card-info">
+                <span class="card-info-icono" aria-hidden="true">📌</span>
+                <div class="card-info-contenido">
+                    <h2>Préstamos activos</h2>
+                    <p class="card-valor">{{ resumen.prestamos_activos }}</p>
+                </div>
+            </article>
+            
+            <article class="card-info">
+                <span class="card-info-icono" aria-hidden="true">💰</span>
+                <div class="card-info-contenido">
+                    <h2>Capital pendiente activo</h2>
+                    <p class="card-valor">${{ "{:,.2f}".format(resumen.capital_total) }}</p>
+                </div>
+            </article>
+            
+            <article class="card-info">
+                <span class="card-info-icono" aria-hidden="true">📈</span>
+                <div class="card-info-contenido">
+                    <h2>Interés corriente pendiente</h2>
+                    <p class="card-valor">${{ "{:,.2f}".format(resumen.interes_estimado) }}</p>
+                </div>
+            </article>
+            
+            <article class="card-info">
+                <span class="card-info-icono" aria-hidden="true">🧾</span>
+                <div class="card-info-contenido">
+                    <h2>Abonos registrados</h2>
+                    <p class="card-valor">{{ resumen.total_abonos }}</p>
+                </div>
+            </article>
+            
+            <article class="card-info">
+                <span class="card-info-icono" aria-hidden="true">📦</span>
+                <div class="card-info-contenido">
+                    <h2>Entregados este mes</h2>
+                    <p class="card-valor">{{ resumen.entregados_mes }}</p>
+                </div>
+            </article>
+            
+            <article class="card-info">
+                <span class="card-info-icono" aria-hidden="true">💵</span>
+                <div class="card-info-contenido">
+                    <h2>Recuperado este mes</h2>
+                    <p class="card-valor">${{ "{:,.2f}".format(resumen.recuperado_mes) }}</p>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section aria-labelledby="lista-prestamos">
+        <h2 id="lista-prestamos" class="titulo-con-icono mt-5">📋 Lista de Préstamos</h2>
+
+        <div class="filtro-container">
+            <!-- Botón toggle solo visible en móvil - FUERA del form -->
+            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
+                🔍 Filtros <span class="toggle-icon">▼</span>
+            </button>
+            
+            <form method="get" class="filtro-form" autocomplete="off">
+                <fieldset>
+                    <legend class="sr-only">Filtros de búsqueda de préstamos</legend>
+                    
+                    <div class="filtro-grid">
+                        <div class="filtro-item">
+                            <label for="filtro" class="filtro-label">Mostrar:</label>
+                            <select name="filtro" 
+                                    id="filtro" 
+                                    class="filtro-control"
+                                    aria-describedby="filtro-help">
+                                <option value="todos" {% if filtro == 'todos' %}selected{% endif %}>
+                                    Todos los préstamos
+                                </option>
+                                <option value="activos" {% if filtro == 'activos' %}selected{% endif %}>
+                                    Solo activos
+                                </option>
+                                <option value="pagados" {% if filtro == 'pagados' %}selected{% endif %}>
+                                    Solo pagados
+                                </option>
+                            </select>
+                            <small id="filtro-help" class="sr-only">
+                                Filtrar préstamos por estado de pago
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item">
+                            <label for="buscar" class="filtro-label">Buscar cliente:</label>
+                            <input type="text" 
+                                    name="buscar" 
+                                    id="buscar" 
+                                    placeholder="Ej: Juan Pérez" 
+                                    value="{{ request.args.get('buscar','') }}" 
+                                    class="filtro-control" 
+                                    autocomplete="off"
+                                    aria-describedby="buscar-help">
+                            <small id="buscar-help" class="sr-only">
+                                Buscar préstamos por nombre
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item">
+                            <label for="frecuencia" class="filtro-label">Frecuencia:</label>
+                            <select name="frecuencia" 
+                                    id="frecuencia" 
+                                    class="filtro-control"
+                                    aria-describedby="frecuencia-help">
+                                <option value="">Todas las frecuencias</option>
+                                <option value="mensual" {% if request.args.get('frecuencia') == 'mensual' %}selected{% endif %}>
+                                    Mensual
+                                </option>
+                                <option value="quincenal" {% if request.args.get('frecuencia') == 'quincenal' %}selected{% endif %}>
+                                    Quincenal
+                                </option>
+                                <option value="20dias" {% if request.args.get('frecuencia') == '20dias' %}selected{% endif %}>
+                                    Cada 20 días
+                                </option>
+                            </select>
+                            <small id="frecuencia-help" class="sr-only">
+                                Filtrar por frecuencia de pago
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item filtro-acciones">
+                            <label class="filtro-label">Acciones:</label>
+                            <div class="filtro-botones">
+                                <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Buscar</button>
+                                {% if request.args %}
+                                    <a href="{{ url_for('index') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            </form>
+        </div>
+
+        <div class="tabla-contenedor">
+            <table class="tabla-prestamos" aria-label="Lista de préstamos registrados">
+                <caption class="sr-only">
+                    Lista de préstamos ordenados por fecha
+                    {% if filtro and filtro != 'todos' %}filtrados por estado: {{ filtro }}{% endif %}
+                    {% if request.args.get('buscar') %}y cliente: {{ request.args.get('buscar') }}{% endif %}
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">Monto</th>
+                        <th scope="col">Interés</th>
+                        <th scope="col">Cuotas</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Observaciones</th>
+                        <th scope="col">Saldo Pendiente</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in prestamos %}
+                        <tr{% if p.estado == 'Pagado' %} class="pagado"{% endif %}>
+                            <td>{{ p.id }}</td>
+                            <td>{{ p.cliente }}</td>
+                            <td>${{ "{:,.2f}".format(p.monto) }}</td>
+                            <td>{{ p.interes * 100 }}%</td>
+                            <td>{{ p.cuotas }}</td>
+                            <td>
+                                <time datetime="{{ p.fecha }}">{{ p.fecha }}</time>
+                            </td>
+                            <td>{{ p.observaciones }}</td>
+                            <td>${{ "{:,.2f}".format(p.saldo) }}</td>
+                            <td>
+                                <div class="acciones">
+                                    <a href="{{ url_for('historial', prestamo_id=p.id) }}" 
+                                        title="Ver abonos del préstamo {{ p.id }}" 
+                                        class="accion-btn"
+                                        aria-label="Ver abonos del préstamo {{ p.id }} de {{ p.cliente }}">📄</a>
+                                    <a href="{{ url_for('editar_prestamo', prestamo_id=p.id) }}" 
+                                        title="Editar préstamo {{ p.id }}" 
+                                        class="accion-btn"
+                                        aria-label="Editar préstamo {{ p.id }} de {{ p.cliente }}">✏️</a>
+                                    <a href="{{ url_for('perfil_cliente', nombre=p.cliente|lower) }}" 
+                                        title="Ver perfil de {{ p.cliente }}" 
+                                        class="accion-btn"
+                                        aria-label="Ver perfil completo de {{ p.cliente }}">👤</a>
+                                    <form action="{{ url_for('eliminar_prestamo', prestamo_id=p.id) }}" 
+                                            method="post" 
+                                            class="form-inline">
+                                        <button type="submit" 
+                                                class="eliminar" 
+                                                title="Eliminar préstamo {{ p.id }}"
+                                                aria-label="Eliminar préstamo {{ p.id }} de {{ p.cliente }} por ${{ '{:,.2f}'.format(p.monto) }}"
+                                                onclick="return confirm('¿Estás seguro de eliminar el préstamo de {{ p.cliente }} por ${{ '{:,.2f}'.format(p.monto) }}?');">
+                                            🗑️
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="9" class="texto-centro">
+                                No se encontraron préstamos con los filtros aplicados.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+{% endblock %}

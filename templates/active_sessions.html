@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+{% block title %}Sesiones Activas - Gestión de Préstamos{% endblock %}
+
+{% block content %}
+<div class="management-container">
+    <header>
+        <h1 class="titulo-con-icono">🔐 Sesiones Activas</h1>
+        <p class="subtitle">Gestione todos los dispositivos con sesión iniciada</p>
+    </header>
+    <h2 id="sesiones-activas" class="sr-only">Lista de dispositivos y navegadores con sesión activa</h2>
+    
+    <div class="sessions-container">
+        <!-- Estadísticas generales -->
+        <div class="stats-summary">
+            <div class="stat-card">
+                <div class="stat-icon">🔐</div>
+                <div class="stat-info">
+                    <span class="stat-number">{{ sesiones|length }}</span>
+                    <span class="stat-label">Sesiones Activas</span>
+                </div>
+            </div>
+            
+            {% set mobile_count = 0 %}
+            {% set desktop_count = 0 %}
+            {% for sesion in sesiones %}
+                {% if 'Móvil' in sesion.device %}
+                    {% set mobile_count = mobile_count + 1 %}
+                {% elif 'Escritorio' in sesion.device %}
+                    {% set desktop_count = desktop_count + 1 %}
+                {% endif %}
+            {% endfor %}
+            
+            <div class="stat-card">
+                <div class="stat-icon">📱</div>
+                <div class="stat-info">
+                    <span class="stat-number">{{ mobile_count }}</span>
+                    <span class="stat-label">Dispositivos Móviles</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">💻</div>
+                <div class="stat-info">
+                    <span class="stat-number">{{ desktop_count }}</span>
+                    <span class="stat-label">Escritorio</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Acciones rápidas -->
+        <div class="session-actions">
+            <h3>⚡ Acciones Rápidas</h3>
+            <div class="actions-buttons" style="display: flex; justify-content: center; gap: 15px; align-items: center;">
+                <button type="submit" class="admin-btn danger" style="width: auto; font-size: 14px;" 
+                        onclick="if(confirm('¿Está seguro de cerrar TODAS las sesiones remotas? Esta acción no se puede deshacer.')) { 
+                                    const form = document.createElement('form'); 
+                                    form.method = 'POST'; 
+                                    form.action = '{{ url_for('logout_all_sessions') }}'; 
+                                    document.body.appendChild(form); 
+                                    form.submit(); 
+                                }">
+                    🚪 Cerrar Todas las Sesiones Remotas
+                </button>
+            </div>
+        </div>
+        
+        <!-- Lista de sesiones -->
+        <div class="sessions-list">
+            {% if sesiones %}
+                <div class="sessions-grid">
+                    {% for sesion in sesiones %}
+                        <div class="session-card {{ 'current-session' if sesion.is_current else '' }}">
+                            <div class="session-header">
+                                <div class="session-info">
+                                    <div class="device-info">
+                                        <span class="device-icon">{{ sesion.device }}</span>
+                                        <span class="browser-icon">{{ sesion.browser }}</span>
+                                    </div>
+                                    {% if sesion.is_current %}
+                                        <span class="current-badge">🟢 Sesión Actual</span>
+                                    {% else %}
+                                        <span class="remote-badge">🔴 Sesión Remota</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <div class="session-details">
+                                <div class="detail-row">
+                                    <span class="detail-label">📍 Dirección IP:</span>
+                                    <span class="detail-value">{{ sesion.ip_address }}</span>
+                                </div>
+                                
+                                <div class="detail-row">
+                                    <span class="detail-label">⏰ Última Actividad:</span>
+                                    <span class="detail-value activity-time">{{ sesion.activity }}</span>
+                                </div>
+                                
+                                <div class="detail-row">
+                                    <span class="detail-label">📅 Iniciada:</span>
+                                    <span class="detail-value">{{ sesion.created_friendly }}</span>
+                                </div>
+                                
+                                <div class="detail-row">
+                                    <span class="detail-label">👤 Usuario:</span>
+                                    <span class="detail-value">{{ sesion.user_id }}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="session-actions-card">
+                                <div class="session-buttons">
+                                    {% if not sesion.is_current %}
+                                        <button type="button" class="admin-btn danger btn-session"
+                                                onclick="if(confirm('¿Está seguro de cerrar esta sesión remota?')) { 
+                                                            const form = document.createElement('form'); 
+                                                            form.method = 'POST'; 
+                                                            form.action = '{{ url_for('logout_remote_session', session_token=sesion.session_token) }}'; 
+                                                            document.body.appendChild(form); 
+                                                            form.submit(); 
+                                                        }">
+                                            🚪 Cerrar Sesión
+                                        </button>
+                                    {% else %}
+                                        <span class="current-session-note">
+                                            ℹ️ Esta es tu sesión actual
+                                        </span>
+                                    {% endif %}
+                                    
+                                    <button class="admin-btn secondary btn-session" onclick="showSessionDetails('{{ sesion.session_token }}', '{{ sesion.user_agent|e }}')">
+                                        ℹ️ Detalles
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon">🔐</div>
+                    <h3>No hay sesiones activas</h3>
+                    <p>Actualmente no hay dispositivos con sesión iniciada.</p>
+                </div>
+            {% endif %}
+        </div>
+        
+        <!-- Información de seguridad -->
+        <div class="security-info">
+            <h3>🛡️ Información de Seguridad</h3>
+            <div class="info-grid">
+                <div class="info-card">
+                    <span class="info-icon">💡</span>
+                    <div class="info-content">
+                        <h4>¿Qué son las sesiones activas?</h4>
+                        <p>Cada vez que inicias sesión desde un dispositivo o navegador, se crea una sesión. Puedes ver todos los dispositivos donde tienes sesión iniciada y cerrarlas remotamente si es necesario.</p>
+                    </div>
+                </div>
+                
+                <div class="info-card">
+                    <span class="info-icon">🔒</span>
+                    <div class="info-content">
+                        <h4>Recomendaciones de Seguridad</h4>
+                        <ul>
+                            <li>Cierra sesiones de dispositivos que no reconozcas</li>
+                            <li>Revisa regularmente tus sesiones activas</li>
+                            <li>Usa "Cerrar todas las sesiones" si sospechas actividad no autorizada</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<a href="{{ url_for('admin_panel') }}" class="btn-volver" style="width: auto; font-size: 14px;">
+    ← Volver al Panel
+</a>
+
+<!-- Modal para detalles de sesión -->
+<div id="sessionDetailsModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>🔍 Detalles de la Sesión</h3>
+            <button class="modal-close" onclick="closeSessionModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-row">
+                <strong>ID de Sesión:</strong>
+                <span id="modalSessionId"></span>
+            </div>
+            <div class="detail-row">
+                <strong>User Agent Completo:</strong>
+                <span id="modalUserAgent"></span>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-volver" onclick="closeSessionModal()">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function showSessionDetails(sessionToken, userAgent) {
+    document.getElementById('modalSessionId').textContent = sessionToken;
+    document.getElementById('modalUserAgent').textContent = userAgent;
+    document.getElementById('sessionDetailsModal').style.display = 'flex';
+}
+
+function closeSessionModal() {
+    document.getElementById('sessionDetailsModal').style.display = 'none';
+}
+
+// Cerrar modal al hacer clic fuera
+document.getElementById('sessionDetailsModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeSessionModal();
+    }
+});
+
+// Actualizar tiempo de actividad cada minuto
+setInterval(function() {
+    const activityTimes = document.querySelectorAll('.activity-time');
+    // En una implementación real, aquí harías una llamada AJAX para actualizar los tiempos
+    // Por simplicidad, solo agregamos un indicador visual de que el tiempo pasa
+    activityTimes.forEach(function(element) {
+        if (!element.textContent.includes('Ahora mismo')) {
+            element.style.opacity = '0.8';
+        }
+    });
+}, 60000);
+
+// Cambiar texto del botón para móvil
+function updateButtonTextForMobile() {
+    const button = document.querySelector('.actions-buttons button');
+    if (button && window.innerWidth <= 768) {
+        button.innerHTML = '🚪 Cerrar Sesiones Remotas';
+    } else if (button) {
+        button.innerHTML = '🚪 Cerrar Todas las Sesiones Remotas';
+    }
+}
+
+// Ejecutar al cargar la página y al cambiar el tamaño
+window.addEventListener('load', updateButtonTextForMobile);
+window.addEventListener('resize', updateButtonTextForMobile);
+</script>
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+@media (max-width: 768px) {
+    /* Contenedor principal */
+    .management-container {
+        padding: 10px;
+    }
+    
+    /* Header */
+    .management-container header h1 {
+        font-size: 1.5rem;
+    }
+    
+    .management-container header .subtitle {
+        font-size: 0.9rem;
+    }
+    
+    /* Estadísticas */
+    .stats-summary {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .stat-card {
+        flex-direction: row;
+        padding: 15px;
+    }
+    
+    .stat-icon {
+        font-size: 1.5rem;
+        margin-right: 10px;
+        margin-bottom: 0;
+    }
+    
+    .stat-number {
+        font-size: 1.2rem;
+    }
+    
+    .stat-label {
+        font-size: 0.85rem;
+    }
+    
+    /* Acciones rápidas */
+    .session-actions h3 {
+        font-size: 1.1rem;
+        margin-bottom: 15px;
+    }
+    
+    .actions-buttons {
+        flex-direction: column !important;
+        gap: 12px !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+    }
+    
+    .actions-buttons button,
+    .actions-buttons a {
+        width: 100% !important;
+        font-size: 0.9rem !important;
+        padding: 14px 16px !important;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    /* Texto más corto para el botón de cerrar en móvil */
+    .actions-buttons button {
+        font-size: 0.85rem !important;
+    }
+    
+    /* Lista de sesiones */
+    .sessions-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+    
+    .session-card {
+        padding: 15px;
+    }
+    
+    .session-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    
+    .device-info {
+        font-size: 0.9rem;
+    }
+    
+    .current-badge,
+    .remote-badge {
+        font-size: 0.8rem;
+        padding: 4px 8px;
+        align-self: flex-start;
+    }
+    
+    .session-details {
+        margin-top: 10px;
+    }
+    
+    .detail-row {
+        flex-direction: column;
+        align-items: flex-start;
+        margin-bottom: 8px;
+        gap: 2px;
+    }
+    
+    .detail-label {
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+    
+    .detail-value {
+        font-size: 0.85rem;
+        word-break: break-all;
+    }
+    
+    /* Botones de sesión */
+    .session-buttons {
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 15px;
+    }
+    
+    .btn-session {
+        width: 100%;
+        font-size: 0.9rem;
+        padding: 10px;
+    }
+    
+    .current-session-note {
+        font-size: 0.85rem;
+        text-align: center;
+        padding: 10px;
+        background: rgba(59, 130, 246, 0.1);
+        border-radius: 6px;
+        color: #1e40af;
+    }
+    
+    /* Información de seguridad */
+    .security-info h3 {
+        font-size: 1.1rem;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+    
+    .info-card {
+        padding: 15px;
+    }
+    
+    .info-card h4 {
+        font-size: 1rem;
+    }
+    
+    .info-card p,
+    .info-card li {
+        font-size: 0.85rem;
+        line-height: 1.4;
+    }
+    
+    /* Modal */
+    .modal-content {
+        width: 95%;
+        max-width: none;
+        margin: 20px;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+    
+    .modal-header h3 {
+        font-size: 1.1rem;
+    }
+    
+    .modal-body .detail-row {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 10px 0;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    
+    .modal-body .detail-row strong {
+        font-size: 0.9rem;
+        margin-bottom: 5px;
+    }
+    
+    .modal-body .detail-row span {
+        font-size: 0.85rem;
+        word-break: break-all;
+    }
+    
+    /* Estado vacío */
+    .empty-state {
+        padding: 30px 15px;
+    }
+    
+    .empty-icon {
+        font-size: 3rem;
+    }
+    
+    .empty-state h3 {
+        font-size: 1.2rem;
+    }
+    
+    .empty-state p {
+        font-size: 0.9rem;
+    }
+}
+</style>
+{% endblock %}

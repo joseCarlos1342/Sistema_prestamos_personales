@@ -1,0 +1,137 @@
+
+{% extends "base.html" %}
+{% block title %}Registrar Abono{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">💰 Registrar Abono</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <section aria-labelledby="busqueda-clientes" class="filtro-container">
+        <h2 id="busqueda-clientes" class="sr-only">Búsqueda de clientes</h2>
+        
+        <!-- Botón toggle solo visible en móvil -->
+        <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
+            🔍 Filtros <span class="toggle-icon">▼</span>
+        </button>
+        
+        <div class="filtro-form">
+            <div class="filtro-item">
+                <label for="buscar_cliente" class="filtro-label">Buscar cliente:</label>
+                <input 
+                    type="text" 
+                    id="buscar_cliente" 
+                    class="filtro-control"
+                    placeholder="Filtra por nombre, ID..." 
+                    autocomplete="off" 
+                    aria-label="Buscar cliente"
+                    aria-describedby="buscar-ayuda">
+                <small id="buscar-ayuda" class="ayuda-texto">
+                    Escriba para filtrar la lista de préstamos por cliente
+                </small>
+            </div>
+        </div>
+    </section>
+
+    <form method="post" class="formulario-abono form--limpio" novalidate>
+        <fieldset>
+            <legend class="sr-only">Datos del abono a registrar</legend>
+            
+            <div class="form-grupo">
+                <label for="prestamo_id">Selecciona el préstamo:</label>
+                <select id="prestamo_id" name="prestamo_id" required aria-label="Seleccionar préstamo">
+                    {% for p in prestamos %}
+                        <option value="{{ p[0] }}">
+                            ID {{ p[0] }} - {{ p[1] }} (${{ "{:,.2f}".format(p[2]) }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-grupo">
+                <label for="monto">Monto abonado:</label>
+                <input 
+                    type="number" 
+                    id="monto" 
+                    name="monto" 
+                    step="0.01" 
+                    min="0.01" 
+                    required 
+                    aria-label="Monto del abono"
+                    placeholder="Ej: 100000">
+            </div>
+
+            <div class="form-grupo">
+                <label for="fecha">Fecha del abono:</label>
+                <input 
+                    type="date" 
+                    id="fecha" 
+                    name="fecha" 
+                    required 
+                    aria-label="Fecha del abono">
+            </div>
+
+            <div class="form-grupo">
+                <label for="tipo">Tipo de abono:</label>
+                <select id="tipo" name="tipo" required aria-label="Tipo de abono">
+                    <option value="capital">Capital</option>
+                    <option value="interes">Interés corriente</option>
+                    <option value="interes_mora">Interés de mora</option>
+                    <option value="total">Total (capital + interés + mora)</option>
+                </select>
+            </div>
+
+            <div class="form-grupo">
+                <label for="observaciones">Observaciones:</label>
+                <input 
+                    type="text" 
+                    id="observaciones" 
+                    name="observaciones" 
+                    placeholder="Opcional" 
+                    aria-label="Observaciones opcionales">
+            </div>
+
+            <button type="submit" class="btn-registrar">💾 Registrar Abono</button>
+        </fieldset>
+    </form>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
+    </nav>
+</main>
+
+<script src="{{ url_for('static', filename='js/validacion.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const buscarInput = document.getElementById('buscar_cliente');
+    const selectElement = document.getElementById('prestamo_id');
+    
+    const todasOpciones = Array.from(selectElement.options).map(opt => opt.cloneNode(true));
+    
+    buscarInput.addEventListener('input', function() {
+        const valor = buscarInput.value.toLowerCase().trim();
+        
+        selectElement.innerHTML = '';
+        
+        const fragmento = document.createDocumentFragment();
+        
+        todasOpciones.forEach(opcion => {
+            if (opcion.text.toLowerCase().includes(valor)) {
+                fragmento.appendChild(opcion.cloneNode(true));
+            }
+        });
+        
+        selectElement.appendChild(fragmento);
+        
+        if (selectElement.options.length > 0) {
+            selectElement.selectedIndex = 0;
+        }
+    });
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,242 @@
+[
+  {
+    "timestamp": "2025-08-29T12:08:54.443924",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-26T12:19:47.214192",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-25T21:29:53.703737",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-25T19:19:05.563048",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "10.10.8.103",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-25T19:18:57.469108",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "10.10.8.103",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-08-24T19:31:57.261237",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T18:34:54.950755",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "10.10.8.129",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T18:34:44.905726",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "10.10.8.129",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-08-23T18:33:20.815969",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T18:33:13.018778",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Logout: admin"
+  },
+  {
+    "timestamp": "2025-08-23T14:01:26.997204",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T13:55:37.187130",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Admin admin cerr\u00f3 sesi\u00f3n remota: lQeNYmK4..."
+  },
+  {
+    "timestamp": "2025-08-23T13:53:16.011218",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T13:51:45.177345",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Logout: admin"
+  },
+  {
+    "timestamp": "2025-08-23T13:32:07.430491",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T13:28:41.669123",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T13:28:22.801235",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Logout: admin"
+  },
+  {
+    "timestamp": "2025-08-23T12:32:54.134914",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T12:32:34.428851",
+    "user_id": 1,
+    "username": "admin",
+    "action": "security_questions_failed",
+    "ip_address": null,
+    "user_agent": null,
+    "success": false,
+    "details": "Respuestas incorrectas"
+  },
+  {
+    "timestamp": "2025-08-23T12:31:49.660870",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-08-23T12:31:26.646540",
+    "user_id": 1,
+    "username": "admin",
+    "action": "security_questions_success",
+    "ip_address": null,
+    "user_agent": null,
+    "success": true,
+    "details": "Preguntas de seguridad verificadas"
+  },
+  {
+    "timestamp": "2025-08-23T12:27:48.865670",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Logout: admin"
+  },
+  {
+    "timestamp": "2025-08-23T12:20:21.779338",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-08-23T12:20:10.056911",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.7258.76 Mobile/15E148 Safari/604.1",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  }
+]

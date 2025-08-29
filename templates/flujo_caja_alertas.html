@@ -1,0 +1,225 @@
+
+{% extends 'base.html' %}
+{% block title %}Alertas de Flujo de Caja{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">🚨 Alertas de Flujo de Caja</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    {% if alertas %}
+        <section aria-labelledby="resumen-alertas" class="resumen-alertas">
+            <h2 id="resumen-alertas" class="sr-only">Resumen de alertas por prioridad</h2>
+            
+            <div class="contador-alertas">
+                <article class="contador-item contador-criticas">
+                    <div class="contador-numero">{{ alertas|selectattr('prioridad', 'equalto', 3)|list|length }}</div>
+                    <div class="contador-label">Críticas</div>
+                </article>
+                <article class="contador-item contador-medias">
+                    <div class="contador-numero">{{ alertas|selectattr('prioridad', 'equalto', 2)|list|length }}</div>
+                    <div class="contador-label">Medias</div>
+                </article>
+                <article class="contador-item contador-bajas">
+                    <div class="contador-numero">{{ alertas|selectattr('prioridad', 'equalto', 1)|list|length }}</div>
+                    <div class="contador-label">Bajas</div>
+                </article>
+            </div>
+        </section>
+
+        {% set alertas_criticas = alertas|selectattr('prioridad', 'equalto', 3)|list %}
+        {% set alertas_medias = alertas|selectattr('prioridad', 'equalto', 2)|list %}
+        {% set alertas_bajas = alertas|selectattr('prioridad', 'equalto', 1)|list %}
+
+        {% if alertas_criticas %}
+        <section aria-labelledby="alertas-criticas" class="grupo-alertas">
+            <header>
+                <h2 id="alertas-criticas" class="titulo-grupo-alertas titulo-criticas">🔴 Alertas Críticas</h2>
+            </header>
+            
+            <div class="alertas-lista">
+                {% for alerta in alertas_criticas %}
+                    <article class="alerta-card alerta-critica">
+                        <header class="alerta-header">
+                            <div class="alerta-prioridad">
+                                <span class="icono-prioridad" aria-hidden="true">🔴</span>
+                                <span class="texto-prioridad">CRÍTICA</span>
+                            </div>
+                            <div class="alerta-fecha">
+                                <time datetime="{{ alerta.fecha_alerta }}">{{ alerta.fecha_alerta }}</time>
+                            </div>
+                        </header>
+                        
+                        <div class="alerta-contenido">
+                            <h3 class="alerta-titulo">{{ alerta.titulo }}</h3>
+                            <p class="alerta-mensaje">{{ alerta.mensaje }}</p>
+                            
+                            {% if alerta.monto_involucrado %}
+                                <dl class="alerta-monto">
+                                    <dt class="monto-label">Monto involucrado:</dt>
+                                    <dd class="monto-valor">${{ "{:,.2f}".format(alerta.monto_involucrado) }}</dd>
+                                </dl>
+                            {% endif %}
+                        </div>
+                        
+                        <footer class="alerta-acciones">
+                            <form method="post" 
+                                    action="{{ url_for('flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}" 
+                                    class="form-inline">
+                                <button type="submit" class="btn-marcar-leida">✓ Marcar como leída</button>
+                            </form>
+                            <a href="{{ url_for('flujo_caja_analizar_prestamo') }}" class="btn-analizar">🔍 Analizar</a>
+                        </footer>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if alertas_bajas %}
+        <section aria-labelledby="alertas-bajas" class="grupo-alertas">
+            <header>
+                <h2 id="alertas-bajas" class="titulo-grupo-alertas titulo-bajas">🟢 Alertas de Prioridad Baja</h2>
+            </header>
+            
+            <div class="alertas-lista">
+                {% for alerta in alertas_bajas %}
+                    <article class="alerta-card alerta-baja">
+                        <header class="alerta-header">
+                            <div class="alerta-prioridad">
+                                <span class="icono-prioridad" aria-hidden="true">🟢</span>
+                                <span class="texto-prioridad">BAJA</span>
+                            </div>
+                            <div class="alerta-fecha">
+                                <time datetime="{{ alerta.fecha_alerta }}">{{ alerta.fecha_alerta }}</time>
+                            </div>
+                        </header>
+                        
+                        <div class="alerta-contenido">
+                            <h3 class="alerta-titulo">{{ alerta.titulo }}</h3>
+                            <p class="alerta-mensaje">{{ alerta.mensaje }}</p>
+                            
+                            {% if alerta.monto_involucrado %}
+                                <dl class="alerta-monto">
+                                    <dt class="monto-label">Monto disponible:</dt>
+                                    <dd class="monto-valor monto-positivo">${{ "{:,.2f}".format(alerta.monto_involucrado) }}</dd>
+                                </dl>
+                            {% endif %}
+                        </div>
+                        
+                        <footer class="alerta-acciones">
+                            <form method="post" 
+                                    action="{{ url_for('flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}" 
+                                    class="form-inline">
+                                <button type="submit" class="btn-marcar-leida">✓ Marcar como leída</button>
+                            </form>
+                            <a href="{{ url_for('nuevo_prestamo') }}" class="btn-oportunidad">💰 Ver oportunidad</a>
+                        </footer>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+    {% else %}
+        <section aria-labelledby="sin-alertas" class="estado-sin-alertas">
+            <div class="sin-alertas-icono" aria-hidden="true">✅</div>
+            <h2 id="sin-alertas" class="sin-alertas-titulo">¡Excelente! No hay alertas activas</h2>
+            <p class="sin-alertas-mensaje">Su flujo de caja proyectado no presenta riesgos significativos en este momento.</p>
+            
+            <nav class="acciones-sin-alertas">
+                <a href="{{ url_for('flujo_caja_detallado') }}" class="btn-accion-principal">📅 Ver flujo detallado</a>
+                <a href="{{ url_for('flujo_caja_analizar_prestamo') }}" class="btn-accion-secundaria">🔍 Analizar nuevo préstamo</a>
+            </nav>
+        </section>
+    {% endif %}
+
+    <aside aria-labelledby="info-alertas" class="panel-info-alertas">
+        <h3 id="info-alertas" class="titulo-panel-info">ℹ️ Sobre las Alertas de Flujo de Caja</h3>
+        
+        <div class="info-alertas-contenido">
+            <article class="tipo-alerta-info">
+                <header class="tipo-header">
+                    <span class="tipo-icono" aria-hidden="true">🔴</span>
+                    <h4 class="tipo-nombre">Alertas Críticas</h4>
+                </header>
+                <p>Se generan cuando se proyectan déficits significativos que podrían afectar gravemente las operaciones.</p>
+            </article>
+            
+            <article class="tipo-alerta-info">
+                <header class="tipo-header">
+                    <span class="tipo-icono" aria-hidden="true">🟡</span>
+                    <h4 class="tipo-nombre">Alertas de Liquidez</h4>
+                </header>
+                <p>Indican que el saldo proyectado está por debajo del umbral de liquidez saludable configurado.</p>
+            </article>
+            
+            <article class="tipo-alerta-info">
+                <header class="tipo-header">
+                    <span class="tipo-icono" aria-hidden="true">🟢</span>
+                    <h4 class="tipo-nombre">Oportunidades</h4>
+                </header>
+                <p>Señalan excesos de liquidez que podrían aprovecharse para nuevas inversiones o préstamos.</p>
+            </article>
+        </div>
+        
+        <nav class="acciones-panel-info">
+            <a href="{{ url_for('flujo_caja_configuracion') }}" class="btn-configurar-alertas">⚙️ Configurar umbrales</a>
+            <a href="{{ url_for('flujo_caja_movimiento') }}" class="btn-nuevo-movimiento">➕ Registrar movimiento</a>
+        </nav>
+    </aside>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-volver">🔙 Volver a Flujo de Caja</a>
+    </nav>
+</main>
+
+{% endblock %}class="form-inline">
+                                <button type="submit" class="btn-marcar-leida">✓ Marcar como leída</button>
+                            </form>
+                            <a href="{{ url_for('flujo_caja_detallado') }}" class="btn-ver-detalle">📅 Ver detalle</a>
+                        </footer>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if alertas_medias %}
+        <section aria-labelledby="alertas-medias" class="grupo-alertas">
+            <header>
+                <h2 id="alertas-medias" class="titulo-grupo-alertas titulo-medias">🟡 Alertas de Prioridad Media</h2>
+            </header>
+            
+            <div class="alertas-lista">
+                {% for alerta in alertas_medias %}
+                    <article class="alerta-card alerta-media">
+                        <header class="alerta-header">
+                            <div class="alerta-prioridad">
+                                <span class="icono-prioridad" aria-hidden="true">🟡</span>
+                                <span class="texto-prioridad">MEDIA</span>
+                            </div>
+                            <div class="alerta-fecha">
+                                <time datetime="{{ alerta.fecha_alerta }}">{{ alerta.fecha_alerta }}</time>
+                            </div>
+                        </header>
+                        
+                        <div class="alerta-contenido">
+                            <h3 class="alerta-titulo">{{ alerta.titulo }}</h3>
+                            <p class="alerta-mensaje">{{ alerta.mensaje }}</p>
+                            
+                            {% if alerta.monto_involucrado %}
+                                <dl class="alerta-monto">
+                                    <dt class="monto-label">Monto involucrado:</dt>
+                                    <dd class="monto-valor">${{ "{:,.2f}".format(alerta.monto_involucrado) }}</dd>
+                                </dl>
+                            {% endif %}
+                        </div>
+                        
+                        <footer class="alerta-acciones">
+                            <form method="post" 
+                                    action="{{ url_for('flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}"

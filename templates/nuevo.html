@@ -1,0 +1,155 @@
+
+{% extends "base.html" %}
+{% block title %}Nuevo Préstamo{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">➕ Registrar Nuevo Préstamo</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <form method="post" autocomplete="off" class="formulario-prestamo" novalidate>
+        <fieldset>
+            <legend class="sr-only">Datos del nuevo préstamo</legend>
+            
+            <div class="form-grupo">
+                <label for="nombre">Nombre del cliente:</label>
+                <input type="text" 
+                        id="nombre" 
+                        name="nombre" 
+                        required 
+                        autofocus 
+                        placeholder="Ej: Juan Pérez" 
+                        value="{{ request.form.nombre if request.form.nombre is defined else '' }}"
+                        aria-label="Nombre del cliente"
+                        aria-describedby="nombre-help">
+                <small id="nombre-help" class="ayuda-texto">
+                    Nombre completo de la persona que recibe el préstamo
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="monto">Monto del préstamo:</label>
+                <input type="number" 
+                        id="monto" 
+                        name="monto" 
+                        step="0.01" 
+                        min="1" 
+                        required 
+                        placeholder="Ej: 500000" 
+                        value="{{ request.form.monto if request.form.monto is defined else '' }}"
+                        aria-label="Monto del préstamo"
+                        aria-describedby="monto-help">
+                <small id="monto-help" class="ayuda-texto">
+                    Cantidad de dinero que se prestará al cliente
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="interes">Interés (% mensual):</label>
+                <input type="number" 
+                        id="interes" 
+                        name="interes" 
+                        step="0.01" 
+                        min="0" 
+                        required 
+                        placeholder="Ej: 10" 
+                        value="{{ request.form.interes if request.form.interes is defined else '' }}"
+                        aria-label="Tasa de interés mensual"
+                        aria-describedby="interes-help">
+                <small id="interes-help" class="ayuda-texto">
+                    Porcentaje de interés que se aplicará mensualmente
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="fecha">Fecha del préstamo:</label>
+                <input type="date" 
+                        id="fecha" 
+                        name="fecha" 
+                        required 
+                        value="{{ request.form.fecha if request.form.fecha is defined else '' }}"
+                        aria-label="Fecha del préstamo"
+                        aria-describedby="fecha-help">
+                <small id="fecha-help" class="ayuda-texto">
+                    Fecha en que se entrega el préstamo al cliente
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="cuotas">Número de cuotas (opcional):</label>
+                <input type="number" 
+                        id="cuotas" 
+                        name="cuotas" 
+                        min="0" 
+                        placeholder="Déjalo vacío si no hay cuotas pactadas" 
+                        value="{{ request.form.cuotas if request.form.cuotas is defined else '' }}"
+                        aria-label="Número de cuotas"
+                        aria-describedby="cuotas-help">
+                <small id="cuotas-help" class="ayuda-texto">
+                    Si no especifica cuotas, se considerará como pago único. Si especifica cuotas, el pago se dividirá según la frecuencia seleccionada.
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="frecuencia">Frecuencia de pago:</label>
+                <select id="frecuencia" 
+                        name="frecuencia" 
+                        required 
+                        aria-label="Frecuencia de pago"
+                        aria-describedby="frecuencia-help">
+                    <option value="mensual" {% if request.form.frecuencia == 'mensual' %}selected{% endif %}>
+                        Mensual
+                    </option>
+                    <option value="quincenal" {% if request.form.frecuencia == 'quincenal' %}selected{% endif %}>
+                        Quincenal
+                    </option>
+                    <option value="20dias" {% if request.form.frecuencia == '20dias' %}selected{% endif %}>
+                        Cada 20 días
+                    </option>
+                </select>
+                <small id="frecuencia-help" class="ayuda-texto">
+                    Con qué periodicidad el cliente realizará los pagos
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="fecha_vencimiento">Fecha de vencimiento del primer pago (opcional):</label>
+                <input type="date" 
+                        id="fecha_vencimiento" 
+                        name="fecha_vencimiento" 
+                        value="{{ request.form.fecha_vencimiento if request.form.fecha_vencimiento is defined else '' }}"
+                        aria-label="Fecha de vencimiento del primer pago"
+                        aria-describedby="fecha-vencimiento-help">
+                <small id="fecha-vencimiento-help" class="ayuda-texto">
+                    Si no se especifica, se calculará automáticamente según la frecuencia de pago
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="observaciones">Observaciones:</label>
+                <textarea id="observaciones" 
+                            name="observaciones" 
+                            placeholder="Anota detalles, acuerdos, etc."
+                            aria-label="Observaciones adicionales"
+                            aria-describedby="observaciones-help">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
+                <small id="observaciones-help" class="ayuda-texto">
+                    Información adicional sobre acuerdos especiales, condiciones particulares o cualquier detalle relevante
+                </small>
+            </div>
+
+            <button type="submit" class="btn-registrar">💾 Registrar Préstamo</button>
+        </fieldset>
+    </form>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
+    </nav>
+</main>
+
+<script src="{{ url_for('static', filename='js/validacion.js') }}"></script>
+
+{% endblock %}

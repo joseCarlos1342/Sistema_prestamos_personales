@@ -1,0 +1,204 @@
+
+{% extends 'base.html' %}
+{% block title %}Configuración de Flujo de Caja{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">⚙️ Configuración de Flujo de Caja</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <form method="post" autocomplete="off" class="formulario-configuracion" novalidate>
+        <legend class="subtitulo-configuracion">💰 Configuración Base</legend>
+        <fieldset class="seccion-configuracion"> 
+            
+            <div class="form-grupo">
+                <label for="saldo_inicial">Saldo inicial para cálculos:</label>
+                <input type="number" 
+                        id="saldo_inicial" 
+                        name="saldo_inicial" 
+                        step="0.01" 
+                        min="0" 
+                        required 
+                        value="{{ configuracion.saldo_inicial }}"
+                        aria-label="Saldo inicial"
+                        aria-describedby="saldo-help">
+                <small id="saldo-help" class="ayuda-texto">
+                    Capital base inicial. Para negocios con aportes continuos, usar $0 para que se calcule automáticamente desde los movimientos reales.
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="dias_proyeccion">Días de proyección por defecto:</label>
+                <select id="dias_proyeccion" 
+                        name="dias_proyeccion" 
+                        required 
+                        aria-label="Días de proyección"
+                        aria-describedby="dias-help">
+                    <option value="30" {% if configuracion.dias_proyeccion == '30' %}selected{% endif %}>30 días</option>
+                    <option value="60" {% if configuracion.dias_proyeccion == '60' %}selected{% endif %}>60 días</option>
+                    <option value="90" {% if configuracion.dias_proyeccion == '90' %}selected{% endif %}>90 días</option>
+                    <option value="120" {% if configuracion.dias_proyeccion == '120' %}selected{% endif %}>120 días</option>
+                    <option value="180" {% if configuracion.dias_proyeccion == '180' %}selected{% endif %}>180 días</option>
+                    <option value="365" {% if configuracion.dias_proyeccion == '365' %}selected{% endif %}>365 días</option>
+                </select>
+                <small id="dias-help" class="ayuda-texto">
+                    Período por defecto para generar proyecciones de flujo de caja.
+                </small>
+            </div>
+        </fieldset>
+
+        <legend class="subtitulo-configuracion">🚨 Configuración de Alertas</legend>
+        <fieldset class="seccion-configuracion">
+            
+            <div class="form-grupo">
+                <label for="umbral_deficit">Umbral de déficit operativo:</label>
+                <input type="number" 
+                        id="umbral_deficit" 
+                        name="umbral_deficit" 
+                        step="0.01" 
+                        min="1" 
+                        required 
+                        value="{{ configuracion.umbral_deficit }}"
+                        aria-label="Umbral de déficit"
+                        aria-describedby="deficit-help">
+                <small id="deficit-help" class="ayuda-texto">
+                    Máximo déficit tolerable antes de alerta crítica. Ej: $3,000,000 = puedes operar hasta -$3M sin alarmas.
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="umbral_liquidez">Umbral de liquidez cómoda:</label>
+                <input type="number" 
+                        id="umbral_liquidez" 
+                        name="umbral_liquidez" 
+                        step="0.01" 
+                        min="1" 
+                        required 
+                        value="{{ configuracion.umbral_liquidez }}"
+                        aria-label="Umbral de liquidez"
+                        aria-describedby="liquidez-help">
+                <small id="liquidez-help" class="ayuda-texto">
+                    Nivel de efectivo donde te sientes cómodo operando. Ej: $1,000,000 = con $1M+ aparecen oportunidades de nuevos préstamos.
+                </small>
+            </div>
+        </fieldset>
+
+        <button type="submit" class="btn-registrar">💾 Guardar Configuración</button>
+    </form>
+
+    <aside aria-labelledby="guia-configuracion" class="panel-informativo">
+        <h2 id="guia-configuracion" class="titulo-info">📖 Guía de Configuración</h2>
+        
+        <div class="info-grid">
+            <article class="info-card">
+                <div class="info-icono" aria-hidden="true">💰</div>
+                <div class="info-contenido">
+                    <h3>Saldo Inicial</h3>
+                    <p>Para negocios con aportes continuos de capital, mantener en $0 permite que el sistema calcule automáticamente tu posición real basándose en:</p>
+                    <ul role="list">
+                        <li>Préstamos entregados (egresos reales)</li>
+                        <li>Abonos recibidos (ingresos reales)</li>
+                        <li>Movimientos manuales registrados</li>
+                    </ul>
+                </div>
+            </article>
+
+            <article class="info-card">
+                <div class="info-icono" aria-hidden="true">📅</div>
+                <div class="info-contenido">
+                    <h3>Días de Proyección</h3>
+                    <p>Define el horizonte temporal por defecto para las proyecciones. Recomendaciones según tipo de análisis:</p>
+                    <ul role="list">
+                        <li><strong>30-60 días:</strong> Decisiones de préstamos inmediatos</li>
+                        <li><strong>90 días:</strong> Planificación operativa trimestral</li>
+                        <li><strong>180+ días:</strong> Planificación estratégica</li>
+                    </ul>
+                </div>
+            </article>
+
+            <article class="info-card">
+                <div class="info-icono" aria-hidden="true">🚨</div>
+                <div class="info-contenido">
+                    <h3>Umbral de Déficit</h3>
+                    <p>Máximo "hueco" financiero tolerable antes de generar alertas críticas. Debe ser MAYOR que el umbral de liquidez.</p>
+                    <ul role="list">
+                        <li>Considera tu capacidad de aportar capital adicional</li>
+                        <li>Evalúa tu tolerancia al riesgo operativo</li>
+                        <li>Ejemplo: $3M = operas cómodamente hasta -$3M</li>
+                    </ul>
+                </div>
+            </article>
+
+            <article class="info-card">
+                <div class="info-icono" aria-hidden="true">💚</div>
+                <div class="info-contenido">
+                    <h3>Umbral de Liquidez</h3>
+                    <p>Nivel de efectivo donde te sientes cómodo para seguir operando. Debe ser MENOR que el umbral de déficit.</p>
+                    <ul role="list">
+                        <li>Nivel donde aparecen oportunidades de préstamos</li>
+                        <li>Margen de seguridad para imprevistos</li>
+                        <li>Ejemplo: $1M = con $1M+ buscas nuevos préstamos</li>
+                    </ul>
+                </div>
+            </article>
+        </div>
+    </aside>
+
+    <aside aria-labelledby="configuracion-recomendada" class="panel-informativo">
+        <h2 id="configuracion-recomendada" class="titulo-info">💡 Configuración Recomendada para tu Modelo</h2>
+        
+        <div class="info-grid">
+            <article class="info-card">
+                <div class="info-icono" aria-hidden="true">🏢</div>
+                <div class="info-contenido">
+                    <h3>Negocio con Aportes Continuos</h3>
+                    <p>Configuración optimizada para negocios que inyectan capital de forma regular según necesidades operativas:</p>
+                    <ul role="list">
+                        <li>Saldo inicial: $0 (cálculo automático)</li>
+                        <li>Umbral de déficit: $3,000,000 - $5,000,000</li>
+                        <li>Umbral de liquidez: $1,000,000 - $2,000,000</li>
+                        <li>Proyección: 60-90 días</li>
+                    </ul>
+                </div>
+            </article>
+            
+            <article class="info-card">
+                <div class="info-icono" aria-hidden="true">⚖️</div>
+                <div class="info-contenido">
+                    <h3>Lógica de Umbrales</h3>
+                    <p>Relación correcta entre umbrales para generar alertas útiles sin exceso de notificaciones:</p>
+                    <ul role="list">
+                        <li>Déficit > Liquidez (ej: $3M > $1M)</li>
+                        <li>Toleras más "hueco" que el mínimo cómodo</li>
+                        <li>Alertas críticas solo con déficits excesivos</li>
+                        <li>Oportunidades cuando superas liquidez mínima</li>
+                    </ul>
+                </div>
+            </article>
+            
+            <article class="info-card">
+                <div class="info-icono" aria-hidden="true">💡</div>
+                <div class="info-contenido">
+                    <h3>Ejemplo Práctico</h3>
+                    <p>Cómo interpretar las alertas y oportunidades según tu configuración de umbrales:</p>
+                    <ul role="list">
+                        <li>Con -$2M: operación normal (bajo umbral $3M)</li>
+                        <li>Con -$4M: alerta crítica (supera umbral $3M)</li>
+                        <li>Con +$1.5M: oportunidad (supera umbral $1M)</li>
+                        <li>Decisiones basadas en liquidez real proyectada</li>
+                    </ul>
+                </div>
+            </article>
+        </div>
+    </aside>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-volver">🔙 Volver a Flujo de Caja</a>
+    </nav>
+</main>
+
+{% endblock %}

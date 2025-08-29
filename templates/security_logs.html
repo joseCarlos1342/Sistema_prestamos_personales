@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Logs de Seguridad - Gestión de Préstamos{% endblock %}
+
+{% block content %}
+<div class="security-logs-container">
+    <div class="security-logs-header">
+        <h1>🔍 Logs de Seguridad</h1>
+        <p class="subtitle">Registro detallado de eventos de seguridad y acceso al sistema</p>
+        <a href="{{ url_for('admin_panel') }}" class="btn-volver">← Volver al Panel</a>
+    </div>
+    
+    <div class="logs-stats">
+        <div class="stat-card">
+            <span class="stat-number">{{ logs|length }}</span>
+            <span class="stat-label">Eventos Registrados</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-number">
+                {{ logs|selectattr('4', 'equalto', True)|list|length }}
+            </span>
+            <span class="stat-label">Eventos Exitosos</span>
+        </div>
+        <div class="stat-card warning">
+            <span class="stat-number">
+                {{ logs|selectattr('4', 'equalto', False)|list|length }}
+            </span>
+            <span class="stat-label">Eventos Fallidos</span>
+        </div>
+    </div>
+    
+    <div class="logs-table-container">
+        {% if logs %}
+            <table class="logs-table">
+                <thead>
+                    <tr>
+                        <th>⏰ Fecha/Hora</th>
+                        <th>👤 Usuario</th>
+                        <th>🎯 Acción</th>
+                        <th>🌐 IP</th>
+                        <th>✅ Estado</th>
+                        <th>📝 Detalles</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                        <tr class="log-row {{ 'success' if log[4] else 'error' }}">
+                            <td class="timestamp">
+                                {{ log[0][:19] if log[0] else 'N/A' }}
+                            </td>
+                            <td class="username">
+                                <span class="user-badge">
+                                    {{ log[1] if log[1] else 'Sistema' }}
+                                </span>
+                            </td>
+                            <td class="action">
+                                <span class="action-badge action-{{ log[2].replace('_', '-') }}">
+                                    {{ log[2]|replace('_', ' ')|title }}
+                                </span>
+                            </td>
+                            <td class="ip-address">
+                                {{ log[3][:15] + '...' if log[3] and log[3]|length > 18 else (log[3] if log[3] else 'N/A') }}
+                            </td>
+                            <td class="status">
+                                {% if log[4] %}
+                                    <span class="status-success">✅ Exitoso</span>
+                                {% else %}
+                                    <span class="status-error">❌ Fallido</span>
+                                {% endif %}
+                            </td>
+                            <td class="details">
+                                <span class="details-text" title="{{ log[6] if log[6] else '' }}">
+                                    {% set details = log[6] if log[6] else 'N/A' %}
+                                    {{ details[:50] + '...' if details and details|length > 50 else details }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="no-logs">
+                <div class="no-logs-icon">📋</div>
+                <h3>No hay logs de seguridad</h3>
+                <p>Aún no se han registrado eventos de seguridad en el sistema.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+
+<script>
+// Auto-refresh cada 30 segundos para mantener logs actualizados
+setTimeout(function() {
+    location.reload();
+}, 30000);
+
+// Funcionalidad de tooltip para detalles completos
+document.addEventListener('DOMContentLoaded', function() {
+    const detailsElements = document.querySelectorAll('.details-text');
+    
+    detailsElements.forEach(element => {
+        element.addEventListener('click', function() {
+            const fullText = this.getAttribute('title');
+            if (fullText && fullText !== this.textContent.replace('...', '')) {
+                alert('Detalles completos:\n\n' + fullText);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

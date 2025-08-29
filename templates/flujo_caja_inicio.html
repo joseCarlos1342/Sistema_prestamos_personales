@@ -1,0 +1,334 @@
+
+{% extends 'base.html' %}
+{% block title %}Flujo de Caja Proyectado{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">💰 Flujo de Caja Proyectado</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <section aria-labelledby="salud-financiera" class="salud-financiera-panel">
+        <h2 id="salud-financiera" class="sr-only">Estado de salud financiera</h2>
+        
+        <div class="salud-indicador salud-{{ resumen.salud_financiera|lower }}">
+            <div class="salud-icono" aria-hidden="true">
+                {% if resumen.salud_financiera == 'SALUDABLE' %}💚
+                {% elif resumen.salud_financiera == 'PRECAUCION' %}💛
+                {% elif resumen.salud_financiera == 'RIESGO' %}🧡
+                {% else %}❤️
+                {% endif %}
+            </div>
+            <div class="salud-texto">
+                <h3>Estado: {{ resumen.salud_financiera|title }}</h3>
+                {% if resumen.salud_financiera == 'SALUDABLE' %}
+                    <p>Su flujo de caja está en excelente estado</p>
+                {% elif resumen.salud_financiera == 'PRECAUCION' %}
+                    <p>Tendencia descendente detectada</p>
+                {% elif resumen.salud_financiera == 'RIESGO' %}
+                    <p>Liquidez por debajo del umbral recomendado</p>
+                {% else %}
+                    <p>Se proyectan déficits en el período analizado</p>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <section class="panel-intereses-meta">
+        <h2 class="subtitulo-seccion">Intereses reinvertibles y metas</h2>
+        <div class="dashboard-grid">
+            <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">💹</span>
+            <div class="card-info-contenido">
+                <h3>Intereses próximos 30 días</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(resumen.intereses_30d) }}</p>
+                <p class="card-secundario">Proyección solo de intereses por cobrar</p>
+            </div>
+            </article>
+
+            <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">♻️</span>
+            <div class="card-info-contenido">
+                <h3>Intereses totales proyectados</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(resumen.intereses_totales) }}</p>
+            </div>
+            </article>
+
+            <article class="card-info card-meta">
+            <div class="card-info-contenido">
+                <h3>¿Cuándo tendré un monto para prestar?</h3>
+                <div class="meta-form">
+                <label for="montoObjetivo" class="sr-only">Monto objetivo</label>
+                <input id="montoObjetivo" type="number" min="0" step="1000" placeholder="Ej: 500000" />
+                <div class="meta-opciones" style="margin-top: 12px;">
+                    <label><input type="radio" name="tipoMeta" value="interes" checked /> Solo intereses</label>
+                    <label><input type="radio" name="tipoMeta" value="liquidez" /> Liquidez total</label>
+                </div>
+                <button id="btnCalcularMeta" type="button" class="btn-primario">Calcular</button>
+                </div>
+                <p id="resultadoMeta" class="card-secundario" aria-live="polite"></p>
+            </div>
+            </article>
+        </div>
+    </section>
+
+
+    <h2 id="metricas-resumen" class="sr-only">Métricas de resumen financiero</h2> 
+    <section aria-labelledby="metricas-resumen" class="dashboard-grid">
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">💵</span>
+            <div class="card-info-contenido">
+                <h3>Saldo Inicial</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(resumen.saldo_inicial) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">📈</span>
+            <div class="card-info-contenido">
+                <h3>Proyección Final</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(resumen.saldo_final_proyectado) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">⬆️</span>
+            <div class="card-info-contenido">
+                <h3>Ingresos Proyectados</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(resumen.total_ingresos) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">⬇️</span>
+            <div class="card-info-contenido">
+                <h3>Egresos Proyectados</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(resumen.total_egresos) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">📉</span>
+            <div class="card-info-contenido">
+                <h3>Saldo Mínimo</h3>
+                <p class="card-valor">${{ "{:,.2f}".format(resumen.saldo_minimo) }}</p>
+            </div>
+        </article>
+        
+        <article class="card-info">
+            <span class="card-info-icono" aria-hidden="true">⚠️</span>
+            <div class="card-info-contenido">
+                <h3>Alertas Activas</h3>
+                <p class="card-valor">{{ resumen.alertas_activas }}</p>
+                {% if resumen.alertas_criticas > 0 %}
+                    <p class="card-secundario">{{ resumen.alertas_criticas }} críticas</p>
+                {% endif %}
+            </div>
+        </article>
+    </section>
+
+    {% if alertas %}
+    <section aria-labelledby="alertas-recientes" class="alertas-flujo-panel">
+        <h2 id="alertas-recientes" class="subtitulo-seccion">🚨 Alertas Recientes</h2>
+        
+        <div class="alertas-grid">
+            {% for alerta in alertas[:3] %}
+                <article class="alerta-flujo-card alerta-{{ alerta.tipo_alerta|lower }}">
+                    <header class="alerta-header">
+                        <span class="alerta-prioridad prioridad-{{ alerta.prioridad }}" aria-hidden="true">
+                            {% if alerta.prioridad == 3 %}🔴
+                            {% elif alerta.prioridad == 2 %}🟡
+                            {% else %}🟢
+                            {% endif %}
+                        </span>
+                        <span class="alerta-fecha">
+                            <time datetime="{{ alerta.fecha_alerta }}">{{ alerta.fecha_alerta }}</time>
+                        </span>
+                    </header>
+                    <div class="alerta-titulo">{{ alerta.titulo }}</div>
+                    <div class="alerta-mensaje">{{ alerta.mensaje[:100] }}{% if alerta.mensaje|length > 100 %}...{% endif %}</div>
+                </article>
+            {% endfor %}
+        </div>
+        
+        {% if alertas|length > 3 %}
+            <div class="alertas-ver-mas">
+                <a href="{{ url_for('flujo_caja_alertas') }}" class="btn-ver-alertas">Ver todas las alertas ({{ alertas|length }})</a>
+            </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="flujo-semanal">
+        <h2 id="flujo-semanal" class="subtitulo-seccion">📊 Flujo de Caja Semanal</h2>
+        <div class="grafico-contenedor">
+            <div class="grafico-flujo-wrapper">
+                <canvas id="graficoFlujoSemanal" 
+                        aria-label="Gráfico de línea mostrando el flujo de caja semanal proyectado"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <section class="acciones-rapidas" aria-labelledby="accionesRapidasTitulo">
+        <h2 id="accionesRapidasTitulo" class="titulo-seccion">⚡ Acciones rápidas</h2>
+
+        <div class="ar-grid">
+            <a class="ar-card" href="{{ url_for('flujo_caja_detallado') }}" aria-label="Ver detalle diario del flujo de caja">
+            <span class="ar-icon" aria-hidden="true">📅</span>
+            <div class="ar-body">
+                <h3 class="ar-title">Ver detalle diario</h3>
+                <p class="ar-desc">Flujo de caja día por día</p>
+            </div>
+            <span class="ar-arrow" aria-hidden="true">→</span>
+            </a>
+
+            <a class="ar-card" href="{{ url_for('flujo_caja_movimiento') }}" aria-label="Registrar nuevo movimiento proyectado">
+            <span class="ar-icon" aria-hidden="true">➕</span>
+            <div class="ar-body">
+                <h3 class="ar-title">Registrar movimiento</h3>
+                <p class="ar-desc">Agregar ingreso o egreso proyectado</p>
+            </div>
+            <span class="ar-arrow" aria-hidden="true">→</span>
+            </a>
+
+            <a class="ar-card" href="{{ url_for('flujo_caja_analizar_prestamo') }}" aria-label="Analizar viabilidad de un nuevo préstamo">
+            <span class="ar-icon" aria-hidden="true">🔎</span>
+            <div class="ar-body">
+                <h3 class="ar-title">Analizar préstamo</h3>
+                <p class="ar-desc">Evaluar viabilidad de nuevo préstamo</p>
+            </div>
+            <span class="ar-arrow" aria-hidden="true">→</span>
+            </a>
+
+            <a class="ar-card" href="{{ url_for('flujo_caja_configuracion') }}" aria-label="Abrir configuración del sistema">
+            <span class="ar-icon" aria-hidden="true">⚙️</span>
+            <div class="ar-body">
+                <h3 class="ar-title">Configuración</h3>
+                <p class="ar-desc">Ajustar parámetros del sistema</p>
+            </div>
+            <span class="ar-arrow" aria-hidden="true">→</span>
+            </a>
+        </div>
+    </section>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+    // Preparar datos para gráfico semanal
+    const flujoSemanal = {{ flujo_semanal|tojson|safe }};
+
+    if (!Array.isArray(flujoSemanal) || flujoSemanal.length === 0) return;
+
+    const labels   = flujoSemanal.map(s => `Semana ${s.semana}`);
+    const saldos   = flujoSemanal.map(s => s.saldo_final);
+    const ingresos = flujoSemanal.map(s => s.ingresos);
+    const egresos  = flujoSemanal.map(s => s.egresos);
+
+    const ctx = document.getElementById('graficoFlujoSemanal');
+    if (!ctx) return;
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+        labels,
+        datasets: [
+            {
+            label: 'Saldo',
+            data: saldos,
+            borderColor: 'var(--color-primario)',
+            backgroundColor: 'rgba(30, 75, 109, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4
+            },
+            {
+            label: 'Ingresos',
+            data: ingresos,
+            borderColor: 'var(--color-exito)',
+            backgroundColor: 'rgba(46, 204, 113, 0.1)',
+            borderWidth: 2,
+            fill: false
+            },
+            {
+            label: 'Egresos',
+            data: egresos,
+            borderColor: 'var(--color-error)',
+            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+            borderWidth: 2,
+            fill: false
+            }
+        ]
+        },
+        options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { intersect: false, mode: 'index' },
+        scales: {
+            y: {
+            beginAtZero: false,
+            ticks: {
+                callback: (value) => '$' + Number(value).toLocaleString()
+            }
+            }
+        },
+        plugins: {
+            legend: { position: 'top' },
+            tooltip: {
+            callbacks: {
+                label: (context) =>
+                `${context.dataset.label}: $${context.parsed.y.toLocaleString()}`
+            }
+            }
+        }
+        }
+    });
+    });
+    </script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('btnCalcularMeta');
+    if (!btn) return;
+
+    btn.addEventListener('click', async () => {
+        const input = document.getElementById('montoObjetivo');
+        const tipo = document.querySelector('input[name="tipoMeta"]:checked').value;
+        const resultado = document.getElementById('resultadoMeta');
+
+        const monto = parseFloat(input.value || '0');
+        if (!monto || monto <= 0) {
+        resultado.textContent = 'Ingresa un monto válido.';
+        return;
+        }
+
+        try {
+        const resp = await fetch(`/api/flujo_caja/objetivo?monto=${encodeURIComponent(monto)}&tipo=${encodeURIComponent(tipo)}`);
+        const data = await resp.json();
+        if (data.ok && data.fecha) {
+            const opciones = { year: 'numeric', month: 'long', day: 'numeric' };
+            const fechaLocal = new Date(data.fecha + 'T00:00:00').toLocaleDateString(undefined, opciones);
+            resultado.textContent = `Alcanzas ${new Intl.NumberFormat().format(monto)} con ${tipo === 'interes' ? 'intereses' : 'liquidez total'} para el ${fechaLocal}.`;
+        } else if (data.ok && !data.fecha) {
+            resultado.textContent = 'No se alcanza ese monto dentro del horizonte de proyección.';
+        } else {
+            resultado.textContent = 'No se pudo calcular la fecha. ' + (data.error || '');
+        }
+        } catch (e) {
+        resultado.textContent = 'Error al consultar el cálculo.';
+        }
+    });
+    });
+</script>
+
+
+
+{% endblock %}

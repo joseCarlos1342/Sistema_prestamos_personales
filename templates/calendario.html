@@ -1,0 +1,1334 @@
+
+{% extends 'base.html' %}
+{% block title %}Calendario de Pagos Avanzado{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">📅 Calendario de Pagos Avanzado</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+
+    <!-- Controles y filtros -->
+    <section aria-labelledby="controles-calendario" class="controles-clientes">
+        <h2 id="controles-calendario" class="sr-only">Controles del calendario</h2>
+        
+        <div class="filtro-container">
+            <!-- Botón toggle solo visible en móvil - FUERA del form -->
+            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
+                🔍 Filtros <span class="toggle-icon">▼</span>
+            </button>
+            
+            <form method="get" class="filtro-form" autocomplete="off">
+                <fieldset>
+                    <legend class="sr-only">Filtrar calendario de pagos</legend>
+                    
+                    <div class="filtro-grid">
+                        <div class="filtro-item">
+                            <label for="cliente_filtro" class="filtro-label">Filtrar por cliente:</label>
+                            <select name="cliente" id="cliente_filtro" class="filtro-control" onchange="this.form.submit()" aria-describedby="cliente-help">
+                                <option value="">Todos los clientes</option>
+                                {% for cliente_nombre in clientes_activos %}
+                                    <option value="{{ cliente_nombre }}" {% if filtro_cliente == cliente_nombre %}selected{% endif %}>
+                                        {{ cliente_nombre }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <small id="cliente-help" class="sr-only">
+                                Filtrar pagos por cliente específico
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item">
+                            <label for="estado_filtro" class="filtro-label">Estado de pago:</label>
+                            <select name="estado" id="estado_filtro" class="filtro-control" onchange="this.form.submit()" aria-describedby="estado-help">
+                                <option value="">Todos los estados</option>
+                                <option value="vencido" {% if filtro_estado == 'vencido' %}selected{% endif %}>Vencidos</option>
+                                <option value="proximo" {% if filtro_estado == 'proximo' %}selected{% endif %}>Próximos (7 días)</option>
+                                <option value="futuro" {% if filtro_estado == 'futuro' %}selected{% endif %}>Futuros</option>
+                            </select>
+                            <small id="estado-help" class="sr-only">
+                                Filtrar por estado del pago
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item">
+                            <label for="vista_filtro" class="filtro-label">Vista del calendario:</label>
+                            <select name="vista" id="vista_filtro" class="filtro-control" onchange="cambiarVista(this.value)" aria-describedby="vista-help">
+                                <option value="lista" {% if vista_actual == 'lista' %}selected{% endif %}>Lista Detallada</option>
+                                <option value="calendario" {% if vista_actual == 'calendario' %}selected{% endif %}>Calendario Visual</option>
+                                <option value="resumen" {% if vista_actual == 'resumen' %}selected{% endif %}>Resumen Semanal</option>
+                            </select>
+                            <small id="vista-help" class="sr-only">
+                                Cambiar modo de visualización
+                            </small>
+                        </div>
+                        
+                        <div class="filtro-item filtro-acciones">
+                            <label class="filtro-label">Acciones rápidas:</label>
+                            <div class="filtro-botones">
+                                {% if filtro_cliente or filtro_estado %}
+                                    <a href="{{ url_for('calendario') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
+                                {% endif %}
+                                <button type="button" onclick="exportarCalendario()" class="btn-filtro btn-filtro-buscar">📊 Exportar</button>
+                                <button type="button" onclick="configurarAlertas()" class="btn-filtro btn-filtro-buscar" style="background: linear-gradient(135deg, #F39C12, #D97706);">🔔 Alertas</button>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            </form>
+        </div>
+    </section>
+
+    <!-- Vista Lista -->
+    <section aria-labelledby="vista-lista" class="vista-contenido" id="vista-lista" style="display: {% if vista_actual != 'lista' %}none{% else %}block{% endif %}">
+        <h2 id="vista-lista" class="subtitulo-seccion">📋 Lista de Pagos Programados</h2>
+        
+        <div class="tabla-contenedor">
+            {% if eventos %}
+                <table class="tabla-calendario-avanzada" aria-label="Lista detallada de pagos programados">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="th-estado">Estado</th>
+                            <th scope="col" class="th-fecha">Fecha</th>
+                            <th scope="col" class="th-cliente">Cliente</th>
+                            <th scope="col" class="th-prestamo">Préstamo ID</th>
+                            <th scope="col" class="th-saldo">Saldo</th>
+                            <th scope="col" class="th-dias">Días</th>
+                            <th scope="col" class="th-frecuencia">Frecuencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for evento in eventos_detallados %}
+                            <tr class="fila-evento evento-{{ evento.estado }}">
+                                <td class="estado-cell">
+                                    <span class="estado-badge estado-{{ evento.estado }}">
+                                        {% if evento.estado == 'vencido' %}🚨
+                                        {% elif evento.estado == 'proximo' %}⚠️
+                                        {% else %}📅
+                                        {% endif %}
+                                        {{ evento.estado|title }}
+                                    </span>
+                                </td>
+                                <td class="fecha-cell">
+                                    <time datetime="{{ evento.fecha }}">{{ evento.fecha_formateada }}</time>
+                                    {% if evento.dias_diferencia != 0 %}
+                                        <small class="dias-info">
+                                            {% if evento.dias_diferencia > 0 %}
+                                                En {{ evento.dias_diferencia }} días
+                                            {% else %}
+                                                Hace {{ evento.dias_diferencia|abs }} días
+                                            {% endif %}
+                                        </small>
+                                    {% endif %}
+                                </td>
+                                <td class="cliente-cell">
+                                    <strong>{{ evento.cliente }}</strong>
+                                    {% if evento.telefono %}
+                                        <small>📞 {{ evento.telefono }}</small>
+                                    {% endif %}
+                                </td>
+                                <td class="prestamo-cell">
+                                    <a href="{{ url_for('historial', prestamo_id=evento.prestamo_id) }}" 
+                                       class="link-prestamo">#{{ evento.prestamo_id }}</a>
+                                </td>
+                                <td class="saldo-cell">
+                                    ${{ "{:,.2f}".format(evento.saldo) }}
+                                    {% if evento.interes_mora > 0 %}
+                                        <small class="mora-info">+${{ "{:,.0f}".format(evento.interes_mora) }} mora</small>
+                                    {% endif %}
+                                </td>
+                                <td class="dias-mora-container">
+                                    <div class="dias-mora-content">
+                                        {% if evento.dias_mora > 0 %}
+                                            <span class="badge-mora">{{ evento.dias_mora }}</span>
+                                            <small class="dias-label">días</small>
+                                        {% else %}
+                                            <span class="badge-ok">Al día</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="frecuencia-cell">{{ evento.frecuencia|title }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="mensaje-vacio-mejorado">
+                    <div class="icono-vacio">📅</div>
+                    <h3>No hay pagos programados</h3>
+                    <p>{% if filtro_cliente or filtro_estado %}Intenta cambiar los filtros o{% else %}No hay eventos que mostrar en este momento.{% endif %}</p>
+                    {% if filtro_cliente or filtro_estado %}
+                        <a href="{{ url_for('calendario') }}" class="btn-limpiar-filtros">Limpiar Filtros</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Vista Calendario -->
+    <section aria-labelledby="vista-calendario" class="vista-contenido" id="vista-calendario" style="display: {% if vista_actual != 'calendario' %}none{% else %}block{% endif %}">
+        <h2 id="vista-calendario" class="subtitulo-seccion">📆 Vista de Calendario</h2>
+        
+        <div class="calendario-navegacion">
+            <button onclick="cambiarMes(-1)" class="btn-nav-mes">◀ Anterior</button>
+            <h3 id="mes-actual" class="mes-titulo"></h3>
+            <button onclick="cambiarMes(1)" class="btn-nav-mes">Siguiente ▶</button>
+        </div>
+        
+        <div id="calendario-visual" class="calendario-grid">
+            <!-- Se llenará dinámicamente con JavaScript -->
+        </div>
+        
+        <div class="leyenda-calendario">
+            <div class="leyenda-item">
+                <span class="color-vencido"></span> Vencidos
+            </div>
+            <div class="leyenda-item">
+                <span class="color-proximo"></span> Próximos (7 días)
+            </div>
+            <div class="leyenda-item">
+                <span class="color-futuro"></span> Futuros
+            </div>
+            <div class="leyenda-item">
+                <span class="color-hoy"></span> Hoy
+            </div>
+        </div>
+    </section>
+
+    <!-- Vista Resumen Semanal -->
+    <section aria-labelledby="vista-resumen" class="vista-contenido" id="vista-resumen" style="display: {% if vista_actual != 'resumen' %}none{% else %}block{% endif %}">
+        <h2 id="vista-resumen" class="subtitulo-seccion">📊 Resumen Semanal</h2>
+        
+        <div class="resumen-semanal">
+            {% for semana in resumen_semanal %}
+                <article class="semana-card">
+                    <header class="semana-header">
+                        <h4>Semana {{ semana.numero }}</h4>
+                        <small>{{ semana.fecha_inicio }} - {{ semana.fecha_fin }}</small>
+                    </header>
+                    
+                    <div class="semana-metricas">
+                        <div class="metrica-semana">
+                            <span class="metrica-label">Pagos Esperados:</span>
+                            <span class="metrica-valor">{{ semana.total_pagos }}</span>
+                        </div>
+                        <div class="metrica-semana">
+                            <span class="metrica-label">Monto Total:</span>
+                            <span class="metrica-valor">${{ "{:,.0f}".format(semana.monto_total) }}</span>
+                        </div>
+                        <div class="metrica-semana">
+                            <span class="metrica-label">Clientes:</span>
+                            <span class="metrica-valor">{{ semana.clientes_unicos }}</span>
+                        </div>
+                    </div>
+                    
+                    {% if semana.eventos_importantes %}
+                        <div class="eventos-importantes">
+                            <h5>Eventos Importantes:</h5>
+                            <ul>
+                                {% for evento in semana.eventos_importantes %}
+                                    <li class="evento-importante evento-{{ evento.tipo }}">
+                                        {{ evento.descripcion }}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <nav class="navegacion-calendario">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+        <a href="{{ url_for('calendario') }}?export=pdf" class="btn-exportar-pdf">📄 Exportar PDF</a>
+        <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-flujo-caja">💰 Ver Flujo de Caja</a>
+    </nav>
+</main>
+
+<!-- Modal para registro rápido de pago -->
+<div id="modal-pago" class="modal-overlay" style="display: none;">
+    <div class="modal-contenido">
+        <div class="modal-header">
+            <h3>💰 Registrar Pago Rápido</h3>
+            <button onclick="cerrarModal('modal-pago')" class="btn-cerrar">&times;</button>
+        </div>
+        
+        <form id="form-pago-rapido" class="form-pago-rapido">
+            <input type="hidden" id="prestamo_id_pago" name="prestamo_id">
+            
+            <div class="form-grupo">
+                <label for="monto_pago">Monto del pago:</label>
+                <input type="number" id="monto_pago" name="monto" step="0.01" required>
+            </div>
+            
+            <div class="form-grupo">
+                <label for="tipo_pago">Tipo de pago:</label>
+                <select id="tipo_pago" name="tipo">
+                    <option value="capital">Capital</option>
+                    <option value="interes">Interés</option>
+                    <option value="mixto">Mixto (automático)</option>
+                </select>
+            </div>
+            
+            <div class="form-grupo">
+                <label for="observaciones_pago">Observaciones:</label>
+                <textarea id="observaciones_pago" name="observaciones" placeholder="Opcional..."></textarea>
+            </div>
+            
+            <div class="modal-acciones">
+                <button type="button" onclick="cerrarModal('modal-pago')" class="btn-cancelar">Cancelar</button>
+                <button type="submit" class="btn-confirmar">💰 Registrar Pago</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal para configurar alertas -->
+<div id="modal-alertas" class="modal-overlay" style="display: none;">
+    <div class="modal-contenido">
+        <div class="modal-header">
+            <h3>🔔 Configurar Alertas</h3>
+            <button onclick="cerrarModal('modal-alertas')" class="btn-cerrar">&times;</button>
+        </div>
+        
+        <form id="form-alertas" class="form-alertas">
+            <div class="form-grupo">
+                <label>
+                    <input type="checkbox" id="alerta-vencidos" checked>
+                    Alertar pagos vencidos
+                </label>
+            </div>
+            
+            <div class="form-grupo">
+                <label>
+                    <input type="checkbox" id="alerta-proximos" checked>
+                    Alertar pagos próximos a vencer
+                </label>
+                <input type="number" id="dias-alerta" value="7" min="1" max="30">
+                <small>días de anticipación</small>
+            </div>
+            
+            <div class="form-grupo">
+                <label>
+                    <input type="checkbox" id="alerta-email">
+                    Enviar por email
+                </label>
+                <input type="email" id="email-alertas" placeholder="tu-email@ejemplo.com">
+            </div>
+            
+            <div class="modal-acciones">
+                <button type="button" onclick="cerrarModal('modal-alertas')" class="btn-cancelar">Cancelar</button>
+                <button type="submit" class="btn-confirmar">💾 Guardar Configuración</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Variables globales
+let vistaActual = '{{ vista_actual or "lista" }}';
+let mesActual = new Date();
+let eventosCalendario = {{ eventos_calendario|tojson|safe }};
+
+// Funciones principales
+function cambiarVista(vista) {
+    // Ocultar todas las vistas
+    document.querySelectorAll('.vista-contenido').forEach(v => v.style.display = 'none');
+    
+    // Mostrar vista seleccionada
+    document.getElementById('vista-' + vista).style.display = 'block';
+    vistaActual = vista;
+    
+    // Inicializar vista específica
+    if (vista === 'calendario') {
+        inicializarCalendarioVisual();
+    }
+    
+    // Actualizar URL sin recargar
+    const url = new URL(window.location);
+    url.searchParams.set('vista', vista);
+    window.history.replaceState({}, '', url);
+}
+
+function inicializarCalendarioVisual() {
+    const calendarioGrid = document.getElementById('calendario-visual');
+    const mesActualEl = document.getElementById('mes-actual');
+    
+    if (!calendarioGrid || !mesActualEl) return;
+    
+    // Actualizar título del mes
+    mesActualEl.textContent = mesActual.toLocaleDateString('es-ES', { 
+        month: 'long', 
+        year: 'numeric' 
+    }).replace(/^\w/, c => c.toUpperCase());
+    
+    // Limpiar grid
+    calendarioGrid.innerHTML = '';
+    
+    // Crear encabezados de días
+    const diasSemana = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    diasSemana.forEach(dia => {
+        const header = document.createElement('div');
+        header.className = 'calendario-header';
+        header.textContent = dia;
+        calendarioGrid.appendChild(header);
+    });
+    
+    // Generar días del mes
+    const primerDia = new Date(mesActual.getFullYear(), mesActual.getMonth(), 1);
+    const ultimoDia = new Date(mesActual.getFullYear(), mesActual.getMonth() + 1, 0);
+    const hoy = new Date();
+    
+    // Espacios en blanco al inicio
+    for (let i = 0; i < primerDia.getDay(); i++) {
+        const vacio = document.createElement('div');
+        vacio.className = 'calendario-dia vacio';
+        calendarioGrid.appendChild(vacio);
+    }
+    
+    // Días del mes
+    for (let dia = 1; dia <= ultimoDia.getDate(); dia++) {
+        const fechaActual = new Date(mesActual.getFullYear(), mesActual.getMonth(), dia);
+        const fechaStr = fechaActual.toISOString().split('T')[0];
+        
+        const diaEl = document.createElement('div');
+        diaEl.className = 'calendario-dia';
+        
+        // Marcar día actual
+        if (fechaActual.toDateString() === hoy.toDateString()) {
+            diaEl.classList.add('hoy');
+        }
+        
+        // Buscar eventos para este día
+        const eventosHoy = eventosCalendario.filter(e => e.fecha === fechaStr);
+        
+        let claseEstado = '';
+        if (eventosHoy.length > 0) {
+            const tieneVencidos = eventosHoy.some(e => e.estado === 'vencido');
+            const tieneProximos = eventosHoy.some(e => e.estado === 'proximo');
+            
+            if (tieneVencidos) claseEstado = 'tiene-vencidos';
+            else if (tieneProximos) claseEstado = 'tiene-proximos';
+            else claseEstado = 'tiene-eventos';
+            
+            diaEl.classList.add(claseEstado);
+        }
+        
+        diaEl.innerHTML = `
+            <div class="dia-numero">${dia}</div>
+            ${eventosHoy.length > 0 ? `<div class="dia-eventos">${eventosHoy.length}</div>` : ''}
+        `;
+        
+        // Click para ver detalles del día
+        if (eventosHoy.length > 0) {
+            diaEl.style.cursor = 'pointer';
+            diaEl.onclick = () => mostrarEventosDia(fechaStr, eventosHoy);
+        }
+        
+        calendarioGrid.appendChild(diaEl);
+    }
+}
+
+function cambiarMes(direccion) {
+    mesActual.setMonth(mesActual.getMonth() + direccion);
+    inicializarCalendarioVisual();
+}
+
+function mostrarEventosDia(fecha, eventos) {
+    const fechaFormateada = new Date(fecha + 'T00:00:00').toLocaleDateString('es-ES', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+    
+    let contenido = `<h4>Eventos para ${fechaFormateada}</h4><ul>`;
+    eventos.forEach(evento => {
+        contenido += `
+            <li class="evento-dia evento-${evento.estado}">
+                <strong>${evento.cliente}</strong> - $${evento.saldo.toLocaleString()}
+                <small>(Préstamo #${evento.prestamo_id})</small>
+            </li>
+        `;
+    });
+    contenido += '</ul>';
+    
+    // Mostrar en modal simple o alert
+    alert(contenido.replace(/<[^>]*>/g, '\n').replace(/&[^;]*;/g, ''));
+}
+
+
+function configurarAlertas() {
+    document.getElementById('modal-alertas').style.display = 'flex';
+}
+
+function cerrarModal(modalId) {
+    document.getElementById(modalId).style.display = 'none';
+}
+
+function actualizarCalendario() {
+    window.location.reload();
+}
+
+function exportarCalendario() {
+    const formato = prompt('Seleccione formato de exportación:\n1. Excel\n2. PDF\n3. CSV', '1');
+    
+    switch(formato) {
+        case '1':
+            window.open('/calendario?export=excel');
+            break;
+        case '2':
+            window.open('/calendario?export=pdf');
+            break;
+        case '3':
+            window.open('/calendario?export=csv');
+            break;
+        default:
+            alert('Formato no válido');
+    }
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    // Inicializar vista actual
+    if (vistaActual === 'calendario') {
+        inicializarCalendarioVisual();
+    }
+    
+    // Form de pago rápido
+    document.getElementById('form-pago-rapido').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+        
+        fetch('/registrar_abono', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                alert('Pago registrado correctamente');
+                cerrarModal('modal-pago');
+                actualizarCalendario();
+            } else {
+                alert('Error: ' + result.error);
+            }
+        })
+        .catch(error => {
+            alert('Error al registrar el pago: ' + error);
+        });
+    });
+    
+    // Form de alertas
+    document.getElementById('form-alertas').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const config = {
+            alertaVencidos: document.getElementById('alerta-vencidos').checked,
+            alertaProximos: document.getElementById('alerta-proximos').checked,
+            diasAlerta: document.getElementById('dias-alerta').value,
+            alertaEmail: document.getElementById('alerta-email').checked,
+            emailAlertas: document.getElementById('email-alertas').value
+        };
+        
+        localStorage.setItem('configAlertas', JSON.stringify(config));
+        alert('Configuración de alertas guardada');
+        cerrarModal('modal-alertas');
+    });
+    
+    // Cargar configuración de alertas guardada
+    const configGuardada = localStorage.getItem('configAlertas');
+    if (configGuardada) {
+        const config = JSON.parse(configGuardada);
+        document.getElementById('alerta-vencidos').checked = config.alertaVencidos;
+        document.getElementById('alerta-proximos').checked = config.alertaProximos;
+        document.getElementById('dias-alerta').value = config.diasAlerta || 7;
+        document.getElementById('alerta-email').checked = config.alertaEmail;
+        document.getElementById('email-alertas').value = config.emailAlertas || '';
+    }
+});
+
+// Cerrar modales al hacer click fuera
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+    modal.addEventListener('click', function(e) {
+        if (e.target === this) {
+            this.style.display = 'none';
+        }
+    });
+});
+</script>
+
+<style>
+/* ==============================================\n   📅 ESTILOS DEL CALENDARIO AVANZADO\n   ============================================== */\n/* Estilos específicos del calendario avanzado */
+
+.controles-calendario {
+    background: var(--color-fondo-secundario);
+    padding: 1.5rem;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+}
+
+.controles-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.filtros-calendario {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.filtros-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.filtros-grupo label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--color-texto-secundario);
+}
+
+.filtros-grupo select {
+    padding: 0.5rem;
+    border: 1px solid var(--color-borde);
+    border-radius: 6px;
+    background: white;
+    min-width: 120px;
+}
+
+.acciones-calendario {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.acciones-calendario button {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--color-primario);
+    color: white;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+}
+
+.acciones-calendario button:hover {
+    background: var(--color-primario-oscuro);
+}
+
+.tabla-calendario-avanzada {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.tabla-calendario-avanzada th {
+    background: var(--color-primario);
+    color: white;
+    padding: 1rem 0.75rem;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+/* Table Header Alignment */
+.tabla-calendario-avanzada th.th-estado { text-align: center; width: 120px; }
+.tabla-calendario-avanzada th.th-fecha { text-align: center; width: 150px; }
+.tabla-calendario-avanzada th.th-cliente { text-align: left; width: 220px; }
+.tabla-calendario-avanzada th.th-prestamo { text-align: center; width: 110px; }
+.tabla-calendario-avanzada th.th-saldo { text-align: right; width: 130px; }
+.tabla-calendario-avanzada th.th-dias { text-align: center; width: 110px; }
+.tabla-calendario-avanzada th.th-frecuencia { text-align: center; width: 120px; }
+
+/* Table Cell Base Styling */
+.tabla-calendario-avanzada td {
+    padding: 0.75rem 0.5rem;
+    border-bottom: 1px solid var(--color-borde-claro);
+    vertical-align: middle;
+    transition: background-color 0.2s ease;
+}
+
+/* Table Cell Alignment */
+.estado-cell { text-align: center; }
+.fecha-cell { text-align: center; }
+.cliente-cell { text-align: left; }
+.prestamo-cell { text-align: center; }
+.saldo-cell { text-align: right; font-weight: 600; }
+.dias-mora-container { text-align: center; }
+.frecuencia-cell { text-align: center; }
+
+.fila-evento {
+    transition: all 0.2s ease;
+    cursor: default;
+}
+
+.fila-evento:hover {
+    background-color: var(--color-fondo-hover);
+    transform: translateX(2px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.fila-evento.evento-vencido {
+    background-color: rgba(231, 76, 60, 0.05);
+    border-left: 3px solid #e74c3c;
+}
+
+.fila-evento.evento-proximo {
+    background-color: rgba(243, 156, 18, 0.05);
+    border-left: 3px solid #f39c12;
+}
+
+.estado-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.estado-badge.estado-vencido {
+    background: rgba(231, 76, 60, 0.1);
+    color: #c0392b;
+}
+
+.estado-badge.estado-proximo {
+    background: rgba(243, 156, 18, 0.1);
+    color: #d68910;
+}
+
+.estado-badge.estado-futuro {
+    background: rgba(52, 152, 219, 0.1);
+    color: #2980b9;
+}
+
+.cliente-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.cliente-info small {
+    color: var(--color-texto-terciario);
+    font-size: 0.75rem;
+}
+
+.dias-info {
+    display: block;
+    color: var(--color-texto-terciario);
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+}
+
+.mora-info {
+    display: block;
+    color: #e74c3c;
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+}
+
+.badge-mora {
+    background: rgba(231, 76, 60, 0.1);
+    color: #c0392b;
+    padding: 0.2rem 0.4rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 500;
+}
+
+.badge-ok {
+    background: rgba(39, 174, 96, 0.1);
+    color: #27ae60;
+    padding: 0.2rem 0.4rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 500;
+}
+
+/* Días de mora - CORREGIDO PARA MEJOR VISUALIZACIÓN */
+.dias-mora-container {
+    min-width: 90px;
+    text-align: center;
+    padding: 0.75rem 0.5rem;
+    vertical-align: middle;
+}
+
+.dias-mora-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.dias-label {
+    font-size: 0.6rem;
+    color: #64748B;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1;
+}
+
+/* Frecuencia Cell - Better alignment */
+.frecuencia-cell {
+    padding: 0.75rem 0.5rem;
+    text-align: center;
+    vertical-align: middle;
+    font-weight: 500;
+}
+
+
+.mensaje-vacio-mejorado {
+    text-align: center;
+    padding: 3rem;
+    color: var(--color-texto-terciario);
+}
+
+.icono-vacio {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+}
+
+.mensaje-vacio-mejorado h3 {
+    margin: 0.5rem 0;
+    color: var(--color-texto-secundario);
+}
+
+.btn-limpiar-filtros {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 0.5rem 1rem;
+    background: var(--color-primario);
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background-color 0.2s;
+}
+
+.btn-limpiar-filtros:hover {
+    background: var(--color-primario-oscuro);
+}
+
+/* Vista Calendario */
+.calendario-navegacion {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: var(--color-fondo-secundario);
+    border-radius: 8px;
+}
+
+.btn-nav-mes {
+    padding: 0.5rem 1rem;
+    border: none;
+    background: var(--color-primario);
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-nav-mes:hover {
+    background: var(--color-primario-oscuro);
+}
+
+.mes-titulo {
+    margin: 0;
+    font-size: 1.5rem;
+    color: var(--color-texto-principal);
+    text-transform: capitalize;
+}
+
+.calendario-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    background: var(--color-borde);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.calendario-header {
+    background: var(--color-primario);
+    color: white;
+    padding: 1rem;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.calendario-dia {
+    background: white;
+    min-height: 80px;
+    padding: 0.5rem;
+    position: relative;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+}
+
+.calendario-dia:hover {
+    background: var(--color-fondo-hover);
+}
+
+.calendario-dia.vacio {
+    background: var(--color-fondo-claro);
+}
+
+.calendario-dia.hoy {
+    background: rgba(52, 152, 219, 0.1);
+    border-color: #3498db;
+    font-weight: bold;
+}
+
+.calendario-dia.tiene-vencidos {
+    background: rgba(231, 76, 60, 0.1);
+    border-color: #e74c3c;
+}
+
+.calendario-dia.tiene-proximos {
+    background: rgba(243, 156, 18, 0.1);
+    border-color: #f39c12;
+}
+
+.calendario-dia.tiene-eventos {
+    background: rgba(39, 174, 96, 0.1);
+    border-color: #27ae60;
+}
+
+.dia-numero {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.dia-eventos {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    background: var(--color-primario);
+    color: white;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: bold;
+}
+
+.leyenda-calendario {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+
+.leyenda-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.leyenda-item span[class^="color-"] {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+}
+
+.color-vencido {
+    background: #e74c3c;
+}
+
+.color-proximo {
+    background: #f39c12;
+}
+
+.color-futuro {
+    background: #27ae60;
+}
+
+.color-hoy {
+    background: #3498db;
+}
+
+/* Vista Resumen Semanal */
+.resumen-semanal {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.semana-card {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    border-left: 4px solid var(--color-primario);
+}
+
+.semana-header {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-borde-claro);
+}
+
+.semana-header h4 {
+    margin: 0;
+    color: var(--color-texto-principal);
+}
+
+.semana-header small {
+    color: var(--color-texto-terciario);
+}
+
+.semana-metricas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.metrica-semana {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem;
+    background: var(--color-fondo-claro);
+    border-radius: 6px;
+}
+
+.metrica-label {
+    font-size: 0.8rem;
+    color: var(--color-texto-secundario);
+}
+
+.metrica-semana .metrica-valor {
+    font-weight: bold;
+    color: var(--color-texto-principal);
+    font-size: 1rem;
+}
+
+.eventos-importantes {
+    margin-top: 1rem;
+}
+
+.eventos-importantes h5 {
+    margin: 0 0 0.5rem 0;
+    color: var(--color-texto-secundario);
+    font-size: 0.9rem;
+}
+
+.eventos-importantes ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.evento-importante {
+    padding: 0.5rem;
+    margin-bottom: 0.25rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+}
+
+.evento-importante.evento-vencido {
+    background: rgba(231, 76, 60, 0.1);
+    color: #c0392b;
+}
+
+.evento-importante.evento-proximo {
+    background: rgba(243, 156, 18, 0.1);
+    color: #d68910;
+}
+
+/* Modales */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.modal-contenido {
+    background: white;
+    border-radius: 12px;
+    padding: 0;
+    max-width: 500px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem;
+    border-bottom: 1px solid var(--color-borde-claro);
+    background: var(--color-fondo-claro);
+    border-radius: 12px 12px 0 0;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: var(--color-texto-principal);
+}
+
+.btn-cerrar {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: var(--color-texto-terciario);
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-cerrar:hover {
+    background: var(--color-fondo-hover);
+}
+
+.form-pago-rapido,
+.form-alertas {
+    padding: 1.5rem;
+}
+
+.form-grupo {
+    margin-bottom: 1rem;
+}
+
+.form-grupo label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+    color: var(--color-texto-secundario);
+}
+
+.form-grupo input,
+.form-grupo select,
+.form-grupo textarea {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--color-borde);
+    border-radius: 6px;
+    font-size: 1rem;
+    transition: border-color 0.2s;
+}
+
+.form-grupo input:focus,
+.form-grupo select:focus,
+.form-grupo textarea:focus {
+    outline: none;
+    border-color: var(--color-primario);
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+}
+
+.form-grupo textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+
+.form-grupo input[type="checkbox"] {
+    width: auto;
+    margin-right: 0.5rem;
+}
+
+.modal-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 1.5rem;
+    border-top: 1px solid var(--color-borde-claro);
+    background: var(--color-fondo-claro);
+}
+
+.btn-cancelar {
+    padding: 0.75rem 1.5rem;
+    border: 1px solid var(--color-borde);
+    background: white;
+    color: var(--color-texto-secundario);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-cancelar:hover {
+    background: var(--color-fondo-hover);
+}
+
+.btn-confirmar {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    background: var(--color-primario);
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s;
+}
+
+.btn-confirmar:hover {
+    background: var(--color-primario-oscuro);
+}
+
+.navegacion-calendario {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.navegacion-calendario a {
+    padding: 0.75rem 1.5rem;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    border: 2px solid transparent;
+}
+
+.navegacion-calendario a:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.navegacion-calendario a:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.btn-volver {
+    background: linear-gradient(135deg, #6c7b7f, #556266);
+    color: white;
+}
+
+.btn-volver:hover {
+    background: linear-gradient(135deg, #556266, #434a4e);
+}
+
+.btn-exportar-pdf {
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    color: white;
+}
+
+.btn-exportar-pdf:hover {
+    background: linear-gradient(135deg, #c0392b, #a93226);
+}
+
+.btn-flujo-caja {
+    background: linear-gradient(135deg, #27ae60, #229954);
+    color: white;
+}
+
+.btn-flujo-caja:hover {
+    background: linear-gradient(135deg, #229954, #1e8449);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .controles-container {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .filtros-calendario {
+        justify-content: center;
+    }
+    
+    .acciones-calendario {
+        justify-content: center;
+    }
+    
+    .tabla-calendario-avanzada {
+        font-size: 0.85rem;
+    }
+    
+    .tabla-calendario-avanzada th,
+    .tabla-calendario-avanzada td {
+        padding: 0.5rem 0.25rem;
+    }
+    
+    .calendario-dia {
+        min-height: 60px;
+    }
+    
+    .leyenda-calendario {
+        gap: 1rem;
+    }
+    
+    .navegacion-calendario {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    .modal-contenido {
+        width: 95%;
+        margin: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .calendario-grid {
+        font-size: 0.8rem;
+    }
+    
+    .calendario-dia {
+        min-height: 50px;
+        padding: 0.25rem;
+    }
+    
+    .dia-eventos {
+        width: 16px;
+        height: 16px;
+        font-size: 0.6rem;
+    }
+}
+</style>
+
+<script>
+</script>
+
+{% endblock %}

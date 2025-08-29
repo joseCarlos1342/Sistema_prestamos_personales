@@ -1,0 +1,239 @@
+
+{% extends "base.html" %}
+{% block title %}Historial de Abonos{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">📄 Historial de Abonos - Préstamo #{{ prestamo_id }}</h1>
+    </header>
+
+    <h2 id="info-prestamo" class="sr-only">Información del préstamo</h2>
+    {% if cliente or monto or saldo_pendiente %}
+    <section aria-labelledby="info-prestamo" class="info-prestamo">
+        
+        {% if cliente %}
+            <dl class="info-item">
+                <dt class="info-label">Cliente:</dt>
+                <dd class="info-valor">{{ cliente }}</dd>
+            </dl>
+        {% endif %}
+        
+        {% if monto %}
+            <dl class="info-item">
+                <dt class="info-label">Monto total:</dt>
+                <dd class="info-valor">${{ "{:,.2f}".format(monto) }}</dd>
+            </dl>
+        {% endif %}
+        
+        {% if cuotas and cuotas > 1 %}
+            <dl class="info-item">
+                <dt class="info-label">Plan de pago:</dt>
+                <dd class="info-valor">{{ cuotas }} cuotas</dd>
+            </dl>
+        {% endif %}
+        
+        {% if saldo_pendiente is not none %}
+            <dl class="info-item">
+                <dt class="info-label">Saldo pendiente:</dt>
+                <dd class="info-valor">${{ "{:,.2f}".format(saldo_pendiente) }}</dd>
+            </dl>
+            
+            {% if interes_mora and interes_mora > 0 %}
+                <div class="info-item info-mora">
+                    <dl>
+                        <dt class="info-label">Interés en mora:</dt>
+                        <dd class="info-valor texto-error">${{ "{:,.2f}".format(interes_mora) }}</dd>
+                    </dl>
+                    <span class="dias-mora-badge">{{ dias_mora }} días de atraso</span>
+                    
+                    {% if es_cuotas and cuota_actual %}
+                        <div class="info-cuota-mora">
+                            Mora sobre cuota {{ cuota_actual }}/{{ cuotas }} 
+                            (Capital de cuota: ${{ "{:,.2f}".format(capital_cuota) }})
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <!-- Sección de acciones de condonación -->
+    {% if saldo_pendiente and saldo_pendiente > 0 %}
+    <section aria-labelledby="acciones-condonacion" class="acciones-condonacion">
+        <h2 id="acciones-condonacion">🎁 Acciones de Condonación</h2>
+        <div class="botones-condonacion">
+            
+            {% if interes_mora and interes_mora > 0 %}
+            <form action="{{ url_for('condonar_interes_mora_route', prestamo_id=prestamo_id) }}" 
+                  method="post" 
+                  class="form-condonacion"
+                  onsubmit="return confirm('¿Estás seguro de condonar todos los intereses de mora?');">
+                <button type="submit" class="btn-condonar btn-condonar-mora">
+                    💸 Condonar Intereses de Mora
+                    <span class="monto-condonar">${{ "{:,.2f}".format(interes_mora) }}</span>
+                </button>
+            </form>
+            {% endif %}
+            
+            {% if saldo_pendiente %}
+            <form action="{{ url_for('condonar_interes_corriente_route', prestamo_id=prestamo_id) }}" 
+                  method="post" 
+                  class="form-condonacion-personalizada">
+                <div class="condonacion-personalizada">
+                    <label for="monto_condonar_corriente" class="label-condonacion">
+                        💰 Condonar Intereses Corrientes
+                    </label>
+                    <div class="input-group-condonacion">
+                        <div class="input-con-prefijo">
+                            <span class="prefijo-peso">$</span>
+                            <input type="number" 
+                                   id="monto_condonar_corriente"
+                                   name="monto_condonar" 
+                                   min="0" 
+                                   step="0.01" 
+                                   placeholder="Monto a condonar"
+                                   class="input-monto-condonar">
+                        </div>
+                        <button type="submit" class="btn-condonar btn-condonar-corriente">
+                            Condonar
+                        </button>
+                    </div>
+                    <small class="helper-text">Deja vacío para condonar todo el monto pendiente</small>
+                </div>
+            </form>
+            {% endif %}
+            
+        </div>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="historial-abonos" class="tabla-contenedor">
+        <h2 id="historial-abonos" class="sr-only">Lista de abonos registrados</h2>
+        
+        <table class="tabla-historial" aria-label="Historial de abonos para préstamo #{{ prestamo_id }}">
+            <caption class="sr-only">
+                Registro completo de todos los abonos realizados al préstamo #{{ prestamo_id }}
+                {% if cliente %}por {{ cliente }}{% endif %}
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col" class="texto-derecha">Monto</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col" class="texto-izquierda">Observaciones</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if abonos %}
+                    {% for abono in abonos %}
+                        <tr>
+                            <td>{{ abono[0] }}</td>
+                            <td class="texto-derecha">${{ "{:,.2f}".format(abono[2] or 0) }}</td>
+                            <td>
+                                {% if abono[3] %}
+                                    <time datetime="{{ abono[3] }}">{{ abono[3] }}</time>
+                                {% endif %}
+                            </td>
+                            <td>{{ abono[5]|capitalize if abono|length > 5 else '' }}</td>
+                            <td class="texto-izquierda">{{ abono[4] or '' }}</td>
+                            <td>
+                                <form action="{{ url_for('eliminar_abono_route', abono_id=abono[0], prestamo_id=prestamo_id) }}" 
+                                        method="post" 
+                                        class="form-inline">
+                                    <button type="submit" 
+                                            class="eliminar" 
+                                            title="Eliminar abono {{ abono[0] }}"
+                                            aria-label="Eliminar abono {{ abono[0] }} por ${{ '{:,.2f}'.format(abono[2] or 0) }}"
+                                            onclick="return confirm('¿Estás seguro de eliminar este abono de ${{ '{:,.2f}'.format(abono[2] or 0) }}?');">
+                                        🗑️
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="texto-centro">No hay abonos registrados para este préstamo.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </section>
+
+    <!-- Sección de condonaciones activas -->
+    {% if condonaciones_activas and (condonaciones_activas.interes_mora_condonado > 0 or condonaciones_activas.interes_corriente_condonado > 0) %}
+    <section aria-labelledby="condonaciones-activas" class="tabla-contenedor">
+        <h2 id="condonaciones-activas">🎁 Condonaciones Activas</h2>
+        
+        <table class="tabla-historial" aria-label="Condonaciones activas para préstamo #{{ prestamo_id }}">
+            <caption class="sr-only">
+                Lista de condonaciones de intereses aplicadas al préstamo #{{ prestamo_id }}
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">Tipo</th>
+                    <th scope="col" class="texto-derecha">Monto Condonado</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if condonaciones_activas.interes_mora_condonado > 0 %}
+                <tr class="fila-condonacion">
+                    <td>Intereses de Mora</td>
+                    <td class="texto-derecha monto-positivo">${{ "{:,.2f}".format(condonaciones_activas.interes_mora_condonado) }}</td>
+                    <td><span class="estado-condonado">Condonado</span></td>
+                    <td>
+                        <form action="{{ url_for('eliminar_condonacion_mora_route', prestamo_id=prestamo_id) }}" 
+                                method="post" 
+                                class="form-inline">
+                            <button type="submit" 
+                                    class="eliminar" 
+                                    title="Eliminar condonación de intereses de mora"
+                                    aria-label="Eliminar condonación de intereses de mora por ${{ '{:,.2f}'.format(condonaciones_activas.interes_mora_condonado) }}"
+                                    onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurarán los intereses de mora.');">
+                                🗑️
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endif %}
+                
+                {% if condonaciones_activas.interes_corriente_condonado > 0 %}
+                <tr class="fila-condonacion">
+                    <td>Intereses Corrientes</td>
+                    <td class="texto-derecha monto-positivo">${{ "{:,.2f}".format(condonaciones_activas.interes_corriente_condonado) }}</td>
+                    <td><span class="estado-condonado">Condonado</span></td>
+                    <td>
+                        <form action="{{ url_for('eliminar_condonacion_corriente_route', prestamo_id=prestamo_id) }}" 
+                                method="post" 
+                                class="form-inline">
+                            <button type="submit" 
+                                    class="eliminar" 
+                                    title="Eliminar condonación de intereses corrientes"
+                                    aria-label="Eliminar condonación de intereses corrientes por ${{ '{:,.2f}'.format(condonaciones_activas.interes_corriente_condonado) }}"
+                                    onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurarán los intereses corrientes.');">
+                                🗑️
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
+    </nav>
+</main>
+
+{% endblock %}

@@ -1,0 +1,171 @@
+# =============================================================================
+# ARCHIVOS SENSIBLES Y CONFIDENCIALES
+# =============================================================================
+
+# Variables de entorno - NUNCA subir al repositorio
+.env
+.env.local
+.env.production
+.env.staging
+
+# Base de datos con información real
+database.sqlite
+database_test.sqlite
+*.db
+*.sqlite3
+
+# Respaldos de base de datos
+backups/
+*.backup
+backup_*.sqlite
+
+# =============================================================================
+# ARCHIVOS TEMPORALES Y LOGS
+# =============================================================================
+
+# Logs del sistema
+logs/
+*.log
+*.log.*
+
+# Archivos temporales
+temp/
+tmp/
+*.tmp
+rate_limit_*.json
+
+# Cache de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Entorno virtual de Python
+venv/
+env/
+ENV/
+.venv/
+.env/
+
+# =============================================================================
+# ARCHIVOS DE DESARROLLO
+# =============================================================================
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema operativo
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# =============================================================================
+# ARCHIVOS DE TESTING Y DESARROLLO
+# =============================================================================
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Jupyter Notebooks
+.ipynb_checkpoints
+
+# =============================================================================
+# ARCHIVOS DE PRODUCCIÓN QUE NO DEBEN ESTAR EN EL REPO
+# =============================================================================
+
+# Certificados SSL
+*.pem
+*.key
+*.crt
+*.cert
+
+# Configuraciones específicas del servidor
+nginx.conf
+apache.conf
+server.conf
+
+# Scripts de deployment específicos con credenciales
+deploy.sh
+deploy_prod.sh
+
+# =============================================================================
+# ARCHIVOS VARIOS
+# =============================================================================
+
+# Documentación generada
+docs/_build/
+
+# Distribuciones
+build/
+dist/
+*.egg-info/
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+.coverage
+.pytest_cache/
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+
+# Flask instance folder
+instance/
+
+# Celery beat schedule file
+celerybeat-schedule
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.Python
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# =============================================================================
+# ARCHIVOS ESPECÍFICOS DEL PROYECTO
+# =============================================================================
+
+# Configuraciones locales de desarrollo
+config_local.py
+local_settings.py
+
+# Archivos de prueba con datos reales
+test_data_real.json
+datos_clientes_reales.csv
+
+# Respaldos con fechas específicas que pueden contener datos sensibles
+backup_*
+*_backup_*

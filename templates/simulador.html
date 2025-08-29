@@ -1,0 +1,222 @@
+
+{% extends 'base.html' %}
+{% block title %}Simulador de Préstamos{% endblock %}
+{% block content %}
+
+<main class="seccion-principal" aria-labelledby="simulador-titulo">
+    <header>
+        <h1 id="simulador-titulo" class="titulo-con-icono">🧮 Simulador de Préstamos</h1>
+    </header>
+    
+    <div class="simulador-contenedor">
+        <form method="post" class="formulario-simulador" id="form-simulador" novalidate>
+            <fieldset>
+                <legend class="sr-only">Parámetros para la simulación del préstamo</legend>
+                
+                <div class="form-grupo">
+                    <label for="nombre_cliente">Nombre del cliente (opcional):</label>
+                    <input type="text" 
+                            name="nombre_cliente" 
+                            id="nombre_cliente" 
+                            data-validate="nombre"
+                            aria-label="Nombre del cliente (opcional)" 
+                            placeholder="Opcional - Para personalizar el PDF"
+                            aria-describedby="nombre-cliente-help">
+                    <small id="nombre-cliente-help" class="ayuda-texto">
+                        Este nombre aparecerá en el reporte PDF de la simulación
+                    </small>
+                </div>
+                
+                <div class="form-grupo">
+                    <label for="monto">Monto:</label>
+                    <input type="number" 
+                            name="monto" 
+                            id="monto" 
+                            required 
+                            step="0.01" 
+                            min="1" 
+                            data-validate="monto"
+                            aria-label="Monto del préstamo a simular" 
+                            placeholder="Ej: 500000"
+                            aria-describedby="monto-help">
+                    <small id="monto-help" class="ayuda-texto">
+                        Cantidad de dinero que se prestará
+                    </small>
+                </div>
+                
+                <div class="form-grupo">
+                    <label for="interes">Interés (% mensual):</label>
+                    <input type="number" 
+                            name="interes" 
+                            id="interes" 
+                            required
+                            data-validate="interes" 
+                            step="0.01" 
+                            min="0" 
+                            aria-label="Tasa de interés mensual" 
+                            placeholder="Ej: 10"
+                            aria-describedby="interes-help">
+                    <small id="interes-help" class="ayuda-texto">
+                        Porcentaje de interés que se aplicará cada mes
+                    </small>
+                </div>
+                
+                <div class="form-grupo">
+                    <label for="cuotas">Cuotas:</label>
+                    <input type="number" 
+                            name="cuotas" 
+                            id="cuotas" 
+                            required 
+                            min="1"
+                            data-validate="cuotas" 
+                            aria-label="Número de cuotas" 
+                            placeholder="Ej: 12"
+                            aria-describedby="cuotas-help">
+                    <small id="cuotas-help" class="ayuda-texto">
+                        En cuántas cuotas se dividirá el pago del préstamo
+                    </small>
+                </div>
+                
+                <div class="form-grupo">
+                    <label for="frecuencia">Frecuencia:</label>
+                    <select name="frecuencia" 
+                            id="frecuencia" 
+                            required 
+                            aria-label="Frecuencia de pago"
+                            aria-describedby="frecuencia-help">
+                        <option value="mensual">Mensual</option>
+                        <option value="quincenal">Quincenal</option>
+                        <option value="20dias">Cada 20 días</option>
+                    </select>
+                    <small id="frecuencia-help" class="ayuda-texto">
+                        Con qué periodicidad se realizarán los pagos
+                    </small>
+                </div>
+                
+                <!-- Vista previa en tiempo real -->
+                <div id="loan-preview" class="loan-calculator" style="display: none;">
+                    <!-- La calculadora en tiempo real aparecerá aquí -->
+                </div>
+                
+                <button type="submit" class="btn-registrar">🔍 Calcular</button>
+            </fieldset>
+        </form>
+
+        {% if resultado %}
+            {% if resultado.error %}
+                <div class="alerta-danger" role="alert">{{ resultado.error }}</div>
+            {% else %}
+                <section aria-labelledby="resultado-simulacion" class="resultado-simulacion">
+                    <header class="acciones-simulacion">
+                        <h2 id="resultado-simulacion" class="subtitulo-seccion">Resumen de la simulación</h2>
+                        
+                        <form action="{{ url_for('exportar_simulacion_pdf') }}" method="post" id="form-pdf">
+                            <input type="hidden" name="monto" value="{{ resultado.monto }}">
+                            <input type="hidden" name="interes" value="{{ request.form.interes }}">
+                            <input type="hidden" name="cuotas" value="{{ resultado.cuotas }}">
+                            <input type="hidden" name="frecuencia" value="{{ request.form.frecuencia }}">
+                            <input type="hidden" name="nombre_cliente" value="{{ request.form.nombre_cliente }}">
+                            <button type="submit" 
+                                    class="btn-exportar-pdf"
+                                    aria-label="Exportar simulación a PDF para {{ request.form.nombre_cliente or 'cliente' }}">
+                                📄 Exportar a PDF
+                            </button>
+                        </form>
+                    </header>
+                    
+                    <dl class="resumen-simulacion">
+                        <div class="resumen-item">
+                            <dt class="resumen-label">Monto</dt>
+                            <dd class="resumen-valor">${{ "{:,.2f}".format(resultado.monto) }}</dd>
+                        </div>
+                        <div class="resumen-item">
+                            <dt class="resumen-label">Interés mensual</dt>
+                            <dd class="resumen-valor">{{ resultado.interes_mensual }}%</dd>
+                        </div>
+                        <div class="resumen-item">
+                            <dt class="resumen-label">Cuotas</dt>
+                            <dd class="resumen-valor">{{ resultado.cuotas }}</dd>
+                        </div>
+                        <div class="resumen-item">
+                            <dt class="resumen-label">Frecuencia</dt>
+                            <dd class="resumen-valor">{{ resultado.frecuencia_texto }}</dd>
+                        </div>
+                        <div class="resumen-item">
+                            <dt class="resumen-label">Total interés estimado</dt>
+                            <dd class="resumen-valor">${{ "{:,.2f}".format(resultado.total_interes) }}</dd>
+                        </div>
+                        <div class="resumen-item">
+                            <dt class="resumen-label">Total a pagar</dt>
+                            <dd class="resumen-valor resaltado">${{ "{:,.2f}".format(resultado.total_pagar) }}</dd>
+                        </div>
+                        <div class="resumen-item">
+                            <dt class="resumen-label">Valor aproximado por cuota</dt>
+                            <dd class="resumen-valor resaltado">${{ "{:,.2f}".format(resultado.cuota_aprox) }}</dd>
+                        </div>
+                    </dl>
+                </section>
+                
+                {% if detalle %}
+                    <section aria-labelledby="detalle-cuotas" class="tabla-contenedor">
+                        <h3 id="detalle-cuotas" class="sr-only">Detalle de cuotas proyectadas</h3>
+                        
+                        <table class="tabla-cuotas-proyectadas" aria-label="Detalle de cuotas proyectadas">
+                            <caption class="sr-only">
+                                Plan de pagos detallado para préstamo de ${{ "{:,.2f}".format(resultado.monto) }} 
+                                en {{ resultado.cuotas }} cuotas {{ request.form.frecuencia }}es
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Cuota</th>
+                                    <th scope="col">Saldo inicial</th>
+                                    <th scope="col">Capital</th>
+                                    <th scope="col">Interés</th>
+                                    <th scope="col">Total cuota</th>
+                                    <th scope="col">Saldo final</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            {% for c in detalle %}
+                                <tr>
+                                    <td>{{ c.nro }}</td>
+                                    <td>${{ "{:,.2f}".format(c.saldo_inicial) }}</td>
+                                    <td>${{ "{:,.2f}".format(c.capital) }}</td>
+                                    <td>${{ "{:,.2f}".format(c.interes) }}</td>
+                                    <td class="monto-destacado">${{ "{:,.2f}".format(c.total) }}</td>
+                                    <td>${{ "{:,.2f}".format(c.saldo_final) }}</td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </section>
+                {% endif %}
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const formSimulador = document.getElementById('form-simulador');
+        const nombreClienteInput = document.getElementById('nombre_cliente');
+        
+        if (formSimulador && nombreClienteInput) {
+            formSimulador.addEventListener('submit', function() {
+                if (nombreClienteInput.value) {
+                    localStorage.setItem('simulador_nombre_cliente', nombreClienteInput.value);
+                }
+            });
+            
+            const nombreGuardado = localStorage.getItem('simulador_nombre_cliente');
+            if (nombreGuardado && !nombreClienteInput.value) {
+                nombreClienteInput.value = nombreGuardado;
+            }
+        }
+    });
+</script>
+
+{% endblock %}

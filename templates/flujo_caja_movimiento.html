@@ -1,0 +1,267 @@
+
+{% extends 'base.html' %}
+{% block title %}Registrar Movimiento Proyectado{% endblock %}
+{% block content %}
+
+<main class="seccion-principal">
+    <header>
+        <h1 class="titulo-con-icono">➕ Registrar Movimiento Proyectado</h1>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <form method="post" autocomplete="off" class="formulario-movimiento" novalidate>
+        <fieldset>
+            <legend class="sr-only">Datos del movimiento proyectado</legend>
+            
+            <div class="form-grupo">
+                <label for="fecha_movimiento">Fecha del movimiento:</label>
+                <input type="date" 
+                        id="fecha_movimiento" 
+                        name="fecha_movimiento" 
+                        required 
+                        value="{{ request.form.fecha_movimiento if request.form.fecha_movimiento is defined else '' }}"
+                        min="{{ fecha_minima }}"
+                        aria-label="Fecha del movimiento"
+                        aria-describedby="fecha-help">
+                <small id="fecha-help" class="ayuda-texto">
+                    Fecha en la que se espera que ocurra este movimiento
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="tipo_movimiento">Tipo de movimiento:</label>
+                <select id="tipo_movimiento" 
+                        name="tipo_movimiento" 
+                        required 
+                        aria-label="Tipo de movimiento"
+                        aria-describedby="tipo-help">
+                    <option value="">Seleccione el tipo</option>
+                    <option value="INGRESO" {% if request.form.tipo_movimiento == 'INGRESO' %}selected{% endif %}>
+                        💰 Ingreso
+                    </option>
+                    <option value="EGRESO" {% if request.form.tipo_movimiento == 'EGRESO' %}selected{% endif %}>
+                        💸 Egreso
+                    </option>
+                </select>
+                <small id="tipo-help" class="ayuda-texto">
+                    Seleccione si es un ingreso (dinero que entra) o egreso (dinero que sale)
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="concepto">Concepto:</label>
+                <input type="text" 
+                        id="concepto" 
+                        name="concepto" 
+                        required 
+                        placeholder="Describe el movimiento (ej: Pago de servicios, Ingreso extraordinario)"
+                        value="{{ request.form.concepto if request.form.concepto is defined else '' }}"
+                        aria-label="Concepto del movimiento"
+                        aria-describedby="concepto-help">
+                <small id="concepto-help" class="ayuda-texto">
+                    Descripción clara del motivo o origen del movimiento
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="monto">Monto:</label>
+                <input type="number" 
+                        id="monto" 
+                        name="monto" 
+                        step="0.01" 
+                        min="1" 
+                        required 
+                        placeholder="Ej: 500000"
+                        value="{{ request.form.monto if request.form.monto is defined else '' }}"
+                        aria-label="Monto del movimiento"
+                        aria-describedby="monto-help">
+                <small id="monto-help" class="ayuda-texto">
+                    Cantidad de dinero del movimiento (siempre positiva)
+                </small>
+            </div>
+
+            <div class="form-grupo">
+                <label for="cliente_nombre">Cliente (opcional):</label>
+                <input type="text" 
+                        id="cliente_nombre" 
+                        name="cliente_nombre" 
+                        placeholder="Nombre del cliente relacionado (opcional)"
+                        value="{{ request.form.cliente_nombre if request.form.cliente_nombre is defined else '' }}"
+                        aria-label="Cliente relacionado"
+                        aria-describedby="cliente-help">
+                <small id="cliente-help" class="ayuda-texto">
+                    Si el movimiento está relacionado con un cliente específico
+                </small>
+            </div>
+        </fieldset>
+
+        <fieldset class="seccion-recurrencia">
+            <legend class="subtitulo-formulario">🔄 Configuración de Recurrencia</legend>
+            
+            <div class="form-grupo">
+                <label class="checkbox-container">
+                    <input type="checkbox" 
+                            id="es_recurrente" 
+                            name="es_recurrente" 
+                            {% if request.form.es_recurrente %}checked{% endif %}
+                            onchange="toggleRecurrencia()"
+                            aria-describedby="recurrente-help">
+                    <span class="checkmark"></span>
+                    Este movimiento se repite periódicamente
+                </label>
+                <small id="recurrente-help" class="ayuda-texto">
+                    Marque esta opción si el movimiento ocurre de forma regular
+                </small>
+            </div>
+
+            <div id="opciones-recurrencia" 
+                    class="opciones-recurrencia" 
+                    style="display: none;"
+                    aria-labelledby="opciones-recurrencia-title">
+                <h4 id="opciones-recurrencia-title" class="sr-only">Opciones de recurrencia</h4>
+                
+                <div class="form-grupo">
+                    <label for="frecuencia_recurrencia">Frecuencia de repetición:</label>
+                    <select id="frecuencia_recurrencia" 
+                            name="frecuencia_recurrencia" 
+                            aria-label="Frecuencia de repetición"
+                            aria-describedby="frecuencia-help">
+                        <option value="">Seleccione la frecuencia</option>
+                        <option value="semanal" {% if request.form.frecuencia_recurrencia == 'semanal' %}selected{% endif %}>
+                            Semanal
+                        </option>
+                        <option value="quincenal" {% if request.form.frecuencia_recurrencia == 'quincenal' %}selected{% endif %}>
+                            Quincenal
+                        </option>
+                        <option value="mensual" {% if request.form.frecuencia_recurrencia == 'mensual' %}selected{% endif %}>
+                            Mensual
+                        </option>
+                    </select>
+                    <small id="frecuencia-help" class="ayuda-texto">
+                        Con qué frecuencia se repite este movimiento
+                    </small>
+                </div>
+
+                <div class="form-grupo">
+                    <label for="fecha_fin_recurrencia">Fecha fin de recurrencia:</label>
+                    <input type="date" 
+                            id="fecha_fin_recurrencia" 
+                            name="fecha_fin_recurrencia"
+                            value="{{ request.form.fecha_fin_recurrencia if request.form.fecha_fin_recurrencia is defined else '' }}"
+                            aria-label="Fecha fin de recurrencia"
+                            aria-describedby="fecha-fin-help">
+                    <small id="fecha-fin-help" class="ayuda-texto">
+                        Hasta cuándo se repetirá este movimiento
+                    </small>
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="form-grupo">
+            <label for="observaciones">Observaciones:</label>
+            <textarea id="observaciones" 
+                        name="observaciones" 
+                        placeholder="Detalles adicionales sobre el movimiento..."
+                        aria-label="Observaciones adicionales"
+                        aria-describedby="observaciones-help">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
+                <small id="observaciones-help" class="ayuda-texto">
+                Información adicional o condiciones especiales
+            </small>
+        </div>
+
+        <button type="submit" class="btn-registrar">💾 Registrar Movimiento</button>
+    </form>
+
+    <aside aria-labelledby="guia-uso" class="panel-ayuda">
+        <h2 id="guia-uso" class="titulo-ayuda">💡 Guía de Uso</h2>
+        
+        <div class="ayuda-contenido">
+            <article class="ayuda-seccion">
+                <h3>📈 Ingresos</h3>
+                <p>Registre ingresos proyectados como:</p>
+                <ul role="list">
+                    <li>Pagos extraordinarios esperados</li>
+                    <li>Ingresos por inversiones</li>
+                    <li>Cobros pendientes confirmados</li>
+                    <li>Ingresos estacionales</li>
+                </ul>
+            </article>
+            
+            <article class="ayuda-seccion">
+                <h3>📉 Egresos</h3>
+                <p>Registre gastos proyectados como:</p>
+                <ul role="list">
+                    <li>Pago de servicios y gastos operativos</li>
+                    <li>Inversiones planificadas</li>
+                    <li>Gastos extraordinarios</li>
+                    <li>Compromisos de pago programados</li>
+                </ul>
+            </article>
+            
+            <article class="ayuda-seccion">
+                <h3>🔄 Movimientos Recurrentes</h3>
+                <p>Use esta opción para gastos o ingresos que se repiten regularmente:</p>
+                <ul role="list">
+                    <li>Pagos de servicios mensuales</li>
+                    <li>Ingresos por rentas</li>
+                    <li>Gastos operativos periódicos</li>
+                </ul>
+            </article>
+        </div>
+    </aside>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-volver">🔙 Volver a Flujo de Caja</a>
+    </nav>
+</main>
+
+<script>
+function toggleRecurrencia() {
+    const checkbox = document.getElementById('es_recurrente');
+    const opciones = document.getElementById('opciones-recurrencia');
+    
+    if (checkbox.checked) {
+        opciones.style.display = 'block';
+        // Hacer campos requeridos
+        document.getElementById('frecuencia_recurrencia').setAttribute('required', 'required');
+        document.getElementById('fecha_fin_recurrencia').setAttribute('required', 'required');
+    } else {
+        opciones.style.display = 'none';
+        // Remover requerimientos
+        document.getElementById('frecuencia_recurrencia').removeAttribute('required');
+        document.getElementById('fecha_fin_recurrencia').removeAttribute('required');
+        // Limpiar valores
+        document.getElementById('frecuencia_recurrencia').value = '';
+        document.getElementById('fecha_fin_recurrencia').value = '';
+    }
+}
+
+// Inicializar estado en carga de página
+document.addEventListener('DOMContentLoaded', function() {
+    const checkbox = document.getElementById('es_recurrente');
+    if (checkbox.checked) {
+        toggleRecurrencia();
+    }
+    
+    // Establecer fecha mínima como mañana
+    const fechaInput = document.getElementById('fecha_movimiento');
+    const fechaFinInput = document.getElementById('fecha_fin_recurrencia');
+    const hoy = new Date();
+    const manana = new Date(hoy);
+    manana.setDate(hoy.getDate() + 1);
+    
+    const fechaMinima = manana.toISOString().split('T')[0];
+    fechaInput.min = fechaMinima;
+    
+    // Actualizar fecha mínima de fin cuando cambie fecha de inicio
+    fechaInput.addEventListener('change', function() {
+        const fechaSeleccionada = new Date(this.value);
+        fechaSeleccionada.setDate(fechaSeleccionada.getDate() + 7); // Mínimo una semana después
+        fechaFinInput.min = fechaSeleccionada.toISOString().split('T')[0];
+    });
+});
+</script>
+
+{% endblock %}
