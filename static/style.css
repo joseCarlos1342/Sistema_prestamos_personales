@@ -7661,16 +7661,16 @@ body .btn-nuevo-movimiento,
 body .btn-volver,
 body .btn-historial,
 body .btn-accion {
-    /* DIMENSIONES EXACTAS FORZADAS */
-    width: 200px !important; /* Mismo ancho fijo para ambos */
-    min-width: 200px !important;
-    max-width: 200px !important;
+    /* DIMENSIONES MEJORADAS PARA MEJOR PROPORCIÓN */
+    width: auto !important; /* Ancho automático según contenido */
+    min-width: 140px !important; /* Mínimo más pequeño */
+    max-width: 180px !important; /* Máximo reducido */
     height: 44px !important; /* Misma altura exacta */
     min-height: 44px !important;
     max-height: 44px !important;
     
-    /* TIPOGRAFÍA IDÉNTICA */
-    padding: 8px 12px !important; /* Padding ajustado para ancho fijo */
+    /* TIPOGRAFÍA MEJORADA */
+    padding: 8px 16px !important; /* Padding horizontal aumentado para mejor proporción */
     font-size: 14px !important; /* Font-size más pequeño para que quepa */
     font-weight: 600 !important;
     letter-spacing: 0 !important;

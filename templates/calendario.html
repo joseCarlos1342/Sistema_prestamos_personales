@@ -137,18 +137,11 @@
                                 </td>
                                 <td class="saldo-cell">
                                     ${{ "{:,.2f}".format(evento.saldo) }}
-                                    {% if evento.interes_mora > 0 %}
-                                        <small class="mora-info">+${{ "{:,.0f}".format(evento.interes_mora) }} mora</small>
-                                    {% endif %}
+                                    {# Sistema simplificado - sin mora #}
                                 </td>
                                 <td class="dias-mora-container">
                                     <div class="dias-mora-content">
-                                        {% if evento.dias_mora > 0 %}
-                                            <span class="badge-mora">{{ evento.dias_mora }}</span>
-                                            <small class="dias-label">días</small>
-                                        {% else %}
-                                            <span class="badge-ok">Al día</span>
-                                        {% endif %}
+                                        <span class="badge-ok">Al día</span>
                                     </div>
                                 </td>
                                 <td class="frecuencia-cell">{{ evento.frecuencia|title }}</td>

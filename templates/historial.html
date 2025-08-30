@@ -39,22 +39,7 @@
                 <dd class="info-valor">${{ "{:,.2f}".format(saldo_pendiente) }}</dd>
             </dl>
             
-            {% if interes_mora and interes_mora > 0 %}
-                <div class="info-item info-mora">
-                    <dl>
-                        <dt class="info-label">Interés en mora:</dt>
-                        <dd class="info-valor texto-error">${{ "{:,.2f}".format(interes_mora) }}</dd>
-                    </dl>
-                    <span class="dias-mora-badge">{{ dias_mora }} días de atraso</span>
-                    
-                    {% if es_cuotas and cuota_actual %}
-                        <div class="info-cuota-mora">
-                            Mora sobre cuota {{ cuota_actual }}/{{ cuotas }} 
-                            (Capital de cuota: ${{ "{:,.2f}".format(capital_cuota) }})
-                        </div>
-                    {% endif %}
-                </div>
-            {% endif %}
+            {# Sistema simplificado - sin mora #}
         {% endif %}
     </section>
     {% endif %}
@@ -68,17 +53,7 @@
         <h2 id="acciones-condonacion">🎁 Acciones de Condonación</h2>
         <div class="botones-condonacion">
             
-            {% if interes_mora and interes_mora > 0 %}
-            <form action="{{ url_for('condonar_interes_mora_route', prestamo_id=prestamo_id) }}" 
-                  method="post" 
-                  class="form-condonacion"
-                  onsubmit="return confirm('¿Estás seguro de condonar todos los intereses de mora?');">
-                <button type="submit" class="btn-condonar btn-condonar-mora">
-                    💸 Condonar Intereses de Mora
-                    <span class="monto-condonar">${{ "{:,.2f}".format(interes_mora) }}</span>
-                </button>
-            </form>
-            {% endif %}
+            {# Sistema simplificado - sin mora #}
             
             {% if saldo_pendiente %}
             <form action="{{ url_for('condonar_interes_corriente_route', prestamo_id=prestamo_id) }}" 
@@ -185,26 +160,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% if condonaciones_activas.interes_mora_condonado > 0 %}
-                <tr class="fila-condonacion">
-                    <td>Intereses de Mora</td>
-                    <td class="texto-derecha monto-positivo">${{ "{:,.2f}".format(condonaciones_activas.interes_mora_condonado) }}</td>
-                    <td><span class="estado-condonado">Condonado</span></td>
-                    <td>
-                        <form action="{{ url_for('eliminar_condonacion_mora_route', prestamo_id=prestamo_id) }}" 
-                                method="post" 
-                                class="form-inline">
-                            <button type="submit" 
-                                    class="eliminar" 
-                                    title="Eliminar condonación de intereses de mora"
-                                    aria-label="Eliminar condonación de intereses de mora por ${{ '{:,.2f}'.format(condonaciones_activas.interes_mora_condonado) }}"
-                                    onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurarán los intereses de mora.');">
-                                🗑️
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-                {% endif %}
+                {# Sistema simplificado - sin mora #}
                 
                 {% if condonaciones_activas.interes_corriente_condonado > 0 %}
                 <tr class="fila-condonacion">

@@ -525,8 +525,8 @@ def registrar_abono(
     if monto <= 0:
         raise ValueError("El monto del abono debe ser mayor que cero")
         
-    if tipo not in ('capital', 'interes', 'total', 'interes_mora'):
-        raise ValueError("Tipo de abono no válido (debe ser 'capital', 'interes', 'total' o 'interes_mora')")
+    if tipo not in ('capital', 'interes', 'total'):
+        raise ValueError("Tipo de abono no válido (debe ser 'capital', 'interes' o 'total')")
     
     with get_db_transaction() as conn:
         cursor = conn.cursor()
@@ -541,18 +541,12 @@ def registrar_abono(
         
         # Procesar el tipo de abono
         if tipo == 'total':
-            ultimo_id = _registrar_abono_total(
+            ultimo_id = _registrar_abono_total_simplificado(
                 conn, prestamo_id, monto, fecha, observaciones, 
-                monto_total, tasa_interes, frecuencia_pago, cuotas
+                monto_total, tasa_interes, frecuencia_pago, fecha_prestamo
             )
-        elif tipo == 'interes_mora':
-            # Registrar abono específico a intereses de mora
-            cursor.execute("""
-                INSERT INTO abonos (prestamo_id, monto, fecha, observaciones, tipo, monto_interes_mora)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (prestamo_id, monto, fecha, observaciones, tipo, monto))
-            ultimo_id = cursor.lastrowid
         else:
+            # Abono simple de capital o interés
             cursor.execute("""
                 INSERT INTO abonos (prestamo_id, monto, fecha, observaciones, tipo)
                 VALUES (?, ?, ?, ?, ?)
@@ -629,6 +623,7 @@ def _registrar_abono_total(
             SELECT SUM(CASE 
                 WHEN tipo = 'capital' THEN monto 
                 WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
                 ELSE 0 
             END) 
             FROM abonos 
@@ -687,6 +682,106 @@ def _registrar_abono_total(
     return ultimo_id
 
 
+def _registrar_abono_capital_interes(
+    conn: sqlite3.Connection,
+    prestamo_id: int,
+    monto: float,
+    fecha: str,
+    observaciones: str,
+    monto_total: float,
+    tasa_interes: float,
+    frecuencia_pago: str,
+    cuotas: Optional[int] = None
+) -> int:
+    """
+    Registra un abono de tipo 'capital_interes' calculando la distribución entre capital e interés corriente únicamente,
+    excluyendo el interés de mora. Prioridad: 1) Interés corriente, 2) Capital.
+    
+    Args:
+        conn: Conexión a la base de datos
+        prestamo_id: ID del préstamo
+        monto: Monto del abono
+        fecha: Fecha del abono (YYYY-MM-DD)
+        observaciones: Notas adicionales
+        monto_total: Monto total del préstamo
+        tasa_interes: Tasa de interés (decimal)
+        frecuencia_pago: Frecuencia de pago
+        cuotas: Número de cuotas
+        
+    Returns:
+        ID del abono registrado
+    """
+    cursor = conn.cursor()
+    
+    # Calcular distribución entre capital e interés (SIN mora)
+    interes_a_abonar = 0
+    capital_a_abonar = 0
+    
+    # Para préstamos a cuotas, usar una lógica de distribución más precisa
+    if cuotas and cuotas > 1:
+        capital_a_abonar, interes_a_abonar = _distribuir_abono_cuotas_sin_mora(
+            cursor, prestamo_id, monto, monto_total, tasa_interes, cuotas, 
+            frecuencia_pago
+        )
+    else:
+        # Si no es a cuotas, calcular interés sobre el capital total pendiente
+        # Calcular capital abonado previamente
+        cursor.execute("""
+            SELECT SUM(CASE 
+                WHEN tipo = 'capital' THEN monto 
+                WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
+                ELSE 0 
+            END) 
+            FROM abonos 
+            WHERE prestamo_id = ?
+        """, (prestamo_id,))
+        abonado_capital = cursor.fetchone()[0] or 0
+        capital_restante = monto_total - abonado_capital
+        
+        # Calcular interés según frecuencia
+        frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
+        if frecuencia == "mensual":
+            interes_periodo = round(capital_restante * tasa_interes, 2)
+        elif frecuencia == "quincenal":
+            interes_periodo = round(capital_restante * (tasa_interes * (15/30)), 2)
+        elif frecuencia == "20dias":
+            interes_periodo = round(capital_restante * (tasa_interes * (20/30)), 2)
+        else:
+            interes_periodo = round(capital_restante * tasa_interes, 2)
+        
+        # Distribuir el abono con prioridad: 1) Interés corriente, 2) Capital
+        monto_restante = monto
+        
+        # Primero: Pagar interés corriente
+        if interes_periodo > 0 and monto_restante > 0:
+            interes_a_abonar = min(monto_restante, interes_periodo)
+            monto_restante -= interes_a_abonar
+        
+        # Segundo: Pagar capital
+        if monto_restante > 0:
+            capital_a_abonar = min(monto_restante, capital_restante)
+    
+    # Agregar detalles a las observaciones
+    detalles_distribucion = f"Capital: ${capital_a_abonar:.2f}, Interés corriente: ${interes_a_abonar:.2f}"
+    
+    if observaciones:
+        observaciones_completas = f"{observaciones} ({detalles_distribucion})"
+    else:
+        observaciones_completas = detalles_distribucion
+    
+    # Registrar un único abono con la distribución guardada en columnas adicionales
+    cursor.execute("""
+        INSERT INTO abonos (prestamo_id, monto, fecha, observaciones, tipo, monto_capital, monto_interes)
+        VALUES (?, ?, ?, ?, 'capital_interes', ?, ?)
+    """, (prestamo_id, monto, fecha, observaciones_completas, capital_a_abonar, interes_a_abonar))
+    
+    ultimo_id = cursor.lastrowid
+    conn.commit()
+    
+    return ultimo_id
+
+
 
 
 def eliminar_abono(abono_id: int) -> bool:
@@ -704,6 +799,95 @@ def eliminar_abono(abono_id: int) -> bool:
         cursor.execute("DELETE FROM abonos WHERE id = ?", (abono_id,))
         conn.commit()
         return cursor.rowcount > 0
+
+
+def _registrar_abono_total_simplificado(
+    conn: sqlite3.Connection,
+    prestamo_id: int,
+    monto: float,
+    fecha: str,
+    observaciones: str,
+    monto_total: float,
+    tasa_interes: float,
+    frecuencia_pago: str,
+    fecha_prestamo: str
+) -> int:
+    """
+    Nueva función simplificada para abono tipo 'total'.
+    Solo maneja capital e interés corriente. Elimina completamente la lógica de mora.
+    
+    Lógica:
+    1. Calcular días transcurridos desde fecha_prestamo (o último abono) hasta fecha_abono
+    2. Calcular interés corriente diario sobre capital pendiente
+    3. Distribuir: primero interés corriente, luego capital
+    
+    Returns:
+        ID del abono registrado
+    """
+    from datetime import datetime, date
+    
+    cursor = conn.cursor()
+    
+    # Obtener capital pagado previamente
+    cursor.execute("""
+        SELECT SUM(CASE 
+            WHEN tipo = 'capital' THEN monto 
+            WHEN tipo = 'total' THEN monto_capital 
+            ELSE 0 
+        END) 
+        FROM abonos 
+        WHERE prestamo_id = ?
+    """, (prestamo_id,))
+    capital_pagado = cursor.fetchone()[0] or 0
+    capital_pendiente = monto_total - capital_pagado
+    
+    # Obtener fecha del último abono o fecha del préstamo
+    cursor.execute("""
+        SELECT MAX(fecha) FROM abonos 
+        WHERE prestamo_id = ?
+    """, (prestamo_id,))
+    ultima_fecha_str = cursor.fetchone()[0]
+    
+    if ultima_fecha_str:
+        fecha_desde = datetime.strptime(ultima_fecha_str, '%Y-%m-%d').date()
+    else:
+        fecha_desde = datetime.strptime(fecha_prestamo, '%Y-%m-%d').date()
+    
+    fecha_hasta = datetime.strptime(fecha, '%Y-%m-%d').date()
+    dias_transcurridos = (fecha_hasta - fecha_desde).days
+    
+    # Calcular interés corriente por días transcurridos
+    tasa_mensual = tasa_interes  # La tasa está en formato mensual (ej: 0.10 = 10%)
+    tasa_diaria = tasa_mensual / 30  # Convertir a tasa diaria
+    interes_corriente = capital_pendiente * tasa_diaria * dias_transcurridos
+    interes_corriente = round(interes_corriente, 2)
+    
+    # Distribuir el abono: primero interés corriente, luego capital
+    monto_restante = monto
+    interes_a_abonar = min(monto_restante, interes_corriente)
+    monto_restante -= interes_a_abonar
+    
+    capital_a_abonar = min(monto_restante, capital_pendiente)
+    
+    # Crear observaciones detalladas
+    detalles = f"Capital: ${capital_a_abonar:.2f}, Interés corriente: ${interes_a_abonar:.2f}"
+    detalles += f" ({dias_transcurridos} días x {tasa_interes*100:.1f}% mensual)"
+    
+    if observaciones:
+        observaciones_completas = f"{observaciones} ({detalles})"
+    else:
+        observaciones_completas = detalles
+    
+    # Registrar el abono
+    cursor.execute("""
+        INSERT INTO abonos (prestamo_id, monto, fecha, observaciones, tipo, monto_capital, monto_interes)
+        VALUES (?, ?, ?, ?, 'total', ?, ?)
+    """, (prestamo_id, monto, fecha, observaciones_completas, capital_a_abonar, interes_a_abonar))
+    
+    ultimo_id = cursor.lastrowid
+    conn.commit()
+    
+    return ultimo_id
 
 
 def listar_abonos(prestamo_id: int) -> List[Tuple]:
@@ -742,12 +926,12 @@ def contar_abonos() -> int:
             SELECT COUNT(*) FROM (
                 SELECT prestamo_id, fecha 
                 FROM abonos 
-                WHERE tipo NOT IN ('total') 
+                WHERE tipo NOT IN ('total', 'capital_interes') 
                 GROUP BY prestamo_id, fecha
                 UNION ALL
                 SELECT prestamo_id, fecha 
                 FROM abonos 
-                WHERE tipo = 'total'
+                WHERE tipo IN ('total', 'capital_interes')
             )
         """)
         return cursor.fetchone()[0]
@@ -1228,6 +1412,7 @@ def _calcular_interes_mora_por_periodos(
             SELECT SUM(CASE 
                 WHEN tipo = 'capital' THEN monto 
                 WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
                 ELSE 0 
             END) 
             FROM abonos 
@@ -1235,8 +1420,12 @@ def _calcular_interes_mora_por_periodos(
         """, (prestamo_id,))
         capital_pagado_total = cursor.fetchone()[0] or 0
         
+        # Validar para evitar división por cero
+        if cuotas <= 0 or monto_prestamo <= 0:
+            return 0
+            
         capital_por_cuota = monto_prestamo / cuotas
-        cuotas_capital_pagadas = int(capital_pagado_total / capital_por_cuota)
+        cuotas_capital_pagadas = int(capital_pagado_total / capital_por_cuota) if capital_por_cuota > 0 else 0
         
         # Determinar frecuencia y tasa diaria
         frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
@@ -1347,22 +1536,40 @@ def obtener_interes_mora_hasta_fecha(prestamo_id: int, fecha_hasta: date) -> flo
 
         monto_total, tasa_interes, fecha_inicio, frecuencia_pago = resultado
         
-        # Obtener la última fecha de abono
-        cursor.execute(
-            "SELECT MAX(fecha) FROM abonos WHERE prestamo_id = ?", 
-            (prestamo_id,)
-        )
-        ultima_fecha_str = cursor.fetchone()[0]
+        # Obtener la última fecha de abono QUE PAGÓ MORA
+        # Los abonos tipo 'capital_interes' NO deben afectar el cálculo de mora base
+        cursor.execute("""
+            SELECT MAX(fecha) FROM abonos 
+            WHERE prestamo_id = ? 
+            AND (tipo = 'total' OR tipo = 'interes_mora' OR monto_interes_mora IS NOT NULL)
+        """, (prestamo_id,))
+        ultima_fecha_mora_str = cursor.fetchone()[0]
         
-        # Si no hay abonos, usar la fecha del préstamo
-        if ultima_fecha_str is None:
+        # Si no hay abonos que pagaron mora, usar la fecha del préstamo
+        if ultima_fecha_mora_str is None:
             ultima_fecha = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
         else:
-            ultima_fecha = datetime.strptime(ultima_fecha_str, "%Y-%m-%d").date()
+            ultima_fecha = datetime.strptime(ultima_fecha_mora_str, "%Y-%m-%d").date()
+        
+        # Obtener capital restante considerando todos los abonos hasta la fecha
+        cursor.execute("""
+            SELECT SUM(CASE 
+                WHEN tipo = 'capital' THEN monto 
+                WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
+                ELSE 0 
+            END) 
+            FROM abonos 
+            WHERE prestamo_id = ? AND fecha <= ?
+        """, (prestamo_id, fecha_hasta.strftime('%Y-%m-%d')))
+        capital_abonado = cursor.fetchone()[0] or 0
+        
+        # El capital base para mora debe considerar abonos hasta la fecha específica
+        capital_base = monto_total - capital_abonado
         
         # Calcular interés en mora hasta la fecha especificada
         interes_mora_total = calcular_interes_mora(
-            prestamo_id, ultima_fecha, fecha_hasta, monto_total, 
+            prestamo_id, ultima_fecha, fecha_hasta, max(capital_base, 0), 
             tasa_interes, frecuencia_pago
         )
         
@@ -1402,23 +1609,41 @@ def obtener_interes_mora(prestamo_id: int) -> float:
 
         monto_total, tasa_interes, fecha_inicio, frecuencia_pago = resultado
         
-        # Obtener la última fecha de abono
-        cursor.execute(
-            "SELECT MAX(fecha) FROM abonos WHERE prestamo_id = ?", 
-            (prestamo_id,)
-        )
-        ultima_fecha_str = cursor.fetchone()[0]
+        # Obtener la última fecha de abono QUE PAGÓ MORA
+        # Los abonos tipo 'capital_interes' NO deben afectar el cálculo de mora base
+        cursor.execute("""
+            SELECT MAX(fecha) FROM abonos 
+            WHERE prestamo_id = ? 
+            AND (tipo = 'total' OR tipo = 'interes_mora' OR monto_interes_mora IS NOT NULL)
+        """, (prestamo_id,))
+        ultima_fecha_mora_str = cursor.fetchone()[0]
         
-        # Si no hay abonos, usar la fecha del préstamo
-        if ultima_fecha_str is None:
+        # Si no hay abonos que pagaron mora, usar la fecha del préstamo
+        if ultima_fecha_mora_str is None:
             ultima_fecha = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
         else:
-            ultima_fecha = datetime.strptime(ultima_fecha_str, "%Y-%m-%d").date()
+            ultima_fecha = datetime.strptime(ultima_fecha_mora_str, "%Y-%m-%d").date()
+        
+        # Obtener capital restante considerando todos los abonos hasta hoy
+        hoy = date.today()
+        cursor.execute("""
+            SELECT SUM(CASE 
+                WHEN tipo = 'capital' THEN monto 
+                WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
+                ELSE 0 
+            END) 
+            FROM abonos 
+            WHERE prestamo_id = ? AND fecha <= ?
+        """, (prestamo_id, hoy.strftime('%Y-%m-%d')))
+        capital_abonado = cursor.fetchone()[0] or 0
+        
+        # El capital base para mora debe considerar abonos hasta hoy
+        capital_base = monto_total - capital_abonado
         
         # Calcular interés en mora total
-        hoy = date.today()
         interes_mora_total = calcular_interes_mora(
-            prestamo_id, ultima_fecha, hoy, monto_total, 
+            prestamo_id, ultima_fecha, hoy, max(capital_base, 0), 
             tasa_interes, frecuencia_pago
         )
         
@@ -1671,6 +1896,7 @@ def proyectar_cuotas(prestamo_id: int) -> List[Dict[str, Any]]:
             SELECT SUM(CASE 
                 WHEN tipo = 'capital' THEN monto 
                 WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
                 ELSE 0 
             END) as total_pagado
             FROM abonos
@@ -5362,6 +5588,7 @@ def _calcular_interes_requerido_hasta_fecha(
             SELECT SUM(CASE 
                 WHEN tipo = 'capital' THEN monto 
                 WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
                 ELSE 0 
             END) 
             FROM abonos 
@@ -5651,6 +5878,7 @@ def _calcular_capital_en_mora(prestamo_id: int, fecha_actual: date = None) -> fl
             SELECT SUM(CASE 
                 WHEN tipo = 'capital' THEN monto 
                 WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
                 ELSE 0 
             END) 
             FROM abonos 
@@ -5762,6 +5990,7 @@ def _calcular_interes_corriente_capital_pagado(prestamo_id: int, monto_total: fl
             SELECT SUM(CASE 
                 WHEN tipo = 'interes' THEN monto 
                 WHEN tipo = 'total' THEN monto_interes 
+                WHEN tipo = 'capital_interes' THEN monto_interes
                 ELSE 0 
             END) 
             FROM abonos 
@@ -5787,11 +6016,16 @@ def _calcular_interes_corriente_capital_pagado(prestamo_id: int, monto_total: fl
 
 def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -> Dict[str, float]:
     """
-    Calcula el saldo total pendiente de un préstamo, incluyendo capital, intereses corrientes,
-    intereses de mora, menos las condonaciones.
+    NUEVA VERSIÓN SIMPLIFICADA - Solo capital e interés corriente.
+    Elimina completamente la lógica de interés de mora.
+    
+    Lógica:
+    1. Capital pendiente = monto_prestamo - abonos_capital
+    2. Interés corriente = días transcurridos × tasa diaria × capital pendiente promedio
     
     Returns:
-        Dict con 'capital_pendiente', 'interes_corriente_pendiente', 'interes_mora_pendiente', 'total'
+        Dict con 'capital_pendiente', 'interes_corriente_pendiente', 'total'
+        (interes_mora_pendiente siempre será 0 para compatibilidad)
     """
     if fecha_hasta is None:
         fecha_hasta = date.today()
@@ -5801,8 +6035,7 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
         
         # Obtener información del préstamo
         cursor.execute("""
-            SELECT monto, interes, cuotas, frecuencia_pago, 
-                   interes_mora_condonado, interes_corriente_condonado
+            SELECT monto, interes, fecha
             FROM prestamos 
             WHERE id = ?
         """, (prestamo_id,))
@@ -5810,9 +6043,7 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
         if not resultado:
             return {'capital_pendiente': 0, 'interes_corriente_pendiente': 0, 'interes_mora_pendiente': 0, 'total': 0}
         
-        monto_total, tasa_interes, cuotas, frecuencia_pago, interes_mora_condonado, interes_corriente_condonado = resultado
-        interes_mora_condonado = interes_mora_condonado or 0
-        interes_corriente_condonado = interes_corriente_condonado or 0
+        monto_total, tasa_interes, fecha_prestamo = resultado
         
         # 1. Calcular capital pendiente
         cursor.execute("""
@@ -5827,50 +6058,100 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
         capital_pagado = cursor.fetchone()[0] or 0
         capital_pendiente = max(0, monto_total - capital_pagado)
         
-        # 2. Calcular interés corriente 
-        # LÓGICA CRÍTICA: Si el capital está completamente pagado, NO se deben más intereses corrientes
-        # Solo se calculan los intereses generados DURANTE el período en que hubo capital pendiente
+        # 2. Calcular interés corriente usando la nueva lógica simplificada
+        interes_corriente_pendiente = _calcular_interes_corriente_simplificado(
+            prestamo_id, monto_total, tasa_interes, fecha_prestamo, fecha_hasta
+        )
+        
+        # CORRECCIÓN: Si el capital está completamente pagado, no debe haber interés pendiente
         if capital_pendiente <= 0:
-            # REGLA DE NEGOCIO CRÍTICA: Si el capital está 100% pagado, 
-            # NO se deben más intereses corrientes, sin importar el cálculo matemático
-            # Esto es porque el cliente ya no debe capital sobre el cual calcular intereses
+            interes_corriente_pendiente = 0
+        
+        # CORRECCIÓN: Eliminar errores de precisión menores a 1 centavo
+        if abs(interes_corriente_pendiente) < 0.01:
             interes_corriente_pendiente = 0
             
-            # NOTA: El cálculo matemático sería:
-            # interes_corriente_pendiente = _calcular_interes_corriente_capital_pagado(
-            #     prestamo_id, monto_total, tasa_interes
-            # )
-            # Pero la regla de negocio establece que capital pagado = no más intereses corrientes
-        else:
-            # Capital pendiente: calcular sobre capital restante hasta fecha actual
-            interes_corriente_pendiente = _calcular_interes_corriente_universal(
-                prestamo_id, capital_pendiente, tasa_interes, fecha_hasta
-            )
-        # Aplicar condonaciones
-        interes_corriente_pendiente = max(0, interes_corriente_pendiente - interes_corriente_condonado)
-        
-        # 3. Calcular interés de mora pendiente (USAR FUNCIÓN CORREGIDA)
-        # Solo calcular mora hasta la fecha actual, no desde el inicio
-        interes_mora_total = obtener_interes_mora_hasta_fecha(prestamo_id, fecha_hasta)
-        
-        # Obtener intereses de mora pagados
-        cursor.execute("""
-            SELECT SUM(monto_interes_mora) 
-            FROM abonos 
-            WHERE prestamo_id = ? AND monto_interes_mora IS NOT NULL
-        """, (prestamo_id,))
-        interes_mora_pagado = cursor.fetchone()[0] or 0
-        
-        interes_mora_pendiente = max(0, interes_mora_total - interes_mora_pagado - interes_mora_condonado)
-        
-        total_pendiente = capital_pendiente + interes_corriente_pendiente + interes_mora_pendiente
+        total_pendiente = capital_pendiente + interes_corriente_pendiente
         
         return {
             'capital_pendiente': round(capital_pendiente, 2),
             'interes_corriente_pendiente': round(interes_corriente_pendiente, 2),
-            'interes_mora_pendiente': round(interes_mora_pendiente, 2),
+            'interes_mora_pendiente': 0.0,  # Siempre 0 en la nueva versión
             'total': round(total_pendiente, 2)
         }
+
+
+def _calcular_interes_corriente_simplificado(
+    prestamo_id: int,
+    monto_total: float,
+    tasa_interes: float,
+    fecha_prestamo: str,
+    fecha_hasta: date
+) -> float:
+    """
+    Nueva función simplificada para calcular interés corriente.
+    
+    Lógica:
+    1. Por cada período entre abonos, calcular días × capital pendiente × tasa diaria
+    2. Sumar todos los intereses generados - intereses ya pagados
+    
+    Returns:
+        Interés corriente pendiente
+    """
+    from datetime import datetime
+    
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Obtener todos los abonos ordenados por fecha
+        cursor.execute("""
+            SELECT fecha, tipo, monto, monto_capital, monto_interes
+            FROM abonos 
+            WHERE prestamo_id = ?
+            ORDER BY fecha, id
+        """, (prestamo_id,))
+        abonos = cursor.fetchall()
+        
+        # Calcular interés corriente período por período
+        interes_total_generado = 0
+        interes_total_pagado = 0
+        
+        fecha_inicio = datetime.strptime(fecha_prestamo, '%Y-%m-%d').date()
+        capital_actual = monto_total
+        
+        # Procesar cada período entre abonos
+        for abono in abonos:
+            fecha_abono = datetime.strptime(abono[0], '%Y-%m-%d').date()
+            
+            # Calcular interés para este período
+            if fecha_abono > fecha_inicio and capital_actual > 0:
+                dias = (fecha_abono - fecha_inicio).days
+                tasa_diaria = tasa_interes / 30  # Tasa mensual a diaria
+                interes_periodo = capital_actual * tasa_diaria * dias
+                interes_total_generado += interes_periodo
+            
+            # Actualizar capital y contabilizar interés pagado
+            if abono[1] == 'capital':
+                capital_actual -= abono[2]
+            elif abono[1] == 'interes':
+                interes_total_pagado += abono[2]
+            elif abono[1] == 'total':
+                capital_actual -= (abono[3] or 0)  # monto_capital
+                interes_total_pagado += (abono[4] or 0)  # monto_interes
+            
+            fecha_inicio = fecha_abono
+        
+        # Calcular interés del último período hasta fecha_hasta
+        if fecha_hasta > fecha_inicio and capital_actual > 0:
+            dias = (fecha_hasta - fecha_inicio).days
+            tasa_diaria = tasa_interes / 30
+            interes_periodo = capital_actual * tasa_diaria * dias
+            interes_total_generado += interes_periodo
+        
+        # Interés corriente pendiente = generado - pagado
+        interes_pendiente = max(0, interes_total_generado - interes_total_pagado)
+        
+        return round(interes_pendiente, 2)
 
 
 def obtener_intereses_totales_pendientes(prestamo_id: int) -> Dict[str, float]:
@@ -5922,6 +6203,7 @@ def calcular_intereses_corrientes_por_tiempo_transcurrido(prestamo_id: int) -> f
             SELECT SUM(CASE 
                 WHEN tipo = 'capital' THEN monto 
                 WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
                 ELSE 0 
             END) 
             FROM abonos 
@@ -6023,8 +6305,8 @@ def _distribuir_abono_cuotas(
     # Obtener pagos previos
     cursor.execute("""
         SELECT 
-            SUM(CASE WHEN tipo = 'capital' THEN monto WHEN tipo = 'total' THEN monto_capital ELSE 0 END) as capital_pagado,
-            SUM(CASE WHEN tipo = 'interes' THEN monto WHEN tipo = 'total' THEN monto_interes ELSE 0 END) as interes_pagado
+            SUM(CASE WHEN tipo = 'capital' THEN monto WHEN tipo = 'total' THEN monto_capital WHEN tipo = 'capital_interes' THEN monto_capital ELSE 0 END) as capital_pagado,
+            SUM(CASE WHEN tipo = 'interes' THEN monto WHEN tipo = 'total' THEN monto_interes WHEN tipo = 'capital_interes' THEN monto_interes ELSE 0 END) as interes_pagado
         FROM abonos 
         WHERE prestamo_id = ?
     """, (prestamo_id,))
@@ -6106,6 +6388,121 @@ def _distribuir_abono_cuotas(
     return capital_a_abonar, interes_a_abonar, interes_mora_a_abonar
 
 
+def _distribuir_abono_cuotas_sin_mora(
+    cursor: sqlite3.Cursor,
+    prestamo_id: int,
+    monto_abono: float,
+    monto_total: float,
+    tasa_interes: float,
+    cuotas: int,
+    frecuencia_pago: str
+) -> tuple[float, float]:
+    """
+    Distribuye un abono entre capital e interés corriente para préstamos a cuotas,
+    excluyendo completamente el interés de mora.
+    Prioridad: 1) Intereses corrientes pendientes (por orden de cuota), 2) Capital
+    
+    Returns:
+        Tupla con (capital_a_abonar, interes_a_abonar)
+    """
+    capital_por_cuota = monto_total / cuotas
+    monto_restante = monto_abono
+    
+    # Obtener pagos previos
+    cursor.execute("""
+        SELECT 
+            SUM(CASE 
+                WHEN tipo = 'capital' THEN monto 
+                WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
+                ELSE 0 
+            END) as capital_pagado,
+            SUM(CASE 
+                WHEN tipo = 'interes' THEN monto 
+                WHEN tipo = 'total' THEN monto_interes 
+                WHEN tipo = 'capital_interes' THEN monto_interes
+                ELSE 0 
+            END) as interes_pagado
+        FROM abonos 
+        WHERE prestamo_id = ?
+    """, (prestamo_id,))
+    resultado = cursor.fetchone()
+    capital_pagado = resultado[0] or 0
+    interes_pagado = resultado[1] or 0
+    
+    # Calcular factor de interés según frecuencia
+    frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
+    if frecuencia == "quincenal":
+        factor_interes = 0.5
+    elif frecuencia == "20dias":
+        factor_interes = 20/30
+    else:  # mensual
+        factor_interes = 1.0
+    
+    # Calcular intereses totales por cuota
+    intereses_por_cuota = []
+    for cuota_num in range(1, cuotas + 1):
+        capital_restante = monto_total - ((cuota_num - 1) * capital_por_cuota)
+        interes_cuota = round(capital_restante * tasa_interes * factor_interes, 2)
+        intereses_por_cuota.append(interes_cuota)
+    
+    # Primero: Pagar intereses corrientes pendientes
+    interes_a_abonar = 0
+    
+    cuotas_pagadas_completas = int(capital_pagado / capital_por_cuota)
+    
+    # Para pagos de cuotas específicas (no pago total completo)
+    if monto_abono <= (capital_por_cuota + intereses_por_cuota[0]) * 2:  # Máximo 2 cuotas
+        # Pago de cuota específica: solo intereses de cuotas correspondientes al pago
+        cuota_actual = cuotas_pagadas_completas + 1
+        
+        if cuota_actual <= cuotas:
+            # Calcular cuántas cuotas puede cubrir este abono
+            cuotas_a_cubrir = 1
+            costo_cuotas = capital_por_cuota + intereses_por_cuota[cuota_actual - 1]
+            
+            if monto_abono >= costo_cuotas and cuota_actual < cuotas:
+                # Ver si puede cubrir una cuota adicional
+                costo_siguiente = capital_por_cuota + intereses_por_cuota[cuota_actual]
+                if monto_abono >= costo_cuotas + costo_siguiente:
+                    cuotas_a_cubrir = 2
+            
+            # Calcular interés solo de las cuotas que va a cubrir
+            for i in range(cuotas_a_cubrir):
+                cuota_num = cuota_actual + i
+                if cuota_num <= cuotas and monto_restante > 0:
+                    interes_cuota = intereses_por_cuota[cuota_num - 1]
+                    pago_interes = min(monto_restante, interes_cuota)
+                    interes_a_abonar += pago_interes
+                    monto_restante -= pago_interes
+    else:
+        # Pago total completo: usar lógica original para pagar todo pendiente
+        for cuota_num in range(1, cuotas + 1):
+            if monto_restante <= 0:
+                break
+                
+            # Calcular interés acumulado hasta esta cuota
+            interes_acumulado_hasta_cuota = sum(intereses_por_cuota[:cuota_num])
+            
+            # Verificar si falta por pagar interés de esta cuota
+            if interes_pagado < interes_acumulado_hasta_cuota:
+                interes_cuota_pendiente = interes_acumulado_hasta_cuota - interes_pagado
+                pago_interes = min(monto_restante, interes_cuota_pendiente)
+                interes_a_abonar += pago_interes
+                monto_restante -= pago_interes
+                
+                if monto_restante <= 0:
+                    break
+    
+    # Segundo: Pagar capital con lo que quede
+    capital_a_abonar = 0
+    if monto_restante > 0:
+        capital_restante = monto_total - capital_pagado
+        capital_a_abonar = min(monto_restante, capital_restante)
+    
+    return capital_a_abonar, interes_a_abonar
+
+
 def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
     """
     Determina si un préstamo está completamente saldado considerando:
@@ -6140,6 +6537,7 @@ def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
             SELECT SUM(CASE 
                 WHEN tipo = 'capital' THEN monto 
                 WHEN tipo = 'total' THEN monto_capital 
+                WHEN tipo = 'capital_interes' THEN monto_capital
                 ELSE 0 
             END) as capital_pagado
             FROM abonos

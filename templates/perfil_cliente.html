@@ -22,7 +22,6 @@
             <div class="desglose-pequeño">
                 <small>Capital: ${{ "{:,.2f}".format(total_abonado_capital) }}</small>
                 <small>Interés corriente: ${{ "{:,.2f}".format(total_abonado_interes_corriente) }}</small>
-                {% if total_abonado_interes_mora > 0 %}<small>Interés mora: ${{ "{:,.2f}".format(total_abonado_interes_mora) }}</small>{% endif %}
             </div>
         </dl>
         
@@ -44,47 +43,8 @@
                 <dd class="resumen-valor monto-atencion">${{ "{:,.2f}".format(total_interes_corriente_pendiente) }}</dd>
             </dl>
         {% endif %}
-        
-        {% if total_intereses_pendientes > 0 %}
-            <dl class="resumen-item">
-                <dt class="resumen-label">Total intereses pendientes</dt>
-                <dd class="resumen-valor monto-atencion">${{ "{:,.2f}".format(total_intereses_pendientes) }}</dd>
-            </dl>
-        {% endif %}
-        
-        {% if total_interes_mora > 0 %}
-            <dl class="resumen-item">
-                <dt class="resumen-label">Intereses en mora</dt>
-                <dd class="resumen-valor monto-negativo">${{ "{:,.2f}".format(total_interes_mora) }}</dd>
-            </dl>
-        {% endif %}
     </section>
 
-    {% if prestamos_en_mora %}
-    <section aria-labelledby="alertas-mora" class="alerta-mora">
-        <header>
-            <h2 id="alertas-mora">⚠️ Préstamos en Mora</h2>
-        </header>
-        
-        <ul class="mora-lista" role="list">
-            {% for prestamo in prestamos_en_mora %}
-                <li class="mora-item">
-                    <div class="mora-id">ID #{{ prestamo.id }}</div>
-                    <div class="mora-detalles">
-                        {% if prestamo.es_cuotas %}
-                            <span class="mora-etiqueta">Cuota {{ prestamo.cuota_actual }}/{{ prestamo.total_cuotas }}</span>
-                            <span class="mora-valor">(Capital de cuota: ${{ "{:,.2f}".format(prestamo.capital_cuota) }})</span>
-                        {% else %}
-                            <span class="mora-valor">${{ "{:,.2f}".format(prestamo.monto) }}</span>
-                        {% endif %}
-                        <span class="mora-dias">{{ prestamo.dias_mora }} días de atraso</span>
-                        <span class="mora-interes">Interés en mora: ${{ "{:,.2f}".format(prestamo.interes_mora) }}</span>
-                    </div>
-                </li>
-            {% endfor %}
-        </ul>
-    </section>
-    {% endif %}
 
     <section aria-labelledby="prestamos-registrados">
         <h2 id="prestamos-registrados" class="subtitulo-seccion">📋 Préstamos registrados</h2>

@@ -108,3 +108,23 @@ The system uses environment variables for sensitive configuration (SECRET_KEY, d
 - LRU caching for frequently accessed data
 - Lazy loading and progressive enhancement in frontend
 - Automated database maintenance and cleanup routines
+
+## Important Development Notes
+
+### Code Conventions
+- Follow existing patterns in the codebase - the system is well-architected with clear separation of concerns
+- Use existing utilities in `utils.py` for business logic calculations and formatting
+- Maintain the established security patterns from `security_middleware.py`
+- Follow the database access patterns established in `db.py` with proper transaction handling
+
+### Key Development Patterns
+- **Route Structure**: All routes are in `app.py` with over 65 endpoints following RESTful patterns
+- **Database Access**: Use context managers from `db.py` for all database operations
+- **Authentication**: All protected routes use `@login_required` decorator from `auth.py`
+- **Caching**: Utilize `cache_manager.py` for performance-critical operations
+- **Error Handling**: Follow established patterns with proper flash messages and logging
+
+### PWA Considerations
+- Service worker is at `static/sw.js` - modifications affect offline functionality
+- PWA manifest at `static/manifest.json` defines app behavior when installed
+- Icons directory at `static/icons/` contains various sizes for different platforms

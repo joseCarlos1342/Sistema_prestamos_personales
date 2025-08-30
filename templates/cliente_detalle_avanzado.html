@@ -154,10 +154,7 @@
                                 <span class="desglose-label">Intereses:</span>
                                 <span class="desglose-valor">${{ "{:,.2f}".format(rentabilidad.intereses_cobrados) }}</span>
                             </div>
-                            <div class="desglose-item">
-                                <span class="desglose-label">Mora:</span>
-                                <span class="desglose-valor">${{ "{:,.2f}".format(rentabilidad.intereses_mora_cobrados) }}</span>
-                            </div>
+                            {# Sistema simplificado - sin mora #}
                         </div>
                     </div>
                 </article>

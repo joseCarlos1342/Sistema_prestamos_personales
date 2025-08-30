@@ -46,8 +46,8 @@ from db import (
     migrar_agregar_distribucion_abono, migrar_agregar_datos_json_logs,
     migrar_crear_tabla_riesgo, migrar_crear_tabla_clientes,
     migrar_crear_tablas_consolidacion, migrar_crear_tablas_flujo_caja,
-    migrar_agregar_fecha_vencimiento, migrar_agregar_campos_interes_mora,
-    migrar_agregar_condonacion_mora, migrar_agregar_condonacion_interes,
+    migrar_agregar_fecha_vencimiento,
+    migrar_agregar_condonacion_interes,
     # Funciones de sesiones activas
     registrar_sesion_activa, actualizar_ultima_actividad, obtener_sesiones_activas,
     desactivar_sesion, desactivar_todas_las_sesiones, limpiar_sesiones_antiguas,
@@ -60,12 +60,10 @@ from db import (
     obtener_total_recuperado_mes, obtener_inversion_total, obtener_ganancias_totales,
     obtener_ganancias_mensuales, obtener_rotacion_cartera, obtener_comparativa_clientes,
     obtener_alertas, obtener_alertas_vencidas, proyectar_cuotas, simular_prestamo,
-    registrar_log, obtener_logs, obtener_estadisticas_logs, obtener_info_mora_cliente,
-    obtener_interes_mora, calcular_dias_mora, obtener_estadisticas_riesgo,
-    condonar_interes_mora, obtener_interes_mora_pendiente,
+    registrar_log, obtener_logs, obtener_estadisticas_logs, obtener_estadisticas_riesgo,
     obtener_intereses_totales_pendientes, obtener_intereses_totales_pendientes_corregido,
     condonar_interes_corriente, esta_prestamo_completamente_saldado,
-    eliminar_condonacion_interes_mora, eliminar_condonacion_interes_corriente,
+    eliminar_condonacion_interes_corriente,
     obtener_condonaciones_activas,
     obtener_prestamos_por_riesgo, poblar_datos_clientes_existentes,
     obtener_tendencias_cliente_simplificadas, actualizar_puntaje_cliente,
@@ -1510,9 +1508,9 @@ def historial(prestamo_id: int):
         flash("Préstamo no encontrado", "danger")
         return redirect(url_for("index"))
     
-    # Obtener información de mora
-    interes_mora = obtener_interes_mora(prestamo_id)
-    dias_mora = calcular_dias_mora(prestamo_id)
+    # Sistema simplificado - sin mora
+    interes_mora = 0
+    dias_mora = 0
     
     # Procesar información del préstamo
     datos_prestamo = _procesar_datos_prestamo(prestamo, prestamo_id, interes_mora, abonos)
@@ -1525,8 +1523,7 @@ def historial(prestamo_id: int):
         abonos=abonos,
         prestamo_id=prestamo_id,
         **datos_prestamo,
-        interes_mora=interes_mora,
-        dias_mora=dias_mora,
+        # Sistema simplificado - sin mora
         condonaciones_activas=condonaciones_activas
     )
 
@@ -1569,7 +1566,7 @@ def _procesar_datos_prestamo(prestamo: Tuple, prestamo_id: int, interes_mora: fl
     cuota_actual = None
     capital_cuota = None
     
-    if es_cuotas and interes_mora > 0:
+    if False:  # Sistema simplificado - sin mora
         capital_cuota = monto / cuotas
         abonos_capital = [a for a in abonos if a[5] == 'capital']
         total_abonado = sum(a[2] for a in abonos_capital) if abonos_capital else 0
@@ -1629,51 +1626,6 @@ def eliminar_abono_route(abono_id: int, prestamo_id: int):
     return redirect(url_for("historial", prestamo_id=prestamo_id))
 
 
-@app.route("/condonar_interes_mora/<int:prestamo_id>", methods=["POST"])
-@login_required
-def condonar_interes_mora_route(prestamo_id: int):
-    """
-    Condona los intereses de mora de un préstamo.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        Redirección a la página de historial del préstamo
-    """
-    try:
-        # Obtener información del cliente para el log
-        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
-        if not info_cliente:
-            flash("No se encontró información del préstamo", "danger")
-            return redirect(url_for("historial", prestamo_id=prestamo_id))
-        
-        # Obtener monto actual de intereses de mora
-        interes_mora_actual = obtener_interes_mora(prestamo_id)
-        
-        # Condonar todos los intereses de mora
-        if condonar_interes_mora(prestamo_id):
-            # Registrar en el log
-            registrar_log(
-                "Condonación de intereses de mora",
-                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
-                f"Monto condonado: ${interes_mora_actual:,.2f}",
-                {
-                    "prestamo_id": prestamo_id,
-                    "cliente": info_cliente['nombre'],
-                    "tipo_condonacion": "interes_mora",
-                    "monto_condonado": interes_mora_actual
-                }
-            )
-            
-            flash(f"Intereses de mora condonados: ${interes_mora_actual:,.2f}", "success")
-        else:
-            flash("Error al condonar los intereses de mora", "danger")
-            
-    except Exception as e:
-        flash(f"Error al condonar intereses de mora: {e}", "danger")
-    
-    return redirect(url_for("historial", prestamo_id=prestamo_id))
 
 
 @app.route("/condonar_interes_corriente/<int:prestamo_id>", methods=["POST"])
@@ -1747,56 +1699,6 @@ def condonar_interes_corriente_route(prestamo_id: int):
     return redirect(url_for("historial", prestamo_id=prestamo_id))
 
 
-@app.route("/eliminar_condonacion_mora/<int:prestamo_id>", methods=["POST"])
-@login_required
-def eliminar_condonacion_mora_route(prestamo_id: int):
-    """
-    Elimina (deshace) la condonación de intereses de mora de un préstamo.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        Redirección a la página de historial del préstamo
-    """
-    try:
-        # Obtener información del cliente para el log
-        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
-        if not info_cliente:
-            flash("No se encontró información del préstamo", "danger")
-            return redirect(url_for("historial", prestamo_id=prestamo_id))
-        
-        # Obtener monto actual condonado antes de eliminar
-        condonaciones = obtener_condonaciones_activas(prestamo_id)
-        monto_condonado = condonaciones['interes_mora_condonado']
-        
-        if monto_condonado <= 0:
-            flash("No hay condonación de intereses de mora para eliminar", "warning")
-            return redirect(url_for("historial", prestamo_id=prestamo_id))
-        
-        # Eliminar la condonación
-        if eliminar_condonacion_interes_mora(prestamo_id):
-            # Registrar en el log
-            registrar_log(
-                "Eliminación de condonación de intereses de mora",
-                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
-                f"Monto restaurado: ${monto_condonado:,.2f}",
-                {
-                    "prestamo_id": prestamo_id,
-                    "cliente": info_cliente['nombre'],
-                    "tipo_operacion": "eliminar_condonacion_mora",
-                    "monto_restaurado": monto_condonado
-                }
-            )
-            
-            flash(f"Condonación de intereses de mora eliminada. Monto restaurado: ${monto_condonado:,.2f}", "success")
-        else:
-            flash("Error al eliminar la condonación de intereses de mora", "danger")
-            
-    except Exception as e:
-        flash(f"Error al eliminar condonación de mora: {e}", "danger")
-    
-    return redirect(url_for("historial", prestamo_id=prestamo_id))
 
 
 @app.route("/eliminar_condonacion_corriente/<int:prestamo_id>", methods=["POST"])
@@ -1972,8 +1874,8 @@ def perfil_cliente(nombre: str):
     prestamos = listar_prestamos_por_cliente(nombre)
     prestamos_detalle = _procesar_prestamos_cliente(prestamos)
     
-    # Obtener información de mora
-    prestamos_en_mora = obtener_info_mora_cliente(nombre)
+    # Sistema simplificado - sin mora
+    prestamos_en_mora = []
     
     # Calcular totales
     totales = _calcular_totales_cliente(prestamos_detalle)
@@ -1982,7 +1884,7 @@ def perfil_cliente(nombre: str):
         "perfil_cliente.html",
         nombre=nombre.title(),
         prestamos=prestamos_detalle,
-        prestamos_en_mora=prestamos_en_mora,
+        # Sin mora en sistema simplificado
         **totales
     )
 
@@ -2070,7 +1972,7 @@ def dashboard_unificado():
         **metricas_cartera,
         cartera_vencida=cartera_vencida,
         cartera_pagada=indicadores['cartera_pagada'],
-        porcentaje_mora=indicadores['porcentaje_mora'],
+        porcentaje_mora=0,  # Sistema simplificado - sin mora
         **datos_graficos_dashboard
     )
 
@@ -2215,8 +2117,8 @@ def _procesar_prestamos_cliente(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
         saldo = obtener_saldo_pendiente(p[0])
         abonos = listar_abonos(p[0])
         cuotas_proyectadas = proyectar_cuotas(p[0])
-        interes_mora = obtener_interes_mora(p[0])
-        dias_mora = calcular_dias_mora(p[0])
+        interes_mora = 0  # Sistema simplificado - sin mora
+        dias_mora = 0
         
         prestamos_detalle.append({
             "id": p[0],
@@ -2227,11 +2129,11 @@ def _procesar_prestamos_cliente(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
             "cuotas": p[6],
             "frecuencia": p[7],
             "saldo": saldo,
-            "interes_mora": interes_mora,
-            "dias_mora": dias_mora,
+            "interes_mora": 0,  # Sistema simplificado - sin mora
+            "dias_mora": 0,
             "estado": "Pagado" if esta_prestamo_completamente_saldado(p[0]) else "Activo",
             "cuotas_proyectadas": cuotas_proyectadas,
-            "total_abonado": sum(a[2] for a in abonos if a[5] in ('capital', 'interes', 'interes_mora', 'total'))
+            "total_abonado": sum(a[2] for a in abonos if a[5] in ('capital', 'interes', 'total'))  # Sin mora
         })
     
     return prestamos_detalle
@@ -2249,7 +2151,7 @@ def _calcular_desglose_abonos_cliente(prestamos_detalle: List[Dict]) -> Dict[str
     """
     total_abonado_capital = 0
     total_abonado_interes_corriente = 0 
-    total_abonado_interes_mora = 0
+    # Sistema simplificado - sin mora
     
     for p in prestamos_detalle:
         prestamo_id = p["id"]
@@ -2263,8 +2165,7 @@ def _calcular_desglose_abonos_cliente(prestamos_detalle: List[Dict]) -> Dict[str
                 total_abonado_capital += abono[2]  # monto
             elif abono[5] == 'interes':
                 total_abonado_interes_corriente += abono[2]
-            elif abono[5] == 'interes_mora':
-                total_abonado_interes_mora += abono[2]
+            # Sistema simplificado - sin mora
             elif abono[5] == 'total':
                 # Para abonos tipo total, usar los montos desglosados
                 monto_total = abono[2]  # monto total del abono
@@ -2276,20 +2177,14 @@ def _calcular_desglose_abonos_cliente(prestamos_detalle: List[Dict]) -> Dict[str
                 if len(abono) > 8:
                     monto_mora = abono[8] or 0
                 
-                # Si los montos desglosados no suman el total, 
-                # la diferencia se asigna a interés de mora
-                diferencia = monto_total - (monto_capital + monto_interes + monto_mora)
-                if diferencia > 0.01:  # Si hay diferencia significativa
-                    monto_mora += diferencia
-                
+                # Sistema simplificado - solo capital e interés corriente
                 total_abonado_capital += monto_capital
                 total_abonado_interes_corriente += monto_interes
-                total_abonado_interes_mora += monto_mora
     
     return {
         'total_abonado_capital': total_abonado_capital,
-        'total_abonado_interes_corriente': total_abonado_interes_corriente,
-        'total_abonado_interes_mora': total_abonado_interes_mora
+        'total_abonado_interes_corriente': total_abonado_interes_corriente
+        # Sistema simplificado - sin mora
     }
 
 
@@ -2298,9 +2193,9 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
     total_prestado = sum(p["monto"] for p in prestamos_detalle)
     total_abonado = sum(p["total_abonado"] for p in prestamos_detalle)
     total_pendiente = sum(p["saldo"] for p in prestamos_detalle)
-    total_interes_mora = sum(p["interes_mora"] for p in prestamos_detalle)
+    total_interes_mora = 0  # Sistema simplificado - sin mora
     
-    # Calcular total de intereses pendientes (corrientes + mora) con lógica corregida
+    # Sistema simplificado - solo interés corriente
     total_intereses_pendientes = 0
     total_interes_corriente_pendiente = 0
     
@@ -2322,7 +2217,7 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
         'total_abonado': total_abonado,
         'total_pendiente': total_pendiente,
         'capital_pendiente': capital_pendiente,
-        'total_interes_mora': total_interes_mora,
+        'total_interes_mora': 0,  # Sistema simplificado - sin mora
         'total_intereses_pendientes': total_intereses_pendientes,
         'total_interes_corriente_pendiente': total_interes_corriente_pendiente,
         **desglose_abonos
@@ -2413,8 +2308,8 @@ def _generar_datos_calendario_avanzado(filtro_cliente: str = '', filtro_estado: 
             continue
         
         # Obtener información adicional
-        interes_mora = obtener_interes_mora(p[0])
-        dias_mora = calcular_dias_mora(p[0])
+        interes_mora = 0  # Sistema simplificado - sin mora
+        dias_mora = 0
         
         # Obtener teléfono del cliente (si existe)
         telefono = _obtener_telefono_cliente(p[1])
@@ -2425,7 +2320,7 @@ def _generar_datos_calendario_avanzado(filtro_cliente: str = '', filtro_estado: 
             'cliente': p[1],
             'prestamo_id': p[0],
             'saldo': saldo,
-            'interes_mora': interes_mora,
+            'interes_mora': 0,  # Sistema simplificado - sin mora
             'dias_mora': dias_mora,
             'frecuencia': p[7] or 'mensual',
             'estado': estado,
@@ -2481,7 +2376,7 @@ def _calcular_resumen_calendario(eventos: List[Dict], hoy: date) -> Dict[str, An
         
         if evento['estado'] == 'vencido':
             pagos_vencidos += 1
-            monto_vencido += evento['saldo'] + evento['interes_mora']
+            monto_vencido += evento['saldo']  # Sistema simplificado - sin mora
         elif evento['estado'] == 'proximo':
             pagos_proximos_7d += 1
             monto_proximo_7d += evento['saldo']
@@ -2617,8 +2512,8 @@ def _exportar_csv(eventos: List[Dict]):
             evento['prestamo_id'],
             f"${evento['saldo']:,.2f}",
             evento['estado'].title(),
-            evento['dias_mora'],
-            f"${evento['interes_mora']:,.2f}",
+            0,  # Sistema simplificado - sin mora
+            "$0",  # Sistema simplificado - sin mora
             evento['frecuencia'].title()
         ])
     
@@ -2691,7 +2586,7 @@ def _calcular_metricas_cartera() -> Dict[str, float]:
     inicio_mes = hoy.replace(day=1)
     ganancia_mes = sum(
         a[2] for a in abonos
-        if a[5] in ('interes', 'interes_mora') and a[3] >= inicio_mes.strftime("%Y-%m-%d")
+        if a[5] == 'interes' and a[3] >= inicio_mes.strftime("%Y-%m-%d")  # Sistema simplificado - sin mora
     )
     
     return {
@@ -2715,10 +2610,7 @@ def _calcular_indicadores_dashboard(
     cartera_activa = metricas['cartera_activa']
     cartera_total = metricas['cartera_total']
     
-    porcentaje_mora = (
-        round((cartera_vencida / cartera_activa) * 100, 2) 
-        if cartera_activa > 0 else 0
-    )
+    porcentaje_mora = 0  # Sistema simplificado - sin mora
     cartera_pagada = cartera_total - cartera_activa
     
     return {
@@ -5083,8 +4975,8 @@ def _ejecutar_migraciones() -> None:
         migrar_crear_tablas_consolidacion,
         migrar_crear_tablas_flujo_caja,
         migrar_agregar_fecha_vencimiento,
-        migrar_agregar_campos_interes_mora,
-        migrar_agregar_condonacion_mora,
+        # migrar_agregar_campos_interes_mora - eliminado en sistema simplificado,
+        # migrar_agregar_condonacion_mora - eliminado en sistema simplificado,
         migrar_agregar_condonacion_interes,
         migrar_crear_tabla_sesiones_activas
     ]
