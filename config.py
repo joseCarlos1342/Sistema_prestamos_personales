@@ -9,7 +9,6 @@ y adaptaciones según el entorno de ejecución.
 Incluye:
 - Configuración básica de Flask
 - Configuración de base de datos
-- Configuración de respaldos automáticos
 - Configuración de negocio (alertas, frecuencias)
 - Múltiples entornos (desarrollo, producción, testing)
 
@@ -27,19 +26,20 @@ load_dotenv()
 class Config:
     """Configuración base para la aplicación."""
     # Configuración básica
-    DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
+    DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'  # Default False para producción
     # IMPORTANTE: Cambiar en producción usando variable de entorno
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'tu_clave_secreta_super_segura_cambiar_en_produccion_2024!')
+    # Clave segura generada criptográficamente - cambiar en .env para producción
+    SECRET_KEY = os.environ.get('SECRET_KEY', 'b93d637ac3a4e532391573db339687e3d01b03ca627f80cfb7d43e060337a61254e19d8cf3d0909c31e3caef5addd4d66a881221eb2c0aef12bdcd404f4e0cb2')
     
     # Configuración de base de datos
     DATABASE_PATH = os.environ.get('DATABASE_PATH', 'database.sqlite')
     
-    # Configuración de respaldos
-    BACKUP_DIR = os.environ.get('BACKUP_DIR', 'backups')
-    BACKUP_RETENTION_DAYS = int(os.environ.get('BACKUP_RETENTION_DAYS', 90))
-    
     # Configuración de negocio
     DIAS_ALERTA = int(os.environ.get('DIAS_ALERTA', 3))  # Días para alertas de pagos próximos
+
+    # Configuración de sesiones
+    SESSION_DURATION_NORMAL = int(os.environ.get('SESSION_DURATION_NORMAL', 43200))  # 12 horas en segundos
+    SESSION_DURATION_REMEMBER = int(os.environ.get('SESSION_DURATION_REMEMBER', 2592000))  # 30 días en segundos
     
     # Formatos de fecha
     FORMATO_FECHA = '%Y-%m-%d'
@@ -87,12 +87,16 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     """Configuración para entorno de producción."""
     DEBUG = False
-    
+
     # Configuraciones de seguridad adicionales para producción
     SESSION_COOKIE_SECURE = True  # Solo HTTPS
     SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Lax'
-    PERMANENT_SESSION_LIFETIME = 28800  # 8 horas en segundos
+    SESSION_COOKIE_SAMESITE = 'Strict'  # Más seguro en producción
+
+    # Configuraciones adicionales de cookies seguras
+    WTF_CSRF_COOKIE_SECURE = True
+    WTF_CSRF_COOKIE_HTTPONLY = True
+    WTF_CSRF_COOKIE_SAMESITE = 'Strict'
     
     # Validaciones de seguridad para producción
     @classmethod
@@ -100,12 +104,10 @@ class ProductionConfig(Config):
         """Valida que la configuración de producción sea segura."""
         issues = []
         
-        # Verificar SECRET_KEY
+        # Verificar SECRET_KEY con validaciones robustas
         secret_key = os.environ.get('SECRET_KEY', cls.SECRET_KEY)
-        if ('predeterminada' in secret_key.lower() or 
-            'cambiar' in secret_key.lower() or 
-            len(secret_key) < 32):
-            issues.append("SECRET_KEY insegura - usar clave aleatoria de 32+ caracteres")
+        if not _validar_secret_key_segura(secret_key):
+            issues.append("SECRET_KEY insegura - usar clave criptográficamente segura")
         
         # Verificar DEBUG
         if cls.DEBUG:
@@ -135,3 +137,70 @@ def get_config() -> Type[Config]:
         return TestingConfig
     else:
         return DevelopmentConfig
+
+
+def _validar_secret_key_segura(secret_key: str) -> bool:
+    """
+    Valida que el SECRET_KEY sea criptográficamente seguro.
+    
+    Args:
+        secret_key: La clave secreta a validar
+        
+    Returns:
+        True si la clave es segura, False en caso contrario
+    """
+    import re
+    import string
+    
+    if not secret_key or not isinstance(secret_key, str):
+        return False
+    
+    # Longitud mínima de 64 caracteres para máxima seguridad
+    if len(secret_key) < 64:
+        return False
+    
+    # No debe contener palabras obvias o patrones predecibles
+    palabras_prohibidas = [
+        'secret', 'key', 'password', 'admin', 'test', 'demo', 'example',
+        'predeterminada', 'cambiar', 'default', 'prestamos', 'sistema',
+        '123', 'abc', 'qwerty', 'password123'
+    ]
+    
+    secret_lower = secret_key.lower()
+    for palabra in palabras_prohibidas:
+        if palabra in secret_lower:
+            return False
+    
+    # Debe tener suficiente entropía: mezcla de caracteres
+    tiene_mayusculas = any(c.isupper() for c in secret_key)
+    tiene_minusculas = any(c.islower() for c in secret_key)
+    tiene_numeros = any(c.isdigit() for c in secret_key)
+    tiene_especiales = any(c in string.punctuation for c in secret_key)
+    
+    # Requiere al menos 3 de los 4 tipos de caracteres
+    tipos_caracteres = sum([tiene_mayusculas, tiene_minusculas, tiene_numeros, tiene_especiales])
+    if tipos_caracteres < 3:
+        return False
+    
+    # No debe tener patrones repetitivos
+    # Buscar secuencias de 4+ caracteres repetidos
+    if re.search(r'(.)\1{3,}', secret_key):
+        return False
+    
+    # No debe ser una secuencia obvia (abcd, 1234, etc.)
+    secuencias_obvias = ['abcd', '1234', 'qwerty', 'asdf']
+    for secuencia in secuencias_obvias:
+        if secuencia in secret_lower:
+            return False
+    
+    # Verificar distribución de caracteres (no debe estar muy sesgada)
+    char_counts = {}
+    for char in secret_key:
+        char_counts[char] = char_counts.get(char, 0) + 1
+    
+    # No debe haber caracteres que representen más del 20% de la clave
+    max_char_percentage = max(char_counts.values()) / len(secret_key)
+    if max_char_percentage > 0.2:
+        return False
+    
+    return True

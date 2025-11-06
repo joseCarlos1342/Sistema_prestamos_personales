@@ -5,6 +5,7 @@ Reduce consultas a base de datos y mejora velocidad de respuesta
 
 import time
 import hashlib
+import threading
 from functools import wraps
 from typing import Any, Dict, Optional, Callable
 from datetime import datetime, timedelta
@@ -15,6 +16,8 @@ class SmartCache:
     def __init__(self, default_ttl: int = 300):  # 5 minutos por defecto
         self.cache: Dict[str, Dict[str, Any]] = {}
         self.default_ttl = default_ttl
+        # THREAD SAFETY: Lock para operaciones concurrentes
+        self._lock = threading.RLock()
         self.stats = {
             'hits': 0,
             'misses': 0,
@@ -32,57 +35,62 @@ class SmartCache:
         return time.time() > entry['expires_at']
     
     def get(self, key: str) -> Optional[Any]:
-        """Obtener valor del cache"""
-        if key not in self.cache:
-            self.stats['misses'] += 1
-            return None
-        
-        entry = self.cache[key]
-        if self._is_expired(entry):
-            del self.cache[key]
-            self.stats['misses'] += 1
-            return None
-        
-        self.stats['hits'] += 1
-        return entry['value']
+        """Obtener valor del cache con thread safety"""
+        with self._lock:
+            if key not in self.cache:
+                self.stats['misses'] += 1
+                return None
+            
+            entry = self.cache[key]
+            if self._is_expired(entry):
+                del self.cache[key]
+                self.stats['misses'] += 1
+                return None
+            
+            self.stats['hits'] += 1
+            return entry['value']
     
     def set(self, key: str, value: Any, ttl: Optional[int] = None) -> None:
-        """Guardar valor en cache"""
-        expires_at = time.time() + (ttl or self.default_ttl)
-        self.cache[key] = {
-            'value': value,
-            'expires_at': expires_at,
-            'created_at': time.time()
-        }
-        self.stats['sets'] += 1
+        """Guardar valor en cache con thread safety"""
+        with self._lock:
+            expires_at = time.time() + (ttl or self.default_ttl)
+            self.cache[key] = {
+                'value': value,
+                'expires_at': expires_at,
+                'created_at': time.time()
+            }
+            self.stats['sets'] += 1
     
     def clear_expired(self) -> int:
-        """Limpiar entradas expiradas"""
-        expired_keys = [
-            key for key, entry in self.cache.items() 
-            if self._is_expired(entry)
-        ]
-        
-        for key in expired_keys:
-            del self.cache[key]
-        
-        return len(expired_keys)
+        """Limpiar entradas expiradas con thread safety"""
+        with self._lock:
+            expired_keys = [
+                key for key, entry in self.cache.items() 
+                if self._is_expired(entry)
+            ]
+            
+            for key in expired_keys:
+                del self.cache[key]
+            
+            return len(expired_keys)
     
     def clear_all(self) -> None:
-        """Limpiar todo el cache"""
-        self.cache.clear()
-        self.stats['clears'] += 1
+        """Limpiar todo el cache con thread safety"""
+        with self._lock:
+            self.cache.clear()
+            self.stats['clears'] += 1
     
     def get_stats(self) -> Dict[str, Any]:
-        """Obtener estadísticas del cache"""
-        total_requests = self.stats['hits'] + self.stats['misses']
-        hit_rate = (self.stats['hits'] / total_requests * 100) if total_requests > 0 else 0
-        
-        return {
-            **self.stats,
-            'cache_size': len(self.cache),
-            'hit_rate': f"{hit_rate:.1f}%"
-        }
+        """Obtener estadísticas del cache con thread safety"""
+        with self._lock:
+            total_requests = self.stats['hits'] + self.stats['misses']
+            hit_rate = (self.stats['hits'] / total_requests * 100) if total_requests > 0 else 0
+            
+            return {
+                **self.stats,
+                'cache_size': len(self.cache),
+                'hit_rate': f"{hit_rate:.1f}%"
+            }
 
 # Instancia global del cache
 smart_cache = SmartCache()
@@ -129,24 +137,37 @@ def cache_dashboard_data(ttl: int = 60):
     return cache_result(ttl=ttl, key_prefix="dash_")
 
 def invalidate_cache_for_client(client_id: int):
-    """Invalidar cache relacionado con un cliente específico"""
-    keys_to_remove = []
-    for key in smart_cache.cache.keys():
-        if f"client_{client_id}" in key or f"cliente_{client_id}" in key:
-            keys_to_remove.append(key)
-    
-    for key in keys_to_remove:
-        smart_cache.cache.pop(key, None)
+    """Invalidar cache relacionado con un cliente específico con thread safety"""
+    with smart_cache._lock:
+        keys_to_remove = []
+        for key in smart_cache.cache.keys():
+            if f"client_{client_id}" in key or f"cliente_{client_id}" in key:
+                keys_to_remove.append(key)
+        
+        for key in keys_to_remove:
+            smart_cache.cache.pop(key, None)
 
 def invalidate_dashboard_cache():
-    """Invalidar cache del dashboard cuando hay cambios importantes"""
-    keys_to_remove = []
-    for key in smart_cache.cache.keys():
-        if key.startswith("dash_") or "dashboard" in key:
-            keys_to_remove.append(key)
-    
-    for key in keys_to_remove:
-        smart_cache.cache.pop(key, None)
+    """Invalidar cache del dashboard cuando hay cambios importantes con thread safety"""
+    with smart_cache._lock:
+        keys_to_remove = []
+        for key in smart_cache.cache.keys():
+            if key.startswith("dash_") or "dashboard" in key:
+                keys_to_remove.append(key)
+
+        for key in keys_to_remove:
+            smart_cache.cache.pop(key, None)
+
+def invalidate_loan_cache(loan_id: int):
+    """Invalidar cache relacionado con un préstamo específico con thread safety"""
+    with smart_cache._lock:
+        keys_to_remove = []
+        for key in smart_cache.cache.keys():
+            if f"loan_{loan_id}" in key or f"prestamo_{loan_id}" in key:
+                keys_to_remove.append(key)
+
+        for key in keys_to_remove:
+            smart_cache.cache.pop(key, None)
 
 # Limpieza automática cada 5 minutos
 import threading
@@ -155,10 +176,14 @@ import time
 def auto_cleanup():
     """Limpieza automática del cache en background"""
     while True:
-        time.sleep(300)  # 5 minutos
-        expired_count = smart_cache.clear_expired()
-        if expired_count > 0:
-            print(f"[CACHE] Limpiadas {expired_count} entradas expiradas")
+        try:
+            time.sleep(300)  # 5 minutos
+            expired_count = smart_cache.clear_expired()
+            if expired_count > 0:
+                print(f"[CACHE] Limpiadas {expired_count} entradas expiradas")
+        except Exception as e:
+            print(f"[CACHE ERROR] Error en limpieza automática: {e}")
+            time.sleep(60)  # Esperar 1 minuto antes de reintentar
 
 # Iniciar hilo de limpieza automática
 cleanup_thread = threading.Thread(target=auto_cleanup, daemon=True)

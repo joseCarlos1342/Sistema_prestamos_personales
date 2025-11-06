@@ -34,11 +34,13 @@ DB_NAME = "database.sqlite"
 
 @contextmanager
 def get_db_connection() -> ContextManager[sqlite3.Connection]:
-    """Conexión SQLite con manejo automático de recursos."""
+    """Conexión SQLite con manejo automático de recursos y Foreign Keys habilitadas."""
     conn = None
     try:
         conn = sqlite3.connect(DB_NAME)
         conn.row_factory = sqlite3.Row
+        # CRÍTICO: Habilitar Foreign Keys para integridad referencial
+        conn.execute("PRAGMA foreign_keys = ON")
         yield conn
     finally:
         if conn:
@@ -47,11 +49,13 @@ def get_db_connection() -> ContextManager[sqlite3.Connection]:
 
 @contextmanager
 def get_db_transaction() -> ContextManager[sqlite3.Connection]:
-    """Transacción SQLite con commit/rollback automático."""
+    """Transacción SQLite con commit/rollback automático y Foreign Keys habilitadas."""
     conn = None
     try:
         conn = sqlite3.connect(DB_NAME)
         conn.row_factory = sqlite3.Row
+        # CRÍTICO: Habilitar Foreign Keys para integridad referencial
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("BEGIN")
         yield conn
         conn.commit()
@@ -430,7 +434,7 @@ def listar_prestamos() -> List[Tuple]:
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM prestamos ORDER BY fecha DESC")
+        cursor.execute("SELECT * FROM prestamos ORDER BY fecha DESC LIMIT 1000")
         return cursor.fetchall()
 
 
@@ -447,8 +451,8 @@ def listar_prestamos_con_saldos() -> List[Dict[str, Any]]:
     with get_db_connection() as conn:
         cursor = conn.cursor()
         
-        # Obtener todos los préstamos
-        cursor.execute("SELECT * FROM prestamos ORDER BY fecha DESC")
+        # Obtener préstamos (limitado para evitar memory leaks)
+        cursor.execute("SELECT * FROM prestamos ORDER BY fecha DESC LIMIT 1000")
         prestamos = cursor.fetchall()
         
         if not prestamos:
@@ -595,20 +599,8 @@ def _registrar_abono_total(
     capital_a_abonar = 0
     interes_mora_a_abonar = 0
     
-    # CORRECCIÓN: Obtener interés de mora hasta la fecha del abono, no hasta hoy
-    fecha_abono = datetime.strptime(fecha, "%Y-%m-%d").date()
-    interes_mora_actual = obtener_interes_mora_hasta_fecha(prestamo_id, fecha_abono)
-    
-    # Obtener intereses de mora ya pagados
-    cursor.execute("""
-        SELECT SUM(monto_interes_mora) 
-        FROM abonos 
-        WHERE prestamo_id = ? AND monto_interes_mora IS NOT NULL
-    """, (prestamo_id,))
-    interes_mora_pagado = cursor.fetchone()[0] or 0
-    
-    # Calcular interés de mora pendiente
-    interes_mora_pendiente = max(0, interes_mora_actual - interes_mora_pagado)
+    # Sistema sin interés de mora - siempre 0
+    interes_mora_pendiente = 0
     
     # Para préstamos a cuotas, usar una lógica de distribución más precisa
     if cuotas and cuotas > 1:
@@ -868,21 +860,28 @@ def _registrar_abono_total_simplificado(
     monto_restante -= interes_a_abonar
     
     capital_a_abonar = min(monto_restante, capital_pendiente)
+    monto_restante -= capital_a_abonar
+    
+    # Calcular excedente como ganancia extra (interés extra voluntario)
+    interes_extra = monto_restante if monto_restante > 0 else 0
     
     # Crear observaciones detalladas
     detalles = f"Capital: ${capital_a_abonar:.2f}, Interés corriente: ${interes_a_abonar:.2f}"
     detalles += f" ({dias_transcurridos} días x {tasa_interes*100:.1f}% mensual)"
+    
+    if interes_extra > 0:
+        detalles += f", Ganancia extra: ${interes_extra:.2f}"
     
     if observaciones:
         observaciones_completas = f"{observaciones} ({detalles})"
     else:
         observaciones_completas = detalles
     
-    # Registrar el abono
+    # Registrar el abono con ganancia extra
     cursor.execute("""
-        INSERT INTO abonos (prestamo_id, monto, fecha, observaciones, tipo, monto_capital, monto_interes)
-        VALUES (?, ?, ?, ?, 'total', ?, ?)
-    """, (prestamo_id, monto, fecha, observaciones_completas, capital_a_abonar, interes_a_abonar))
+        INSERT INTO abonos (prestamo_id, monto, fecha, observaciones, tipo, monto_capital, monto_interes, monto_interes_extra)
+        VALUES (?, ?, ?, ?, 'total', ?, ?, ?)
+    """, (prestamo_id, monto, fecha, observaciones_completas, capital_a_abonar, interes_a_abonar, interes_extra))
     
     ultimo_id = cursor.lastrowid
     conn.commit()
@@ -906,15 +905,52 @@ def listar_abonos(prestamo_id: int) -> List[Tuple]:
             SELECT * FROM abonos
             WHERE prestamo_id = ?
             ORDER BY fecha, id
+            LIMIT 1000
         """, (prestamo_id,))
         return cursor.fetchall()
+
+
+def listar_abonos_lote(prestamo_ids: List[int]) -> Dict[int, List[Tuple]]:
+    """
+    Obtiene todos los abonos para múltiples préstamos en una sola consulta (optimización N+1).
+
+    Args:
+        prestamo_ids: Lista de IDs de préstamos
+
+    Returns:
+        Diccionario con prestamo_id como clave y lista de tuplas de abonos como valor
+    """
+    if not prestamo_ids:
+        return {}
+
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        placeholders = ','.join('?' * len(prestamo_ids))
+        cursor.execute(f"""
+            SELECT * FROM abonos
+            WHERE prestamo_id IN ({placeholders})
+            ORDER BY prestamo_id, fecha, id
+            LIMIT 10000
+        """, prestamo_ids)
+
+        abonos = cursor.fetchall()
+
+        # Agrupar abonos por prestamo_id
+        abonos_dict = {}
+        for abono in abonos:
+            prestamo_id = abono[1]  # prestamo_id es la segunda columna
+            if prestamo_id not in abonos_dict:
+                abonos_dict[prestamo_id] = []
+            abonos_dict[prestamo_id].append(abono)
+
+        return abonos_dict
 
 
 def contar_abonos() -> int:
     """
     Cuenta el total de abonos registrados en la base de datos.
     Agrupa los abonos que son del mismo día y mismo préstamo (capital e interés).
-    
+
     Returns:
         Número total de abonos
     """
@@ -998,123 +1034,26 @@ def obtener_saldo_pendiente_detallado(prestamo_id: int) -> Dict[str, Any]:
 def obtener_saldos_pendientes_lote(prestamo_ids: List[int]) -> Dict[int, float]:
     """
     Calcula saldos pendientes para múltiples préstamos en una sola operación.
-    
-    Esta función optimiza el rendimiento cuando se necesitan múltiples saldos,
-    eliminando el problema N+1 de obtener_saldo_pendiente individual.
-    
+
+    CORREGIDO: Ahora usa calcular_saldo_total_pendiente() para consistencia.
+
     Args:
         prestamo_ids: Lista de IDs de préstamos
-        
+
     Returns:
         Diccionario con prestamo_id -> saldo_pendiente
     """
     if not prestamo_ids:
         return {}
-    
+
     saldos = {}
-    
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información de todos los préstamos
-        placeholders = ",".join("?" * len(prestamo_ids))
-        cursor.execute(f"""
-            SELECT id, monto, interes, cuotas, fecha, frecuencia_pago
-            FROM prestamos 
-            WHERE id IN ({placeholders})
-        """, prestamo_ids)
-        
-        prestamos_info = {row[0]: row[1:] for row in cursor.fetchall()}
-        
-        # Obtener abonos agrupados por préstamo
-        cursor.execute(f"""
-            SELECT 
-                prestamo_id,
-                SUM(CASE 
-                    WHEN tipo = 'capital' THEN monto 
-                    WHEN tipo = 'total' THEN COALESCE(monto_capital, 0)
-                    ELSE 0 
-                END) as total_capital,
-                SUM(CASE 
-                    WHEN tipo = 'interes' THEN monto 
-                    WHEN tipo = 'total' THEN COALESCE(monto_interes, 0)
-                    ELSE 0 
-                END) as total_interes,
-                MAX(fecha) as ultima_fecha
-            FROM abonos
-            WHERE prestamo_id IN ({placeholders})
-            GROUP BY prestamo_id
-        """, prestamo_ids)
-        
-        abonos_info = {row[0]: row[1:] for row in cursor.fetchall()}
-        
-        # Calcular saldo para cada préstamo
-        hoy = date.today()
-        
-        for prestamo_id in prestamo_ids:
-            if prestamo_id not in prestamos_info:
-                saldos[prestamo_id] = 0
-                continue
-                
-            monto_total, tasa_interes, cuotas, fecha_inicio, frecuencia_pago = prestamos_info[prestamo_id]
-            
-            # Obtener datos de abonos
-            if prestamo_id in abonos_info:
-                total_pagado_capital, total_pagado_interes, ultima_fecha_pago = abonos_info[prestamo_id]
-                total_pagado_capital = total_pagado_capital or 0
-                total_pagado_interes = total_pagado_interes or 0
-            else:
-                total_pagado_capital = 0
-                total_pagado_interes = 0
-                ultima_fecha_pago = None
-            
-            # Capital pendiente
-            capital_pendiente = max(0, monto_total - total_pagado_capital)
-            
-            if capital_pendiente <= 0.01:
-                saldos[prestamo_id] = 0
-                continue
-            
-            # Calcular interés simplificado (lógica básica para rendimiento)
-            frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
-            
-            if frecuencia == "mensual":
-                tasa_periodo = tasa_interes
-                dias_periodo = 30
-            elif frecuencia == "quincenal":
-                tasa_periodo = tasa_interes * (15/30)
-                dias_periodo = 15
-            elif frecuencia == "20dias":
-                tasa_periodo = tasa_interes * (20/30)
-                dias_periodo = 20
-            else:
-                tasa_periodo = tasa_interes
-                dias_periodo = 30
-            
-            # Fecha desde la cual calcular interés
-            if ultima_fecha_pago:
-                fecha_calculo = datetime.strptime(ultima_fecha_pago, "%Y-%m-%d").date()
-            else:
-                fecha_calculo = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
-            
-            # Calcular períodos transcurridos
-            dias_transcurridos = (hoy - fecha_calculo).days
-            if dias_transcurridos <= 0:
-                interes_acumulado = 0
-            else:
-                periodos_transcurridos = dias_transcurridos / dias_periodo
-                
-                if cuotas and cuotas > 0:
-                    # Con cuotas: interés sobre capital de cuota
-                    capital_cuota = monto_total / cuotas
-                    interes_acumulado = capital_cuota * tasa_periodo * periodos_transcurridos
-                else:
-                    # Sin cuotas: interés sobre capital pendiente
-                    interes_acumulado = capital_pendiente * tasa_periodo * periodos_transcurridos
-            
-            saldo_total = capital_pendiente + max(0, interes_acumulado - total_pagado_interes)
-            saldos[prestamo_id] = round(saldo_total, 2)
-    
+
+    # Usar la función correcta calcular_saldo_total_pendiente() para cada préstamo
+    # Esto asegura consistencia con los cálculos detallados
+    for prestamo_id in prestamo_ids:
+        saldo_info = calcular_saldo_total_pendiente(prestamo_id)
+        saldos[prestamo_id] = saldo_info['total']
+
     return saldos
 
 
@@ -1277,19 +1216,28 @@ def proyectar_cuotas(prestamo_id: int) -> List[Dict[str, Any]]:
         frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
         fecha_base = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
 
-        # Obtener abonos a capital (incluidos los que son parte de abonos totales)
+        # Obtener total de abonos realizados (capital + intereses + extras)
         cursor.execute("""
-            SELECT SUM(CASE 
-                WHEN tipo = 'capital' THEN monto 
-                WHEN tipo = 'total' THEN monto_capital 
-                WHEN tipo = 'capital_interes' THEN monto_capital
-                ELSE 0 
-            END) as total_pagado
+            SELECT SUM(monto) as total_abonado
             FROM abonos
             WHERE prestamo_id = ?
         """, (prestamo_id,))
-        total_pagado_result = cursor.fetchone()
-        total_pagado = total_pagado_result[0] if total_pagado_result[0] is not None else 0
+        total_abonado_result = cursor.fetchone()
+        total_abonado = total_abonado_result[0] if total_abonado_result[0] is not None else 0
+
+        # También obtener solo capital pagado para comparaciones
+        cursor.execute("""
+            SELECT SUM(CASE
+                WHEN tipo = 'capital' THEN monto
+                WHEN tipo = 'total' THEN monto_capital
+                WHEN tipo = 'capital_interes' THEN monto_capital
+                ELSE 0
+            END) as capital_pagado
+            FROM abonos
+            WHERE prestamo_id = ?
+        """, (prestamo_id,))
+        capital_pagado_result = cursor.fetchone()
+        capital_pagado = capital_pagado_result[0] if capital_pagado_result[0] is not None else 0
         
         # Verificar si el préstamo está completamente pagado (incluyendo intereses y mora)
         esta_pagado = esta_prestamo_completamente_saldado(prestamo_id)
@@ -1324,14 +1272,36 @@ def proyectar_cuotas(prestamo_id: int) -> List[Dict[str, Any]]:
             
             # Determinar el capital acumulado hasta esta cuota
             capital_acumulado_cuota = capital_por_cuota * (i + 1)
-            
+
+            # Calcular el total esperado acumulado hasta esta cuota (capital + intereses estimados)
+            # Para una estimación más precisa, calculamos el interés acumulado hasta esta cuota
+            intereses_acumulados = 0
+            for j in range(i + 1):
+                capital_restante_cuota_j = monto_total - (capital_por_cuota * j)
+                if frecuencia == "mensual":
+                    interes_cuota_j = round(capital_restante_cuota_j * tasa_interes, 2)
+                elif frecuencia == "quincenal":
+                    interes_cuota_j = round(capital_restante_cuota_j * (tasa_interes * (15/30)), 2)
+                elif frecuencia == "20dias":
+                    interes_cuota_j = round(capital_restante_cuota_j * (tasa_interes * (20/30)), 2)
+                else:
+                    interes_cuota_j = round(capital_restante_cuota_j * tasa_interes, 2)
+                intereses_acumulados += interes_cuota_j
+
+            total_esperado_acumulado = capital_acumulado_cuota + intereses_acumulados
+
             # Determinar si esta cuota ya está pagada
             # Si el préstamo está completamente pagado, TODAS las cuotas deben marcarse como pagadas
             if esta_pagado:
                 estado = "Pagada"
             else:
-                # Si no está totalmente pagado, verificar si se ha cubierto esta cuota específica
-                estado = "Pagada" if total_pagado >= capital_acumulado_cuota else "Pendiente"
+                # Verificar si se ha pagado suficiente para cubrir esta cuota completa
+                # Usamos una lógica híbrida: si el total abonado cubre el total esperado,
+                # O si el capital pagado cubre esta cuota específica
+                if total_abonado >= total_esperado_acumulado or capital_pagado >= capital_acumulado_cuota:
+                    estado = "Pagada"
+                else:
+                    estado = "Pendiente"
             
             # Agregar información de cuota a la lista
             cuotas_list.append({
@@ -1393,10 +1363,11 @@ def obtener_inversion_total() -> float:
 
 def obtener_ganancias_totales() -> float:
     """
-    Calcula las ganancias totales cobradas por intereses (corriente y mora),
+    Calcula las ganancias totales cobradas por intereses (corriente, mora y extras),
     contemplando abonos donde el interés viene separado (tipo 'interes')
     y abonos de tipo 'total' o 'capital_interes' donde el interés está en
-    la columna `monto_interes`, además de `interes_mora` vía `monto_interes_mora`.
+    la columna `monto_interes`, además de `interes_mora` vía `monto_interes_mora`
+    y ganancias extras voluntarias vía `monto_interes_extra`.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
@@ -1405,7 +1376,8 @@ def obtener_ganancias_totales() -> float:
             SELECT COALESCE(SUM(
                 CASE 
                     WHEN tipo = 'interes' THEN monto
-                    WHEN tipo = 'total' THEN COALESCE(monto_interes, 0)
+                    WHEN tipo = 'total' THEN 
+                        COALESCE(monto_interes, 0) + COALESCE(monto_interes_extra, 0)
                     WHEN tipo = 'capital_interes' THEN COALESCE(monto_interes, 0)
                     WHEN tipo = 'interes_mora' THEN COALESCE(monto_interes_mora, 0)
                     ELSE 0
@@ -1422,7 +1394,7 @@ def obtener_ganancias_mensuales() -> List[Tuple[str, float]]:
     """
     Obtiene las ganancias por intereses cobrados agrupadas por mes,
     considerando tanto abonos 'interes' como interés embebido en 'total' y
-    'capital_interes', además de 'interes_mora'.
+    'capital_interes', además de 'interes_mora' y ganancias extras.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
@@ -1433,7 +1405,8 @@ def obtener_ganancias_mensuales() -> List[Tuple[str, float]]:
                 SUM(
                     CASE 
                         WHEN tipo = 'interes' THEN monto
-                        WHEN tipo = 'total' THEN COALESCE(monto_interes, 0)
+                        WHEN tipo = 'total' THEN 
+                            COALESCE(monto_interes, 0) + COALESCE(monto_interes_extra, 0)
                         WHEN tipo = 'capital_interes' THEN COALESCE(monto_interes, 0)
                         WHEN tipo = 'interes_mora' THEN COALESCE(monto_interes_mora, 0)
                         ELSE 0
@@ -1448,10 +1421,55 @@ def obtener_ganancias_mensuales() -> List[Tuple[str, float]]:
     return [(row[0], float(row[1]) if row[1] else 0.0) for row in resultados]
 
 
+def obtener_ganancias_extras() -> float:
+    """
+    Calcula el total de ganancias extras (sobrepagos) realizadas por clientes.
+    Incluye todos los pagos adicionales voluntarios más allá de lo requerido.
+
+    Returns:
+        Total de ganancias extras
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT COALESCE(SUM(monto_interes_extra), 0)
+            FROM abonos
+            WHERE monto_interes_extra IS NOT NULL AND monto_interes_extra > 0
+        """)
+        total_extras = cursor.fetchone()[0] or 0
+
+    return float(total_extras)
+
+
+def obtener_total_condonaciones() -> float:
+    """
+    Calcula el total de condonaciones otorgadas a clientes.
+    Incluye condonaciones de intereses corrientes y de mora.
+
+    Returns:
+        Total de condonaciones otorgadas
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT
+                COALESCE(SUM(interes_corriente_condonado), 0) as corriente_condonado,
+                COALESCE(SUM(interes_mora_condonado), 0) as mora_condonado
+            FROM prestamos
+            WHERE (interes_corriente_condonado IS NOT NULL AND interes_corriente_condonado > 0)
+               OR (interes_mora_condonado IS NOT NULL AND interes_mora_condonado > 0)
+        """)
+        resultado = cursor.fetchone()
+        corriente = resultado[0] or 0
+        mora = resultado[1] or 0
+
+    return float(corriente + mora)
+
+
 def obtener_prestamos_entregados_mes() -> int:
     """
     Cuenta los préstamos entregados en el mes actual.
-    
+
     Returns:
         Número de préstamos
     """
@@ -1460,11 +1478,11 @@ def obtener_prestamos_entregados_mes() -> int:
         hoy = date.today()
         inicio_mes = hoy.replace(day=1)
         cursor.execute(
-            "SELECT COUNT(*) FROM prestamos WHERE fecha >= ?", 
+            "SELECT COUNT(*) FROM prestamos WHERE fecha >= ?",
             (inicio_mes.strftime("%Y-%m-%d"),)
         )
         resultado = cursor.fetchone()[0]
-    
+
     return resultado
 
 
@@ -3006,7 +3024,7 @@ def obtener_tendencias_cliente_simplificadas(nombre_cliente: str) -> Dict[str, A
         with get_db_connection() as conn:
             cursor = conn.cursor()
             
-            print(f"[DEBUG] Consultando tendencias para: {nombre_cliente}")
+            # Debug info only in development - removed for security
             
             # Evolución mensual de abonos (últimos 12 meses)
             cursor.execute("""
@@ -3022,11 +3040,11 @@ def obtener_tendencias_cliente_simplificadas(nombre_cliente: str) -> Dict[str, A
             """, (nombre_cliente,))
             
             evolucion_abonos = cursor.fetchall()
-            print(f"[DEBUG] Registros de abonos encontrados: {len(evolucion_abonos)}")
+            # Debug: {len(evolucion_abonos)} registros encontrados
             
             # Si no hay datos de los últimos 12 meses, buscar todos los datos
             if not evolucion_abonos:
-                print(f"[DEBUG] No hay datos recientes, buscando todos los abonos...")
+                # Debug: Buscando datos historicos completos
                 cursor.execute("""
                     SELECT strftime('%Y-%m', a.fecha) as mes, 
                            SUM(a.monto) as total_abonado,
@@ -3039,7 +3057,7 @@ def obtener_tendencias_cliente_simplificadas(nombre_cliente: str) -> Dict[str, A
                 """, (nombre_cliente,))
                 
                 evolucion_abonos = cursor.fetchall()
-                print(f"[DEBUG] Total de registros históricos: {len(evolucion_abonos)}")
+                # Debug: {len(evolucion_abonos)} registros historicos
             
             # Datos de puntualidad (simplificado)
             cursor.execute("""
@@ -3060,8 +3078,7 @@ def obtener_tendencias_cliente_simplificadas(nombre_cliente: str) -> Dict[str, A
                 meses_abonos = [row[0] for row in evolucion_abonos]
                 montos_abonos = [float(row[1]) for row in evolucion_abonos]
                 
-                print(f"[DEBUG] Meses procesados: {meses_abonos}")
-                print(f"[DEBUG] Montos procesados: {montos_abonos}")
+                # Debug info removed for security in production
             else:
                 print(f"[WARNING] No se encontraron abonos para {nombre_cliente}")
                 meses_abonos = []
@@ -3474,23 +3491,7 @@ def obtener_recomendaciones_cliente(nombre_cliente: str) -> List[Dict[str, str]]
             
             puntaje, categoria = cliente_data
             
-            # Obtener préstamos activos con mora
-            prestamos_mora = obtener_info_mora_cliente(nombre_cliente)
-            
-            # Recomendaciones basadas en mora
-            if prestamos_mora:
-                if len(prestamos_mora) == 1:
-                    recomendaciones.append({
-                        'tipo': 'URGENTE',
-                        'mensaje': f'Tiene 1 préstamo en mora. Regularice su situación para evitar que afecte su puntaje crediticio.',
-                        'icono': '⚠️'
-                    })
-                else:
-                    recomendaciones.append({
-                        'tipo': 'CRÍTICO',
-                        'mensaje': f'Tiene {len(prestamos_mora)} préstamos en mora. Se recomienda contactar para reestructuración.',
-                        'icono': '🚨'
-                    })
+            # Sistema sin mora - no se generan recomendaciones de mora
             
             # Recomendaciones basadas en puntaje
             if puntaje >= 700:
@@ -4400,22 +4401,13 @@ def _calcular_probabilidad_pago(prestamo_id: int) -> float:
     with get_db_connection() as conn:
         cursor = conn.cursor()
         
-        # Obtener información de mora y pagos
-        dias_mora = calcular_dias_mora(prestamo_id)
-        
+        # Sistema sin mora - siempre asignar la mejor probabilidad
         # Contar abonos realizados
         cursor.execute("SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?", (prestamo_id,))
         total_abonos = cursor.fetchone()[0]
         
-        # Calcular probabilidad basada en historial
-        if dias_mora <= 0:
-            probabilidad_base = 0.9
-        elif dias_mora <= 15:
-            probabilidad_base = 0.7
-        elif dias_mora <= 30:
-            probabilidad_base = 0.5
-        else:
-            probabilidad_base = 0.3
+        # Calcular probabilidad basada en historial (sin mora, siempre óptima)
+        probabilidad_base = 0.9
         
         # Ajustar por historial de pagos
         if total_abonos >= 5:
@@ -5408,6 +5400,24 @@ def migrar_agregar_condonacion_interes() -> None:
                 raise
 
 
+def migrar_agregar_interes_extra() -> None:
+    """
+    Agrega columna 'monto_interes_extra' a 'abonos' si no existe.
+    Para registrar intereses extras pagados por el cliente voluntariamente.
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("ALTER TABLE abonos ADD COLUMN monto_interes_extra REAL DEFAULT 0")
+            print("Campo monto_interes_extra agregado a tabla abonos")
+        except sqlite3.OperationalError as e:
+            if "duplicate column name" in str(e):
+                pass
+            else:
+                raise
+
+
 def condonar_interes_mora(prestamo_id: int, monto_a_condonar: float = None) -> bool:
     """
     Condona intereses de mora de un préstamo.
@@ -5434,23 +5444,8 @@ def condonar_interes_mora(prestamo_id: int, monto_a_condonar: float = None) -> b
         if not prestamo:
             raise ValueError(f"No existe un préstamo con ID {prestamo_id}")
         
-        # Obtener interés de mora actual y ya condonado
-        interes_mora_actual = obtener_interes_mora(prestamo_id)
-        interes_mora_ya_condonado = prestamo[1] or 0
-        
-        # Obtener intereses de mora ya pagados
-        cursor.execute("""
-            SELECT SUM(monto_interes_mora) 
-            FROM abonos 
-            WHERE prestamo_id = ? AND monto_interes_mora IS NOT NULL
-        """, (prestamo_id,))
-        interes_mora_pagado = cursor.fetchone()[0] or 0
-        
-        # Calcular interés de mora pendiente
-        interes_mora_pendiente = max(0, interes_mora_actual - interes_mora_pagado - interes_mora_ya_condonado)
-        
-        if interes_mora_pendiente <= 0:
-            raise ValueError("No hay intereses de mora pendientes para condonar")
+        # Sistema sin interés de mora - no hay nada que condonar
+        raise ValueError("No hay intereses de mora pendientes para condonar")
         
         # Determinar el monto a condonar
         if monto_a_condonar is None:
@@ -6018,8 +6013,14 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
         # CORRECCIÓN: Eliminar errores de precisión menores a 1 centavo
         if abs(interes_corriente_pendiente) < 0.01:
             interes_corriente_pendiente = 0
-            
-        total_pendiente = capital_pendiente + interes_corriente_pendiente
+        
+        # CORRECCIÓN: Si el capital está completamente pagado y el interés corriente es ≤ $1.00,
+        # considerar el préstamo como completamente saldado (total = 0)
+        # Esto mantiene consistencia con esta_prestamo_completamente_saldado()
+        if capital_pendiente <= 0.01 and interes_corriente_pendiente <= 1.00:
+            total_pendiente = 0
+        else:
+            total_pendiente = capital_pendiente + interes_corriente_pendiente
         
         return {
             'capital_pendiente': round(capital_pendiente, 2),
@@ -6148,41 +6149,6 @@ def obtener_intereses_totales_pendientes_corregido(prestamo_id: int) -> Dict[str
 # la lógica de interés de mora. Cualquier llamada existente quedará neutralizada
 # o delegada a la lógica de interés corriente.
 
-def calcular_interes_mora(*args, **kwargs) -> float:  # type: ignore[override]
-    """Deprecado: el sistema no usa interés de mora."""
-    return 0.0
-
-
-def _calcular_interes_mora_por_periodos(*args, **kwargs) -> float:  # type: ignore[override]
-    return 0.0
-
-
-def obtener_interes_mora_hasta_fecha(*args, **kwargs) -> float:  # type: ignore[override]
-    return 0.0
-
-
-def obtener_interes_mora(*args, **kwargs) -> float:  # type: ignore[override]
-    return 0.0
-
-
-def calcular_dias_mora(*args, **kwargs) -> int:  # type: ignore[override]
-    return 0
-
-
-def obtener_info_mora_cliente(*args, **kwargs):  # type: ignore[override]
-    return []
-
-
-def eliminar_condonacion_interes_mora(*args, **kwargs) -> bool:  # type: ignore[override]
-    return True
-
-
-def obtener_interes_mora_pendiente(*args, **kwargs) -> float:  # type: ignore[override]
-    return 0.0
-
-
-def _calcular_capital_en_mora(*args, **kwargs) -> float:  # type: ignore[override]
-    return 0.0
 
 
 
@@ -6479,12 +6445,7 @@ def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
         if interes_corriente_pendiente > 1.00:
             return False
         
-        # 4. Verificar interés de mora
-        interes_mora_pendiente = obtener_interes_mora_pendiente(prestamo_id)
-        
-        # No debe haber interés de mora pendiente
-        if interes_mora_pendiente > 0.01:
-            return False
+        # 4. Sistema sin interés de mora - no hay restricción adicional
         
         return True
 
@@ -6573,23 +6534,25 @@ def desactivar_sesion(session_token: str) -> bool:
 
 
 def desactivar_todas_las_sesiones(user_id: str, except_session: str = None) -> int:
-    """Desactiva todas las sesiones de un usuario excepto una opcional."""
+    """Desactiva todas las sesiones excepto la sesión especificada."""
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        
+
         if except_session:
+            # Cerrar TODAS las sesiones excepto la especificada (independiente del usuario)
             cursor.execute("""
-                UPDATE active_sessions 
-                SET is_active = 0 
-                WHERE user_id = ? AND session_token != ?
-            """, (user_id, except_session))
+                UPDATE active_sessions
+                SET is_active = 0
+                WHERE session_token != ? AND is_active = 1
+            """, (except_session,))
         else:
+            # Cerrar todas las sesiones de un usuario específico
             cursor.execute("""
-                UPDATE active_sessions 
-                SET is_active = 0 
-                WHERE user_id = ?
+                UPDATE active_sessions
+                SET is_active = 0
+                WHERE user_id = ? AND is_active = 1
             """, (user_id,))
-        
+
         conn.commit()
         return cursor.rowcount
 

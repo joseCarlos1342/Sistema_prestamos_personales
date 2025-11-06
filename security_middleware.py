@@ -30,31 +30,52 @@ class SecurityMiddleware:
         """Configura headers de seguridad."""
         @self.app.after_request
         def add_security_headers(response):
-            # Content Security Policy
+            # Content Security Policy mejorado
             response.headers['Content-Security-Policy'] = (
                 "default-src 'self'; "
                 "style-src 'self' 'unsafe-inline'; "
                 "script-src 'self' 'unsafe-inline'; "
                 "img-src 'self' data:; "
                 "font-src 'self'; "
-                "connect-src 'self'"
+                "connect-src 'self'; "
+                "frame-ancestors 'none'; "
+                "base-uri 'self'; "
+                "form-action 'self'"
             )
-            
+
             # Prevenir clickjacking
             response.headers['X-Frame-Options'] = 'DENY'
-            
+
             # Prevenir MIME sniffing
             response.headers['X-Content-Type-Options'] = 'nosniff'
-            
+
             # XSS Protection
             response.headers['X-XSS-Protection'] = '1; mode=block'
-            
+
             # Referrer Policy
             response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
-            
-            # Forzar HTTPS en producción
+
+            # Cross-Origin Policies (nuevos headers)
+            response.headers['Cross-Origin-Opener-Policy'] = 'same-origin'
+            response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
+
+            # Permissions Policy (antes Feature Policy)
+            response.headers['Permissions-Policy'] = (
+                "geolocation=(), "
+                "microphone=(), "
+                "camera=(), "
+                "payment=(), "
+                "usb=(), "
+                "magnetometer=(), "
+                "gyroscope=(), "
+                "accelerometer=()"
+            )
+
+            # Forzar HTTPS en producción con configuración mejorada
             if not self.app.config.get('DEBUG'):
-                response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+                response.headers['Strict-Transport-Security'] = (
+                    'max-age=31536000; includeSubDomains; preload'
+                )
             
             # Prevenir caching de páginas sensibles
             if request.endpoint and 'login' not in request.endpoint:
@@ -106,26 +127,33 @@ class SecurityMiddleware:
             pass
 
 
-def rate_limit(max_requests=30, window_minutes=15):
+def rate_limit(max_requests=30, window_minutes=15, per_user=False):
     """
     Decorador para rate limiting en rutas específicas.
-    
+
     Args:
         max_requests: Máximo número de requests
         window_minutes: Ventana de tiempo en minutos
+        per_user: Si True, aplica el límite por usuario autenticado
     """
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
-            ip = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
-            
-            # Usar un sistema simple basado en archivos/memoria
-            # En producción se podría usar Redis
+            # Determinar clave para rate limiting
+            if per_user:
+                from flask import session
+                user_id = session.get('username', 'anonymous')
+                identifier = f"user_{user_id}"
+            else:
+                ip = _obtener_ip_segura(request)
+                identifier = f"ip_{ip.replace('.', '_').replace(':', '_')}"
+
+            # Sistema de rate limiting mejorado
             import os
             import json
             from datetime import datetime, timedelta
-            
-            rate_limit_file = f'rate_limit_{ip.replace(".", "_")}.json'
+
+            rate_limit_file = f'rate_limit_{identifier}_{f.__name__}.json'
             rate_limit_path = os.path.join(os.path.dirname(__file__), 'temp', rate_limit_file)
             
             # Crear directorio temp si no existe
@@ -166,3 +194,96 @@ def rate_limit(max_requests=30, window_minutes=15):
             return f(*args, **kwargs)
         return decorated_function
     return decorator
+
+
+def _obtener_ip_segura(request) -> str:
+    """
+    Obtiene la IP real del cliente de forma segura, resistente a bypass.
+    
+    Args:
+        request: Objeto request de Flask
+        
+    Returns:
+        IP address del cliente validada
+    """
+    import ipaddress
+    import re
+    
+    # Lista de headers que podrían contener la IP real
+    # Ordenados por confiabilidad
+    headers_ip = [
+        'HTTP_CF_CONNECTING_IP',  # Cloudflare
+        'HTTP_X_REAL_IP',        # Nginx
+        'HTTP_X_FORWARDED_FOR',  # Proxies estándar
+        'HTTP_X_CLIENT_IP',      # Algunos proxies
+        'HTTP_X_CLUSTER_CLIENT_IP',  # Clusters
+    ]
+    
+    # Función auxiliar para validar IP
+    def _es_ip_valida(ip_str: str) -> bool:
+        try:
+            # Limpiar la IP
+            ip_str = ip_str.strip()
+            
+            # Validar formato básico
+            if not re.match(r'^[0-9a-fA-F.:]+$', ip_str):
+                return False
+            
+            # Intentar parsear como IP
+            ip_obj = ipaddress.ip_address(ip_str)
+            
+            # Rechazar IPs privadas en headers (posible spoofing)
+            # Excepto si viene de remote_addr directamente
+            if ip_obj.is_private and ip_str != request.remote_addr:
+                return False
+            
+            # Rechazar loopback, multicast, etc.
+            if ip_obj.is_loopback or ip_obj.is_multicast or ip_obj.is_reserved:
+                return False
+            
+            return True
+            
+        except (ValueError, TypeError):
+            return False
+    
+    # Buscar IP válida en headers
+    for header in headers_ip:
+        header_value = request.environ.get(header)
+        if not header_value:
+            continue
+        
+        # X-Forwarded-For puede tener múltiples IPs
+        if header == 'HTTP_X_FORWARDED_FOR':
+            # Tomar la primera IP (cliente original)
+            ips = [ip.strip() for ip in header_value.split(',')]
+            for ip in ips:
+                if _es_ip_valida(ip):
+                    return ip
+        else:
+            # Headers de IP única
+            if _es_ip_valida(header_value):
+                return header_value
+    
+    # Fallback a remote_addr (siempre presente)
+    return request.remote_addr or '127.0.0.1'
+
+
+# =============================================================================
+# DECORADORES ESPECÍFICOS DE RATE LIMITING
+# =============================================================================
+
+def rate_limit_auth(max_requests=5, window_minutes=15):
+    """Rate limiting estricto para endpoints de autenticación."""
+    return rate_limit(max_requests, window_minutes, per_user=False)
+
+def rate_limit_api(max_requests=100, window_minutes=60):
+    """Rate limiting para endpoints de API."""
+    return rate_limit(max_requests, window_minutes, per_user=True)
+
+def rate_limit_forms(max_requests=20, window_minutes=10):
+    """Rate limiting para formularios críticos."""
+    return rate_limit(max_requests, window_minutes, per_user=True)
+
+def rate_limit_admin(max_requests=50, window_minutes=30):
+    """Rate limiting para funciones administrativas."""
+    return rate_limit(max_requests, window_minutes, per_user=True)

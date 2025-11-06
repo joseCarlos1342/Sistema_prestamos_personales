@@ -204,7 +204,7 @@ class DatabaseOptimizer:
         table_stats = {}
         for table in tables:
             try:
-                cursor.execute(f"SELECT COUNT(*) FROM {table}")
+                cursor.execute("SELECT COUNT(*) FROM `{}` ".format(table))
                 count = cursor.fetchone()[0]
                 table_stats[table] = count
                 print(f"📊 Tabla {table}: {count} registros")
@@ -258,7 +258,7 @@ class DatabaseOptimizer:
     def get_query_plan(self, conn: sqlite3.Connection, query: str) -> List[Dict]:
         """Obtener plan de ejecución de una consulta"""
         cursor = conn.cursor()
-        cursor.execute(f"EXPLAIN QUERY PLAN {query}")
+        cursor.execute("EXPLAIN QUERY PLAN " + query)
         
         plan = []
         for row in cursor.fetchall():
@@ -284,10 +284,10 @@ class DatabaseOptimizer:
         tables = [row[0] for row in cursor.fetchall()]
         
         for table in tables:
-            cursor.execute(f"""
-                SELECT name FROM sqlite_master 
-                WHERE type='index' AND tbl_name='{table}'
-            """)
+            cursor.execute(
+                "SELECT name FROM sqlite_master " +
+                "WHERE type='index' AND tbl_name=?", (table,)
+            )
             indexes = cursor.fetchall()
             
             if not indexes:
@@ -296,7 +296,7 @@ class DatabaseOptimizer:
         # Verificar tablas muy grandes sin particionado
         for table in tables:
             try:
-                cursor.execute(f"SELECT COUNT(*) FROM {table}")
+                cursor.execute("SELECT COUNT(*) FROM `{}` ".format(table))
                 count = cursor.fetchone()[0]
                 
                 if count > 100000:  # Más de 100k registros

@@ -17,7 +17,8 @@ class DatabasePool:
     def __init__(self, database_path: str, max_connections: int = 10, 
                  connection_timeout: int = 30):
         self.database_path = database_path
-        self.max_connections = max_connections
+        # SEGURIDAD: Límite absoluto para prevenir overflow
+        self.max_connections = min(max_connections, 50)  # Nunca más de 50
         self.connection_timeout = connection_timeout
         
         # Queue para conexiones disponibles
@@ -103,7 +104,7 @@ class DatabasePool:
         except Empty:
             pass
         
-        # Crear nueva conexión si el pool está vacío
+        # Crear nueva conexión si el pool está vacío y no se ha excedido el límite
         if self.active_connections < self.max_connections:
             try:
                 conn = self._create_connection()
@@ -115,16 +116,19 @@ class DatabasePool:
                     self.stats['errors'] += 1
                 raise e
         
-        # Pool lleno, esperar por una conexión
+        # Pool lleno, esperar por una conexión con timeout controlado
         try:
-            conn = self.pool.get(timeout=self.connection_timeout)
+            # SEGURIDAD: Timeout más corto para evitar DoS
+            timeout_seguro = min(self.connection_timeout, 10)  # Máximo 10 segundos
+            conn = self.pool.get(timeout=timeout_seguro)
             with self.lock:
                 self.stats['pool_hits'] += 1
             return conn
         except Empty:
             with self.lock:
                 self.stats['timeouts'] += 1
-            raise Exception("Timeout esperando conexión de base de datos")
+            # SEGURIDAD: Mensaje genérico para evitar información leak
+            raise Exception("Sistema temporalmente ocupado, intente nuevamente")
     
     def return_connection(self, conn: sqlite3.Connection):
         """Devolver conexión al pool"""
@@ -200,6 +204,47 @@ class DatabasePool:
                     self.logger.error(f"Error cerrando conexión: {e}")
             
             self.active_connections = 0
+    
+    def monitor_health(self) -> dict:
+        """
+        Monitorea la salud del pool y detecta posibles problemas.
+        
+        Returns:
+            Diccionario con métricas de salud
+        """
+        with self.lock:
+            stats = self.get_stats()
+            
+            # Calcular métricas de salud
+            health_metrics = {
+                'status': 'healthy',
+                'warnings': [],
+                'overflow_risk': False,
+                'connection_pressure': 0.0
+            }
+            
+            # Verificar presión de conexiones
+            if self.active_connections > 0:
+                pressure = self.active_connections / self.max_connections
+                health_metrics['connection_pressure'] = pressure
+                
+                if pressure > 0.8:
+                    health_metrics['status'] = 'warning'
+                    health_metrics['warnings'].append('Alta presión de conexiones')
+                    
+                if pressure > 0.95:
+                    health_metrics['status'] = 'critical'
+                    health_metrics['overflow_risk'] = True
+                    health_metrics['warnings'].append('Riesgo de overflow inminente')
+            
+            # Verificar tasa de timeouts
+            if stats['total_requests'] > 0:
+                timeout_rate = stats['timeouts'] / stats['total_requests']
+                if timeout_rate > 0.1:  # Más del 10% de timeouts
+                    health_metrics['status'] = 'warning'
+                    health_metrics['warnings'].append('Alta tasa de timeouts')
+            
+            return {**stats, **health_metrics}
 
 # Instancia global del pool
 _db_pool: Optional[DatabasePool] = None

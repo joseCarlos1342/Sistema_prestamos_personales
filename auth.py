@@ -102,7 +102,7 @@ class AuthManager:
         """Crea el usuario administrador por defecto."""
         try:
             self.create_user('admin', '55118189')
-            print("[INFO] Usuario admin creado con credenciales por defecto")
+            pass  # Usuario admin creado silenciosamente
         except ValueError:
             pass  # Usuario ya existe
     
@@ -307,17 +307,50 @@ class AuthManager:
             conn.close()
     
     def _log_security_event(self, user_id: int, action: str, ip_address: str, user_agent: str, success: bool, details: str):
-        """Registra eventos de seguridad usando archivo simple para evitar bloqueos de BD."""
+        """Registra eventos de seguridad usando sistema cifrado y archivo simple."""
         try:
             # Solo registrar intentos de login para el contador
             if action in ['login_attempt', 'login_failed', 'login_success']:
                 self._increment_login_counter()
-            
-            # Guardar log completo en archivo
+
+            # Intentar usar logger seguro primero
+            try:
+                from secure_logger import get_secure_logger
+                secure_logger = get_secure_logger()
+                if secure_logger:
+                    username = self._get_username_by_id(user_id) if user_id else None
+                    sensitive_data = None
+
+                    # Cifrar datos sensibles según el tipo de evento
+                    if action in ['password_change', 'security_questions_set']:
+                        sensitive_data = {
+                            'action_details': details,
+                            'timestamp_detailed': datetime.now().isoformat()
+                        }
+
+                    secure_logger.log_security_event(
+                        event_type=action,
+                        user_id=username,
+                        ip_address=ip_address,
+                        user_agent=user_agent,
+                        success=success,
+                        details=details,
+                        sensitive_data=sensitive_data
+                    )
+            except Exception as e:
+                print(f"[WARNING] Error con logger seguro: {e}")
+
+            # Mantener sistema de archivo como fallback
             self._save_security_log_to_file(user_id, action, ip_address, user_agent, success, details)
-            print(f"[SECURITY_LOG] {action}: {details}")
+
         except Exception as e:
-            print(f"[WARNING] Error en log de seguridad: {e}")
+            print(f"[WARNING] Error registrando log de seguridad: {e}")
+            # Log critico - intentar registro alternativo
+            try:
+                with open('error_logs.txt', 'a', encoding='utf-8') as f:
+                    f.write(f"{datetime.now()}: Error en security log: {e}\n")
+            except:
+                pass  # Si falla todo, evitar crash de la aplicacion
     
     def _save_security_log_to_file(self, user_id: int, action: str, ip_address: str, user_agent: str, success: bool, details: str):
         """Guarda el log de seguridad completo en archivo JSON."""
@@ -361,7 +394,13 @@ class AuthManager:
                 json.dump(logs, f, indent=2)
                 
         except Exception as e:
-            print(f"[WARNING] Error guardando log completo: {e}")
+            print(f"[WARNING] Error guardando log de seguridad a archivo: {e}")
+            # Intentar escribir a log alternativo
+            try:
+                with open('security_logs_backup.txt', 'a', encoding='utf-8') as f:
+                    f.write(f"{datetime.now()}: Error guardando security log: {e}\n")
+            except:
+                pass  # Evitar crash si todo falla
     
     def _get_username_by_id(self, user_id: int):
         """Obtiene el nombre de usuario por ID."""
@@ -421,6 +460,12 @@ class AuthManager:
                 
         except Exception as e:
             print(f"[WARNING] Error actualizando contador de login: {e}")
+            # El contador de login es importante para seguridad
+            try:
+                with open('login_counter_backup.txt', 'a', encoding='utf-8') as f:
+                    f.write(f"{datetime.now()}: Error actualizando contador: {e}\n")
+            except:
+                pass  # Ultimo recurso
     
     def get_login_attempts_today(self):
         """Obtiene el número de intentos de login del día actual desde archivo."""

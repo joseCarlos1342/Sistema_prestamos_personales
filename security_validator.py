@@ -19,7 +19,7 @@ class SecurityValidator:
     
     def validate_all(self):
         """Ejecuta todas las validaciones de seguridad."""
-        print("🔒 Iniciando validación de seguridad...\n")
+        print("[SECURITY] Iniciando validacion de seguridad...\n")
         
         self.validate_secret_key()
         self.validate_environment()
@@ -57,7 +57,7 @@ class SecurityValidator:
             self.warnings.append("SECRET_KEY tiene poca entropía. Considerar regenerar")
         
         if len(secret_key) >= 32 and not any(pattern in secret_key.lower() for pattern in weak_patterns):
-            print("✅ SECRET_KEY: Configurada correctamente")
+            print("[OK] SECRET_KEY: Configurada correctamente")
         else:
             print("❌ SECRET_KEY: Requiere atención")
     
@@ -70,7 +70,7 @@ class SecurityValidator:
             if debug == 'true':
                 self.issues.append("DEBUG=True en entorno de producción")
             else:
-                print("✅ Entorno: Configurado para producción")
+                print("[OK] Entorno: Configurado para produccion")
         else:
             self.warnings.append(f"FLASK_ENV={flask_env} (no es producción)")
     
@@ -83,9 +83,9 @@ class SecurityValidator:
             self.issues.append("CRÍTICO: DEBUG activado en producción")
             self.recommendations.append("Establecer DEBUG=false en variables de entorno")
         elif flask_env != 'production' and debug_env == 'true':
-            print("⚠️ DEBUG: Activado (entorno de desarrollo)")
+            print("[WARN] DEBUG: Activado (entorno de desarrollo)")
         else:
-            print("✅ DEBUG: Desactivado para producción")
+            print("[OK] DEBUG: Desactivado para produccion")
     
     def validate_database_security(self):
         """Valida la seguridad de la base de datos."""
@@ -102,7 +102,7 @@ class SecurityValidator:
             if permissions != '600':
                 self.warnings.append(f"Permisos de DB: {permissions} (recomendado: 600)")
             else:
-                print("✅ Base de datos: Permisos seguros")
+                print("[OK] Base de datos: Permisos seguros")
         
     def validate_file_permissions(self):
         """Valida permisos de archivos críticos."""
@@ -122,7 +122,7 @@ class SecurityValidator:
         """Valida dependencias de seguridad."""
         try:
             import bcrypt
-            print("✅ Bcrypt: Disponible para encriptación")
+            print("[OK] Bcrypt: Disponible para encriptacion")
         except ImportError:
             self.issues.append("Bcrypt no instalado - requerido para seguridad de contraseñas")
         
@@ -151,41 +151,41 @@ class SecurityValidator:
         secure_key = secrets.token_hex(32)
         print(f"\n🔑 SECRET_KEY segura generada:")
         print(f"SECRET_KEY={secure_key}")
-        print("⚠️ Copiar esta clave a las variables de entorno")
+        print("[WARN] Copiar esta clave a las variables de entorno")
         return secure_key
     
     def print_report(self):
         """Imprime el reporte completo de seguridad."""
         print("\n" + "="*60)
-        print("📋 REPORTE DE SEGURIDAD")
+        print("\n=== REPORTE DE SEGURIDAD ===")
         print("="*60)
         
         if self.issues:
-            print(f"\n🚨 PROBLEMAS CRÍTICOS ({len(self.issues)}):")
+            print(f"\n[CRITICAL] PROBLEMAS CRITICOS ({len(self.issues)}):")
             for i, issue in enumerate(self.issues, 1):
                 print(f"  {i}. ❌ {issue}")
         
         if self.warnings:
-            print(f"\n⚠️ ADVERTENCIAS ({len(self.warnings)}):")
+            print(f"\n[WARN] ADVERTENCIAS ({len(self.warnings)}):")
             for i, warning in enumerate(self.warnings, 1):
-                print(f"  {i}. ⚠️ {warning}")
+                print(f"  {i}. [WARN] {warning}")
         
         if self.recommendations:
-            print(f"\n💡 RECOMENDACIONES ({len(self.recommendations)}):")
+            print(f"\n[RECOMMENDATIONS] RECOMENDACIONES ({len(self.recommendations)}):")
             for i, rec in enumerate(self.recommendations, 1):
-                print(f"  {i}. 💡 {rec}")
+                print(f"  {i}. [REC] {rec}")
         
-        print(f"\n📊 RESUMEN:")
+        print(f"\n[SUMMARY] RESUMEN:")
         print(f"  • Problemas críticos: {len(self.issues)}")
         print(f"  • Advertencias: {len(self.warnings)}")
         print(f"  • Recomendaciones: {len(self.recommendations)}")
         
         if len(self.issues) == 0:
-            print("  🎉 ¡Sistema listo para producción!")
+            print("  [SUCCESS] Sistema listo para produccion!")
         else:
-            print("  🔧 Corrija los problemas críticos antes del deployment")
+            print("  [ACTION] Corrija los problemas criticos antes del deployment")
         
-        print(f"  📅 Validado el: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print(f"  [DATE] Validado el: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         print("="*60)
 
 
