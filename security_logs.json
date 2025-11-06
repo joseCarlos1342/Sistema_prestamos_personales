@@ -1,5 +1,1065 @@
 [
   {
+    "timestamp": "2025-11-06T01:51:53.310562",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_failed",
+    "ip_address": "10.10.8.165",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-11-06T01:51:42.353619",
+    "user_id": null,
+    "username": null,
+    "action": "login_attempt",
+    "ip_address": "10.10.8.165",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0",
+    "success": false,
+    "details": "Usuario inexistente: Carlos"
+  },
+  {
+    "timestamp": "2025-11-06T01:51:18.810406",
+    "user_id": null,
+    "username": null,
+    "action": "login_attempt",
+    "ip_address": "10.10.8.165",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0",
+    "success": false,
+    "details": "Usuario inexistente: Carlos"
+  },
+  {
+    "timestamp": "2025-10-19T13:12:22.180736",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-10-14T18:53:21.184047",
+    "user_id": 9,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-10-14T18:53:18.494672",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+    "success": true,
+    "details": "Logout: admin"
+  },
+  {
+    "timestamp": "2025-10-14T18:52:57.973454",
+    "user_id": 9,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-10-12T14:29:32.764580",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-10-12T14:25:56.160993",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-10-12T14:23:52.541216",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-30T21:55:40.677797",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-27T15:35:29.487976",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-27T15:18:09.820503",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-27T15:14:11.803216",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-27T15:11:00.575414",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-27T15:10:50.318689",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-27T15:10:50.299790",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-27T15:04:12.426305",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 9 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-27T15:04:06.888967",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: 59zPfSPT..."
+  },
+  {
+    "timestamp": "2025-09-25T16:29:29.179196",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-25T09:28:22.000548",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.103",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-25T09:03:49.405812",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.103",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-21T22:04:02.319500",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-21T20:40:13.661213",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.120",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-20T18:04:45.414103",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-20T11:07:56.976260",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.135",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-19T08:49:46.624637",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-17T19:37:35.261122",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.175",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.122 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-17T19:37:09.675808",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_failed",
+    "ip_address": "10.10.8.175",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.122 Mobile/15E148 Safari/604.1",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-17T19:33:32.253699",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.159",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-16T19:52:10.757754",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.143",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: D0v4La_4..."
+  },
+  {
+    "timestamp": "2025-09-16T19:22:01.013461",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.143",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-16T19:21:44.531825",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "10.10.8.143",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-16T18:37:22.194913",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.143",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-15T13:47:04.707775",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 6 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:45:09.415691",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:43:39.680260",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:41:31.460408",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:40:35.852476",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: ISxTCgQK..."
+  },
+  {
+    "timestamp": "2025-09-15T13:40:03.647435",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:38:24.455656",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:38:13.854492",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:37:53.407111",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:32:29.542307",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:32:14.741313",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 16 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:31:56.391659",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-15T13:29:54.971254",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 15 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:25:52.498522",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 15 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:25:31.653031",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 15 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:23:38.266580",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-15T13:20:06.427172",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 14 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:20:00.373278",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: PlNhHf-O..."
+  },
+  {
+    "timestamp": "2025-09-15T13:19:54.081058",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: PiOUPK1U..."
+  },
+  {
+    "timestamp": "2025-09-15T13:19:47.642741",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 14 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:16:32.167314",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: _o5mP8mp..."
+  },
+  {
+    "timestamp": "2025-09-15T13:16:27.264556",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: VaoHmbO3..."
+  },
+  {
+    "timestamp": "2025-09-15T13:16:08.846702",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 14 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:12:24.228593",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 14 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:11:41.972162",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: z6wqLiA6..."
+  },
+  {
+    "timestamp": "2025-09-15T13:10:43.936640",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: a-wzT-jD..."
+  },
+  {
+    "timestamp": "2025-09-15T13:10:37.896790",
+    "user_id": null,
+    "username": null,
+    "action": "remote_logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 sesi\u00f3n remota: rAiiifY0..."
+  },
+  {
+    "timestamp": "2025-09-15T13:09:58.011485",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.122",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-15T13:06:49.925270",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 13 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:06:18.029787",
+    "user_id": null,
+    "username": null,
+    "action": "logout_all_remote",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Admin Jose cerr\u00f3 13 sesiones remotas"
+  },
+  {
+    "timestamp": "2025-09-15T13:02:56.427465",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-15T13:02:39.771697",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-15T08:03:55.071507",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-15T07:51:51.337062",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-15T06:35:35.808774",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.125",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-14T06:52:44.935615",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.121",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-14T06:52:31.066396",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "10.10.8.121",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-14T06:06:15.467787",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.121",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-13T18:07:18.940581",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-13T12:49:52.876577",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.198",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.122 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-13T12:49:10.138753",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "10.10.8.198",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.122 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Logout: Jose"
+  },
+  {
+    "timestamp": "2025-09-13T08:00:52.529641",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.198",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.122 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-13T08:00:37.071043",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_failed",
+    "ip_address": "10.10.8.198",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.122 Mobile/15E148 Safari/604.1",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-13T06:35:47.527076",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.196",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-12T13:22:54.015106",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.0.16",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-12T13:22:37.203346",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_failed",
+    "ip_address": "192.168.0.16",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-12T13:22:21.346840",
+    "user_id": null,
+    "username": null,
+    "action": "login_attempt",
+    "ip_address": "192.168.0.16",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": false,
+    "details": "Usuario inexistente: Jose.gomez-rodr@uniminuto.edu.co"
+  },
+  {
+    "timestamp": "2025-09-11T21:45:14.368381",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.200",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-11T08:04:57.945769",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-10T21:09:45.425112",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "10.10.8.195",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-10T19:53:06.367413",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "security_questions_set",
+    "ip_address": null,
+    "user_agent": null,
+    "success": true,
+    "details": "Preguntas de seguridad configuradas"
+  },
+  {
+    "timestamp": "2025-09-10T19:52:35.643477",
+    "user_id": 4,
+    "username": "Jose",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-10T19:44:23.283290",
+    "user_id": null,
+    "username": null,
+    "action": "logout",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Logout: admin"
+  },
+  {
+    "timestamp": "2025-09-10T12:17:34.530187",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-09T12:49:06.312260",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-09T12:42:18.558365",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.67",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.101 Mobile/15E148 Safari/604.1",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-09T12:17:29.475096",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-08T20:19:40.999866",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "192.168.1.27",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-06T18:17:21.131395",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "10.10.8.140",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
+    "timestamp": "2025-09-05T21:06:16.321062",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T21:04:56.283967",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T21:04:41.931459",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T21:02:03.229414",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T21:00:36.181889",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T21:00:20.846234",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T20:47:56.498677",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T20:47:49.674349",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T20:44:59.894707",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T20:44:53.038317",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T20:44:50.780977",
+    "user_id": null,
+    "username": null,
+    "action": "login_attempt",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Usuario inexistente: wrong_user"
+  },
+  {
+    "timestamp": "2025-09-05T20:43:29.982836",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_failed",
+    "ip_address": "127.0.0.1",
+    "user_agent": "python-requests/2.32.5",
+    "success": false,
+    "details": "Contrase\u00f1a incorrecta (intento 1)"
+  },
+  {
+    "timestamp": "2025-09-05T19:52:47.519687",
+    "user_id": 1,
+    "username": "admin",
+    "action": "login_success",
+    "ip_address": "10.10.8.129",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
+    "success": true,
+    "details": "Login exitoso"
+  },
+  {
     "timestamp": "2025-09-05T12:28:02.275248",
     "user_id": 1,
     "username": "admin",

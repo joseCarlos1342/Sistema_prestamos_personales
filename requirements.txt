@@ -1,20 +1,91 @@
-bcrypt==4.0.1
-blinker==1.9.0
-cachelib==0.13.0
-charset-normalizer==3.4.3
-click==8.2.1
-colorama==0.4.6
-Flask==2.3.3
-Flask-Session==0.5.0
-Flask-WTF==1.1.1
-itsdangerous==2.2.0
-Jinja2==3.1.6
-MarkupSafe==3.0.2
-pillow==11.3.0
-psutil==7.0.0
-python-dateutil==2.9.0.post0
-python-dotenv==1.0.0
-reportlab==4.0.4
-six==1.17.0
-Werkzeug==3.1.3
-WTForms==3.2.1
+# Sistema de Gestión de Préstamos - Dependencias
+# ================================================
+#
+# Este archivo contiene todas las dependencias necesarias
+# para el Sistema de Gestión de Préstamos PWA.
+#
+# Instalación:
+#   pip install -r requirements.txt
+#
+# Actualización:
+#   pip install --upgrade -r requirements.txt
+#
+# Generación automática:
+#   pip freeze > requirements.txt
+#
+# ================================================
+
+# Framework Web Principal
+Flask==2.3.3              # Framework web Python ligero y flexible
+Werkzeug==3.1.3           # Librería WSGI para Flask
+Jinja2==3.1.6             # Motor de plantillas HTML
+MarkupSafe==3.0.2         # Escape seguro de HTML para Jinja2
+itsdangerous==2.2.0       # Tokens seguros y serialización
+click==8.2.1              # Framework CLI para Flask commands
+
+# Autenticación y Seguridad
+bcrypt==4.3.0             # Hashing seguro de passwords con salt
+cryptography==43.0.1      # Primitivas criptográficas de bajo nivel
+Flask-WTF==1.2.1          # Integración WTForms con protección CSRF
+WTForms==3.2.1            # Validación y renderizado de formularios
+
+# Gestión de Sesiones
+Flask-Session==0.5.0      # Sesiones del lado del servidor para Flask
+cachelib==0.13.0          # Backend de caché para Flask-Session
+
+# Generación de Documentos PDF
+reportlab==4.4.3          # Generación profesional de PDFs
+six==1.17.0               # Utilidades de compatibilidad Python 2/3
+
+# Manejo de Fechas y Tiempo
+python-dateutil==2.9.0.post0  # Extensiones para datetime estándar
+
+# Procesamiento de Imágenes
+pillow==11.3.0            # Librería de imágenes Python (PIL fork)
+
+# Monitoreo del Sistema
+psutil==7.0.0             # Información del sistema y procesos
+
+# Configuración y Variables de Entorno
+python-dotenv==1.1.1      # Carga variables de entorno desde archivo .env
+
+# Utilidades de Sistema
+colorama==0.4.6           # Colores ANSI multiplataforma para terminal
+blinker==1.9.0            # Señales y eventos para Flask
+charset-normalizer==3.4.3 # Detección y normalización de charset
+
+# ================================================
+# Notas de Versiones:
+#
+# Flask 2.3.3:
+#   - Soporte completo para Python 3.11+
+#   - Mejoras en seguridad y performance
+#   - API estable y bien documentada
+#
+# bcrypt 4.3.0:
+#   - Algoritmo de hashing más seguro
+#   - Resistente a ataques de rainbow tables
+#   - Configurable factor de trabajo (cost)
+#
+# ReportLab 4.4.3:
+#   - Generación PDF de calidad profesional
+#   - Soporte completo para gráficos y tablas
+#   - Compatible con Unicode y fuentes TrueType
+#
+# psutil 7.0.0:
+#   - Monitoreo de recursos del sistema
+#   - Multiplataforma (Windows, Linux, macOS)
+#   - Información de CPU, memoria, disco, red
+#
+# ================================================
+#
+# Para desarrollo, instalar también:
+#   pip install pytest pytest-flask black flake8
+#
+# Para producción con PostgreSQL:
+#   pip install psycopg2-binary
+#
+# Para contenedores Docker:
+#   pip install gunicorn
+#
+# ================================================

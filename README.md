@@ -2,81 +2,56 @@
 
 <div align="center">
 
-![Python](https://img.shields.io/badge/Python-3.8+-3776ab?style=for-the-badge&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-2.3+-000000?style=for-the-badge&logo=flask&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-003b57?style=for-the-badge&logo=sqlite&logoColor=white)
-![PWA](https://img.shields.io/badge/PWA-Ready-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+[![Flask](https://img.shields.io/badge/Flask-2.3.3-blue.svg?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![Python](https://img.shields.io/badge/Python-3.8+-green.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![SQLite](https://img.shields.io/badge/SQLite-3-orange.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![PWA](https://img.shields.io/badge/PWA-Ready-purple.svg?style=for-the-badge&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](#licencia)
 
-**Sistema completo de gestión de microcréditos y préstamos personales con análisis de riesgo y funcionalidad offline**
+**Sistema completo de gestión de préstamos y microcréditos** con análisis de riesgo, proyección de flujo de caja y funcionalidades PWA.
 
-[Demo en Vivo](#) | [Documentación](DOCUMENTACION.md) | [Reportar Bug](../../issues) | [Solicitar Función](../../issues)
+Diseñado para instituciones financieras pequeñas y medianas, cooperativas de crédito y prestamistas individuales.
+
+[📚 **Documentación Completa**](DOCUMENTACION.md) | [🚀 Demo](#) | [🐛 Issues](../../issues) | [🤝 Contribuir](docs/CONTRIBUTING.md)
 
 </div>
 
-## 🚀 Características Principales
+## ✨ Características Principales
 
-- **💳 Gestión Integral de Préstamos**: Creación, seguimiento y administración completa
-- **📊 Dashboard Analytics**: Métricas en tiempo real con gráficos interactivos  
-- **⚠️ Sistema de Alertas**: Notificaciones automáticas de vencimientos y mora
-- **📱 PWA Offline**: Funciona sin conexión con sincronización automática
-- **🔒 Seguridad Multicapa**: Autenticación, rate limiting y validación completa
-- **📈 Análisis de Riesgo**: Sistema de scoring crediticio configurable
-- **💵 Calculadora de Pagos**: Simulador con diferentes frecuencias de pago
-- **📋 Reportes PDF**: Generación automática de documentos
-- **♿ Accesible**: Diseño inclusivo siguiendo estándares WCAG 2.1
+- 💼 **Gestión completa de préstamos** con cálculos automáticos
+- 📊 **Dashboard en tiempo real** con métricas y analytics
+- 🔍 **Análisis de riesgo crediticio** automático
+- 📱 **PWA instalable** con funcionalidad offline
+- 🔒 **Seguridad multicapa** con auditoría completa
+- 📄 **Generación de PDFs** profesionales
+- 🔌 **API REST** para integraciones
+- 💹 **Proyección de flujo de caja** avanzada
 
-## 📸 Screenshots
+## 🚀 Instalación Rápida
 
-<div align="center">
-  <img src="screenshots/dashboard.png" alt="Dashboard Principal" width="45%" />
-  <img src="screenshots/mobile.png" alt="Vista Mobile" width="45%" />
-</div>
-
-## 🛠️ Tecnologías
-
-### Backend
-- **Flask 2.3+** - Framework web minimalista y potente
-- **SQLite** - Base de datos embebida optimizada (18 tablas)
-- **bcrypt** - Hash seguro de contraseñas
-- **ReportLab** - Generación de PDFs profesionales
-- **python-dateutil** - Manejo avanzado de fechas
-
-### Frontend
-- **HTML5 + CSS3** - Estructura semántica y estilos modernos
-- **JavaScript ES6+** - Interactividad y validaciones
-- **Chart.js** - Gráficos interactivos y responsivos
-- **CSS Grid + Flexbox** - Layout moderno y adaptable
-- **Service Worker** - Funcionalidad offline nativa
-
-### Seguridad
-- **Rate Limiting** - Control de acceso por IP
-- **CSRF Protection** - Protección contra ataques cross-site
-- **SQL Injection Prevention** - Queries parametrizadas
-- **XSS Protection** - Sanitización de inputs
-- **HTTPS Ready** - Headers de seguridad configurados
-
-## 🚀 Inicio Rápido
-
-### Prerrequisitos
-- Python 3.8 o superior
-- Git
-
-### Instalación
+### Método 1: Instalación Automática (Recomendado) ⚡
 
 ```bash
-# Clonar el repositorio
-git clone https://github.com/tu-usuario/negocio-prestamos.git
-cd negocio-prestamos
+# Simplemente ejecuta el instalador:
+python setup.py
+```
 
-# Crear entorno virtual
+**Desde VS Code:**
+1. Abre `setup.py` en el editor
+2. Click derecho → "Run Python File in Terminal"
+3. ¡Listo! El instalador configurará todo automáticamente
+
+### Método 2: Instalación Manual
+
+```bash
+# Clonar repositorio
+git clone https://github.com/joseCarlos1342/Sistema_prestamos_personales.git
+cd Sistema_prestamos_personales
+
+# Configurar entorno
 python -m venv venv
-
-# Activar entorno virtual
-# Windows:
-venv\Scripts\activate
-# Linux/Mac:
-source venv/bin/activate
+source venv/bin/activate  # Linux/Mac
+# venv\Scripts\activate   # Windows
 
 # Instalar dependencias
 pip install -r requirements.txt
@@ -88,223 +63,65 @@ python -c "from db import crear_base_datos; crear_base_datos()"
 python app.py
 ```
 
-La aplicación estará disponible en `http://localhost:5000`
+## 🔑 Acceso Inicial
 
-### ⚡ Inicio Rápido con Windows
-```cmd
-# Usar script incluido
-gestion_de_creditos.bat
-```
-
-## 📱 Instalación como PWA
-
-### En Móviles
-1. Abre la web en Chrome/Safari
-2. Toca "Instalar aplicación" en el menú
-3. La app funcionará offline tras la primera visita
-
-### En Desktop  
-1. Abre en Chrome/Edge
-2. Clic en el ícono de instalación en la URL
-3. Sigue las instrucciones para instalar
-
-## 📖 Documentación
-
-- **[Documentación Completa](DOCUMENTACION.md)** - Guía técnica detallada
-- **[Guía de Desarrollo](CLAUDE.md)** - Para desarrolladores
-- **[API Reference](#apis-y-endpoints)** - Documentación de endpoints
-- **[Configuración](config.py)** - Variables y entornos
+- **URL**: http://localhost:5000
+- **Usuario**: `admin`
+- **Password**: `55118189`
+- **⚠️ IMPORTANTE**: Cambiar credenciales inmediatamente
 
 ## 🏗️ Arquitectura
 
-```
-├── app.py                      # 🚀 Aplicación Flask principal (65+ rutas)
-├── db.py                       # 🗄️ Capa de datos optimizada (18 tablas)
-├── auth.py                     # 🔐 Sistema de autenticación
-├── security_middleware.py      # 🛡️ Middleware de seguridad
-├── utils.py                    # 🧮 Utilidades de cálculo financiero
-├── config.py                   # ⚙️ Gestión de configuración
-├── cache_manager.py            # ⚡ Sistema de caché LRU
-├── db_optimizer.py             # 🔧 Optimización de BD
-├── static/                     # 🎨 Assets frontend
-│   ├── sw.js                  # 📱 Service Worker PWA
-│   ├── manifest.json          # 📄 Manifiesto PWA
-│   └── js/                    # ⚡ Módulos JavaScript
-└── templates/                  # 🎨 36+ plantillas HTML
-```
+- **Backend**: Flask + SQLite (18 tablas optimizadas)
+- **Frontend**: PWA con HTML5 + CSS3 + JavaScript
+- **Seguridad**: bcrypt, CSRF, rate limiting, auditoría
+- **Performance**: Caché LRU, optimización automática BD
 
-## 🔧 Configuración
+## 📱 PWA Features
 
-### Variables de Entorno
-Crea un archivo `.env` para configuración personalizada:
+- ✅ **Instalable** en móviles y desktop
+- ✅ **Offline** con sincronización
+- ✅ **Notificaciones** push
+- ✅ **Responsive** design
+- ✅ **Service Worker** optimizado
 
-```env
-FLASK_ENV=production
-SECRET_KEY=tu-clave-super-segura-de-32-caracteres-minimo
-DATABASE_PATH=database.sqlite
-PORT=5000
-BACKUP_DIR=backups
-DIAS_ALERTA=3
-```
+## 🔒 Seguridad
 
-### Configuración de Seguridad
-El sistema incluye configuraciones de seguridad robustas por defecto:
+- **Autenticación**: bcrypt + preguntas de seguridad
+- **Rate Limiting**: 20 intentos/hora
+- **Protección**: XSS, CSRF, SQL injection
+- **Cumplimiento**: GDPR/CCPA ready
+- **Auditoría**: Logs completos de acciones
 
-- ✅ Rate limiting (20 req/hora para endpoints sensibles)
-- ✅ Headers de seguridad HTTP
-- ✅ Validación y sanitización de entrada
-- ✅ Protección CSRF automática
-- ✅ Hash bcrypt para contraseñas
+## 📚 Documentación
 
-## 🚀 Despliegue
+Para información técnica completa, consulta:
 
-### Heroku
-```bash
-# Configurar Heroku
-heroku create tu-app-prestamos
-heroku config:set SECRET_KEY=tu-clave-secreta
-heroku config:set FLASK_ENV=production
+- **[DOCUMENTACION.md](DOCUMENTACION.md)** - Guía técnica consolidada
+- **[docs/](docs/)** - Documentación detallada por módulos
 
-# Desplegar
-git push heroku main
-```
+## 🤝 Contribuciones
 
-### Railway/Render
-1. Conecta tu repositorio GitHub
-2. Configura el comando de inicio: `python app.py`
-3. Deploy automático configurado ✅
+¡Las contribuciones son bienvenidas! Lee [CONTRIBUTING.md](docs/CONTRIBUTING.md) para:
 
-### VPS/Servidor Propio
-```bash
-# Con gunicorn para producción
-pip install gunicorn
-gunicorn --workers 4 --bind 0.0.0.0:5000 app:app
-```
-
-## 📊 Funcionalidades Detalladas
-
-### 💳 Gestión de Préstamos
-- ✅ CRUD completo con validaciones
-- ✅ Cálculo automático de intereses y cuotas
-- ✅ Múltiples frecuencias: mensual, quincenal, 20 días
-- ✅ Estados: activo, pagado, mora, cancelado
-- ✅ Historial completo de transacciones
-
-### 📈 Dashboard y Analytics
-- ✅ KPIs en tiempo real (cartera total, mora %, rentabilidad)
-- ✅ Gráficos interactivos con Chart.js
-- ✅ Filtros avanzados y búsqueda inteligente
-- ✅ Exportación de reportes PDF
-- ✅ Alertas visuales de vencimientos
-
-### 🎯 Análisis de Riesgo
-- ✅ Sistema de scoring crediticio configurable
-- ✅ Evaluación automática por historial
-- ✅ Factores de riesgo personalizables
-- ✅ Alertas de riesgo alto
-- ✅ Seguimiento temporal de puntajes
-
-### 💰 Sistema de Pagos
-- ✅ Tipos de abono: capital, intereses, mixto
-- ✅ Distribución automática inteligente
-- ✅ Registro detallado de pagos
-- ✅ Condonación de intereses
-- ✅ Cálculos precisos de saldos
-
-### 📱 PWA y Offline
-- ✅ Funciona completamente sin internet
-- ✅ Sincronización automática al reconectar
-- ✅ Instalable en móviles y desktop
-- ✅ Push notifications (configurables)
-- ✅ Cache inteligente de datos críticos
-
-## 🧪 Testing y Calidad
-
-```bash
-# Verificar módulos individuales
-python db_optimizer.py
-python security_validator.py
-python optimization_manager.py
-
-# Verificar dependencias
-pip check
-
-# Test de importación
-python -c "import app; print('✅ Aplicación lista')"
-```
-
-## 🤝 Contribuir
-
-¡Las contribuciones son bienvenidas! Sigue estos pasos:
-
-1. **Fork** el proyecto
-2. Crea una **rama feature** (`git checkout -b feature/nueva-funcionalidad`)
-3. **Commit** tus cambios (`git commit -m 'Agregar nueva funcionalidad'`)
-4. **Push** a la rama (`git push origin feature/nueva-funcionalidad`)
-5. Abre un **Pull Request**
-
-### 📋 Guidelines
-- Sigue las convenciones de código existentes
-- Agrega tests para nuevas funcionalidades
-- Actualiza la documentación si es necesario
-- Usa commits descriptivos
-
-## 📈 Roadmap
-
-- [ ] 🌐 API REST completa para integraciones
-- [ ] 📊 Dashboard gerencial avanzado
-- [ ] 🔄 Integración con servicios de pago
-- [ ] 📱 App móvil nativa (React Native)
-- [ ] 🤖 IA para análisis predictivo de riesgo
-- [ ] 🌍 Soporte multi-idioma
-- [ ] ☁️ Sincronización en la nube
-
-## 📋 Changelog
-
-### v2.0.0 (Actual)
-- ✅ Sistema PWA completo con funcionalidad offline
-- ✅ Dashboard unificado con métricas avanzadas
-- ✅ Análisis de riesgo crediticio automático
-- ✅ Sistema de consolidación de deudas
-- ✅ Optimizaciones de rendimiento y caché
-
-### v1.5.0
-- ✅ Sistema de flujo de caja y proyecciones
-- ✅ Alertas automáticas de vencimientos
-- ✅ Reportes PDF con ReportLab
-- ✅ Mejoras de seguridad multicapa
-
-## 🆘 Soporte y Ayuda
-
-- **📚 Documentación**: [DOCUMENTACION.md](DOCUMENTACION.md)
-- **🐛 Reportar Bugs**: [Issues](../../issues)
-- **💡 Ideas y Sugerencias**: [Discussions](../../discussions)
-- **📧 Contacto**: [tu-email@dominio.com](mailto:tu-email@dominio.com)
+- Estándares de código
+- Proceso de Pull Request
+- Areas prioritarias
+- Configuración de desarrollo
 
 ## 📄 Licencia
 
-Este proyecto está bajo la Licencia MIT. Ver [LICENSE](LICENSE) para más detalles.
+Este proyecto está bajo la **[Licencia MIT](LICENSE)** - puedes usarlo libremente, incluso comercialmente.
 
-## 🏆 Créditos
+## 🆘 Soporte
 
-Desarrollado con ❤️ para facilitar la gestión eficiente de microcréditos y préstamos personales.
-
-### 🎖️ Reconocimientos
-- **Flask Team** por el excelente framework
-- **ReportLab** por la generación de PDFs
-- **Chart.js** por las visualizaciones
-- **Comunidad Open Source** por las herramientas increíbles
+- 📖 [Documentación completa](DOCUMENTACION.md)
+- 🐛 [Reportar problemas](../../issues)
+- 💬 [Discusiones](../../discussions)
+- 🔧 [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 ---
 
 <div align="center">
-
-**⭐ Si este proyecto te fue útil, ¡no olvides darle una estrella!**
-
-[![Starts](https://img.shields.io/github/stars/tu-usuario/negocio-prestamos?style=social)](../../stargazers)
-[![Forks](https://img.shields.io/github/forks/tu-usuario/negocio-prestamos?style=social)](../../network/members)
-[![Issues](https://img.shields.io/github/issues/tu-usuario/negocio-prestamos)](../../issues)
-
-**Construido en 2024 | Mantenido con ❤️**
-
+⭐ Si este proyecto te resulta útil, ¡considera darle una estrella!
 </div>
