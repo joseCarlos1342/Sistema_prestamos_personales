@@ -3,6 +3,11 @@
  * Carga contenido bajo demanda para mejorar velocidad inicial
  */
 
+// Prevenir declaración duplicada
+if (typeof window.LazyLoadingManager !== 'undefined') {
+    console.warn('LazyLoadingManager already loaded, skipping...');
+} else {
+
 class LazyLoadingManager {
     constructor() {
         this.observers = new Map();
@@ -240,22 +245,24 @@ class LazyLoadingManager {
                     this.tableObserver.unobserve(trigger);
                 }
             } else {
-                // No hay más datos
+                // No more data
                 trigger.closest('tr').remove();
                 this.tableObserver.unobserve(trigger);
+                this.announceLoadComplete(table, 'All available data loaded');
             }
 
         } catch (error) {
             trigger.innerHTML = `
-                <div class="text-danger">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    Error cargando datos: ${error.message}
+                <div class="text-danger" role="alert">
+                    <span class="error-icon" aria-hidden="true">⚠️</span>
+                    Error loading data: ${this.escapeHtml(error.message)}
                 </div>
             `;
+            this.announceError('Failed to load more table rows');
         }
     }
 
-    // ===== LAZY LOADING DE IMÁGENES =====
+    // ===== IMAGE LAZY LOADING =====
     setupImageLazyLoading() {
         const lazyImages = document.querySelectorAll('img[data-lazy-src]');
         
@@ -304,21 +311,9 @@ class LazyLoadingManager {
     }
 
     async loadLazyModule(moduleName) {
-        if (this.loadedModules.has(moduleName)) return;
-        
-        try {
-            const moduleUrl = `/static/js/modules/${moduleName}.js`;
-            await this.loadScript(moduleUrl);
-            this.loadedModules.add(moduleName);
-            
-            // Ejecutar inicialización del módulo si existe
-            if (window[`init${moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}`]) {
-                window[`init${moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}`]();
-            }
-            
-        } catch (error) {
-            console.error(`Error cargando módulo ${moduleName}:`, error);
-        }
+        // Lazy module loading disabled - modules folder doesn't exist
+        console.log(`📦 Lazy module loading disabled for: ${moduleName}`);
+        return;
     }
 
     loadScript(url) {
@@ -542,3 +537,5 @@ img[data-lazy-src] {
 `;
 
 document.head.insertAdjacentHTML('beforeend', lazyLoadingStyles);
+
+} // Fin del bloque de protección contra duplicación

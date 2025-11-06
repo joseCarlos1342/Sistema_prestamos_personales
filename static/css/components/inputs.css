@@ -493,3 +493,160 @@ select:focus {
     border-top: 0;
   }
 }
+
+/* ===== MODO OSCURO PARA INPUTS ===== */
+
+/* Input base */
+:root[data-theme="dark"] .input {
+  background-color: var(--color-input-bg);
+  border-color: var(--color-input-border);
+  color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .input::placeholder {
+  color: var(--color-input-placeholder);
+}
+
+:root[data-theme="dark"] .input:focus {
+  border-color: var(--color-input-border-focus);
+  box-shadow: 
+    0 0 0 3px rgba(96, 165, 250, 0.2),
+    var(--shadow-1);
+  background-color: var(--color-surface-elevated);
+}
+
+:root[data-theme="dark"] .input:hover:not(:focus) {
+  border-color: var(--color-border-light);
+  background-color: var(--color-surface-elevated);
+}
+
+/* Estados de validación */
+:root[data-theme="dark"] .input--error {
+  border-color: var(--color-danger-border);
+  background-color: var(--color-danger-bg);
+}
+
+:root[data-theme="dark"] .input--error:focus {
+  border-color: var(--color-danger);
+  box-shadow: 
+    0 0 0 3px rgba(239, 68, 68, 0.2),
+    var(--shadow-1);
+}
+
+:root[data-theme="dark"] .input--success {
+  border-color: var(--color-success-border);
+  background-color: var(--color-success-bg);
+}
+
+:root[data-theme="dark"] .input--success:focus {
+  border-color: var(--color-success);
+  box-shadow: 
+    0 0 0 3px rgba(16, 185, 129, 0.2),
+    var(--shadow-1);
+}
+
+:root[data-theme="dark"] .input--warning {
+  border-color: var(--color-warning-border);
+  background-color: var(--color-warning-bg);
+}
+
+:root[data-theme="dark"] .input--warning:focus {
+  border-color: var(--color-warning);
+  box-shadow: 
+    0 0 0 3px rgba(245, 158, 11, 0.2),
+    var(--shadow-1);
+}
+
+/* Input disabled */
+:root[data-theme="dark"] .input:disabled {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--text-disabled);
+  opacity: 0.6;
+}
+
+/* Select */
+:root[data-theme="dark"] .select {
+  background-color: var(--color-input-bg);
+  border-color: var(--color-input-border);
+  color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .select:focus {
+  border-color: var(--color-input-border-focus);
+  box-shadow: 
+    0 0 0 3px rgba(96, 165, 250, 0.2),
+    var(--shadow-1);
+}
+
+/* Textarea */
+:root[data-theme="dark"] .textarea {
+  background-color: var(--color-input-bg);
+  border-color: var(--color-input-border);
+  color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .textarea:focus {
+  border-color: var(--color-input-border-focus);
+  box-shadow: 
+    0 0 0 3px rgba(96, 165, 250, 0.2),
+    var(--shadow-1);
+}
+
+/* Checkbox y Radio */
+:root[data-theme="dark"] .checkbox,
+:root[data-theme="dark"] .radio {
+  background-color: var(--color-input-bg);
+  border-color: var(--color-input-border);
+}
+
+:root[data-theme="dark"] .checkbox:checked,
+:root[data-theme="dark"] .radio:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+:root[data-theme="dark"] .checkbox:focus,
+:root[data-theme="dark"] .radio:focus {
+  border-color: var(--color-input-border-focus);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+}
+
+/* Input groups */
+:root[data-theme="dark"] .input-group .input {
+  border-color: var(--color-input-border);
+}
+
+:root[data-theme="dark"] .input-addon {
+  background-color: var(--color-surface-elevated);
+  border-color: var(--color-input-border);
+  color: var(--text-muted);
+}
+
+/* File input */
+:root[data-theme="dark"] .input[type="file"] {
+  background-color: var(--color-input-bg);
+  border-color: var(--color-input-border);
+  color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .input[type="file"]::-webkit-file-upload-button {
+  background-color: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  color: var(--text-body);
+}
+
+/* Range/Slider */
+:root[data-theme="dark"] .input[type="range"] {
+  background-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .input[type="range"]::-webkit-slider-thumb {
+  background-color: var(--color-primary);
+  border-color: var(--color-surface);
+}
+
+:root[data-theme="dark"] .input[type="range"]::-moz-range-thumb {
+  background-color: var(--color-primary);
+  border-color: var(--color-surface);
+}

@@ -17,7 +17,6 @@
   margin-bottom: 0;
 }
 
-/* Form group compacto para filtros */
 .form-group--compact {
   margin-bottom: var(--space-3);
 }
@@ -45,7 +44,6 @@
   font-size: var(--fs-300);
 }
 
-/* Labels inline (para checkboxes/radios) */
 .form-label--inline {
   display: inline-flex;
   align-items: flex-start;
@@ -115,13 +113,10 @@
 }
 
 /* ===== FORM LAYOUTS ===== */
-
-/* Formulario de una columna (por defecto) */
 .form--single {
   display: block;
 }
 
-/* Formulario de dos columnas en tablet+ */
 .form--double {
   display: grid;
   grid-template-columns: 1fr;
@@ -134,7 +129,6 @@
   }
 }
 
-/* Formulario inline para filtros */
 .form--inline {
   display: flex;
   flex-wrap: wrap;
@@ -247,7 +241,6 @@
 
 /* ===== ESTILOS ESPECÍFICOS DE LA APP ===== */
 
-/* Formularios de filtro */
 .filtro-form {
   display: block;
   padding: var(--space-4);
@@ -299,7 +292,6 @@
   flex-wrap: wrap;
 }
 
-/* Responsive para filtros en móvil */
 @media (max-width: 767px) {
   .filtro-form {
     max-height: 0;
@@ -329,14 +321,12 @@
   }
 }
 
-/* Formularios inline para acciones rápidas */
 .form-inline {
   display: inline-block;
   margin: 0;
   padding: 0;
 }
 
-/* Formulario de préstamos específico */
 .loan-form .form-group {
   margin-bottom: var(--space-4);
 }
@@ -355,7 +345,6 @@
 
 /* ===== ESTADOS DE FORMULARIO ===== */
 
-/* Formulario en estado de carga */
 .form--loading {
   position: relative;
   pointer-events: none;
@@ -370,7 +359,6 @@
   z-index: var(--z-overlay);
 }
 
-/* Formulario deshabilitado */
 .form--disabled {
   opacity: 0.6;
   pointer-events: none;
@@ -378,7 +366,6 @@
 
 /* ===== ACCESIBILIDAD ===== */
 
-/* Mejorar contraste en focus */
 .form input:focus-visible,
 .form select:focus-visible,
 .form textarea:focus-visible {
@@ -386,7 +373,6 @@
   outline-offset: 2px;
 }
 
-/* Campos requeridos más visibles */
 .form-group--required .form-label {
   position: relative;
 }
@@ -404,7 +390,6 @@
 
 /* ===== COMPATIBILIDAD ===== */
 
-/* Para mantener compatibilidad con clases existentes */
 fieldset {
   margin: 0;
   padding: 0;
@@ -419,4 +404,62 @@ legend {
   font-size: var(--fs-500);
   font-weight: var(--font-weight-semibold);
   color: var(--color-fg);
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] .form-label {
+  color: var(--text-heading);
+}
+
+:root[data-theme="dark"] .form-label--required::after {
+  color: var(--color-danger-text);
+}
+
+:root[data-theme="dark"] .form-label--optional::after {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] legend {
+  color: var(--text-heading);
+}
+
+:root[data-theme="dark"] .form-help {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .form-help--error {
+  color: var(--color-danger-text);
+}
+
+:root[data-theme="dark"] .form-help--success {
+  color: var(--color-success-text);
+}
+
+:root[data-theme="dark"] .form-help--warning {
+  color: var(--color-warning-text);
+}
+
+:root[data-theme="dark"] .form-divider {
+  border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .form-group--required .form-label::before {
+  background-color: var(--color-accent-light);
+}
+
+:root[data-theme="dark"] .form-fieldset {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+:root[data-theme="dark"] .form-group--error .form-label {
+  color: var(--color-danger-text);
+}
+
+:root[data-theme="dark"] .form-group--success .form-label {
+  color: var(--color-success-text);
+}
+
+:root[data-theme="dark"] .form-group--warning .form-label {
+  color: var(--color-warning-text);
 }

@@ -46,54 +46,145 @@
   /* Estados de hover/focus en light */
   --color-hover-bg: #f1f5f9;
   --color-focus-ring: rgba(59, 130, 246, 0.5);
+
+  /* Hover variants para semánticos (usados por barras de puntaje) */
+  --color-success-hover: #0ea371; /* ~success dark */
+  --color-warning-hover: #d97706; /* ~warning dark */
+  --color-danger-hover:  #dc2626; /* ~danger dark */
 }
 
-/* ===== DARK MODE ===== */
+/* ===== DARK MODE PROFESIONAL ===== */
 :root[data-theme="dark"] {
-  --color-bg: #0e0f12;
-  --color-fg: #f5f7fb;
-  --color-surface: #17181c;
-  --color-border: #2a2d36;
-  --color-muted: #94a3b8;
+  /* ===== COLORES BASE MEJORADOS ===== */
+  --color-bg: #0a0b0d;
+  --color-fg: #e4e6ea;
+  --color-surface: #1a1d23;
+  --color-surface-elevated: #242830;
+  --color-surface-hover: #2a2f38;
+  --color-border: #34394a;
+  --color-border-light: #4a5568;
+  --color-muted: #9ca3af;
+  --color-muted-light: #d1d5db;
 
-  /* Ajustar colores primarios para dark */
-  --color-primary: #6aa8ff;
-  --color-primary-contrast: #0b0c10;
-  --color-primary-hover: #5a9aef;
+  /* ===== COLORES PRIMARIOS AJUSTADOS ===== */
+  --color-primary: #60a5fa;
+  --color-primary-light: #93c5fd;
+  --color-primary-dark: #2563eb;
+  --color-primary-contrast: #ffffff;
+  --color-primary-hover: #3b82f6;
+  --color-primary-bg: rgba(96, 165, 250, 0.1);
+  --color-primary-border: rgba(96, 165, 250, 0.2);
 
-  /* Colores específicos dark */
-  --color-nav-bg: var(--color-surface);
-  --color-nav-border: var(--color-border);
-  --color-card-bg: var(--color-surface);
-  --color-input-bg: var(--color-surface);
-  --color-input-border: var(--color-border);
+  /* ===== COLORES ACENTOS ===== */
+  --color-accent: #a78bfa;
+  --color-accent-light: #c4b5fd;
+  --color-accent-dark: #7c3aed;
+  --color-accent-bg: rgba(167, 139, 250, 0.1);
+  --color-accent-border: rgba(167, 139, 250, 0.2);
 
-  /* Estados de hover/focus en dark */
-  --color-hover-bg: #1f2937;
-  --color-focus-ring: rgba(106, 168, 255, 0.4);
+  /* ===== NAVEGACIÓN ESPECÍFICA ===== */
+  --color-nav-bg: rgba(26, 29, 35, 0.95);
+  --color-nav-border: rgba(52, 57, 74, 0.6);
+  --color-nav-text: #e4e6ea;
+  --color-nav-text-hover: #ffffff;
+  --color-nav-link-active: #60a5fa;
 
-  /* Ajustar colores semánticos para mejor contraste */
-  --color-success: #34d399;
+  /* ===== SUPERFICIES Y TARJETAS ===== */
+  --color-card-bg: rgba(26, 29, 35, 0.8);
+  --color-card-border: rgba(52, 57, 74, 0.4);
+  --color-card-shadow: rgba(0, 0, 0, 0.5);
+
+  /* ===== FORMULARIOS ===== */
+  --color-input-bg: rgba(36, 40, 48, 0.9);
+  --color-input-border: rgba(74, 85, 104, 0.6);
+  --color-input-border-focus: #60a5fa;
+  --color-input-text: #e4e6ea;
+  --color-input-placeholder: #9ca3af;
+
+  /* ===== ESTADOS INTERACTIVOS ===== */
+  --color-hover-bg: rgba(96, 165, 250, 0.08);
+  --color-focus-ring: rgba(96, 165, 250, 0.4);
+  --color-active-bg: rgba(96, 165, 250, 0.15);
+
+  /* ===== COLORES SEMÁNTICOS MEJORADOS ===== */
+  --color-success: #10b981;
+  --color-success-light: #34d399;
+  --color-success-dark: #059669;
   --color-success-bg: rgba(16, 185, 129, 0.1);
-  --color-success-border: rgba(16, 185, 129, 0.3);
+  --color-success-border: rgba(16, 185, 129, 0.25);
+  --color-success-text: #6ee7b7;
+  --color-success-hover: #059669;
 
-  --color-warning: #fbbf24;
+  --color-warning: #f59e0b;
+  --color-warning-light: #fbbf24;
+  --color-warning-dark: #d97706;
   --color-warning-bg: rgba(245, 158, 11, 0.1);
-  --color-warning-border: rgba(245, 158, 11, 0.3);
+  --color-warning-border: rgba(245, 158, 11, 0.25);
+  --color-warning-text: #fcd34d;
+  --color-warning-hover: #d97706;
 
-  --color-danger: #f87171;
+  --color-danger: #ef4444;
+  --color-danger-light: #f87171;
+  --color-danger-dark: #dc2626;
   --color-danger-bg: rgba(239, 68, 68, 0.1);
-  --color-danger-border: rgba(239, 68, 68, 0.3);
+  --color-danger-border: rgba(239, 68, 68, 0.25);
+  --color-danger-text: #fca5a5;
+  --color-danger-hover: #dc2626;
 
-  --color-info: #60a5fa;
+  --color-info: #3b82f6;
+  --color-info-light: #60a5fa;
+  --color-info-dark: #2563eb;
   --color-info-bg: rgba(59, 130, 246, 0.1);
-  --color-info-border: rgba(59, 130, 246, 0.3);
+  --color-info-border: rgba(59, 130, 246, 0.25);
+  --color-info-text: #93c5fd;
 
-  /* Sombras ajustadas para dark mode */
-  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
-  --shadow-2: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
-  --shadow-3: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
-  --shadow-4: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 10px 10px -5px rgba(0, 0, 0, 0.3);
+  /* ===== SOMBRAS PROFESIONALES ===== */
+  --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-4: 0 16px 48px rgba(0, 0, 0, 0.6), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-inner: inset 0 2px 6px rgba(0, 0, 0, 0.3);
+
+  /* ===== GRADIENTES OSCUROS ===== */
+  --gradient-bg: linear-gradient(135deg, 
+    #0a0b0d 0%, 
+    #1a1d23 25%,
+    #242830 50%,
+    #1a1d23 75%,
+    #0a0b0d 100%);
+  
+  --gradient-surface: linear-gradient(135deg,
+    rgba(26, 29, 35, 0.9) 0%,
+    rgba(36, 40, 48, 0.8) 100%);
+
+  --gradient-primary: linear-gradient(135deg,
+    #60a5fa 0%,
+    #3b82f6 100%);
+
+  --gradient-accent: linear-gradient(135deg,
+    #a78bfa 0%,
+    #7c3aed 100%);
+
+  /* ===== EFECTOS ESPECIALES ===== */
+  --blur-backdrop: blur(12px) saturate(180%);
+  --glow-primary: 0 0 20px rgba(96, 165, 250, 0.3);
+  --glow-accent: 0 0 20px rgba(167, 139, 250, 0.3);
+  --glow-success: 0 0 20px rgba(16, 185, 129, 0.3);
+  --glow-warning: 0 0 20px rgba(245, 158, 11, 0.3);
+  --glow-danger: 0 0 20px rgba(239, 68, 68, 0.3);
+
+  /* ===== TEXTOS ESPECÍFICOS ===== */
+  --text-heading: #ffffff;
+  --text-body: #e4e6ea;
+  --text-muted: #9ca3af;
+  --text-disabled: #6b7280;
+  --text-inverse: #1f2937;
+
+  /* ===== COLORES CON TRANSPARENCIAS ===== */
+  --color-overlay: rgba(10, 11, 13, 0.8);
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-glass-bg: rgba(26, 29, 35, 0.6);
+  --color-glass-border: rgba(74, 85, 104, 0.3);
 }
 
 /* ===== INICIALIZACIÓN AUTOMÁTICA CON PREFERS-COLOR-SCHEME ===== */

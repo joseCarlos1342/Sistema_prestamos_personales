@@ -67,7 +67,7 @@
   position: relative;
   width: 100%;
   height: 0;
-  padding-bottom: 56.25%; /* 16:9 aspect ratio */
+  padding-bottom: 56.25%;
   overflow: hidden;
 }
 
@@ -125,7 +125,6 @@
 .chart-color-danger { background-color: var(--color-danger); }
 .chart-color-info { background-color: var(--color-info); }
 
-/* Extended color palette for charts */
 .chart-color-1 { background-color: #3b82f6; }
 .chart-color-2 { background-color: #10b981; }
 .chart-color-3 { background-color: #f59e0b; }
@@ -259,7 +258,7 @@
   color: var(--color-accent);
 }
 
-/* ===== DONUT CHART (CSS only) ===== */
+/* ===== DONUT CHART ===== */
 .donut-chart {
   position: relative;
   width: 150px;
@@ -394,7 +393,9 @@
   line-height: var(--line-height-base);
 }
 
-/* ===== RESPONSIVE CHART BEHAVIOR ===== */
+/* ===== RESPONSIVE DESIGN ===== */
+
+/* TABLET */
 @media (max-width: 768px) {
   .chart-container {
     padding: var(--space-4);
@@ -433,6 +434,7 @@
   }
 }
 
+/* MOBILE */
 @media (max-width: 480px) {
   .chart-container__header {
     flex-direction: column;
@@ -477,6 +479,53 @@
 .chart-no-border .chart-container {
   border: none;
   box-shadow: none;
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] .chart-container {
+  background-color: var(--color-card-bg);
+  border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .chart-container__title {
+  color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .chart-container__subtitle {
+  color: var(--color-muted);
+}
+
+:root[data-theme="dark"] .chart-legend__item {
+  color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .chart-legend__value {
+  color: var(--color-accent);
+}
+
+:root[data-theme="dark"] .donut-chart__inner {
+  background-color: var(--color-card-bg);
+}
+
+:root[data-theme="dark"] .donut-chart__value {
+  color: var(--color-accent);
+}
+
+:root[data-theme="dark"] .donut-chart__label {
+  color: var(--color-muted);
+}
+
+/* ===== ACCESSIBILITY ===== */
+@media (prefers-reduced-motion: reduce) {
+  .simple-chart__bar,
+  .progress-item__fill,
+  .donut-chart__circle {
+    transition: none;
+  }
+
+  .progress-item__fill::after {
+    animation: none;
+  }
 }
 
 /* ===== PRINT STYLES ===== */

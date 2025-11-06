@@ -2,6 +2,81 @@
    SISTEMA DE LAYOUT - WRAPPERS, GRID, STACK, CLUSTER
    ============================================================================ */
 
+/* ===== SCROLL SUAVE Y CONTROL DE REBOTES ===== */
+html {
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+}
+
+/* Prevenir rebotes de scroll durante la carga */
+html.loading {
+  scroll-behavior: auto;
+  overflow: hidden;
+}
+
+html.loading body {
+  overflow: hidden;
+  height: 100vh;
+  position: fixed;
+  width: 100%;
+}
+
+html.is-loaded {
+  scroll-behavior: smooth;
+}
+
+html.is-loaded body {
+  position: static;
+  overflow: visible;
+  height: auto;
+}
+
+/* ===== NAVEGACIÓN SIMPLE Y OPTIMIZADA ===== */
+
+/* Solo scroll suave básico */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Transiciones simples y consistentes para todas las páginas */
+body {
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
+}
+
+body.loaded {
+  opacity: 1;
+}
+
+/* Solo main-content con transición muy sutil */
+#main-content {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+}
+
+body.loaded #main-content {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  body {
+    transition: none;
+    opacity: 1;
+  }
+
+  #main-content {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ===== CONTENEDORES PRINCIPALES ===== */
 
 /* Container fluid con max-width responsivo */

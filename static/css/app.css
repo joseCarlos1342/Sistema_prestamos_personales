@@ -1,47 +1,45 @@
 /* ============================================================================
-   SISTEMA DE ESTILOS - ARQUITECTURA ITCSS + BEM
-   Sistema de Gestión de Préstamos PWA
-   ============================================================================ 
-   
-   ARQUITECTURA:
-   - Variables: Tokens de diseño (colores, tipografía, espaciado)
-   - Themes: Sistema de crisis states + light/dark mode
-   - Reset: Normalización cross-browser
-   - Typography: Sistema tipográfico escalable
+   APP STYLES - SISTEMA DE GESTIÓN DE PRÉSTAMOS PWA
+   ============================================================================
+
+   ARCHITECTURE:
+   - Variables: Design tokens (colors, typography, spacing)
+   - Themes: Crisis states + light/dark mode system
+   - Reset: Cross-browser normalization
+   - Typography: Scalable type system
    - Layout: Wrappers, grid, stack, cluster
-   - Components: Botones, forms, cards, tablas, etc.
-   - Utilities: Clases atómicas y helpers
-   - Motion: Transiciones y animaciones
-   
-   METODOLOGÍA BEM:
+   - Components: Buttons, forms, cards, tables, etc.
+   - Utilities: Atomic classes and helpers
+   - Motion: Transitions and animations
+
+   METHODOLOGY BEM:
    - Block: .component
    - Element: .component__element
    - Modifier: .component--modifier
-   
-   RESPONSIVE: Mobile-first con breakpoints fluidos
-   ACCESIBILIDAD: WCAG 2.2 AA compliance
+
+   RESPONSIVE: Mobile-first with fluid breakpoints
+   ACCESSIBILITY: WCAG 2.2 AA compliance
    PERFORMANCE: Critical CSS inline, lazy loading
    ============================================================================ */
 
-/* ===== SETTINGS - VARIABLES Y TOKENS ===== */
+/* ===== SETTINGS ===== */
 @import "core/_variables.css";
 
-/* ===== THEMES - SISTEMA DE TEMAS ===== */
+/* ===== THEMES ===== */
 @import "core/_themes.css";
 
-/* ===== TOOLS - FUNCIONES Y MIXINS (vacío en CSS vanilla) ===== */
-/* Reservado para futuras mejoras con PostCSS/Sass */
+/* ===== TOOLS ===== */
 
-/* ===== GENERIC - RESET Y NORMALIZE ===== */
+/* ===== GENERIC ===== */
 @import "core/_reset.css";
 
-/* ===== ELEMENTS - ESTILOS BASE DE ELEMENTOS ===== */
+/* ===== ELEMENTS ===== */
 @import "core/_typography.css";
 
-/* ===== OBJECTS - PATRONES DE LAYOUT ===== */
+/* ===== OBJECTS ===== */
 @import "core/_layout.css";
 
-/* ===== COMPONENTS - COMPONENTES UI ===== */
+/* ===== COMPONENTS ===== */
 @import "components/buttons.css";
 @import "components/inputs.css";
 @import "components/forms.css";
@@ -52,18 +50,20 @@
 @import "components/nav.css";
 @import "components/charts.css";
 @import "components/badges.css";
+@import "components/theme-toggle.css";
+@import "components/dark-mode-fixes.css";
 
-/* ===== UTILITIES - CLASES ATÓMICAS ===== */
+/* ===== UTILITIES ===== */
 @import "core/_utilities.css";
 
-/* ===== MOTION - ANIMACIONES Y TRANSICIONES (último para overrides) ===== */
+/* ===== MOTION ===== */
 @import "core/_motion.css";
 
 /* ============================================================================
-   ESTILOS ESPECÍFICOS DE LA APLICACIÓN
+   APPLICATION STYLES
    ============================================================================ */
 
-/* ===== LAYOUT PRINCIPAL ===== */
+/* ===== MAIN LAYOUT ===== */
 html {
   scroll-behavior: smooth;
   height: 100%;
@@ -83,15 +83,15 @@ body {
   position: relative;
 }
 
-/* Fondo profesional y elegante sin animaciones */
-body::before {
+/* ===== ADAPTIVE BACKGROUNDS ===== */
+:root[data-theme="light"] body::before {
   content: '';
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  pointer-events: none; /* CRÍTICO: No bloquear clics */
+  pointer-events: none;
   background: linear-gradient(135deg, 
     rgba(248, 250, 252, 0.95) 0%,
     rgba(241, 245, 249, 0.9) 25%,
@@ -102,8 +102,7 @@ body::before {
   z-index: -1;
 }
 
-/* Textura sutil y estática */
-body::after {
+:root[data-theme="light"] body::after {
   content: '';
   position: fixed;
   top: 0;
@@ -120,9 +119,37 @@ body::after {
   opacity: 0.6;
 }
 
-/* Animaciones de keyframes eliminadas para un aspecto más profesional */
+:root[data-theme="dark"] body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: var(--gradient-bg);
+  z-index: -1;
+}
 
-/* Estados de crisis con indicadores estáticos */
+:root[data-theme="dark"] body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background-image: 
+    radial-gradient(circle at 20% 20%, rgba(96, 165, 250, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 80% 80%, rgba(167, 139, 250, 0.06) 0%, transparent 40%),
+    radial-gradient(circle at 80% 20%, rgba(16, 185, 129, 0.04) 0%, transparent 40%),
+    radial-gradient(circle at 20% 80%, rgba(245, 158, 11, 0.04) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(96, 165, 250, 0.02) 0%, transparent 60%);
+  z-index: -1;
+  opacity: 0.8;
+}
+
+
 :root[data-crisis="high"] body::after {
   content: '';
   position: fixed;
@@ -139,7 +166,6 @@ body::after {
   opacity: 0.7;
 }
 
-/* Header principal */
 header {
   position: sticky;
   top: 0;
@@ -149,7 +175,6 @@ header {
   box-shadow: var(--shadow-1);
 }
 
-/* Contenedor principal */
 main.container {
   flex: 1;
   padding-top: var(--space-6);
@@ -158,20 +183,19 @@ main.container {
   min-width: 0; /* Evitar overflow horizontal en flex containers */
 }
 
-/* ===== SECCIONES PRINCIPALES ===== */
+/* ===== MAIN SECTIONS ===== */
 .seccion-principal {
   max-width: var(--container-xl);
   margin: 0 auto;
   padding: 0 var(--space-4);
 }
 
-/* ===== FILTROS CONTAINER ===== */
+/* ===== FILTERS CONTAINER ===== */
 .filtro-container {
   margin-bottom: var(--space-6);
   position: relative;
 }
 
-/* Botón toggle para filtros móvil */
 .filtros-toggle {
   display: none;
   width: 100%;
@@ -195,9 +219,9 @@ main.container {
 }
 
 .filtros-toggle[aria-expanded="true"] {
-  background-color: var(--color-accent);
-  color: var(--color-primary-contrast);
-  border-color: var(--color-accent);
+  background-color: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
 }
 
 .toggle-icon {
@@ -222,51 +246,44 @@ main.container {
   
   .filtros-toggle:active,
   .filtros-toggle:focus {
-    background-color: var(--color-accent);
-    color: var(--color-primary-contrast);
-    border-color: var(--color-accent);
+    background-color: var(--color-primary);
+    color: white;
+    border-color: var(--color-primary);
     transform: translateY(1px);
   }
 }
 
-/* ===== PWA ESPECÍFICOS ===== */
-
-/* Loading states - MIGRADO A loading.css para mejor organización */
-/* .loading ahora se maneja en loading.css con transiciones suaves */
-
-/* PWA install button (ya está en base.html, aquí solo ajustes) */
+/* ===== PWA STYLES ===== */
 .pwa-install-button {
-  position: fixed !important;
-  bottom: var(--space-6) !important;
-  right: var(--space-6) !important;
-  z-index: var(--z-toast) !important;
-  background: linear-gradient(45deg, var(--color-accent), var(--color-primary)) !important;
-  color: var(--color-primary-contrast) !important;
-  border: none !important;
-  border-radius: var(--radius-full) !important;
-  padding: var(--space-3) var(--space-5) !important;
-  font-weight: var(--font-weight-semibold) !important;
-  box-shadow: var(--shadow-3) !important;
-  transition: all var(--dur-base) var(--ease-standard) !important;
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: var(--z-toast);
+  background: linear-gradient(45deg, var(--color-accent), var(--color-primary));
+  color: var(--color-primary-contrast);
+  border: none;
+  border-radius: var(--radius-full);
+  padding: var(--space-3) var(--space-5);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-3);
+  transition: all var(--dur-base) var(--ease-standard);
 }
 
 .pwa-install-button:hover {
-  transform: translateY(-2px) scale(1.05) !important;
-  box-shadow: var(--shadow-4) !important;
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: var(--shadow-4);
 }
 
 @media (max-width: 480px) {
   .pwa-install-button {
-    bottom: var(--space-4) !important;
-    right: var(--space-4) !important;
-    left: var(--space-4) !important;
-    width: auto !important;
+    bottom: var(--space-4);
+    right: var(--space-4);
+    left: var(--space-4);
+    width: auto;
   }
 }
 
-/* ===== ESTADOS GLOBALES ===== */
-
-/* Modo offline */
+/* ===== GLOBAL STATES ===== */
 .offline-mode {
   position: relative;
 }
@@ -294,7 +311,6 @@ main.container {
   }
 }
 
-/* Crisis indicator global */
 :root[data-crisis="high"] {
   --header-glow: 0 0 20px rgba(239, 68, 68, 0.3);
 }
@@ -305,7 +321,6 @@ main.container {
 
 /* ===== PRINT STYLES ===== */
 @media print {
-  /* Ocultar navegación y controles */
   header,
   .nav-toggle,
   .filtros-toggle,
@@ -313,44 +328,38 @@ main.container {
   .btn-action,
   .modal,
   .overlay {
-    display: none !important;
+    display: none;
   }
-  
-  /* Ajustar layout para impresión */
+
   main.container {
     padding: 0;
     max-width: none;
   }
-  
-  /* Mejorar legibilidad en impresión */
+
   body {
     font-size: 12pt;
     line-height: 1.4;
     color: #000;
     background: #fff;
   }
-  
-  /* Evitar saltos de página en elementos importantes */
+
   .card-info,
   .table tbody tr,
   .alert {
     break-inside: avoid;
   }
-  
-  /* Mostrar URLs de enlaces importantes */
+
   a[href]:after {
     content: " (" attr(href) ")";
     font-size: 0.8em;
     color: #666;
   }
-  
-  /* Simplificar shadows y efectos */
+
   * {
-    box-shadow: none !important;
-    text-shadow: none !important;
+    box-shadow: none;
+    text-shadow: none;
   }
-  
-  /* Bordes simples para estructura */
+
   .card,
   .table,
   .alert {
@@ -395,13 +404,11 @@ main.container {
 }
 
 /* ===== PERFORMANCE OPTIMIZATIONS ===== */
-/* Prevent layout shift for images */
 img {
   height: auto;
   max-width: 100%;
 }
 
-/* Optimize table rendering */
 table {
   table-layout: fixed;
 }
@@ -410,7 +417,6 @@ table {
   contain: layout style;
 }
 
-/* Improve scrolling performance */
 .scroll-smooth {
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
@@ -424,7 +430,6 @@ table {
 
 
 /* ===== DEVELOPMENT HELPERS ===== */
-/* Solo activos en desarrollo - remover en producción */
 @media (prefers-reduced-motion: no-preference) {
   .debug-grid {
     background-image: 
@@ -435,7 +440,6 @@ table {
 }
 
 /* ===== FEATURE QUERIES ===== */
-/* Container Queries support */
 @supports (container-type: inline-size) {
   .card-adaptive {
     container-type: inline-size;
@@ -452,7 +456,6 @@ table {
   }
 }
 
-/* Subgrid support */
 @supports (grid-template-rows: subgrid) {
   .card-grid {
     display: grid;
@@ -466,7 +469,6 @@ table {
 }
 
 /* ===== COMPATIBILITY ===== */
-/* Fallbacks para navegadores antiguos */
 @supports not (display: grid) {
   .grid {
     display: flex;
@@ -490,18 +492,8 @@ table {
   }
 }
 
-/* ===== PÁGINAS ESPECÍFICAS ===== */
+/* ===== PAGE-SPECIFIC STYLES ===== */
 @import "pages/index/index.css";
 @import "pages/nuevo/nuevo.css";
 
-/* ===== SISTEMA COMPLETADO ===== */
-/* Sistema de diseño completo y listo para producción
-   - Tokens escalables y mantenibles
-   - Componentes BEM consistency
-   - Responsive mobile-first
-   - Accesibilidad AA
-   - PWA optimizado
-   - Performance orientado
-   - Temas automáticos
-   - Crisis states integrados
-*/
+/* ===== SYSTEM COMPLETE ===== */

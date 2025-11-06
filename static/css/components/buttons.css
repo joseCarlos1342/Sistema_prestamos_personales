@@ -1,5 +1,5 @@
 /* ============================================================================
-   COMPONENTE: BUTTONS - SISTEMA COMPLETO DE BOTONES
+   COMPONENTE: BUTTONS - SISTEMA UNIFICADO DE BOTONES
    ============================================================================ */
 
 /* ===== BASE BUTTON ===== */
@@ -15,13 +15,13 @@
   line-height: 1.2;
   text-decoration: none;
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   cursor: pointer;
-  transition: all var(--dur-fast) var(--ease-standard);
+  transition: all var(--dur-base) var(--ease-standard);
   -webkit-user-select: none;
   user-select: none;
   white-space: nowrap;
-  min-height: 44px; /* Minimum touch target */
+  min-height: 44px;
 }
 
 .btn:focus-visible {
@@ -36,160 +36,302 @@
   pointer-events: none;
 }
 
-/* ===== BUTTON VARIANTS ===== */
-
-/* Primary Button with spectacular effects */
-.btn--primary {
-  background: var(--gradient-primary);
-  color: var(--color-primary-contrast);
-  border-color: var(--color-primary);
-  position: relative;
-  overflow: hidden;
-  box-shadow: var(--shadow-2);
-}
-
-.btn--primary::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, 
-    transparent,
-    rgba(255, 255, 255, 0.3),
-    transparent
-  );
-  transition: left 0.5s ease-out;
-}
-
-.btn--primary:hover:not(:disabled) {
+/* ===== PATRÓN PRIMARIO: btn-registrar ===== */
+.btn--primary,
+.btn-registrar,
+.btn-actualizar,
+.btn-actualizar-puntaje,
+.btn-crear,
+.btn-abonar,
+.btn-setup,
+.btn-login,
+.btn-primary,
+.btn-confirmar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--fs-500);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
   background: linear-gradient(135deg, 
-    hsl(from var(--color-primary) h s calc(l + 10)) 0%, 
-    hsl(from var(--color-primary) h s calc(l - 5)) 100%
+    var(--color-success) 0%, 
+    hsl(from var(--color-success) h s calc(l - 10)) 100%
   );
-  border-color: var(--color-primary-hover);
-  transform: translateY(-3px) scale(1.02);
-  box-shadow: var(--shadow-3), var(--glow-primary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  min-height: 48px;
+  text-decoration: none;
 }
 
-.btn--primary:hover::before {
-  left: 100%;
+.btn--primary:hover:not(:disabled),
+.btn-registrar:hover:not(:disabled),
+.btn-actualizar:hover:not(:disabled),
+.btn-actualizar-puntaje:hover:not(:disabled),
+.btn-crear:hover:not(:disabled),
+.btn-abonar:hover:not(:disabled),
+.btn-setup:hover:not(:disabled),
+.btn-login:hover:not(:disabled),
+.btn-primary:hover:not(:disabled),
+.btn-confirmar:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
-.btn--primary:active {
-  transform: translateY(-1px) scale(1.01);
-  box-shadow: var(--shadow-2);
+.btn--primary:active,
+.btn-registrar:active,
+.btn-actualizar:active,
+.btn-actualizar-puntaje:active,
+.btn-crear:active,
+.btn-abonar:active,
+.btn-setup:active,
+.btn-login:active,
+.btn-primary:active,
+.btn-confirmar:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-/* Accent Button with rainbow effects */
-.btn--accent {
-  background: var(--gradient-accent);
-  color: var(--color-primary-contrast);
-  border-color: var(--color-accent);
-  position: relative;
-  overflow: hidden;
-  box-shadow: var(--shadow-2);
+.btn--primary:focus-visible,
+.btn-registrar:focus-visible,
+.btn-actualizar:focus-visible,
+.btn-actualizar-puntaje:focus-visible,
+.btn-crear:focus-visible,
+.btn-abonar:focus-visible,
+.btn-setup:focus-visible,
+.btn-login:focus-visible,
+.btn-primary:focus-visible,
+.btn-confirmar:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 0 0 3px var(--color-focus-ring);
 }
 
-.btn--accent::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  background: var(--gradient-rainbow);
-  border-radius: inherit;
-  opacity: 0;
-  z-index: -1;
-  transition: opacity 0.3s ease;
+/* ===== PATRÓN SECUNDARIO/UTILITARIO: btn-filtro btn-filtro-buscar ===== */
+.btn--secondary,
+.btn-actualizar-masivo,
+.btn-cargar-tendencias,
+.btn-exportar-pdf,
+.btn-flujo-caja,
+.btn-nav-mes,
+.btn-marcar-leida,
+.btn-analizar,
+.btn-oportunidad,
+.btn-accion-principal,
+.btn-accion-secundaria,
+.btn-configurar-alertas,
+.btn-nuevo-movimiento,
+.btn-ver-detalle,
+.btn-ver-alertas,
+.btn-perfil,
+.btn-perfil-tradicional {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  min-height: 44px;
+  text-decoration: none;
 }
 
-.btn--accent:hover:not(:disabled) {
-  background: var(--gradient-aurora);
-  transform: translateY(-3px) scale(1.05);
-  box-shadow: var(--shadow-4), var(--glow-accent);
-  animation: colorShift 1s ease-in-out infinite;
-}
-
-.btn--accent:hover::after {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes colorShift {
-    0%, 100% { filter: hue-rotate(0deg); }
-    50% { filter: hue-rotate(30deg); }
-  }
-}
-
-/* Secondary Button */
-.btn--secondary {
-  background-color: transparent;
-  color: var(--color-fg);
-  border-color: var(--color-border);
-}
-
-.btn--secondary:hover:not(:disabled) {
+/* ===== FILTROS ===== */
+.btn-filtro,
+.btn-filtro-buscar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
   background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.btn--secondary:hover:not(:disabled),
+.btn-filtro:hover:not(:disabled),
+.btn-filtro-buscar:hover:not(:disabled),
+.btn-actualizar-masivo:hover:not(:disabled),
+.btn-cargar-tendencias:hover:not(:disabled),
+.btn-exportar-pdf:hover:not(:disabled),
+.btn-flujo-caja:hover:not(:disabled),
+.btn-nav-mes:hover:not(:disabled),
+.btn-analizar:hover:not(:disabled),
+.btn-accion-principal:hover:not(:disabled),
+.btn-accion-secundaria:hover:not(:disabled),
+.btn-ver-alertas:hover:not(:disabled),
+.btn-perfil:hover:not(:disabled),
+.btn-perfil-tradicional:hover:not(:disabled) {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* Ghost Button */
-.btn--ghost {
+.btn--secondary:active,
+.btn-filtro:active,
+.btn-filtro-buscar:active,
+.btn-actualizar-masivo:active,
+.btn-cargar-tendencias:active,
+.btn-exportar-pdf:active,
+.btn-flujo-caja:active,
+.btn-nav-mes:active,
+.btn-marcar-leida:active,
+.btn-analizar:active,
+.btn-oportunidad:active,
+.btn-accion-principal:active,
+.btn-accion-secundaria:active,
+.btn-configurar-alertas:active,
+.btn-nuevo-movimiento:active,
+.btn-ver-detalle:active,
+.btn-ver-alertas:active,
+.btn-perfil:active,
+.btn-perfil-tradicional:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.btn-filtro-limpiar,
+.btn-limpiar-filtros {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted);
   background-color: transparent;
-  color: var(--color-primary);
-  border-color: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  min-height: 44px;
+  text-decoration: none;
 }
 
-.btn--ghost:hover:not(:disabled) {
-  background-color: var(--color-hover-bg);
-  color: var(--color-primary-hover);
+.btn-filtro-limpiar:hover:not(:disabled),
+.btn-limpiar-filtros:hover:not(:disabled) {
+  background-color: var(--color-surface);
+  color: var(--color-fg);
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-/* Danger Button */
-.btn--danger {
+/* ===== PATRÓN GHOST/BACK: btn-volver ===== */
+.btn--ghost,
+.btn-volver,
+.btn-cancelar,
+.btn-cerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted);
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  backdrop-filter: blur(8px);
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.btn--ghost:hover:not(:disabled),
+.btn-volver:hover:not(:disabled),
+.btn-cancelar:hover:not(:disabled),
+.btn-cerrar:hover:not(:disabled) {
+  
+  border-color: var(--color-primary);
+  background-color: rgba(255, 255, 255, 0.8);
+  transform: translateY(-1px);
+}
+
+.btn--ghost:active,
+.btn-volver:active,
+.btn-cancelar:active,
+.btn-cerrar:active {
+  transform: translateY(0);
+}
+
+.btn--ghost:focus-visible,
+.btn-volver:focus-visible,
+.btn-cancelar:focus-visible,
+.btn-cerrar:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ===== PATRÓN DESTRUCTIVO: btn-eliminar ===== */
+.btn--danger,
+.btn-eliminar,
+.btn-condonar,
+.btn-condonar-corriente,
+.btn-eliminar-movimiento {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-medium);
+  color: #fff;
   background-color: var(--color-danger);
-  color: #fff;
-  border-color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  min-height: 44px;
+  text-decoration: none;
 }
 
-.btn--danger:hover:not(:disabled) {
-  background-color: #b91c1c;
-  border-color: #b91c1c;
+.btn--danger:hover:not(:disabled),
+.btn-eliminar:hover:not(:disabled),
+.btn-condonar:hover:not(:disabled),
+.btn-condonar-corriente:hover:not(:disabled),
+.btn-eliminar-movimiento:hover:not(:disabled) {
+  background-color: hsl(from var(--color-danger) h s calc(l - 8));
+  border-color: hsl(from var(--color-danger) h s calc(l - 8));
   transform: translateY(-1px);
-  box-shadow: var(--shadow-2);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
 }
 
-/* Success Button */
-.btn--success {
-  background-color: var(--color-success);
-  color: #fff;
-  border-color: var(--color-success);
-}
-
-.btn--success:hover:not(:disabled) {
-  background-color: #276749;
-  border-color: #276749;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-2);
-}
-
-/* Warning Button */
-.btn--warning {
-  background-color: var(--color-warning);
-  color: #fff;
-  border-color: var(--color-warning);
-}
-
-.btn--warning:hover:not(:disabled) {
-  background-color: #975a16;
-  border-color: #975a16;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-2);
+.btn--danger:active,
+.btn-eliminar:active,
+.btn-condonar:active,
+.btn-condonar-corriente:active,
+.btn-eliminar-movimiento:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 /* ===== BUTTON SIZES ===== */
-
 .btn--sm {
   padding: var(--space-2) var(--space-3);
   font-size: var(--fs-300);
@@ -209,7 +351,6 @@
 }
 
 /* ===== BUTTON SHAPES ===== */
-
 .btn--rounded {
   border-radius: var(--radius-full);
 }
@@ -219,7 +360,6 @@
 }
 
 /* ===== BUTTON WIDTHS ===== */
-
 .btn--full {
   width: 100%;
 }
@@ -229,7 +369,6 @@
 }
 
 /* ===== ICON BUTTONS ===== */
-
 .btn--icon {
   padding: var(--space-3);
   aspect-ratio: 1;
@@ -249,11 +388,8 @@
 }
 
 /* ===== BUTTON GROUPS ===== */
-
 .btn-group {
   display: inline-flex;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-1);
 }
 
 .btn-group .btn {
@@ -279,7 +415,6 @@
 }
 
 /* ===== LOADING STATES ===== */
-
 .btn--loading {
   position: relative;
   color: transparent;
@@ -300,16 +435,9 @@
   animation: var(--animate-spin, spin 1s linear infinite);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .btn--loading::after {
-    animation: spin 1s linear infinite;
-  }
-}
-
-/* ===== ESTILOS ESPECÍFICOS DE LA APP ===== */
-
-/* Botones de acción en tablas (pequeños iconos) */
-.btn-action {
+/* ===== SMALL ACTION BUTTONS ===== */
+.btn-action,
+.accion-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -319,37 +447,40 @@
   font-size: var(--fs-400);
   background: transparent;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   color: var(--color-muted);
   text-decoration: none;
   transition: all var(--dur-fast) var(--ease-standard);
+  cursor: pointer;
 }
 
-.btn-action:hover {
+.btn-action:hover,
+.accion-btn:hover {
   background-color: var(--color-hover-bg);
   color: var(--color-primary);
   border-color: var(--color-primary);
   transform: scale(1.05);
 }
 
-/* Botón de eliminación específico */
-.btn-action--danger {
-  color: var(--color-danger);
+.btn-action--danger,
+.eliminar {
+  color: var(--color-danger) !important;
 }
 
-.btn-action--danger:hover {
-  background-color: var(--color-danger-bg);
-  border-color: var(--color-danger);
+.btn-action--danger:hover,
+.eliminar:hover {
+  background-color: var(--color-danger-bg) !important;
+  border-color: var(--color-danger) !important;
 }
 
-/* Botones de filtro */
+/* ===== FILTROS Y TOGGLES ===== */
 .btn-filter {
   padding: var(--space-2) var(--space-3);
   font-size: var(--fs-300);
   background-color: var(--color-surface);
   color: var(--color-fg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   transition: all var(--dur-fast) var(--ease-standard);
 }
 
@@ -365,7 +496,6 @@
   border-color: var(--color-accent);
 }
 
-/* Botón toggle para móvil */
 .btn-toggle {
   display: flex;
   align-items: center;
@@ -373,7 +503,7 @@
   padding: var(--space-3) var(--space-4);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   color: var(--color-fg);
   font-weight: var(--font-weight-medium);
   transition: all var(--dur-fast) var(--ease-standard);
@@ -390,7 +520,6 @@
   border-color: var(--color-accent);
 }
 
-/* Iconos en botones toggle */
 .btn-toggle .toggle-icon {
   font-size: 0.875em;
   transition: transform var(--dur-fast) var(--ease-standard);
@@ -400,8 +529,195 @@
   transform: rotate(180deg);
 }
 
-/* ===== RESPONSIVE ADJUSTMENTS ===== */
+/* ===== BOTONES ESPECÍFICOS ADICIONALES ===== */
+.btn-offline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-medium);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  min-height: 44px;
+  text-decoration: none;
+}
 
+/* ===== ACCESSIBILITY ===== */
+@media (prefers-reduced-motion: reduce) {
+  .btn-registrar,
+  .btn-filtro,
+  .btn-filtro-buscar,
+  .btn-volver,
+  .btn-eliminar,
+  .btn--primary,
+  .btn--secondary,
+  .btn--ghost,
+  .btn--danger,
+  .btn {
+    transition: background-color var(--dur-base) var(--ease-standard),
+                color var(--dur-base) var(--ease-standard),
+                border-color var(--dur-base) var(--ease-standard);
+  }
+  
+  .btn-registrar:hover,
+  .btn-filtro:hover,
+  .btn-filtro-buscar:hover,
+  .btn-volver:hover,
+  .btn-eliminar:hover,
+  .btn--primary:hover,
+  .btn--secondary:hover,
+  .btn--ghost:hover,
+  .btn--danger:hover,
+  .btn:hover {
+    transform: none;
+  }
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] .btn-registrar,
+:root[data-theme="dark"] .btn--primary,
+:root[data-theme="dark"] .btn-actualizar,
+:root[data-theme="dark"] .btn-confirmar,
+:root[data-theme="dark"] .btn-login,
+:root[data-theme="dark"] .btn-setup,
+:root[data-theme="dark"] .btn-crear,
+:root[data-theme="dark"] .btn-abonar,
+:root[data-theme="dark"] .btn-primary {
+  color: var(--color-primary-contrast) !important;
+  border-color: transparent !important;
+}
+
+:root[data-theme="dark"] .btn-registrar:hover,
+:root[data-theme="dark"] .btn--primary:hover,
+:root[data-theme="dark"] .btn-actualizar:hover,
+:root[data-theme="dark"] .btn-confirmar:hover,
+:root[data-theme="dark"] .btn-login:hover,
+:root[data-theme="dark"] .btn-setup:hover,
+:root[data-theme="dark"] .btn-crear:hover,
+:root[data-theme="dark"] .btn-abonar:hover,
+:root[data-theme="dark"] .btn-primary:hover {
+  transform: translateY(-1px);
+}
+
+:root[data-theme="dark"] .btn-filtro,
+:root[data-theme="dark"] .btn-filtro-buscar,
+:root[data-theme="dark"] .btn--secondary,
+:root[data-theme="dark"] .btn-actualizar-masivo,
+:root[data-theme="dark"] .btn-cargar-tendencias,
+:root[data-theme="dark"] .btn-exportar-pdf,
+:root[data-theme="dark"] .btn-flujo-caja,
+:root[data-theme="dark"] .btn-nav-mes,
+:root[data-theme="dark"] .btn-analizar,
+:root[data-theme="dark"] .btn-accion-principal,
+:root[data-theme="dark"] .btn-accion-secundaria,
+:root[data-theme="dark"] .btn-ver-alertas,
+:root[data-theme="dark"] .btn-perfil,
+:root[data-theme="dark"] .btn-perfil-tradicional {
+  background: var(--color-card-bg) !important;
+  color: var(--text-body) !important;
+  border-color: var(--color-border) !important;
+}
+
+:root[data-theme="dark"] .btn-filtro:hover,
+:root[data-theme="dark"] .btn-filtro-buscar:hover,
+:root[data-theme="dark"] .btn--secondary:hover,
+:root[data-theme="dark"] .btn-actualizar-masivo:hover,
+:root[data-theme="dark"] .btn-cargar-tendencias:hover,
+:root[data-theme="dark"] .btn-exportar-pdf:hover,
+:root[data-theme="dark"] .btn-flujo-caja:hover,
+:root[data-theme="dark"] .btn-nav-mes:hover,
+:root[data-theme="dark"] .btn-analizar:hover,
+:root[data-theme="dark"] .btn-accion-principal:hover,
+:root[data-theme="dark"] .btn-accion-secundaria:hover,
+:root[data-theme="dark"] .btn-ver-alertas:hover,
+:root[data-theme="dark"] .btn-perfil-tradicional:hover {
+  background: var(--color-primary) !important;
+  color: var(--color-primary-contrast) !important;
+  border-color: var(--color-primary) !important;
+  transform: translateY(-1px);
+}
+
+:root[data-theme="dark"] .btn-perfil:hover {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: white !important;
+  border-color: #10b981 !important;
+  transform: translateY(-1px);
+}
+
+:root[data-theme="dark"] .btn-volver,
+:root[data-theme="dark"] .btn--ghost,
+:root[data-theme="dark"] .btn-cancelar,
+:root[data-theme="dark"] .btn-cerrar {
+  background: var(--color-card-bg) !important;
+  color: var(--text-body) !important;
+  border-color: var(--color-border) !important;
+  backdrop-filter: none !important;
+}
+
+:root[data-theme="dark"] .btn-volver:hover,
+:root[data-theme="dark"] .btn--ghost:hover,
+:root[data-theme="dark"] .btn-cancelar:hover,
+:root[data-theme="dark"] .btn-cerrar:hover {
+  background: var(--color-surface-hover) !important;
+  color: var(--color-primary-light) !important;
+  border-color: var(--color-primary-light) !important;
+  transform: translateY(-1px);
+}
+
+/* ===== OVERRIDES: LIMPIAR COMO ACCIÓN DESTRUCTIVA ===== */
+.btn-filtro-limpiar,
+.btn-limpiar-filtros {
+  background: var(--color-danger);
+  color: #fff;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+}
+
+.btn-filtro-limpiar:hover:not(:disabled),
+.btn-limpiar-filtros:hover:not(:disabled) {
+  background: hsl(from var(--color-danger) h s calc(l - 8));
+  border-color: hsl(from var(--color-danger) h s calc(l - 8));
+  color: #fff;
+}
+
+:root[data-theme="dark"] .btn-filtro-limpiar,
+:root[data-theme="dark"] .btn-limpiar-filtros {
+  background: var(--color-danger) !important;
+  color: #fff !important;
+  border-color: var(--color-danger) !important;
+}
+
+:root[data-theme="dark"] .btn-filtro-limpiar:hover:not(:disabled),
+:root[data-theme="dark"] .btn-limpiar-filtros:hover:not(:disabled) {
+  background: hsl(from var(--color-danger) h s calc(l - 8)) !important;
+  border-color: hsl(from var(--color-danger) h s calc(l - 8)) !important;
+  color: #fff !important;
+}
+
+:root[data-theme="dark"] .btn-eliminar,
+:root[data-theme="dark"] .btn-condonar,
+:root[data-theme="dark"] .btn-condonar-corriente,
+:root[data-theme="dark"] .btn--danger {
+  background: var(--color-danger) !important;
+  color: #fff !important;
+  border-color: var(--color-danger) !important;
+}
+
+:root[data-theme="dark"] .btn-eliminar:hover,
+:root[data-theme="dark"] .btn-condonar:hover,
+:root[data-theme="dark"] .btn-condonar-corriente:hover,
+:root[data-theme="dark"] .btn--danger:hover {
+  background: hsl(from var(--color-danger) h s calc(l - 8)) !important;
+  transform: translateY(-1px);
+}
+
+/* ===== RESPONSIVE DESIGN ===== */
+
+/* MOBILE */
 @media (max-width: 480px) {
   .btn {
     padding: var(--space-3);
@@ -432,38 +748,14 @@
   }
 }
 
-/* ===== UTILIDADES DE BOTÓN ===== */
-
-/* Para compatibilidad con clases existentes */
-.accion-btn {
-  /* Mapear a .btn-action para compatibilidad */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  font-size: var(--fs-400);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  color: var(--color-muted);
-  text-decoration: none;
-  transition: all var(--dur-fast) var(--ease-standard);
-}
-
-.accion-btn:hover {
-  background-color: var(--color-hover-bg);
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-  transform: scale(1.05);
-}
-
-.eliminar {
-  color: var(--color-danger) !important;
-}
-
-.eliminar:hover {
-  background-color: var(--color-danger-bg) !important;
-  border-color: var(--color-danger) !important;
+/* ===== KEYFRAMES ===== */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
 }

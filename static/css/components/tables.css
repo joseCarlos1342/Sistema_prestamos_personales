@@ -78,8 +78,6 @@
 }
 
 /* ===== TABLE VARIANTS ===== */
-
-/* Tabla compacta */
 .table--compact th,
 .table--compact td {
   padding: var(--space-3);
@@ -95,7 +93,6 @@
   padding-right: var(--space-4);
 }
 
-/* Tabla con bordes */
 .table--bordered {
   border: 1px solid var(--color-border);
 }
@@ -105,12 +102,10 @@
   border: 1px solid var(--color-border);
 }
 
-/* Tabla sin hover */
 .table--no-hover tbody tr:hover {
   background-color: transparent;
 }
 
-/* Tabla con rayas alternas */
 .table--striped tbody tr:nth-child(even) {
   background-color: var(--color-surface);
 }
@@ -119,9 +114,7 @@
   background-color: var(--color-hover-bg);
 }
 
-/* ===== ESTADOS DE FILA ===== */
-
-/* Fila de estado pagado */
+/* ===== ROW STATES ===== */
 .table tbody tr.pagado,
 .table tbody tr.estado-pagado {
   opacity: 0.6;
@@ -133,7 +126,6 @@
   text-decoration: line-through;
 }
 
-/* Estados semánticos */
 .table tbody tr.success {
   background-color: var(--color-success-bg);
   border-color: var(--color-success-border);
@@ -154,16 +146,13 @@
   border-color: var(--color-info-border);
 }
 
-/* ===== CÉLULAS ESPECIALES ===== */
-
-/* Célula numérica */
+/* ===== SPECIAL CELLS ===== */
 .table .cell-number {
   text-align: right;
   font-family: var(--font-mono);
   font-weight: var(--font-weight-medium);
 }
 
-/* Célula de moneda */
 .table .cell-currency {
   text-align: right;
   font-family: var(--font-mono);
@@ -171,14 +160,12 @@
   color: var(--color-accent);
 }
 
-/* Célula de fecha */
 .table .cell-date {
   font-family: var(--font-mono);
   font-size: var(--fs-300);
   color: var(--color-muted);
 }
 
-/* Célula de acciones */
 .table .cell-actions {
   text-align: center;
   white-space: nowrap;
@@ -191,7 +178,31 @@
   justify-content: center;
 }
 
-/* ===== BADGES EN TABLA ===== */
+.acciones .eliminar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: var(--fs-400);
+  line-height: 1;
+  background: var(--color-surface);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+}
+
+.acciones .eliminar:hover {
+  background: var(--color-danger);
+  color: #fff;
+  border-color: var(--color-danger);
+  transform: scale(1.05);
+}
+
+/* ===== TABLE BADGES ===== */
 .table-badge {
   display: inline-flex;
   align-items: center;
@@ -227,25 +238,25 @@
   border: 1px solid var(--color-danger-border);
 }
 
-/* ===== RESPONSIVE TABLE ===== */
+/* ===== RESPONSIVE DESIGN ===== */
 
-/* Stack table en móvil */
+/* TABLET */
 @media (max-width: 768px) {
   .table--stack {
     border: none;
     box-shadow: none;
   }
-  
+
   .table--stack thead {
     display: none;
   }
-  
+
   .table--stack tbody,
   .table--stack tr {
     display: block;
     border: none;
   }
-  
+
   .table--stack tr {
     background-color: var(--color-card-bg);
     border: 1px solid var(--color-border);
@@ -254,7 +265,7 @@
     padding: var(--space-4);
     box-shadow: var(--shadow-1);
   }
-  
+
   .table--stack td {
     display: flex;
     justify-content: space-between;
@@ -263,11 +274,11 @@
     border: none;
     border-bottom: 1px solid var(--color-border);
   }
-  
+
   .table--stack td:last-child {
     border-bottom: none;
   }
-  
+
   .table--stack td::before {
     content: attr(data-label);
     font-weight: var(--font-weight-semibold);
@@ -277,13 +288,12 @@
     letter-spacing: 0.05em;
     flex: 1;
   }
-  
+
   .table--stack td .acciones {
     justify-content: flex-end;
   }
 }
 
-/* Scroll horizontal mejorado */
 .table-container::-webkit-scrollbar {
   height: 8px;
 }
@@ -301,9 +311,7 @@
   background-color: var(--color-muted);
 }
 
-/* ===== ESTILOS ESPECÍFICOS DE LA APP ===== */
-
-/* Tabla de préstamos */
+/* ===== APP-SPECIFIC STYLES ===== */
 .tabla-prestamos {
   width: 100%;
   border-collapse: collapse;
@@ -343,7 +351,6 @@
   border-bottom: none;
 }
 
-/* Estados específicos para préstamos */
 .tabla-prestamos .pagado {
   opacity: 0.6;
 }
@@ -351,6 +358,11 @@
 .tabla-prestamos .pagado td {
   text-decoration: line-through;
   color: var(--color-muted);
+}
+
+.tabla-prestamos .accion-btn {
+  opacity: 1;
+  transition: opacity var(--dur-base) var(--ease-standard);
 }
 
 /* ===== LOADING STATES ===== */
@@ -444,7 +456,7 @@
   opacity: 1;
 }
 
-/* ===== UTILIDADES ===== */
+/* ===== UTILITIES ===== */
 .text-center {
   text-align: center;
 }
@@ -453,32 +465,276 @@
   text-align: center;
 }
 
-/* ===== RESPONSIVE SPECIFIC ===== */
+/* MOBILE */
 @media (max-width: 480px) {
   .table th,
   .table td {
     padding: var(--space-3) var(--space-2);
     font-size: var(--fs-300);
   }
-  
+
   .table th:first-child,
   .table td:first-child {
     padding-left: var(--space-3);
   }
-  
+
   .table th:last-child,
   .table td:last-child {
     padding-right: var(--space-3);
   }
-  
+
   .table .acciones {
     gap: var(--space-1);
   }
-  
-  /* Hacer todas las tablas stackeable en móvil pequeño */
+
   .tabla-prestamos {
     display: block;
     overflow-x: auto;
     white-space: nowrap;
+  }
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] .table {
+  background-color: var(--color-card-bg);
+  border-color: var(--color-border);
+  color: var(--text-body);
+}
+
+:root[data-theme="dark"] .table thead th {
+  background-color: var(--color-surface-elevated);
+  border-bottom-color: var(--color-border);
+  color: var(--text-heading);
+}
+
+:root[data-theme="dark"] .table tbody tr {
+  border-bottom-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .table tbody tr:nth-child(even) {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+:root[data-theme="dark"] .table tbody tr:hover {
+  background-color: var(--color-hover-bg);
+  color: var(--text-heading);
+}
+
+:root[data-theme="dark"] .table td {
+  border-bottom-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .table .monto {
+  color: var(--color-accent-light);
+}
+
+:root[data-theme="dark"] .table .estado {
+  color: var(--text-body);
+}
+
+:root[data-theme="dark"] .table .fecha {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .table .estado-activo,
+:root[data-theme="dark"] .table .estado-pagado {
+  color: var(--color-success-text);
+  background-color: var(--color-success-bg);
+}
+
+:root[data-theme="dark"] .table .estado-vencido,
+:root[data-theme="dark"] .table .estado-atrasado {
+  color: var(--color-danger-text);
+  background-color: var(--color-danger-bg);
+}
+
+:root[data-theme="dark"] .table .estado-proximo,
+:root[data-theme="dark"] .table .estado-pendiente {
+  color: var(--color-warning-text);
+  background-color: var(--color-warning-bg);
+}
+
+:root[data-theme="dark"] .table--bordered {
+  border: 1px solid var(--color-border);
+}
+
+:root[data-theme="dark"] .table--bordered th,
+:root[data-theme="dark"] .table--bordered td {
+  border-left: 1px solid var(--color-border);
+}
+
+:root[data-theme="dark"] .table--striped tbody tr:nth-child(even) {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+:root[data-theme="dark"] .table--hover tbody tr:hover {
+  background-color: var(--color-hover-bg);
+  box-shadow: var(--shadow-1);
+}
+
+:root[data-theme="dark"] .table--compact th,
+:root[data-theme="dark"] .table--compact td {
+  border-bottom-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .table-responsive {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-card-bg);
+}
+
+:root[data-theme="dark"] .table .acciones .btn {
+  border-color: var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--text-body);
+}
+
+:root[data-theme="dark"] .table .acciones .btn:hover {
+  background: var(--color-hover-bg);
+  border-color: var(--color-primary-border);
+  color: var(--text-heading);
+}
+
+:root[data-theme="dark"] .table-pagination {
+  border-top-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--text-body);
+}
+
+/* ===== TABLA PAGOS ===== */
+.tabla-pagos {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.tabla-pagos .col-frecuencia {
+  width: 120px;
+}
+
+.tabla-pagos th,
+.tabla-pagos td {
+  text-align: center;
+}
+
+.tabla-pagos .th-frecuencia,
+.tabla-pagos .td-frecuencia {
+  width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== TABLA PAGOS DARK MODE ===== */
+:root[data-theme="dark"] .tabla-pagos {
+  background-color: var(--color-card-bg);
+  border: 1px solid var(--color-border);
+}
+
+:root[data-theme="dark"] .tabla-pagos thead {
+  background-color: var(--color-surface);
+  border-bottom: 2px solid var(--color-border);
+}
+
+:root[data-theme="dark"] .tabla-pagos th {
+  background-color: var(--color-surface);
+  color: var(--color-fg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:root[data-theme="dark"] .tabla-pagos td {
+  background-color: var(--color-card-bg);
+  color: var(--color-fg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:root[data-theme="dark"] .tabla-pagos .td-frecuencia {
+  background-color: var(--color-surface-elevated);
+  color: var(--color-fg);
+  font-weight: var(--font-weight-medium);
+}
+
+:root[data-theme="dark"] .tabla-pagos .estado-badge {
+  color: var(--color-fg);
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+}
+
+:root[data-theme="dark"] .tabla-pagos .estado-badge.estado-vencido {
+  background-color: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border-color: #dc2626;
+}
+
+:root[data-theme="dark"] .tabla-pagos .estado-badge.estado-proximo {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border-color: #d97706;
+}
+
+:root[data-theme="dark"] .tabla-pagos .estado-badge.estado-normal {
+  background-color: rgba(34, 197, 94, 0.15);
+  color: #86efac;
+  border-color: #16a34a;
+}
+
+:root[data-theme="dark"] .tabla-pagos tbody tr:hover {
+  background-color: var(--color-hover-bg);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .tabla-pagos tbody tr:hover td {
+  background-color: var(--color-hover-bg);
+}
+
+:root[data-theme="dark"] .tabla-pagos .cliente-cell strong {
+  color: var(--color-fg) !important;
+}
+
+:root[data-theme="dark"] .tabla-pagos .cliente-cell small {
+  color: var(--color-fg-muted) !important;
+}
+
+:root[data-theme="dark"] .tabla-pagos .fecha-cell time {
+  color: var(--color-fg) !important;
+}
+
+:root[data-theme="dark"] .tabla-pagos .dias-info {
+  color: var(--color-fg-muted) !important;
+}
+
+/* ===== ACCESSIBILITY ===== */
+@media (prefers-reduced-motion: reduce) {
+  .table-skeleton-cell {
+    animation: none;
+  }
+
+  .table tbody tr,
+  .table th.sortable {
+    transition: none;
+  }
+}
+
+/* ===== PRINT STYLES ===== */
+@media print {
+  .table {
+    background: #fff;
+    border: 1px solid #000;
+    box-shadow: none;
+  }
+
+  .table th,
+  .table td {
+    background: #fff;
+    color: #000;
+    border: 1px solid #000;
+  }
+
+  .table .acciones {
+    display: none;
+  }
+
+  .table-skeleton,
+  .table--loading {
+    display: none;
   }
 }

@@ -66,8 +66,8 @@ class AlertSystem {
         // Limitar número de alertas
         this.enforceMaxAlerts();
 
-        // Auto-dismiss (errores no se auto-cierran por defecto)
-        if (persistMs > 0 && !['error', 'danger'].includes(normalizedType)) {
+        // Auto-dismiss (todas las alertas se auto-cierran)
+        if (persistMs > 0) {
             setTimeout(() => this.dismiss(alert), persistMs);
         }
 
@@ -86,9 +86,9 @@ class AlertSystem {
             alert.classList.add('alerta--entering');
         });
 
-        // Auto-dismiss para alertas server-side
+        // Auto-dismiss para alertas server-side (todas las alertas después de 3 segundos)
         const category = alert.dataset.category;
-        if (alert.dataset.autoDismiss === 'true' && !['error', 'danger'].includes(category)) {
+        if (alert.dataset.autoDismiss === 'true') {
             setTimeout(() => this.dismiss(alert), 3000);
         }
     }
@@ -131,7 +131,7 @@ class AlertSystem {
         return this.show({ type: 'success', message, persistMs });
     }
 
-    error(message, persistMs = 0) { // Los errores no se auto-cierran
+    error(message, persistMs = 3000) { // Los errores también se auto-cierran
         return this.show({ type: 'error', message, persistMs });
     }
 
@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Debug en desarrollo
-if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+if (typeof window !== 'undefined' && window.location && window.location.hostname === 'localhost') {
     window.AlertsDebug = alertSystem;
     console.log('🔧 AlertSystem debug disponible como window.AlertsDebug');
 }

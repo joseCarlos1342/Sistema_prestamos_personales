@@ -63,9 +63,6 @@ a {
   transition: color var(--dur-fast) var(--ease-standard);
 }
 
-a:hover {
-  color: var(--color-primary-hover);
-}
 
 /* Listas */
 ul, ol {

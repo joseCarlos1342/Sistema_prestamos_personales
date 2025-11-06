@@ -22,22 +22,18 @@
 }
 
 /* ===== BADGE VARIANTS ===== */
-
-/* Primary Badge */
 .badge--primary {
   background-color: var(--color-primary);
   color: var(--color-primary-contrast);
   border-color: var(--color-primary);
 }
 
-/* Accent Badge (crisis-aware) */
 .badge--accent {
   background-color: var(--color-accent);
   color: var(--color-primary-contrast);
   border-color: var(--color-accent);
 }
 
-/* Success Badge */
 .badge--success {
   background-color: var(--color-success);
   color: #fff;
@@ -50,7 +46,6 @@
   border-color: var(--color-success-border);
 }
 
-/* Warning Badge */
 .badge--warning {
   background-color: var(--color-warning);
   color: #fff;
@@ -63,7 +58,6 @@
   border-color: var(--color-warning-border);
 }
 
-/* Danger Badge */
 .badge--danger {
   background-color: var(--color-danger);
   color: #fff;
@@ -76,7 +70,6 @@
   border-color: var(--color-danger-border);
 }
 
-/* Info Badge */
 .badge--info {
   background-color: var(--color-info);
   color: #fff;
@@ -89,14 +82,12 @@
   border-color: var(--color-info-border);
 }
 
-/* Secondary Badge */
 .badge--secondary {
   background-color: var(--color-surface);
   color: var(--color-fg);
   border-color: var(--color-border);
 }
 
-/* Outline Badge */
 .badge--outline {
   background-color: transparent;
   color: var(--color-fg);
@@ -173,7 +164,6 @@
   line-height: 1;
 }
 
-/* Icono solo (sin texto) */
 .badge--icon-only {
   padding: var(--space-1);
   aspect-ratio: 1;
@@ -357,25 +347,25 @@
 
 /* ===== BADGES EN CONTEXTO ===== */
 
-/* Badge en card header */
 .card__header .badge {
   margin-left: auto;
 }
 
-/* Badge en table cell */
 .table .badge {
   margin-left: auto;
   margin-right: 0;
 }
 
-/* Badge en nav link */
+.nav-link {
+  position: relative;
+}
+
 .nav-link .badge {
   margin-left: var(--space-1);
 }
 
 /* ===== ESTILOS ESPECÍFICOS DE LA APP ===== */
 
-/* Badge para estados de préstamo */
 .badge--prestamo-activo {
   background-color: var(--color-success-bg);
   color: var(--color-success);
@@ -401,7 +391,6 @@
   border-color: var(--color-warning-border);
 }
 
-/* Badge para niveles de riesgo */
 .badge--riesgo-bajo {
   background-color: var(--color-success);
   color: #fff;
@@ -417,36 +406,185 @@
   color: #fff;
 }
 
-/* Contador de alertas (compatible con código existente) */
 .alerta-notificacion {
   position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 8px;
-  height: 8px;
+  top: -6px;
+  right: -6px;
+  width: 12px;
+  height: 12px;
   background-color: var(--color-danger);
   border: 2px solid var(--color-bg);
   border-radius: 50%;
   animation: pulse 2s infinite;
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
+  z-index: 10;
 }
 
-/* ===== RESPONSIVE ===== */
+/* ===== RESPONSIVE DESIGN ===== */
+
+/* MOBILE */
 @media (max-width: 480px) {
   .badge-group {
     flex-direction: column;
     align-items: stretch;
   }
-  
+
   .badge-group--compact {
     flex-direction: row;
     flex-wrap: wrap;
   }
-  
-  /* Badges más grandes en móvil para mejor touch target */
+
   .badge--clickable {
     min-height: 32px;
     padding: var(--space-2) var(--space-3);
     font-size: var(--fs-300);
+  }
+
+  /* Mejora para alerta-notificacion en móvil */
+  .nav-links-mobile .alerta-notificacion {
+    top: 8px;
+    right: 8px;
+    width: 14px;
+    height: 14px;
+    border: 3px solid var(--color-bg);
+    box-shadow: 0 3px 6px rgba(239, 68, 68, 0.4);
+  }
+}
+
+/* Desktop navigation alerts */
+@media (min-width: 1024px) {
+  .nav-links-primary .nav-link,
+  .nav-links-expanded .nav-link {
+    overflow: visible !important;
+  }
+
+  /* Reset transforms for better visual consistency */
+  .nav-links-primary .nav-link:hover,
+  .nav-links-expanded .nav-link:hover {
+    transform: none !important;
+  }
+
+  .nav-links-primary .nav-link:focus-visible,
+  .nav-links-expanded .nav-link:focus-visible {
+    transform: none !important;
+  }
+
+  .nav-links-primary .nav-link:active,
+  .nav-links-expanded .nav-link:active {
+    transform: none !important;
+  }
+
+  /* Fix for the problematic ::before element */
+  .nav-links-primary .nav-link::before,
+  .nav-links-expanded .nav-link::before {
+    display: none !important;
+  }
+
+  /* Admin link - unified border and border-radius in light mode */
+  .nav-links-primary .admin-link,
+  .nav-links-expanded .admin-link {
+    border: 2px solid transparent !important;
+    border-radius: var(--radius-full) !important;
+    background-color: var(--color-warning-bg) !important;
+    color: var(--color-warning) !important;
+  }
+
+  /* Admin link hover - enhanced yellow/orange like nav-links style */
+  .nav-links-primary .admin-link:hover,
+  .nav-links-expanded .admin-link:hover {
+    background: linear-gradient(135deg, var(--color-warning) 0%, #d97706 100%) !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    transform: none !important;
+    box-shadow:
+      var(--shadow-4),
+      0 0 20px rgba(245, 158, 11, 0.4) !important;
+  }
+
+  /* Logout link - unified border and border-radius in light mode */
+  .nav-links-primary .logout-link,
+  .nav-links-expanded .logout-link {
+    border: 2px solid transparent !important;
+    border-radius: var(--radius-full) !important;
+    background-color: var(--color-danger-bg) !important;
+    color: var(--color-danger) !important;
+  }
+
+  /* Logout link hover - enhanced red like nav-links style */
+  .nav-links-primary .logout-link:hover,
+  .nav-links-expanded .logout-link:hover {
+    background: linear-gradient(135deg, var(--color-danger) 0%, #dc2626 100%) !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    transform: none !important;
+    box-shadow:
+      var(--shadow-4),
+      0 0 20px rgba(239, 68, 68, 0.4) !important;
+  }
+
+  :root[data-theme="dark"] .nav-links-primary .nav-link:hover,
+  :root[data-theme="dark"] .nav-links-expanded .nav-link:hover {
+    transform: none !important;
+    backdrop-filter: none !important;
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%) !important;
+    color: var(--color-primary-contrast) !important;
+    border-color: var(--color-primary) !important;
+    box-shadow:
+      0 4px 12px rgba(var(--color-primary-rgb), 0.3),
+      0 0 20px rgba(var(--color-primary-rgb), 0.2) !important;
+  }
+
+  /* Admin link - keep light mode colors but unified border and border-radius */
+  :root[data-theme="dark"] .nav-links-primary .admin-link,
+  :root[data-theme="dark"] .nav-links-expanded .admin-link {
+    border: 2px solid transparent !important;
+    border-radius: var(--radius-full) !important;
+    background-color: var(--color-warning-bg) !important;
+    color: var(--color-warning) !important;
+  }
+
+  :root[data-theme="dark"] .nav-links-primary .admin-link:hover,
+  :root[data-theme="dark"] .nav-links-expanded .admin-link:hover {
+    background: linear-gradient(135deg, var(--color-warning) 0%, #d97706 100%) !important;
+    color: #fff !important;
+    border-color: var(--color-warning) !important;
+    transform: none !important;
+    backdrop-filter: none !important;
+    box-shadow:
+      0 4px 12px rgba(245, 158, 11, 0.4),
+      0 0 20px rgba(245, 158, 11, 0.3) !important;
+  }
+
+  /* Logout link - keep light mode colors but unified border and border-radius */
+  :root[data-theme="dark"] .nav-links-primary .logout-link,
+  :root[data-theme="dark"] .nav-links-expanded .logout-link {
+    border: 2px solid transparent !important;
+    border-radius: var(--radius-full) !important;
+    background-color: var(--color-danger-bg) !important;
+    color: var(--color-danger) !important;
+  }
+
+  :root[data-theme="dark"] .nav-links-primary .logout-link:hover,
+  :root[data-theme="dark"] .nav-links-expanded .logout-link:hover {
+    background: linear-gradient(135deg, var(--color-danger) 0%, #dc2626 100%) !important;
+    color: #fff !important;
+    border-color: var(--color-danger) !important;
+    transform: none !important;
+    backdrop-filter: none !important;
+    box-shadow:
+      0 4px 12px rgba(239, 68, 68, 0.4),
+      0 0 20px rgba(239, 68, 68, 0.3) !important;
+  }
+
+  .nav-links-primary .alerta-notificacion,
+  .nav-links-expanded .alerta-notificacion {
+    top: -8px;
+    right: -8px;
+    width: 14px;
+    height: 14px;
+    border: 3px solid var(--color-bg);
+    box-shadow: 0 3px 6px rgba(239, 68, 68, 0.4);
+    z-index: 50;
   }
 }
 

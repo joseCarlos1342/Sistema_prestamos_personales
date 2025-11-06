@@ -41,23 +41,15 @@
   --color-info-bg: #eff6ff;
   --color-info-border: #93c5fd;
   
-  /* ===== GRADIENTES ESPECTACULARES ===== */
-  --gradient-primary: linear-gradient(135deg, 
-    rgb(var(--color-primary-rgb)) 0%, 
-    hsl(from rgb(var(--color-primary-rgb)) h s calc(l - 10)) 100%);
-  --gradient-accent: linear-gradient(135deg, 
-    rgb(var(--color-accent-rgb)) 0%, 
-    hsl(from rgb(var(--color-accent-rgb)) h s calc(l - 10)) 100%);
-  --gradient-rainbow: linear-gradient(135deg, 
-    #667eea 0%, #764ba2 25%, #f093fb 50%, #f5576c 75%, #4facfe 100%);
-  --gradient-fire: linear-gradient(135deg, 
-    #ff9a9e 0%, #fad0c4 50%, #ffd1ff 100%);
-  --gradient-ocean: linear-gradient(135deg, 
-    #667eea 0%, #764ba2 50%, #89f7fe 100%);
-  --gradient-sunset: linear-gradient(135deg, 
-    #fa709a 0%, #fee140 50%, #fa8c8c 100%);
-  --gradient-aurora: linear-gradient(135deg, 
-    #a8edea 0%, #fed6e3 50%, #d299c2 100%);
+  /* ===== GRADIENTES ===== */
+  --gradient-primary: linear-gradient(135deg, #2b6cb0 0%, #1e40af 100%);
+  --gradient-accent: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  --gradient-bg: linear-gradient(135deg,
+    rgba(15, 23, 42, 0.95) 0%,
+    rgba(30, 41, 59, 0.9) 25%,
+    rgba(51, 65, 85, 0.85) 50%,
+    rgba(30, 41, 59, 0.9) 75%,
+    rgba(15, 23, 42, 0.95) 100%);
   
   /* ===== EFECTOS DE BRILLO RGB ===== */
   --glow-primary: 0 0 20px rgba(var(--color-primary-rgb), 0.4);

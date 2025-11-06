@@ -1,48 +1,80 @@
 /**
- * Sistema de Shortcuts de Teclado
- * Navegación rápida y acciones con teclado
+ * ============================================================================
+ * KEYBOARD SHORTCUTS MANAGER - COMPREHENSIVE NAVIGATION SYSTEM
+ * ============================================================================
+ *
+ * Keyboard shortcuts and navigation system for loan management application
+ * Integrated with design system, accessibility, and performance optimization
+ * WCAG 2.2 AA compliant with comprehensive keyboard navigation
  */
+
+// Prevenir declaración duplicada - verificar instancia en lugar de clase
+if (typeof window.keyboardShortcuts !== 'undefined') {
+    console.warn('⚠️ KeyboardShortcuts already loaded, skipping duplicate initialization...');
+} else {
 
 class KeyboardShortcuts {
     constructor() {
         this.shortcuts = new Map();
         this.isEnabled = true;
         this.modal = null;
-        this.init();
+        this.debounceTimeout = null;
+        this.lastAction = null;
+        this.accessibility = {
+            announcer: null,
+            focusHistory: []
+        };
+
+        // Detectar si es dispositivo móvil
+        this.isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i.test(navigator.userAgent) ||
+                        ('ontouchstart' in window) ||
+                        (navigator.maxTouchPoints > 0) ||
+                        window.innerWidth <= 768;
+
+        if (this.isMobile) {
+            console.log('📱 Mobile device detected - keyboard shortcuts disabled');
+            this.isEnabled = false;
+        } else {
+            this.init();
+        }
     }
 
     init() {
+        this.createAccessibilityAnnouncer();
         this.setupDefaultShortcuts();
         this.attachEventListeners();
-        this.createHelpModal();
+        this.setupAriaLabels();
+        this.logInitialization();
     }
 
     setupDefaultShortcuts() {
-        // Navegación principal (usando Alt para evitar conflictos del navegador)
-        this.addShortcut('alt+d', () => this.navigate('/dashboard_unificado'), 'Ir al Dashboard');
-        this.addShortcut('alt+p', () => this.navigate('/nuevo'), 'Nuevo Préstamo');
-        this.addShortcut('alt+a', () => this.navigate('/abonar'), 'Registrar Abono');
-        this.addShortcut('alt+c', () => this.navigate('/clientes'), 'Gestión de Clientes');
-        this.addShortcut('alt+r', () => this.navigate('/alertas'), 'Ver Alertas');
-        this.addShortcut('alt+s', () => this.navigate('/simulador'), 'Simulador de Préstamos');
-        
-        // Acciones rápidas
-        this.addShortcut('alt+f', () => this.focusSearch(), 'Buscar');
-        this.addShortcut('ctrl+enter', () => this.submitForm(), 'Enviar Formulario');
-        this.addShortcut('ctrl+/', () => this.showHelp(), 'Mostrar Ayuda');
-        
-        // Funciones especiales
-        this.addShortcut('f5', () => this.refreshData(), 'Actualizar Datos');
-        this.addShortcut('ctrl+shift+p', () => this.printPage(), 'Imprimir Página');
-        
-        // Navegación por tablas
-        this.addShortcut('j', () => this.navigateTable('down'), 'Siguiente fila (tabla)');
-        this.addShortcut('k', () => this.navigateTable('up'), 'Anterior fila (tabla)');
-        this.addShortcut('enter', () => this.selectTableRow(), 'Seleccionar fila');
-        
-        // Acciones rápidas especiales
-        this.addShortcut('alt+1', () => this.quickAction('dashboard'), 'Dashboard Rápido');
-        this.addShortcut('alt+2', () => this.quickAction('search-client'), 'Buscar Cliente');
+        // PRIMARY NAVIGATION (Alt key to avoid browser conflicts)
+        this.addShortcut('alt+d', () => this.navigate('/dashboard_unificado'), 'Go to Dashboard');
+        this.addShortcut('alt+p', () => this.navigate('/nuevo'), 'New Loan');
+        this.addShortcut('alt+a', () => this.navigate('/abonar'), 'Record Payment');
+        this.addShortcut('alt+c', () => this.navigate('/clientes'), 'Client Management');
+        this.addShortcut('alt+l', () => this.navigate('/alertas'), 'View Alerts (was Alt+R)');
+        this.addShortcut('alt+s', () => this.navigate('/simulador'), 'Loan Simulator');
+
+        // QUICK ACTIONS
+        this.addShortcut('alt+f', () => this.focusSearch(), 'Focus Search');
+        this.addShortcut('ctrl+enter', () => this.submitForm(), 'Submit Form');
+        this.addShortcut('ctrl+/', () => this.showHelp(), 'Show Help');
+        this.addShortcut('ctrl+shift+/', () => this.showHelp(), 'Show Help (Alternative)');
+        this.addShortcut('escape', () => this.handleEscape(), 'Close Modal/Dialog');
+
+        // SPECIAL FUNCTIONS
+        this.addShortcut('f5', () => this.refreshData(), 'Refresh Data');
+        this.addShortcut('ctrl+shift+p', () => this.printPage(), 'Print Page');
+        this.addShortcut('alt+home', () => this.navigate('/'), 'Go to Home');
+        this.addShortcut('alt+shift+l', () => this.toggleTheme(), 'Toggle Theme (Light/Dark)');
+
+        // TABLE NAVIGATION
+        this.addShortcut('j', () => this.navigateTable('down'), 'Next table row');
+        this.addShortcut('k', () => this.navigateTable('up'), 'Previous table row');
+        this.addShortcut('enter', () => this.selectTableRow(), 'Select table row');
+        this.addShortcut('home', () => this.navigateTable('first'), 'First table row');
+        this.addShortcut('end', () => this.navigateTable('last'), 'Last table row');
     }
 
     addShortcut(keys, action, description) {
@@ -50,117 +82,262 @@ class KeyboardShortcuts {
         this.shortcuts.set(normalizedKeys, {
             action,
             description,
-            keys: keys.toUpperCase()
+            keys: keys.toUpperCase(),
+            originalKeys: keys
         });
     }
 
     normalizeKeys(keys) {
-        return keys.toLowerCase()
+        const keyParts = keys.toLowerCase()
             .replace(/\s+/g, '')
-            .split('+')
-            .sort()
-            .join('+');
+            .replace('/', 'slash')  // Normalizar slash para evitar problemas
+            .split('+');
+
+        // Usar el mismo orden que getKeysFromEvent: ctrl, alt, shift, luego tecla
+        const sortedKeys = [];
+        if (keyParts.includes('ctrl')) sortedKeys.push('ctrl');
+        if (keyParts.includes('alt')) sortedKeys.push('alt');
+        if (keyParts.includes('shift')) sortedKeys.push('shift');
+
+        // Agregar teclas que no sean modificadores al final
+        const nonModifiers = keyParts.filter(k => !['ctrl', 'alt', 'shift'].includes(k));
+        sortedKeys.push(...nonModifiers);
+
+        return sortedKeys.join('+');
     }
 
     attachEventListeners() {
         document.addEventListener('keydown', (e) => {
             // Verificaciones más robustas
-            if (!this.isEnabled) return;
-            
-            // No interceptar si el usuario está escribiendo
-            if (this.isTyping(e.target)) return;
-            
-            // No interceptar si hay modales abiertos (más específico)
-            if (document.querySelector('.modal.show, .modal[style*="display: flex"]')) return;
-            
-            // No interceptar si el evento ya fue procesado
-            if (e.defaultPrevented) return;
-            
+            if (!this.isEnabled) {
+                console.log('⌨️ Shortcuts disabled, skipping...');
+                return;
+            }
+
+            // No interceptar solo si REALMENTE está escribiendo
+            const isTypingCheck = this.isTyping(e.target);
+            if (isTypingCheck) {
+                console.log('⌨️ User is actively typing, skipping shortcut detection');
+                return;
+            }
+
+            // Solo verificar modales críticos (no todos)
+            const criticalModals = document.querySelectorAll('.modal.show[data-bs-backdrop="static"], .swal2-container');
+            if (criticalModals.length > 0) {
+                console.log('⌨️ Critical modal open, skipping shortcuts');
+                return;
+            }
+
             const keys = this.getKeysFromEvent(e);
+            console.log(`⌨️ Key combination detected: ${keys}`);
+
             const shortcut = this.shortcuts.get(keys);
-            
+
             if (shortcut) {
+                console.log(`⌨️ Shortcut found: ${shortcut.keys} - ${shortcut.description}`);
+
                 // Prevenir el comportamiento por defecto del navegador
                 e.preventDefault();
-                e.stopImmediatePropagation();
-                
+                e.stopPropagation();
+
                 try {
-                    console.log(`🎹 Ejecutando atajo: ${shortcut.keys}`);
-                    shortcut.action();
-                    
-                    // Solo mostrar feedback en página principal para evitar intrusión
-                    if (window.location.pathname === '/' || window.location.pathname === '/dashboard_unificado') {
+                    // Prevent rapid successive actions (reducido de 500ms a 200ms)
+                    if (this.lastAction === shortcut.keys && Date.now() - (this.lastActionTime || 0) < 200) {
+                        console.log('⌨️ Shortcut debounced, skipping execution');
+                        return;
+                    }
+
+                    console.log(`⌨️ Executing shortcut: ${shortcut.keys}`);
+                    this.announceAction(shortcut.description);
+
+                    this.lastAction = shortcut.keys;
+                    this.lastActionTime = Date.now();
+
+                    // Ejecutar la acción en el próximo tick para evitar conflictos
+                    setTimeout(() => {
+                        shortcut.action();
+                    }, 0);
+
+                    // Show visual feedback on main pages
+                    if (this.shouldShowFeedback()) {
                         this.showShortcutFeedback(shortcut.keys);
                     }
+
                 } catch (error) {
-                    console.error('❌ Error ejecutando shortcut:', error);
-                    if (typeof Alerts !== 'undefined') {
-                        Alerts.error('Error ejecutando atajo de teclado');
+                    console.error('❌ Error executing shortcut:', error);
+                    this.announceError('Shortcut execution failed');
+
+                    if (typeof Alerts !== 'undefined' && Alerts.error) {
+                        Alerts.error('Error executing keyboard shortcut');
                     }
                 }
+            } else {
+                console.log(`⌨️ No shortcut found for: ${keys}`);
             }
         }, true); // Usar capture phase para mayor prioridad
 
-        // Deshabilitar shortcuts cuando hay modales abiertos
-        document.addEventListener('show.bs.modal', () => {
-            this.isEnabled = false;
+        // Deshabilitar shortcuts solo para modales críticos
+        document.addEventListener('show.bs.modal', (e) => {
+            const modal = e.target;
+            if (modal.hasAttribute('data-bs-backdrop') && modal.getAttribute('data-bs-backdrop') === 'static') {
+                console.log('⌨️ Critical modal opening, disabling shortcuts');
+                this.isEnabled = false;
+            }
         });
 
-        document.addEventListener('hidden.bs.modal', () => {
-            this.isEnabled = true;
+        document.addEventListener('hidden.bs.modal', (e) => {
+            const modal = e.target;
+            if (modal.hasAttribute('data-bs-backdrop') && modal.getAttribute('data-bs-backdrop') === 'static') {
+                console.log('⌨️ Critical modal closed, enabling shortcuts');
+                this.isEnabled = true;
+            }
+        });
+
+        // Re-habilitar shortcuts cuando se cierra cualquier modal crítico
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal') || e.target.classList.contains('modal-backdrop')) {
+                setTimeout(() => {
+                    const openModals = document.querySelectorAll('.modal.show');
+                    if (openModals.length === 0) {
+                        console.log('⌨️ No modals open, ensuring shortcuts are enabled');
+                        this.isEnabled = true;
+                    }
+                }, 100);
+            }
         });
     }
 
     getKeysFromEvent(e) {
         const keys = [];
-        
+
         if (e.ctrlKey || e.metaKey) keys.push('ctrl');
         if (e.altKey) keys.push('alt');
         if (e.shiftKey) keys.push('shift');
-        
-        const key = e.key.toLowerCase();
-        if (key !== 'control' && key !== 'alt' && key !== 'shift' && key !== 'meta') {
-            keys.push(key === ' ' ? 'space' : key);
+
+        let key = e.key.toLowerCase();
+
+        // Normalizar teclas especiales
+        const keyMap = {
+            ' ': 'space',
+            '/': 'slash',
+            '\\': 'backslash',
+            '`': 'backtick',
+            '~': 'tilde',
+            '!': 'exclamation',
+            '@': 'at',
+            '#': 'hash',
+            '$': 'dollar',
+            '%': 'percent',
+            '^': 'caret',
+            '&': 'ampersand',
+            '*': 'asterisk',
+            '(': 'leftparen',
+            ')': 'rightparen',
+            '-': 'minus',
+            '_': 'underscore',
+            '=': 'equals',
+            '+': 'plus',
+            '[': 'leftbracket',
+            ']': 'rightbracket',
+            '{': 'leftbrace',
+            '}': 'rightbrace',
+            ';': 'semicolon',
+            ':': 'colon',
+            "'": 'apostrophe',
+            '"': 'quote',
+            ',': 'comma',
+            '.': 'period',
+            '<': 'less',
+            '>': 'greater',
+            '?': 'question'
+        };
+
+        if (keyMap[key]) {
+            key = keyMap[key];
         }
-        
-        return keys.sort().join('+');
+
+        // Solo agregar la tecla si no es un modificador
+        if (!['control', 'alt', 'shift', 'meta'].includes(key)) {
+            keys.push(key);
+        }
+
+        // Ordenar modificadores de forma consistente: ctrl, alt, shift, luego tecla
+        const sortedKeys = [];
+        if (keys.includes('ctrl')) sortedKeys.push('ctrl');
+        if (keys.includes('alt')) sortedKeys.push('alt');
+        if (keys.includes('shift')) sortedKeys.push('shift');
+
+        // Agregar teclas que no sean modificadores al final
+        const nonModifiers = keys.filter(k => !['ctrl', 'alt', 'shift'].includes(k));
+        sortedKeys.push(...nonModifiers);
+
+        return sortedKeys.join('+');
     }
 
     isTyping(element) {
-        // Lista más completa de elementos donde NO interceptar teclas
-        const typingElements = ['INPUT', 'TEXTAREA', 'SELECT'];
-        const typingTypes = ['text', 'password', 'email', 'number', 'search', 'tel', 'url'];
-        
+        // Solo bloquear si REALMENTE está escribiendo
+        if (!element) {
+            console.log('⌨️ No target element, allowing shortcuts');
+            return false;
+        }
+
+        // Lista específica de elementos donde NO interceptar teclas
+        const typingElements = ['INPUT', 'TEXTAREA'];
+        const editableTypes = ['text', 'password', 'email', 'number', 'search', 'tel', 'url'];
+
+        // Verificar inputs activos y enfocados
         if (typingElements.includes(element.tagName)) {
-            // Para inputs, verificar que sea un tipo editable
             if (element.tagName === 'INPUT') {
                 const inputType = (element.type || 'text').toLowerCase();
-                return typingTypes.includes(inputType);
+                const isEditableType = editableTypes.includes(inputType);
+                const isFocused = document.activeElement === element;
+
+                console.log(`⌨️ Input check: type=${inputType}, editable=${isEditableType}, focused=${isFocused}`);
+                return isEditableType && isFocused;
             }
+
+            // TEXTAREA siempre bloquea si está enfocado
+            const isFocused = document.activeElement === element;
+            console.log(`⌨️ Textarea check: focused=${isFocused}`);
+            return isFocused;
+        }
+
+        // Verificar contenido editable solo si está enfocado
+        if ((element.contentEditable === 'true' || element.isContentEditable) && document.activeElement === element) {
+            console.log('⌨️ ContentEditable element focused, blocking shortcuts');
             return true;
         }
-        
-        // Verificar contenido editable
-        if (element.contentEditable === 'true' || element.isContentEditable) {
+
+        // Verificar si el elemento activo está dentro de un contenedor editable
+        const activeElement = document.activeElement;
+        if (activeElement && activeElement.closest('[contenteditable="true"]')) {
+            console.log('⌨️ Active element inside contenteditable, blocking shortcuts');
             return true;
         }
-        
-        // Verificar si está dentro de un elemento editable
-        if (element.closest('[contenteditable="true"]')) {
+
+        // Verificar role="textbox" solo si está enfocado
+        if (element.getAttribute('role') === 'textbox' && document.activeElement === element) {
+            console.log('⌨️ Textbox role focused, blocking shortcuts');
             return true;
         }
-        
-        // Verificar role="textbox"
-        if (element.getAttribute('role') === 'textbox') {
-            return true;
-        }
-        
+
+        console.log(`⌨️ Element ${element.tagName} not blocking shortcuts`);
         return false;
     }
 
     // Acciones de navegación
     navigate(url) {
-        Loading.show('Navegando...');
+        if (typeof Loading !== 'undefined' && Loading.show) {
+            Loading.show('Navigating...', false);
+        }
+
+        // Save focus history for back navigation
+        this.accessibility.focusHistory.push({
+            element: document.activeElement,
+            url: window.location.href,
+            timestamp: Date.now()
+        });
+
         window.location.href = url;
     }
 
@@ -183,19 +360,13 @@ class KeyboardShortcuts {
                 return;
             }
         }
-        
-        // Solo mostrar mensaje si no está en una página con búsqueda
-        if (document.querySelector('table') && typeof Alerts !== 'undefined') {
-            Alerts.info('No hay campo de búsqueda en esta página');
-        }
-    }
 
-    closeModal() {
-        const modal = document.querySelector('.modal.show');
-        if (modal) {
-            const modalInstance = bootstrap.Modal.getInstance(modal);
-            if (modalInstance) {
-                modalInstance.hide();
+        // Show message only if on a page with tables but no search field
+        if (document.querySelector('table')) {
+            this.announceError('No search field found on this page');
+
+            if (typeof Alerts !== 'undefined' && Alerts.info) {
+                Alerts.info('No search field found on this page');
             }
         }
     }
@@ -211,48 +382,116 @@ class KeyboardShortcuts {
     }
 
     refreshData() {
-        Loading.show('Actualizando datos...');
-        location.reload();
-    }
-
-    generateBackup() {
-        const backupButton = document.querySelector('[data-action="backup"]');
-        if (backupButton) {
-            backupButton.click();
-        } else {
-            if (typeof Alerts !== 'undefined') {
-                Alerts.info('Función de respaldo no disponible en esta página');
-            }
+        if (typeof Loading !== 'undefined' && Loading.show) {
+            Loading.show('Refreshing data...', false);
         }
+
+        this.announceAction('Refreshing page data');
+        location.reload();
     }
 
     printPage() {
         window.print();
     }
 
-    // Navegación por tablas
+    toggleTheme() {
+        try {
+            // Usar la misma lógica que base.html para consistencia
+            const root = document.documentElement;
+
+            // Obtener tema actual (igual que getInitialTheme en base.html)
+            let currentTheme;
+            try {
+                currentTheme = localStorage.getItem('theme-preference') || root.getAttribute('data-theme') || 'light';
+            } catch (e) {
+                currentTheme = root.getAttribute('data-theme') || 'light';
+            }
+
+            // Alternar tema
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+
+            // Aplicar tema (igual que en base.html)
+            root.setAttribute('data-theme', newTheme);
+
+            // Manejar clase dark-theme para compatibilidad
+            if (newTheme === 'dark') {
+                root.classList.add('dark-theme');
+            } else {
+                root.classList.remove('dark-theme');
+            }
+
+            // Guardar preferencia en localStorage (igual que base.html)
+            try {
+                localStorage.setItem('theme-preference', newTheme);
+            } catch (e) {
+                console.warn('Could not save theme preference to localStorage:', e);
+            }
+
+            // Anunciar cambio para accesibilidad
+            this.announceAction(`Theme switched to ${newTheme} mode`);
+
+            console.log(`🎨 Theme toggled: ${currentTheme} → ${newTheme}`);
+
+        } catch (error) {
+            console.error('Error toggling theme:', error);
+            this.announceError('Could not change theme');
+        }
+    }
+
+    // TABLE NAVIGATION
     navigateTable(direction) {
         const table = document.querySelector('table tbody');
-        if (!table) return;
-
-        const rows = Array.from(table.querySelectorAll('tr'));
-        const currentRow = table.querySelector('tr.selected, tr.active');
-        
-        let newIndex = 0;
-        if (currentRow) {
-            const currentIndex = rows.indexOf(currentRow);
-            newIndex = direction === 'down' ? 
-                Math.min(currentIndex + 1, rows.length - 1) :
-                Math.max(currentIndex - 1, 0);
+        if (!table) {
+            this.announceError('No table found on this page');
+            return;
         }
 
-        // Limpiar selección anterior
-        rows.forEach(row => row.classList.remove('selected', 'active'));
-        
-        // Seleccionar nueva fila
+        const rows = Array.from(table.querySelectorAll('tr:not(.d-none):not([style*="display: none"])'));
+        if (rows.length === 0) {
+            this.announceError('No visible table rows found');
+            return;
+        }
+
+        const currentRow = table.querySelector('tr.selected, tr.active');
+        let newIndex = 0;
+
+        if (currentRow) {
+            const currentIndex = rows.indexOf(currentRow);
+            switch (direction) {
+                case 'down':
+                    newIndex = Math.min(currentIndex + 1, rows.length - 1);
+                    break;
+                case 'up':
+                    newIndex = Math.max(currentIndex - 1, 0);
+                    break;
+                case 'first':
+                    newIndex = 0;
+                    break;
+                case 'last':
+                    newIndex = rows.length - 1;
+                    break;
+                default:
+                    newIndex = currentIndex;
+            }
+        }
+
+        // Clear previous selection
+        rows.forEach(row => {
+            row.classList.remove('selected', 'active');
+            row.removeAttribute('aria-selected');
+        });
+
+        // Select new row
         if (rows[newIndex]) {
-            rows[newIndex].classList.add('selected');
-            rows[newIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            const newRow = rows[newIndex];
+            newRow.classList.add('selected');
+            newRow.setAttribute('aria-selected', 'true');
+            newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            // Announce row selection
+            const rowText = newRow.textContent.trim().replace(/\s+/g, ' ');
+            const rowNumber = newIndex + 1;
+            this.announceAction(`Row ${rowNumber} of ${rows.length} selected: ${rowText.substring(0, 100)}`);
         }
     }
 
@@ -274,169 +513,6 @@ class KeyboardShortcuts {
         }
     }
 
-    quickAction(action) {
-        switch (action) {
-            case 'dashboard':
-                this.showQuickStats();
-                break;
-            case 'search-client':
-                this.showClientSearch();
-                break;
-            case 'new-loan':
-                this.showQuickLoan();
-                break;
-        }
-    }
-
-    showQuickStats() {
-        // Crear modal rápido con estadísticas
-        const statsModal = document.createElement('div');
-        statsModal.innerHTML = `
-            <div class="quick-stats-overlay">
-                <div class="quick-stats-content">
-                    <h5>📊 Estadísticas Rápidas</h5>
-                    <div id="quick-stats-data">Cargando...</div>
-                    <small>Se cierra automáticamente</small>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(statsModal);
-
-        // Cargar datos via fetch si están disponibles
-        this.loadQuickStats();
-
-        setTimeout(() => {
-            if (statsModal.parentNode) {
-                statsModal.remove();
-            }
-        }, 5000);
-    }
-
-    async loadQuickStats() {
-        try {
-            const response = await fetch('/api/dashboard-stats');
-            if (response.ok) {
-                const stats = await response.json();
-                const statsContainer = document.getElementById('quick-stats-data');
-                if (statsContainer) {
-                    statsContainer.innerHTML = `
-                        <div class="row text-center">
-                            <div class="col-3">
-                                <div class="h4 text-primary">${stats.prestamos_activos || 0}</div>
-                                <small>Préstamos Activos</small>
-                            </div>
-                            <div class="col-3">
-                                <div class="h4 text-success">$${(stats.total_cartera || 0).toLocaleString()}</div>
-                                <small>Total Cartera</small>
-                            </div>
-                            <div class="col-3">
-                                <div class="h4 text-warning">${stats.vencidos || 0}</div>
-                                <small>Vencidos</small>
-                            </div>
-                            <div class="col-3">
-                                <div class="h4 text-info">${stats.total_clientes || 0}</div>
-                                <small>Clientes</small>
-                            </div>
-                        </div>
-                    `;
-                }
-            } else {
-                throw new Error('No se pudieron cargar las estadísticas');
-            }
-        } catch (error) {
-            const statsContainer = document.getElementById('quick-stats-data');
-            if (statsContainer) {
-                statsContainer.innerHTML = `
-                    <div class="text-center text-muted">
-                        <p>📊 Estadísticas no disponibles</p>
-                        <small>Error al cargar datos del servidor</small>
-                    </div>
-                `;
-            }
-        }
-    }
-
-    showClientSearch() {
-        const searchModal = document.createElement('div');
-        searchModal.innerHTML = `
-            <div class="quick-search-overlay" id="client-search-modal">
-                <div class="quick-search-content">
-                    <h5>🔍 Buscar Cliente</h5>
-                    <input type="text" class="form-control mb-3" placeholder="Buscar cliente por nombre..." id="quick-client-search">
-                    <div id="quick-search-results"></div>
-                    <div class="mt-2">
-                        <button class="btn btn-sm btn-secondary" onclick="document.getElementById('client-search-modal').remove()">Cerrar</button>
-                        <button class="btn btn-sm btn-primary ms-2" onclick="window.location.href='/clientes'">Ver Todos</button>
-                    </div>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(searchModal);
-
-        const searchInput = document.getElementById('quick-client-search');
-        searchInput.focus();
-
-        let searchTimeout;
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(() => {
-                if (e.target.value.length >= 2) {
-                    this.searchClients(e.target.value);
-                } else {
-                    document.getElementById('quick-search-results').innerHTML = '';
-                }
-            }, 300);
-        });
-
-        // Auto cerrar después de 15 segundos
-        setTimeout(() => {
-            if (searchModal.parentNode) {
-                searchModal.remove();
-            }
-        }, 15000);
-    }
-
-    async searchClients(query) {
-        const resultsContainer = document.getElementById('quick-search-results');
-        resultsContainer.innerHTML = `<div class="text-center text-muted"><div class="spinner-border spinner-border-sm me-2"></div>Buscando...</div>`;
-        
-        try {
-            const response = await fetch(`/api/search/clientes?q=${encodeURIComponent(query)}`);
-            if (response.ok) {
-                const results = await response.json();
-                if (results.length > 0) {
-                    resultsContainer.innerHTML = results.map(client => `
-                        <div class="search-result-item" onclick="window.location.href='/clientes'">
-                            <strong>${client.nombre}</strong><br>
-                            <small class="text-muted">ID: ${client.id}</small>
-                        </div>
-                    `).join('');
-                } else {
-                    resultsContainer.innerHTML = `
-                        <div class="text-center text-muted">
-                            <p>No se encontraron clientes</p>
-                            <small>Intenta con otro término de búsqueda</small>
-                        </div>
-                    `;
-                }
-            } else {
-                throw new Error('Error en la búsqueda');
-            }
-        } catch (error) {
-            resultsContainer.innerHTML = `
-                <div class="text-center text-muted">
-                    <p>⚠️ Error en la búsqueda</p>
-                    <small>Verifica tu conexión e intenta de nuevo</small>
-                </div>
-            `;
-        }
-    }
-
-    showQuickLoan() {
-        Loading.show('Abriendo formulario de préstamo...');
-        this.navigate('/nuevo');
-    }
-
     showShortcutFeedback(keys) {
         const feedback = document.createElement('div');
         feedback.className = 'shortcut-feedback';
@@ -452,78 +528,118 @@ class KeyboardShortcuts {
         }, 1500);
     }
 
-    createHelpModal() {
-        const helpModal = document.createElement('div');
-        helpModal.innerHTML = `
-            <div class="shortcuts-help-overlay" id="shortcuts-help" style="display: none;">
-                <div class="shortcuts-help-content">
-                    <div class="shortcuts-header">
-                        <h4>⌨️ Atajos de Teclado</h4>
-                        <button class="btn-close" id="shortcuts-close-btn">✕</button>
-                    </div>
-                    <div class="shortcuts-body">
-                        ${this.generateHelpContent()}
-                    </div>
-                    <div class="shortcuts-footer">
-                        <small>Presiona <kbd>Ctrl</kbd> + <kbd>/</kbd> para mostrar/ocultar esta ayuda</small>
-                    </div>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(helpModal);
-        
-        // Agregar event listener para el botón de cerrar
-        const closeBtn = document.getElementById('shortcuts-close-btn');
-        const helpOverlay = document.getElementById('shortcuts-help');
-        
-        if (closeBtn && helpOverlay) {
-            closeBtn.addEventListener('click', () => {
-                helpOverlay.style.display = 'none';
-            });
-            
-            // Cerrar haciendo clic fuera del modal
-            helpOverlay.addEventListener('click', (e) => {
-                if (e.target === helpOverlay) {
-                    helpOverlay.style.display = 'none';
+    handleEscape() {
+        // Manejar escape para cerrar modales y overlays
+        const helpModal = document.getElementById('shortcuts-help');
+        if (helpModal && (helpModal.style.display === 'flex' || window.getComputedStyle(helpModal).display === 'flex')) {
+            helpModal.style.display = 'none';
+            this.announceAction('Help panel closed');
+            return;
+        }
+
+        // Cerrar otros modales
+        const visibleModals = document.querySelectorAll('.modal.show, [id*="modal"][style*="flex"], [class*="overlay"][style*="flex"]');
+        if (visibleModals.length > 0) {
+            visibleModals.forEach(modal => {
+                if (modal.style.display === 'flex') {
+                    modal.style.display = 'none';
                 }
+                modal.classList.remove('show');
             });
+            this.announceAction('Modal closed');
+        }
+
+        // Limpiar selecciones de tabla
+        const selectedRows = document.querySelectorAll('tr.selected, tr.active');
+        if (selectedRows.length > 0) {
+            selectedRows.forEach(row => {
+                row.classList.remove('selected', 'active');
+                row.removeAttribute('aria-selected');
+            });
+            this.announceAction('Table selection cleared');
         }
     }
 
-    generateHelpContent() {
+    generateHelpContent(colors = null) {
+        // Si no se pasan colores, usar los del tema claro por defecto
+        if (!colors) {
+            colors = {
+                background: '#ffffff',
+                text: '#2c3e50',
+                textSecondary: '#6c757d',
+                border: '#e0e0e0',
+                headerBg: '#f8f9fa',
+                itemBg: '#f8f9fa',
+                itemHover: '#e9ecef',
+                primary: '#007bff',
+                kbd: '#2c3e50'
+            };
+        }
+
         const categories = {
-            'Navegación': [
-                'alt+d', 'alt+p', 'alt+a', 'alt+c', 'alt+r', 'alt+s'
+            'Navegación Principal': [
+                'alt+d', 'alt+p', 'alt+a', 'alt+c', 'alt+l', 'alt+s'
             ],
-            'Acciones': [
-                'alt+f', 'ctrl+enter', 'ctrl+/'
+            'Acciones Básicas': [
+                'alt+f', 'ctrl+enter', 'ctrl+/', 'escape'
             ],
             'Navegación por Tablas': [
-                'j', 'k', 'enter'
+                'j', 'k', 'enter', 'home', 'end'
             ],
-            'Acciones Rápidas': [
-                'alt+1', 'alt+2'
+            'Funciones Especiales': [
+                'f5', 'ctrl+shift+p', 'alt+home', 'alt+shift+l'
             ]
         };
 
         let html = '';
         for (const [category, shortcuts] of Object.entries(categories)) {
-            html += `<div class="shortcut-category">
-                <h6>${category}</h6>
-                <div class="shortcut-list">`;
-            
+            html += `
+                <div style="margin-bottom: 24px;">
+                    <h6 style="
+                        color: ${colors.primary};
+                        font-size: 1rem;
+                        font-weight: 600;
+                        margin-bottom: 12px;
+                        padding-bottom: 6px;
+                        border-bottom: 2px solid ${colors.primary};
+                        display: inline-block;
+                    ">${category}</h6>
+                    <div style="display: grid; gap: 8px;">`;
+
             shortcuts.forEach(shortcut => {
                 const config = this.shortcuts.get(this.normalizeKeys(shortcut));
                 if (config) {
                     html += `
-                        <div class="shortcut-item">
-                            <kbd>${config.keys}</kbd>
-                            <span>${config.description}</span>
+                        <div style="
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            padding: 12px 16px;
+                            background: ${colors.itemBg};
+                            border-radius: 8px;
+                            border: 1px solid ${colors.border};
+                            transition: all 0.2s ease;
+                        "
+                        onmouseover="this.style.backgroundColor='${colors.itemHover}'"
+                        onmouseout="this.style.backgroundColor='${colors.itemBg}'">
+                            <span style="color: ${colors.textSecondary}; font-size: 0.9rem; flex: 1;">${config.description}</span>
+                            <kbd style="
+                                background: ${colors.kbd};
+                                color: ${colors.kbd === '#007bff' ? 'white' : 'white'};
+                                padding: 4px 8px;
+                                border-radius: 6px;
+                                font-family: 'Courier New', monospace;
+                                font-size: 0.875rem;
+                                font-weight: 600;
+                                margin-left: 12px;
+                                min-width: 60px;
+                                text-align: center;
+                            ">${config.keys}</kbd>
                         </div>
                     `;
                 }
             });
-            
+
             html += '</div></div>';
         }
 
@@ -531,206 +647,295 @@ class KeyboardShortcuts {
     }
 
     showHelp() {
-        const helpModal = document.getElementById('shortcuts-help');
-        if (helpModal) {
-            helpModal.style.display = helpModal.style.display === 'none' ? 'flex' : 'none';
+        console.log('⌨️ showHelp() called');
+
+        // En móviles, mostrar mensaje alternativo
+        if (this.isMobile) {
+            if (typeof Alerts !== 'undefined' && Alerts.info) {
+                Alerts.info('📱 Los atajos de teclado no están disponibles en dispositivos móviles. Usa el menú de navegación para acceder a las funciones.', 5000);
+            } else {
+                alert('📱 Los atajos de teclado no están disponibles en dispositivos móviles.\n\nUsa el menú de navegación para acceder a las funciones.');
+            }
+            return;
+        }
+
+        // Remover modal existente si hay uno
+        const existingModal = document.getElementById('shortcuts-help');
+        if (existingModal) {
+            existingModal.remove();
+            console.log('⌨️ Removed existing modal');
+        }
+
+        // Detectar tema actual
+        const isDarkMode = document.documentElement.getAttribute('data-theme') === 'dark' ||
+                          document.documentElement.classList.contains('dark-theme');
+
+        // Colores basados en el tema
+        const colors = isDarkMode ? {
+            background: '#1e1e1e',
+            text: '#ffffff',
+            textSecondary: '#b3b3b3',
+            border: '#333333',
+            headerBg: '#2a2a2a',
+            itemBg: '#2a2a2a',
+            itemHover: '#353535',
+            primary: '#007bff',
+            kbd: '#007bff'
+        } : {
+            background: '#ffffff',
+            text: '#2c3e50',
+            textSecondary: '#6c757d',
+            border: '#e0e0e0',
+            headerBg: '#f8f9fa',
+            itemBg: '#f8f9fa',
+            itemHover: '#e9ecef',
+            primary: '#007bff',
+            kbd: '#2c3e50'
+        };
+
+        // Crear modal desde cero cada vez
+        const helpModal = document.createElement('div');
+        helpModal.id = 'shortcuts-help';
+        helpModal.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.2s ease-out;
+        `;
+
+        helpModal.innerHTML = `
+            <div style="
+                background: ${colors.background};
+                color: ${colors.text};
+                border-radius: 12px;
+                max-width: 600px;
+                width: 90vw;
+                max-height: 80vh;
+                overflow: hidden;
+                position: relative;
+                border: 1px solid ${colors.border};
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            ">
+                <div style="
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    padding: 20px 24px;
+                    background: ${colors.headerBg};
+                    border-bottom: 1px solid ${colors.border};
+                ">
+                    <h4 style="margin: 0; color: ${colors.text}; font-size: 1.25rem; font-weight: 600;">
+                        ⌨️ Atajos de Teclado
+                    </h4>
+                    <button id="shortcuts-close-btn" style="
+                        background: none;
+                        border: none;
+                        font-size: 1.5rem;
+                        cursor: pointer;
+                        padding: 4px 8px;
+                        border-radius: 6px;
+                        color: ${colors.textSecondary};
+                        transition: all 0.2s ease;
+                    "
+                    onmouseover="this.style.backgroundColor='${colors.itemHover}'; this.style.color='${colors.text}'"
+                    onmouseout="this.style.backgroundColor='transparent'; this.style.color='${colors.textSecondary}'">✕</button>
+                </div>
+                <div style="
+                    padding: 24px;
+                    max-height: 50vh;
+                    overflow-y: auto;
+                ">
+                    ${this.generateHelpContent(colors)}
+                </div>
+                <div style="
+                    padding: 16px 24px;
+                    background: ${colors.headerBg};
+                    border-top: 1px solid ${colors.border};
+                    text-align: center;
+                ">
+                    <small style="color: ${colors.textSecondary}; font-size: 0.8rem;">
+                        Presiona <strong style="color: ${colors.text};">Ctrl + /</strong> para mostrar/ocultar esta ayuda
+                    </small>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(helpModal);
+        console.log('⌨️ Help modal created and added to DOM');
+
+        // Event listeners
+        const closeBtn = helpModal.querySelector('#shortcuts-close-btn');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                helpModal.remove();
+                console.log('⌨️ Help modal closed via button');
+                this.announceAction('Help panel closed');
+            });
+        }
+
+        // Cerrar haciendo clic fuera
+        helpModal.addEventListener('click', (e) => {
+            if (e.target === helpModal) {
+                helpModal.remove();
+                console.log('⌨️ Help modal closed via outside click');
+                this.announceAction('Help panel closed');
+            }
+        });
+
+        // Enfocar el botón de cerrar
+        setTimeout(() => {
+            if (closeBtn) {
+                closeBtn.focus();
+                console.log('⌨️ Focus set on close button');
+            }
+        }, 100);
+
+        this.announceAction('Help panel opened - keyboard shortcuts reference');
+        console.log('⌨️ Help modal shown successfully');
+    }
+
+    // ===== ACCESSIBILITY SUPPORT =====
+    createAccessibilityAnnouncer() {
+        if (!document.getElementById('keyboard-shortcuts-announcer')) {
+            const announcer = document.createElement('div');
+            announcer.id = 'keyboard-shortcuts-announcer';
+            announcer.className = 'sr-only';
+            announcer.setAttribute('aria-live', 'polite');
+            announcer.setAttribute('aria-atomic', 'true');
+            announcer.setAttribute('role', 'status');
+            announcer.style.cssText = `
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            `;
+            document.body.appendChild(announcer);
+            this.accessibility.announcer = announcer;
         }
     }
 
-    enable() {
-        this.isEnabled = true;
+    announceAction(message) {
+        if (this.accessibility.announcer) {
+            this.accessibility.announcer.textContent = message;
+        }
     }
 
-    disable() {
-        this.isEnabled = false;
+    announceError(message) {
+        if (this.accessibility.announcer) {
+            this.accessibility.announcer.setAttribute('aria-live', 'assertive');
+            this.accessibility.announcer.textContent = message;
+            setTimeout(() => {
+                this.accessibility.announcer.setAttribute('aria-live', 'polite');
+            }, 1000);
+        }
+    }
+
+    setupAriaLabels() {
+        // Add keyboard navigation hints to tables
+        const tables = document.querySelectorAll('table');
+        tables.forEach(table => {
+            if (!table.getAttribute('aria-label')) {
+                table.setAttribute('aria-label', 'Data table. Use J/K keys to navigate rows, Enter to select');
+            }
+        });
+
+        // Add navigation hints to body
+        if (document.body && !document.body.getAttribute('data-keyboard-nav')) {
+            document.body.setAttribute('data-keyboard-nav', 'enabled');
+            document.body.setAttribute('data-keyboard-help', 'Press Ctrl+/ for keyboard shortcuts help');
+        }
+    }
+
+    logInitialization() {
+        console.log('⌨️ Keyboard Shortcuts Manager initialized');
+        console.log(`   • ${this.shortcuts.size} shortcuts registered`);
+        console.log('   • Accessibility support enabled');
+        console.log('   • WCAG 2.2 AA compliant');
+
+        // Log all registered shortcuts for debugging
+        console.log('📝 Registered shortcuts:');
+        this.shortcuts.forEach((config, keys) => {
+            console.log(`   ${keys} -> ${config.description}`);
+        });
+    }
+
+    shouldShowFeedback() {
+        // Show feedback on main application pages
+        const allowedPaths = ['/', '/dashboard_unificado', '/clientes', '/nuevo', '/abonar', '/simulador', '/alertas'];
+        return allowedPaths.some(path => window.location.pathname.includes(path));
+    }
+
+    // Método para forzar re-inicialización si es necesario
+    reinitialize() {
+        console.log('⌨️ Reinitializing keyboard shortcuts...');
+        this.isEnabled = true;
+
+        // Verificar que todos los atajos estén registrados
+        console.log(`⌨️ Current shortcuts registered: ${this.shortcuts.size}`);
+
+        if (this.shortcuts.size === 0) {
+            console.log('⌨️ No shortcuts registered, setting up defaults...');
+            this.setupDefaultShortcuts();
+        }
+
+        console.log('⌨️ Reinitialization complete');
+    }
+
+    // Método público para debugging
+    debug() {
+        console.log('⌨️ Keyboard Shortcuts Debug Info:');
+        console.log(`   • Mobile device: ${this.isMobile}`);
+        console.log(`   • Enabled: ${this.isEnabled}`);
+        console.log(`   • Shortcuts registered: ${this.shortcuts.size}`);
+        console.log(`   • Help modal exists: ${!!document.getElementById('shortcuts-help')}`);
+        console.log(`   • Last action: ${this.lastAction}`);
+        console.log(`   • Active element: ${document.activeElement?.tagName}`);
+        console.log(`   • Window width: ${window.innerWidth}`);
+        console.log(`   • Touch support: ${'ontouchstart' in window}`);
+        console.log(`   • Max touch points: ${navigator.maxTouchPoints}`);
+
+        if (!this.isMobile) {
+            // Mostrar todos los atajos registrados solo en desktop
+            console.log('   • Registered shortcuts:');
+            this.shortcuts.forEach((config, keys) => {
+                console.log(`     ${keys} -> ${config.description}`);
+            });
+        } else {
+            console.log('   • Shortcuts disabled on mobile device');
+        }
     }
 }
 
 // Inicializar sistema de shortcuts
 const keyboardShortcuts = new KeyboardShortcuts();
 
+// Exponer globalmente para verificaciones y protección contra duplicación
+window.keyboardShortcuts = keyboardShortcuts;
+window.KeyboardShortcuts = KeyboardShortcuts;
+
 // API global
 window.Shortcuts = {
     add: (keys, action, description) => keyboardShortcuts.addShortcut(keys, action, description),
     enable: () => keyboardShortcuts.enable(),
     disable: () => keyboardShortcuts.disable(),
-    showHelp: () => keyboardShortcuts.showHelp()
+    showHelp: () => keyboardShortcuts.showHelp(),
+    reinitialize: () => keyboardShortcuts.reinitialize(),
+    debug: () => keyboardShortcuts.debug()
 };
 
-// Estilos CSS para shortcuts
-const shortcutStyles = `
-<style>
-.shortcut-feedback {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    background: var(--color-primario);
-    color: white;
-    padding: 8px 16px;
-    border-radius: 20px;
-    font-size: 0.8rem;
-    font-weight: bold;
-    z-index: 10002;
-    opacity: 0;
-    transform: translateY(-10px);
-    transition: all 0.3s ease;
-}
+// End of keyboard-shortcuts.js
 
-.shortcut-feedback.show {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.shortcuts-help-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.8);
-    z-index: 10003;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    backdrop-filter: blur(3px);
-}
-
-.shortcuts-help-content {
-    background: white;
-    border-radius: 12px;
-    max-width: 600px;
-    max-height: 80vh;
-    overflow-y: auto;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-}
-
-.shortcuts-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1rem 1.5rem;
-    border-bottom: 1px solid #dee2e6;
-    background: #f8f9fa;
-}
-
-.shortcuts-header .btn-close {
-    background: none;
-    border: none;
-    font-size: 1.5rem;
-    font-weight: bold;
-    cursor: pointer;
-    color: #6c757d;
-    padding: 0.3rem 0.6rem;
-    border-radius: 6px;
-    transition: all 0.2s ease;
-    line-height: 1;
-    min-width: 32px;
-    min-height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.shortcuts-header .btn-close:hover {
-    background: #e9ecef;
-    color: #495057;
-    transform: scale(1.1);
-}
-
-.shortcuts-header .btn-close:active {
-    transform: scale(0.95);
-    background: #dee2e6;
-}
-
-.shortcuts-body {
-    padding: 1rem 1.5rem;
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.shortcuts-footer {
-    padding: 1rem 1.5rem;
-    border-top: 1px solid #dee2e6;
-    background: #f8f9fa;
-    text-align: center;
-}
-
-.shortcut-category {
-    margin-bottom: 1.5rem;
-}
-
-.shortcut-category h6 {
-    color: var(--color-primario);
-    margin-bottom: 0.5rem;
-    font-weight: 600;
-}
-
-.shortcut-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid #f0f0f0;
-}
-
-.shortcut-item:last-child {
-    border-bottom: none;
-}
-
-kbd {
-    background: var(--color-gris-claro);
-    border: 1px solid #ccc;
-    border-radius: 3px;
-    padding: 2px 6px;
-    font-size: 0.8rem;
-    font-family: monospace;
-    margin: 0 2px;
-}
-
-.quick-stats-overlay, .quick-search-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.7);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10001;
-}
-
-.quick-stats-content, .quick-search-content {
-    background: white;
-    padding: 2rem;
-    border-radius: 12px;
-    min-width: 400px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-    animation: scaleIn 0.3s ease;
-}
-
-.search-result-item {
-    padding: 0.5rem;
-    border: 1px solid #dee2e6;
-    border-radius: 6px;
-    margin-top: 0.5rem;
-    cursor: pointer;
-    transition: background 0.2s ease;
-}
-
-.search-result-item:hover {
-    background: var(--color-gris-muy-claro);
-}
-
-tr.selected {
-    background-color: var(--color-primario) !important;
-    color: white;
-}
-
-tr.selected td {
-    color: white !important;
-}
-</style>
-`;
-
-document.head.insertAdjacentHTML('beforeend', shortcutStyles);
+} // Fin del bloque de protección contra duplicación

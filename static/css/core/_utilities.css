@@ -23,7 +23,7 @@
 .mt-2 { margin-top: var(--space-2); }
 .mt-3 { margin-top: var(--space-3); }
 .mt-4 { margin-top: var(--space-4); }
-.mt-5 { margin-top: var(--space-5); }
+.mt-5 { margin-top: var(--space-6); }
 .mt-6 { margin-top: var(--space-6); }
 .mt-8 { margin-top: var(--space-8); }
 .mt-auto { margin-top: auto; }
@@ -265,6 +265,85 @@
 }
 
 /* ===== UTILIDADES ESPECÍFICAS DE LA APP ===== */
+
+/* ===== COMPONENTES BASE REUTILIZABLES ===== */
+
+/* Card base con estilos comunes */
+.card-base {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+  transition: all var(--dur-fast) var(--ease-standard);
+}
+
+.card-base:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+}
+
+/* Glass effect base */
+.glass-base {
+  background: var(--color-card-bg);
+  backdrop-filter: blur(15px);
+  border: 1px solid var(--color-border);
+}
+
+/* Contenedor con padding estándar */
+.container-padding {
+  padding: var(--space-6);
+}
+
+.container-padding-sm {
+  padding: var(--space-4);
+}
+
+.container-padding-lg {
+  padding: var(--space-8);
+}
+
+/* Flexbox patterns comunes */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flex-gap {
+  gap: var(--space-4);
+}
+
+.flex-gap-sm {
+  gap: var(--space-2);
+}
+
+.flex-gap-lg {
+  gap: var(--space-6);
+}
+
+/* Borders comunes */
+.border-accent {
+  border-color: rgba(var(--color-accent-rgb), 0.2);
+}
+
+.border-primary {
+  border-color: rgba(var(--color-primary-rgb), 0.2);
+}
+
+/* Transitions estándares */
+.transition-base {
+  transition: all var(--dur-fast) var(--ease-standard);
+}
+
+.transition-slow {
+  transition: all var(--dur-base) var(--ease-standard);
+}
 
 /* Alineación de texto común */
 .text-center { text-align: center; }

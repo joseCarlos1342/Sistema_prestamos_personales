@@ -19,12 +19,12 @@
   flex-shrink: 0;
   font-size: var(--fs-500);
   line-height: 1;
-  margin-top: 2px; /* Align with text baseline */
+  margin-top: 2px;
 }
 
 .alert__content {
   flex: 1;
-  min-width: 0; /* For text truncation */
+  min-width: 0;
 }
 
 .alert__title {
@@ -164,6 +164,8 @@
 }
 
 /* ===== ALERT ANIMATIONS ===== */
+
+/* Animaciones básicas */
 @media (prefers-reduced-motion: no-preference) {
   .alert--slide-in {
     animation: alertSlideIn var(--dur-slow) var(--ease-decelerate);
@@ -216,8 +218,6 @@
 }
 
 /* ===== ESTILOS ESPECÍFICOS DE LA APP ===== */
-
-/* Alertas base de la aplicación (compatibilidad) */
 .alerta-base {
   display: flex;
   align-items: flex-start;
@@ -267,7 +267,6 @@
   outline-offset: 2px;
 }
 
-/* Animaciones para mostrar/ocultar alertas */
 .alerta-base {
   animation: alertaEntrada 0.3s var(--ease-bounce) forwards;
   transform-origin: top center;
@@ -304,7 +303,6 @@
   }
 }
 
-/* Variantes específicas de la app */
 .alerta-success,
 .alerta-base.success {
   background-color: var(--color-success-bg);
@@ -358,6 +356,8 @@
 }
 
 /* ===== CONTENEDOR UNIFICADO DE ALERTAS ===== */
+
+/* Contenedor fijo para alertas toast */
 .alerts-root {
   position: fixed;
   top: var(--space-4);
@@ -383,12 +383,12 @@
 
 /* ===== ALERTA PÍLDORA UNIFICADA ===== */
 .alerta {
-  background: linear-gradient(135deg, 
+  background: linear-gradient(135deg,
     rgba(255, 255, 255, 0.95) 0%,
     rgba(248, 250, 252, 0.9) 100%);
   backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: var(--radius-2xl); /* Píldora redondeada */
+  border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-3);
   padding: var(--space-4) var(--space-5);
   display: flex;
@@ -399,11 +399,12 @@
   font-size: var(--fs-400);
   line-height: var(--line-height-base);
   overflow: hidden;
-  
-  /* Animación por defecto */
   transform: translateX(100%) scale(0.95);
   opacity: 0;
   transition: all var(--dur-base) var(--ease-standard);
+  max-width: 100%;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .alerta--entering {
@@ -436,7 +437,9 @@
 .alerta__content {
   flex: 1;
   font-weight: var(--font-weight-medium);
-  min-width: 0; /* Para truncar texto largo */
+  min-width: 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .alerta__close {
@@ -513,7 +516,7 @@
   color: var(--color-info);
 }
 
-/* ===== ANIMACIONES ===== */
+/* ===== ANIMACIONES PÍLDORA ===== */
 @keyframes alertSlideIn {
   from {
     transform: translateX(100%) scale(0.9);
@@ -541,7 +544,7 @@
   }
 }
 
-/* ===== DARK MODE SUPPORT ===== */
+/* ===== DARK MODE ===== */
 :root[data-theme="dark"] .alerta {
   background: linear-gradient(135deg, 
     rgba(30, 41, 59, 0.95) 0%, 
@@ -563,7 +566,7 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
-/* ===== REDUCED MOTION ===== */
+/* ===== ACCESSIBILITY ===== */
 @media (prefers-reduced-motion: reduce) {
   .alerta {
     animation: none !important;
@@ -704,7 +707,9 @@
   }
 }
 
-/* ===== RESPONSIVE ===== */
+/* ===== RESPONSIVE DESIGN ===== */
+
+/* MOBILE */
 @media (max-width: 480px) {
   .alert {
     flex-direction: column;
