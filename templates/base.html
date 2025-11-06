@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-crisis="{{ crisis_state|default('low') }}" data-theme="{{ theme|default('light') }}" class="loading">
+<html lang="es" data-crisis="{{ crisis_state|default('low') }}" data-theme="{{ theme|default('light') }}" class="loading page-loading">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -53,11 +53,46 @@
     <link rel="apple-touch-startup-image" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-ipad-pro.png">
     
     <!-- Sistema de estilos ITCSS + BEM -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=20250831-IMPORTANT-FINAL">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS">
     
     <!-- Precargar recursos críticos -->
-    <link rel="preload" href="{{ url_for('static', filename='css/app.css') }}?v=20250831-IMPORTANT-FINAL" as="style">
-    <link rel="preload" href="{{ url_for('static', filename='js/validacion.js') }}" as="script">
+    <link rel="preload" href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS" as="style">
+
+    <!-- CSRF Token for AJAX requests -->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    <!-- PREVENCIÓN DE FOUC (Flash of Unstyled Content) para modo oscuro -->
+    <script>
+    (function() {
+        // Aplicar tema INMEDIATAMENTE para prevenir flash blanco
+        function getInitialTheme() {
+            // 1. Preferencia guardada
+            try {
+                const saved = localStorage.getItem('theme-preference');
+                if (saved === 'dark' || saved === 'light') {
+                    return saved;
+                }
+            } catch (e) { /* ignore */ }
+
+            // 2. Preferencia del sistema
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+
+            // 3. Por defecto
+            return 'light';
+        }
+
+        // Aplicar tema antes de que se renderice cualquier contenido
+        const theme = getInitialTheme();
+        document.documentElement.setAttribute('data-theme', theme);
+
+        // Opcional: También agregar clase si es necesario para algunos estilos
+        if (theme === 'dark') {
+            document.documentElement.classList.add('dark-theme');
+        }
+    })();
+    </script>
 
     {% block head %}{% endblock %}
     {% block extra_head %}{% endblock %}
@@ -136,111 +171,75 @@
 
     </main>
 
+    <!-- CSRF Helper (cargar antes que otros scripts) -->
+    <script src="{{ url_for('static', filename='js/csrf-helper.js') }}"></script>
+    
     {% block scripts %}
     {% endblock %}
 
-    <!-- JavaScript inmediato para prevenir autoscroll -->
+    <!-- Control de scroll optimizado -->
     <script>
-        // Bloquear scroll INMEDIATAMENTE al cargar el script
+        // Sistema simplificado de control de scroll sin rebotes
         (function() {
-            let isScrollBlocked = true;
-            let targetPosition = { x: 0, y: 0 };
-            
-            function immediateScrollBlock(e) {
-                if (isScrollBlocked) {
-                    e.preventDefault();
-                    window.scrollTo(targetPosition.x, targetPosition.y);
+            let pageIsReady = false;
+            let scrollBlocked = false;
+
+            // Solo bloquear scroll si hay elementos con autofocus
+            const hasAutofocus = document.querySelector('[autofocus]') !== null;
+
+            if (hasAutofocus) {
+                scrollBlocked = true;
+
+                // Prevenir scroll de forma suave
+                function preventScrolling(e) {
+                    if (scrollBlocked && !pageIsReady) {
+                        e.preventDefault();
+                        return false;
+                    }
                 }
+
+                // Usar passive: false solo cuando es necesario
+                document.addEventListener('scroll', preventScrolling, { passive: false });
+                document.addEventListener('wheel', preventScrolling, { passive: false });
+                document.addEventListener('touchmove', preventScrolling, { passive: false });
             }
-            
-            // Bloquear múltiples eventos de scroll
-            window.addEventListener('scroll', immediateScrollBlock, { passive: false, capture: true });
-            document.addEventListener('scroll', immediateScrollBlock, { passive: false, capture: true });
-            
-            // Desbloquear después de que todo esté listo
-            window.addEventListener('load', function() {
-                setTimeout(function() {
-                    isScrollBlocked = false;
-                }, 200);
-            });
-        })();
-        
-        // Prevenir auto-scroll ANTES de que cargue la página
-        let initialScrollPosition = { x: 0, y: 0 };
-        let scrollLocked = false;
-        
-        // Interceptar TODOS los intentos de scroll durante la carga
-        function lockScroll() {
-            scrollLocked = true;
-            initialScrollPosition = { x: window.scrollX, y: window.scrollY };
-            
-            // Prevenir scroll con múltiples métodos
-            window.addEventListener('scroll', preventScroll, { passive: false });
-            document.addEventListener('scroll', preventScroll, { passive: false });
-        }
-        
-        function preventScroll(e) {
-            if (scrollLocked) {
-                e.preventDefault();
-                e.stopPropagation();
-                window.scrollTo(initialScrollPosition.x, initialScrollPosition.y);
-                return false;
-            }
-        }
-        
-        function unlockScroll() {
-            scrollLocked = false;
-            window.removeEventListener('scroll', preventScroll);
-            document.removeEventListener('scroll', preventScroll);
-        }
-        
-        // Activar bloqueo inmediatamente
-        lockScroll();
-        
-        document.addEventListener('DOMContentLoaded', function() {
-            // Encontrar y manejar elementos con autofocus
-            const autofocusElements = document.querySelectorAll('[autofocus]');
-            
-            if (autofocusElements.length > 0) {
-                // Guardar posición actual
-                const savedPosition = { x: window.scrollX, y: window.scrollY };
-                
-                autofocusElements.forEach(element => {
-                    // Remover autofocus del HTML
-                    element.removeAttribute('autofocus');
-                });
-                
-                // Enfocar manualmente después de que todo esté listo
-                setTimeout(() => {
-                    autofocusElements.forEach(element => {
-                        // Múltiples intentos para asegurar que no hay scroll
-                        const currentPos = { x: window.scrollX, y: window.scrollY };
-                        
-                        // Método 1: focus con preventScroll
-                        element.focus({ preventScroll: true });
-                        
-                        // Método 2: Restaurar posición inmediatamente si cambió
-                        requestAnimationFrame(() => {
-                            if (window.scrollX !== currentPos.x || window.scrollY !== currentPos.y) {
-                                window.scrollTo(currentPos.x, currentPos.y);
-                            }
-                        });
-                    });
-                    
-                    // Desbloquear scroll después de un momento
-                    setTimeout(() => {
-                        unlockScroll();
-                        // Transición suave de loading a loaded
-                        document.documentElement.classList.remove('loading');
-                        document.documentElement.classList.add('is-loaded');
-                    }, 50);
-                }, 50);
-            } else {
-                // Si no hay autofocus, desbloquear inmediatamente
-                unlockScroll();
-                // Transición suave de loading a loaded
+
+            // Liberar control cuando todo esté listo
+            function releaseScroll() {
+                pageIsReady = true;
+                scrollBlocked = false;
                 document.documentElement.classList.remove('loading');
                 document.documentElement.classList.add('is-loaded');
+            }
+
+            // Liberar después de que el DOM esté listo
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function() {
+                    setTimeout(releaseScroll, hasAutofocus ? 100 : 0);
+                });
+            } else {
+                setTimeout(releaseScroll, hasAutofocus ? 100 : 0);
+            }
+        })();
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            // Manejar elementos con autofocus de forma más suave
+            const autofocusElements = document.querySelectorAll('[autofocus]');
+
+            if (autofocusElements.length > 0) {
+                // Enfocar elementos sin scroll
+                setTimeout(() => {
+                    autofocusElements.forEach(element => {
+                        try {
+                            element.focus({ preventScroll: true });
+                        } catch (e) {
+                            // Fallback para navegadores que no soportan preventScroll
+                            const scrollPos = { x: window.scrollX, y: window.scrollY };
+                            element.focus();
+                            window.scrollTo(scrollPos.x, scrollPos.y);
+                        }
+                    });
+                }, 50);
             }
 
             // Elementos de navegación
@@ -479,6 +478,112 @@
                         setBodyScrollLock(false);
                     }
                 });
+            }
+            
+            // ============================================================================
+            // SISTEMA DE CAMBIO DE TEMA FLOTANTE (MODO OSCURO)
+            // ============================================================================
+            
+            const themeToggleButton = document.getElementById('theme-toggle-floating');
+            
+            if (themeToggleButton) {
+                // Función para aplicar tema (solo actualizar UI del botón, el tema ya está aplicado)
+                function updateThemeUI(theme) {
+                    // Actualizar el botón flotante
+                    themeToggleButton.setAttribute('data-theme', theme);
+                    const icon = themeToggleButton.querySelector('.theme-icon');
+                    const text = themeToggleButton.querySelector('.theme-text');
+
+                    if (theme === 'dark') {
+                        icon.textContent = '☀️';
+                        text.textContent = 'Modo Claro';
+                        themeToggleButton.setAttribute('title', 'Cambiar a modo claro');
+                        themeToggleButton.setAttribute('aria-label', 'Cambiar a modo claro');
+                    } else {
+                        icon.textContent = '🌙';
+                        text.textContent = 'Modo Oscuro';
+                        themeToggleButton.setAttribute('title', 'Cambiar a modo oscuro');
+                        themeToggleButton.setAttribute('aria-label', 'Cambiar a modo oscuro');
+                    }
+                    console.log('🎨 UI del tema actualizada:', theme);
+                }
+
+                // Función para aplicar tema completamente (cambio activo)
+                function applyTheme(theme) {
+                    const root = document.documentElement;
+                    root.setAttribute('data-theme', theme);
+
+                    // Agregar/quitar clase dark-theme
+                    if (theme === 'dark') {
+                        root.classList.add('dark-theme');
+                    } else {
+                        root.classList.remove('dark-theme');
+                    }
+
+                    // Actualizar UI
+                    updateThemeUI(theme);
+
+                    // Guardar preferencia
+                    localStorage.setItem('theme-preference', theme);
+                    console.log('🎨 Tema aplicado:', theme);
+                }
+
+                // Detectar tema actual (ya aplicado en el head)
+                const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+
+                // Solo actualizar la UI del botón, no volver a aplicar el tema
+                updateThemeUI(currentTheme);
+                
+                // Event listener para el botón
+                themeToggleButton.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+                    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+                    
+                    console.log('🌙 Cambiando tema de', currentTheme, 'a', newTheme);
+                    
+                    // Agregar clase de transición suave
+                    document.documentElement.classList.add('theme-changing');
+                    
+                    // Animación del botón
+                    themeToggleButton.style.transform = 'scale(0.8) rotate(180deg)';
+                    
+                    setTimeout(() => {
+                        // Aplicar nuevo tema
+                        applyTheme(newTheme);
+                        themeToggleButton.style.transform = 'scale(1) rotate(0deg)';
+                        
+                        // Remover clase de transición
+                        setTimeout(() => {
+                            document.documentElement.classList.remove('theme-changing');
+                        }, 100);
+                    }, 150);
+                });
+                
+                // Soporte para teclado
+                themeToggleButton.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        themeToggleButton.click();
+                    }
+                });
+                
+                // Escuchar cambios en preferencias del sistema
+                if (window.matchMedia) {
+                    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+                    mediaQuery.addEventListener('change', function(e) {
+                        // Solo aplicar si no hay preferencia guardada
+                        if (!localStorage.getItem('theme-preference')) {
+                            const systemTheme = e.matches ? 'dark' : 'light';
+                            console.log('🔄 Sistema cambió a:', systemTheme);
+                            applyTheme(systemTheme);
+                        }
+                    });
+                }
+                
+                console.log('🌙 Sistema de tema flotante inicializado correctamente');
             }
         });
 
@@ -737,7 +842,7 @@
                         border-radius: 12px;
                         max-width: 500px;
                         margin: 20px;
-                        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
                     ">
                         <div style="margin-bottom: 20px; line-height: 1.6;">
                             ${mensaje}
@@ -872,87 +977,113 @@
         console.log('🚀 PWA JavaScript cargado exitosamente');
     </script>
 
-    <!-- Sistema de navegación suave -->
+    <!-- Sistema de transiciones super consistente -->
     <script>
-        // Detectar si venimos de navegación interna
-        if (sessionStorage.getItem('navigation-transition')) {
-            document.documentElement.classList.add('from-navigation');
-            sessionStorage.removeItem('navigation-transition');
-            
-            // Remover overlay de navegación si existe
-            const navOverlay = document.querySelector('.navigation-loading-overlay');
-            if (navOverlay) {
-                navOverlay.remove();
+        (function() {
+            // Función para mostrar la página
+            function showPage() {
+                document.documentElement.classList.remove('loading', 'page-loading');
+                document.body.classList.add('loaded');
             }
-        }
-        
-        // Navegación normal sin transiciones complejas
+
+            // Sistema ultra consistente - mismo timing siempre
+            function initTransitions() {
+                // SIEMPRE esperar exactamente 150ms para consistencia total
+                setTimeout(showPage, 150);
+            }
+
+            // Manejar todos los casos de carga de manera uniforme
+            if (document.readyState === 'complete') {
+                // Página ya cargada (cache) - aplicar timing inmediatamente
+                initTransitions();
+            } else if (document.readyState === 'interactive') {
+                // DOM listo pero recursos cargando
+                initTransitions();
+            } else {
+                // Aún cargando
+                document.addEventListener('DOMContentLoaded', initTransitions);
+            }
+
+            // Scroll suave básico
+            document.documentElement.style.scrollBehavior = 'smooth';
+
+            // Fallback de seguridad por si algo falla
+            setTimeout(() => {
+                if (!document.body.classList.contains('loaded')) {
+                    showPage();
+                }
+            }, 500);
+        })();
     </script>
 
     <!-- ===== SISTEMA DE OPTIMIZACIONES AVANZADAS ===== -->
     <link rel="stylesheet" href="/static/css/loading.css">
     
-    <script src="/static/js/alerts.js?v=20250903001" defer></script>
-    <script src="/static/js/loading-manager.js?v=20250826003" defer></script>
-    <script src="/static/js/real-time-validation.js?v=20250826003" defer></script>
-    <script src="/static/js/keyboard-shortcuts.js?v=20250826003" defer></script>
-    <script src="/static/js/search-system.js?v=20250826003" defer></script>
-    <script src="/static/js/lazy-loading.js?v=20250826003" defer></script>
-    <script src="/static/js/performance-optimizer.js?v=20250826003" defer></script>
+    <script src="/static/js/alerts.js?v=20250915001" defer id="script-alerts"></script>
+    <script src="/static/js/loading-manager.js?v=20250915001" defer id="script-loading"></script>
+    <script src="/static/js/real-time-validation.js?v=20250915001" defer id="script-validation"></script>
+    <script src="/static/js/keyboard-shortcuts.js?v=20251106001" defer id="script-shortcuts"></script>
+    <script src="/static/js/search-system.js?v=20251106001" defer id="script-search"></script>
+    <script src="/static/js/lazy-loading.js?v=20251106001" defer id="script-lazy"></script>
+    <script src="/static/js/performance-optimizer.js?v=20250915003-QUIETER" defer id="script-optimizer"></script>
     
     <style id="nav-mobile-overrides">
-      /* Estilos mejorados del botón X con efecto glass moderno */
-      .nav-links-mobile .nav-close {
-        position: sticky;
-        top: 0;
-        margin-left: auto;
-        margin-bottom: var(--space-1);
-        align-self: flex-end;
-        width: 44px; 
-        height: 44px;
-        display: inline-flex; 
-        align-items: center; 
-        justify-content: center;
-        border-radius: var(--radius-full);
-        border: 1px solid rgba(255,255,255,0.2);
-        background: rgba(255,255,255,0.1);
-        backdrop-filter: blur(16px) saturate(1.8);
-        color: #334155;
-        box-shadow: 
-          0 8px 32px rgba(0,0,0,0.12),
-          inset 0 1px 0 rgba(255,255,255,0.3);
-        cursor: pointer;
-        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        z-index: 1;
-      }
-      .nav-links-mobile .nav-close:hover { 
-        background: rgba(255,255,255,0.2); 
-        border-color: rgba(255,255,255,0.3);
-        box-shadow: 
-          0 12px 40px rgba(0,0,0,0.15),
-          inset 0 1px 0 rgba(255,255,255,0.4);
-        transform: translateY(-2px) scale(1.05); 
-      }
-      .nav-links-mobile .nav-close:active { 
-        transform: translateY(0) scale(0.98); 
-        box-shadow: 
-          0 4px 16px rgba(0,0,0,0.1),
-          inset 0 1px 0 rgba(255,255,255,0.2);
-      }
-      .nav-links-mobile .nav-close:focus-visible { 
-        outline: 3px solid var(--color-focus-ring, #3b82f6); 
-        outline-offset: 3px; 
-        box-shadow: 
-          0 0 0 6px rgba(59,130,246,0.25),
-          0 12px 40px rgba(0,0,0,0.15),
-          inset 0 1px 0 rgba(255,255,255,0.4);
-      }
-      .nav-links-mobile .nav-close > span[aria-hidden="true"] { 
-        font-size: 24px; 
-        line-height: 1; 
-        font-weight: 300;
-        font-family: system-ui, -apple-system, sans-serif;
-      }
+        /* === BOTÓN DE CIERRE DE MENÚ MÓVIL === */
+        .nav-links-mobile .nav-close {
+            position: sticky;
+            top: 0;
+            margin-left: auto;
+            margin-bottom: var(--space-1);
+            align-self: flex-end;
+            width: 44px;
+            height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-full);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px) saturate(1.8);
+            color: var(--text-heading);
+            box-shadow:
+                0 8px 32px rgba(0, 0, 0, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            cursor: pointer;
+            transition: all var(--dur-base) var(--ease-standard);
+            z-index: var(--z-above);
+        }
+
+        .nav-links-mobile .nav-close:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow:
+                0 12px 40px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.4);
+            transform: translateY(-2px) scale(1.05);
+        }
+
+        .nav-links-mobile .nav-close:active {
+            transform: translateY(0) scale(0.98);
+            box-shadow:
+                0 4px 16px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+
+        .nav-links-mobile .nav-close:focus-visible {
+            outline: 3px solid var(--color-focus-ring);
+            outline-offset: 3px;
+            box-shadow:
+                0 0 0 6px rgba(59, 130, 246, 0.25),
+                0 12px 40px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        .nav-links-mobile .nav-close > span[aria-hidden="true"] {
+            font-size: var(--fs-600);
+            line-height: 1;
+            font-weight: var(--font-weight-light);
+            font-family: var(--font-system);
+        }
     </style>
 
     <script>
@@ -962,11 +1093,13 @@
             
             // Verificar que keyboard shortcuts se haya cargado
             setTimeout(() => {
-                if (typeof keyboardShortcuts !== 'undefined') {
+                if (typeof window.keyboardShortcuts !== 'undefined' && typeof window.Shortcuts !== 'undefined') {
                     console.log('✅ Keyboard shortcuts cargado correctamente');
                     console.log('Shortcuts disponibles:', window.Shortcuts);
                 } else {
                     console.error('❌ ERROR: Keyboard shortcuts no cargó');
+                    console.log('Debug - keyboardShortcuts:', typeof window.keyboardShortcuts);
+                    console.log('Debug - Shortcuts:', typeof window.Shortcuts);
                 }
             }, 500);
             
@@ -978,16 +1111,28 @@
                 }
             }
             
-            // Mostrar mensaje de atajos solo una vez por sesión
+            // Mostrar mensaje de atajos solo una vez por sesión (solo en desktop)
             if (window.location.pathname === '/' || window.location.pathname === '/dashboard_unificado') {
+                // Detectar si es dispositivo móvil
+                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i.test(navigator.userAgent) ||
+                                ('ontouchstart' in window) ||
+                                (navigator.maxTouchPoints > 0) ||
+                                window.innerWidth <= 768;
+
                 const keyboardTipShown = sessionStorage.getItem('keyboardTipShown');
-                if (!keyboardTipShown) {
+
+                // Solo mostrar en desktop (no móviles)
+                if (!isMobile && !keyboardTipShown) {
                     setTimeout(() => {
                         if (typeof Alerts !== 'undefined') {
                             Alerts.info('💡 Usa <kbd>Ctrl</kbd> + <kbd>/</kbd> para ver todos los atajos de teclado', 4000);
                             sessionStorage.setItem('keyboardTipShown', 'true');
                         }
                     }, 1500);
+                } else if (isMobile) {
+                    // En móviles, marcar como mostrado para no molestar
+                    sessionStorage.setItem('keyboardTipShown', 'true');
+                    console.log('📱 Mobile device detected - keyboard shortcuts alert disabled');
                 }
             }
             
@@ -1025,6 +1170,16 @@
         <a href="{{ url_for('logout') }}" class="nav-link logout-link" title="Cerrar sesión">🚪 Cerrar Sesión</a>
         {% endif %}
     </div>
+
+    <!-- ===== BOTÓN FLOTANTE DE MODO OSCURO ===== -->
+    <button id="theme-toggle-floating" 
+            class="theme-toggle-floating" 
+            aria-label="Cambiar tema" 
+            title="Cambiar a modo oscuro"
+            data-theme="light">
+        <span class="theme-icon" aria-hidden="true">🌙</span>
+        <span class="sr-only theme-text">Modo Oscuro</span>
+    </button>
 
 </body>
 </html>
