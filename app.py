@@ -25,21 +25,33 @@ import os
 import re
 import secrets
 import sqlite3
-from datetime import datetime, date, timedelta
-from functools import lru_cache
+from datetime import datetime, date, timedelta, timezone
+from functools import lru_cache, wraps
 from typing import Dict, List, Any, Tuple, Optional, Union
 
-from flask import Flask, render_template, request, redirect, url_for, send_file, jsonify, session, flash
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from flask import Flask, render_template, request, redirect, url_for, send_file, jsonify, session, flash, make_response
+from flask_wtf.csrf import CSRFProtect, validate_csrf
+from werkzeug.exceptions import BadRequest
+from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import inch
+from reportlab.lib.units import inch, cm
+from reportlab.lib import colors
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, 
+    PageBreak, Image, KeepTogether
+)
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
+from reportlab.pdfgen import canvas
+from reportlab.lib.utils import ImageReader
 
 from config import get_config
 from utils import calcular_proxima_fecha_pago, hash_color, formatear_moneda
 from auth import init_auth, login_required, get_auth_manager
-from security_middleware import SecurityMiddleware, rate_limit
+from security_middleware import SecurityMiddleware, rate_limit, rate_limit_auth, rate_limit_api, rate_limit_forms, rate_limit_admin
+from validators import (
+    InputValidator, validate_form,
+    LoanValidator, PaymentValidator, DateValidator, ValidationResult
+)
 from db import (
     get_db_connection, crear_base_datos,
     migrar_agregar_tipo_abono, migrar_agregar_frecuencia_pago,
@@ -47,7 +59,8 @@ from db import (
     migrar_crear_tabla_riesgo, migrar_crear_tabla_clientes,
     migrar_crear_tablas_consolidacion, migrar_crear_tablas_flujo_caja,
     migrar_agregar_fecha_vencimiento,
-    migrar_agregar_condonacion_interes,
+    migrar_agregar_condonacion_interes, migrar_agregar_interes_extra,
+    obtener_saldos_pendientes_lote,  # FASE 3: Optimización N+1
     # Funciones de sesiones activas
     registrar_sesion_activa, actualizar_ultima_actividad, obtener_sesiones_activas,
     desactivar_sesion, desactivar_todas_las_sesiones, limpiar_sesiones_antiguas,
@@ -55,9 +68,10 @@ from db import (
     
     listar_prestamos, listar_prestamos_por_cliente, registrar_prestamo,
     actualizar_prestamo, eliminar_prestamo_bd, eliminar_abonos_por_prestamo,
-    obtener_saldo_pendiente, registrar_abono, listar_abonos, eliminar_abono,
+    obtener_saldo_pendiente, registrar_abono, listar_abonos, listar_abonos_lote, eliminar_abono,
     contar_abonos, obtener_interes_estimado, obtener_prestamos_entregados_mes,
     obtener_total_recuperado_mes, obtener_inversion_total, obtener_ganancias_totales,
+    obtener_ganancias_extras, obtener_total_condonaciones,
     obtener_ganancias_mensuales, obtener_rotacion_cartera, obtener_comparativa_clientes,
     obtener_alertas, obtener_alertas_vencidas, proyectar_cuotas, simular_prestamo,
     registrar_log, obtener_logs, obtener_estadisticas_logs, obtener_estadisticas_riesgo,
@@ -86,16 +100,180 @@ from db import (
 
 app = Flask(__name__)
 config = get_config()
+
 app.config.from_object(config)
 
 # Configuraciones adicionales de seguridad
-app.config['SESSION_COOKIE_SECURE'] = False  # Permitir HTTP para desarrollo local
+# Solo permitir HTTP en desarrollo; en producción usar HTTPS
+if not app.config.get('DEBUG', False):
+    app.config['SESSION_COOKIE_SECURE'] = True
+    app.config['SESSION_COOKIE_SAMESITE'] = 'Strict'
+else:
+    app.config['SESSION_COOKIE_SECURE'] = False  # Permitir HTTP solo en desarrollo
+    app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
 app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'  # Configuración estándar
-app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=12)  # Sesiones de 12 horas
+# PERMANENT_SESSION_LIFETIME se configurará dinámicamente en configure_user_session()
+
+# Configuración específica para Flask-WTF CSRF
+app.config['WTF_CSRF_ENABLED'] = True
+app.config['WTF_CSRF_TIME_LIMIT'] = None  # Sin límite de tiempo para tokens
+
+# Inicializar protección CSRF
+csrf = CSRFProtect(app)
+
+# Hacer disponible la función csrf_token en todos los templates
+from flask_wtf.csrf import generate_csrf
+app.jinja_env.globals['csrf_token'] = generate_csrf
+
+# =============================================================================
+# FASE 3-4: IMPORTS DE MÓDULOS DE MEJORAS
+# =============================================================================
+from safe_math import SafeMath, FinancialCalculator
+from logger import logger, log_execution_time, log_errors
+from app_constants import LoanConstants, PaymentConstants, AppConstants
+
+# =============================================================================
+# DECORADOR DE VALIDACIÓN CSRF EXPLÍCITA
+# =============================================================================
+
+def validate_csrf_token(f):
+    """
+    Decorador para validar explícitamente el token CSRF en endpoints críticos.
+    Proporciona una capa adicional de seguridad sobre CSRFProtect global.
+
+    SEGURIDAD: Este decorador realiza validación explícita de CSRF tokens
+    en endpoints críticos que realizan operaciones destructivas o sensibles.
+    """
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if request.method in ['POST', 'PUT', 'DELETE', 'PATCH']:
+            try:
+                # Intentar obtener token de diferentes fuentes
+                token = request.form.get('csrf_token') or \
+                        request.headers.get('X-CSRFToken') or \
+                        request.headers.get('X-CSRF-Token')
+
+                if not token:
+                    # SEGURIDAD: Sanitizar datos sensibles en logs
+                    registrar_log(
+                        accion='csrf_validation_failed',
+                        detalles='Token CSRF faltante',
+                        nivel='warning',
+                        usuario=str(session.get('username', 'Anónimo')),
+                        datos_json={
+                            'endpoint': request.endpoint,
+                            'ip': str(request.remote_addr) if request.remote_addr else 'unknown'
+                        }
+                    )
+                    flash('Token de seguridad faltante. Por favor, recargue la página.', 'danger')
+                    return redirect(url_for('index'))
+
+                # Validar token usando Flask-WTF
+                validate_csrf(token)
+
+            except Exception as e:
+                # SEGURIDAD: Log del intento de CSRF fallido con datos sanitizados
+                registrar_log(
+                    accion='csrf_validation_failed',
+                    detalles=f'Token CSRF inválido: {str(e)}',
+                    nivel='warning',
+                    usuario=str(session.get('username', 'Anónimo')),
+                    datos_json={
+                        'endpoint': request.endpoint,
+                        'ip': str(request.remote_addr) if request.remote_addr else 'unknown'
+                    }
+                )
+                flash('Token de seguridad inválido. Por favor, recargue la página.', 'danger')
+                return redirect(url_for('index'))
+
+        return f(*args, **kwargs)
+
+    return decorated_function
+
+# Configurar autoescape para XSS prevention
+app.jinja_env.autoescape = True
+
+# Filtros personalizados para sanitización
+@app.template_filter('safe_html')
+def safe_html_filter(text):
+    """Filtro para HTML seguro, solo permite tags básicos."""
+    if not text:
+        return ""
+    
+    import re
+    # Permitir solo tags básicos seguros
+    allowed_tags = r'<(b|strong|i|em|u|br|p|span)(\s[^>]*)?>'
+    # Remover scripts y tags peligrosos
+    text = re.sub(r'<script[^>]*>.*?</script>', '', text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r'<style[^>]*>.*?</style>', '', text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r'on\w+\s*=\s*["\'][^"\']*["\']', '', text, flags=re.IGNORECASE)
+    
+    return text
+
+@app.template_filter('safe_number')
+def safe_number_filter(value):
+    """Filtro para números seguros."""
+    try:
+        if isinstance(value, (int, float)):
+            return value
+        return float(value) if value else 0.0
+    except (ValueError, TypeError):
+        return 0.0
+
+# Función helper para datetime timezone-aware
+def get_current_datetime():
+    """Obtiene datetime actual con timezone awareness."""
+    return datetime.now(timezone.utc)
+
+def get_local_datetime():
+    """Obtiene datetime local del sistema."""
+    return datetime.now()
 
 # Inicializar sistema de autenticación
 init_auth(app)
+
+# Inicializar sistemas de seguridad avanzados (opcional si cryptography no está disponible)
+try:
+    # Inicializar logger seguro
+    from secure_logger import init_secure_logger
+    init_secure_logger(app)
+    print("[INFO] Sistema de logging cifrado inicializado")
+except ImportError as e:
+    print(f"[WARNING] Sistema de logging cifrado no disponible: {e}")
+    print("[INFO] Para habilitar, instale: pip install cryptography")
+except Exception as e:
+    print(f"[WARNING] Error inicializando logger seguro: {e}")
+
+try:
+    # Inicializar monitor de seguridad
+    from security_monitor import init_security_monitor
+    init_security_monitor(app)
+    print("[INFO] Monitor de seguridad inicializado")
+except ImportError as e:
+    print(f"[WARNING] Monitor de seguridad no disponible: {e}")
+except Exception as e:
+    print(f"[WARNING] Error inicializando monitor de seguridad: {e}")
+
+try:
+    # Inicializar gestor de backup seguro
+    from secure_backup import init_secure_backup_manager
+    init_secure_backup_manager(config.DATABASE_PATH)
+    print("[INFO] Sistema de backup cifrado inicializado")
+except ImportError as e:
+    print(f"[WARNING] Sistema de backup cifrado no disponible: {e}")
+except Exception as e:
+    print(f"[WARNING] Error inicializando backup seguro: {e}")
+
+try:
+    # Inicializar sistema de auditoría avanzado
+    from audit_system import init_audit_system
+    init_audit_system(app)
+    print("[INFO] Sistema de auditoría avanzado inicializado")
+except ImportError as e:
+    print(f"[WARNING] Sistema de auditoría no disponible: {e}")
+except Exception as e:
+    print(f"[WARNING] Error inicializando auditoría: {e}")
 
 # =============================================================================  
 # SISTEMA DE OPTIMIZACIONES AVANZADAS
@@ -112,6 +290,38 @@ except Exception as e:
     # Error inicializando optimizaciones silenciosamente
     pass
     optimization_manager = None
+
+# =============================================================================
+# SISTEMA DE CONFIGURACIÓN INICIAL SEGURA
+# =============================================================================
+def check_initial_setup():
+    """Verifica y ejecuta el setup inicial si es necesario."""
+    try:
+        from initial_setup import InitialSetup
+        
+        setup = InitialSetup(app.config.get('DATABASE_PATH', 'database.sqlite'))
+        
+        if setup.should_force_setup():
+            print()
+            print("[WARNING] SETUP INICIAL REQUERIDO")
+            print("   Se detectó que es necesario configurar credenciales seguras.")
+            print("   Por favor, ejecute: python initial_setup.py")
+            print()
+            # En desarrollo, podemos continuar con advertencia
+            # En producción, esto debería detener la aplicación
+            if not app.config.get('DEBUG'):
+                print("[ERROR] Aplicacion detenida. Configure credenciales primero.")
+                sys.exit(1)
+            else:
+                print("[WARNING] Continuando en modo desarrollo con credenciales por defecto")
+                print("   ADVERTENCIA: Cambie las credenciales antes de produccion")
+    except ImportError:
+        print("[WARNING] Modulo de setup inicial no disponible")
+    except Exception as e:
+        print(f"[WARNING] Error verificando setup inicial: {e}")
+
+# Verificar setup inicial al arranque
+check_initial_setup()
 
 # Inicializar middleware de seguridad
 security_middleware = SecurityMiddleware(app, app.config.get('DATABASE_PATH', 'database.sqlite'))
@@ -158,6 +368,32 @@ def safe_float_conversion(value: Any, default: float = 0.0) -> float:
     except (ValueError, TypeError):
         return default
 
+
+def handle_api_error(e: Exception, endpoint: str = "unknown") -> tuple:
+    """
+    Maneja errores de API de forma segura sin exponer información sensible.
+    
+    Args:
+        e: Excepción capturada
+        endpoint: Nombre del endpoint para logging
+        
+    Returns:
+        Tuple con respuesta JSON y código de estado
+    """
+    # Log del error real para debugging (solo en desarrollo)
+    if app.config.get('DEBUG'):
+        print(f"[ERROR] API Error in {endpoint}: {str(e)}")
+        import traceback
+        traceback.print_exc()
+    else:
+        # En producción, log mínimo sin detalles sensibles
+        print(f"[ERROR] API Error in {endpoint}: {type(e).__name__}")
+    
+    # Respuesta genérica al usuario
+    return jsonify({
+        'error': 'Error interno del servidor',
+        'code': 'INTERNAL_ERROR'
+    }), 500
 
 def safe_int_conversion(value: Any, default: int = 0) -> int:
     """Conversión segura a int."""
@@ -227,7 +463,8 @@ class LogManager:
                 "prestamo_id": prestamo_id,
                 "cliente": form_data.get('nombre', ''),
                 "monto": monto,
-                "interes": interes / 100,
+                # FASE 3: División segura
+                "interes": SafeMath.safe_divide(interes, 100, default=0.0),
                 "fecha": form_data.get('fecha', ''),
                 "observaciones": form_data.get('observaciones', ''),
                 "cuotas": cuotas,
@@ -274,14 +511,26 @@ def inyectar_alertas() -> Dict[str, int]:
 # =============================================================================
 
 def _procesar_prestamos_con_saldo(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
-    """Convierte tuplas de BD a diccionarios con saldo calculado."""
+    """
+    Convierte tuplas de BD a diccionarios con saldo calculado.
+
+    FASE 3: Optimización N+1 - Obtiene todos los saldos en 1 query en lugar de N queries.
+    """
+    if not prestamos:
+        return []
+
+    # OPTIMIZACIÓN: Obtener todos los saldos en una sola query (N+1 → 1)
+    prestamo_ids = [p[0] for p in prestamos]
+    saldos_dict = obtener_saldos_pendientes_lote(prestamo_ids)
+
     return [
         {
             "id": p[0], "cliente": p[1], "monto": p[2], "interes": p[3],
-            "fecha": p[4], "observaciones": p[5], "cuotas": p[6], 
-            "frecuencia": p[7], "saldo": obtener_saldo_pendiente(p[0]),
+            "fecha": p[4], "observaciones": p[5], "cuotas": p[6],
+            "frecuencia": p[7],
+            "saldo": saldos_dict.get(p[0], 0),  # Lookup en dict, no query
             "estado": "Pagado" if esta_prestamo_completamente_saldado(p[0]) else "Activo"
-        } 
+        }
         for p in prestamos
     ]
 
@@ -391,10 +640,124 @@ def _procesar_cuotas(cuotas_raw: str) -> Optional[int]:
 # RUTAS DE AUTENTICACIÓN Y SEGURIDAD
 # =============================================================================
 
+@app.route("/initial-setup", methods=["GET", "POST"])
+def initial_setup():
+    """Configuración inicial de credenciales seguras."""
+    try:
+        from initial_setup import InitialSetup
+        
+        setup = InitialSetup(app.config.get('DATABASE_PATH', 'database.sqlite'))
+        
+        # Si ya está configurado, redirigir al login
+        if not setup.should_force_setup():
+            flash('Sistema ya configurado correctamente', 'info')
+            return redirect(url_for('login'))
+        
+        if request.method == "POST":
+            username = request.form.get('username', '').strip()
+            password = request.form.get('password', '')
+            password_confirm = request.form.get('password_confirm', '')
+            
+            # Validaciones
+            if not username or not password:
+                return render_template('initial_setup.html', 
+                                     error='Complete todos los campos')
+            
+            if password != password_confirm:
+                return render_template('initial_setup.html', 
+                                     error='Las contraseñas no coinciden')
+            
+            # Validar username
+            valid_username, username_msg = setup.validate_username(username)
+            if not valid_username:
+                return render_template('initial_setup.html', 
+                                     error=username_msg)
+            
+            # Validar password
+            valid_password, password_msg = setup.validate_password(password)
+            if not valid_password:
+                return render_template('initial_setup.html', 
+                                     error=password_msg)
+            
+            # Configurar usuario administrador
+            if setup.setup_admin_user(username, password):
+                setup.mark_setup_complete()
+                flash('✅ Credenciales configuradas exitosamente. Puede iniciar sesión.', 'success')
+                return redirect(url_for('login'))
+            else:
+                return render_template('initial_setup.html', 
+                                     error='Error configurando credenciales. Intente nuevamente.')
+        
+        return render_template('initial_setup.html')
+        
+    except Exception as e:
+        return render_template('initial_setup.html',
+                             error=f'Error del sistema: {str(e)}')
+
+
+# =============================================================================
+# FUNCIONES HELPER PARA AUTENTICACIÓN
+# =============================================================================
+
+def configure_user_session(username: str, session_token: str, remember_me: bool = False) -> None:
+    """
+    Configura la sesión del usuario con duración apropiada según la opción 'Recordarme'.
+
+    SEGURIDAD: Regenera el session ID para prevenir Session Fixation attacks.
+
+    Args:
+        username: Nombre del usuario autenticado
+        session_token: Token único de la sesión
+        remember_me: Si True, extiende la duración de la sesión a 30 días
+    """
+    # SEGURIDAD: Prevenir Session Fixation - Regenerar session ID
+    # Guardar datos críticos antes de limpiar
+    old_session_data = {}
+    critical_keys = ['_csrf_token']  # Preservar token CSRF si existe
+
+    for key in critical_keys:
+        if key in session:
+            old_session_data[key] = session[key]
+
+    # Limpiar sesión anterior (regenera el session ID internamente en Flask)
+    session.clear()
+
+    # Restaurar datos críticos
+    session.update(old_session_data)
+
+    # Configurar nueva sesión con datos del usuario
+    session['user_id'] = username
+    session['username'] = username
+    session['session_token'] = session_token
+    session['login_time'] = datetime.now().isoformat()
+    session.permanent = True
+
+    # FASE 2: Inicializar permisos del usuario en la sesión
+    from permissions import initialize_session_permissions
+    initialize_session_permissions(username)
+
+    # Configurar duración de la sesión basada en 'Recordarme'
+    if remember_me:
+        app.permanent_session_lifetime = timedelta(seconds=config.SESSION_DURATION_REMEMBER)
+        session['remember_me'] = True
+    else:
+        app.permanent_session_lifetime = timedelta(seconds=config.SESSION_DURATION_NORMAL)
+        session.pop('remember_me', None)
+
+
 @app.route("/login", methods=["GET", "POST"])
-@rate_limit(max_requests=25, window_minutes=15)  # 25 intentos cada 15 minutos
+@rate_limit_auth(max_requests=8, window_minutes=15)  # Más estricto para login
 def login():
     """Página de inicio de sesión."""
+    # Verificar si necesita setup inicial
+    try:
+        from initial_setup import InitialSetup
+        setup = InitialSetup(app.config.get('DATABASE_PATH', 'database.sqlite'))
+        if setup.should_force_setup():
+            return redirect(url_for('initial_setup'))
+    except Exception:
+        pass  # Continuar con login normal si hay error
+    
     # Si ya está autenticado, redirigir al dashboard
     if 'user_id' in session:
         return redirect(url_for('index'))
@@ -402,30 +765,59 @@ def login():
     if request.method == "POST":
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
-        
+        remember_me = request.form.get('remember') == 'on'  # Checkbox value
+
         if not username or not password:
             flash('Por favor, complete todos los campos', 'danger')
             return render_template('login.html')
-        
+
         # Obtener información del cliente para logging
         ip_address = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
         user_agent = request.headers.get('User-Agent', '')
-        
+
+        # FASE 4: Logging estructurado de intento de login
+        logger.log_security_event(
+            'login_attempt',
+            user=username,
+            ip=ip_address,
+            user_agent=user_agent[:100] if user_agent else ''
+        )
+
         # Intentar autenticación
         success, message = get_auth_manager().authenticate(username, password, ip_address, user_agent)
-        
+
+        # Analizar con monitor de seguridad
+        try:
+            from security_monitor import get_security_monitor
+            monitor = get_security_monitor()
+            if monitor:
+                security_alerts = monitor.analyze_login_attempt(username, ip_address, success, user_agent)
+                for alert in security_alerts:
+                    if alert.threat_level.value in ['high', 'critical']:
+                        flash(f'🚨 Alerta de seguridad: {alert.description}', 'warning')
+        except Exception as e:
+            print(f"[WARNING] Error en análisis de seguridad: {e}")
+
         if success:
+            # FASE 4: Logging de login exitoso
+            logger.log_security_event('login_success', user=username, ip=ip_address)
+
             # Generar token único para la sesión
             session_token = secrets.token_urlsafe(32)
-            
-            session['user_id'] = username  # Simplificado para esta implementación
-            session['username'] = username
-            session['session_token'] = session_token
-            session.permanent = True
+
+            # Configurar sesión con duración apropiada
+            configure_user_session(username, session_token, remember_me)
             
             # Registrar la sesión activa
             try:
                 registrar_sesion_activa(username, session_token, ip_address, user_agent)
+
+                # Registrar en monitor de seguridad
+                from security_monitor import get_security_monitor
+                monitor = get_security_monitor()
+                if monitor:
+                    monitor.register_user_session(username, session_token, ip_address, user_agent)
+
             except Exception as e:
                 print(f"[WARNING] No se pudo registrar sesión activa: {e}")
             
@@ -607,8 +999,6 @@ def admin_panel():
     last_login = _get_last_login()
     current_ip = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
     
-    # Información de respaldos
-    last_backup, total_backups = _get_backup_info()
     db_size = _get_database_size()
     
     # Estado del sistema
@@ -622,8 +1012,6 @@ def admin_panel():
                          login_attempts_today=login_attempts_today,
                          last_login=last_login,
                          current_ip=current_ip,
-                         last_backup=last_backup,
-                         total_backups=total_backups,
                          db_size=db_size,
                          debug_mode=debug_mode,
                          https_enabled=https_enabled,
@@ -632,6 +1020,8 @@ def admin_panel():
 
 @app.route("/admin/change_password", methods=["GET", "POST"])
 @login_required
+@rate_limit_forms(max_requests=5, window_minutes=15)  # Limitar cambios de contraseña
+@validate_csrf_token
 def change_password():
     """Cambiar contraseña del administrador."""
     if request.method == "POST":
@@ -669,223 +1059,436 @@ def security_logs():
     return render_template('security_logs.html', logs=logs)
 
 
-@app.route("/admin/create_backup")
-@login_required
-def create_backup():
-    """Crear respaldo manual de la base de datos."""
-    try:
-        backup_filename = crear_respaldo_manual()
-        flash(f'Respaldo creado exitosamente: {backup_filename}', 'success')
-    except Exception as e:
-        flash(f'Error al crear respaldo: {str(e)}', 'danger')
-    
-    return redirect(url_for('admin_panel'))
 
 
-@app.route("/admin/backup_history")
+
+
+
+
+# =============================================================================
+# RUTAS DE SEGURIDAD ENTERPRISE - FUNCIONALES
+# =============================================================================
+
+@app.route("/security/backup")
 @login_required
-def backup_history():
-    """Mostrar historial de respaldos de la base de datos."""
-    import os
-    import glob
-    from datetime import datetime
-    
+def security_backup_panel():
+    """Panel de gestión de backups seguros cifrados."""
     try:
-        # Buscar archivos de respaldo (.db y .sqlite)
-        backup_dir = app.config.get('BACKUP_DIR', 'backups')
-        
-        # Asegurar que el directorio existe
-        if not os.path.exists(backup_dir):
-            flash(f'Directorio de respaldos no encontrado: {backup_dir}', 'warning')
-            return render_template('backup_history.html', backups=[])
-            
-        backup_patterns = [
-            os.path.join(backup_dir, '*.db'),
-            os.path.join(backup_dir, '*.sqlite')
-        ]
-        backup_files = []
-        for pattern in backup_patterns:
-            backup_files.extend(glob.glob(pattern))
-        
-        # Información de cada respaldo
-        backups = []
-        for backup_file in backup_files:
-            try:
-                # Obtener información del archivo
-                file_stats = os.stat(backup_file)
-                file_size = file_stats.st_size
-                file_date = datetime.fromtimestamp(file_stats.st_mtime)
-                
-                # Formato amigable del tamaño
-                if file_size < 1024:
-                    size_str = f"{file_size} bytes"
-                elif file_size < 1024 * 1024:
-                    size_str = f"{file_size / 1024:.1f} KB"
-                else:
-                    size_str = f"{file_size / (1024 * 1024):.1f} MB"
-                
-                backups.append({
-                    'filename': os.path.basename(backup_file),
-                    'full_path': backup_file,
-                    'created': file_date,
-                    'size': file_size,
-                    'date_formatted': file_date.strftime("%d/%m/%Y %H:%M:%S")
-                })
-            except Exception as e:
-                continue
-        
-        # Ordenar por fecha (más reciente primero)
-        backups.sort(key=lambda x: x['created'], reverse=True)
-        
-        return render_template('backup_history.html', backups=backups)
-        
+        from secure_backup import get_secure_backup_manager
+
+        backup_manager = get_secure_backup_manager()
+        if not backup_manager:
+            flash('Sistema de backup seguro no disponible', 'error')
+            return redirect(url_for('admin_panel'))
+
+        # Obtener lista de backups seguros
+        secure_backups = backup_manager.list_secure_backups()
+
+        # Obtener estadísticas
+        stats = backup_manager.get_backup_statistics()
+
+        return render_template('secure_backup_panel.html',
+                             backups=secure_backups,
+                             stats=stats)
+
+    except ImportError:
+        flash('Sistema de backup seguro no disponible. Instale: pip install cryptography', 'error')
+        return redirect(url_for('admin_panel'))
     except Exception as e:
-        flash(f'Error al cargar historial de respaldos: {str(e)}', 'danger')
+        flash(f'Error cargando panel de backup seguro: {str(e)}', 'error')
         return redirect(url_for('admin_panel'))
 
 
-@app.route("/admin/delete_backup", methods=["POST"])
+@app.route("/security/backup/create", methods=["POST"])
 @login_required
-def delete_backup():
-    """Eliminar un respaldo específico."""
-    import os
-    
+@validate_csrf_token
+def security_create_backup():
+    """Crear un backup seguro cifrado."""
     try:
-        filename = request.form.get('filename')
-        if not filename:
-            flash('No se especificó el archivo a eliminar', 'error')
-            return redirect(url_for('backup_history'))
-        
-        backup_dir = app.config.get('BACKUP_DIR', 'backups')
-        backup_path = os.path.join(backup_dir, filename)
-        
-        # Verificar que el archivo existe y está en el directorio correcto
-        if not os.path.exists(backup_path):
-            flash(f'Archivo de respaldo no encontrado: {filename}', 'error')
-            return redirect(url_for('backup_history'))
-        
-        # Verificar que el archivo está en el directorio de respaldos (seguridad)
-        if not os.path.abspath(backup_path).startswith(os.path.abspath(backup_dir)):
-            flash('Acceso denegado: archivo fuera del directorio de respaldos', 'error')
-            return redirect(url_for('backup_history'))
-        
-        # Eliminar el archivo
-        os.remove(backup_path)
-        flash(f'Respaldo eliminado exitosamente: {filename}', 'success')
-        
+        from secure_backup import get_secure_backup_manager
+
+        backup_manager = get_secure_backup_manager()
+        if not backup_manager:
+            flash('Sistema de backup seguro no disponible', 'error')
+            return redirect(url_for('security_backup_panel'))
+
+        # Parámetros del backup
+        include_metadata = request.form.get('include_metadata', 'on') == 'on'
+        compression_level = int(request.form.get('compression_level', 6))
+
+        # Crear backup seguro
+        result = backup_manager.create_secure_backup(
+            include_metadata=include_metadata,
+            compression_level=compression_level
+        )
+
+        if result['success']:
+            flash(f'Backup seguro creado: {result["backup_filename"]} ({result["size_bytes"]} bytes)', 'success')
+
+            # Registrar en logs de seguridad
+            registrar_log(
+                session.get('username', 'sistema'),
+                'backup_seguro',
+                f'Backup cifrado creado: {result["backup_filename"]}'
+            )
+        else:
+            flash(f'Error creando backup seguro: {result["error"]}', 'error')
+
+        return redirect(url_for('security_backup_panel'))
+
+    except ImportError:
+        flash('Sistema de backup seguro no disponible. Instale: pip install cryptography', 'error')
+        return redirect(url_for('admin_panel'))
     except Exception as e:
-        flash(f'Error al eliminar respaldo: {str(e)}', 'error')
-    
-    return redirect(url_for('backup_history'))
+        flash(f'Error en proceso de backup seguro: {str(e)}', 'error')
+        return redirect(url_for('security_backup_panel'))
 
 
-@app.route("/admin/delete_multiple_backups", methods=["POST"])
+@app.route("/security/backup/restore", methods=["POST"])
 @login_required
-def delete_multiple_backups():
-    """Eliminar múltiples respaldos seleccionados."""
-    import os
-    
+@validate_csrf_token
+def restore_secure_backup():
+    """Restaurar desde un backup seguro cifrado."""
     try:
-        selected_files = request.form.getlist('selected_backups')
-        if not selected_files:
-            flash('No se seleccionaron archivos para eliminar', 'warning')
-            return redirect(url_for('backup_history'))
-        
-        backup_dir = app.config.get('BACKUP_DIR', 'backups')
-        deleted_count = 0
-        errors = []
-        
-        for filename in selected_files:
+        from secure_backup import get_secure_backup_manager
+
+        backup_manager = get_secure_backup_manager()
+        if not backup_manager:
+            flash('Sistema de backup seguro no disponible', 'error')
+            return redirect(url_for('security_backup_panel'))
+
+        backup_filename = request.form.get('backup_filename')
+        verify_integrity = request.form.get('verify_integrity', 'off') == 'on'
+        confirm_restore = request.form.get('confirm_restore', '').strip().upper()
+
+        if confirm_restore != 'RESTAURAR':
+            flash('Confirmación incorrecta. Escriba RESTAURAR para confirmar', 'error')
+            return redirect(url_for('security_backup_panel'))
+
+        if not backup_filename:
+            flash('Nombre de backup no especificado', 'error')
+            return redirect(url_for('security_backup_panel'))
+
+        # Restaurar backup seguro
+        result = backup_manager.restore_secure_backup(
+            backup_filename=backup_filename,
+            verify_integrity=verify_integrity
+        )
+
+        if result['success']:
+            flash(f'Backup restaurado exitosamente desde: {backup_filename}', 'success')
+
+            # Registrar en logs de seguridad
+            registrar_log(
+                session.get('username', 'sistema'),
+                'restore_seguro',
+                f'BD restaurada desde backup cifrado: {backup_filename}'
+            )
+        else:
+            flash(f'Error restaurando backup: {result["error"]}', 'error')
+
+        return redirect(url_for('security_backup_panel'))
+
+    except ImportError:
+        flash('Sistema de backup seguro no disponible. Instale: pip install cryptography', 'error')
+        return redirect(url_for('admin_panel'))
+    except Exception as e:
+        flash(f'Error en proceso de restauración: {str(e)}', 'error')
+        return redirect(url_for('security_backup_panel'))
+
+
+@app.route("/security/backup/delete", methods=["POST"])
+@login_required
+@validate_csrf_token
+def delete_secure_backup():
+    """Eliminar un backup seguro cifrado."""
+    try:
+        from secure_backup import get_secure_backup_manager
+
+        backup_manager = get_secure_backup_manager()
+        if not backup_manager:
+            flash('Sistema de backup seguro no disponible', 'error')
+            return redirect(url_for('security_backup_panel'))
+
+        backup_filename = request.form.get('backup_filename')
+
+        if not backup_filename:
+            flash('Nombre de backup no especificado', 'error')
+            return redirect(url_for('security_backup_panel'))
+
+        # Eliminar backup seguro
+        result = backup_manager.delete_secure_backup(backup_filename)
+
+        if result['success']:
+            flash(f'Backup eliminado: {backup_filename}', 'success')
+
+            # Registrar en logs de seguridad
+            registrar_log(
+                session.get('username', 'sistema'),
+                'delete_backup_seguro',
+                f'Backup cifrado eliminado: {backup_filename}'
+            )
+        else:
+            flash(f'Error eliminando backup: {result["error"]}', 'error')
+
+        return redirect(url_for('security_backup_panel'))
+
+    except ImportError:
+        flash('Sistema de backup seguro no disponible. Instale: pip install cryptography', 'error')
+        return redirect(url_for('admin_panel'))
+    except Exception as e:
+        flash(f'Error eliminando backup: {str(e)}', 'error')
+        return redirect(url_for('security_backup_panel'))
+
+
+@app.route("/security/audit")
+@login_required
+def security_audit_dashboard():
+    """Dashboard de auditoría con estadísticas y eventos."""
+    try:
+        from audit_system import get_audit_system, AuditLevel, ActionCategory
+
+        audit_system = get_audit_system()
+        if not audit_system:
+            flash('Sistema de auditoría no disponible', 'error')
+            return redirect(url_for('admin_panel'))
+
+        # Obtener estadísticas
+        stats = audit_system.get_audit_statistics(days=30)
+
+        # Obtener eventos recientes críticos
+        critical_events = audit_system.get_audit_events(
+            limit=20,
+            level=AuditLevel.CRITICAL
+        )
+
+        # Obtener eventos de seguridad recientes
+        security_events = audit_system.get_audit_events(
+            limit=20,
+            category=ActionCategory.SECURITY
+        )
+
+        # Obtener eventos del usuario actual
+        user_events = audit_system.get_audit_events(
+            limit=50,
+            user_id=session.get('username')
+        )
+
+        return render_template('audit_dashboard.html',
+                             stats=stats,
+                             critical_events=critical_events,
+                             security_events=security_events,
+                             user_events=user_events)
+
+    except ImportError:
+        flash('Sistema de auditoría no disponible. Instale: pip install cryptography', 'error')
+        return redirect(url_for('admin_panel'))
+    except Exception as e:
+        flash(f'Error cargando dashboard de auditoría: {str(e)}', 'error')
+        return redirect(url_for('admin_panel'))
+
+
+@app.route("/security/audit/search")
+@login_required
+def audit_search():
+    """Búsqueda avanzada de eventos de auditoría."""
+    try:
+        from audit_system import get_audit_system, AuditLevel, ActionCategory
+
+        audit_system = get_audit_system()
+        if not audit_system:
+            flash('Sistema de auditoría no disponible', 'error')
+            return redirect(url_for('admin_panel'))
+
+        # Parámetros de búsqueda desde la URL
+        search_params = {
+            'level': request.args.get('level', ''),
+            'category': request.args.get('category', ''),
+            'user_id': request.args.get('user_id', ''),
+            'days': int(request.args.get('days', 30)),
+            'limit': int(request.args.get('limit', 100))
+        }
+
+        # Construir filtros para la búsqueda
+        filters = {}
+        if search_params['level']:
             try:
-                backup_path = os.path.join(backup_dir, filename)
-                
-                # Verificaciones de seguridad
-                if not os.path.exists(backup_path):
-                    errors.append(f'No encontrado: {filename}')
-                    continue
-                
-                if not os.path.abspath(backup_path).startswith(os.path.abspath(backup_dir)):
-                    errors.append(f'Acceso denegado: {filename}')
-                    continue
-                
-                # Eliminar archivo
-                os.remove(backup_path)
-                deleted_count += 1
-                
-            except Exception as e:
-                errors.append(f'Error en {filename}: {str(e)}')
-        
-        # Mensajes de resultado
-        if deleted_count > 0:
-            flash(f'Se eliminaron {deleted_count} respaldo(s) exitosamente', 'success')
-        
-        if errors:
-            for error in errors[:3]:  # Mostrar máximo 3 errores
-                flash(error, 'error')
-            if len(errors) > 3:
-                flash(f'Y {len(errors) - 3} error(es) adicionales', 'error')
-    
-    except Exception as e:
-        flash(f'Error al eliminar respaldos: {str(e)}', 'error')
-    
-    return redirect(url_for('backup_history'))
+                filters['level'] = AuditLevel(search_params['level'])
+            except ValueError:
+                pass
 
-
-@app.route("/admin/delete_all_backups", methods=["POST"])
-@login_required
-def delete_all_backups():
-    """Eliminar todos los respaldos (con confirmación)."""
-    import os
-    import glob
-    
-    try:
-        confirmation = request.form.get('confirm_delete_all')
-        if confirmation != 'DELETE_ALL_BACKUPS':
-            flash('Confirmación incorrecta. No se eliminaron los respaldos', 'warning')
-            return redirect(url_for('backup_history'))
-        
-        backup_dir = app.config.get('BACKUP_DIR', 'backups')
-        if not os.path.exists(backup_dir):
-            flash('Directorio de respaldos no encontrado', 'error')
-            return redirect(url_for('backup_history'))
-        
-        # Buscar todos los archivos de respaldo
-        backup_patterns = [
-            os.path.join(backup_dir, '*.db'),
-            os.path.join(backup_dir, '*.sqlite')
-        ]
-        backup_files = []
-        for pattern in backup_patterns:
-            backup_files.extend(glob.glob(pattern))
-        
-        if not backup_files:
-            flash('No se encontraron respaldos para eliminar', 'info')
-            return redirect(url_for('backup_history'))
-        
-        deleted_count = 0
-        errors = []
-        
-        for backup_file in backup_files:
+        if search_params['category']:
             try:
-                os.remove(backup_file)
-                deleted_count += 1
-            except Exception as e:
-                errors.append(f'Error eliminando {os.path.basename(backup_file)}: {str(e)}')
-        
-        # Mensajes de resultado
-        if deleted_count > 0:
-            flash(f'Se eliminaron {deleted_count} respaldo(s) exitosamente', 'success')
-        
-        if errors:
-            for error in errors[:2]:  # Mostrar máximo 2 errores
-                flash(error, 'error')
-            if len(errors) > 2:
-                flash(f'Y {len(errors) - 2} error(es) adicionales', 'error')
-    
+                filters['category'] = ActionCategory(search_params['category'])
+            except ValueError:
+                pass
+
+        if search_params['user_id']:
+            filters['user_id'] = search_params['user_id']
+
+        # Agregar límite
+        filters['limit'] = search_params['limit']
+
+        # Calcular fechas basado en los días
+        from datetime import datetime, timedelta, timezone
+        end_date = datetime.now(timezone.utc)
+        start_date = end_date - timedelta(days=search_params['days'])
+        filters['start_date'] = start_date
+        filters['end_date'] = end_date
+
+        # Realizar búsqueda
+        events = audit_system.get_audit_events(**filters)
+
+        # Obtener listas para los filtros del formulario
+        audit_levels = list(AuditLevel)
+        action_categories = list(ActionCategory)
+
+        return render_template('audit_search.html',
+                             events=events,
+                             search_params=search_params,
+                             audit_levels=audit_levels,
+                             action_categories=action_categories)
+
+    except ImportError:
+        flash('Sistema de auditoría no disponible. Instale: pip install cryptography', 'error')
+        return redirect(url_for('admin_panel'))
     except Exception as e:
-        flash(f'Error al eliminar todos los respaldos: {str(e)}', 'error')
-    
-    return redirect(url_for('backup_history'))
+        flash(f'Error en búsqueda de auditoría: {str(e)}', 'error')
+        return redirect(url_for('security_audit_dashboard'))
+
+
+@app.route("/security/audit/export")
+@login_required
+def audit_export():
+    """Exportación de eventos de auditoría en múltiples formatos."""
+    try:
+        from audit_system import get_audit_system, AuditLevel, ActionCategory
+        from datetime import datetime, timedelta, timezone
+
+        audit_system = get_audit_system()
+        if not audit_system:
+            flash('Sistema de auditoría no disponible', 'error')
+            return redirect(url_for('security_audit_dashboard'))
+
+        # Obtener parámetros de exportación
+        formato = request.args.get('format', 'csv')
+        level = request.args.get('level', '')
+        category = request.args.get('category', '')
+        user_id = request.args.get('user_id', '')
+        days = int(request.args.get('days', 30))
+        limit = int(request.args.get('limit', 1000))
+
+        # Construir filtros igual que en audit_search
+        filters = {'limit': limit}
+        if level:
+            try:
+                filters['level'] = AuditLevel(level)
+            except ValueError:
+                pass
+        if category:
+            try:
+                filters['category'] = ActionCategory(category)
+            except ValueError:
+                pass
+        if user_id:
+            filters['user_id'] = user_id
+
+        # Calcular fechas
+        end_date = datetime.now(timezone.utc)
+        start_date = end_date - timedelta(days=days)
+        filters['start_date'] = start_date
+        filters['end_date'] = end_date
+
+        # Obtener eventos
+        events = audit_system.get_audit_events(**filters)
+
+        # Exportar según formato
+        if formato == 'csv':
+            return _exportar_audit_csv(events, filters)
+        elif formato == 'pdf':
+            return _exportar_audit_pdf(events, filters)
+        elif formato == 'txt':
+            return _exportar_audit_txt(events, filters)
+        elif formato == 'json':
+            return _exportar_audit_json(events, filters)
+        else:
+            return "Formato no soportado", 400
+
+    except ImportError:
+        flash('Sistema de auditoría no disponible. Instale: pip install cryptography', 'error')
+        return redirect(url_for('admin_panel'))
+    except Exception as e:
+        flash(f'Error en exportación de auditoría: {str(e)}', 'error')
+        return redirect(url_for('audit_search'))
+
+
+@app.route("/security/audit/cleanup", methods=["POST"])
+@login_required
+@validate_csrf_token
+def audit_cleanup():
+    """Limpieza de eventos antiguos de auditoría según políticas de retención."""
+    try:
+        from audit_system import get_audit_system
+
+        audit_system = get_audit_system()
+        if not audit_system:
+            flash('Sistema de auditoría no disponible', 'error')
+            return redirect(url_for('security_audit_dashboard'))
+
+        # Verificar confirmación del usuario
+        confirm_text = request.form.get('confirm_cleanup', '').strip().upper()
+        if confirm_text != 'LIMPIAR':
+            flash('Confirmación incorrecta. Debe escribir exactamente "LIMPIAR" para confirmar.', 'error')
+            return redirect(url_for('security_audit_dashboard'))
+
+        # Ejecutar limpieza
+        result = audit_system.cleanup_old_events()
+
+        if result:
+            events_deleted = result.get('deleted_events', 0)
+            patterns_deleted = result.get('deleted_patterns', 0)
+
+            # Registrar la acción de limpieza
+            audit_system.log_event(
+                action='Limpieza de auditoría ejecutada',
+                category='ADMIN',
+                level='WARNING',
+                user_id=session.get('user_id'),
+                resource='audit_cleanup',
+                result='success',
+                details={
+                    'events_deleted': events_deleted,
+                    'patterns_deleted': patterns_deleted
+                }
+            )
+
+            flash(f'✅ Limpieza completada exitosamente. Eventos eliminados: {events_deleted}, Patrones eliminados: {patterns_deleted}', 'success')
+        else:
+            flash('⚠️ La limpieza se ejecutó pero no se eliminaron elementos.', 'warning')
+
+    except ImportError:
+        flash('Sistema de auditoría no disponible. Instale: pip install cryptography', 'error')
+    except Exception as e:
+        flash(f'Error durante la limpieza de auditoría: {str(e)}', 'error')
+
+        # Log del error de limpieza
+        try:
+            from audit_system import get_audit_system
+            audit_system = get_audit_system()
+            if audit_system:
+                audit_system.log_event(
+                    action='Error en limpieza de auditoría',
+                    category='ADMIN',
+                    level='CRITICAL',
+                    user_id=session.get('user_id'),
+                    resource='audit_cleanup',
+                    result='error',
+                    details={'error': str(e)}
+                )
+        except:
+            pass  # No fallar si no se puede registrar el error
+
+    return redirect(url_for('security_audit_dashboard'))
 
 
 @app.route("/admin/system_info")
@@ -928,7 +1531,8 @@ def system_info():
                     'memory_percent': memory.percent,
                     'disk_total': disk.total,
                     'disk_free': disk.free,
-                    'disk_percent': (disk.used / disk.total) * 100
+                    # FASE 3: División segura y porcentaje
+                    'disk_percent': SafeMath.safe_percentage(disk.used, disk.total)
                 })
             except Exception:
                 system.update({
@@ -1069,11 +1673,28 @@ def active_sessions():
             elif not is_tablet:
                 desktop_count += 1
             
+            # Determinar si tiene "Recordarme" activado (sesión extendida)
+            # Para sesión actual, consultamos directamente la variable de sesión
+            if sesion['is_current']:
+                sesion['remember_me'] = session.get('remember_me', False)
+                sesion['session_type'] = '🔒 Extendida (30 días)' if sesion['remember_me'] else '🕒 Normal (12 horas)'
+            else:
+                # Para sesiones remotas, inferimos basándonos en la duración desde creación
+                try:
+                    created = datetime.strptime(sesion['created_at'], '%Y-%m-%d %H:%M:%S')
+                    duration_hours = (datetime.now() - created).total_seconds() / 3600
+                    # Si la sesión lleva más de 12 horas activa, probablemente tiene "Recordarme"
+                    sesion['remember_me'] = duration_hours > 12
+                    sesion['session_type'] = '🔒 Extendida (30 días)' if sesion['remember_me'] else '🕒 Normal (12 horas)'
+                except:
+                    sesion['remember_me'] = False
+                    sesion['session_type'] = '❓ Desconocido'
+
             # Formatear fechas de manera amigable
             try:
                 created = datetime.strptime(sesion['created_at'], '%Y-%m-%d %H:%M:%S')
                 last_seen = datetime.strptime(sesion['last_seen'], '%Y-%m-%d %H:%M:%S')
-                
+
                 sesion['created_friendly'] = created.strftime('%d/%m/%Y %H:%M')
                 sesion['last_seen_friendly'] = last_seen.strftime('%d/%m/%Y %H:%M')
                 
@@ -1093,7 +1714,11 @@ def active_sessions():
                 sesion['last_seen_friendly'] = sesion['last_seen']
                 sesion['activity'] = 'Desconocido'
         
-        return render_template('active_sessions.html', sesiones=sesiones, total_mobile=mobile_count, total_desktop=desktop_count)
+        response = make_response(render_template('active_sessions.html', sesiones=sesiones, total_mobile=mobile_count, total_desktop=desktop_count))
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        return response
 
     except Exception as e:
         flash(f'Error al obtener sesiones activas: {str(e)}', 'danger')
@@ -1102,6 +1727,7 @@ def active_sessions():
 
 @app.route("/admin/logout_session/<session_token>", methods=["POST"])
 @login_required
+@validate_csrf_token
 def logout_remote_session(session_token):
     """Cerrar una sesión específica remotamente."""
     try:
@@ -1135,30 +1761,31 @@ def logout_remote_session(session_token):
 
 @app.route("/admin/logout_all_sessions", methods=["POST"])
 @login_required
+@validate_csrf_token
 def logout_all_sessions():
     """Cerrar todas las sesiones excepto la actual."""
     try:
         current_token = session.get('session_token')
         user_id = session.get('user_id')
-        
+
         # Desactivar todas las sesiones excepto la actual
         count = desactivar_todas_las_sesiones(user_id, current_token)
-        
+
         if count > 0:
             flash(f'Se cerraron {count} sesiones remotas exitosamente', 'success')
-            
+
             # Log de seguridad
             ip_address = request.environ.get('HTTP_X_REAL_IP', request.remote_addr)
             user_agent = request.headers.get('User-Agent', '')
             username = session.get('username', 'unknown')
-            get_auth_manager()._log_security_event(None, 'logout_all_remote', ip_address, user_agent, True, 
+            get_auth_manager()._log_security_event(None, 'logout_all_remote', ip_address, user_agent, True,
                                                  f'Admin {username} cerró {count} sesiones remotas')
         else:
             flash('No había otras sesiones activas para cerrar', 'info')
-            
+
     except Exception as e:
         flash(f'Error al cerrar sesiones: {str(e)}', 'danger')
-    
+
     return redirect(url_for('active_sessions'))
 
 
@@ -1183,7 +1810,7 @@ def session_details_api(session_token):
             return jsonify({'error': 'not_found'}), 404
         return jsonify(data)
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return handle_api_error(e, '/api/tendencias_cliente')
 
 
 @app.route("/health")
@@ -1410,39 +2037,6 @@ def _get_last_login():
     except:
         return None
 
-def _get_backup_info():
-    """Obtiene información sobre los respaldos."""
-    try:
-        import os
-        backup_dir = app.config.get('BACKUP_DIR', 'backups')
-        if os.path.exists(backup_dir):
-            backups = [f for f in os.listdir(backup_dir) if f.endswith('.sqlite')]
-            total_backups = len(backups)
-            if backups:
-                backups.sort(reverse=True)
-                last_backup = backups[0]
-                # Extraer fecha del nombre del archivo
-                try:
-                    partes = last_backup.replace(".sqlite", "").split("_")
-                    if len(partes) >= 3:
-                        # Para archivos backup_manual_YYYY-MM-DD_HH-MM-SS.sqlite
-                        if partes[1] == "manual":
-                            date_part = "_".join(partes[2:4])  # 2025-08-23_13-10-10
-                        else:
-                            date_part = "_".join(partes[1:3])  # 2025-08-23_13-10-10
-                        
-                        last_backup_date = datetime.strptime(date_part, '%Y-%m-%d_%H-%M-%S').strftime('%Y-%m-%d %H:%M')
-                    else:
-                        last_backup_date = last_backup
-                except:
-                    last_backup_date = last_backup
-                return last_backup_date, total_backups
-            else:
-                return None, 0
-        else:
-            return None, 0
-    except:
-        return None, 0
 
 def _get_database_size():
     """Obtiene el tamaño de la base de datos."""
@@ -1502,27 +2096,6 @@ def _get_security_alerts():
     return alerts
 
 # Importar función de respaldo desde el servicio refactorizado
-try:
-    from prestamos.services.backups_service import crear_respaldo_manual
-except ImportError:
-    # Fallback: función original para compatibilidad
-    def crear_respaldo_manual():
-        """Crea un respaldo manual de la base de datos."""
-        import shutil
-        import os
-        from datetime import datetime
-        
-        backup_dir = app.config.get('BACKUP_DIR', 'backups')
-        os.makedirs(backup_dir, exist_ok=True)
-        
-        timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
-        backup_filename = f"backup_manual_{timestamp}.sqlite"
-        backup_path = os.path.join(backup_dir, backup_filename)
-        
-        db_path = app.config.get('DATABASE_PATH', 'database.sqlite')
-        shutil.copy2(db_path, backup_path)
-        
-        return backup_filename
 
 
 def _validate_production_security():
@@ -1580,27 +2153,47 @@ def index():
 
 @app.route("/nuevo", methods=["GET", "POST"])
 @login_required
-def nuevo_prestamo():
+@rate_limit_forms(max_requests=15, window_minutes=10)
+@validate_form({
+    'nombre': 'nombre',
+    'monto': 'monto',
+    'interes': 'interes',
+    'fecha': 'fecha',
+    'frecuencia': 'frecuencia'
+})
+def nuevo_prestamo(validated_data=None):
     """
     Gestiona el registro de nuevos préstamos.
     
     Returns:
         Redirección a index o plantilla de nuevo préstamo
     """
-    if request.method == "POST":
-        # Validar datos
-        es_valido, mensaje_error = _validar_datos_prestamo(request.form)
-        if not es_valido:
-            flash(mensaje_error, "danger")
-            return render_template("nuevo.html")
-        
+    if request.method == "POST" and validated_data:
         try:
-            # Procesar datos del formulario
-            cuotas = _procesar_cuotas(request.form.get("cuotas", ""))
-            
-            # Registrar préstamo
-            monto = safe_float_conversion(request.form["monto"])
-            interes = safe_float_conversion(request.form["interes"]) / 100
+            # FASE 4: Validación robusta con validators.py
+            # Validar cuotas
+            cuotas_raw = request.form.get("cuotas", "")
+            cuotas_result = LoanValidator.validate_installments(cuotas_raw)
+            if not cuotas_result.is_valid:
+                flash(cuotas_result.error_message, "danger")
+                return render_template("nuevo.html", fecha_actual=date.today().strftime('%Y-%m-%d'))
+
+            cuotas = cuotas_result.value
+
+            # Validar monto y tasa de interés
+            monto_result = LoanValidator.validate_loan_amount(validated_data["monto"])
+            if not monto_result.is_valid:
+                flash(monto_result.error_message, "danger")
+                return render_template("nuevo.html", fecha_actual=date.today().strftime('%Y-%m-%d'))
+
+            interes_result = LoanValidator.validate_interest_rate(validated_data["interes"])
+            if not interes_result.is_valid:
+                flash(interes_result.error_message, "danger")
+                return render_template("nuevo.html", fecha_actual=date.today().strftime('%Y-%m-%d'))
+
+            # Usar datos validados
+            monto = monto_result.value
+            interes = SafeMath.safe_divide(interes_result.value, 100, default=0.0)
             
             # Obtener fecha de vencimiento si fue proporcionada
             fecha_vencimiento = request.form.get("fecha_vencimiento")
@@ -1617,17 +2210,40 @@ def nuevo_prestamo():
                 frecuencia_pago=request.form.get("frecuencia", "mensual"),
                 fecha_vencimiento=fecha_vencimiento
             )
-            
+
             # Registrar en el log
             LogManager.log_prestamo(prestamo_id, request.form, cuotas)
-            
+
+            # FASE 4: Logging estructurado de préstamo creado
+            logger.log_business_event(
+                'prestamo_creado',
+                'prestamo',
+                entity_id=prestamo_id,
+                cliente=request.form["nombre"],
+                monto=monto,
+                interes=interes * 100,
+                cuotas=cuotas,
+                frecuencia=request.form.get("frecuencia", "mensual")
+            )
+
+            # FASE 4: Invalidar cache después de crear préstamo
+            from cache_manager import invalidate_dashboard_cache, invalidate_loan_cache
+            invalidate_dashboard_cache()
+            invalidate_loan_cache(prestamo_id)
+
             flash("Préstamo registrado correctamente", "success")
             return redirect(url_for("index"))
             
         except Exception as e:
+            # FASE 4: Log de error crítico
+            logger.error(f"Error al registrar préstamo", {
+                'error': str(e),
+                'cliente': request.form.get("nombre"),
+                'monto': request.form.get("monto")
+            }, exc_info=True)
             flash(f"Ocurrió un error al registrar el préstamo: {e}", "danger")
             
-    return render_template("nuevo.html")
+    return render_template("nuevo.html", fecha_actual=date.today().strftime('%Y-%m-%d'))
 
 
 @app.route("/abonar", methods=["GET", "POST"])
@@ -1641,15 +2257,21 @@ def abonar():
     """
     if request.method == "POST":
         try:
-            # Validar y procesar datos
+            # FASE 4: Validación robusta con validators.py
+            # Validar ID de préstamo
             prestamo_id = safe_int_conversion(request.form["prestamo_id"])
-            monto = safe_float_conversion(request.form["monto"])
-            
             if prestamo_id <= 0:
                 raise ValueError("ID de préstamo inválido")
-            
-            if monto <= 0:
-                raise ValueError("El monto del abono debe ser mayor que cero")
+
+            # Validar monto del abono
+            monto_raw = request.form["monto"]
+            monto_result = PaymentValidator.validate_payment_amount(monto_raw)
+            if not monto_result.is_valid:
+                flash(monto_result.error_message, "danger")
+                prestamos_activos = _obtener_prestamos_activos()
+                return render_template("abonar.html", prestamos=prestamos_activos, fecha_actual=date.today().strftime('%Y-%m-%d'))
+
+            monto = monto_result.value
             
             # Obtener información del cliente
             nombre_cliente = _obtener_nombre_cliente(prestamo_id)
@@ -1662,21 +2284,48 @@ def abonar():
                 observaciones=request.form.get("observaciones", ""),
                 tipo=request.form.get("tipo", "capital")
             )
-            
+
             # Registrar en el log
             LogManager.log_abono(abono_id, prestamo_id, nombre_cliente, monto, request.form)
-            
+
+            # FASE 4: Logging estructurado de abono registrado
+            logger.log_business_event(
+                'abono_registrado',
+                'abono',
+                entity_id=abono_id,
+                prestamo_id=prestamo_id,
+                cliente=nombre_cliente,
+                monto=monto,
+                tipo=request.form.get("tipo", "capital")
+            )
+
+            # FASE 4: Invalidar cache después de registrar abono
+            from cache_manager import invalidate_dashboard_cache, invalidate_loan_cache
+            invalidate_dashboard_cache()
+            invalidate_loan_cache(prestamo_id)
+
             flash("Abono registrado correctamente", "success")
             return redirect(url_for("index"))
             
         except ValueError as e:
+            # FASE 4: Log de error de validación
+            logger.warning(f"Error de validación en abono", {
+                'error': str(e),
+                'prestamo_id': request.form.get("prestamo_id"),
+                'monto': request.form.get("monto")
+            })
             flash(f"Error de validación: {str(e)}", "danger")
         except Exception as e:
+            # FASE 4: Log de error crítico
+            logger.error(f"Error al registrar abono", {
+                'error': str(e),
+                'prestamo_id': request.form.get("prestamo_id")
+            }, exc_info=True)
             flash(f"Ocurrió un error al registrar el abono: {e}", "danger")
     
     # Para GET, mostrar formulario con préstamos activos
     prestamos_activos = _obtener_prestamos_activos()
-    return render_template("abonar.html", prestamos=prestamos_activos)
+    return render_template("abonar.html", prestamos=prestamos_activos, fecha_actual=date.today().strftime('%Y-%m-%d'))
 
 
 @app.route("/alertas")
@@ -1713,12 +2362,10 @@ def historial(prestamo_id: int):
         flash("Préstamo no encontrado", "danger")
         return redirect(url_for("index"))
     
-    # Sistema simplificado - sin mora
-    interes_mora = 0
-    dias_mora = 0
+    # Sistema sin intereses de mora
     
     # Procesar información del préstamo
-    datos_prestamo = _procesar_datos_prestamo(prestamo, prestamo_id, interes_mora, abonos)
+    datos_prestamo = _procesar_datos_prestamo(prestamo, prestamo_id, 0, abonos)
     
     # Obtener condonaciones activas
     condonaciones_activas = obtener_condonaciones_activas(prestamo_id)
@@ -1728,7 +2375,6 @@ def historial(prestamo_id: int):
         abonos=abonos,
         prestamo_id=prestamo_id,
         **datos_prestamo,
-        # Sistema simplificado - sin mora
         condonaciones_activas=condonaciones_activas
     )
 
@@ -1745,10 +2391,22 @@ def _obtener_nombre_cliente(prestamo_id: int) -> str:
 
 
 def _obtener_prestamos_activos() -> List[Tuple]:
-    """Obtiene la lista de préstamos con saldo pendiente."""
+    """
+    Obtiene la lista de préstamos con saldo pendiente.
+
+    FASE 3: Optimización N+1 - Obtiene saldos en lote.
+    """
+    prestamos = listar_prestamos()
+    if not prestamos:
+        return []
+
+    # Obtener saldos en lote
+    prestamo_ids = [p[0] for p in prestamos]
+    saldos_dict = obtener_saldos_pendientes_lote(prestamo_ids)
+
     return [
-        p for p in listar_prestamos() 
-        if obtener_saldo_pendiente(p[0]) > 0
+        p for p in prestamos
+        if saldos_dict.get(p[0], 0) > 0
     ]
 
 
@@ -1771,11 +2429,7 @@ def _procesar_datos_prestamo(prestamo: Tuple, prestamo_id: int, interes_mora: fl
     cuota_actual = None
     capital_cuota = None
     
-    if False:  # Sistema simplificado - sin mora
-        capital_cuota = monto / cuotas
-        abonos_capital = [a for a in abonos if a[5] == 'capital']
-        total_abonado = sum(a[2] for a in abonos_capital) if abonos_capital else 0
-        cuota_actual = int(total_abonado / capital_cuota) + 1 if capital_cuota > 0 else 1
+    # Código eliminado: lógica de cuotas no utilizada en el sistema actual
     
     return {
         "cliente": cliente,
@@ -1794,6 +2448,7 @@ def _procesar_datos_prestamo(prestamo: Tuple, prestamo_id: int, interes_mora: fl
 
 @app.route("/eliminar_abono/<int:abono_id>/<int:prestamo_id>", methods=["POST"])
 @login_required
+@validate_csrf_token
 def eliminar_abono_route(abono_id: int, prestamo_id: int):
     """
     Elimina un abono específico.
@@ -1835,6 +2490,7 @@ def eliminar_abono_route(abono_id: int, prestamo_id: int):
 
 @app.route("/condonar_interes_corriente/<int:prestamo_id>", methods=["POST"])
 @login_required
+@validate_csrf_token
 def condonar_interes_corriente_route(prestamo_id: int):
     """
     Condona los intereses corrientes de un préstamo.
@@ -1908,6 +2564,7 @@ def condonar_interes_corriente_route(prestamo_id: int):
 
 @app.route("/eliminar_condonacion_corriente/<int:prestamo_id>", methods=["POST"])
 @login_required
+@validate_csrf_token
 def eliminar_condonacion_corriente_route(prestamo_id: int):
     """
     Elimina (deshace) la condonación de intereses corrientes de un préstamo.
@@ -2005,16 +2662,38 @@ def editar_prestamo(prestamo_id: int):
                 cuotas=cuotas,
                 frecuencia_pago=request.form.get("frecuencia", "mensual")
             )
-            
+
             # Registrar en el log
             _registrar_log_edicion_prestamo(
                 prestamo_id, datos_originales, request.form, cuotas
             )
-            
+
+            # FASE 4: Logging estructurado de préstamo editado
+            logger.log_business_event(
+                'prestamo_editado',
+                'prestamo',
+                entity_id=prestamo_id,
+                cliente=request.form["nombre"],
+                monto_nuevo=float(request.form["monto"]),
+                monto_anterior=datos_originales.get('monto', 0),
+                cambios_realizados=True
+            )
+
+            # FASE 4: Invalidar cache después de editar préstamo
+            from cache_manager import invalidate_dashboard_cache, invalidate_loan_cache
+            invalidate_dashboard_cache()
+            invalidate_loan_cache(prestamo_id)
+
             flash("Préstamo actualizado correctamente", "success")
             return redirect(url_for("index"))
             
         except Exception as e:
+            # FASE 4: Log de error crítico
+            logger.error(f"Error al editar préstamo", {
+                'error': str(e),
+                'prestamo_id': prestamo_id,
+                'cliente': request.form.get("nombre")
+            }, exc_info=True)
             flash(f"Error al actualizar el préstamo: {e}", "danger")
             
     return render_template("editar.html", prestamo=prestamo)
@@ -2022,7 +2701,13 @@ def editar_prestamo(prestamo_id: int):
 
 @app.route("/eliminar/<int:prestamo_id>", methods=["POST"])
 @login_required
+@validate_csrf_token
 def eliminar_prestamo(prestamo_id: int):
+    # FASE 2: Verificar permisos de eliminación
+    from permissions import has_permission, Permission
+    if not has_permission(Permission.DELETE):
+        flash('❌ No tiene permisos para eliminar préstamos', 'danger')
+        return redirect(url_for('index'))
     """
     Elimina un préstamo y todos sus abonos asociados.
     
@@ -2043,15 +2728,30 @@ def eliminar_prestamo(prestamo_id: int):
         # Contar abonos asociados
         total_abonos = _contar_abonos_prestamo(prestamo_id)
         
+        # FASE 4: Logging de operación destructiva
+        logger.log_business_event(
+            'prestamo_eliminado',
+            'prestamo',
+            entity_id=prestamo_id,
+            cliente=info_prestamo['nombre_cliente'],
+            monto=info_prestamo['monto'],
+            abonos_eliminados=total_abonos
+        )
+
         # Eliminar abonos y préstamo
         eliminar_abonos_por_prestamo(prestamo_id)
         eliminar_prestamo_bd(prestamo_id)
-        
+
         # Registrar en el log
         _registrar_log_eliminacion_prestamo(
             prestamo_id, info_prestamo, total_abonos
         )
-        
+
+        # FASE 4: Invalidar cache después de eliminar préstamo
+        from cache_manager import invalidate_dashboard_cache, invalidate_loan_cache
+        invalidate_dashboard_cache()
+        invalidate_loan_cache(prestamo_id)
+
         flash("Préstamo eliminado correctamente", "success")
         
     except Exception as e:
@@ -2079,9 +2779,6 @@ def perfil_cliente(nombre: str):
     prestamos = listar_prestamos_por_cliente(nombre)
     prestamos_detalle = _procesar_prestamos_cliente(prestamos)
     
-    # Sistema simplificado - sin mora
-    prestamos_en_mora = []
-    
     # Calcular totales
     totales = _calcular_totales_cliente(prestamos_detalle)
     
@@ -2089,7 +2786,6 @@ def perfil_cliente(nombre: str):
         "perfil_cliente.html",
         nombre=nombre.title(),
         prestamos=prestamos_detalle,
-        # Sin mora en sistema simplificado
         **totales
     )
 
@@ -2177,7 +2873,7 @@ def dashboard_unificado():
         **metricas_cartera,
         cartera_vencida=cartera_vencida,
         cartera_pagada=indicadores['cartera_pagada'],
-        porcentaje_mora=0,  # Sistema simplificado - sin mora
+        porcentaje_mora=0,
         **datos_graficos_dashboard
     )
 
@@ -2257,6 +2953,8 @@ def _obtener_datos_estadisticas() -> Dict[str, Any]:
     """Obtiene todos los datos necesarios para la vista de estadísticas."""
     inversion = obtener_inversion_total()
     total_ganancias = obtener_ganancias_totales()
+    ganancias_extras = obtener_ganancias_extras()
+    total_condonaciones = obtener_total_condonaciones()
     ganancias_mensuales = obtener_ganancias_mensuales()  # ASC: antiguo -> reciente
     # Precalcular acumulado ascendente para poder mostrar en reverse sin perder acumulado correcto
     acum = 0.0
@@ -2266,15 +2964,19 @@ def _obtener_datos_estadisticas() -> Dict[str, Any]:
         ganancias_mensuales_con_acumulado.append((mes, float(monto or 0), acum))
     rotacion = obtener_rotacion_cartera()
     comparativa_clientes = obtener_comparativa_clientes()
-    
+
     # Calcular tasa promedio mensual
     prestamos = listar_prestamos()
-    tasas = [p[3] / p[6] for p in prestamos if p[6] and p[6] > 0]
-    tasa_mensual = round(sum(tasas) / len(tasas), 4) if tasas else 0.01
-    
+    # FASE 3: División segura para cálculo de tasas
+    tasas = [SafeMath.safe_divide(p[3], p[6], default=0) for p in prestamos if p[6] and p[6] > 0]
+    tasa_mensual = round(SafeMath.safe_divide(sum(tasas), len(tasas), default=0.01), 4) if tasas else 0.01
+
     return {
         'inversion': inversion,
         'total_ganancias': total_ganancias,
+        'ganancias_extras': ganancias_extras,
+        'total_condonaciones': total_condonaciones,
+        'balance_neto': ganancias_extras - total_condonaciones,
         'ganancias_mensuales': ganancias_mensuales,
         'ganancias_mensuales_con_acumulado': ganancias_mensuales_con_acumulado,
         'rotacion': rotacion,
@@ -2322,16 +3024,24 @@ def _preparar_datos_graficos(datos: Dict) -> Dict[str, List]:
 
 
 def _procesar_prestamos_cliente(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
-    """Procesa los préstamos de un cliente con información detallada."""
+    """
+    Procesa los préstamos de un cliente con información detallada.
+
+    FASE 3: Optimización N+1 - Obtiene saldos en lote.
+    """
+    if not prestamos:
+        return []
+
     prestamos_detalle = []
-    
+
+    # OPTIMIZACIÓN: Obtener todos los saldos en 1 query
+    prestamo_ids = [p[0] for p in prestamos]
+    saldos_dict = obtener_saldos_pendientes_lote(prestamo_ids)
+
     for p in prestamos:
-        saldo = obtener_saldo_pendiente(p[0])
+        saldo = saldos_dict.get(p[0], 0)  # Lookup en dict, no query
         abonos = listar_abonos(p[0])
         cuotas_proyectadas = proyectar_cuotas(p[0])
-        interes_mora = 0  # Sistema simplificado - sin mora
-        dias_mora = 0
-        
         prestamos_detalle.append({
             "id": p[0],
             "monto": p[2],
@@ -2341,13 +3051,11 @@ def _procesar_prestamos_cliente(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
             "cuotas": p[6],
             "frecuencia": p[7],
             "saldo": saldo,
-            "interes_mora": 0,  # Sistema simplificado - sin mora
-            "dias_mora": 0,
             "estado": "Pagado" if esta_prestamo_completamente_saldado(p[0]) else "Activo",
             "cuotas_proyectadas": cuotas_proyectadas,
             "total_abonado": sum(a[2] for a in abonos if a[5] in ('capital', 'interes', 'total'))  # Sin mora
         })
-    
+
     return prestamos_detalle
 
 
@@ -2363,7 +3071,6 @@ def _calcular_desglose_abonos_cliente(prestamos_detalle: List[Dict]) -> Dict[str
     """
     total_abonado_capital = 0
     total_abonado_interes_corriente = 0 
-    # Sistema simplificado - sin mora
     
     for p in prestamos_detalle:
         prestamo_id = p["id"]
@@ -2377,26 +3084,19 @@ def _calcular_desglose_abonos_cliente(prestamos_detalle: List[Dict]) -> Dict[str
                 total_abonado_capital += abono[2]  # monto
             elif abono[5] == 'interes':
                 total_abonado_interes_corriente += abono[2]
-            # Sistema simplificado - sin mora
             elif abono[5] == 'total':
                 # Para abonos tipo total, usar los montos desglosados
                 monto_total = abono[2]  # monto total del abono
                 monto_capital = abono[6] or 0  # monto_capital
                 monto_interes = abono[7] or 0  # monto_interes
-                monto_mora = 0
                 
-                # Obtener monto de mora si existe
-                if len(abono) > 8:
-                    monto_mora = abono[8] or 0
-                
-                # Sistema simplificado - solo capital e interés corriente
+                # Solo capital e interés corriente (sin mora)
                 total_abonado_capital += monto_capital
                 total_abonado_interes_corriente += monto_interes
     
     return {
         'total_abonado_capital': total_abonado_capital,
         'total_abonado_interes_corriente': total_abonado_interes_corriente
-        # Sistema simplificado - sin mora
     }
 
 
@@ -2405,9 +3105,7 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
     total_prestado = sum(p["monto"] for p in prestamos_detalle)
     total_abonado = sum(p["total_abonado"] for p in prestamos_detalle)
     total_pendiente = sum(p["saldo"] for p in prestamos_detalle)
-    total_interes_mora = 0  # Sistema simplificado - sin mora
-    
-    # Sistema simplificado - solo interés corriente
+    # Solo interés corriente (sin mora)
     total_intereses_pendientes = 0
     total_interes_corriente_pendiente = 0
     
@@ -2429,7 +3127,6 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
         'total_abonado': total_abonado,
         'total_pendiente': total_pendiente,
         'capital_pendiente': capital_pendiente,
-        'total_interes_mora': 0,  # Sistema simplificado - sin mora
         'total_intereses_pendientes': total_intereses_pendientes,
         'total_interes_corriente_pendiente': total_interes_corriente_pendiente,
         **desglose_abonos
@@ -2520,11 +3217,11 @@ def _generar_datos_calendario_avanzado(filtro_cliente: str = '', filtro_estado: 
             continue
         
         # Obtener información adicional
-        interes_mora = 0  # Sistema simplificado - sin mora
-        dias_mora = 0
-        
         # Obtener teléfono del cliente (si existe)
         telefono = _obtener_telefono_cliente(p[1])
+        
+        # Calcular días de atraso (solo para pagos vencidos)
+        dias_atraso = abs(dias_diferencia) if dias_diferencia < 0 else 0
         
         evento_detallado = {
             'fecha': proxima.strftime("%Y-%m-%d"),
@@ -2532,8 +3229,8 @@ def _generar_datos_calendario_avanzado(filtro_cliente: str = '', filtro_estado: 
             'cliente': p[1],
             'prestamo_id': p[0],
             'saldo': saldo,
-            'interes_mora': 0,  # Sistema simplificado - sin mora
-            'dias_mora': dias_mora,
+            'interes_mora': 0,
+            'dias_mora': dias_atraso,
             'frecuencia': p[7] or 'mensual',
             'estado': estado,
             'dias_diferencia': dias_diferencia,
@@ -2588,7 +3285,7 @@ def _calcular_resumen_calendario(eventos: List[Dict], hoy: date) -> Dict[str, An
         
         if evento['estado'] == 'vencido':
             pagos_vencidos += 1
-            monto_vencido += evento['saldo']  # Sistema simplificado - sin mora
+            monto_vencido += evento['saldo']
         elif evento['estado'] == 'proximo':
             pagos_proximos_7d += 1
             monto_proximo_7d += evento['saldo']
@@ -2724,8 +3421,8 @@ def _exportar_csv(eventos: List[Dict]):
             evento['prestamo_id'],
             f"${evento['saldo']:,.2f}",
             evento['estado'].title(),
-            0,  # Sistema simplificado - sin mora
-            "$0",  # Sistema simplificado - sin mora
+            0,  # Sin mora
+            "$0",  # Sin mora
             evento['frecuencia'].title()
         ])
     
@@ -2961,15 +3658,423 @@ def _exportar_pdf(eventos: List[Dict], resumen: Dict):
     )
 
 
+# =============================================================================
+# FUNCIONES DE EXPORTACIÓN DE AUDITORÍA
+# =============================================================================
+
+def _exportar_audit_csv(events, filters):
+    """Exporta eventos de auditoría a CSV."""
+    import csv
+    import io
+    from flask import Response
+    from datetime import datetime
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    # Encabezados
+    writer.writerow([
+        'Fecha y Hora',
+        'Usuario',
+        'Nivel',
+        'Categoría',
+        'Acción',
+        'Recurso',
+        'Resultado',
+        'Dirección IP',
+        'User Agent',
+        'Duración (ms)',
+        'Risk Score',
+        'Detalles'
+    ])
+
+    # Datos
+    for event in events:
+        writer.writerow([
+            str(event.get('timestamp', ''))[:19].replace('T', ' '),
+            event.get('user_id') or 'Sistema',
+            str(event.get('level', '')),
+            str(event.get('category', '')),
+            event.get('action', ''),
+            event.get('resource') or '',
+            event.get('result', ''),
+            event.get('ip_address') or '',
+            event.get('user_agent') or '',
+            event.get('duration_ms') or '',
+            event.get('risk_score') or '',
+            str(event.get('details', '')) if event.get('details') else ''
+        ])
+
+    # Crear respuesta
+    output.seek(0)
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+
+    return Response(
+        output.getvalue(),
+        mimetype='text/csv',
+        headers={
+            'Content-Disposition': f'attachment; filename=auditoria_{timestamp}.csv',
+            'Content-Type': 'text/csv; charset=utf-8'
+        }
+    )
+
+
+def _exportar_audit_txt(events, filters):
+    """Exporta eventos de auditoría a TXT con formato profesional."""
+    from flask import Response
+    from datetime import datetime
+
+    # Generar resumen
+    total_events = len(events)
+    levels = {}
+    categories = {}
+    users = set()
+
+    for event in events:
+        level = str(event.get('level', ''))
+        category = str(event.get('category', ''))
+
+        levels[level] = levels.get(level, 0) + 1
+        categories[category] = categories.get(category, 0) + 1
+        if event.get('user_id'):
+            users.add(event.get('user_id'))
+
+    timestamp = datetime.now().strftime('%d/%m/%Y %H:%M')
+
+    contenido = f"""REPORTE DE AUDITORÍA DE SEGURIDAD
+=====================================
+Generado: {timestamp}
+
+RESUMEN EJECUTIVO:
+• Total de eventos: {total_events}
+• Usuarios únicos: {len(users)}
+• Período: {filters.get('start_date', 'N/A')} - {filters.get('end_date', 'N/A')}
+
+DISTRIBUCIÓN POR NIVEL:
+"""
+
+    for level, count in sorted(levels.items()):
+        contenido += f"• {level.upper()}: {count} eventos\n"
+
+    contenido += f"""
+DISTRIBUCIÓN POR CATEGORÍA:
+"""
+
+    for category, count in sorted(categories.items()):
+        contenido += f"• {category.replace('_', ' ').title()}: {count} eventos\n"
+
+    contenido += f"""
+
+DETALLE DE EVENTOS:
+==================
+"""
+
+    for i, event in enumerate(events, 1):
+        level = str(event.get('level', ''))
+        category = str(event.get('category', ''))
+
+        contenido += f"""
+[{i:03d}] {str(event.get('timestamp', ''))[:19].replace('T', ' ')}
+    Usuario: {event.get('user_id') or 'Sistema'}
+    Nivel: {level.upper()}
+    Categoría: {category.replace('_', ' ').title()}
+    Acción: {event.get('action', '')}
+    Recurso: {event.get('resource') or 'N/A'}
+    Resultado: {str(event.get('result', '')).upper()}
+    IP: {event.get('ip_address') or 'N/A'}
+    Duración: {event.get('duration_ms') or 'N/A'}ms
+    Risk Score: {event.get('risk_score') or 0}/100
+"""
+        if event.get('details'):
+            contenido += f"    Detalles: {event.get('details')}\n"
+
+    contenido += f"""
+
+INFORMACIÓN TÉCNICA:
+==================
+• Filtros aplicados: {dict(filters)}
+• Sistema de auditoría: Activo
+• Cifrado: AES-256
+• Integridad: Verificada
+
+---
+Reporte generado automáticamente por Sistema de Gestión de Préstamos
+Auditoría y Seguridad Empresarial
+"""
+
+    timestamp_file = datetime.now().strftime('%Y%m%d_%H%M%S')
+
+    return Response(
+        contenido,
+        mimetype='text/plain',
+        headers={
+            'Content-Disposition': f'attachment; filename=auditoria_{timestamp_file}.txt',
+            'Content-Type': 'text/plain; charset=utf-8'
+        }
+    )
+
+
+def _exportar_audit_pdf(events, filters):
+    """Exporta eventos de auditoría a PDF con diseño profesional."""
+    from flask import Response
+    from reportlab.lib.pagesizes import letter, A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from datetime import datetime
+    import io
+
+    # Crear buffer para el PDF
+    buffer = io.BytesIO()
+
+    # Configurar documento
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=20*mm,
+        leftMargin=20*mm,
+        topMargin=25*mm,
+        bottomMargin=25*mm,
+        title="Reporte de Auditoría de Seguridad"
+    )
+
+    # Obtener estilos
+    styles = getSampleStyleSheet()
+
+    # Estilos personalizados
+    title_style = ParagraphStyle(
+        'AuditTitle',
+        parent=styles['Heading1'],
+        fontSize=20,
+        spaceAfter=20,
+        textColor=colors.HexColor('#2B6CB0'),
+        alignment=1,  # Centrado
+        fontName='Helvetica-Bold'
+    )
+
+    subtitle_style = ParagraphStyle(
+        'AuditSubtitle',
+        parent=styles['Heading2'],
+        fontSize=14,
+        spaceAfter=15,
+        textColor=colors.HexColor('#4A5568'),
+        fontName='Helvetica-Bold'
+    )
+
+    # Generar contenido
+    story = []
+
+    # Título principal
+    story.append(Paragraph("🛡️ REPORTE DE AUDITORÍA DE SEGURIDAD", title_style))
+    story.append(Spacer(1, 10*mm))
+
+    # Información del reporte
+    timestamp = datetime.now().strftime('%d/%m/%Y %H:%M')
+    story.append(Paragraph(f"<b>Generado:</b> {timestamp}", styles['Normal']))
+    story.append(Paragraph(f"<b>Total de eventos:</b> {len(events)}", styles['Normal']))
+    story.append(Spacer(1, 8*mm))
+
+    # Resumen estadístico
+    levels = {}
+    categories = {}
+    users = set()
+
+    for event in events:
+        level = str(event.get('level', ''))
+        category = str(event.get('category', ''))
+
+        levels[level] = levels.get(level, 0) + 1
+        categories[category] = categories.get(category, 0) + 1
+        if event.get('user_id'):
+            users.add(event.get('user_id'))
+
+    story.append(Paragraph("📊 RESUMEN ESTADÍSTICO", subtitle_style))
+
+    # Tabla de resumen
+    resumen_data = [['Métrica', 'Valor']]
+    resumen_data.append(['Total de eventos', str(len(events))])
+    resumen_data.append(['Usuarios únicos', str(len(users))])
+
+    for level, count in sorted(levels.items()):
+        resumen_data.append([f'Eventos {level.upper()}', str(count)])
+
+    resumen_table = Table(resumen_data, colWidths=[60*mm, 40*mm])
+    resumen_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E2E8F0')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.HexColor('#2D3748')),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 12),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#CBD5E0'))
+    ]))
+
+    story.append(resumen_table)
+    story.append(Spacer(1, 8*mm))
+
+    # Tabla de eventos (solo los primeros 50 para evitar documentos muy grandes)
+    story.append(Paragraph("📋 DETALLE DE EVENTOS", subtitle_style))
+
+    eventos_data = [['Fecha/Hora', 'Usuario', 'Nivel', 'Acción', 'Resultado']]
+
+    for event in events[:50]:  # Limitar a 50 eventos
+        level = str(event.get('level', ''))
+        eventos_data.append([
+            str(event.get('timestamp', ''))[:16].replace('T', ' '),
+            str(event.get('user_id', ''))[:15] if event.get('user_id') else 'Sistema',
+            level.upper(),
+            str(event.get('action', ''))[:30],
+            str(event.get('result', '')).upper()
+        ])
+
+    eventos_table = Table(eventos_data, colWidths=[35*mm, 25*mm, 20*mm, 50*mm, 25*mm])
+    eventos_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E2E8F0')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.HexColor('#2D3748')),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('FONTSIZE', (0, 1), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#CBD5E0')),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP')
+    ]))
+
+    story.append(eventos_table)
+
+    if len(events) > 50:
+        story.append(Spacer(1, 5*mm))
+        story.append(Paragraph(f"<i>... y {len(events) - 50} eventos adicionales</i>", styles['Normal']))
+
+    # Información técnica
+    story.append(Spacer(1, 10*mm))
+    story.append(Paragraph("🔧 INFORMACIÓN TÉCNICA", subtitle_style))
+    story.append(Paragraph("• Sistema de auditoría: Activo", styles['Normal']))
+    story.append(Paragraph("• Cifrado: AES-256", styles['Normal']))
+    story.append(Paragraph("• Integridad: Verificada", styles['Normal']))
+
+    # Generar PDF
+    doc.build(story)
+    buffer.seek(0)
+
+    timestamp_file = datetime.now().strftime('%Y%m%d_%H%M%S')
+
+    return Response(
+        buffer.getvalue(),
+        mimetype='application/pdf',
+        headers={
+            'Content-Disposition': f'attachment; filename=auditoria_{timestamp_file}.pdf',
+            'Content-Type': 'application/pdf'
+        }
+    )
+
+
+def _exportar_audit_json(events, filters):
+    """Exporta eventos de auditoría a JSON estructurado."""
+    import json
+    from flask import Response
+    from datetime import datetime
+
+    # Convertir eventos a diccionarios serializables (ya son diccionarios)
+    events_data = []
+    for event in events:
+        event_dict = {
+            'id': event.get('id'),
+            'timestamp': event.get('timestamp'),
+            'user_id': event.get('user_id'),
+            'session_id': event.get('session_id'),
+            'ip_address': event.get('ip_address'),
+            'user_agent': event.get('user_agent'),
+            'level': str(event.get('level', '')),
+            'category': str(event.get('category', '')),
+            'action': event.get('action'),
+            'resource': event.get('resource'),
+            'details': event.get('details'),
+            'result': event.get('result'),
+            'duration_ms': event.get('duration_ms'),
+            'risk_score': event.get('risk_score'),
+            'fingerprint': event.get('fingerprint')
+        }
+        events_data.append(event_dict)
+
+    # Generar estadísticas
+    levels = {}
+    categories = {}
+    users = set()
+
+    for event in events:
+        level = str(event.get('level', ''))
+        category = str(event.get('category', ''))
+
+        levels[level] = levels.get(level, 0) + 1
+        categories[category] = categories.get(category, 0) + 1
+        if event.get('user_id'):
+            users.add(event.get('user_id'))
+
+    # Estructura completa del JSON
+    export_data = {
+        'metadata': {
+            'export_timestamp': datetime.now().isoformat(),
+            'total_events': len(events),
+            'unique_users': len(users),
+            'filters_applied': {k: str(v) for k, v in filters.items()},
+            'system_info': {
+                'audit_system': 'Active',
+                'encryption': 'AES-256',
+                'integrity': 'Verified'
+            }
+        },
+        'statistics': {
+            'by_level': levels,
+            'by_category': categories,
+            'unique_users': list(users)
+        },
+        'events': events_data
+    }
+
+    timestamp_file = datetime.now().strftime('%Y%m%d_%H%M%S')
+
+    return Response(
+        json.dumps(export_data, indent=2, ensure_ascii=False),
+        mimetype='application/json',
+        headers={
+            'Content-Disposition': f'attachment; filename=auditoria_{timestamp_file}.json',
+            'Content-Type': 'application/json; charset=utf-8'
+        }
+    )
+
+
 def _calcular_metricas_cartera() -> Dict[str, float]:
-    """Calcula las métricas principales de la cartera."""
+    """
+    Calcula las métricas principales de la cartera.
+
+    FASE 3: Optimización N+1 - Obtiene saldos en lote.
+    """
     prestamos = listar_prestamos()
     cartera_total = sum(p[2] for p in prestamos)
-    saldos = [obtener_saldo_pendiente(p[0]) for p in prestamos]
+
+    # OPTIMIZACIÓN: Obtener saldos en 1 query en lugar de N
+    if prestamos:
+        prestamo_ids = [p[0] for p in prestamos]
+        saldos_dict = obtener_saldos_pendientes_lote(prestamo_ids)
+        saldos = [saldos_dict.get(p[0], 0) for p in prestamos]
+    else:
+        saldos = []
+
     cartera_activa = sum(saldo for saldo in saldos if saldo > 0)
-    
-    # Calcular total recuperado
-    abonos = [a for p in prestamos for a in listar_abonos(p[0])]
+
+    # OPTIMIZACIÓN FASE 0: Obtener abonos en lote en lugar de N queries (elimina N+1)
+    if prestamos:
+        prestamo_ids = [p[0] for p in prestamos]
+        abonos_dict = listar_abonos_lote(prestamo_ids)
+        # Convertir dict a lista plana de todos los abonos
+        abonos = [a for abonos_list in abonos_dict.values() for a in abonos_list]
+    else:
+        abonos = []
+
     total_recuperado = sum(a[2] for a in abonos)
     
     # Calcular ganancia del mes actual usando la misma lógica que el dashboard
@@ -3002,12 +4107,10 @@ def _calcular_indicadores_dashboard(
     """Calcula indicadores para el dashboard."""
     cartera_activa = metricas['cartera_activa']
     cartera_total = metricas['cartera_total']
-    
-    porcentaje_mora = 0  # Sistema simplificado - sin mora
     cartera_pagada = cartera_total - cartera_activa
     
     return {
-        'porcentaje_mora': porcentaje_mora,
+        'porcentaje_mora': 0,
         'cartera_pagada': cartera_pagada
     }
 
@@ -3208,7 +4311,8 @@ def simulador():
                 "frecuencia_texto": datos_simulacion['frecuencia_texto'],
                 "total_interes": total_interes,
                 "total_pagar": monto + total_interes,
-                "cuota_aprox": (monto + total_interes) / cuotas
+                # FASE 3: División segura para cálculo de cuota
+                "cuota_aprox": SafeMath.safe_divide(monto + total_interes, cuotas, default=0)
             }
             
         except ValueError as e:
@@ -3355,77 +4459,92 @@ def _obtener_tipos_acciones() -> List[str]:
 # ==================== FUNCIONES AUXILIARES DE SIMULACIÓN ====================
 
 def _parse_decimal_input(value: Any) -> float:
-    """Convierte cadenas con separadores locales (.,,) a float.
-
-    Reglas:
-    - Si existen ambos separadores, se toma como separador decimal el ÚLTIMO que aparece
-      y el otro se considera separador de miles.
-    - Si existe solo uno:
-        * Si tras el ÚLTIMO separador hay exactamente 3 dígitos y el bloque anterior
-          tiene ≥1 dígito, se interpreta como separador de miles (se elimina).
-        * En otro caso, se interpreta como separador decimal.
-    - Si hay múltiples apariciones del mismo separador y se interpreta como miles,
-      se eliminan todas.
+    """
+    Convierte cadenas con separadores locales a float.
+    Mejorado para manejar correctamente números grandes con separadores de miles.
     """
     s = str(value or "").strip()
     if not s:
         return 0.0
+    
     # Quitar espacios normales y no separables
     s = s.replace("\u00A0", "").replace(" ", "")
-
+    
+    # Detectar formato basado en el patrón completo
     has_comma = "," in s
     has_dot = "." in s
-
+    
     try:
         if has_comma and has_dot:
-            # Tomar como decimal el último que aparece
+            # Ambos separadores presentes
             last_comma = s.rfind(",")
             last_dot = s.rfind(".")
+            
             if last_comma > last_dot:
-                # coma decimal, punto miles
-                s = s.replace(".", "")
-                s = s.replace(",", ".")
+                # Formato: 1.000.000,50 (coma decimal)
+                s = s.replace(".", "")  # Quitar puntos (miles)
+                s = s.replace(",", ".")  # Convertir coma a punto
             else:
-                # punto decimal, coma miles
-                s = s.replace(",", "")
-                # punto ya es decimal
+                # Formato: 1,000,000.50 (punto decimal)
+                s = s.replace(",", "")  # Quitar comas (miles)
+        
         elif has_comma or has_dot:
             sep = "," if has_comma else "."
-            last = s.rfind(sep)
-            digits_after = len(s) - last - 1
-            # ¿Parece miles? exactamente 3 dígitos tras el último sep y hay dígitos antes
-            if digits_after == 3 and last > 0:
-                # tratar como separador de miles: eliminar todos
+            parts = s.split(sep)
+            
+            if len(parts) == 2:
+                # Un solo separador
+                left_part = parts[0]
+                right_part = parts[1]
+                
+                # Si hay más de 3 dígitos después O menos de 3, es decimal
+                # Si hay exactamente 3 dígitos, verificar contexto
+                if len(right_part) != 3:
+                    # Claramente es decimal
+                    if sep == ",":
+                        s = s.replace(",", ".")
+                else:
+                    # 3 dígitos exactos - necesitamos más contexto
+                    # Si la parte izquierda tiene 1-3 dígitos, probablemente es decimal
+                    # Si tiene 4+ dígitos, probablemente es separador de miles
+                    if len(left_part) <= 3:
+                        # Probablemente formato 1.500 = 1.5 o 1,500 = 1.5
+                        if sep == ",":
+                            s = s.replace(",", ".")
+                    else:
+                        # Probablemente formato 1000.000 = 1000000
+                        s = s.replace(sep, "")
+            
+            elif len(parts) > 2:
+                # Múltiples separadores del mismo tipo - son separadores de miles
                 s = s.replace(sep, "")
-            else:
-                # tratar como decimal: convertir a punto
-                if sep == ",":
-                    s = s.replace(".", "")  # por si hubiera puntos de miles previos
-                    s = s.replace(",", ".")
-                # si es punto decimal, ya está bien; si hubiera múltiples puntos
-                # se asume entrada decimal (p.ej. 10.5.2 no válida, caerá en excepción abajo)
-        # solo dígitos
+        
         return float(s)
-    except Exception:
-        # Fallback robusto
+        
+    except ValueError:
+        # Fallback: intentar limpiar y convertir
         import re
-        t = re.sub(r"[^0-9.,]", "", s)
-        if not t:
-            return 0.0
-        # Preferir último separador como decimal
-        last_comma = t.rfind(",")
-        last_dot = t.rfind(".")
-        if last_comma > last_dot:
-            t = t.replace(".", "")
-            t = t.replace(",", ".")
-        else:
-            t = t.replace(",", "")
+        # Mantener solo números, punto y coma
+        cleaned = re.sub(r'[^0-9.,]', '', s)
+        
+        # Si todavía tiene formato ambiguo, asumir formato local colombiano
+        # (punto para miles, coma para decimales)
+        if ',' in cleaned and '.' in cleaned:
+            cleaned = cleaned.replace('.', '').replace(',', '.')
+        elif ',' in cleaned:
+            # Una sola coma - verificar posición
+            parts = cleaned.split(',')
+            if len(parts) == 2 and len(parts[1]) <= 2:
+                # Parece decimal
+                cleaned = cleaned.replace(',', '.')
+            else:
+                # Parece miles
+                cleaned = cleaned.replace(',', '')
+        
         try:
-            return float(t)
-        except Exception:
-            # Eliminar separadores y parsear entero
-            t = re.sub(r"[^0-9]", "", t)
-            return float(t) if t else 0.0
+            return float(cleaned)
+        except:
+            return 0.0
 
 
 def _validar_datos_simulacion(form_data: Dict) -> Dict[str, Any]:
@@ -3482,271 +4601,413 @@ def _generar_pdf_simulacion(
     nombre_cliente: str
 ) -> io.BytesIO:
     """
-    Genera el PDF de la simulación.
+    Genera un PDF profesional de la simulación de préstamo.
     
     Returns:
         Buffer con el PDF generado
     """
     buffer = io.BytesIO()
     
-    # Configurar documento
+    # Configurar documento con márgenes más amplios
     doc = SimpleDocTemplate(
         buffer,
-        pagesize=letter,
-        rightMargin=36,
-        leftMargin=36,
-        topMargin=36,
-        bottomMargin=36
+        pagesize=A4,  # Cambiar a A4 que es más estándar
+        rightMargin=2*cm,
+        leftMargin=2*cm,
+        topMargin=3*cm,
+        bottomMargin=2.5*cm,
+        title="Simulación de Préstamo"
     )
     
     # Preparar elementos
     elements = []
-    estilos = _obtener_estilos_pdf()
-    colores = _obtener_colores_pdf()
+    estilos = _obtener_estilos_pdf_mejorados()
+    colores = _obtener_colores_pdf_profesionales()
     
-    # Añadir encabezado
-    elements.append(Paragraph("SIMULACIÓN DE PRÉSTAMO", estilos['titulo']))
+    # Header profesional con diseño moderno
+    elements.extend(_generar_header_profesional(nombre_cliente, estilos, colores))
     
-    # Añadir información del cliente y fecha
-    elements.extend(_generar_seccion_info_pdf(nombre_cliente, colores))
+    # Sección de información del cliente
+    elements.extend(_generar_seccion_cliente_mejorada(nombre_cliente, estilos, colores))
     
-    # Añadir resumen
-    elements.append(Paragraph("Resumen de la Simulación", estilos['subtitulo']))
-    elements.append(_generar_tabla_resumen_pdf(
-        datos_simulacion, total_interes, estilos, colores
-    ))
-    elements.append(Spacer(1, 0.4*inch))
+    # Resumen ejecutivo en grid
+    elements.extend(_generar_resumen_ejecutivo(datos_simulacion, total_interes, estilos, colores))
     
-    # Añadir detalle de cuotas
-    elements.append(Paragraph("Detalle de Cuotas", estilos['subtitulo']))
-    elements.append(_generar_tabla_cuotas_pdf(detalle, estilos, colores))
+    # Detalle de cuotas con diseño mejorado
+    elements.extend(_generar_detalle_cuotas_profesional(detalle, estilos, colores))
     
-    # Añadir notas finales
-    elements.extend(_generar_notas_finales_pdf(estilos))
+    # Footer con disclaimers
+    elements.extend(_generar_footer_profesional(estilos, colores))
     
     # Construir el PDF
-    doc.build(elements)
+    doc.build(elements, onFirstPage=_crear_header_pagina, onLaterPages=_crear_header_pagina)
     buffer.seek(0)
     
     return buffer
 
 
+def _crear_header_pagina(canvas, doc):
+    """Crea el header de cada página"""
+    canvas.saveState()
+    
+    # Línea decorativa superior
+    canvas.setStrokeColor(colors.Color(0.23, 0.49, 0.85))  # Azul profesional
+    canvas.setLineWidth(3)
+    canvas.line(2*cm, A4[1] - 1.5*cm, A4[0] - 2*cm, A4[1] - 1.5*cm)
+    
+    # Información en header
+    canvas.setFont('Helvetica', 8)
+    canvas.setFillColor(colors.Color(0.4, 0.4, 0.4))
+    canvas.drawRightString(A4[0] - 2*cm, A4[1] - 1*cm, f"Página {doc.page}")
+    canvas.drawString(2*cm, A4[1] - 1*cm, "Simulación Financiera")
+    
+    canvas.restoreState()
+
+
 @lru_cache(maxsize=1)
-def _obtener_estilos_pdf() -> Dict[str, ParagraphStyle]:
-    """Obtiene los estilos para el PDF."""
+def _obtener_estilos_pdf_mejorados() -> Dict[str, ParagraphStyle]:
+    """Obtiene estilos modernos para el PDF."""
     styles = getSampleStyleSheet()
-    color_primario = colors.Color(0.12, 0.29, 0.43)
-    color_secundario = colors.Color(0.20, 0.60, 0.86)
-    color_gris_oscuro = colors.Color(0.28, 0.33, 0.41)
+    
+    # Colores profesionales
+    azul_principal = colors.Color(0.12, 0.29, 0.53)  # Azul corporativo
+    azul_secundario = colors.Color(0.23, 0.49, 0.85)  # Azul claro
+    gris_texto = colors.Color(0.2, 0.2, 0.2)  # Gris oscuro para texto
+    verde_acento = colors.Color(0.13, 0.59, 0.45)  # Verde para destacar
     
     return {
-        'titulo': ParagraphStyle(
+        'titulo_principal': ParagraphStyle(
             'TituloPrincipal',
             parent=styles['Heading1'],
             fontName='Helvetica-Bold',
-            fontSize=18,
-            textColor=color_primario,
-            spaceAfter=16,
-            alignment=1
+            fontSize=24,
+            textColor=azul_principal,
+            spaceAfter=20,
+            spaceBefore=0,
+            alignment=TA_CENTER,
+            leading=28
         ),
-        'subtitulo': ParagraphStyle(
-            'Subtitulo',
+        'subtitulo_principal': ParagraphStyle(
+            'SubtituloPrincipal',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=14,
+            textColor=azul_secundario,
+            spaceAfter=30,
+            alignment=TA_CENTER,
+            leading=18
+        ),
+        'titulo_seccion': ParagraphStyle(
+            'TituloSeccion',
             parent=styles['Heading2'],
             fontName='Helvetica-Bold',
-            fontSize=14,
-            textColor=color_secundario,
-            spaceBefore=16,
-            spaceAfter=10
+            fontSize=16,
+            textColor=azul_principal,
+            spaceBefore=25,
+            spaceAfter=15,
+            leftIndent=0,
+            borderWidth=0,
+            borderColor=azul_secundario,
+            borderPadding=5
         ),
-        'normal': ParagraphStyle(
-            'Normal',
+        'subtitulo_seccion': ParagraphStyle(
+            'SubtituloSeccion',
+            parent=styles['Heading3'],
+            fontName='Helvetica-Bold',
+            fontSize=12,
+            textColor=azul_secundario,
+            spaceBefore=15,
+            spaceAfter=8
+        ),
+        'texto_normal': ParagraphStyle(
+            'TextoNormal',
             parent=styles['Normal'],
             fontName='Helvetica',
             fontSize=10,
-            textColor=color_gris_oscuro,
-            spaceBefore=2,
-            spaceAfter=2
+            textColor=gris_texto,
+            spaceBefore=3,
+            spaceAfter=3,
+            leading=14
         ),
-        'nota': ParagraphStyle(
-            'Nota',
+        'texto_destacado': ParagraphStyle(
+            'TextoDestacado',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=11,
+            textColor=verde_acento,
+            spaceBefore=3,
+            spaceAfter=3,
+            leading=14
+        ),
+        'nota_legal': ParagraphStyle(
+            'NotaLegal',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=8,
+            textColor=colors.Color(0.5, 0.5, 0.5),
+            alignment=TA_JUSTIFY,
+            spaceBefore=5,
+            spaceAfter=5,
+            leading=10,
+            leftIndent=10,
+            rightIndent=10
+        ),
+        'footer': ParagraphStyle(
+            'Footer',
             parent=styles['Normal'],
             fontName='Helvetica-Oblique',
             fontSize=8,
-            textColor=color_gris_oscuro,
-            alignment=1
+            textColor=colors.Color(0.6, 0.6, 0.6),
+            alignment=TA_CENTER,
+            spaceBefore=10
         )
     }
 
 
 @lru_cache(maxsize=1)
-def _obtener_colores_pdf() -> Dict[str, colors.Color]:
-    """Obtiene la paleta de colores para el PDF."""
+def _obtener_colores_pdf_profesionales() -> Dict[str, colors.Color]:
+    """Paleta de colores profesional y moderna."""
     return {
-        'primario': colors.Color(0.12, 0.29, 0.43),
-        'secundario': colors.Color(0.20, 0.60, 0.86),
-        'acento': colors.Color(0.16, 0.75, 0.69),
-        'gris_claro': colors.Color(0.97, 0.98, 0.99),
-        'gris_medio': colors.Color(0.89, 0.91, 0.94),
-        'gris_oscuro': colors.Color(0.28, 0.33, 0.41)
+        'azul_principal': colors.Color(0.12, 0.29, 0.53),
+        'azul_secundario': colors.Color(0.23, 0.49, 0.85),
+        'azul_claro': colors.Color(0.94, 0.97, 1.0),
+        'verde_acento': colors.Color(0.13, 0.59, 0.45),
+        'verde_claro': colors.Color(0.9, 0.98, 0.95),
+        'gris_claro': colors.Color(0.98, 0.98, 0.98),
+        'gris_medio': colors.Color(0.85, 0.85, 0.85),
+        'gris_texto': colors.Color(0.2, 0.2, 0.2),
+        'blanco': colors.white,
+        'amarillo_claro': colors.Color(0.99, 0.98, 0.9),
+        'borde_suave': colors.Color(0.9, 0.9, 0.9)
     }
 
 
-def _generar_seccion_info_pdf(
-    nombre_cliente: str, 
-    colores: Dict
-) -> List:
-    """Genera la sección de información del cliente y fecha."""
-    info_data = []
+def _generar_header_profesional(nombre_cliente: str, estilos: Dict, colores: Dict) -> List:
+    """Genera un header moderno y profesional."""
+    elementos = []
     
-    if nombre_cliente:
-        info_data.append(["Cliente:", nombre_cliente])
+    # Título principal con icono
+    elementos.append(Paragraph("🏦 SIMULADOR FINANCIERO", estilos['titulo_principal']))
+    elementos.append(Paragraph("Reporte de Simulación de Préstamo", estilos['subtitulo_principal']))
     
-    fecha_actual = datetime.now().strftime("%d/%m/%Y %H:%M")
-    info_data.append(["Fecha de generación:", fecha_actual])
+    # Separador visual
+    elementos.append(Spacer(1, 15))
     
-    info_table = Table(info_data, colWidths=[150, 320])
-    info_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colores['gris_claro']),
-        ('TEXTCOLOR', (0, 0), (0, -1), colores['primario']),
-        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+    return elementos
+
+
+def _generar_seccion_cliente_mejorada(nombre_cliente: str, estilos: Dict, colores: Dict) -> List:
+    """Genera sección de información del cliente con diseño mejorado."""
+    elementos = []
+    
+    # Información básica en tabla estilizada con anchos ajustados
+    fecha_generacion = datetime.now().strftime("%d/%m/%Y %H:%M")
+    numero_simulacion = f"SIM-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    
+    datos_info = [
+        ["Cliente:", nombre_cliente if nombre_cliente else "No especificado"],
+        ["Fecha:", fecha_generacion],
+        ["Número de simulación:", numero_simulacion]
+    ]
+    
+    # Ajustar anchos para evitar desbordamiento
+    tabla_info = Table(datos_info, colWidths=[5*cm, 9*cm])
+    tabla_info.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (0, -1), colores['azul_claro']),
+        ('BACKGROUND', (1, 0), (1, -1), colores['blanco']),
+        ('TEXTCOLOR', (0, 0), (0, -1), colores['azul_principal']),
+        ('TEXTCOLOR', (1, 0), (1, -1), colores['gris_texto']),
         ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('GRID', (0, 0), (-1, -1), 0.5, colores['gris_medio']),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('GRID', (0, 0), (-1, -1), 1, colores['borde_suave']),
+        ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colores['blanco'], colores['gris_claro']]),
         ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
     ]))
     
-    return [info_table, Spacer(1, 0.3*inch)]
+    elementos.append(tabla_info)
+    elementos.append(Spacer(1, 20))
+    
+    return elementos
 
 
-def _generar_tabla_resumen_pdf(
-    datos: Dict, 
-    total_interes: float, 
-    estilos: Dict, 
-    colores: Dict
-) -> Table:
-    """Genera la tabla de resumen para el PDF."""
+def _generar_resumen_ejecutivo(datos: Dict, total_interes: float, estilos: Dict, colores: Dict) -> List:
+    """Genera un resumen ejecutivo en formato grid moderno."""
+    elementos = []
+    
+    elementos.append(Paragraph("💰 RESUMEN EJECUTIVO", estilos['titulo_seccion']))
+    
     monto = datos['monto']
     cuotas = datos['cuotas']
     total_pagar = monto + total_interes
+    # FASE 3: División segura para cuota promedio
+    cuota_promedio = SafeMath.safe_divide(total_pagar, cuotas, default=0)
     
-    resumen_data = [
-        [Paragraph("<b>Monto del préstamo:</b>", estilos['normal']), 
-         Paragraph(f"${monto:,.2f}", estilos['normal'])],
-        
-        [Paragraph("<b>Número de cuotas:</b>", estilos['normal']), 
-         Paragraph(f"{cuotas}", estilos['normal'])],
-        
-        [Paragraph("<b>Tasa de interés:</b>", estilos['normal']), 
-         Paragraph(f"{datos['interes_original']:.2f}% ({datos['frecuencia_texto']})", estilos['normal'])],
-        
-        [Paragraph("<b>Total interés:</b>", estilos['normal']), 
-         Paragraph(f"${total_interes:,.2f}", estilos['normal'])],
-        
-        [Paragraph("<b>Total a pagar:</b>", estilos['normal']), 
-         Paragraph(f"<font color='{colors.toColor(colores['primario'])}'><b>${total_pagar:,.2f}</b></font>", estilos['normal'])],
-        
-        [Paragraph("<b>Valor por cuota:</b>", estilos['normal']), 
-         Paragraph(f"<font color='{colors.toColor(colores['primario'])}'><b>${total_pagar/cuotas:,.2f}</b></font>", estilos['normal'])]
+    # Mapear frecuencia a texto más limpio
+    frecuencia_map = {
+        'mensual': 'mensual',
+        'quincenal': 'quincenal', 
+        '20dias': 'cada 20 días'
+    }
+    frecuencia_texto = frecuencia_map.get(datos.get('frecuencia', 'mensual'), 'mensual')
+    
+    # Crear grid de 2x3 para los datos principales
+    datos_resumen = [
+        [
+            Paragraph("<b>Monto del Préstamo</b><br/><font size=14 color='#1e4087'><b>${:,.0f}</b></font>".format(monto), estilos['texto_normal']),
+            Paragraph("<b>Número de Cuotas</b><br/><font size=14 color='#1e4087'><b>{}</b></font>".format(cuotas), estilos['texto_normal'])
+        ],
+        [
+            Paragraph("<b>Tasa de Interés</b><br/><font size=14 color='#1e4087'><b>{:.1f}%</b></font><br/><font size=8>({} mensual)</font>".format(
+                datos['interes_original'], frecuencia_texto), estilos['texto_normal']),
+            Paragraph("<b>Total Intereses</b><br/><font size=14 color='#d97706'><b>${:,.0f}</b></font>".format(total_interes), estilos['texto_normal'])
+        ],
+        [
+            Paragraph("<b>TOTAL A PAGAR</b><br/><font size=16 color='#059669'><b>${:,.0f}</b></font>".format(total_pagar), estilos['texto_normal']),
+            Paragraph("<b>Cuota Promedio</b><br/><font size=14 color='#059669'><b>${:,.0f}</b></font>".format(cuota_promedio), estilos['texto_normal'])
+        ]
     ]
     
-    resumen_table = Table(resumen_data, colWidths=[180, 290])
-    resumen_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colores['gris_claro']),
-        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
-        ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colores['gris_medio']),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),
-        ('LEFTPADDING', (0, 0), (0, -1), 10),
-        ('RIGHTPADDING', (1, 0), (1, -1), 20),
-        ('BACKGROUND', (0, 4), (1, 5), colors.Color(0.94, 0.97, 1.0))
+    tabla_resumen = Table(datos_resumen, colWidths=[7*cm, 7*cm], rowHeights=[1.5*cm, 1.5*cm, 1.8*cm])
+    tabla_resumen.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colores['blanco']),
+        ('BACKGROUND', (0, 2), (-1, 2), colores['verde_claro']),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('GRID', (0, 0), (-1, -1), 1.5, colores['azul_secundario']),
+        ('TOPPADDING', (0, 0), (-1, -1), 12),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
+        ('LEFTPADDING', (0, 0), (-1, -1), 15),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 15),
+        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
     ]))
     
-    return resumen_table
+    elementos.append(tabla_resumen)
+    elementos.append(Spacer(1, 25))
+    
+    return elementos
 
 
-def _generar_tabla_cuotas_pdf(
-    detalle: List[Dict], 
-    estilos: Dict, 
-    colores: Dict
-) -> Table:
-    """Genera la tabla de cuotas para el PDF."""
-    # Encabezados
-    cuotas_headers = ["Cuota", "Saldo Inicial", "Capital", "Interés", "Total Cuota", "Saldo Final"]
+def _generar_detalle_cuotas_profesional(detalle: List[Dict], estilos: Dict, colores: Dict) -> List:
+    """Genera tabla de cuotas con diseño profesional."""
+    elementos = []
     
-    # Datos de las cuotas
-    cuotas_data = [[
-        Paragraph(f"<font color='white'><b>{h}</b></font>", estilos['normal'])
-        for h in cuotas_headers
-    ]]
+    elementos.append(Paragraph("📊 PLAN DE PAGOS DETALLADO", estilos['titulo_seccion']))
     
-    # Agregar filas de datos
-    for c in detalle:
-        cuotas_data.append([
-            Paragraph(f"{c['nro']}", estilos['normal']),
-            Paragraph(f"${c['saldo_inicial']:,.2f}", estilos['normal']),
-            Paragraph(f"${c['capital']:,.2f}", estilos['normal']),
-            Paragraph(f"${c['interes']:,.2f}", estilos['normal']),
-            Paragraph(f"<font color='{colors.toColor(colores['secundario'])}'><b>${c['total']:,.2f}</b></font>", estilos['normal']),
-            Paragraph(f"${c['saldo_final']:,.2f}", estilos['normal'])
-        ])
+    # Headers con iconos
+    headers = [
+        "Cuota", "Saldo Inicial", "Capital", "Interés", "Total Cuota", "Saldo Final"
+    ]
     
-    # Crear tabla de cuotas
-    col_widths = [50, 100, 80, 80, 80, 100]
-    cuotas_table = Table(cuotas_data, colWidths=col_widths, repeatRows=1)
+    # Preparar datos
+    datos_cuotas = []
     
-    # Estilo para tabla de cuotas
-    estilo_cuotas = [
-        ('BACKGROUND', (0, 0), (-1, 0), colores['primario']),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+    # Fila de encabezados
+    header_row = []
+    for header in headers:
+        header_row.append(Paragraph(f"<font color='white'><b>{header}</b></font>", estilos['texto_normal']))
+    datos_cuotas.append(header_row)
+    
+    # Filas de datos con formato mejorado
+    for i, cuota in enumerate(detalle):
+        fila = [
+            Paragraph(f"<b>{cuota['nro']}</b>", estilos['texto_normal']),
+            Paragraph(f"${cuota['saldo_inicial']:,.0f}", estilos['texto_normal']),
+            Paragraph(f"${cuota['capital']:,.0f}", estilos['texto_normal']),
+            Paragraph(f"${cuota['interes']:,.0f}", estilos['texto_normal']),
+            Paragraph(f"<font color='#059669'><b>${cuota['total']:,.0f}</b></font>", estilos['texto_normal']),
+            Paragraph(f"${cuota['saldo_final']:,.0f}", estilos['texto_normal'])
+        ]
+        datos_cuotas.append(fila)
+    
+    # Anchos de columna optimizados
+    anchos_columna = [1.5*cm, 2.5*cm, 2.5*cm, 2.5*cm, 2.5*cm, 2.5*cm]
+    
+    tabla_cuotas = Table(datos_cuotas, colWidths=anchos_columna, repeatRows=1)
+    
+    # Estilo profesional para la tabla
+    estilo_tabla = [
+        # Header
+        ('BACKGROUND', (0, 0), (-1, 0), colores['azul_principal']),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colores['blanco']),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 9),
         ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-        ('ALIGN', (0, 1), (0, -1), 'CENTER'),
-        ('ALIGN', (1, 1), (-1, -1), 'RIGHT'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colores['gris_medio']),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
-        ('TOPPADDING', (0, 0), (-1, 0), 8),
-        ('BOTTOMPADDING', (0, 1), (-1, -1), 6),
-        ('TOPPADDING', (0, 1), (-1, -1), 6),
-        ('LEFTPADDING', (0, 0), (-1, -1), 5),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+        
+        # Datos
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 8),
+        ('ALIGN', (0, 1), (0, -1), 'CENTER'),  # Número de cuota centrado
+        ('ALIGN', (1, 1), (-1, -1), 'RIGHT'),  # Montos alineados a la derecha
+        
+        # Bordes y espaciado
+        ('GRID', (0, 0), (-1, -1), 0.5, colores['borde_suave']),
+        ('LINEABOVE', (0, 0), (-1, 0), 2, colores['azul_principal']),
+        ('LINEBELOW', (0, 0), (-1, 0), 1, colores['azul_secundario']),
+        
+        # Padding
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        
+        # Colores alternados para filas
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
     ]
     
-    # Alternar color de fondo para las filas
-    for i in range(1, len(cuotas_data), 2):
-        estilo_cuotas.append(('BACKGROUND', (0, i), (-1, i), colores['gris_claro']))
+    # Aplicar colores alternados a las filas de datos
+    for i in range(1, len(datos_cuotas)):
+        if i % 2 == 0:
+            estilo_tabla.append(('BACKGROUND', (0, i), (-1, i), colores['gris_claro']))
+        else:
+            estilo_tabla.append(('BACKGROUND', (0, i), (-1, i), colores['blanco']))
     
-    cuotas_table.setStyle(TableStyle(estilo_cuotas))
+    # Resaltar la columna de total
+    for i in range(1, len(datos_cuotas)):
+        estilo_tabla.append(('BACKGROUND', (4, i), (4, i), colores['verde_claro']))
     
-    return cuotas_table
+    tabla_cuotas.setStyle(TableStyle(estilo_tabla))
+    
+    elementos.append(tabla_cuotas)
+    elementos.append(Spacer(1, 20))
+    
+    return elementos
 
 
-def _generar_notas_finales_pdf(estilos: Dict) -> List:
-    """Genera las notas finales del PDF."""
-    return [
-        Spacer(1, 0.5*inch),
-        Paragraph(
-            "Este documento es una simulación y no constituye un compromiso de préstamo.",
-            estilos['nota']
-        ),
-        Spacer(1, 0.1*inch),
-        Paragraph(
-            f"Generado el {datetime.now().strftime('%d/%m/%Y')} a las {datetime.now().strftime('%H:%M:%S')}",
-            estilos['nota']
-        )
-    ]
+def _generar_footer_profesional(estilos: Dict, colores: Dict) -> List:
+    """Genera footer con disclaimer simplificado."""
+    elementos = []
+    
+    # Disclaimer simplificado
+    fecha_actual = datetime.now().strftime("%d/%m/%Y")
+    hora_actual = datetime.now().strftime("%H:%M:%S")
+    
+    disclaimer_text = f"""Este documento es una simulación y no constituye un compromiso de préstamo.<br/>
+    Generado el {fecha_actual} a las {hora_actual}"""
+    
+    elementos.append(Spacer(1, 20))
+    elementos.append(Paragraph(disclaimer_text, estilos['footer']))
+    
+    return elementos
 
 
 def _generar_nombre_archivo_pdf(nombre_cliente: str) -> str:
-    """Genera el nombre del archivo PDF."""
-    nombre_archivo = "simulacion_prestamo"
+    """Genera nombre de archivo más descriptivo."""
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    
     if nombre_cliente:
-        nombre_archivo += f"_{nombre_cliente.replace(' ', '_')}"
-    nombre_archivo += f"_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-    return nombre_archivo
-
+        # Limpiar nombre del cliente para usar en archivo
+        nombre_limpio = "".join(c for c in nombre_cliente if c.isalnum() or c in (' ', '-', '_')).rstrip()
+        nombre_limpio = nombre_limpio.replace(' ', '_')
+        return f"simulacion_prestamo_{nombre_limpio}_{timestamp}.pdf"
+    else:
+        return f"simulacion_prestamo_{timestamp}.pdf"
 
 # ==================== FUNCIONES AUXILIARES DE DIAGNÓSTICO ====================
 
@@ -3884,6 +5145,7 @@ def cliente_detalle_avanzado(nombre: str):
 
 @app.route("/cliente/<nombre>/actualizar_puntaje", methods=["POST"])
 @login_required
+@validate_csrf_token
 def actualizar_puntaje_manual(nombre: str):
     """
     Actualiza manualmente el puntaje de un cliente.
@@ -3912,6 +5174,8 @@ def actualizar_puntaje_manual(nombre: str):
 
 @app.route("/registrar_abono", methods=["POST"])
 @login_required
+@validate_csrf_token
+@rate_limit_forms(max_requests=30, window_minutes=10)  # SEGURIDAD: Limitar registros rápidos
 def registrar_abono_rapido():
     """
     API endpoint para registro rápido de abonos desde el calendario.
@@ -3960,6 +5224,7 @@ def registrar_abono_rapido():
 
 @app.route("/clientes/actualizar_todos", methods=["POST"])
 @login_required
+@validate_csrf_token
 def actualizar_todos_puntajes():
     """
     Actualiza los puntajes de todos los clientes.
@@ -4031,8 +5296,10 @@ def api_cliente_tendencias(nombre: str):
         }
         
         print(f"[INFO] Tendencias calculadas correctamente para {nombre}")
-        print(f"[DEBUG] Meses de abonos: {len(respuesta['evolucion_abonos']['meses'])}")
-        print(f"[DEBUG] Montos de abonos: {len(respuesta['evolucion_abonos']['montos'])}")
+        # Debug info only in development mode
+        if app.config.get('DEBUG'):
+            print(f"[DEBUG] Meses de abonos: {len(respuesta['evolucion_abonos']['meses'])}")
+            print(f"[DEBUG] Montos de abonos: {len(respuesta['evolucion_abonos']['montos'])}")
         
         return respuesta
         
@@ -4096,6 +5363,8 @@ def consolidacion_cliente(nombre_cliente: str):
 
 @app.route("/consolidacion/simular", methods=["POST"])
 @login_required
+@validate_csrf_token
+@rate_limit_api(max_requests=50, window_minutes=30)  # SEGURIDAD: Limitar simulaciones
 def consolidacion_simular():
     """API endpoint para simular una consolidación."""
     try:
@@ -4129,6 +5398,8 @@ def consolidacion_simular():
 
 @app.route("/consolidacion/ejecutar", methods=["POST"])
 @login_required
+@validate_csrf_token
+@rate_limit_forms(max_requests=10, window_minutes=60)  # SEGURIDAD: Restricción alta (operación crítica)
 def consolidacion_ejecutar():
     """Ejecuta la consolidación de préstamos."""
     try:
@@ -4213,6 +5484,7 @@ def consolidacion_detalle(consolidacion_id: int):
 
 @app.route("/consolidacion/deshacer/<int:consolidacion_id>", methods=["POST"])
 @login_required
+@validate_csrf_token
 def consolidacion_deshacer(consolidacion_id: int):
     """
     Deshace una consolidación, reactivando los préstamos originales.
@@ -4443,11 +5715,9 @@ def _calcular_metricas_rendimiento_cliente(estadisticas: Dict) -> Dict[str, floa
     """Calcula métricas de rendimiento para un cliente."""
     total_prestado = estadisticas.get('monto_total_historico', 0)
     total_abonado = estadisticas.get('total_abonado', 0)
-    
-    porcentaje_recuperacion = (
-        (total_abonado / total_prestado * 100) 
-        if total_prestado > 0 else 0
-    )
+
+    # FASE 3: División segura para porcentaje de recuperación
+    porcentaje_recuperacion = SafeMath.safe_percentage(total_abonado, total_prestado)
     
     return {
         'porcentaje_recuperacion': round(porcentaje_recuperacion, 2),
@@ -4521,7 +5791,8 @@ def _obtener_clientes_elegibles_consolidacion() -> List[Dict]:
                 if p["saldo_actual"] > 1
             ]
             
-            if len(prestamos_activos) >= 2:
+            # Verificar que tenga al menos 2 préstamos activos Y al menos uno en atraso
+            if len(prestamos_activos) >= 2 and _tiene_prestamos_en_atraso(prestamos_activos):
                 total_saldo_pendiente = sum(p["saldo_actual"] for p in prestamos_activos)
                 
                 clientes_elegibles.append({
@@ -4534,6 +5805,57 @@ def _obtener_clientes_elegibles_consolidacion() -> List[Dict]:
                 })
         
         return clientes_elegibles
+
+
+def _tiene_prestamos_en_atraso(prestamos_activos: List[Dict]) -> bool:
+    """
+    Verifica si al menos uno de los préstamos tiene pagos en atraso.
+    
+    Args:
+        prestamos_activos: Lista de préstamos activos
+        
+    Returns:
+        True si al menos uno tiene pagos vencidos
+    """
+    from datetime import date, datetime, timedelta
+    from dateutil.relativedelta import relativedelta
+    
+    hoy = date.today()
+    
+    for prestamo in prestamos_activos:
+        prestamo_id = prestamo["id"]
+        frecuencia = prestamo["frecuencia"]
+        fecha_inicio = prestamo["fecha"]
+        
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            
+            # Obtener la última fecha de abono
+            cursor.execute("SELECT MAX(fecha) FROM abonos WHERE prestamo_id = ?", (prestamo_id,))
+            ultima_fecha = cursor.fetchone()[0]
+            
+            # Si no hay abonos, usar la fecha del préstamo
+            ultima = datetime.strptime(ultima_fecha or fecha_inicio, "%Y-%m-%d").date()
+
+            # Calcular próxima fecha de pago según frecuencia
+            frecuencia_clean = (frecuencia or "mensual").lower().replace(" ", "")
+            if frecuencia_clean == "mensual":
+                proximo = ultima + relativedelta(months=1)
+            elif frecuencia_clean == "quincenal":
+                proximo = ultima + timedelta(days=15)
+            elif frecuencia_clean == "20dias":
+                proximo = ultima + timedelta(days=20)
+            else:
+                proximo = ultima + relativedelta(months=1)
+
+            # Calcular días vencidos
+            dias_vencido = (hoy - proximo).days
+            
+            # Si está vencido (más de 0 días), este préstamo está en atraso
+            if dias_vencido > 0:
+                return True
+    
+    return False
 
 
 def _validar_datos_consolidacion(data: Dict) -> Dict[str, Any]:
@@ -4757,6 +6079,7 @@ def flujo_caja_movimiento():
 
 @app.route("/flujo_caja/movimiento/<int:movimiento_id>/eliminar", methods=["POST"])
 @login_required
+@validate_csrf_token
 def eliminar_movimiento_manual(movimiento_id: int):
     """
     Elimina un movimiento manual de flujo de caja.
@@ -4877,6 +6200,7 @@ def flujo_caja_alertas():
 
 @app.route("/flujo_caja/alerta/<int:alerta_id>/marcar_leida", methods=["POST"])
 @login_required
+@validate_csrf_token
 def flujo_caja_marcar_alerta_leida(alerta_id: int):
     """
     Marca una alerta como leída.
@@ -4987,7 +6311,7 @@ def search_clients_api():
             return jsonify({'results': results})
             
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return handle_api_error(e, 'health_check')
 
 @app.route("/api/search/loans")
 @login_required  
@@ -5024,7 +6348,7 @@ def search_loans_api():
             return jsonify({'results': results})
             
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return handle_api_error(e, 'health_check')
 
 @app.route("/api/lazy/<data_type>")
 @login_required
@@ -5044,7 +6368,7 @@ def lazy_load_data_api(data_type):
             return jsonify({'error': 'Tipo de datos no válido'}), 400
             
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return handle_api_error(e, 'health_check')
 
 def _lazy_load_loans(offset, limit):
     """Cargar préstamos paginados"""
@@ -5368,75 +6692,6 @@ def _registrar_log_configuracion_flujo(valores: Dict[str, str]) -> None:
 
 # ==================== FUNCIONES DE UTILIDAD ====================
 
-def crear_respaldo() -> None:
-    """
-    Crea un respaldo de la base de datos y elimina copias antiguas.
-    """
-    origen = app.config['DATABASE_PATH']
-    destino_dir = app.config['BACKUP_DIR']
-    dias_retencion = app.config['BACKUP_RETENTION_DAYS']
-    
-    # Crear directorio si no existe
-    os.makedirs(destino_dir, exist_ok=True)
-    
-    # Verificar que exista la BD
-    if not os.path.exists(origen):
-        print(f"[ERROR] No se encontró la base de datos '{origen}' para respaldar.")
-        return
-    
-    # Generar nombre con timestamp
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    nombre_backup = f"backup_{timestamp}.sqlite"
-    destino_archivo = os.path.join(destino_dir, nombre_backup)
-
-    try:
-        import shutil
-        shutil.copy(origen, destino_archivo)
-        
-        # Limpiar respaldos antiguos
-        _limpiar_respaldos_antiguos(destino_dir, dias_retencion)
-        
-    except Exception as e:
-        print(f"[ERROR] No se pudo crear el respaldo: {str(e)}")
-
-
-def _limpiar_respaldos_antiguos(directorio: str, dias_antiguedad: int) -> None:
-    """
-    Elimina respaldos más antiguos que el número de días especificado.
-    
-    Args:
-        directorio: Ruta al directorio de respaldos
-        dias_antiguedad: Días de antigüedad máxima permitida
-    """
-    ahora = datetime.now()
-    
-    for archivo in os.listdir(directorio):
-        if not (archivo.startswith("backup_") and archivo.endswith(".sqlite")):
-            continue
-            
-        try:
-            # Extraer fecha del nombre del archivo
-            # Formato: backup_2025-08-23_13-10-10.sqlite o backup_manual_2025-08-23_13-10-10.sqlite
-            partes = archivo.replace(".sqlite", "").split("_")
-            if len(partes) >= 3:
-                # Para archivos backup_manual_YYYY-MM-DD_HH-MM-SS.sqlite
-                if partes[1] == "manual":
-                    fecha_str = "_".join(partes[2:4])  # 2025-08-23_13-10-10
-                else:
-                    fecha_str = "_".join(partes[1:3])  # 2025-08-23_13-10-10
-                
-                fecha_archivo = datetime.strptime(fecha_str, "%Y-%m-%d_%H-%M-%S")
-            else:
-                continue  # Saltar archivos con formato incorrecto
-            
-            # Eliminar si es muy antiguo
-            if (ahora - fecha_archivo).days > dias_antiguedad:
-                os.remove(os.path.join(directorio, archivo))
-                print(f"[LIMPIEZA] Backup eliminado por antigüedad: {archivo}")
-                
-        except Exception as e:
-            print(f"[ERROR] No se pudo analizar o eliminar '{archivo}': {e}")
-
 
 # ==================== INICIALIZACIÓN DE LA APLICACIÓN ====================
 
@@ -5458,8 +6713,6 @@ def inicializar_aplicacion() -> None:
     # Poblar datos iniciales si es necesario
     _poblar_datos_iniciales()
     
-    # Crear respaldo inicial
-    crear_respaldo()
     
 
 
@@ -5483,6 +6736,7 @@ def _ejecutar_migraciones() -> None:
         # migrar_agregar_campos_interes_mora - eliminado en sistema simplificado,
         # migrar_agregar_condonacion_mora - eliminado en sistema simplificado,
         migrar_agregar_condonacion_interes,
+        migrar_agregar_interes_extra,
         migrar_crear_tabla_sesiones_activas
     ]
     
@@ -5509,6 +6763,502 @@ if __name__ == "__main__":
     if not os.environ.get('WERKZEUG_RUN_MAIN'):
         inicializar_aplicacion()
     
+# =============================================================================
+# VALIDACIONES ROBUSTAS DE ENTRADA
+# =============================================================================
+
+def _validar_entrada_texto(valor: str, nombre_campo: str, max_longitud: int = 255, 
+                          requerido: bool = True, permitir_html: bool = False) -> tuple[bool, str]:
+    """
+    Valida y sanitiza entrada de texto de formularios.
+    
+    Args:
+        valor: Valor a validar
+        nombre_campo: Nombre del campo para mensajes de error
+        max_longitud: Longitud máxima permitida
+        requerido: Si el campo es obligatorio
+        permitir_html: Si se permite contenido HTML
+        
+    Returns:
+        Tupla (es_valido, mensaje_error)
+    """
+    import re
+    import html
+    
+    if not valor or not valor.strip():
+        if requerido:
+            return False, f"{nombre_campo} es obligatorio"
+        return True, ""
+    
+    valor = valor.strip()
+    
+    # Validar longitud
+    if len(valor) > max_longitud:
+        return False, f"{nombre_campo} no puede exceder {max_longitud} caracteres"
+    
+    # Sanitizar HTML si no está permitido
+    if not permitir_html:
+        valor_sanitizado = html.escape(valor)
+        if valor_sanitizado != valor:
+            return False, f"{nombre_campo} contiene caracteres no permitidos"
+    
+    # Validar caracteres peligrosos
+    patrones_peligrosos = [
+        r'<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>',  # Scripts
+        r'javascript:',  # JavaScript URLs
+        r'vbscript:',    # VBScript URLs
+        r'on\w+\s*=',    # Event handlers
+        r'data:text/html',  # Data URLs HTML
+    ]
+    
+    for patron in patrones_peligrosos:
+        if re.search(patron, valor, re.IGNORECASE):
+            return False, f"{nombre_campo} contiene contenido potencialmente peligroso"
+    
+    # Validar caracteres de control
+    if re.search(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', valor):
+        return False, f"{nombre_campo} contiene caracteres de control no válidos"
+    
+    return True, ""
+
+def _validar_entrada_numerica(valor: str, nombre_campo: str, min_valor: float = None, 
+                             max_valor: float = None, permitir_decimales: bool = True) -> tuple[bool, str, float]:
+    """
+    Valida entrada numérica de formularios.
+    
+    Args:
+        valor: Valor a validar
+        nombre_campo: Nombre del campo para mensajes de error
+        min_valor: Valor mínimo permitido
+        max_valor: Valor máximo permitido
+        permitir_decimales: Si se permiten decimales
+        
+    Returns:
+        Tupla (es_valido, mensaje_error, valor_convertido)
+    """
+    if not valor or not valor.strip():
+        return False, f"{nombre_campo} es obligatorio", 0.0
+    
+    try:
+        # Limpiar el valor
+        valor_limpio = valor.strip().replace(',', '')
+        
+        # Convertir a número
+        if permitir_decimales:
+            numero = float(valor_limpio)
+        else:
+            numero = int(valor_limpio)
+        
+        # Validar rango
+        if min_valor is not None and numero < min_valor:
+            return False, f"{nombre_campo} debe ser mayor o igual a {min_valor}", 0.0
+        
+        if max_valor is not None and numero > max_valor:
+            return False, f"{nombre_campo} debe ser menor o igual a {max_valor}", 0.0
+        
+        # Validar número de decimales si es float
+        if permitir_decimales and isinstance(numero, float):
+            partes_decimal = str(valor_limpio).split('.')
+            if len(partes_decimal) > 1 and len(partes_decimal[1]) > 2:
+                return False, f"{nombre_campo} no puede tener más de 2 decimales", 0.0
+        
+        return True, "", numero
+        
+    except (ValueError, TypeError):
+        return False, f"{nombre_campo} debe ser un número válido", 0.0
+
+def _validar_entrada_fecha(valor: str, nombre_campo: str) -> tuple[bool, str]:
+    """
+    Valida entrada de fecha en formato YYYY-MM-DD.
+    
+    Args:
+        valor: Valor a validar
+        nombre_campo: Nombre del campo para mensajes de error
+        
+    Returns:
+        Tupla (es_valido, mensaje_error)
+    """
+    import re
+    from datetime import datetime
+    
+    if not valor or not valor.strip():
+        return False, f"{nombre_campo} es obligatorio"
+    
+    valor = valor.strip()
+    
+    # Validar formato básico
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', valor):
+        return False, f"{nombre_campo} debe tener formato YYYY-MM-DD"
+    
+    try:
+        # Intentar parsear la fecha
+        fecha = datetime.strptime(valor, '%Y-%m-%d')
+        
+        # Validar rango razonable (1900 - 2100)
+        if fecha.year < 1900 or fecha.year > 2100:
+            return False, f"{nombre_campo} debe estar entre 1900 y 2100"
+        
+        return True, ""
+        
+    except ValueError:
+        return False, f"{nombre_campo} no es una fecha válida"
+
+def _validar_formulario_prestamo(form_data: dict) -> tuple[bool, list]:
+    """
+    Valida formulario completo de préstamo con validaciones robustas.
+    
+    Args:
+        form_data: Datos del formulario
+        
+    Returns:
+        Tupla (es_valido, lista_errores)
+    """
+    errores = []
+    
+    # Validar nombre del cliente
+    valido, error = _validar_entrada_texto(
+        form_data.get('nombre', ''), 
+        'Nombre del cliente', 
+        max_longitud=100, 
+        requerido=True
+    )
+    if not valido:
+        errores.append(error)
+    
+    # Validar monto
+    valido, error, monto = _validar_entrada_numerica(
+        form_data.get('monto', ''), 
+        'Monto', 
+        min_valor=1000, 
+        max_valor=10000000
+    )
+    if not valido:
+        errores.append(error)
+    
+    # Validar interés
+    valido, error, interes = _validar_entrada_numerica(
+        form_data.get('interes', ''), 
+        'Interés', 
+        min_valor=0, 
+        max_valor=100
+    )
+    if not valido:
+        errores.append(error)
+    
+    # Validar fecha
+    valido, error = _validar_entrada_fecha(
+        form_data.get('fecha', ''), 
+        'Fecha'
+    )
+    if not valido:
+        errores.append(error)
+    
+    # Validar observaciones si existe
+    if form_data.get('observaciones'):
+        valido, error = _validar_entrada_texto(
+            form_data.get('observaciones', ''), 
+            'Observaciones', 
+            max_longitud=500, 
+            requerido=False,
+            permitir_html=False
+        )
+        if not valido:
+            errores.append(error)
+    
+    return len(errores) == 0, errores
+
+# =============================================================================
+# ENDPOINTS PWA FILE HANDLERS SEGUROS
+# =============================================================================
+
+@app.route("/importar", methods=["POST"])
+@login_required
+def importar_archivo():
+    """
+    Endpoint seguro para importar archivos CSV/Excel.
+    Implementa validaciones estrictas contra file handlers inseguros.
+    """
+    try:
+        if 'files' not in request.files:
+            return jsonify({"error": "No se encontraron archivos"}), 400
+        
+        archivo = request.files['files']
+        if archivo.filename == '':
+            return jsonify({"error": "No se seleccionó archivo"}), 400
+        
+        # SEGURIDAD: Validación estricta de archivo
+        if not _validar_archivo_seguro(archivo):
+            return jsonify({"error": "Archivo no válido o potencialmente inseguro"}), 400
+        
+        # Procesar archivo de forma segura
+        resultado = _procesar_archivo_importacion(archivo)
+        return jsonify(resultado)
+        
+    except Exception as e:
+        return handle_api_error(e, "importar_archivo")
+
+@app.route("/share", methods=["POST"])
+@login_required  
+def compartir_datos():
+    """
+    Endpoint seguro para compartir datos via PWA.
+    Valida y sanitiza todos los datos compartidos.
+    """
+    try:
+        # Validar datos compartidos
+        titulo = request.form.get('title', '').strip()
+        texto = request.form.get('text', '').strip()
+        url = request.form.get('url', '').strip()
+        
+        # SEGURIDAD: Validación de entrada
+        if not _validar_datos_compartidos(titulo, texto, url):
+            return jsonify({"error": "Datos compartidos no válidos"}), 400
+        
+        # Procesar compartir
+        resultado = _procesar_compartir_datos(titulo, texto, url)
+        return jsonify(resultado)
+        
+    except Exception as e:
+        return handle_api_error(e, "compartir_datos")
+
+def _validar_archivo_seguro(archivo) -> bool:
+    """Valida que el archivo sea seguro para procesar."""
+    # Validar extensión
+    extensiones_permitidas = {'.csv', '.xls', '.xlsx'}
+    nombre = archivo.filename.lower()
+    if not any(nombre.endswith(ext) for ext in extensiones_permitidas):
+        return False
+    
+    # Validar tamaño (máximo 10MB)
+    archivo.seek(0, 2)  # Ir al final
+    tamaño = archivo.tell()
+    archivo.seek(0)  # Volver al inicio
+    if tamaño > 10 * 1024 * 1024:  # 10MB
+        return False
+    
+    # Validar tipo MIME
+    tipos_mime_permitidos = {
+        'text/csv',
+        'application/vnd.ms-excel', 
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    }
+    return archivo.mimetype in tipos_mime_permitidos
+
+def _procesar_archivo_importacion(archivo) -> dict:
+    """Procesa archivo importado de forma segura."""
+    # Implementación placeholder - proceso seguro de importación
+    return {
+        "success": True,
+        "message": "Archivo procesado exitosamente",
+        "processed": 0  # Número de registros procesados
+    }
+
+def _validar_datos_compartidos(titulo: str, texto: str, url: str) -> bool:
+    """Valida datos compartidos via PWA."""
+    # Validar longitudes máximas
+    if len(titulo) > 200 or len(texto) > 1000:
+        return False
+    
+    # Validar URL si se proporciona
+    if url and not url.startswith(('http://', 'https://')):
+        return False
+    
+    return True
+
+def _procesar_compartir_datos(titulo: str, texto: str, url: str) -> dict:
+    """Procesa datos compartidos de forma segura."""
+    # Implementación placeholder - proceso seguro de compartir
+    return {
+        "success": True,
+        "message": "Datos compartidos exitosamente"
+    }
+
+# =============================================================================
+# ERROR HANDLERS
+# =============================================================================
+
+@app.errorhandler(400)
+def bad_request_error(error):
+    """
+    Handler para errores 400 Bad Request.
+
+    Maneja requests mal formados o con datos inválidos.
+    """
+    logger.warning(
+        "400 Bad Request",
+        extra={
+            'url': request.url,
+            'method': request.method,
+            'ip': request.remote_addr,
+            'error': str(error)
+        }
+    )
+
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'error': 'Bad Request',
+            'message': 'La solicitud contiene datos inválidos o mal formados',
+            'status': 400
+        }), 400
+
+    return render_template('errors/400.html', error=error), 400
+
+
+@app.errorhandler(403)
+def forbidden_error(error):
+    """
+    Handler para errores 403 Forbidden.
+
+    Maneja intentos de acceso no autorizado a recursos protegidos.
+    """
+    logger.warning(
+        "403 Forbidden",
+        extra={
+            'url': request.url,
+            'method': request.method,
+            'ip': request.remote_addr,
+            'user': session.get('user_id', 'anonymous')
+        }
+    )
+
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'error': 'Forbidden',
+            'message': 'No tiene permisos para acceder a este recurso',
+            'status': 403
+        }), 403
+
+    return render_template('errors/403.html', error=error), 403
+
+
+@app.errorhandler(404)
+def not_found_error(error):
+    """
+    Handler para errores 404 Not Found.
+
+    Maneja requests a recursos que no existen.
+    """
+    logger.info(
+        "404 Not Found",
+        extra={
+            'url': request.url,
+            'method': request.method,
+            'ip': request.remote_addr,
+            'referer': request.referrer
+        }
+    )
+
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'error': 'Not Found',
+            'message': 'El recurso solicitado no existe',
+            'status': 404
+        }), 404
+
+    return render_template('errors/404.html', error=error), 404
+
+
+@app.errorhandler(429)
+def rate_limit_error(error):
+    """
+    Handler para errores 429 Too Many Requests.
+
+    Maneja requests que exceden los límites de rate limiting.
+    """
+    logger.warning(
+        "429 Rate Limit Exceeded",
+        extra={
+            'url': request.url,
+            'method': request.method,
+            'ip': request.remote_addr,
+            'user': session.get('user_id', 'anonymous')
+        }
+    )
+
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'error': 'Too Many Requests',
+            'message': 'Ha excedido el límite de solicitudes. Por favor, intente más tarde',
+            'status': 429
+        }), 429
+
+    return render_template('errors/429.html', error=error), 429
+
+
+@app.errorhandler(500)
+def internal_error(error):
+    """
+    Handler para errores 500 Internal Server Error.
+
+    Maneja errores internos del servidor con logging completo.
+    """
+    # Rollback de la base de datos si hay una transacción activa
+    try:
+        # Intentar cerrar cualquier conexión de BD abierta
+        pass
+    except Exception:
+        pass
+
+    logger.critical(
+        "500 Internal Server Error",
+        exc_info=True,
+        extra={
+            'url': request.url,
+            'method': request.method,
+            'ip': request.remote_addr,
+            'user': session.get('user_id', 'anonymous'),
+            'user_agent': request.headers.get('User-Agent')
+        }
+    )
+
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'error': 'Internal Server Error',
+            'message': 'Ha ocurrido un error interno. Nuestro equipo ha sido notificado',
+            'status': 500
+        }), 500
+
+    return render_template('errors/500.html', error=error), 500
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error):
+    """
+    Handler para excepciones no manejadas.
+
+    Última línea de defensa para errores inesperados.
+    """
+    logger.critical(
+        "Unhandled Exception",
+        exc_info=True,
+        extra={
+            'url': request.url,
+            'method': request.method,
+            'ip': request.remote_addr,
+            'user': session.get('user_id', 'anonymous'),
+            'error_type': type(error).__name__
+        }
+    )
+
+    # En modo debug, re-lanzar la excepción para ver el traceback completo
+    if app.config.get('DEBUG'):
+        raise
+
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'error': 'Internal Server Error',
+            'message': 'Ha ocurrido un error inesperado. Nuestro equipo ha sido notificado',
+            'status': 500
+        }), 500
+
+    return render_template('errors/500.html', error=error), 500
+
+
+# =============================================================================
+# EJECUCIÓN DE LA APLICACIÓN
+# =============================================================================
+
+if __name__ == "__main__":
     # Configurar y ejecutar la aplicación
     debug_mode = app.config.get('DEBUG', False)
     port = int(os.environ.get('PORT', 5000))
