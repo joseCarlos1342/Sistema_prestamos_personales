@@ -1,7 +1,7 @@
 // Service Worker para PWA del Sistema de Préstamos
 // Versión 2.0 - Sistema de diseño optimizado + Cache inteligente
 
-const SW_VERSION = '2.0.1';
+const SW_VERSION = '2.1.0';
 const CACHE_NAMES = {
     APP_SHELL: `prestamos-shell-v${SW_VERSION}`,
     ASSETS: `prestamos-assets-v${SW_VERSION}`,
@@ -184,8 +184,9 @@ self.addEventListener('fetch', event => {
                     // Si no está en cache, traer de la red y cachear
                     return fetch(request)
                         .then(response => {
-                            // Solo cachear respuestas exitosas
-                            if (response.status === 200 && response.type === 'basic') {
+                            // Solo cachear respuestas exitosas y seguras
+                            if (response.status === 200 && response.type === 'basic' && 
+                                _esSegurosCache(response)) {
                                 const responseClone = response.clone();
                                 caches.open(CACHE_NAMES.ASSETS)
                                     .then(cache => {
@@ -207,10 +208,10 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             fetch(request)
                 .then(response => {
-                    // Si la respuesta es exitosa, actualizar cache
-                    if (response.status === 200) {
+                    // Si la respuesta es exitosa y segura, actualizar cache
+                    if (response.status === 200 && _esSegurosCache(response)) {
                         const responseClone = response.clone();
-                        caches.open(CACHE_NAME)
+                        caches.open(CACHE_NAMES.API)
                             .then(cache => {
                                 cache.put(request, responseClone);
                             });
@@ -433,6 +434,43 @@ function removePendingRequest(requestId) {
         
         request.onerror = () => reject(request.error);
     });
+}
+
+// Función de validación de seguridad para cache
+function _esSegurosCache(response) {
+    try {
+        // Verificar headers de seguridad
+        const contentType = response.headers.get('content-type') || '';
+        const cacheControl = response.headers.get('cache-control') || '';
+        
+        // No cachear respuestas con directivas no-cache o no-store
+        if (cacheControl.includes('no-cache') || cacheControl.includes('no-store')) {
+            return false;
+        }
+        
+        // No cachear respuestas con tipos de contenido potencialmente peligrosos
+        const tiposPeligrosos = [
+            'application/octet-stream',
+            'application/x-msdownload',
+            'application/x-executable'
+        ];
+        
+        if (tiposPeligrosos.some(tipo => contentType.includes(tipo))) {
+            return false;
+        }
+        
+        // Verificar que no tenga headers sospechosos
+        const xFrameOptions = response.headers.get('x-frame-options');
+        if (xFrameOptions && xFrameOptions.toLowerCase() === 'allowall') {
+            return false;
+        }
+        
+        return true;
+        
+    } catch (error) {
+        console.warn('[SW] Error validando respuesta para cache:', error);
+        return false;
+    }
 }
 
 // Log de estado
