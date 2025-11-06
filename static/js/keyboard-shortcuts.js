@@ -64,30 +64,42 @@ class KeyboardShortcuts {
 
     attachEventListeners() {
         document.addEventListener('keydown', (e) => {
+            // Verificaciones más robustas
             if (!this.isEnabled) return;
             
             // No interceptar si el usuario está escribiendo
             if (this.isTyping(e.target)) return;
             
+            // No interceptar si hay modales abiertos (más específico)
+            if (document.querySelector('.modal.show, .modal[style*="display: flex"]')) return;
+            
+            // No interceptar si el evento ya fue procesado
+            if (e.defaultPrevented) return;
+            
             const keys = this.getKeysFromEvent(e);
             const shortcut = this.shortcuts.get(keys);
             
             if (shortcut) {
+                // Prevenir el comportamiento por defecto del navegador
                 e.preventDefault();
-                e.stopPropagation();
+                e.stopImmediatePropagation();
                 
                 try {
+                    console.log(`🎹 Ejecutando atajo: ${shortcut.keys}`);
                     shortcut.action();
+                    
                     // Solo mostrar feedback en página principal para evitar intrusión
                     if (window.location.pathname === '/' || window.location.pathname === '/dashboard_unificado') {
                         this.showShortcutFeedback(shortcut.keys);
                     }
                 } catch (error) {
-                    console.error('Error ejecutando shortcut:', error);
-                    Loading.error('Error ejecutando acción rápida');
+                    console.error('❌ Error ejecutando shortcut:', error);
+                    if (typeof Alerts !== 'undefined') {
+                        Alerts.error('Error ejecutando atajo de teclado');
+                    }
                 }
             }
-        });
+        }, true); // Usar capture phase para mayor prioridad
 
         // Deshabilitar shortcuts cuando hay modales abiertos
         document.addEventListener('show.bs.modal', () => {
@@ -115,10 +127,35 @@ class KeyboardShortcuts {
     }
 
     isTyping(element) {
+        // Lista más completa de elementos donde NO interceptar teclas
         const typingElements = ['INPUT', 'TEXTAREA', 'SELECT'];
-        return typingElements.includes(element.tagName) || 
-               element.contentEditable === 'true' ||
-               element.isContentEditable;
+        const typingTypes = ['text', 'password', 'email', 'number', 'search', 'tel', 'url'];
+        
+        if (typingElements.includes(element.tagName)) {
+            // Para inputs, verificar que sea un tipo editable
+            if (element.tagName === 'INPUT') {
+                const inputType = (element.type || 'text').toLowerCase();
+                return typingTypes.includes(inputType);
+            }
+            return true;
+        }
+        
+        // Verificar contenido editable
+        if (element.contentEditable === 'true' || element.isContentEditable) {
+            return true;
+        }
+        
+        // Verificar si está dentro de un elemento editable
+        if (element.closest('[contenteditable="true"]')) {
+            return true;
+        }
+        
+        // Verificar role="textbox"
+        if (element.getAttribute('role') === 'textbox') {
+            return true;
+        }
+        
+        return false;
     }
 
     // Acciones de navegación
@@ -148,8 +185,8 @@ class KeyboardShortcuts {
         }
         
         // Solo mostrar mensaje si no está en una página con búsqueda
-        if (document.querySelector('table')) {
-            Loading.info('No hay campo de búsqueda en esta página');
+        if (document.querySelector('table') && typeof Alerts !== 'undefined') {
+            Alerts.info('No hay campo de búsqueda en esta página');
         }
     }
 
@@ -183,7 +220,9 @@ class KeyboardShortcuts {
         if (backupButton) {
             backupButton.click();
         } else {
-            Loading.info('Función de respaldo no disponible en esta página');
+            if (typeof Alerts !== 'undefined') {
+                Alerts.info('Función de respaldo no disponible en esta página');
+            }
         }
     }
 

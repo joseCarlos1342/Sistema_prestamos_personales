@@ -1,43 +1,493 @@
 
 {% extends "base.html" %}
 {% block title %}Registrar Abono{% endblock %}
+
+{% block head %}
+<style>
+    /* ============================================================================
+    PÁGINA: REGISTRAR ABONO - Formulario moderno y accesible
+    ============================================================================ */
+
+    /* ===== CONTENEDOR UNIFICADO ===== */
+    .container-unificado {
+        max-width: 600px;
+        width: calc(100% - calc(var(--space-4) * 2));
+        margin: 0 auto;
+        background: linear-gradient(135deg, 
+            rgba(255, 255, 255, 0.95) 0%, 
+            rgba(139, 92, 246, 0.03) 25%,
+            rgba(43, 108, 176, 0.05) 50%,
+            rgba(16, 185, 129, 0.03) 75%,
+            rgba(255, 255, 255, 0.9) 100%
+        );
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: var(--radius-2xl);
+        box-shadow: var(--shadow-3);
+        backdrop-filter: blur(15px);
+        position: relative;
+        z-index: calc(var(--z-sticky) - 10);
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    /* Línea superior decorativa */
+    .container-unificado::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, #3182ce 0%, #2c5282 50%, #3182ce 100%);
+    }
+
+    /* ===== SECCIÓN TÍTULO ===== */
+    .seccion-titulo {
+        padding: var(--space-6) var(--space-8) var(--space-4) var(--space-8);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        position: relative;
+    }
+
+    .seccion-titulo h1 {
+        margin: 0;
+        font-size: var(--fs-600);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-fg);
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+    }
+
+    /* ===== SECCIÓN FILTRO ===== */
+    .seccion-filtro {
+        padding: var(--space-6) var(--space-8) var(--space-4) var(--space-8);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* ===== SECCIÓN FORMULARIO ===== */
+    .seccion-formulario {
+        padding: var(--space-4) var(--space-8) var(--space-8) var(--space-8);
+    }
+
+    .seccion-formulario fieldset {
+        border: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    /* ===== SECCIÓN NAVEGACIÓN ===== */
+    .seccion-navegacion {
+        padding: var(--space-6) var(--space-8) var(--space-8) var(--space-8);
+        text-align: center;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.03);
+    }
+
+    /* ===== GRUPOS DE FORMULARIO ===== */
+    .form-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+    position: relative;
+    padding: var(--space-2);
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-lg);
+    transition: background-color var(--dur-base) var(--ease-standard);
+    }
+
+    .form-grupo:hover {
+    background: rgba(255, 255, 255, 0.15);
+    }
+
+    .form-grupo label {
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-fg);
+    margin-bottom: var(--space-2);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    }
+
+    /* Iconos para los labels */
+    .form-grupo label::before {
+    font-size: var(--fs-500);
+    opacity: 0.7;
+    }
+
+    .form-grupo:has(#prestamo_id) label::before { content: '🎯'; }
+    .form-grupo:has(#monto) label::before { content: '💰'; }
+    .form-grupo:has(#fecha) label::before { content: '📅'; }
+    .form-grupo:has(#tipo) label::before { content: '🏷️'; }
+    .form-grupo:has(#observaciones) label::before { content: '📝'; }
+
+    /* ===== INPUTS Y CONTROLES ===== */
+    .form-grupo input,
+    .form-grupo select,
+    .form-grupo textarea {
+    width: 100%;
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    font-size: var(--fs-400);
+    font-family: var(--font-base);
+    color: var(--color-fg);
+    background: rgba(255, 255, 255, 0.7);
+    transition: all var(--dur-base) var(--ease-standard);
+    backdrop-filter: blur(8px);
+    min-height: 48px;
+    box-sizing: border-box;
+    }
+
+    .form-grupo input::placeholder,
+    .form-grupo textarea::placeholder {
+    color: var(--color-muted);
+    font-style: italic;
+    opacity: 0.8;
+    }
+
+    .form-grupo select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right var(--space-4) center;
+    background-size: 16px;
+    padding-right: calc(var(--space-4) + 24px);
+    }
+
+    /* ===== BOTONES ===== */
+    .btn-registrar {
+    width: 100%;
+    padding: var(--space-5) var(--space-6);
+    background: linear-gradient(135deg, #3182ce 0%, #2c5282 100%);
+    color: white;
+    border: none;
+    border-radius: var(--radius-xl);
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+    transition: all var(--dur-base) var(--ease-standard);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-8);
+    min-height: 56px;
+    box-shadow: var(--shadow-2);
+    backdrop-filter: blur(8px);
+    position: relative;
+    overflow: hidden;
+    }
+
+    .btn-registrar:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-3);
+    background: linear-gradient(135deg, #2c5282 0%, #1e3a5f 100%);
+    }
+
+    .btn-registrar:active {
+    transform: translateY(0);
+    }
+
+    /* Estados mejorados de focus */
+    .form-grupo input:focus,
+    .form-grupo select:focus,
+    .form-grupo textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+    background-color: #fff;
+    position: relative;
+    z-index: 1;
+    }
+
+    /* ===== ESTADOS DEL FILTRO EN MÓVIL ===== */
+    @media (max-width: 768px) {
+        .filtro-form {
+            display: none;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+        }
+        
+        .filtro-form.expanded {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+        .container-unificado {
+            width: calc(100% - var(--space-2) * 2);
+            border-radius: var(--radius-xl);
+        }
+        
+        .seccion-titulo {
+            padding: var(--space-4) var(--space-6) var(--space-3) var(--space-6);
+        }
+        
+        .seccion-titulo h1 {
+            font-size: var(--fs-500);
+        }
+        
+        .seccion-filtro {
+            padding: var(--space-4) var(--space-6) var(--space-3) var(--space-6);
+        }
+        
+        .seccion-formulario {
+            padding: var(--space-3) var(--space-6) var(--space-6) var(--space-6);
+        }
+        
+        .seccion-navegacion {
+            padding: var(--space-4) var(--space-6) var(--space-6) var(--space-6);
+        }
+        
+        .filtros-toggle {
+            display: flex !important;
+            width: 100%;
+            margin-bottom: var(--space-4);
+        }
+        
+        .form-grupo {
+            margin-bottom: var(--space-5);
+            padding: var(--space-2);
+        }
+        
+        .form-grupo input,
+        .form-grupo select {
+            min-height: 44px;
+            padding: 12px 16px;
+            border-radius: var(--radius);
+        }
+        
+        .form-grupo textarea {
+            min-height: 88px;
+            padding: 12px 16px;
+            border-radius: var(--radius);
+        }
+        
+        .btn-registrar {
+            min-height: 48px;
+            padding: 12px var(--space-4);
+            border-radius: var(--radius-lg);
+        }
+    }
+
+    @media (max-width: 480px) {
+        .container-unificado {
+            width: calc(100% - var(--space-1) * 2);
+            border-radius: var(--radius-lg);
+        }
+        
+        .seccion-titulo {
+            padding: var(--space-3) var(--space-4) var(--space-2) var(--space-4);
+        }
+        
+        .seccion-titulo h1 {
+            font-size: var(--fs-400);
+            gap: var(--space-2);
+        }
+        
+        .seccion-filtro {
+            padding: var(--space-3) var(--space-4) var(--space-2) var(--space-4);
+        }
+        
+        .seccion-formulario {
+            padding: var(--space-2) var(--space-4) var(--space-4) var(--space-4);
+        }
+        
+        .seccion-navegacion {
+            padding: var(--space-3) var(--space-4) var(--space-4) var(--space-4);
+        }
+        
+        .filtros-toggle {
+            display: flex !important;
+            width: 100%;
+            margin-bottom: var(--space-3);
+        }
+        
+        .form-grupo {
+            padding: var(--space-1);
+            margin-bottom: var(--space-4);
+        }
+        
+        .form-grupo label {
+            font-size: var(--fs-400);
+            margin-bottom: var(--space-2);
+        }
+        
+        .form-grupo input,
+        .form-grupo select,
+        .form-grupo textarea {
+            font-size: var(--fs-300);
+        }
+    }
+
+    /* ===== ELEMENTOS DE FILTRO ===== */
+    .filtros-toggle {
+        display: none; /* Oculto por defecto en desktop */
+        width: 100%;
+        margin-bottom: var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius);
+        color: var(--color-fg);
+        font-weight: var(--font-weight-medium);
+        cursor: pointer;
+        transition: all var(--dur-fast) var(--ease-standard);
+        text-align: left;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .filtros-toggle:hover {
+        background-color: var(--color-hover-bg);
+        border-color: var(--color-primary);
+    }
+
+    .toggle-icon {
+        font-size: 0.875em;
+        transition: transform var(--dur-fast) var(--ease-standard);
+    }
+
+    .filtros-toggle[aria-expanded="true"] .toggle-icon {
+        transform: rotate(180deg);
+    }
+
+    .filtro-form {
+        width: 100%;
+    }
+
+    .filtro-item {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+
+    .filtro-label {
+        font-size: var(--fs-400);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-fg);
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+    }
+
+    .filtro-label::before {
+        content: '🔍';
+        font-size: var(--fs-500);
+        opacity: 0.7;
+    }
+
+    .filtro-control {
+        width: 100%;
+        padding: var(--space-4) var(--space-5);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        font-size: var(--fs-400);
+        font-family: var(--font-base);
+        color: var(--color-fg);
+        background: rgba(255, 255, 255, 0.7);
+        transition: all var(--dur-base) var(--ease-standard);
+        backdrop-filter: blur(8px);
+        min-height: 48px;
+        box-sizing: border-box;
+    }
+
+    .filtro-control::placeholder {
+        color: var(--color-muted);
+        font-style: italic;
+        opacity: 0.8;
+    }
+
+    .filtro-control:focus {
+        outline: none;
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px var(--color-focus-ring);
+        background-color: #fff;
+    }
+
+    .ayuda-texto {
+        font-size: var(--fs-300);
+        color: var(--color-muted);
+        font-style: italic;
+    }
+
+    /* ===== BOTÓN VOLVER ===== */
+    .btn-volver {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-3) var(--space-5);
+        font-size: var(--fs-400);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-muted);
+        text-decoration: none;
+        border: 1px solid transparent;
+        border-radius: var(--radius-lg);
+        background: rgba(255, 255, 255, 0.5);
+        backdrop-filter: blur(8px);
+        transition: all var(--dur-base) var(--ease-standard);
+    }
+
+    .btn-volver:hover {
+        color: var(--color-primary);
+        border-color: var(--color-primary);
+        background-color: rgba(255, 255, 255, 0.8);
+        transform: translateY(-1px);
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 
 <main class="seccion-principal">
-    <header>
-        <h1 class="titulo-con-icono">💰 Registrar Abono</h1>
-    </header>
-
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
 
-    <section aria-labelledby="busqueda-clientes" class="filtro-container">
-        <h2 id="busqueda-clientes" class="sr-only">Búsqueda de clientes</h2>
-        
-        <!-- Botón toggle solo visible en móvil -->
-        <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
-            🔍 Filtros <span class="toggle-icon">▼</span>
-        </button>
-        
-        <div class="filtro-form">
-            <div class="filtro-item">
-                <label for="buscar_cliente" class="filtro-label">Buscar cliente:</label>
-                <input 
-                    type="text" 
-                    id="buscar_cliente" 
-                    class="filtro-control"
-                    placeholder="Filtra por nombre, ID..." 
-                    autocomplete="off" 
-                    aria-label="Buscar cliente"
-                    aria-describedby="buscar-ayuda">
-                <small id="buscar-ayuda" class="ayuda-texto">
-                    Escriba para filtrar la lista de préstamos por cliente
-                </small>
-            </div>
-        </div>
-    </section>
+    <!-- CONTENEDOR UNIFICADO -->
+    <div class="container-unificado">
+        <!-- SECCIÓN TÍTULO -->
+        <header class="seccion-titulo">
+            <h1 class="titulo-con-icono">💰 Registrar Abono</h1>
+        </header>
 
-    <form method="post" class="formulario-abono form--limpio" novalidate>
+        <!-- SECCIÓN FILTRO -->
+        <section aria-labelledby="busqueda-clientes" class="seccion-filtro">
+            <h2 id="busqueda-clientes" class="sr-only">Búsqueda de clientes</h2>
+            
+            <!-- Botón toggle solo visible en móvil -->
+            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
+                🔍 Filtros <span class="toggle-icon">▼</span>
+            </button>
+            
+            <div class="filtro-form">
+                <div class="filtro-item">
+                    <label for="buscar_cliente" class="filtro-label">Buscar cliente:</label>
+                    <input 
+                        type="text" 
+                        id="buscar_cliente" 
+                        class="filtro-control"
+                        placeholder="Filtra por nombre, ID..." 
+                        autocomplete="off" 
+                        aria-label="Buscar cliente"
+                        aria-describedby="buscar-ayuda"
+                        autofocus>
+                    <small id="buscar-ayuda" class="ayuda-texto">
+                        Escriba para filtrar la lista de préstamos por cliente
+                    </small>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN FORMULARIO -->
+        <form method="post" class="seccion-formulario form--limpio" novalidate>
         <fieldset>
             <legend class="sr-only">Datos del abono a registrar</legend>
             
@@ -96,11 +546,13 @@
 
             <button type="submit" class="btn-registrar">💾 Registrar Abono</button>
         </fieldset>
-    </form>
+        </form>
 
-    <nav class="navegacion-principal">
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
-    </nav>
+        <!-- SECCIÓN NAVEGACIÓN -->
+        <nav class="seccion-navegacion">
+            <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
+        </nav>
+    </div>
 </main>
 
 <script src="{{ url_for('static', filename='js/validacion.js') }}"></script>
@@ -108,6 +560,47 @@
 document.addEventListener("DOMContentLoaded", function() {
     const buscarInput = document.getElementById('buscar_cliente');
     const selectElement = document.getElementById('prestamo_id');
+    const toggleBtn = document.querySelector('.filtros-toggle');
+    
+    // Enfocar automáticamente el campo de búsqueda (solo en desktop)
+    function focusBuscar() {
+        if (window.innerWidth > 768) {
+            setTimeout(() => {
+                buscarInput.focus();
+            }, 100);
+        }
+    }
+    
+    // Focus inicial
+    focusBuscar();
+    
+    // Debugging y asegurar visibilidad del botón toggle
+    if (toggleBtn) {
+        console.log('Toggle button encontrado en DOM');
+        console.log('Window width:', window.innerWidth);
+        console.log('Display computed:', getComputedStyle(toggleBtn).display);
+        
+        if (window.innerWidth <= 768) {
+            toggleBtn.style.display = 'flex';
+            console.log('Botón toggle forzado a visible en móvil');
+            console.log('Display después de forzar:', getComputedStyle(toggleBtn).display);
+        }
+    } else {
+        console.error('Toggle button NO encontrado en DOM');
+    }
+    
+    // Si hay toggle button, enfocar cuando se expande el filtro
+    if (toggleBtn) {
+        console.log('Toggle button encontrado:', toggleBtn);
+        toggleBtn.addEventListener('click', function() {
+            const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+            if (isExpanded) {
+                setTimeout(() => {
+                    buscarInput.focus();
+                }, 350); // Esperar a que termine la animación
+            }
+        });
+    }
     
     const todasOpciones = Array.from(selectElement.options).map(opt => opt.cloneNode(true));
     

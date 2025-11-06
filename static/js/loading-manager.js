@@ -262,16 +262,7 @@ window.addEventListener('beforeunload', () => {
     loadingManager.cleanup();
 });
 
-// Interceptar flash messages y convertirlas a toast
+// Integración con sistema unificado de alertas
 document.addEventListener('DOMContentLoaded', () => {
-    const flashMessages = document.querySelectorAll('.alert');
-    flashMessages.forEach(alert => {
-        const message = alert.textContent.trim();
-        const type = alert.classList.contains('alert-success') ? 'success' :
-                    alert.classList.contains('alert-danger') ? 'error' :
-                    alert.classList.contains('alert-warning') ? 'warning' : 'info';
-        
-        loadingManager.showToast(message, type);
-        alert.style.display = 'none'; // Ocultar el flash message original
-    });
+    console.log('✅ LoadingManager integrado con sistema unificado de alertas');
 });

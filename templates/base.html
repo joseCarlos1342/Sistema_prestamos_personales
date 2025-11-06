@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-crisis="{{ crisis_state|default('low') }}" data-theme="{{ theme|default('light') }}" class="loading">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -52,72 +52,85 @@
     <link rel="apple-touch-startup-image" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-ipad.png">
     <link rel="apple-touch-startup-image" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-ipad-pro.png">
     
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- Sistema de estilos ITCSS + BEM -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=20250831-IMPORTANT-FINAL">
     
     <!-- Precargar recursos críticos -->
-    <link rel="preload" href="{{ url_for('static', filename='style.css') }}" as="style">
+    <link rel="preload" href="{{ url_for('static', filename='css/app.css') }}?v=20250831-IMPORTANT-FINAL" as="style">
     <link rel="preload" href="{{ url_for('static', filename='js/validacion.js') }}" as="script">
+
+    {% block head %}{% endblock %}
+    {% block extra_head %}{% endblock %}
 
 </head>
 <body>
 
-    <header>
-        <nav class="nav-principal">
-            <!-- Botón hamburguesa - solo visible en móvil -->
-            <button class="nav-toggle" aria-label="Abrir menú" aria-expanded="false">
-                <span class="hamburger"></span>
-                <span class="hamburger"></span>
-                <span class="hamburger"></span>
-            </button>
-            
-            <!-- Logo/Brand - opcional -->
-            <div class="nav-brand">
-                <a href="{{ url_for('index') }}" class="brand-link">💼 Préstamos</a>
+
+    <header id="navigation" role="banner">
+        <nav class="nav-principal" role="navigation" aria-label="Navegación principal">
+            <!-- Primera fila: Brand + Enlaces principales + Botón expandir -->
+            <div class="nav-row-primary">
+                <!-- Logo/Brand -->
+                <div class="nav-brand">
+                    <a href="{{ url_for('index') }}" class="brand-link">💼 Préstamos</a>
+                </div>
+
+                <!-- Enlaces principales visibles (primera fila) - Solo desktop -->
+                <div class="nav-links-primary">
+                    <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
+                    <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
+                    <a href="{{ url_for('abonar') }}" class="nav-link">💵 Abono</a>
+                    <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
+                    <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
+                    <a href="{{ url_for('alertas') }}" class="nav-link">
+                        🔔 Alertas
+                        {% if cantidad_alertas > 0 %}
+                            <span class="alerta-notificacion"></span>
+                        {% endif %}
+                    </a>
+                </div>
+                
+                <!-- Botón de expansión para desktop -->
+                <button class="nav-expand-btn" aria-label="Mostrar más opciones" aria-expanded="false">
+                    <span class="expand-icon">⋯</span>
+                    <span class="expand-text">Más</span>
+                    <span class="expand-arrow">▼</span>
+                </button>
+
+                <!-- Botón hamburguesa - solo visible en móvil -->
+                <button class="nav-toggle" aria-label="Abrir menú" aria-expanded="false">
+                    <span class="hamburger"></span>
+                    <span class="hamburger"></span>
+                    <span class="hamburger"></span>
+                </button>
             </div>
 
-            <!-- Enlaces de navegación -->
-            <div class="nav-links">
-                <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
-                <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
-                <a href="{{ url_for('abonar') }}" class="nav-link">💵 Registrar Abono</a>
-                <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard y Estadísticas</a>
-                <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
+            <!-- Enlaces expandidos (segunda fila) - Solo desktop -->
+            <div class="nav-links-expanded">
                 <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
                 <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link">🌊 Flujo de Caja</a>
                 <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link">🔗 Consolidación</a>
                 <a href="{{ url_for('panel_riesgo') }}" class="nav-link">🛡️ Panel de Riesgo</a>
                 <a href="{{ url_for('calendario') }}" class="nav-link">🗓️ Calendario</a>
-
-                <a href="{{ url_for('alertas') }}" class="nav-link">
-                    🔔 Alertas
-                    {% if cantidad_alertas > 0 %}
-                        <span class="alerta-notificacion"></span>
-                    {% endif %}
-                </a>
-                
                 <a href="{{ url_for('historial_acciones') }}" class="nav-link">📜 Historial</a>
                 
-                <!-- Enlaces de usuario - aparecerán al final en móvil -->
+                <!-- Enlaces de usuario -->
                 {% if session.username %}
-                <a href="{{ url_for('admin_panel') }}" class="nav-link admin-link" title="Administración">⚙️ Administración</a>
-                <a href="{{ url_for('logout') }}" class="nav-link logout-link" title="Cerrar sesión">🚪 Cerrar Sesión</a>
+                <a href="{{ url_for('admin_panel') }}" class="nav-link admin-link" title="Administración">⚙️ Admin</a>
+                <a href="{{ url_for('logout') }}" class="nav-link logout-link" title="Cerrar sesión">🚪 Salir</a>
                 {% endif %}
             </div>
+
         </nav>
     </header>
 
-    <main class="container">
-        
-        <div class="mensajes-flash">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="alerta-base alerta-{{ category }}">{{ message }}</div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-        </div>
+    <!-- Contenedor único para todas las alertas -->
+    <div id="alerts-root" class="alerts-root" aria-live="polite" aria-atomic="true">
+        {% from '_mensajes_flash.html' import mostrar_mensajes %}
+        {{ mostrar_mensajes() }}
+    </div>
 
+    <main id="main-content" class="container" role="main">
         {% block content %}
         {% endblock %}
 
@@ -126,31 +139,350 @@
     {% block scripts %}
     {% endblock %}
 
-    <!-- JavaScript para menú móvil -->
+    <!-- JavaScript inmediato para prevenir autoscroll -->
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const navToggle = document.querySelector('.nav-toggle');
-            const navLinks = document.querySelector('.nav-links');
+        // Bloquear scroll INMEDIATAMENTE al cargar el script
+        (function() {
+            let isScrollBlocked = true;
+            let targetPosition = { x: 0, y: 0 };
             
-            if (navToggle && navLinks) {
-                navToggle.addEventListener('click', function() {
+            function immediateScrollBlock(e) {
+                if (isScrollBlocked) {
+                    e.preventDefault();
+                    window.scrollTo(targetPosition.x, targetPosition.y);
+                }
+            }
+            
+            // Bloquear múltiples eventos de scroll
+            window.addEventListener('scroll', immediateScrollBlock, { passive: false, capture: true });
+            document.addEventListener('scroll', immediateScrollBlock, { passive: false, capture: true });
+            
+            // Desbloquear después de que todo esté listo
+            window.addEventListener('load', function() {
+                setTimeout(function() {
+                    isScrollBlocked = false;
+                }, 200);
+            });
+        })();
+        
+        // Prevenir auto-scroll ANTES de que cargue la página
+        let initialScrollPosition = { x: 0, y: 0 };
+        let scrollLocked = false;
+        
+        // Interceptar TODOS los intentos de scroll durante la carga
+        function lockScroll() {
+            scrollLocked = true;
+            initialScrollPosition = { x: window.scrollX, y: window.scrollY };
+            
+            // Prevenir scroll con múltiples métodos
+            window.addEventListener('scroll', preventScroll, { passive: false });
+            document.addEventListener('scroll', preventScroll, { passive: false });
+        }
+        
+        function preventScroll(e) {
+            if (scrollLocked) {
+                e.preventDefault();
+                e.stopPropagation();
+                window.scrollTo(initialScrollPosition.x, initialScrollPosition.y);
+                return false;
+            }
+        }
+        
+        function unlockScroll() {
+            scrollLocked = false;
+            window.removeEventListener('scroll', preventScroll);
+            document.removeEventListener('scroll', preventScroll);
+        }
+        
+        // Activar bloqueo inmediatamente
+        lockScroll();
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            // Encontrar y manejar elementos con autofocus
+            const autofocusElements = document.querySelectorAll('[autofocus]');
+            
+            if (autofocusElements.length > 0) {
+                // Guardar posición actual
+                const savedPosition = { x: window.scrollX, y: window.scrollY };
+                
+                autofocusElements.forEach(element => {
+                    // Remover autofocus del HTML
+                    element.removeAttribute('autofocus');
+                });
+                
+                // Enfocar manualmente después de que todo esté listo
+                setTimeout(() => {
+                    autofocusElements.forEach(element => {
+                        // Múltiples intentos para asegurar que no hay scroll
+                        const currentPos = { x: window.scrollX, y: window.scrollY };
+                        
+                        // Método 1: focus con preventScroll
+                        element.focus({ preventScroll: true });
+                        
+                        // Método 2: Restaurar posición inmediatamente si cambió
+                        requestAnimationFrame(() => {
+                            if (window.scrollX !== currentPos.x || window.scrollY !== currentPos.y) {
+                                window.scrollTo(currentPos.x, currentPos.y);
+                            }
+                        });
+                    });
+                    
+                    // Desbloquear scroll después de un momento
+                    setTimeout(() => {
+                        unlockScroll();
+                        // Transición suave de loading a loaded
+                        document.documentElement.classList.remove('loading');
+                        document.documentElement.classList.add('is-loaded');
+                    }, 50);
+                }, 50);
+            } else {
+                // Si no hay autofocus, desbloquear inmediatamente
+                unlockScroll();
+                // Transición suave de loading a loaded
+                document.documentElement.classList.remove('loading');
+                document.documentElement.classList.add('is-loaded');
+            }
+
+            // Elementos de navegación
+            const navToggle = document.querySelector('.nav-toggle');
+            const navLinksMobile = document.querySelector('.nav-links-mobile');
+            const navExpandBtn = document.querySelector('.nav-expand-btn');
+            const navLinksExpanded = document.querySelector('.nav-links-expanded');
+            const currentPath = window.location.pathname;
+            
+            // Marcar enlace activo y asegurar funcionalidad
+            document.querySelectorAll('.nav-link').forEach((link, index) => {
+                const linkPath = new URL(link.href).pathname;
+                if (linkPath === currentPath) {
+                    link.setAttribute('aria-current', 'page');
+                    link.classList.add('active');
+                }
+                
+                // FORZAR funcionalidad de enlaces
+                link.style.cursor = 'pointer';
+                link.style.pointerEvents = 'auto';
+                link.style.zIndex = '100';
+                
+                // Manejadores adicionales por si algo bloquea
+                link.addEventListener('click', function(e) {
+                    console.log('Clic en enlace:', link.textContent, link.href);
+                    // Asegurar navegación
+                    if (link.href && link.href !== '#') {
+                        window.location.href = link.href;
+                    }
+                });
+                
+                // Soporte para teclado
+                link.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        console.log('Enter/Espacio en enlace:', link.textContent);
+                        if (link.href && link.href !== '#') {
+                            window.location.href = link.href;
+                        }
+                    }
+                });
+                
+                console.log(`Enlace ${index + 1} configurado:`, link.textContent, {
+                    href: link.href,
+                    cursor: getComputedStyle(link).cursor,
+                    pointerEvents: getComputedStyle(link).pointerEvents,
+                    zIndex: getComputedStyle(link).zIndex
+                });
+            });
+            
+            // Botón de expansión desktop
+            if (navExpandBtn && navLinksExpanded) {
+                console.log('Botón de expansión encontrado:', navExpandBtn);
+                console.log('Enlaces expandidos encontrados:', navLinksExpanded);
+                
+                // FORZAR funcionalidad del botón
+                navExpandBtn.style.cursor = 'pointer';
+                navExpandBtn.style.pointerEvents = 'auto';
+                navExpandBtn.style.zIndex = '100';
+                
+                navExpandBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    const isExpanded = navExpandBtn.getAttribute('aria-expanded') === 'true';
+                    console.log('Expandiendo/contrayendo:', !isExpanded);
+                    console.log('Before toggle - isExpanded:', isExpanded);
+                    console.log('Before toggle - classList:', navLinksExpanded.classList.toString());
+                    
+                    navExpandBtn.setAttribute('aria-expanded', !isExpanded);
+                    navLinksExpanded.classList.toggle('expanded');
+                    
+                    console.log('After toggle - aria-expanded:', navExpandBtn.getAttribute('aria-expanded'));
+                    console.log('After toggle - classList:', navLinksExpanded.classList.toString());
+                    
+                    // Animar el icono de flecha
+                    const arrow = navExpandBtn.querySelector('.expand-arrow');
+                    if (arrow) {
+                        arrow.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
+                        console.log('Arrow rotated to:', isExpanded ? '0deg' : '180deg');
+                    }
+                });
+                
+                // Soporte para teclado en botón de expansión
+                navExpandBtn.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navExpandBtn.click();
+                    }
+                });
+                
+                console.log('Botón de expansión configurado:', {
+                    cursor: getComputedStyle(navExpandBtn).cursor,
+                    pointerEvents: getComputedStyle(navExpandBtn).pointerEvents,
+                    zIndex: getComputedStyle(navExpandBtn).zIndex
+                });
+            } else {
+                console.log('No se encontraron elementos de expansión:', {
+                    navExpandBtn, navLinksExpanded
+                });
+            }
+            
+            // Navegación móvil
+            const navBackdrop = document.querySelector('.nav-backdrop');
+            const navClose = document.querySelector('.nav-links-mobile .nav-close');
+            if (navToggle && navLinksMobile && navBackdrop) {
+                console.log('Mobile navigation elements found:', { navToggle, navLinksMobile, navBackdrop });
+                
+                function setBodyScrollLock(lock) {
+                    try {
+                        if (lock) {
+                            // Calcular altura real del header con ajuste más preciso
+                            const header = document.querySelector('header');
+                            if (header) {
+                                let headerHeight = header.offsetHeight;
+                                // Ajustar para mobile - header ultra compacto
+                                headerHeight = Math.min(40, Math.max(30, headerHeight));
+                                document.documentElement.style.setProperty('--header-height', `${headerHeight}px`);
+                                console.log('Header height calculada para móvil:', headerHeight + 'px');
+                            }
+                            
+                            // Guardar posición actual
+                            const scrollY = window.scrollY;
+                            document.body.dataset.scrollY = scrollY;
+                            
+                            // Aplicar scroll lock sin "jump"
+                            document.body.classList.add('menu-open');
+                            document.body.style.position = 'fixed';
+                            document.body.style.top = `-${scrollY}px`;
+                            document.body.style.width = '100%';
+                        } else {
+                            // Restaurar posición sin "jump"
+                            const scrollY = parseInt(document.body.dataset.scrollY || '0', 10);
+                            document.body.classList.remove('menu-open');
+                            document.body.style.removeProperty('position');
+                            document.body.style.removeProperty('top');
+                            document.body.style.removeProperty('width');
+                            delete document.body.dataset.scrollY;
+                            
+                            // Restaurar scroll position
+                            window.scrollTo(0, scrollY);
+                        }
+                    } catch (err) { /* noop */ }
+                }
+
+                navToggle.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
                     const isExpanded = navToggle.getAttribute('aria-expanded') === 'true';
+                    console.log('Mobile menu toggle clicked:', { isExpanded });
                     
                     navToggle.setAttribute('aria-expanded', !isExpanded);
                     navToggle.classList.toggle('active');
-                    navLinks.classList.toggle('active');
+                    navLinksMobile.classList.toggle('active');
+                    navBackdrop.classList.toggle('active');
+                    setBodyScrollLock(!isExpanded);
+                    
+                    // Forzar display del menú móvil
+                    if (!isExpanded) {
+                        navLinksMobile.style.display = 'flex';
+                        // Animación escalonada para móvil
+                        const links = navLinksMobile.querySelectorAll('.nav-link');
+                        links.forEach((link, index) => {
+                            link.style.animationDelay = `${(index + 1) * 0.05}s`;
+                        });
+                    } else {
+                        setTimeout(() => {
+                            if (!navLinksMobile.classList.contains('active')) {
+                                navLinksMobile.style.display = 'none';
+                            }
+                        }, 300);
+                    }
+                    
+                    console.log('Mobile menu state:', {
+                        expanded: !isExpanded,
+                        hasActiveClass: navLinksMobile.classList.contains('active'),
+                        display: navLinksMobile.style.display
+                    });
                 });
                 
                 // Cerrar menú al hacer clic en un enlace
-                navLinks.addEventListener('click', function(e) {
+                navLinksMobile.addEventListener('click', function(e) {
                     if (e.target.classList.contains('nav-link')) {
+                        // Marcar nuevo activo
+                        e.target.setAttribute('aria-current', 'page');
+                        
+                        // Cerrar menú
+                        setTimeout(() => {
+                            navToggle.classList.remove('active');
+                            navLinksMobile.classList.remove('active');
+                            navBackdrop.classList.remove('active');
+                            navToggle.setAttribute('aria-expanded', 'false');
+                            setBodyScrollLock(false);
+                        }, 200);
+                    }
+                });
+                
+                // Cerrar menú al hacer clic en el backdrop
+                // Cerrar menú con el botón X
+                if (navClose) {
+                    navClose.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
                         navToggle.classList.remove('active');
-                        navLinks.classList.remove('active');
+                        navLinksMobile.classList.remove('active');
+                        navBackdrop.classList.remove('active');
                         navToggle.setAttribute('aria-expanded', 'false');
+                        setBodyScrollLock(false);
+                        setTimeout(() => {
+                            if (!navLinksMobile.classList.contains('active')) {
+                                navLinksMobile.style.display = 'none';
+                            }
+                        }, 300);
+                        try { navToggle.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+                    });
+                }
+
+                navBackdrop.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    navToggle.classList.remove('active');
+                    navLinksMobile.classList.remove('active');
+                    navBackdrop.classList.remove('active');
+                    navToggle.setAttribute('aria-expanded', 'false');
+                    setBodyScrollLock(false);
+                });
+
+                // Cerrar con ESC
+                document.addEventListener('keydown', function(e){
+                    if (e.key === 'Escape' && navToggle.classList.contains('active')) {
+                        navToggle.classList.remove('active');
+                        navLinksMobile.classList.remove('active');
+                        navBackdrop.classList.remove('active');
+                        navToggle.setAttribute('aria-expanded', 'false');
+                        setBodyScrollLock(false);
                     }
                 });
             }
         });
+
+        // El scroll lock mejorado ya está implementado en el evento principal del menú móvil
         
         // JavaScript ULTRA SIMPLE para filtros móvil
         const toggleBtn = document.querySelector('.filtros-toggle');
@@ -168,7 +500,7 @@
                 
                 // Buscar elementos de filtros - tanto directos como dentro de forms
                 const filtroGrid = document.querySelector('.filtro-grid');
-                const filtroForm = document.querySelector('.filtro-container .filtro-form');
+                const filtroForm = document.querySelector('.filtro-container .filtro-form') || document.querySelector('.filtro-form');
                 
                 console.log('Grid encontrado:', !!filtroGrid); // Debug
                 console.log('Form encontrado:', !!filtroForm); // Debug
@@ -200,8 +532,8 @@
         // PWA SERVICE WORKER REGISTRATION
         // ============================================================================
         
-        // Registrar Service Worker
-        if ('serviceWorker' in navigator) {
+        // Registrar Service Worker - TEMPORALMENTE DESACTIVADO
+        if (false && 'serviceWorker' in navigator) {
             window.addEventListener('load', function() {
                 navigator.serviceWorker.register('/sw.js')
                     .then(function(registration) {
@@ -540,9 +872,27 @@
         console.log('🚀 PWA JavaScript cargado exitosamente');
     </script>
 
+    <!-- Sistema de navegación suave -->
+    <script>
+        // Detectar si venimos de navegación interna
+        if (sessionStorage.getItem('navigation-transition')) {
+            document.documentElement.classList.add('from-navigation');
+            sessionStorage.removeItem('navigation-transition');
+            
+            // Remover overlay de navegación si existe
+            const navOverlay = document.querySelector('.navigation-loading-overlay');
+            if (navOverlay) {
+                navOverlay.remove();
+            }
+        }
+        
+        // Navegación normal sin transiciones complejas
+    </script>
+
     <!-- ===== SISTEMA DE OPTIMIZACIONES AVANZADAS ===== -->
     <link rel="stylesheet" href="/static/css/loading.css">
     
+    <script src="/static/js/alerts.js?v=20250903001" defer></script>
     <script src="/static/js/loading-manager.js?v=20250826003" defer></script>
     <script src="/static/js/real-time-validation.js?v=20250826003" defer></script>
     <script src="/static/js/keyboard-shortcuts.js?v=20250826003" defer></script>
@@ -550,6 +900,61 @@
     <script src="/static/js/lazy-loading.js?v=20250826003" defer></script>
     <script src="/static/js/performance-optimizer.js?v=20250826003" defer></script>
     
+    <style id="nav-mobile-overrides">
+      /* Estilos mejorados del botón X con efecto glass moderno */
+      .nav-links-mobile .nav-close {
+        position: sticky;
+        top: 0;
+        margin-left: auto;
+        margin-bottom: var(--space-1);
+        align-self: flex-end;
+        width: 44px; 
+        height: 44px;
+        display: inline-flex; 
+        align-items: center; 
+        justify-content: center;
+        border-radius: var(--radius-full);
+        border: 1px solid rgba(255,255,255,0.2);
+        background: rgba(255,255,255,0.1);
+        backdrop-filter: blur(16px) saturate(1.8);
+        color: #334155;
+        box-shadow: 
+          0 8px 32px rgba(0,0,0,0.12),
+          inset 0 1px 0 rgba(255,255,255,0.3);
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        z-index: 1;
+      }
+      .nav-links-mobile .nav-close:hover { 
+        background: rgba(255,255,255,0.2); 
+        border-color: rgba(255,255,255,0.3);
+        box-shadow: 
+          0 12px 40px rgba(0,0,0,0.15),
+          inset 0 1px 0 rgba(255,255,255,0.4);
+        transform: translateY(-2px) scale(1.05); 
+      }
+      .nav-links-mobile .nav-close:active { 
+        transform: translateY(0) scale(0.98); 
+        box-shadow: 
+          0 4px 16px rgba(0,0,0,0.1),
+          inset 0 1px 0 rgba(255,255,255,0.2);
+      }
+      .nav-links-mobile .nav-close:focus-visible { 
+        outline: 3px solid var(--color-focus-ring, #3b82f6); 
+        outline-offset: 3px; 
+        box-shadow: 
+          0 0 0 6px rgba(59,130,246,0.25),
+          0 12px 40px rgba(0,0,0,0.15),
+          inset 0 1px 0 rgba(255,255,255,0.4);
+      }
+      .nav-links-mobile .nav-close > span[aria-hidden="true"] { 
+        font-size: 24px; 
+        line-height: 1; 
+        font-weight: 300;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+    </style>
+
     <script>
         // Inicialización de optimizaciones
         document.addEventListener('DOMContentLoaded', function() {
@@ -573,18 +978,53 @@
                 }
             }
             
-            // Mostrar mensaje de optimizaciones cargadas solo en dashboard
+            // Mostrar mensaje de atajos solo una vez por sesión
             if (window.location.pathname === '/' || window.location.pathname === '/dashboard_unificado') {
-                setTimeout(() => {
-                    if (typeof Loading !== 'undefined') {
-                        Loading.info('Ver atajos ctrl + /', 3000);
-                    }
-                }, 1000);
+                const keyboardTipShown = sessionStorage.getItem('keyboardTipShown');
+                if (!keyboardTipShown) {
+                    setTimeout(() => {
+                        if (typeof Alerts !== 'undefined') {
+                            Alerts.info('💡 Usa <kbd>Ctrl</kbd> + <kbd>/</kbd> para ver todos los atajos de teclado', 4000);
+                            sessionStorage.setItem('keyboardTipShown', 'true');
+                        }
+                    }, 1500);
+                }
             }
             
             console.log('✅ Optimizaciones inicializadas correctamente');
+            
+            console.log('✅ Optimizaciones inicializadas con sistema unificado de alertas');
         });
     </script>
+
+    <!-- Menú móvil overlay - fuera de contenedores limitantes -->
+    <div class="nav-backdrop"></div>
+    <div class="nav-links-mobile">
+        <!-- Botón cerrar menú móvil (X) -->
+        <button class="nav-close" aria-label="Cerrar menú" type="button" title="Cerrar"><span aria-hidden="true">×</span></button>
+        <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
+        <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
+        <a href="{{ url_for('abonar') }}" class="nav-link">💵 Registrar Abono</a>
+        <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
+        <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
+        <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
+        <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link">🌊 Flujo de Caja</a>
+        <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link">🔗 Consolidación</a>
+        <a href="{{ url_for('panel_riesgo') }}" class="nav-link">🛡️ Panel de Riesgo</a>
+        <a href="{{ url_for('calendario') }}" class="nav-link">🗓️ Calendario</a>
+        <a href="{{ url_for('alertas') }}" class="nav-link">
+            🔔 Alertas
+            {% if cantidad_alertas > 0 %}
+                <span class="alerta-notificacion"></span>
+            {% endif %}
+        </a>
+        <a href="{{ url_for('historial_acciones') }}" class="nav-link">📜 Historial</a>
+        
+        {% if session.username %}
+        <a href="{{ url_for('admin_panel') }}" class="nav-link admin-link" title="Administración">⚙️ Administración</a>
+        <a href="{{ url_for('logout') }}" class="nav-link logout-link" title="Cerrar sesión">🚪 Cerrar Sesión</a>
+        {% endif %}
+    </div>
 
 </body>
 </html>

@@ -12,7 +12,13 @@
       "Bash(git pull:*)",
       "Bash(git merge:*)",
       "Bash(dir:*)",
-      "Bash(pip check)"
+      "Bash(pip check)",
+      "Bash(gh repo create:*)",
+      "Bash(git commit:*)",
+      "Bash(git remote set-url:*)",
+      "Bash(rm:*)",
+      "Bash(mkdir:*)",
+      "Bash(curl:*)"
     ],
     "deny": [],
     "ask": []

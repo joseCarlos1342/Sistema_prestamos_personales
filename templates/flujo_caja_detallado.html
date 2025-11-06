@@ -3,9 +3,643 @@
 {% block title %}Flujo de Caja Detallado{% endblock %}
 {% block content %}
 
-<main class="seccion-principal">
-    <header>
-        <h1 class="titulo-con-icono">📅 Flujo de Caja Detallado</h1>
+<style>
+/* ===== FLUJO DE CAJA DETALLADO - DESIGN SYSTEM ===== */
+
+/* Fix: asegurar que los títulos pasen por debajo del nav (no superponer) */
+#navigation,
+.nav-principal { position: sticky; top: 0; z-index: var(--z-sticky, 100); }
+.cashflow-detailed-header,
+.cashflow-detailed-header h1 { position: relative; z-index: 1; }
+
+/* ===== LAYOUT PRINCIPAL ===== */
+.cashflow-detailed-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: var(--space-8) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-height: calc(100vh - 80px);
+}
+
+/* ===== HEADER PRINCIPAL ===== */
+.cashflow-detailed-header {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(248, 250, 252, 0.9) 100%);
+    backdrop-filter: blur(20px);
+    border: 2px solid rgba(59, 130, 246, 0.15);
+    border-radius: var(--radius-lg);
+    padding: var(--space-8);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-2);
+}
+
+.cashflow-detailed-header::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, 
+        #3b82f6 0%, 
+        #10b981 50%,
+        #8b5cf6 100%);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.cashflow-detailed-header h1 {
+    font-size: var(--fs-800);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0;
+    line-height: var(--line-height-tight);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+}
+
+/* ===== CONTROLES DE FILTRO ===== */
+.controles-flujo {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-6);
+    box-shadow: var(--shadow-1);
+}
+
+.filtro-dias {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.filtro-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.filtro-item label {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+}
+
+.filtro-item select {
+    background: var(--color-surface);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--fs-400);
+    color: var(--color-fg);
+    font-weight: var(--font-weight-medium);
+    transition: all var(--dur-fast) var(--ease-standard);
+    min-width: 140px;
+}
+
+.filtro-item select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
+}
+
+/* ===== RESUMEN DEL PERÍODO ===== */
+.resumen-periodo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--space-4);
+    margin: var(--space-8) 0;
+}
+
+.resumen-item {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    transition: all var(--dur-fast) var(--ease-standard);
+    box-shadow: var(--shadow-1);
+    margin: 0;
+}
+
+.resumen-item:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+    border-color: rgba(var(--color-primary-rgb), 0.3);
+}
+
+.resumen-icono {
+    font-size: 2rem;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--color-primary-rgb), 0.1);
+    border-radius: var(--radius);
+    flex-shrink: 0;
+}
+
+.resumen-contenido {
+    flex: 1;
+}
+
+.resumen-label {
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-muted);
+    margin: 0 0 var(--space-1) 0;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.resumen-valor {
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0;
+    font-family: var(--font-mono);
+}
+
+.monto-positivo {
+    color: var(--color-success);
+}
+
+.monto-negativo {
+    color: var(--color-danger);
+}
+
+/* ===== GRÁFICO ===== */
+.grafico-contenedor {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-6);
+    box-shadow: var(--shadow-1);
+}
+
+.grafico-flujo-wrapper {
+    position: relative;
+    height: 400px;
+    width: 100%;
+}
+
+/* ===== TABLA DETALLADA ===== */
+.tabla-contenedor {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    /* Permitir scroll horizontal en móvil sin afectar el layout */
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    box-shadow: var(--shadow-1);
+}
+
+.tabla-flujo-detallado,
+.tabla-movimientos-manuales {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-300);
+    /* Asegurar anchura mínima para activar scroll horizontal cuando sea necesario */
+    min-width: 800px;
+}
+
+.tabla-flujo-detallado thead,
+.tabla-movimientos-manuales thead {
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%);
+    color: var(--color-primary-contrast);
+    position: sticky;
+    top: 0;
+    z-index: var(--z-elevated);
+}
+
+.tabla-flujo-detallado th,
+.tabla-movimientos-manuales th {
+    padding: var(--space-4);
+    text-align: center;
+    font-weight: var(--font-weight-semibold);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.tabla-flujo-detallado td,
+.tabla-movimientos-manuales td {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: middle;
+    text-align: center;
+}
+
+.tabla-flujo-detallado tbody tr:hover,
+.tabla-movimientos-manuales tbody tr:hover {
+    background-color: var(--color-hover-bg);
+}
+
+/* Botón eliminar movimiento */
+.btn-eliminar-movimiento {
+    background: transparent;
+    border: none;
+    font-size: 1.2em;
+    cursor: pointer;
+    padding: 0.25rem;
+    border-radius: var(--radius-sm);
+    transition: all 0.2s ease;
+    opacity: 0.6;
+}
+
+.btn-eliminar-movimiento:hover {
+    opacity: 1;
+    background-color: var(--color-danger-bg);
+    transform: scale(1.1);
+}
+
+.btn-eliminar-movimiento:active {
+    transform: scale(0.95);
+}
+
+.fila-deficit {
+    background-color: var(--color-danger-bg);
+    border-left: 4px solid var(--color-danger);
+}
+
+.fila-con-movimientos {
+    background-color: var(--color-info-bg);
+    border-left: 4px solid var(--color-info);
+}
+
+.fecha-celda {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-fg);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.monto-celda {
+    font-family: var(--font-mono);
+    font-weight: var(--font-weight-semibold);
+    text-align: right;
+    white-space: nowrap;
+    min-width: 100px;
+}
+
+/* Alineación específica para columnas de la tabla principal */
+.tabla-flujo-detallado th:nth-child(1),
+.tabla-flujo-detallado td:nth-child(1) {
+    text-align: center; /* Fecha */
+}
+
+.tabla-flujo-detallado th:nth-child(2),
+.tabla-flujo-detallado td:nth-child(2),
+.tabla-flujo-detallado th:nth-child(3),
+.tabla-flujo-detallado td:nth-child(3),
+.tabla-flujo-detallado th:nth-child(4),
+.tabla-flujo-detallado td:nth-child(4),
+.tabla-flujo-detallado th:nth-child(5),
+.tabla-flujo-detallado td:nth-child(5) {
+    text-align: right; /* Montos */
+}
+
+.tabla-flujo-detallado th:nth-child(6),
+.tabla-flujo-detallado td:nth-child(6) {
+    text-align: left; /* Movimientos */
+}
+
+/* Alineación para tabla de movimientos manuales */
+.tabla-movimientos-manuales th:nth-child(1),
+.tabla-movimientos-manuales td:nth-child(1) {
+    text-align: center; /* Fecha */
+}
+
+.tabla-movimientos-manuales th:nth-child(2),
+.tabla-movimientos-manuales td:nth-child(2) {
+    text-align: center; /* Tipo */
+}
+
+.tabla-movimientos-manuales th:nth-child(3),
+.tabla-movimientos-manuales td:nth-child(3) {
+    text-align: left; /* Concepto */
+}
+
+.tabla-movimientos-manuales th:nth-child(4),
+.tabla-movimientos-manuales td:nth-child(4) {
+    text-align: right; /* Monto */
+}
+
+.tabla-movimientos-manuales th:nth-child(5),
+.tabla-movimientos-manuales td:nth-child(5) {
+    text-align: left; /* Cliente */
+}
+
+.tabla-movimientos-manuales th:nth-child(6),
+.tabla-movimientos-manuales td:nth-child(6) {
+    text-align: center; /* Estado */
+}
+
+.saldo-deficit {
+    color: var(--color-danger);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ===== MOVIMIENTOS EN TABLA ===== */
+.movimientos-celda {
+    max-width: 300px;
+}
+
+.movimientos-lista {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.movimiento-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-200);
+    gap: var(--space-2);
+}
+
+.movimiento-ingreso {
+    background-color: var(--color-success-bg);
+    border-left: 3px solid var(--color-success);
+}
+
+.movimiento-egreso {
+    background-color: var(--color-danger-bg);
+    border-left: 3px solid var(--color-danger);
+}
+
+.movimiento-concepto {
+    flex: 1;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-fg);
+}
+
+.movimiento-monto {
+    font-family: var(--font-mono);
+    font-weight: var(--font-weight-bold);
+    font-size: var(--fs-200);
+}
+
+.movimientos-mas {
+    font-size: var(--fs-200);
+    color: var(--color-muted);
+    font-style: italic;
+    text-align: center;
+    padding: var(--space-1);
+}
+
+.sin-movimientos {
+    color: var(--color-muted);
+    font-style: italic;
+    font-size: var(--fs-200);
+}
+
+/* ===== TIPOS Y ESTADOS ===== */
+.tipo-movimiento {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.tipo-ingreso {
+    background-color: var(--color-success-bg);
+    color: var(--color-success);
+    border: 1px solid var(--color-success-border);
+}
+
+.tipo-egreso {
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger);
+    border: 1px solid var(--color-danger-border);
+}
+
+.estado-movimiento {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.estado-activo {
+    background-color: var(--color-success-bg);
+    color: var(--color-success);
+    border: 1px solid var(--color-success-border);
+}
+
+.estado-pendiente {
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning);
+    border: 1px solid var(--color-warning-border);
+}
+
+/* ===== NAVEGACIÓN ===== */
+.navegacion-flujo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+}
+
+.btn-volver,
+.btn-nuevo-movimiento {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+    border-radius: var(--radius);
+    transition: all var(--dur-fast) var(--ease-standard);
+    min-height: 44px;
+}
+
+.btn-volver {
+    background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+    color: white;
+    border: 2px solid transparent;
+    box-shadow: 0 8px 25px rgba(107, 114, 128, 0.3);
+}
+
+.btn-volver:hover {
+    background: linear-gradient(135deg, #4b5563 0%, #374151 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 35px rgba(107, 114, 128, 0.4);
+}
+
+.btn-nuevo-movimiento {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    border: 2px solid transparent;
+    box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+}
+
+.btn-nuevo-movimiento:hover {
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 35px rgba(59, 130, 246, 0.4);
+}
+
+/* ===== RESPONSIVE DESIGN ===== */
+@media (max-width: 1023px) {
+    .cashflow-detailed-container {
+        padding: var(--space-6) var(--space-3);
+        gap: var(--space-6);
+    }
+    
+    .resumen-periodo {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: var(--space-3);
+    }
+    
+    .resumen-item {
+        padding: var(--space-3);
+    }
+    
+    .resumen-icono {
+        width: 40px;
+        height: 40px;
+        font-size: 1.5rem;
+    }
+    
+    .grafico-flujo-wrapper {
+        height: 300px;
+    }
+}
+
+@media (max-width: 767px) {
+    .cashflow-detailed-container {
+        padding: var(--space-4) var(--space-2);
+        gap: var(--space-4);
+    }
+    
+    .cashflow-detailed-header {
+        padding: var(--space-6) var(--space-4);
+    }
+    
+    .cashflow-detailed-header h1 {
+        font-size: var(--fs-700);
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+    
+    .filtro-dias {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-3);
+    }
+    
+    .filtro-item {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-2);
+    }
+    
+    .resumen-periodo {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
+    }
+    
+    .resumen-item {
+        padding: var(--space-3);
+    }
+    
+    .navegacion-flujo {
+        flex-direction: column;
+        gap: var(--space-3);
+    }
+    
+    .btn-volver,
+    .btn-nuevo-movimiento {
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .tabla-flujo-detallado,
+    .tabla-movimientos-manuales {
+        font-size: var(--fs-200);
+    }
+    
+    .tabla-flujo-detallado th,
+    .tabla-movimientos-manuales th,
+    .tabla-flujo-detallado td,
+    .tabla-movimientos-manuales td {
+        padding: var(--space-2) var(--space-3);
+    }
+    
+    .movimientos-celda {
+        max-width: 200px;
+    }
+}
+
+/* ===== ACCESIBILIDAD ===== */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* ===== SUBTÍTULOS DE SECCIÓN ===== */
+.subtitulo-seccion {
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0 0 var(--space-4) 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* ===== PANEL MOVIMIENTOS MANUALES ===== */
+.movimientos-manuales-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+</style>
+
+<main class="cashflow-detailed-container seccion-principal">
+    <header class="cashflow-detailed-header">
+        <h1>📅 Flujo de Caja Detallado</h1>
     </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
@@ -25,7 +659,7 @@
                     <option value="60" {% if dias_proyeccion == 60 %}selected{% endif %}>60 días</option>
                     <option value="90" {% if dias_proyeccion == 90 %}selected{% endif %}>90 días</option>
                     <option value="120" {% if dias_proyeccion == 120 %}selected{% endif %}>120 días</option>
-                    <option value="180" {% if dias_proyeccion == 180 %}selected{% endif %}>6 meses</option>
+                    <option value="180" {% if dias_proyeccion == 180 %}selected{% endif %}>180 días</option>
                 </select>
             </div>
         </form>
@@ -34,29 +668,56 @@
     <h2 id="resumen-periodo" class="sr-only">Resumen del período</h2>
     <section aria-labelledby="resumen-periodo" class="resumen-periodo">
         
-        <dl class="resumen-item">
-            <dt class="resumen-label">Período:</dt>
-            <dd class="resumen-valor">
-                <time datetime="{{ flujo.fecha_inicio }}">{{ flujo.fecha_inicio }}</time> a 
-                <time datetime="{{ flujo.fecha_fin }}">{{ flujo.fecha_fin }}</time>
-            </dd>
-        </dl>
-        <dl class="resumen-item">
-            <dt class="resumen-label">Saldo inicial:</dt>
-            <dd class="resumen-valor">${{ "{:,.2f}".format(flujo.saldo_inicial) }}</dd>
-        </dl>
-        <dl class="resumen-item">
-            <dt class="resumen-label">Saldo final proyectado:</dt>
-            <dd class="resumen-valor">${{ "{:,.2f}".format(flujo.saldo_final_proyectado) }}</dd>
-        </dl>
-        <dl class="resumen-item">
-            <dt class="resumen-label">Total ingresos:</dt>
-            <dd class="resumen-valor monto-positivo">${{ "{:,.2f}".format(flujo.total_ingresos_proyectados) }}</dd>
-        </dl>
-        <dl class="resumen-item">
-            <dt class="resumen-label">Total egresos:</dt>
-            <dd class="resumen-valor monto-negativo">${{ "{:,.2f}".format(flujo.total_egresos_proyectados) }}</dd>
-        </dl>
+        <article class="resumen-item">
+            <span class="resumen-icono" aria-hidden="true">📅</span>
+            <div class="resumen-contenido">
+                <dt class="resumen-label">Período</dt>
+                <dd class="resumen-valor">
+                    <time datetime="{{ flujo.fecha_inicio }}">{{ flujo.fecha_inicio }}</time> a 
+                    <time datetime="{{ flujo.fecha_fin }}">{{ flujo.fecha_fin }}</time>
+                </dd>
+            </div>
+        </article>
+
+        <article class="resumen-item">
+            <span class="resumen-icono" aria-hidden="true">💵</span>
+            <div class="resumen-contenido">
+                <dt class="resumen-label">Saldo Inicial</dt>
+                <dd class="resumen-valor">${{ "{:,.2f}".format(flujo.saldo_inicial) }}</dd>
+            </div>
+        </article>
+
+        <article class="resumen-item">
+            <span class="resumen-icono" aria-hidden="true">📈</span>
+            <div class="resumen-contenido">
+                <dt class="resumen-label">Saldo estimado (60 días)</dt>
+                <dd class="resumen-valor">${{ "{:,.2f}".format(flujo.saldo_final_proyectado) }}</dd>
+            </div>
+        </article>
+
+        <article class="resumen-item">
+            <span class="resumen-icono" aria-hidden="true">⬆️</span>
+            <div class="resumen-contenido">
+                <dt class="resumen-label">Efectivo esperado (60 días)</dt>
+                <dd class="resumen-valor monto-positivo">${{ "{:,.2f}".format(flujo.total_ingresos_proyectados) }}</dd>
+            </div>
+        </article>
+
+        <article class="resumen-item">
+            <span class="resumen-icono" aria-hidden="true">⬇️</span>
+            <div class="resumen-contenido">
+                <dt class="resumen-label">Egresos Proyectados</dt>
+                <dd class="resumen-valor monto-negativo">${{ "{:,.2f}".format(flujo.total_egresos_proyectados) }}</dd>
+            </div>
+        </article>
+
+        <article class="resumen-item">
+            <span class="resumen-icono" aria-hidden="true">📉</span>
+            <div class="resumen-contenido">
+                <dt class="resumen-label">Saldo Mínimo</dt>
+                <dd class="resumen-valor">${{ "{:,.2f}".format(flujo.saldo_inicial) }}</dd>
+            </div>
+        </article>
     </section>
 
     <section aria-labelledby="grafico-evolucion">
@@ -143,6 +804,7 @@
                         <th scope="col">Monto</th>
                         <th scope="col">Cliente</th>
                         <th scope="col">Estado</th>
+                        <th scope="col">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -159,6 +821,19 @@
                             <td>{{ mov.cliente or '-' }}</td>
                             <td>
                                 <span class="estado-movimiento estado-{{ mov.estado|lower }}">{{ mov.estado }}</span>
+                            </td>
+                            <td>
+                                <form method="POST" 
+                                      action="{{ url_for('eliminar_movimiento_manual', movimiento_id=mov.id) }}" 
+                                      style="display: inline;"
+                                      onsubmit="return confirm('¿Estás seguro de que deseas eliminar este movimiento?');">
+                                    <button type="submit" 
+                                            class="btn-eliminar-movimiento"
+                                            title="Eliminar movimiento"
+                                            aria-label="Eliminar movimiento {{ mov.concepto }}">
+                                        🗑️
+                                    </button>
+                                </form>
                             </td>
                         </tr>
                     {% endfor %}

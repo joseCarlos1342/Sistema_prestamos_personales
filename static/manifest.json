@@ -1,15 +1,20 @@
 {
   "name": "Sistema de Gestión de Préstamos",
   "short_name": "Préstamos",
-  "description": "Gestión completa de microcréditos y préstamos personales",
+  "description": "Sistema completo de gestión de préstamos y microcréditos con análisis de riesgo, flujo de caja y funcionalidades PWA avanzadas",
   "start_url": "/",
+  "id": "/",
   "display": "standalone",
-  "background_color": "#1E4B6D",
-  "theme_color": "#3498DB",
+  "background_color": "#0e0f12",
+  "theme_color": "#2b6cb0",
   "orientation": "portrait-primary",
   "scope": "/",
   "lang": "es-ES",
-  "categories": ["finance", "business", "productivity"],
+  "dir": "ltr",
+  "categories": ["finance", "business", "productivity", "utilities"],
+  "edge_side_panel": {
+    "preferred_width": 400
+  },
   "icons": [
     {
       "src": "/static/icons/icon-72x72.png",
@@ -78,52 +83,100 @@
     {
       "name": "Nuevo Préstamo",
       "short_name": "Nuevo",
-      "description": "Crear un nuevo préstamo",
+      "description": "Crear un nuevo préstamo rápidamente",
       "url": "/nuevo",
       "icons": [
         {
           "src": "/static/icons/shortcut-new.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
       "name": "Registrar Abono",
       "short_name": "Abonar",
-      "description": "Registrar un pago",
+      "description": "Registrar un pago de préstamo",
       "url": "/abonar",
       "icons": [
         {
           "src": "/static/icons/shortcut-payment.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
-      "name": "Alertas",
+      "name": "Alertas Críticas",
       "short_name": "Alertas",
-      "description": "Ver préstamos vencidos",
+      "description": "Ver préstamos vencidos y pendientes",
       "url": "/alertas",
       "icons": [
         {
           "src": "/static/icons/shortcut-alerts.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
-      "name": "Clientes",
-      "short_name": "Clientes",
-      "description": "Gestión de clientes",
-      "url": "/clientes",
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "Estadísticas y análisis completo",
+      "url": "/dashboard_unificado",
       "icons": [
         {
-          "src": "/static/icons/shortcut-clients.png",
-          "sizes": "192x192"
+          "src": "/static/icons/shortcut-dashboard.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }
   ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+prestamos",
+      "url": "/nuevo?prestamo=%s"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/importar",
+      "accept": {
+        "text/csv": [".csv"],
+        "application/vnd.ms-excel": [".xls", ".xlsx"]
+      },
+      "icons": [
+        {
+          "src": "/static/icons/file-handler.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ],
+      "launch_type": "single-client"
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "files",
+          "accept": ["text/csv", "application/vnd.ms-excel"]
+        }
+      ]
+    }
+  },
   "related_applications": [],
-  "prefer_related_applications": false
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "handle_links": "preferred"
 }

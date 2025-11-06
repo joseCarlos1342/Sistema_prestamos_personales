@@ -29,7 +29,7 @@ from datetime import datetime, date, timedelta
 from functools import lru_cache
 from typing import Dict, List, Any, Tuple, Optional, Union
 
-from flask import Flask, render_template, request, redirect, url_for, flash, send_file, jsonify, session
+from flask import Flask, render_template, request, redirect, url_for, send_file, jsonify, session, flash
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
@@ -72,6 +72,7 @@ from db import (
     ejecutar_consolidacion, obtener_historial_consolidaciones,
     obtener_detalles_consolidacion, deshacer_consolidacion, calcular_flujo_caja_proyectado,
     registrar_movimiento_proyectado, obtener_movimientos_proyectados,
+    eliminar_movimiento_proyectado,
     generar_alertas_flujo_caja, obtener_alertas_flujo_activas,
     marcar_alerta_como_leida, analizar_capacidad_prestamo,
     obtener_resumen_flujo_caja, obtener_flujo_semanal,
@@ -580,7 +581,7 @@ def forgot_password():
         
         else:
             # Paso 1: Verificar usuario y mostrar preguntas
-            if not username:
+            if not username or len(username.strip()) == 0:
                 flash('Por favor, ingrese su nombre de usuario', 'danger')
                 return render_template('forgot_password.html')
             
@@ -743,6 +744,150 @@ def backup_history():
         return redirect(url_for('admin_panel'))
 
 
+@app.route("/admin/delete_backup", methods=["POST"])
+@login_required
+def delete_backup():
+    """Eliminar un respaldo específico."""
+    import os
+    
+    try:
+        filename = request.form.get('filename')
+        if not filename:
+            flash('No se especificó el archivo a eliminar', 'error')
+            return redirect(url_for('backup_history'))
+        
+        backup_dir = app.config.get('BACKUP_DIR', 'backups')
+        backup_path = os.path.join(backup_dir, filename)
+        
+        # Verificar que el archivo existe y está en el directorio correcto
+        if not os.path.exists(backup_path):
+            flash(f'Archivo de respaldo no encontrado: {filename}', 'error')
+            return redirect(url_for('backup_history'))
+        
+        # Verificar que el archivo está en el directorio de respaldos (seguridad)
+        if not os.path.abspath(backup_path).startswith(os.path.abspath(backup_dir)):
+            flash('Acceso denegado: archivo fuera del directorio de respaldos', 'error')
+            return redirect(url_for('backup_history'))
+        
+        # Eliminar el archivo
+        os.remove(backup_path)
+        flash(f'Respaldo eliminado exitosamente: {filename}', 'success')
+        
+    except Exception as e:
+        flash(f'Error al eliminar respaldo: {str(e)}', 'error')
+    
+    return redirect(url_for('backup_history'))
+
+
+@app.route("/admin/delete_multiple_backups", methods=["POST"])
+@login_required
+def delete_multiple_backups():
+    """Eliminar múltiples respaldos seleccionados."""
+    import os
+    
+    try:
+        selected_files = request.form.getlist('selected_backups')
+        if not selected_files:
+            flash('No se seleccionaron archivos para eliminar', 'warning')
+            return redirect(url_for('backup_history'))
+        
+        backup_dir = app.config.get('BACKUP_DIR', 'backups')
+        deleted_count = 0
+        errors = []
+        
+        for filename in selected_files:
+            try:
+                backup_path = os.path.join(backup_dir, filename)
+                
+                # Verificaciones de seguridad
+                if not os.path.exists(backup_path):
+                    errors.append(f'No encontrado: {filename}')
+                    continue
+                
+                if not os.path.abspath(backup_path).startswith(os.path.abspath(backup_dir)):
+                    errors.append(f'Acceso denegado: {filename}')
+                    continue
+                
+                # Eliminar archivo
+                os.remove(backup_path)
+                deleted_count += 1
+                
+            except Exception as e:
+                errors.append(f'Error en {filename}: {str(e)}')
+        
+        # Mensajes de resultado
+        if deleted_count > 0:
+            flash(f'Se eliminaron {deleted_count} respaldo(s) exitosamente', 'success')
+        
+        if errors:
+            for error in errors[:3]:  # Mostrar máximo 3 errores
+                flash(error, 'error')
+            if len(errors) > 3:
+                flash(f'Y {len(errors) - 3} error(es) adicionales', 'error')
+    
+    except Exception as e:
+        flash(f'Error al eliminar respaldos: {str(e)}', 'error')
+    
+    return redirect(url_for('backup_history'))
+
+
+@app.route("/admin/delete_all_backups", methods=["POST"])
+@login_required
+def delete_all_backups():
+    """Eliminar todos los respaldos (con confirmación)."""
+    import os
+    import glob
+    
+    try:
+        confirmation = request.form.get('confirm_delete_all')
+        if confirmation != 'DELETE_ALL_BACKUPS':
+            flash('Confirmación incorrecta. No se eliminaron los respaldos', 'warning')
+            return redirect(url_for('backup_history'))
+        
+        backup_dir = app.config.get('BACKUP_DIR', 'backups')
+        if not os.path.exists(backup_dir):
+            flash('Directorio de respaldos no encontrado', 'error')
+            return redirect(url_for('backup_history'))
+        
+        # Buscar todos los archivos de respaldo
+        backup_patterns = [
+            os.path.join(backup_dir, '*.db'),
+            os.path.join(backup_dir, '*.sqlite')
+        ]
+        backup_files = []
+        for pattern in backup_patterns:
+            backup_files.extend(glob.glob(pattern))
+        
+        if not backup_files:
+            flash('No se encontraron respaldos para eliminar', 'info')
+            return redirect(url_for('backup_history'))
+        
+        deleted_count = 0
+        errors = []
+        
+        for backup_file in backup_files:
+            try:
+                os.remove(backup_file)
+                deleted_count += 1
+            except Exception as e:
+                errors.append(f'Error eliminando {os.path.basename(backup_file)}: {str(e)}')
+        
+        # Mensajes de resultado
+        if deleted_count > 0:
+            flash(f'Se eliminaron {deleted_count} respaldo(s) exitosamente', 'success')
+        
+        if errors:
+            for error in errors[:2]:  # Mostrar máximo 2 errores
+                flash(error, 'error')
+            if len(errors) > 2:
+                flash(f'Y {len(errors) - 2} error(es) adicionales', 'error')
+    
+    except Exception as e:
+        flash(f'Error al eliminar todos los respaldos: {str(e)}', 'error')
+    
+    return redirect(url_for('backup_history'))
+
+
 @app.route("/admin/system_info")
 @login_required
 def system_info():
@@ -805,10 +950,11 @@ def system_info():
             })
         
         # Información de la aplicación (formato esperado por el template)
+        db_path = app.config.get('DATABASE_PATH', 'database.sqlite')
         app_info = {
             'version': '1.0.0-SECURE',
             'debug_mode': app.config.get('DEBUG', False),
-            'database_path': 'prestamos.db',
+            'database_path': db_path,
             'secret_key_length': len(app.secret_key) if app.secret_key else 0
         }
         
@@ -838,8 +984,24 @@ def system_info():
                 database['total_abonos'] = cursor.fetchone()[0]
                 
                 # Obtener tamaño de la base de datos
-                if os.path.exists('prestamos.db'):
-                    database['db_size'] = os.path.getsize('prestamos.db')
+                try:
+                    if os.path.exists(db_path):
+                        database['db_size'] = os.path.getsize(db_path)
+                    else:
+                        # Intentar con rutas absolutas comunes
+                        possible_paths = [
+                            os.path.join(os.getcwd(), 'database.sqlite'),
+                            os.path.join(os.getcwd(), 'prestamos.db'),
+                            'database.sqlite',
+                            'prestamos.db'
+                        ]
+                        for path in possible_paths:
+                            if os.path.exists(path):
+                                database['db_size'] = os.path.getsize(path)
+                                database['db_path_found'] = path
+                                break
+                except Exception as size_error:
+                    database['db_size_error'] = str(size_error)
                 
         except Exception as db_error:
             database['error'] = f"Error al acceder a la base de datos: {str(db_error)}"
@@ -861,6 +1023,9 @@ def active_sessions():
     try:
         # Obtener todas las sesiones activas
         sesiones = obtener_sesiones_activas()
+        # Contadores para estadísticas
+        mobile_count = 0
+        desktop_count = 0
         
         # Enriquecer la información de cada sesión
         for sesion in sesiones:
@@ -879,6 +1044,12 @@ def active_sessions():
             
             # Detectar tipo de dispositivo (mejorado)
             ua_lower = ua.lower()
+            # Flags para clasificación de dispositivo
+            is_mobile = any(mobile_indicator in ua_lower for mobile_indicator in \
+                            ['mobile', 'android', 'iphone', 'ipod', 'blackberry', \
+                             'windows phone', 'opera mini', 'iemobile'])
+            is_tablet = any(tablet_indicator in ua_lower for tablet_indicator in \
+                            ['tablet', 'ipad', 'kindle', 'silk', 'playbook'])
             if any(mobile_indicator in ua_lower for mobile_indicator in 
                    ['mobile', 'android', 'iphone', 'ipod', 'blackberry', 
                     'windows phone', 'opera mini', 'iemobile']):
@@ -892,6 +1063,11 @@ def active_sessions():
             # Marcar la sesión actual
             current_token = session.get('session_token')
             sesion['is_current'] = sesion['session_token'] == current_token
+            # Acumular contadores (tablet no cuenta como móvil en el resumen)
+            if is_mobile:
+                mobile_count += 1
+            elif not is_tablet:
+                desktop_count += 1
             
             # Formatear fechas de manera amigable
             try:
@@ -917,8 +1093,8 @@ def active_sessions():
                 sesion['last_seen_friendly'] = sesion['last_seen']
                 sesion['activity'] = 'Desconocido'
         
-        return render_template('active_sessions.html', sesiones=sesiones)
-        
+        return render_template('active_sessions.html', sesiones=sesiones, total_mobile=mobile_count, total_desktop=desktop_count)
+
     except Exception as e:
         flash(f'Error al obtener sesiones activas: {str(e)}', 'danger')
         return redirect(url_for('admin_panel'))
@@ -984,6 +1160,30 @@ def logout_all_sessions():
         flash(f'Error al cerrar sesiones: {str(e)}', 'danger')
     
     return redirect(url_for('active_sessions'))
+
+
+# API: Detalles de una sesión por token
+@app.route("/admin/session_details/<session_token>")
+@login_required
+def session_details_api(session_token):
+    try:
+        sesiones = obtener_sesiones_activas()
+        data = None
+        for s in sesiones:
+            if s.get('session_token') == session_token:
+                data = {
+                    'session_token': s.get('session_token'),
+                    'user_agent': s.get('user_agent'),
+                    'ip_address': s.get('ip_address'),
+                    'created_at': s.get('created_at'),
+                    'last_seen': s.get('last_seen')
+                }
+                break
+        if not data:
+            return jsonify({'error': 'not_found'}), 404
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 @app.route("/health")
@@ -1301,23 +1501,28 @@ def _get_security_alerts():
     
     return alerts
 
-def crear_respaldo_manual():
-    """Crea un respaldo manual de la base de datos."""
-    import shutil
-    import os
-    from datetime import datetime
-    
-    backup_dir = app.config.get('BACKUP_DIR', 'backups')
-    os.makedirs(backup_dir, exist_ok=True)
-    
-    timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
-    backup_filename = f"backup_manual_{timestamp}.sqlite"
-    backup_path = os.path.join(backup_dir, backup_filename)
-    
-    db_path = app.config.get('DATABASE_PATH', 'database.sqlite')
-    shutil.copy2(db_path, backup_path)
-    
-    return backup_filename
+# Importar función de respaldo desde el servicio refactorizado
+try:
+    from prestamos.services.backups_service import crear_respaldo_manual
+except ImportError:
+    # Fallback: función original para compatibilidad
+    def crear_respaldo_manual():
+        """Crea un respaldo manual de la base de datos."""
+        import shutil
+        import os
+        from datetime import datetime
+        
+        backup_dir = app.config.get('BACKUP_DIR', 'backups')
+        os.makedirs(backup_dir, exist_ok=True)
+        
+        timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+        backup_filename = f"backup_manual_{timestamp}.sqlite"
+        backup_path = os.path.join(backup_dir, backup_filename)
+        
+        db_path = app.config.get('DATABASE_PATH', 'database.sqlite')
+        shutil.copy2(db_path, backup_path)
+        
+        return backup_filename
 
 
 def _validate_production_security():
@@ -2052,7 +2257,13 @@ def _obtener_datos_estadisticas() -> Dict[str, Any]:
     """Obtiene todos los datos necesarios para la vista de estadísticas."""
     inversion = obtener_inversion_total()
     total_ganancias = obtener_ganancias_totales()
-    ganancias_mensuales = obtener_ganancias_mensuales()
+    ganancias_mensuales = obtener_ganancias_mensuales()  # ASC: antiguo -> reciente
+    # Precalcular acumulado ascendente para poder mostrar en reverse sin perder acumulado correcto
+    acum = 0.0
+    ganancias_mensuales_con_acumulado = []  # (mes, monto, acumulado)
+    for mes, monto in ganancias_mensuales:
+        acum += float(monto or 0)
+        ganancias_mensuales_con_acumulado.append((mes, float(monto or 0), acum))
     rotacion = obtener_rotacion_cartera()
     comparativa_clientes = obtener_comparativa_clientes()
     
@@ -2065,6 +2276,7 @@ def _obtener_datos_estadisticas() -> Dict[str, Any]:
         'inversion': inversion,
         'total_ganancias': total_ganancias,
         'ganancias_mensuales': ganancias_mensuales,
+        'ganancias_mensuales_con_acumulado': ganancias_mensuales_con_acumulado,
         'rotacion': rotacion,
         'comparativa_clientes': comparativa_clientes,
         'tasa_mensual': tasa_mensual
@@ -2481,8 +2693,8 @@ def _exportar_calendario(formato: str, filtro_cliente: str = '', filtro_estado: 
     
     if formato == 'csv':
         return _exportar_csv(eventos)
-    elif formato == 'excel':
-        return _exportar_excel(eventos)
+    elif formato == 'txt':
+        return _exportar_txt(eventos, datos['resumen'])
     elif formato == 'pdf':
         return _exportar_pdf(eventos, datos['resumen'])
     else:
@@ -2528,44 +2740,223 @@ def _exportar_csv(eventos: List[Dict]):
     )
 
 
-def _exportar_excel(eventos: List[Dict]):
-    """Exporta eventos a Excel (implementación básica)."""
-    # Nota: Para una implementación completa se necesitaría openpyxl
-    # Por ahora retornamos CSV con extensión xlsx
-    return _exportar_csv(eventos)
-
-
-def _exportar_pdf(eventos: List[Dict], resumen: Dict):
-    """Exporta calendario a PDF (implementación básica)."""
-    # Nota: Para una implementación completa se necesitaría reportlab
-    # Por ahora retornamos texto plano
+def _exportar_txt(eventos: List[Dict], resumen: Dict):
+    """Exporta calendario a TXT con formato limpio y legible."""
     from flask import Response
+    from datetime import datetime
     
     contenido = f"""CALENDARIO DE PAGOS
 ===================
+Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}
 
-RESUMEN:
-- Pagos vencidos: {resumen['pagos_vencidos']} (${resumen['monto_vencido']:,.2f})
-- Próximos 7 días: {resumen['pagos_proximos_7d']} (${resumen['monto_proximo_7d']:,.2f})
-- Esperados 30 días: {resumen['pagos_esperados_30d']} (${resumen['total_esperado_30d']:,.2f})
+RESUMEN EJECUTIVO:
+• Pagos vencidos: {resumen['pagos_vencidos']} (${resumen['monto_vencido']:,.2f})
+• Próximos 7 días: {resumen['pagos_proximos_7d']} (${resumen['monto_proximo_7d']:,.2f})  
+• Esperados 30 días: {resumen['pagos_esperados_30d']} (${resumen['total_esperado_30d']:,.2f})
+
+{'=' * 80}
 
 DETALLE DE PAGOS:
+{'─' * 80}
+{'Fecha':<12} {'Cliente':<25} {'Préstamo':<10} {'Saldo':<15} {'Estado':<12} {'Frecuencia':<12}
+{'─' * 80}
 """
     
-    for evento in eventos[:50]:  # Limitar a 50 eventos
-        contenido += f"""
-Fecha: {evento['fecha_formateada']}
-Cliente: {evento['cliente']}
-Préstamo: #{evento['prestamo_id']}
-Saldo: ${evento['saldo']:,.2f}
-Estado: {evento['estado'].title()}
-{'─' * 40}"""
+    for evento in eventos:
+        # Formatear cada fila con columnas alineadas
+        fecha = evento['fecha_formateada']
+        cliente = evento['cliente'][:23] + '..' if len(evento['cliente']) > 25 else evento['cliente']
+        prestamo = f"#{evento['prestamo_id']}"
+        saldo = f"${evento['saldo']:,.2f}"
+        estado = evento['estado'].title()
+        frecuencia = evento['frecuencia'].title()
+        
+        contenido += f"{fecha:<12} {cliente:<25} {prestamo:<10} {saldo:<15} {estado:<12} {frecuencia:<12}\n"
+    
+    contenido += f"\n{'─' * 80}\n"
+    contenido += f"Total de registros: {len(eventos)}\n"
+    contenido += f"Generado por: Sistema de Gestión de Préstamos\n"
     
     return Response(
         contenido,
-        mimetype='text/plain',
+        mimetype='text/plain; charset=utf-8',
         headers={
-            'Content-Disposition': 'attachment; filename=calendario_pagos.txt'
+            'Content-Disposition': 'attachment; filename=calendario_pagos.txt',
+            'Content-Type': 'text/plain; charset=utf-8'
+        }
+    )
+
+
+def _exportar_pdf(eventos: List[Dict], resumen: Dict):
+    """Exporta calendario a PDF con diseño profesional."""
+    from flask import Response
+    from reportlab.lib.pagesizes import letter, A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib import colors
+    from reportlab.lib.units import inch, mm, cm
+    from reportlab.pdfgen import canvas
+    from datetime import datetime
+    import io
+    
+    # Crear buffer para el PDF
+    buffer = io.BytesIO()
+    
+    # Configurar documento
+    doc = SimpleDocTemplate(
+        buffer, 
+        pagesize=A4,
+        rightMargin=20*mm,
+        leftMargin=20*mm,
+        topMargin=25*mm,
+        bottomMargin=25*mm,
+        title="Calendario de Pagos"
+    )
+    
+    # Obtener estilos
+    styles = getSampleStyleSheet()
+    
+    # Estilos personalizados
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=24,
+        spaceAfter=30,
+        textColor=colors.HexColor('#2B6CB0'),  # Azul principal
+        alignment=1,  # Centrado
+        fontName='Helvetica-Bold'
+    )
+    
+    subtitle_style = ParagraphStyle(
+        'CustomSubtitle',
+        parent=styles['Heading2'],
+        fontSize=16,
+        spaceAfter=20,
+        textColor=colors.HexColor('#4A5568'),
+        fontName='Helvetica-Bold'
+    )
+    
+    normal_style = ParagraphStyle(
+        'CustomNormal',
+        parent=styles['Normal'],
+        fontSize=10,
+        spaceAfter=12,
+        textColor=colors.HexColor('#2D3748')
+    )
+    
+    # Contenido del PDF
+    story = []
+    
+    # Header con título
+    story.append(Paragraph("📅 Calendario de Pagos", title_style))
+    story.append(Paragraph(f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}", normal_style))
+    story.append(Spacer(1, 20))
+    
+    # Sección de resumen
+    story.append(Paragraph("📊 Resumen Ejecutivo", subtitle_style))
+    
+    resumen_data = [
+        ['Concepto', 'Cantidad', 'Monto'],
+        ['Pagos Vencidos', str(resumen['pagos_vencidos']), f"${resumen['monto_vencido']:,.2f}"],
+        ['Próximos 7 días', str(resumen['pagos_proximos_7d']), f"${resumen['monto_proximo_7d']:,.2f}"],
+        ['Esperados 30 días', str(resumen['pagos_esperados_30d']), f"${resumen['total_esperado_30d']:,.2f}"]
+    ]
+    
+    resumen_table = Table(resumen_data, colWidths=[6*cm, 3*cm, 4*cm])
+    resumen_table.setStyle(TableStyle([
+        # Header
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2B6CB0')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 12),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        
+        # Data rows
+        ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#F7FAFC')),
+        ('TEXTCOLOR', (0, 1), (-1, -1), colors.HexColor('#2D3748')),
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('ALIGN', (1, 1), (-1, -1), 'CENTER'),
+        ('ALIGN', (2, 1), (-1, -1), 'RIGHT'),
+        
+        # Borders
+        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#E2E8F0')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8F9FA')]),
+    ]))
+    
+    story.append(resumen_table)
+    story.append(Spacer(1, 30))
+    
+    # Detalle de pagos
+    story.append(Paragraph("📋 Detalle de Pagos", subtitle_style))
+    
+    # Preparar datos para la tabla
+    tabla_data = [['Fecha', 'Cliente', 'Préstamo', 'Saldo', 'Estado']]
+    
+    for evento in eventos[:40]:  # Limitar a 40 eventos
+        # Formatear estado con color
+        estado = evento['estado'].title()
+        if estado == 'Vencido':
+            estado_color = 'red'
+        elif estado == 'Proximo':
+            estado_color = 'orange'
+        else:
+            estado_color = 'green'
+            
+        tabla_data.append([
+            evento['fecha_formateada'],
+            evento['cliente'][:25] + '...' if len(evento['cliente']) > 25 else evento['cliente'],
+            f"#{evento['prestamo_id']}",
+            f"${evento['saldo']:,.2f}",
+            estado
+        ])
+    
+    # Crear tabla de pagos
+    pagos_table = Table(tabla_data, colWidths=[2.5*cm, 5*cm, 2*cm, 3*cm, 2.5*cm])
+    pagos_table.setStyle(TableStyle([
+        # Header
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2B6CB0')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        
+        # Data rows
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 9),
+        ('ALIGN', (2, 1), (2, -1), 'CENTER'),  # Préstamo centrado
+        ('ALIGN', (3, 1), (3, -1), 'RIGHT'),   # Saldo derecha
+        ('ALIGN', (4, 1), (4, -1), 'CENTER'),  # Estado centrado
+        
+        # Borders
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#E2E8F0')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8F9FA')]),
+        
+        # Padding
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    
+    story.append(pagos_table)
+    
+    # Footer
+    story.append(Spacer(1, 30))
+    story.append(Paragraph("📝 Generado por Sistema de Gestión de Préstamos", 
+                          ParagraphStyle('Footer', parent=styles['Normal'], 
+                                       fontSize=8, textColor=colors.gray, 
+                                       alignment=1)))
+    
+    # Generar PDF
+    doc.build(story)
+    buffer.seek(0)
+    
+    return Response(
+        buffer.read(),
+        mimetype='application/pdf',
+        headers={
+            'Content-Disposition': 'attachment; filename=calendario_pagos.pdf',
+            'Content-Type': 'application/pdf'
         }
     )
 
@@ -2581,13 +2972,15 @@ def _calcular_metricas_cartera() -> Dict[str, float]:
     abonos = [a for p in prestamos for a in listar_abonos(p[0])]
     total_recuperado = sum(a[2] for a in abonos)
     
-    # Calcular ganancia del mes actual
+    # Calcular ganancia del mes actual usando la misma lógica que el dashboard
     hoy = date.today()
-    inicio_mes = hoy.replace(day=1)
-    ganancia_mes = sum(
-        a[2] for a in abonos
-        if a[5] == 'interes' and a[3] >= inicio_mes.strftime("%Y-%m-%d")  # Sistema simplificado - sin mora
-    )
+    mes_actual = hoy.strftime("%Y-%m")
+    try:
+        gms = obtener_ganancias_mensuales()
+        ganancia_mes = next((m for (mes, m) in gms if mes == mes_actual), 0.0)
+    except Exception:
+        # Fallback: 0 si hubiera algún problema de consulta
+        ganancia_mes = 0.0
     
     return {
         'cartera_total': cartera_total,
@@ -2961,6 +3354,80 @@ def _obtener_tipos_acciones() -> List[str]:
 
 # ==================== FUNCIONES AUXILIARES DE SIMULACIÓN ====================
 
+def _parse_decimal_input(value: Any) -> float:
+    """Convierte cadenas con separadores locales (.,,) a float.
+
+    Reglas:
+    - Si existen ambos separadores, se toma como separador decimal el ÚLTIMO que aparece
+      y el otro se considera separador de miles.
+    - Si existe solo uno:
+        * Si tras el ÚLTIMO separador hay exactamente 3 dígitos y el bloque anterior
+          tiene ≥1 dígito, se interpreta como separador de miles (se elimina).
+        * En otro caso, se interpreta como separador decimal.
+    - Si hay múltiples apariciones del mismo separador y se interpreta como miles,
+      se eliminan todas.
+    """
+    s = str(value or "").strip()
+    if not s:
+        return 0.0
+    # Quitar espacios normales y no separables
+    s = s.replace("\u00A0", "").replace(" ", "")
+
+    has_comma = "," in s
+    has_dot = "." in s
+
+    try:
+        if has_comma and has_dot:
+            # Tomar como decimal el último que aparece
+            last_comma = s.rfind(",")
+            last_dot = s.rfind(".")
+            if last_comma > last_dot:
+                # coma decimal, punto miles
+                s = s.replace(".", "")
+                s = s.replace(",", ".")
+            else:
+                # punto decimal, coma miles
+                s = s.replace(",", "")
+                # punto ya es decimal
+        elif has_comma or has_dot:
+            sep = "," if has_comma else "."
+            last = s.rfind(sep)
+            digits_after = len(s) - last - 1
+            # ¿Parece miles? exactamente 3 dígitos tras el último sep y hay dígitos antes
+            if digits_after == 3 and last > 0:
+                # tratar como separador de miles: eliminar todos
+                s = s.replace(sep, "")
+            else:
+                # tratar como decimal: convertir a punto
+                if sep == ",":
+                    s = s.replace(".", "")  # por si hubiera puntos de miles previos
+                    s = s.replace(",", ".")
+                # si es punto decimal, ya está bien; si hubiera múltiples puntos
+                # se asume entrada decimal (p.ej. 10.5.2 no válida, caerá en excepción abajo)
+        # solo dígitos
+        return float(s)
+    except Exception:
+        # Fallback robusto
+        import re
+        t = re.sub(r"[^0-9.,]", "", s)
+        if not t:
+            return 0.0
+        # Preferir último separador como decimal
+        last_comma = t.rfind(",")
+        last_dot = t.rfind(".")
+        if last_comma > last_dot:
+            t = t.replace(".", "")
+            t = t.replace(",", ".")
+        else:
+            t = t.replace(",", "")
+        try:
+            return float(t)
+        except Exception:
+            # Eliminar separadores y parsear entero
+            t = re.sub(r"[^0-9]", "", t)
+            return float(t) if t else 0.0
+
+
 def _validar_datos_simulacion(form_data: Dict) -> Dict[str, Any]:
     """
     Valida y procesa los datos de simulación.
@@ -2972,8 +3439,8 @@ def _validar_datos_simulacion(form_data: Dict) -> Dict[str, Any]:
         Diccionario con datos validados y procesados
     """
     try:
-        monto = float(form_data["monto"])
-        interes = float(form_data["interes"])
+        monto = _parse_decimal_input(form_data.get("monto"))
+        interes = _parse_decimal_input(form_data.get("interes"))
         cuotas = int(form_data["cuotas"])
         frecuencia = form_data.get("frecuencia", "mensual")
         
@@ -4232,9 +4699,11 @@ def flujo_caja_detallado():
     # Calcular flujo de caja
     flujo = calcular_flujo_caja_proyectado(dias_proyeccion)
 
-    # Obtener movimientos manuales
+    # Obtener movimientos manuales (incluyendo los de días anteriores)
+    from datetime import date, timedelta
+    fecha_inicio_movimientos = date.today() - timedelta(days=30)  # 30 días atrás
     movimientos_manuales = obtener_movimientos_proyectados(
-        flujo['fecha_inicio'],
+        fecha_inicio_movimientos.strftime('%Y-%m-%d'),
         flujo['fecha_fin']
     )
 
@@ -4284,6 +4753,42 @@ def flujo_caja_movimiento():
     # Para GET, mostrar formulario
     fecha_minima = date.today().strftime('%Y-%m-%d')
     return render_template("flujo_caja_movimiento.html", fecha_minima=fecha_minima)
+
+
+@app.route("/flujo_caja/movimiento/<int:movimiento_id>/eliminar", methods=["POST"])
+@login_required
+def eliminar_movimiento_manual(movimiento_id: int):
+    """
+    Elimina un movimiento manual de flujo de caja.
+    
+    Args:
+        movimiento_id: ID del movimiento a eliminar
+        
+    Returns:
+        Redirección con mensaje de éxito o error
+    """
+    try:
+        eliminado = eliminar_movimiento_proyectado(movimiento_id)
+        
+        if eliminado:
+            # Registrar en logs
+            _registrar_log(
+                session.get('usuario_id'),
+                "Eliminación de movimiento manual",
+                f"Movimiento ID: {movimiento_id}",
+                "flujo_caja",
+                "success"
+            )
+            
+            flash("Movimiento eliminado exitosamente.", "success")
+        else:
+            flash("No se pudo eliminar el movimiento. Puede que ya no exista o no sea un movimiento manual.", "danger")
+    
+    except Exception as e:
+        flash(f"Error al eliminar movimiento: {str(e)}", "danger")
+    
+    # Redirigir de vuelta al flujo de caja
+    return redirect(url_for("flujo_caja_inicio"))
 
 
 @app.route("/flujo_caja/analizar_prestamo", methods=["GET", "POST"])

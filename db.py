@@ -1118,150 +1118,6 @@ def obtener_saldos_pendientes_lote(prestamo_ids: List[int]) -> Dict[int, float]:
     return saldos
 
 
-def obtener_saldo_pendiente_detallado(prestamo_id: int) -> Dict[str, Any]:
-    """
-    Versión detallada que devuelve el desglose del saldo pendiente.
-    Útil para debugging y mostrar información detallada al usuario.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        Diccionario con el desglose completo del saldo
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute("""
-            SELECT monto, interes, cuotas, fecha, frecuencia_pago, nombre_cliente
-            FROM prestamos 
-            WHERE id = ?
-        """, (prestamo_id,))
-        
-        resultado = cursor.fetchone()
-        if resultado is None:
-            return {
-                "capital_pendiente": 0,
-                "interes_acumulado": 0,
-                "saldo_total": 0,
-                "dias_transcurridos": 0,
-                "estado": "No encontrado",
-                "cliente": "N/A"
-            }
-
-        monto_total, tasa_interes, cuotas, fecha_inicio, frecuencia_pago, nombre_cliente = resultado
-        fecha_inicio_dt = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
-        hoy = date.today()
-        
-        # Obtener totales abonados
-        cursor.execute("""
-            SELECT 
-                SUM(CASE 
-                    WHEN tipo = 'capital' THEN monto 
-                    WHEN tipo = 'total' THEN COALESCE(monto_capital, 0)
-                    ELSE 0 
-                END) as total_capital,
-                SUM(CASE 
-                    WHEN tipo = 'interes' THEN monto 
-                    WHEN tipo = 'total' THEN COALESCE(monto_interes, 0)
-                    ELSE 0 
-                END) as total_interes,
-                MAX(fecha) as ultima_fecha_pago,
-                COUNT(*) as total_pagos
-            FROM abonos
-            WHERE prestamo_id = ?
-        """, (prestamo_id,))
-        
-        resultado_abonos = cursor.fetchone()
-        total_pagado_capital = resultado_abonos[0] or 0
-        total_pagado_interes = resultado_abonos[1] or 0
-        ultima_fecha_pago_str = resultado_abonos[2]
-        total_pagos = resultado_abonos[3] or 0
-        
-        # Capital pendiente
-        capital_pendiente = max(0, monto_total - total_pagado_capital)
-        
-        # Calcular interés acumulado usando la función principal
-        saldo_total = obtener_saldo_pendiente(prestamo_id)
-        interes_acumulado = saldo_total - capital_pendiente
-        
-        # Calcular días transcurridos desde el último pago
-        if ultima_fecha_pago_str:
-            ultima_fecha = datetime.strptime(ultima_fecha_pago_str, "%Y-%m-%d").date()
-            dias_desde_ultimo_pago = (hoy - ultima_fecha).days
-            dias_totales = (hoy - fecha_inicio_dt).days
-        else:
-            dias_desde_ultimo_pago = (hoy - fecha_inicio_dt).days
-            dias_totales = dias_desde_ultimo_pago
-        
-        # Determinar frecuencia y período
-        frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
-        if frecuencia == "mensual":
-            dias_periodo = 30
-            tasa_periodo = tasa_interes
-        elif frecuencia == "quincenal":
-            dias_periodo = 15
-            tasa_periodo = tasa_interes * (15/30)
-        elif frecuencia == "20dias":
-            dias_periodo = 20
-            tasa_periodo = tasa_interes * (20/30)
-        else:
-            dias_periodo = 30
-            tasa_periodo = tasa_interes
-        
-        # Determinar estado
-        if capital_pendiente <= 0.01:
-            estado = "Pagado"
-        elif fecha_inicio_dt > hoy:
-            estado = "Futuro"
-        elif dias_desde_ultimo_pago > dias_periodo:
-            estado = "En mora"
-        else:
-            estado = "Al día"
-        
-        # Información de cuotas si aplica
-        info_cuotas = {}
-        if cuotas and cuotas > 1:
-            capital_por_cuota = monto_total / cuotas
-            cuotas_pagadas = int(total_pagado_capital / capital_por_cuota)
-            capital_pagado_cuota_actual = total_pagado_capital - (cuotas_pagadas * capital_por_cuota)
-            
-            info_cuotas = {
-                "es_cuotas": True,
-                "cuotas_totales": cuotas,
-                "cuotas_pagadas": cuotas_pagadas,
-                "cuota_actual": cuotas_pagadas + 1 if cuotas_pagadas < cuotas else cuotas,
-                "capital_por_cuota": round(capital_por_cuota, 2),
-                "capital_pagado_cuota_actual": round(capital_pagado_cuota_actual, 2),
-                "capital_pendiente_cuota_actual": round(capital_por_cuota - capital_pagado_cuota_actual, 2) if capital_pagado_cuota_actual > 0 else round(capital_por_cuota, 2)
-            }
-        else:
-            info_cuotas = {
-                "es_cuotas": False,
-                "cuotas_totales": 1
-            }
-        
-        return {
-            "prestamo_id": prestamo_id,
-            "cliente": nombre_cliente,
-            "monto_original": round(monto_total, 2),
-            "capital_pendiente": round(capital_pendiente, 2),
-            "interes_acumulado": round(interes_acumulado, 2),
-            "saldo_total": round(saldo_total, 2),
-            "total_pagado_capital": round(total_pagado_capital, 2),
-            "total_pagado_interes": round(total_pagado_interes, 2),
-            "total_pagos": total_pagos,
-            "dias_desde_ultimo_pago": dias_desde_ultimo_pago,
-            "dias_totales": dias_totales,
-            "ultima_fecha_pago": ultima_fecha_pago_str or "Sin pagos",
-            "fecha_prestamo": fecha_inicio,
-            "estado": estado,
-            "tasa_interes": round(tasa_interes * 100, 2),
-            "frecuencia": frecuencia_pago,
-            "dias_periodo": dias_periodo,
-            **info_cuotas
-        }
 
 def calcular_cuotas_pagadas(prestamo_id: int) -> Tuple[int, float, float]:
     """
@@ -1313,486 +1169,16 @@ def calcular_cuotas_pagadas(prestamo_id: int) -> Tuple[int, float, float]:
         return cuotas_completas, abono_parcial_actual, capital_pendiente_actual
 
 
-def calcular_interes_mora(
-    prestamo_id: int, 
-    ultima_fecha_abono: date, 
-    fecha_actual: date, 
-    monto_prestamo: float, 
-    tasa_interes: float, 
-    frecuencia_pago: str
-) -> float:
-    """
-    Calcula el interés en mora para un préstamo usando cálculo por períodos específicos.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        ultima_fecha_abono: Última fecha de abono registrada
-        fecha_actual: Fecha actual
-        monto_prestamo: Monto original del préstamo
-        tasa_interes: Tasa de interés en formato decimal
-        frecuencia_pago: Frecuencia de pago (mensual, quincenal, 20dias)
-        
-    Returns:
-        Monto del interés en mora
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute("SELECT cuotas, fecha_vencimiento, fecha FROM prestamos WHERE id = ?", (prestamo_id,))
-        prestamo_info = cursor.fetchone()
-        cuotas, fecha_vencimiento_personalizada, fecha_prestamo = prestamo_info
-        
-        if not cuotas or cuotas <= 1:
-            # Para préstamos de pago único, usar la lógica anterior
-            if ultima_fecha_abono is None:
-                ultima_fecha_abono = datetime.strptime(fecha_prestamo, "%Y-%m-%d").date()
-            
-            frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
-            if frecuencia == "mensual":
-                dias_periodo = 30
-            elif frecuencia == "quincenal":
-                dias_periodo = 15
-            elif frecuencia == "20dias":
-                dias_periodo = 20
-            else:
-                dias_periodo = 30
-            
-            if fecha_vencimiento_personalizada and ultima_fecha_abono == datetime.strptime(fecha_prestamo, "%Y-%m-%d").date():
-                proxima_fecha_pago = datetime.strptime(fecha_vencimiento_personalizada, "%Y-%m-%d").date()
-            else:
-                if frecuencia == "mensual":
-                    proxima_fecha_pago = ultima_fecha_abono + relativedelta(months=1)
-                elif frecuencia == "quincenal":
-                    proxima_fecha_pago = ultima_fecha_abono + timedelta(days=15)
-                elif frecuencia == "20dias":
-                    proxima_fecha_pago = ultima_fecha_abono + timedelta(days=20)
-                else:
-                    proxima_fecha_pago = ultima_fecha_abono + relativedelta(months=1)
-            
-            if fecha_actual > proxima_fecha_pago:
-                dias_mora = (fecha_actual - proxima_fecha_pago).days
-                # La tasa de interés siempre es mensual, se prorratea según la frecuencia
-                tasa_periodo = tasa_interes * (dias_periodo / 30)
-                tasa_diaria = tasa_periodo / dias_periodo
-                capital_en_mora = _calcular_capital_en_mora(prestamo_id, fecha_actual)
-                interes_mora = round(capital_en_mora * tasa_diaria * dias_mora, 2)
-                return interes_mora
-            return 0
-        
-        # Para préstamos a cuotas: calcular mora por períodos específicos
-        return _calcular_interes_mora_por_periodos(prestamo_id, fecha_actual, monto_prestamo, tasa_interes, frecuencia_pago)
 
 
-def _calcular_interes_mora_por_periodos(
-    prestamo_id: int, 
-    fecha_actual: date, 
-    monto_prestamo: float, 
-    tasa_interes: float, 
-    frecuencia_pago: str
-) -> float:
-    """
-    Calcula el interés de mora por períodos acumulativos para préstamos a cuotas.
-    Cada período de mora se calcula solo sobre las cuotas que estaban vencidas en ese momento.
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute("SELECT cuotas, fecha, fecha_vencimiento FROM prestamos WHERE id = ?", (prestamo_id,))
-        resultado = cursor.fetchone()
-        cuotas, fecha_prestamo, fecha_vencimiento_personalizada = resultado
-        
-        # Si no hay cuotas o es pago único, no aplicar este cálculo
-        if not cuotas or cuotas <= 1:
-            return 0
-        
-        # Obtener capital pagado total
-        cursor.execute("""
-            SELECT SUM(CASE 
-                WHEN tipo = 'capital' THEN monto 
-                WHEN tipo = 'total' THEN monto_capital 
-                WHEN tipo = 'capital_interes' THEN monto_capital
-                ELSE 0 
-            END) 
-            FROM abonos 
-            WHERE prestamo_id = ?
-        """, (prestamo_id,))
-        capital_pagado_total = cursor.fetchone()[0] or 0
-        
-        # Validar para evitar división por cero
-        if cuotas <= 0 or monto_prestamo <= 0:
-            return 0
-            
-        capital_por_cuota = monto_prestamo / cuotas
-        cuotas_capital_pagadas = int(capital_pagado_total / capital_por_cuota) if capital_por_cuota > 0 else 0
-        
-        # Determinar frecuencia y tasa diaria
-        frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
-        if frecuencia == "mensual":
-            dias_periodo = 30
-        elif frecuencia == "quincenal":
-            dias_periodo = 15
-        elif frecuencia == "20dias":
-            dias_periodo = 20
-        else:
-            dias_periodo = 30
-        
-        # La tasa de interés siempre es mensual, se prorratea según la frecuencia
-        tasa_periodo = tasa_interes * (dias_periodo / 30)  # Prorratea la tasa mensual
-        tasa_diaria = tasa_periodo / dias_periodo  # Tasa diaria para esa frecuencia
-        fecha_inicio = datetime.strptime(fecha_prestamo, "%Y-%m-%d").date()
-        
-        # Crear lista de fechas de vencimiento de cuotas impagadas
-        cuotas_vencidas = []
-        for cuota_num in range(1, cuotas + 1):
-            if cuota_num > cuotas_capital_pagadas:
-                # Calcular fecha de vencimiento de esta cuota
-                if cuota_num == 1 and fecha_vencimiento_personalizada:
-                    fecha_venc_cuota = datetime.strptime(fecha_vencimiento_personalizada, "%Y-%m-%d").date()
-                else:
-                    if frecuencia == "mensual":
-                        fecha_venc_cuota = fecha_inicio + relativedelta(months=cuota_num)
-                    elif frecuencia == "quincenal":
-                        fecha_venc_cuota = fecha_inicio + timedelta(days=15 * cuota_num)
-                    elif frecuencia == "20dias":
-                        fecha_venc_cuota = fecha_inicio + timedelta(days=20 * cuota_num)
-                    else:
-                        fecha_venc_cuota = fecha_inicio + relativedelta(months=cuota_num)
-                
-                # Determinar el capital en mora de esta cuota
-                if cuota_num == cuotas_capital_pagadas + 1:
-                    # Cuota parcialmente pagada
-                    capital_pagado_cuota = capital_pagado_total - (cuotas_capital_pagadas * capital_por_cuota)
-                    capital_mora_cuota = capital_por_cuota - capital_pagado_cuota
-                else:
-                    # Cuota completamente impaga
-                    capital_mora_cuota = capital_por_cuota
-                
-                if capital_mora_cuota > 0 and fecha_actual > fecha_venc_cuota:
-                    cuotas_vencidas.append({
-                        'cuota': cuota_num,
-                        'fecha_vencimiento': fecha_venc_cuota,
-                        'capital_mora': capital_mora_cuota
-                    })
-        
-        if not cuotas_vencidas:
-            return 0
-        
-        # Ordenar por fecha de vencimiento
-        cuotas_vencidas.sort(key=lambda x: x['fecha_vencimiento'])
-        
-        # Calcular mora por períodos acumulativos correctamente
-        interes_mora_total = 0
-        
-        # Crear períodos basados en fechas de vencimiento
-        fechas_importantes = [cuota['fecha_vencimiento'] for cuota in cuotas_vencidas] + [fecha_actual]
-        fechas_importantes = sorted(set(fechas_importantes))  # Eliminar duplicados y ordenar
-        
-        # Para cada período entre fechas importantes
-        for i in range(len(fechas_importantes) - 1):
-            fecha_inicio_periodo = fechas_importantes[i]
-            fecha_fin_periodo = fechas_importantes[i + 1]
-            dias_periodo = (fecha_fin_periodo - fecha_inicio_periodo).days
-            
-            if dias_periodo > 0:
-                # Calcular cuánto capital está en mora durante este período
-                capital_en_mora_periodo = 0
-                for cuota in cuotas_vencidas:
-                    # Si esta cuota ya estaba vencida al inicio del período
-                    if cuota['fecha_vencimiento'] <= fecha_inicio_periodo:
-                        capital_en_mora_periodo += cuota['capital_mora']
-                
-                # Calcular interés de mora para este período
-                if capital_en_mora_periodo > 0:
-                    interes_periodo = capital_en_mora_periodo * tasa_diaria * dias_periodo
-                    interes_mora_total += interes_periodo
-        
-        return round(interes_mora_total, 2)
 
 
-def obtener_interes_mora_hasta_fecha(prestamo_id: int, fecha_hasta: date) -> float:
-    """
-    Obtiene el monto de interés en mora para un préstamo hasta una fecha específica.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        fecha_hasta: Fecha hasta la cual calcular la mora
-        
-    Returns:
-        Monto del interés en mora hasta la fecha especificada
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute(
-            "SELECT monto, interes, fecha, frecuencia_pago FROM prestamos WHERE id = ?", 
-            (prestamo_id,)
-        )
-        resultado = cursor.fetchone()
-        if resultado is None:
-            return 0
-
-        monto_total, tasa_interes, fecha_inicio, frecuencia_pago = resultado
-        
-        # Obtener la última fecha de abono QUE PAGÓ MORA
-        # Los abonos tipo 'capital_interes' NO deben afectar el cálculo de mora base
-        cursor.execute("""
-            SELECT MAX(fecha) FROM abonos 
-            WHERE prestamo_id = ? 
-            AND (tipo = 'total' OR tipo = 'interes_mora' OR monto_interes_mora IS NOT NULL)
-        """, (prestamo_id,))
-        ultima_fecha_mora_str = cursor.fetchone()[0]
-        
-        # Si no hay abonos que pagaron mora, usar la fecha del préstamo
-        if ultima_fecha_mora_str is None:
-            ultima_fecha = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
-        else:
-            ultima_fecha = datetime.strptime(ultima_fecha_mora_str, "%Y-%m-%d").date()
-        
-        # Obtener capital restante considerando todos los abonos hasta la fecha
-        cursor.execute("""
-            SELECT SUM(CASE 
-                WHEN tipo = 'capital' THEN monto 
-                WHEN tipo = 'total' THEN monto_capital 
-                WHEN tipo = 'capital_interes' THEN monto_capital
-                ELSE 0 
-            END) 
-            FROM abonos 
-            WHERE prestamo_id = ? AND fecha <= ?
-        """, (prestamo_id, fecha_hasta.strftime('%Y-%m-%d')))
-        capital_abonado = cursor.fetchone()[0] or 0
-        
-        # El capital base para mora debe considerar abonos hasta la fecha específica
-        capital_base = monto_total - capital_abonado
-        
-        # Calcular interés en mora hasta la fecha especificada
-        interes_mora_total = calcular_interes_mora(
-            prestamo_id, ultima_fecha, fecha_hasta, max(capital_base, 0), 
-            tasa_interes, frecuencia_pago
-        )
-        
-        # Obtener intereses de mora ya pagados
-        cursor.execute("""
-            SELECT SUM(monto_interes_mora) 
-            FROM abonos 
-            WHERE prestamo_id = ? AND monto_interes_mora IS NOT NULL
-        """, (prestamo_id,))
-        interes_mora_pagado = cursor.fetchone()[0] or 0
-        
-        # Retornar el interés de mora pendiente hasta la fecha
-        return max(0, interes_mora_total - interes_mora_pagado)
 
 
-def obtener_interes_mora(prestamo_id: int) -> float:
-    """
-    Obtiene únicamente el monto de interés en mora para un préstamo específico.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        Monto del interés en mora
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute(
-            "SELECT monto, interes, fecha, frecuencia_pago FROM prestamos WHERE id = ?", 
-            (prestamo_id,)
-        )
-        resultado = cursor.fetchone()
-        if resultado is None:
-            return 0
-
-        monto_total, tasa_interes, fecha_inicio, frecuencia_pago = resultado
-        
-        # Obtener la última fecha de abono QUE PAGÓ MORA
-        # Los abonos tipo 'capital_interes' NO deben afectar el cálculo de mora base
-        cursor.execute("""
-            SELECT MAX(fecha) FROM abonos 
-            WHERE prestamo_id = ? 
-            AND (tipo = 'total' OR tipo = 'interes_mora' OR monto_interes_mora IS NOT NULL)
-        """, (prestamo_id,))
-        ultima_fecha_mora_str = cursor.fetchone()[0]
-        
-        # Si no hay abonos que pagaron mora, usar la fecha del préstamo
-        if ultima_fecha_mora_str is None:
-            ultima_fecha = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
-        else:
-            ultima_fecha = datetime.strptime(ultima_fecha_mora_str, "%Y-%m-%d").date()
-        
-        # Obtener capital restante considerando todos los abonos hasta hoy
-        hoy = date.today()
-        cursor.execute("""
-            SELECT SUM(CASE 
-                WHEN tipo = 'capital' THEN monto 
-                WHEN tipo = 'total' THEN monto_capital 
-                WHEN tipo = 'capital_interes' THEN monto_capital
-                ELSE 0 
-            END) 
-            FROM abonos 
-            WHERE prestamo_id = ? AND fecha <= ?
-        """, (prestamo_id, hoy.strftime('%Y-%m-%d')))
-        capital_abonado = cursor.fetchone()[0] or 0
-        
-        # El capital base para mora debe considerar abonos hasta hoy
-        capital_base = monto_total - capital_abonado
-        
-        # Calcular interés en mora total
-        interes_mora_total = calcular_interes_mora(
-            prestamo_id, ultima_fecha, hoy, max(capital_base, 0), 
-            tasa_interes, frecuencia_pago
-        )
-        
-        # Obtener intereses de mora ya pagados
-        cursor.execute("""
-            SELECT SUM(monto_interes_mora) 
-            FROM abonos 
-            WHERE prestamo_id = ? AND monto_interes_mora IS NOT NULL
-        """, (prestamo_id,))
-        interes_mora_pagado = cursor.fetchone()[0] or 0
-        
-        # Obtener condonaciones de interés de mora
-        cursor.execute("SELECT interes_mora_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
-        interes_mora_condonado = cursor.fetchone()[0] or 0
-        
-        # Retornar interés pendiente
-        return max(0, interes_mora_total - interes_mora_pagado - interes_mora_condonado)
 
 
-def calcular_dias_mora(prestamo_id: int) -> int:
-    """
-    Calcula los días de mora para un préstamo específico.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        Número de días en mora (0 si no hay mora)
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute(
-            "SELECT fecha, frecuencia_pago FROM prestamos WHERE id = ?", 
-            (prestamo_id,)
-        )
-        resultado = cursor.fetchone()
-        if resultado is None:
-            return 0
-
-        fecha_inicio, frecuencia_pago = resultado
-        
-        # Obtener la última fecha de abono
-        cursor.execute(
-            "SELECT MAX(fecha) FROM abonos WHERE prestamo_id = ?", 
-            (prestamo_id,)
-        )
-        ultima_fecha_str = cursor.fetchone()[0]
-        
-        # Si no hay abonos, usar la fecha del préstamo
-        if ultima_fecha_str is None:
-            ultima_fecha = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
-        else:
-            ultima_fecha = datetime.strptime(ultima_fecha_str, "%Y-%m-%d").date()
-        
-        # Calcular próxima fecha de pago según frecuencia
-        frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
-        if frecuencia == "mensual":
-            proxima_fecha_pago = ultima_fecha + relativedelta(months=1)
-        elif frecuencia == "quincenal":
-            proxima_fecha_pago = ultima_fecha + timedelta(days=15)
-        elif frecuencia == "20dias":
-            proxima_fecha_pago = ultima_fecha + timedelta(days=20)
-        else:
-            proxima_fecha_pago = ultima_fecha + relativedelta(months=1)
-        
-        # Verificar si hay mora
-        hoy = date.today()
-        if hoy > proxima_fecha_pago:
-            return (hoy - proxima_fecha_pago).days
-        
-        # No hay mora
-        return 0
 
 
-def obtener_info_mora_cliente(nombre_cliente: str) -> List[Dict[str, Any]]:
-    """
-    Obtiene información de préstamos en mora para un cliente específico.
-    
-    Args:
-        nombre_cliente: Nombre del cliente
-        
-    Returns:
-        Lista de diccionarios con información de préstamos en mora
-    """
-    prestamos_en_mora = []
-    
-    # Obtener todos los préstamos del cliente
-    prestamos = listar_prestamos_por_cliente(nombre_cliente)
-    
-    for p in prestamos:
-        prestamo_id = p[0]
-        # Verificar si tiene saldo pendiente
-        saldo = obtener_saldo_pendiente(prestamo_id)
-        if saldo > 0:
-            # Verificar si tiene mora
-            interes_mora = obtener_interes_mora(prestamo_id)
-            if interes_mora > 0:
-                dias_mora = calcular_dias_mora(prestamo_id)
-                
-                # Determinar si es préstamo a cuotas
-                es_cuotas = p[6] and p[6] > 1
-                
-                # Mejorar la lógica para determinar la cuota actual
-                if es_cuotas:
-                    with get_db_connection() as conn:
-                        cursor = conn.cursor()
-                        # Obtener capital por cuota
-                        capital_cuota = p[2] / p[6]
-                        
-                        # Obtener abonos a capital ordenados por fecha
-                        cursor.execute(
-                            "SELECT fecha, monto FROM abonos WHERE prestamo_id = ? AND tipo = 'capital' ORDER BY fecha", 
-                            (prestamo_id,)
-                        )
-                        abonos_capital = cursor.fetchall()
-                        
-                        # Calcular total abonado
-                        total_abonado = sum(monto for _, monto in abonos_capital)
-                        
-                        # Calcular cuota actual de manera más precisa
-                        cuotas_completas = int(total_abonado / capital_cuota)
-                        cuota_actual = cuotas_completas + 1  # La siguiente cuota después de las pagadas
-                    
-                    # Agregar información de cuota a los datos de mora
-                    prestamos_en_mora.append({
-                        "id": prestamo_id,
-                        "monto": p[2],
-                        "fecha": p[4],
-                        "interes_mora": interes_mora,
-                        "dias_mora": dias_mora,
-                        "es_cuotas": True,
-                        "cuota_actual": cuota_actual,
-                        "total_cuotas": p[6],
-                        "capital_cuota": capital_cuota
-                    })
-                else:
-                    # Si no es a cuotas, añadir la información estándar
-                    prestamos_en_mora.append({
-                        "id": prestamo_id,
-                        "monto": p[2],
-                        "fecha": p[4],
-                        "interes_mora": interes_mora,
-                        "dias_mora": dias_mora,
-                        "es_cuotas": False
-                    })
-    
-    return prestamos_en_mora
 
 
 # ==================== SIMULACIONES Y PROYECCIONES ====================
@@ -2007,42 +1393,59 @@ def obtener_inversion_total() -> float:
 
 def obtener_ganancias_totales() -> float:
     """
-    Calcula las ganancias totales por intereses (corrientes y mora).
-    
-    Returns:
-        Suma de todos los intereses cobrados
+    Calcula las ganancias totales cobradas por intereses (corriente y mora),
+    contemplando abonos donde el interés viene separado (tipo 'interes')
+    y abonos de tipo 'total' o 'capital_interes' donde el interés está en
+    la columna `monto_interes`, además de `interes_mora` vía `monto_interes_mora`.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT SUM(monto) 
-            FROM abonos 
-            WHERE tipo IN ('interes', 'interes_mora')
-        """)
+        cursor.execute(
+            """
+            SELECT COALESCE(SUM(
+                CASE 
+                    WHEN tipo = 'interes' THEN monto
+                    WHEN tipo = 'total' THEN COALESCE(monto_interes, 0)
+                    WHEN tipo = 'capital_interes' THEN COALESCE(monto_interes, 0)
+                    WHEN tipo = 'interes_mora' THEN COALESCE(monto_interes_mora, 0)
+                    ELSE 0
+                END
+            ), 0)
+            FROM abonos
+            """
+        )
         total = cursor.fetchone()[0] or 0
-    
-    return total
+    return float(total)
 
 
 def obtener_ganancias_mensuales() -> List[Tuple[str, float]]:
     """
-    Obtiene las ganancias agrupadas por mes.
-    
-    Returns:
-        Lista de tuplas (mes, monto)
+    Obtiene las ganancias por intereses cobrados agrupadas por mes,
+    considerando tanto abonos 'interes' como interés embebido en 'total' y
+    'capital_interes', además de 'interes_mora'.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT strftime('%Y-%m', fecha) AS mes, SUM(monto)
+        cursor.execute(
+            """
+            SELECT 
+                strftime('%Y-%m', fecha) AS mes,
+                SUM(
+                    CASE 
+                        WHEN tipo = 'interes' THEN monto
+                        WHEN tipo = 'total' THEN COALESCE(monto_interes, 0)
+                        WHEN tipo = 'capital_interes' THEN COALESCE(monto_interes, 0)
+                        WHEN tipo = 'interes_mora' THEN COALESCE(monto_interes_mora, 0)
+                        ELSE 0
+                    END
+                ) AS interes_mes
             FROM abonos
-            WHERE tipo IN ('interes', 'interes_mora')
             GROUP BY mes
-            ORDER BY mes DESC
-        """)
+            ORDER BY mes ASC
+            """
+        )
         resultados = cursor.fetchall()
-    
-    return resultados
+    return [(row[0], float(row[1]) if row[1] else 0.0) for row in resultados]
 
 
 def obtener_prestamos_entregados_mes() -> int:
@@ -2138,7 +1541,8 @@ def obtener_comparativa_clientes() -> List[Tuple[str, float]]:
         """)
         resultado = cursor.fetchall()
     
-    return resultado
+    # Convertir sqlite3.Row objects a tuplas para compatibilidad con Jinja2
+    return [(row[0], float(row[1]) if row[1] else 0.0) for row in resultado]
 
 
 # ==================== ALERTAS Y VENCIMIENTOS ====================
@@ -2394,9 +1798,174 @@ def obtener_estadisticas_logs() -> Dict[str, Any]:
         }
 
 
+# =============================================================================
+# FUNCIONES DE EVALUACIÓN DE RIESGO MEJORADAS (SIN MORA)
+# =============================================================================
+
+def calcular_dias_atraso_cronograma(prestamo_id: int) -> int:
+    """
+    Calcula los días de atraso basado en el cronograma esperado de pagos,
+    sin depender del sistema de mora.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        int: Días de atraso respecto al cronograma esperado (0 si está al día)
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Obtener información del préstamo
+        cursor.execute(
+            "SELECT fecha, frecuencia_pago FROM prestamos WHERE id = ?",
+            (prestamo_id,)
+        )
+        resultado = cursor.fetchone()
+        if not resultado:
+            return 0
+            
+        fecha_inicio, frecuencia = resultado
+        fecha_inicio = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
+        
+        # Obtener último abono
+        cursor.execute(
+            "SELECT fecha FROM abonos WHERE prestamo_id = ? ORDER BY fecha DESC LIMIT 1",
+            (prestamo_id,)
+        )
+        ultimo_abono = cursor.fetchone()
+        
+        if not ultimo_abono:
+            # Si no hay abonos, calcular desde fecha inicio
+            ultima_fecha_pago = fecha_inicio
+        else:
+            ultima_fecha_pago = datetime.strptime(ultimo_abono[0], "%Y-%m-%d").date()
+        
+        # Calcular próxima fecha esperada
+        from utils import calcular_proxima_fecha_pago
+        proxima_esperada = calcular_proxima_fecha_pago(ultima_fecha_pago, frecuencia or 'mensual')
+        
+        # Calcular días de atraso
+        hoy = date.today()
+        if hoy > proxima_esperada:
+            return (hoy - proxima_esperada).days
+        else:
+            return 0
+
+
+def calcular_dias_sin_pago(prestamo_id: int) -> int:
+    """
+    Calcula los días desde el último pago realizado.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        int: Días desde el último pago (0 si pagó hoy)
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Obtener fecha del último abono
+        cursor.execute(
+            "SELECT fecha FROM abonos WHERE prestamo_id = ? ORDER BY fecha DESC LIMIT 1",
+            (prestamo_id,)
+        )
+        ultimo_abono = cursor.fetchone()
+        
+        if not ultimo_abono:
+            # Si no hay abonos, calcular desde fecha del préstamo
+            cursor.execute("SELECT fecha FROM prestamos WHERE id = ?", (prestamo_id,))
+            fecha_prestamo = cursor.fetchone()
+            if fecha_prestamo:
+                fecha_ultimo = datetime.strptime(fecha_prestamo[0], "%Y-%m-%d").date()
+                return (date.today() - fecha_ultimo).days
+            return 0
+        
+        fecha_ultimo_pago = datetime.strptime(ultimo_abono[0], "%Y-%m-%d").date()
+        return (date.today() - fecha_ultimo_pago).days
+
+
+def calcular_consistencia_pagos(prestamo_id: int) -> float:
+    """
+    Calcula un score de consistencia de pagos (0.0 a 1.0).
+    1.0 = muy consistente, 0.0 = muy inconsistente
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        float: Score de consistencia (0.0 a 1.0)
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Obtener información del préstamo
+        cursor.execute(
+            "SELECT fecha, frecuencia_pago FROM prestamos WHERE id = ?",
+            (prestamo_id,)
+        )
+        resultado = cursor.fetchone()
+        if not resultado:
+            return 0.5  # Neutro si no existe
+            
+        fecha_inicio, frecuencia = resultado
+        fecha_inicio = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
+        
+        # Obtener todos los abonos ordenados por fecha
+        cursor.execute(
+            "SELECT fecha FROM abonos WHERE prestamo_id = ? ORDER BY fecha",
+            (prestamo_id,)
+        )
+        abonos = cursor.fetchall()
+        
+        if len(abonos) < 2:
+            return 0.5  # Neutro si hay muy pocos datos
+        
+        # Calcular días entre pagos reales
+        intervalos_reales = []
+        fecha_anterior = fecha_inicio
+        
+        for abono in abonos:
+            fecha_abono = datetime.strptime(abono[0], "%Y-%m-%d").date()
+            dias_entre_pagos = (fecha_abono - fecha_anterior).days
+            if dias_entre_pagos > 0:  # Evitar pagos el mismo día
+                intervalos_reales.append(dias_entre_pagos)
+            fecha_anterior = fecha_abono
+        
+        if not intervalos_reales:
+            return 0.5
+        
+        # Calcular intervalo esperado según frecuencia
+        intervalos_esperados = {
+            'diario': 1,
+            'semanal': 7,
+            'quincenal': 15,
+            'mensual': 30,
+            'bimestral': 60,
+            'trimestral': 90
+        }
+        
+        intervalo_esperado = intervalos_esperados.get(frecuencia or 'mensual', 30)
+        
+        # Calcular desviación promedio respecto al intervalo esperado
+        desviaciones = [abs(intervalo - intervalo_esperado) for intervalo in intervalos_reales]
+        desviacion_promedio = sum(desviaciones) / len(desviaciones)
+        
+        # Convertir a score (0.0 a 1.0, donde 1.0 es muy consistente)
+        # Si la desviación es 0, score = 1.0
+        # Si la desviación es >= intervalo_esperado, score = 0.0
+        if desviacion_promedio == 0:
+            return 1.0
+        
+        score = max(0.0, 1.0 - (desviacion_promedio / intervalo_esperado))
+        return min(1.0, score)
+
+
 def calcular_nivel_riesgo(prestamo_id: int) -> Tuple[str, float, str]:
     """
     Calcula el nivel de riesgo de un préstamo basado en múltiples factores.
+    NUEVA IMPLEMENTACIÓN: Sin dependencia de sistema de mora.
     
     Args:
         prestamo_id: ID del préstamo a evaluar
@@ -2407,19 +1976,17 @@ def calcular_nivel_riesgo(prestamo_id: int) -> Tuple[str, float, str]:
     with get_db_connection() as conn:
         cursor = conn.cursor()
         
-        # Umbrales fijos
-        UMBRAL_RIESGO_BAJO = 15
-        UMBRAL_RIESGO_MEDIO = 30
-        UMBRAL_RIESGO_ALTO = 45
+        # Nuevos umbrales (basados en atrasos, no mora)
+        UMBRAL_ATRASO_BAJO = 10   # 10 días de atraso
+        UMBRAL_ATRASO_MEDIO = 20  # 20 días de atraso  
+        UMBRAL_ATRASO_ALTO = 30   # 30+ días de atraso
         
-        # Factores de riesgo y pesos
-        PESO_DIAS_MORA = 0.5        # 50% del riesgo
-        PESO_HISTORIAL = 0.2         # 20% del riesgo
-        PESO_PAGOS_PARCIALES = 0.15  # 15% del riesgo
-        PESO_PRESTAMOS_MULTIPLES = 0.15  # 15% del riesgo
-        
-        # Obtener días de mora actual
-        dias_mora = calcular_dias_mora(prestamo_id)
+        # Nuevos pesos de factores de riesgo
+        PESO_ATRASO_CRONOGRAMA = 0.35   # 35% - Días atraso cronograma
+        PESO_DIAS_SIN_PAGO = 0.15       # 15% - Días sin pago
+        PESO_CONSISTENCIA = 0.25        # 25% - Consistencia de pagos
+        PESO_PAGOS_PARCIALES = 0.15     # 15% - Pagos parciales
+        PESO_PRESTAMOS_MULTIPLES = 0.10 # 10% - Préstamos múltiples
         
         # Obtener información del préstamo
         cursor.execute(
@@ -2436,54 +2003,59 @@ def calcular_nivel_riesgo(prestamo_id: int) -> Tuple[str, float, str]:
         puntuacion_riesgo = 0.0
         razones = []
         
-        # 1. Factor: Días de mora (50% del peso total)
-        factor_mora = 0.0
-        if dias_mora <= 0:
-            factor_mora = 0.0
-        elif dias_mora < UMBRAL_RIESGO_BAJO:  # < 15 días
-            factor_mora = dias_mora / UMBRAL_RIESGO_ALTO  # Normalizado a escala 0-1
-            razones.append(f"Retraso de {dias_mora} días")
-        elif dias_mora < UMBRAL_RIESGO_MEDIO:  # 15-29 días
-            factor_mora = 0.5 + (dias_mora - UMBRAL_RIESGO_BAJO) / (UMBRAL_RIESGO_ALTO - UMBRAL_RIESGO_BAJO) * 0.3
-            razones.append(f"Retraso significativo de {dias_mora} días")
-        else:  # >= 30 días
-            factor_mora = 0.8 + (min(dias_mora, UMBRAL_RIESGO_ALTO) - UMBRAL_RIESGO_MEDIO) / (UMBRAL_RIESGO_ALTO - UMBRAL_RIESGO_MEDIO) * 0.2
-            razones.append(f"Retraso grave de {dias_mora} días")
-            
-        puntuacion_riesgo += factor_mora * PESO_DIAS_MORA
+        # 1. Factor: Días de atraso en cronograma (35% del peso total)
+        dias_atraso = calcular_dias_atraso_cronograma(prestamo_id)
+        factor_atraso = 0.0
         
-        # 2. Factor: Historial de pagos (20% del peso total)
-        # Obtener historial de abonos
-        cursor.execute("SELECT fecha, monto FROM abonos WHERE prestamo_id = ? ORDER BY fecha", (prestamo_id,))
-        abonos = cursor.fetchall()
-        
-        factor_historial = 0.0
-        if len(abonos) >= 2:
-            retrasos_previos = 0
-            pagos_totales = len(abonos)
-            fecha_ant = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
+        if dias_atraso <= 0:
+            factor_atraso = 0.0
+        elif dias_atraso <= UMBRAL_ATRASO_BAJO:  # <= 10 días
+            factor_atraso = dias_atraso / UMBRAL_ATRASO_ALTO  # Normalizado 0-1
+            razones.append(f"Atraso leve: {dias_atraso} días")
+        elif dias_atraso <= UMBRAL_ATRASO_MEDIO:  # 11-20 días
+            factor_atraso = 0.4 + (dias_atraso - UMBRAL_ATRASO_BAJO) / (UMBRAL_ATRASO_ALTO - UMBRAL_ATRASO_BAJO) * 0.4
+            razones.append(f"Atraso moderado: {dias_atraso} días")
+        else:  # > 20 días
+            factor_atraso = 0.8 + min(0.2, (dias_atraso - UMBRAL_ATRASO_MEDIO) / UMBRAL_ATRASO_ALTO * 0.2)
+            razones.append(f"Atraso grave: {dias_atraso} días")
             
-            for fecha_str, _ in abonos:
-                fecha_actual = datetime.strptime(fecha_str, "%Y-%m-%d").date()
-                proxima_esperada = calcular_proxima_fecha_pago(fecha_ant, frecuencia)
-                
-                if fecha_actual > proxima_esperada:
-                    retrasos_previos += 1
-                
-                fecha_ant = fecha_actual
-            
-            # Porcentaje de pagos retrasados
-            porcentaje_retrasos = retrasos_previos / pagos_totales
-            factor_historial = porcentaje_retrasos
-            
-            if porcentaje_retrasos > 0.3:  # Más del 30% de pagos retrasados
-                razones.append(f"{retrasos_previos} pagos tardíos de {pagos_totales} totales ({porcentaje_retrasos:.0%})")
+        puntuacion_riesgo += factor_atraso * PESO_ATRASO_CRONOGRAMA
         
-        puntuacion_riesgo += factor_historial * PESO_HISTORIAL
+        # 2. Factor: Días sin pago (15% del peso total)
+        dias_sin_pago = calcular_dias_sin_pago(prestamo_id)
+        factor_sin_pago = 0.0
         
-        # 3. Factor: Pagos parciales (15% del peso total)
+        # Umbrales según frecuencia de pago
+        umbral_sin_pago = {
+            'diario': 7,
+            'semanal': 14,
+            'quincenal': 30,
+            'mensual': 45,
+            'bimestral': 75,
+            'trimestral': 105
+        }.get(frecuencia or 'mensual', 45)
+        
+        if dias_sin_pago > umbral_sin_pago:
+            factor_sin_pago = min(1.0, dias_sin_pago / (umbral_sin_pago * 2))
+            razones.append(f"Sin actividad: {dias_sin_pago} días")
+        
+        puntuacion_riesgo += factor_sin_pago * PESO_DIAS_SIN_PAGO
+        
+        # 3. Factor: Consistencia de pagos (25% del peso total)
+        consistencia = calcular_consistencia_pagos(prestamo_id)
+        factor_consistencia = 1.0 - consistencia  # Invertir: baja consistencia = alto riesgo
+        
+        if consistencia < 0.6:  # Menos del 60% de consistencia
+            razones.append(f"Pagos inconsistentes ({consistencia:.0%} regularidad)")
+        
+        puntuacion_riesgo += factor_consistencia * PESO_CONSISTENCIA
+        
+        # 4. Factor: Pagos parciales (15% del peso total) - MANTENER LÓGICA EXISTENTE
         factor_pagos_parciales = 0.0
         if cuotas and cuotas > 1:
+            cursor.execute("SELECT fecha, monto FROM abonos WHERE prestamo_id = ? ORDER BY fecha", (prestamo_id,))
+            abonos = cursor.fetchall()
+            
             capital_por_cuota = monto / cuotas
             abonos_a_capital = sum(monto for _, monto in abonos if monto > 0)
             
@@ -2496,28 +2068,27 @@ def calcular_nivel_riesgo(prestamo_id: int) -> Tuple[str, float, str]:
             elif frecuencia == "quincenal":
                 dias_transcurridos = (hoy - fecha_inicio_dt).days
                 cuotas_esperadas = min(cuotas, dias_transcurridos // 15 + 1)
-            elif frecuencia == "20dias":
+            elif frecuencia == "semanal":
                 dias_transcurridos = (hoy - fecha_inicio_dt).days
-                cuotas_esperadas = min(cuotas, dias_transcurridos // 20 + 1)
+                cuotas_esperadas = min(cuotas, dias_transcurridos // 7 + 1)
             else:
                 meses_transcurridos = (hoy.year - fecha_inicio_dt.year) * 12 + (hoy.month - fecha_inicio_dt.month)
                 cuotas_esperadas = min(cuotas, meses_transcurridos + 1)
             
-            capital_esperado = capital_por_cuota * cuotas_esperadas
+            capital_esperado = capital_por_cuota * max(1, cuotas_esperadas)
             
-            if capital_esperado > 0 and cuotas_esperadas > 1:
-                porcentaje_pagado = abonos_a_capital / capital_esperado
-                factor_pagos_parciales = max(0, 1 - porcentaje_pagado)  # 0% pagado = 1.0, 100% pagado = 0.0
+            if capital_esperado > 0 and cuotas_esperadas >= 1:
+                porcentaje_pagado = min(1.0, abonos_a_capital / capital_esperado)
+                factor_pagos_parciales = max(0, 1 - porcentaje_pagado)
                 
                 if porcentaje_pagado < 0.8:  # Menos del 80% pagado
-                    razones.append(f"Pagos parciales ({porcentaje_pagado:.0%} de lo esperado)")
+                    razones.append(f"Pagos incompletos ({porcentaje_pagado:.0%})")
         
         puntuacion_riesgo += factor_pagos_parciales * PESO_PAGOS_PARCIALES
         
-        # 4. Factor: Préstamos múltiples activos (15% del peso total)
+        # 5. Factor: Préstamos múltiples activos (10% del peso total) - MANTENER LÓGICA
         factor_prestamos_multiples = 0.0
         
-        # Contar préstamos activos del mismo cliente
         cursor.execute("""
             SELECT COUNT(*) FROM prestamos p
             WHERE p.nombre_cliente = ? 
@@ -2534,41 +2105,32 @@ def calcular_nivel_riesgo(prestamo_id: int) -> Tuple[str, float, str]:
         num_prestamos_activos = cursor.fetchone()[0]
         
         if num_prestamos_activos > 1:
-            # Escala: 2 préstamos = 0.3, 3+ préstamos = 0.7+
-            factor_prestamos_multiples = min(1.0, (num_prestamos_activos - 1) * 0.3)
-            razones.append(f"Cliente con {num_prestamos_activos} préstamos activos")
+            factor_prestamos_multiples = min(1.0, (num_prestamos_activos - 1) * 0.4)
+            razones.append(f"{num_prestamos_activos} préstamos activos")
         
         puntuacion_riesgo += factor_prestamos_multiples * PESO_PRESTAMOS_MULTIPLES
         
-        # Determinar nivel de riesgo basado en días de mora y puntuación
-        if dias_mora >= UMBRAL_RIESGO_ALTO:  # >= 45 días
+        # Determinar nivel de riesgo basado en días de atraso y puntuación total
+        if dias_atraso >= UMBRAL_ATRASO_ALTO or puntuacion_riesgo >= 0.7:
             nivel_riesgo = "ALTO"
-        elif dias_mora >= UMBRAL_RIESGO_MEDIO:  # >= 30 días
+        elif dias_atraso >= UMBRAL_ATRASO_MEDIO or puntuacion_riesgo >= 0.4:
             nivel_riesgo = "MEDIO"
-        elif dias_mora >= UMBRAL_RIESGO_BAJO:  # >= 15 días
+        elif dias_atraso >= UMBRAL_ATRASO_BAJO or puntuacion_riesgo >= 0.15:
             nivel_riesgo = "BAJO"
         else:
-            # Si no hay mora significativa, basarse en puntuación
-            if puntuacion_riesgo >= 0.7:
-                nivel_riesgo = "ALTO"
-            elif puntuacion_riesgo >= 0.3:
-                nivel_riesgo = "MEDIO"
-            elif puntuacion_riesgo > 0.1:
-                nivel_riesgo = "BAJO"
-            else:
-                nivel_riesgo = "BAJO"
+            nivel_riesgo = "BAJO"
         
         # Si no hay razones específicas
         if not razones:
-            if puntuacion_riesgo > 0:
-                razones.append("Factores combinados de riesgo")
+            if puntuacion_riesgo > 0.1:
+                razones.append("Factores menores de riesgo")
             else:
-                razones.append("Sin factores de riesgo detectados")
+                razones.append("Cliente al día")
         
         # Convertir lista de razones a texto
         razon = " y ".join(razones)
         
-        # Guardar clasificación
+        # Guardar clasificación en base de datos
         fecha_actual = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         
         cursor.execute(
@@ -2583,14 +2145,14 @@ def calcular_nivel_riesgo(prestamo_id: int) -> Tuple[str, float, str]:
                 SET nivel_riesgo = ?, dias_atraso = ?, probabilidad_impago = ?, 
                     fecha_clasificacion = ?, razon_clasificacion = ?
                 WHERE prestamo_id = ?
-            """, (nivel_riesgo, dias_mora, puntuacion_riesgo, fecha_actual, razon, prestamo_id))
+            """, (nivel_riesgo, dias_atraso, puntuacion_riesgo, fecha_actual, razon, prestamo_id))
         else:
             cursor.execute("""
                 INSERT INTO prestamos_riesgo 
                 (prestamo_id, nivel_riesgo, dias_atraso, probabilidad_impago, 
                  fecha_clasificacion, razon_clasificacion)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (prestamo_id, nivel_riesgo, dias_mora, puntuacion_riesgo, fecha_actual, razon))
+            """, (prestamo_id, nivel_riesgo, dias_atraso, puntuacion_riesgo, fecha_actual, razon))
         
         conn.commit()
         
@@ -2803,10 +2365,353 @@ def poblar_datos_clientes_existentes() -> None:
         print(f"[INFO] Poblados {len(clientes_existentes)} clientes desde datos históricos")
 
 
+def evaluar_cumplimiento_cronograma(nombre_cliente: str) -> Tuple[int, str]:
+    """
+    Evalúa el cumplimiento del cronograma de pagos del cliente.
+    
+    Analiza tanto préstamos con cuotas definidas como aquellos que solo tienen
+    frecuencia de pago, calculando recompensas por buen cumplimiento y 
+    penalizaciones por atrasos.
+    
+    Sistema de recompensas:
+    - Después de 3 abonos puntuales consecutivos: SUMA puntos
+    - Los puntos sumados = mismos que se restarían por atraso
+    - Solo penaliza después de 15 días de atraso
+    
+    Casos de uso:
+    - Préstamos con cuotas: Calcula cronograma esperado vs real
+    - Préstamos sin cuotas: Evalúa regularidad según frecuencia de pago
+    
+    Args:
+        nombre_cliente: Nombre del cliente a evaluar
+        
+    Returns:
+        Tupla con (ajuste_puntos, justificacion)
+        - ajuste_puntos: Puntos a sumar (+) o restar (-)
+        - justificacion: Descripción del resultado de la evaluación
+    """
+    from datetime import datetime, date, timedelta
+    from utils import calcular_proxima_fecha_pago
+    
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Obtener préstamos activos del cliente
+        cursor.execute("""
+            SELECT id, fecha, monto, cuotas, frecuencia_pago, fecha_vencimiento
+            FROM prestamos 
+            WHERE LOWER(nombre_cliente) = LOWER(?)
+            AND (
+                SELECT COALESCE(SUM(monto), 0) FROM abonos WHERE prestamo_id = prestamos.id
+            ) < prestamos.monto * 0.95
+        """, (nombre_cliente,))
+        
+        prestamos_activos = cursor.fetchall()
+        
+        if not prestamos_activos:
+            return 0, "Sin préstamos activos para evaluar"
+        
+        ajuste_total = 0
+        detalles_evaluacion = []
+        atrasos_significativos = 0
+        bonificaciones_por_puntualidad = 0
+        
+        for prestamo in prestamos_activos:
+            prestamo_id, fecha_inicio_str, monto, cuotas, frecuencia, fecha_vencimiento_str = prestamo
+            
+            try:
+                fecha_inicio = datetime.strptime(fecha_inicio_str, '%Y-%m-%d').date()
+                fecha_vencimiento = None
+                if fecha_vencimiento_str:
+                    fecha_vencimiento = datetime.strptime(fecha_vencimiento_str, '%Y-%m-%d').date()
+                
+                # Evaluar según tipo de préstamo
+                if cuotas and cuotas > 1:
+                    # Caso A: Préstamo con cuotas definidas
+                    ajuste, detalle = _evaluar_prestamo_con_cuotas(
+                        cursor, prestamo_id, fecha_inicio, cuotas, 
+                        frecuencia, monto, fecha_vencimiento
+                    )
+                else:
+                    # Caso B: Préstamo sin cuotas (solo frecuencia)
+                    ajuste, detalle = _evaluar_prestamo_por_frecuencia(
+                        cursor, prestamo_id, fecha_inicio, frecuencia, 
+                        fecha_vencimiento
+                    )
+                
+                # Acumular ajustes y estadísticas
+                ajuste_total += ajuste
+                
+                if ajuste < 0:
+                    atrasos_significativos += 1
+                    detalles_evaluacion.append(f"Préstamo #{prestamo_id}: {detalle}")
+                elif ajuste > 0:
+                    bonificaciones_por_puntualidad += 1
+                    detalles_evaluacion.append(f"Préstamo #{prestamo_id}: {detalle}")
+                
+            except Exception as e:
+                print(f"[ERROR] Evaluando préstamo {prestamo_id}: {e}")
+                continue
+        
+        # Generar justificación final más completa
+        if ajuste_total > 0:
+            if bonificaciones_por_puntualidad == 1:
+                justificacion = f"Bonificación por cumplimiento ejemplar en 1 préstamo"
+            else:
+                justificacion = f"Bonificación por cumplimiento ejemplar en {bonificaciones_por_puntualidad} préstamos"
+        elif ajuste_total == 0:
+            justificacion = f"Cumplimiento adecuado en {len(prestamos_activos)} préstamo(s) activo(s)"
+        elif atrasos_significativos == 1:
+            justificacion = f"1 préstamo con atraso significativo (>15 días)"
+        else:
+            justificacion = f"{atrasos_significativos} préstamos con atrasos significativos"
+        
+        return ajuste_total, justificacion
+
+
+def _evaluar_prestamo_con_cuotas(cursor, prestamo_id: int, fecha_inicio: date, 
+                                cuotas: int, frecuencia: str, monto: float,
+                                fecha_vencimiento: date = None) -> Tuple[int, str]:
+    """
+    Evalúa cumplimiento de un préstamo con cuotas definidas.
+    
+    Calcula el cronograma esperado y compara con pagos reales.
+    """
+    from datetime import datetime, timedelta
+    from utils import calcular_proxima_fecha_pago
+    
+    # Calcular cronograma esperado
+    cronograma_esperado = []
+    fecha_actual = fecha_inicio
+    
+    for i in range(cuotas):
+        if i == 0:
+            # Primera cuota se espera según la frecuencia
+            fecha_esperada = calcular_proxima_fecha_pago(fecha_inicio, frecuencia)
+        else:
+            fecha_esperada = calcular_proxima_fecha_pago(fecha_actual, frecuencia)
+        
+        cronograma_esperado.append(fecha_esperada)
+        fecha_actual = fecha_esperada
+    
+    # Si hay fecha de vencimiento, la última cuota no debe excederla
+    if fecha_vencimiento and cronograma_esperado:
+        if cronograma_esperado[-1] > fecha_vencimiento:
+            # Ajustar cronograma para que termine en fecha de vencimiento
+            dias_total = (fecha_vencimiento - fecha_inicio).days
+            intervalo = dias_total // cuotas
+            cronograma_esperado = []
+            for i in range(cuotas):
+                fecha_cuota = fecha_inicio + timedelta(days=intervalo * (i + 1))
+                cronograma_esperado.append(min(fecha_cuota, fecha_vencimiento))
+    
+    # Obtener historial de pagos real (todos los tipos de abonos)
+    cursor.execute("""
+        SELECT fecha, monto, tipo, monto_capital, monto_interes
+        FROM abonos 
+        WHERE prestamo_id = ? 
+        AND tipo IN ('total', 'capital', 'interes', 'capital_interes')
+        ORDER BY fecha ASC
+    """, (prestamo_id,))
+    
+    pagos_reales = cursor.fetchall()
+    
+    if not pagos_reales:
+        # Sin pagos aún - evaluar solo si ya venció la primera cuota
+        fecha_hoy = datetime.now().date()
+        if cronograma_esperado and fecha_hoy > cronograma_esperado[0]:
+            dias_atraso = (fecha_hoy - cronograma_esperado[0]).days
+            if dias_atraso > 15:
+                penalizacion = min(-100, -2 * dias_atraso)  # Máximo -100 puntos
+                return penalizacion, f"{dias_atraso} días sin pagos"
+        
+        return 0, "Cronograma vigente"
+    
+    # Analizar cumplimiento del cronograma
+    monto_cuota_esperado = monto / cuotas
+    fecha_hoy = datetime.now().date()
+    atraso_maximo = 0
+    pagos_puntuales_consecutivos = 0
+    
+    # Evaluar cada cuota esperada
+    for i, fecha_esperada_cuota in enumerate(cronograma_esperado):
+        # Calcular cuánto debería estar pagado a esta fecha
+        monto_esperado_acumulado = monto_cuota_esperado * (i + 1)
+        
+        # Calcular cuánto está realmente pagado hasta esta fecha
+        monto_real_acumulado = sum(
+            pago[1] for pago in pagos_reales 
+            if datetime.strptime(pago[0], '%Y-%m-%d').date() <= fecha_esperada_cuota
+        )
+        
+        # Si ya pasó la fecha esperada, evaluar cumplimiento
+        if fecha_hoy > fecha_esperada_cuota:
+            if monto_real_acumulado >= monto_esperado_acumulado * 0.8:  # 80% de tolerancia
+                # Verificar si el pago fue puntual (dentro de 15 días)
+                pagos_en_periodo = [
+                    pago for pago in pagos_reales 
+                    if datetime.strptime(pago[0], '%Y-%m-%d').date() <= fecha_esperada_cuota + timedelta(days=15)
+                    and datetime.strptime(pago[0], '%Y-%m-%d').date() >= (fecha_esperada_cuota - timedelta(days=15) if i == 0 else cronograma_esperado[i-1])
+                ]
+                
+                if pagos_en_periodo:
+                    pagos_puntuales_consecutivos += 1
+                else:
+                    pagos_puntuales_consecutivos = 0
+            else:
+                # Pago insuficiente o tardío
+                pagos_puntuales_consecutivos = 0
+                dias_atraso = (fecha_hoy - fecha_esperada_cuota).days
+                atraso_maximo = max(atraso_maximo, dias_atraso)
+    
+    # Evaluar recompensas por pagos puntuales consecutivos (después de 3+)
+    if pagos_puntuales_consecutivos >= 3 and atraso_maximo <= 15:
+        if pagos_puntuales_consecutivos >= 6:
+            bonificacion = 100  # Excelencia en cumplimiento
+            return bonificacion, f"Excelencia: {pagos_puntuales_consecutivos} pagos consecutivos puntuales"
+        elif pagos_puntuales_consecutivos >= 5:
+            bonificacion = 70
+            return bonificacion, f"Muy buen cumplimiento: {pagos_puntuales_consecutivos} pagos puntuales"
+        elif pagos_puntuales_consecutivos >= 4:
+            bonificacion = 40
+            return bonificacion, f"Buen cumplimiento: {pagos_puntuales_consecutivos} pagos puntuales"
+        else:
+            bonificacion = 20
+            return bonificacion, f"Cumplimiento regular: {pagos_puntuales_consecutivos} pagos puntuales"
+    
+    # Aplicar penalización solo si el atraso es > 15 días
+    if atraso_maximo > 15:
+        if atraso_maximo <= 30:
+            penalizacion = -40
+        elif atraso_maximo <= 45:
+            penalizacion = -70
+        else:
+            penalizacion = -100
+        
+        return penalizacion, f"atraso de {atraso_maximo} días en cronograma"
+    
+    return 0, "cronograma cumplido"
+
+
+def _evaluar_prestamo_por_frecuencia(cursor, prestamo_id: int, fecha_inicio: date, 
+                                    frecuencia: str, fecha_vencimiento: date = None) -> Tuple[int, str]:
+    """
+    Evalúa cumplimiento de un préstamo sin cuotas (solo frecuencia de pago).
+    
+    Evalúa la regularidad de los pagos según la frecuencia establecida
+    y otorga recompensas por consistencia después de 3 pagos puntuales.
+    """
+    from datetime import datetime, timedelta
+    from utils import calcular_proxima_fecha_pago
+    
+    # Obtener historial de pagos (todos los tipos de abonos)
+    cursor.execute("""
+        SELECT fecha, monto, tipo, monto_capital, monto_interes
+        FROM abonos 
+        WHERE prestamo_id = ? 
+        AND tipo IN ('total', 'capital', 'interes', 'capital_interes')
+        ORDER BY fecha ASC
+    """, (prestamo_id,))
+    
+    pagos = cursor.fetchall()
+    
+    if len(pagos) == 0:
+        # Sin pagos - evaluar si ya debería haber pagado
+        fecha_primer_pago_esperado = calcular_proxima_fecha_pago(fecha_inicio, frecuencia)
+        fecha_hoy = datetime.now().date()
+        
+        if fecha_hoy > fecha_primer_pago_esperado:
+            dias_atraso = (fecha_hoy - fecha_primer_pago_esperado).days
+            if dias_atraso > 15:
+                penalizacion = min(-80, -2 * dias_atraso)  # Máximo -80 para sin cuotas
+                return penalizacion, f"{dias_atraso} días sin iniciar pagos"
+        
+        return 0, "frecuencia vigente"
+    
+    elif len(pagos) == 1:
+        # Solo un pago - evaluar si el segundo pago está atrasado
+        fecha_primer_pago = datetime.strptime(pagos[0][0], '%Y-%m-%d').date()
+        fecha_segundo_pago_esperado = calcular_proxima_fecha_pago(fecha_primer_pago, frecuencia)
+        fecha_hoy = datetime.now().date()
+        
+        if fecha_hoy > fecha_segundo_pago_esperado:
+            dias_atraso = (fecha_hoy - fecha_segundo_pago_esperado).days
+            if dias_atraso > 15:
+                penalizacion = -50  # Penalización moderada para segundo pago
+                return penalizacion, f"{dias_atraso} días de atraso en regularidad"
+        
+        return 0, "frecuencia en curso"
+    
+    else:
+        # Múltiples pagos - analizar regularidad y recompensar consistencia
+        fechas_pago = [datetime.strptime(pago[0], '%Y-%m-%d').date() for pago in pagos]
+        
+        # Calcular intervalos entre pagos
+        intervalos_reales = []
+        pagos_puntuales_consecutivos = 0
+        
+        for i in range(1, len(fechas_pago)):
+            intervalo = (fechas_pago[i] - fechas_pago[i-1]).days
+            intervalos_reales.append(intervalo)
+        
+        # Calcular intervalo esperado según frecuencia
+        if frecuencia.lower() == 'quincenal':
+            intervalo_esperado = 15
+        elif frecuencia.lower() == '20dias':
+            intervalo_esperado = 20
+        else:  # mensual
+            intervalo_esperado = 30
+        
+        # Evaluar cada intervalo y contar pagos puntuales consecutivos
+        tolerancia = intervalo_esperado * 0.2
+        intervalos_irregulares = 0
+        
+        for intervalo in intervalos_reales:
+            if abs(intervalo - intervalo_esperado) <= tolerancia:
+                pagos_puntuales_consecutivos += 1
+            else:
+                intervalos_irregulares += 1
+                pagos_puntuales_consecutivos = 0  # Reiniciar contador
+        
+        # Evaluar si el último pago está muy atrasado
+        ultima_fecha_pago = fechas_pago[-1]
+        fecha_proximo_pago_esperado = calcular_proxima_fecha_pago(ultima_fecha_pago, frecuencia)
+        fecha_hoy = datetime.now().date()
+        atraso_actual = 0
+        
+        if fecha_hoy > fecha_proximo_pago_esperado:
+            atraso_actual = (fecha_hoy - fecha_proximo_pago_esperado).days
+            if atraso_actual > 15:
+                penalizacion = -30  # Penalización por atraso actual
+                return penalizacion, f"{atraso_actual} días de atraso reciente"
+        
+        # Evaluar recompensas por pagos puntuales consecutivos (después de 3+)
+        if pagos_puntuales_consecutivos >= 3 and atraso_actual <= 15:
+            if pagos_puntuales_consecutivos >= 6:
+                bonificacion = 80  # Menor que cuotas pues es menos estricto
+                return bonificacion, f"Excelente regularidad: {pagos_puntuales_consecutivos} pagos consecutivos puntuales"
+            elif pagos_puntuales_consecutivos >= 5:
+                bonificacion = 60
+                return bonificacion, f"Muy buena regularidad: {pagos_puntuales_consecutivos} pagos puntuales"
+            elif pagos_puntuales_consecutivos >= 4:
+                bonificacion = 35
+                return bonificacion, f"Buena regularidad: {pagos_puntuales_consecutivos} pagos puntuales"
+            else:
+                bonificacion = 15
+                return bonificacion, f"Regularidad aceptable: {pagos_puntuales_consecutivos} pagos puntuales"
+        
+        # Evaluar irregularidad histórica
+        porcentaje_irregularidad = intervalos_irregulares / len(intervalos_reales) if intervalos_reales else 0
+        if porcentaje_irregularidad > 0.5:  # Más del 50% irregular
+            return -20, f"irregularidad en {porcentaje_irregularidad:.0%} de pagos"
+        
+        return 0, "frecuencia regular"
+
+
 def calcular_puntaje_cliente(nombre_cliente: str) -> Tuple[int, str, str]:
     """
     Calcula el puntaje crediticio de un cliente basado en múltiples factores.
-    VERSIÓN SIMPLIFICADA compatible con SQLite básico.
+    VERSIÓN MEJORADA con factores adicionales de evaluación.
     
     Args:
         nombre_cliente: Nombre del cliente a evaluar
@@ -2814,13 +2719,16 @@ def calcular_puntaje_cliente(nombre_cliente: str) -> Tuple[int, str, str]:
     Returns:
         Tupla con (puntaje, categoría, justificación)
     """
+    from datetime import datetime, timedelta
+    
     with get_db_connection() as conn:
         cursor = conn.cursor()
         
         # Puntaje base
         puntaje_base = 500
+        justificaciones = []
         
-        # Factor 1: Total de abonos realizados (simplicado)
+        # Factor 1: Historial de pagos
         cursor.execute("""
             SELECT COUNT(*) as total_pagos
             FROM abonos a
@@ -2854,8 +2762,6 @@ def calcular_puntaje_cliente(nombre_cliente: str) -> Tuple[int, str, str]:
         """, (nombre_cliente,))
         
         prestamos_finalizados = cursor.fetchone()[0] or 0
-        
-        # Bonificación por préstamos finalizados
         ajuste_finalizados = min(100, prestamos_finalizados * 25)
         
         # Factor 3: Diversidad de montos
@@ -2874,21 +2780,8 @@ def calcular_puntaje_cliente(nombre_cliente: str) -> Tuple[int, str, str]:
         diversidad = cursor.fetchone()[0] or 1
         ajuste_diversidad = (diversidad - 1) * 25
         
-        # Factor 4: Penalización por mora actual
-        penalizacion_mora = 0
-        prestamos = listar_prestamos_por_cliente(nombre_cliente)
-        
-        for prestamo in prestamos:
-            saldo = obtener_saldo_pendiente(prestamo[0])
-            if saldo > 0:
-                dias_mora = calcular_dias_mora(prestamo[0])
-                if dias_mora > 0:
-                    if dias_mora <= 15:
-                        penalizacion_mora -= 30
-                    elif dias_mora <= 30:
-                        penalizacion_mora -= 60
-                    else:
-                        penalizacion_mora -= 100
+        # Factor 4: Evaluación de cumplimiento de cronograma
+        penalizacion_cronograma, justificacion_cronograma = evaluar_cumplimiento_cronograma(nombre_cliente)
         
         # Factor 5: Monto total manejado
         cursor.execute("""
@@ -2909,36 +2802,188 @@ def calcular_puntaje_cliente(nombre_cliente: str) -> Tuple[int, str, str]:
         else:
             ajuste_volumen = 0
         
-        # Calcular puntaje final
-        puntaje_final = (puntaje_base + ajuste_puntualidad + ajuste_finalizados + 
-                        ajuste_diversidad + penalizacion_mora + ajuste_volumen)
-        puntaje_final = max(300, min(850, puntaje_final))
+        # Factor 6: Antigüedad como cliente (NUEVO)
+        cursor.execute("""
+            SELECT MIN(fecha) as primera_operacion
+            FROM prestamos
+            WHERE LOWER(nombre_cliente) = LOWER(?)
+        """, (nombre_cliente,))
         
-        # Determinar categoría de riesgo
-        if puntaje_final >= 700:
+        resultado_antiguedad = cursor.fetchone()
+        ajuste_antiguedad = 0
+        
+        if resultado_antiguedad and resultado_antiguedad[0]:
+            primera_fecha = datetime.strptime(resultado_antiguedad[0], '%Y-%m-%d').date()
+            antiguedad_dias = (datetime.now().date() - primera_fecha).days
+            antiguedad_meses = antiguedad_dias / 30.44
+            
+            if antiguedad_meses >= 24:  # 2+ años
+                ajuste_antiguedad = 60
+                justificaciones.append(f"Cliente de {antiguedad_meses:.0f} meses")
+            elif antiguedad_meses >= 12:  # 1+ año
+                ajuste_antiguedad = 35
+                justificaciones.append(f"Cliente de {antiguedad_meses:.0f} meses")
+            elif antiguedad_meses >= 6:  # 6+ meses
+                ajuste_antiguedad = 15
+            elif antiguedad_meses >= 3:  # 3+ meses
+                ajuste_antiguedad = 5
+        
+        # Factor 7: Consistencia de pagos (NUEVO)
+        cursor.execute("""
+            SELECT COUNT(*) as total_abonos,
+                   COUNT(DISTINCT strftime('%Y-%m', a.fecha)) as meses_activos
+            FROM abonos a
+            JOIN prestamos p ON a.prestamo_id = p.id
+            WHERE LOWER(p.nombre_cliente) = LOWER(?)
+            AND a.fecha >= date('now', '-12 months')
+        """, (nombre_cliente,))
+        
+        resultado_consistencia = cursor.fetchone()
+        ajuste_consistencia = 0
+        
+        if resultado_consistencia and resultado_consistencia[0] > 0:
+            total_abonos_recientes = resultado_consistencia[0]
+            meses_activos = resultado_consistencia[1] or 1
+            consistencia = total_abonos_recientes / meses_activos
+            
+            if consistencia >= 2.5:  # Muy consistente
+                ajuste_consistencia = 40
+                justificaciones.append("Alta consistencia de pagos")
+            elif consistencia >= 1.5:
+                ajuste_consistencia = 25
+                justificaciones.append("Buena consistencia de pagos")
+            elif consistencia >= 1.0:
+                ajuste_consistencia = 10
+                justificaciones.append("Consistencia regular")
+            else:
+                ajuste_consistencia = -10
+                justificaciones.append("Consistencia limitada")
+        
+        # Factor 8: Tendencia reciente (NUEVO)
+        cursor.execute("""
+            SELECT COUNT(*) as pagos_recientes,
+                   COALESCE(SUM(a.monto), 0) as monto_reciente
+            FROM abonos a
+            JOIN prestamos p ON a.prestamo_id = p.id
+            WHERE LOWER(p.nombre_cliente) = LOWER(?)
+            AND a.fecha >= date('now', '-3 months')
+        """, (nombre_cliente,))
+        
+        resultado_tendencia = cursor.fetchone()
+        ajuste_tendencia = 0
+        
+        if resultado_tendencia and resultado_tendencia[0] > 0:
+            pagos_recientes = resultado_tendencia[0]
+            monto_reciente = resultado_tendencia[1]
+            
+            # Comparar con promedio histórico
+            cursor.execute("""
+                SELECT COUNT(*) as pagos_historicos,
+                       COALESCE(SUM(a.monto), 0) as monto_historico
+                FROM abonos a
+                JOIN prestamos p ON a.prestamo_id = p.id
+                WHERE LOWER(p.nombre_cliente) = LOWER(?)
+                AND a.fecha < date('now', '-3 months')
+            """, (nombre_cliente,))
+            
+            resultado_historico = cursor.fetchone()
+            if resultado_historico and resultado_historico[0] > 0:
+                pagos_historicos = resultado_historico[0]
+                monto_historico = resultado_historico[1]
+                
+                # Calcular tendencia
+                mejora_frecuencia = pagos_recientes > (pagos_historicos / max(1, (total_pagos - pagos_recientes)))
+                mejora_monto = monto_reciente > (monto_historico / max(1, total_pagos - pagos_recientes)) * 3
+                
+                if mejora_frecuencia and mejora_monto:
+                    ajuste_tendencia = 30
+                    justificaciones.append("Excelente tendencia reciente")
+                elif mejora_frecuencia or mejora_monto:
+                    ajuste_tendencia = 15
+                    justificaciones.append("Buena tendencia reciente")
+                else:
+                    ajuste_tendencia = 0
+            else:
+                # Cliente nuevo con solo actividad reciente
+                if pagos_recientes >= 3:
+                    ajuste_tendencia = 20
+                    justificaciones.append("Cliente nuevo con buen inicio")
+        
+        # Factor 9: Diversidad de productos (MEJORADO)
+        cursor.execute("""
+            SELECT 
+                COUNT(DISTINCT frecuencia_pago) as tipos_frecuencia,
+                COUNT(DISTINCT CASE WHEN cuotas IS NULL THEN 'SIN_CUOTAS' ELSE 'CON_CUOTAS' END) as tipos_estructura,
+                COUNT(*) as total_prestamos
+            FROM prestamos
+            WHERE LOWER(nombre_cliente) = LOWER(?)
+        """, (nombre_cliente,))
+        
+        resultado_productos = cursor.fetchone()
+        ajuste_productos = 0
+        
+        if resultado_productos:
+            tipos_frecuencia = resultado_productos[0] or 1
+            tipos_estructura = resultado_productos[1] or 1
+            total_prestamos = resultado_productos[2] or 0
+            
+            diversidad_productos = tipos_frecuencia + tipos_estructura - 1
+            if total_prestamos >= 3 and diversidad_productos >= 3:
+                ajuste_productos = 35
+                justificaciones.append("Amplia experiencia con productos")
+            elif diversidad_productos >= 2:
+                ajuste_productos = 20
+                justificaciones.append("Experiencia diversa")
+            elif total_prestamos >= 2:
+                ajuste_productos = 10
+        
+        # Calcular puntaje final con todos los factores
+        puntaje_final = (
+            puntaje_base + 
+            ajuste_puntualidad + 
+            ajuste_finalizados + 
+            ajuste_diversidad + 
+            penalizacion_cronograma + 
+            ajuste_volumen +
+            ajuste_antiguedad +
+            ajuste_consistencia +
+            ajuste_tendencia +
+            ajuste_productos
+        )
+        
+        # Limitar puntaje al rango válido (ahora ampliado por nuevos factores)
+        puntaje_final = max(300, min(950, puntaje_final))
+        
+        # Determinar categoría de riesgo (ajustada por nuevos rangos)
+        if puntaje_final >= 750:
+            categoria = "MUY BAJO"
+        elif puntaje_final >= 650:
             categoria = "BAJO"
         elif puntaje_final >= 550:
             categoria = "MEDIO"
-        else:
+        elif puntaje_final >= 450:
             categoria = "ALTO"
+        else:
+            categoria = "MUY ALTO"
         
-        # Generar justificación
-        justificaciones = []
-        
+        # Generar justificación completa
         if total_pagos > 0:
             justificaciones.append(f"{total_pagos} abonos registrados")
         
         if prestamos_finalizados > 0:
             justificaciones.append(f"{prestamos_finalizados} préstamos finalizados")
         
-        if penalizacion_mora < 0:
-            justificaciones.append("Préstamos en mora afectan el puntaje")
+        if penalizacion_cronograma != 0:
+            if penalizacion_cronograma > 0:
+                justificaciones.append(f"Bonif. cronograma: {justificacion_cronograma}")
+            else:
+                justificaciones.append(justificacion_cronograma)
         
         if diversidad > 1:
-            justificaciones.append(f"Experiencia con {diversidad} tipos de préstamos")
+            justificaciones.append(f"Experiencia con {diversidad} tipos de montos")
         
         if monto_total > 2000000:
-            justificaciones.append(f"Alto volumen manejado (${monto_total:,.0f})")
+            justificaciones.append(f"Alto volumen (${monto_total:,.0f})")
         
         justificacion = " • ".join(justificaciones) if justificaciones else "Perfil crediticio básico"
         
@@ -4420,12 +4465,12 @@ def registrar_movimiento_proyectado(
             INSERT INTO movimientos_proyectados (
                 fecha_movimiento, tipo_movimiento, concepto, monto,
                 cliente_nombre, fecha_creacion, es_recurrente,
-                frecuencia_recurrencia, fecha_fin_recurrencia, observaciones
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                frecuencia_recurrencia, fecha_fin_recurrencia, observaciones, estado
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             fecha_movimiento, tipo_movimiento, concepto, monto,
             cliente_nombre, fecha_actual, 1 if es_recurrente else 0,
-            frecuencia_recurrencia, fecha_fin_recurrencia, observaciones
+            frecuencia_recurrencia, fecha_fin_recurrencia, observaciones, 'EJECUTADO'
         ))
         
         movimiento_id = cursor.lastrowid
@@ -4539,6 +4584,36 @@ def obtener_movimientos_proyectados(
             })
         
         return movimientos
+
+
+def eliminar_movimiento_proyectado(movimiento_id: int) -> bool:
+    """
+    Elimina un movimiento proyectado manual.
+    
+    Args:
+        movimiento_id: ID del movimiento a eliminar
+        
+    Returns:
+        bool: True si se eliminó correctamente, False si no se encontró
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Verificar que el movimiento existe y es manual (no vinculado a un préstamo)
+        cursor.execute("""
+            SELECT id, concepto FROM movimientos_proyectados 
+            WHERE id = ? AND prestamo_id IS NULL
+        """, (movimiento_id,))
+        
+        movimiento = cursor.fetchone()
+        if not movimiento:
+            return False
+        
+        # Eliminar el movimiento
+        cursor.execute("DELETE FROM movimientos_proyectados WHERE id = ?", (movimiento_id,))
+        
+        conn.commit()
+        return cursor.rowcount > 0
 
 
 # ==================== CÁLCULO DE FLUJO DE CAJA ====================
@@ -4676,8 +4751,8 @@ def fecha_para_objetivo_liquidez(
 
 def generar_alertas_flujo_caja() -> List[Dict[str, Any]]:
     """
-    Genera alertas basadas en el flujo de caja proyectado.
-    Corregida para modelo de negocio con saldos negativos normales.
+    Genera alertas semanales optimizadas basadas en el flujo de caja proyectado.
+    Evita la saturación de alertas diarias.
     
     Returns:
         Lista de alertas generadas
@@ -4685,75 +4760,115 @@ def generar_alertas_flujo_caja() -> List[Dict[str, Any]]:
     flujo = calcular_flujo_caja_proyectado()
     alertas = []
     
-    # Obtener umbrales de configuración
-    umbral_deficit = float(obtener_configuracion_flujo('umbral_deficit') or '3000000')
-    umbral_liquidez = float(obtener_configuracion_flujo('umbral_liquidez') or '1000000')
+    # Obtener umbrales de configuración (más altos para reducir alertas)
+    umbral_deficit = float(obtener_configuracion_flujo('umbral_deficit') or '5000000')  # 5M en lugar de 3M
+    umbral_liquidez = float(obtener_configuracion_flujo('umbral_liquidez') or '2000000')  # 2M en lugar de 1M
     
     fecha_actual = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     
     # Limpiar alertas anteriores del mismo tipo
     _limpiar_alertas_obsoletas()
     
-    # LÓGICA CORREGIDA: Buscar déficits que SUPEREN el umbral tolerable
-    for dia in flujo['flujo_diario']:
-        saldo_dia = dia['saldo_final']
+    # ANÁLISIS SEMANAL: Agrupar días por semanas
+    dias_flujo = flujo['flujo_diario']
+    semanas = []
+    semana_actual = []
+    
+    for dia in dias_flujo:
+        semana_actual.append(dia)
+        # Agrupar cada 7 días
+        if len(semana_actual) == 7:
+            semanas.append(semana_actual)
+            semana_actual = []
+    
+    # Agregar última semana parcial si existe
+    if semana_actual:
+        semanas.append(semana_actual)
+    
+    # GENERAR ALERTAS POR SEMANA
+    for i, semana in enumerate(semanas):
+        fecha_inicio_semana = semana[0]['fecha']
+        fecha_fin_semana = semana[-1]['fecha']
         
-        # 1. ALERTA CRÍTICA: Déficit supera umbral tolerable
-        if saldo_dia < 0 and abs(saldo_dia) > umbral_deficit:
-            deficit_exceso = abs(saldo_dia) - umbral_deficit
+        # Encontrar el peor día de la semana
+        dia_peor_deficit = min(semana, key=lambda d: d['saldo_final'])
+        dia_mejor_liquidez = max(semana, key=lambda d: d['saldo_final'])
+        
+        # 1. ALERTA CRÍTICA SEMANAL: Solo si hay déficit grave sostenido
+        dias_con_deficit_critico = [d for d in semana if d['saldo_final'] < 0 and abs(d['saldo_final']) > umbral_deficit]
+        
+        if len(dias_con_deficit_critico) >= 3:  # Al menos 3 días de déficit crítico en la semana
+            peor_deficit = dia_peor_deficit['saldo_final']
             alertas.append({
-                'fecha_alerta': dia['fecha'],
-                'tipo_alerta': 'DEFICIT',
-                'titulo': f'Déficit crítico: ${abs(saldo_dia):,.2f}',
-                'mensaje': f'El déficit proyectado (${abs(saldo_dia):,.2f}) supera en ${deficit_exceso:,.2f} ' +
-                          f'el umbral tolerable de ${umbral_deficit:,.2f} para el {dia["fecha"]}.',
-                'monto_involucrado': abs(saldo_dia),
+                'fecha_alerta': fecha_inicio_semana,
+                'tipo_alerta': 'DEFICIT_SEMANAL',
+                'titulo': f'Semana crítica: Déficit hasta ${abs(peor_deficit):,.2f}',
+                'mensaje': f'Durante la semana del {fecha_inicio_semana} al {fecha_fin_semana}, ' +
+                          f'se proyectan {len(dias_con_deficit_critico)} días con déficit superior a ${umbral_deficit:,.2f}. ' +
+                          f'Peor día: ${abs(peor_deficit):,.2f}. Revisar flujo de caja urgentemente.',
+                'monto_involucrado': abs(peor_deficit),
                 'fecha_generacion': fecha_actual,
                 'prioridad': 3  # Crítica
             })
         
-        # 2. ALERTA DE LIQUIDEZ BAJA: Saldo positivo pero bajo
-        elif saldo_dia > 0 and saldo_dia < umbral_liquidez:
+        # 2. ALERTA DE LIQUIDEZ SEMANAL: Solo si es consistentemente baja
+        dias_liquidez_baja = [d for d in semana if 0 < d['saldo_final'] < umbral_liquidez]
+        
+        if len(dias_liquidez_baja) >= 5:  # Al menos 5 días de liquidez baja
             alertas.append({
-                'fecha_alerta': dia['fecha'],
-                'tipo_alerta': 'LIQUIDEZ_BAJA',
-                'titulo': f'Liquidez baja: ${saldo_dia:,.2f}',
-                'mensaje': f'El saldo proyectado para el {dia["fecha"]} (${saldo_dia:,.2f}) ' +
-                          f'está por debajo del umbral de comodidad (${umbral_liquidez:,.2f}). ' +
-                          'Considera ser cauteloso con nuevos préstamos.',
-                'monto_involucrado': saldo_dia,
+                'fecha_alerta': fecha_inicio_semana,
+                'tipo_alerta': 'LIQUIDEZ_BAJA_SEMANAL',
+                'titulo': f'Semana de liquidez baja',
+                'mensaje': f'Durante la semana del {fecha_inicio_semana} al {fecha_fin_semana}, ' +
+                          f'se proyectan {len(dias_liquidez_baja)} días con liquidez inferior a ${umbral_liquidez:,.2f}. ' +
+                          'Considerar ser más cauteloso con nuevos préstamos.',
+                'monto_involucrado': min(d['saldo_final'] for d in dias_liquidez_baja),
                 'fecha_generacion': fecha_actual,
                 'prioridad': 2  # Media
             })
     
-    # 3. OPORTUNIDADES: Liquidez alta sostenida
-    dias_con_liquidez_alta = [d for d in flujo['flujo_diario'] 
-                             if d['saldo_final'] > umbral_liquidez * 2]
+    # 3. OPORTUNIDADES: Solo una alerta por mes si hay liquidez sostenida
+    dias_con_liquidez_alta = [d for d in dias_flujo if d['saldo_final'] > umbral_liquidez * 3]  # 3x el umbral
     
-    if len(dias_con_liquidez_alta) >= 7:  # Al menos una semana con liquidez alta
+    if len(dias_con_liquidez_alta) >= 14:  # Al menos 2 semanas con liquidez muy alta
         primer_dia_alto = dias_con_liquidez_alta[0]
-        alertas.append({
-            'fecha_alerta': primer_dia_alto['fecha'],
-            'tipo_alerta': 'OPORTUNIDAD',
-            'titulo': f'Oportunidad de inversión: ${primer_dia_alto["saldo_final"]:,.2f}',
-            'mensaje': f'Se proyecta liquidez alta sostenida desde el {primer_dia_alto["fecha"]}. ' +
-                      f'Con ${primer_dia_alto["saldo_final"]:,.2f} disponibles, ' +
-                      'es un buen momento para evaluar nuevos préstamos.',
-            'monto_involucrado': primer_dia_alto['saldo_final'],
-            'fecha_generacion': fecha_actual,
-            'prioridad': 1  # Baja
-        })
+        
+        # Solo generar si no hay alertas de oportunidad recientes
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT COUNT(*) FROM alertas_flujo 
+                WHERE tipo_alerta = 'OPORTUNIDAD' 
+                AND fecha_generacion >= date('now', '-30 days')
+                AND estado = 'ACTIVA'
+            """)
+            alertas_oportunidad_recientes = cursor.fetchone()[0]
+        
+        if alertas_oportunidad_recientes == 0:  # Solo una por mes
+            alertas.append({
+                'fecha_alerta': primer_dia_alto['fecha'],
+                'tipo_alerta': 'OPORTUNIDAD',
+                'titulo': f'Excelente liquidez sostenida',
+                'mensaje': f'Se proyecta liquidez alta sostenida por más de 2 semanas desde el {primer_dia_alto["fecha"]}. ' +
+                          f'Con saldos superiores a ${umbral_liquidez * 3:,.2f}, ' +
+                          'es un momento excelente para evaluar nuevas oportunidades de préstamo.',
+                'monto_involucrado': primer_dia_alto['saldo_final'],
+                'fecha_generacion': fecha_actual,
+                'prioridad': 1  # Baja
+            })
     
-    # Guardar alertas en la base de datos
+    # Guardar alertas en la base de datos (máximo 5 alertas por vez)
     if alertas:
-        _guardar_alertas_flujo(alertas)
+        alertas_limitadas = alertas[:5]  # Limitar a 5 alertas máximo
+        _guardar_alertas_flujo(alertas_limitadas)
+        return alertas_limitadas
     
-    return alertas
+    return []
 
 
 def _limpiar_alertas_obsoletas() -> None:
     """
-    Marca como obsoletas las alertas de días pasados o muy antiguas.
+    Marca como obsoletas las alertas que ya no son relevantes o están desactualizadas.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
@@ -4766,11 +4881,11 @@ def _limpiar_alertas_obsoletas() -> None:
             AND estado = 'ACTIVA'
         """)
         
-        # Marcar como obsoletas alertas muy antiguas (más de 7 días)
+        # Marcar como obsoletas alertas muy antiguas (más de 3 días)
         cursor.execute("""
             UPDATE alertas_flujo 
             SET estado = 'OBSOLETA' 
-            WHERE fecha_generacion < datetime('now', '-7 days') 
+            WHERE fecha_generacion < datetime('now', '-3 days') 
             AND estado = 'ACTIVA'
         """)
         
@@ -5013,7 +5128,18 @@ def obtener_resumen_flujo_caja() -> Dict[str, Any]:
     saldo_minimo = min(d['saldo_final'] for d in flujo['flujo_diario'])
     saldo_maximo = max(d['saldo_final'] for d in flujo['flujo_diario'])
 
-    intereses_30d = round(sum(d.get('intereses', 0.0) for d in flujo['flujo_diario'][:30]), 2)
+    # Calcular intereses próximos 30 días correctamente por fechas
+    from datetime import date, timedelta
+    fecha_hoy = date.today()
+    fecha_limite_30d = fecha_hoy + timedelta(days=30)
+    
+    intereses_30d = 0.0
+    for d in flujo['flujo_diario']:
+        fecha_dia = date.fromisoformat(d['fecha'])
+        if fecha_hoy <= fecha_dia <= fecha_limite_30d:
+            intereses_30d += d.get('intereses', 0.0)
+    
+    intereses_30d = round(intereses_30d, 2)
     intereses_totales = flujo.get('total_intereses_proyectados', 0.0)
     
     # Calcular salud financiera
@@ -5047,6 +5173,7 @@ def obtener_resumen_flujo_caja() -> Dict[str, Any]:
         'intereses_30d': intereses_30d,
         'intereses_totales': intereses_totales,
         'salud_financiera': salud_financiera,
+        'dias_proyeccion': dias_proyeccion,
     }
 
 
@@ -5407,81 +5534,8 @@ def condonar_interes_corriente(prestamo_id: int, monto_a_condonar: float = None)
         return True
 
 
-def obtener_interes_mora_pendiente(prestamo_id: int) -> float:
-    """
-    Obtiene el interés de mora pendiente de pago (no pagado ni condonado).
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        Monto del interés de mora pendiente
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute("SELECT interes_mora_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
-        resultado = cursor.fetchone()
-        if not resultado:
-            return 0
-        
-        interes_mora_condonado = resultado[0] or 0
-        
-        # Obtener interés de mora actual
-        interes_mora_actual = obtener_interes_mora(prestamo_id)
-        
-        # Obtener intereses de mora ya pagados
-        cursor.execute("""
-            SELECT SUM(monto_interes_mora) 
-            FROM abonos 
-            WHERE prestamo_id = ? AND monto_interes_mora IS NOT NULL
-        """, (prestamo_id,))
-        interes_mora_pagado = cursor.fetchone()[0] or 0
-        
-        # Calcular interés de mora pendiente
-        interes_mora_pendiente = max(0, interes_mora_actual - interes_mora_pagado - interes_mora_condonado)
-        
-        return round(interes_mora_pendiente, 2)
 
 
-def eliminar_condonacion_interes_mora(prestamo_id: int) -> bool:
-    """
-    Elimina (deshace) la condonación de intereses de mora de un préstamo.
-    Resetea el campo interes_mora_condonado a 0.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        True si la operación fue exitosa, False en caso contrario
-    """
-    try:
-        with get_db_connection() as conn:
-            cursor = conn.cursor()
-            
-            # Verificar que existe condonación de mora
-            cursor.execute("SELECT interes_mora_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
-            resultado = cursor.fetchone()
-            if not resultado or (resultado[0] or 0) <= 0:
-                return False  # No hay condonación para eliminar
-            
-            # Resetear la condonación de mora
-            cursor.execute("""
-                UPDATE prestamos 
-                SET interes_mora_condonado = 0
-                WHERE id = ?
-            """, (prestamo_id,))
-            
-            conn.commit()
-            
-            # Invalidar cachés
-            invalidate_cache()
-            
-            return True
-            
-    except Exception:
-        return False
 
 
 def eliminar_condonacion_interes_corriente(prestamo_id: int) -> bool:
@@ -5816,111 +5870,6 @@ def _calcular_interes_corriente_universal(
         return 0
 
 
-def _calcular_capital_en_mora(prestamo_id: int, fecha_actual: date = None) -> float:
-    """
-    Calcula el capital que está efectivamente en mora (cuotas vencidas no pagadas).
-    """
-    if fecha_actual is None:
-        fecha_actual = date.today()
-    
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute("""
-            SELECT monto, cuotas, fecha, frecuencia_pago, fecha_vencimiento 
-            FROM prestamos 
-            WHERE id = ?
-        """, (prestamo_id,))
-        resultado = cursor.fetchone()
-        if not resultado:
-            return 0
-        
-        monto_total, cuotas, fecha_prestamo, frecuencia_pago, fecha_vencimiento_personalizada = resultado
-        
-        if not cuotas or cuotas <= 1:
-            # Para préstamos de pago único, verificar si está vencido
-            fecha_inicio = datetime.strptime(fecha_prestamo, "%Y-%m-%d").date()
-            
-            # Determinar fecha de vencimiento
-            if fecha_vencimiento_personalizada:
-                fecha_vencimiento = datetime.strptime(fecha_vencimiento_personalizada, "%Y-%m-%d").date()
-            else:
-                frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
-                if frecuencia == "quincenal":
-                    fecha_vencimiento = fecha_inicio + timedelta(days=15)
-                elif frecuencia == "20dias":
-                    fecha_vencimiento = fecha_inicio + timedelta(days=20)
-                else:
-                    fecha_vencimiento = fecha_inicio + relativedelta(months=1)
-            
-            if fecha_actual > fecha_vencimiento:
-                # Obtener capital pagado
-                cursor.execute("""
-                    SELECT SUM(CASE 
-                        WHEN tipo = 'capital' THEN monto 
-                        WHEN tipo = 'total' THEN monto_capital 
-                        ELSE 0 
-                    END) 
-                    FROM abonos 
-                    WHERE prestamo_id = ?
-                """, (prestamo_id,))
-                capital_pagado = cursor.fetchone()[0] or 0
-                return max(0, monto_total - capital_pagado)
-            return 0
-        
-        # Para préstamos a cuotas
-        capital_por_cuota = monto_total / cuotas
-        fecha_inicio = datetime.strptime(fecha_prestamo, "%Y-%m-%d").date()
-        
-        # Obtener capital pagado total
-        cursor.execute("""
-            SELECT SUM(CASE 
-                WHEN tipo = 'capital' THEN monto 
-                WHEN tipo = 'total' THEN monto_capital 
-                WHEN tipo = 'capital_interes' THEN monto_capital
-                ELSE 0 
-            END) 
-            FROM abonos 
-            WHERE prestamo_id = ?
-        """, (prestamo_id,))
-        capital_pagado_total = cursor.fetchone()[0] or 0
-        
-        # Calcular cuántas cuotas de capital han sido pagadas completamente
-        cuotas_capital_pagadas = int(capital_pagado_total / capital_por_cuota)
-        
-        # Determinar frecuencia
-        frecuencia = (frecuencia_pago or "mensual").lower().replace(" ", "")
-        
-        capital_en_mora = 0
-        
-        for cuota_num in range(1, cuotas + 1):
-            # Calcular fecha de vencimiento de esta cuota
-            if cuota_num == 1 and fecha_vencimiento_personalizada:
-                fecha_venc_cuota = datetime.strptime(fecha_vencimiento_personalizada, "%Y-%m-%d").date()
-            else:
-                if frecuencia == "mensual":
-                    fecha_venc_cuota = fecha_inicio + relativedelta(months=cuota_num)
-                elif frecuencia == "quincenal":
-                    fecha_venc_cuota = fecha_inicio + timedelta(days=15 * cuota_num)
-                elif frecuencia == "20dias":
-                    fecha_venc_cuota = fecha_inicio + timedelta(days=20 * cuota_num)
-                else:
-                    fecha_venc_cuota = fecha_inicio + relativedelta(months=cuota_num)
-            
-            # Verificar si esta cuota está vencida y no pagada
-            if fecha_actual > fecha_venc_cuota and cuota_num > cuotas_capital_pagadas:
-                # Esta cuota está vencida y no ha sido pagada completamente
-                if cuota_num == cuotas_capital_pagadas + 1:
-                    # Cuota parcialmente pagada
-                    capital_pagado_cuota = capital_pagado_total - (cuotas_capital_pagadas * capital_por_cuota)
-                    capital_pendiente_cuota = capital_por_cuota - capital_pagado_cuota
-                    capital_en_mora += max(0, capital_pendiente_cuota)
-                else:
-                    # Cuota completamente impaga
-                    capital_en_mora += capital_por_cuota
-        
-        return capital_en_mora
 
 
 def _calcular_interes_corriente_capital_pagado(prestamo_id: int, monto_total: float, tasa_interes: float) -> float:
@@ -6064,8 +6013,7 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
         )
         
         # CORRECCIÓN: Si el capital está completamente pagado, no debe haber interés pendiente
-        if capital_pendiente <= 0:
-            interes_corriente_pendiente = 0
+        # mantener interes_corriente_pendiente incluso si capital_pendiente == 0 (pueden existir intereses no pagados)
         
         # CORRECCIÓN: Eliminar errores de precisión menores a 1 centavo
         if abs(interes_corriente_pendiente) < 0.01:
@@ -6148,8 +6096,13 @@ def _calcular_interes_corriente_simplificado(
             interes_periodo = capital_actual * tasa_diaria * dias
             interes_total_generado += interes_periodo
         
-        # Interés corriente pendiente = generado - pagado
-        interes_pendiente = max(0, interes_total_generado - interes_total_pagado)
+        # CORREGIR: Obtener condonaciones de intereses corrientes
+        cursor.execute("SELECT interes_corriente_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
+        resultado_condonacion = cursor.fetchone()
+        interes_condonado = resultado_condonacion[0] if resultado_condonacion and resultado_condonacion[0] else 0
+        
+        # Interés corriente pendiente = generado - pagado - condonado
+        interes_pendiente = max(0, interes_total_generado - interes_total_pagado - interes_condonado)
         
         return round(interes_pendiente, 2)
 
@@ -6171,91 +6124,6 @@ def obtener_intereses_totales_pendientes(prestamo_id: int) -> Dict[str, float]:
     }
 
 
-def calcular_intereses_corrientes_por_tiempo_transcurrido(prestamo_id: int) -> float:
-    """
-    Calcula los intereses corrientes basado en el capital pendiente × tiempo transcurrido total.
-    Esta es la lógica correcta para clientes que no han pagado cuotas a tiempo.
-    
-    Args:
-        prestamo_id: ID del préstamo
-        
-    Returns:
-        Monto de intereses corrientes calculado por tiempo transcurrido
-    """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        
-        # Obtener información del préstamo
-        cursor.execute("""
-            SELECT monto, interes, fecha, interes_corriente_condonado
-            FROM prestamos 
-            WHERE id = ?
-        """, (prestamo_id,))
-        resultado = cursor.fetchone()
-        if not resultado:
-            return 0
-        
-        monto_total, tasa_interes, fecha_prestamo, interes_corriente_condonado = resultado
-        interes_corriente_condonado = interes_corriente_condonado or 0
-        
-        # Calcular capital pendiente
-        cursor.execute("""
-            SELECT SUM(CASE 
-                WHEN tipo = 'capital' THEN monto 
-                WHEN tipo = 'total' THEN monto_capital 
-                WHEN tipo = 'capital_interes' THEN monto_capital
-                ELSE 0 
-            END) 
-            FROM abonos 
-            WHERE prestamo_id = ?
-        """, (prestamo_id,))
-        capital_pagado = cursor.fetchone()[0] or 0
-        capital_pendiente = max(0, monto_total - capital_pagado)
-        
-        # CORRECCIÓN: Aunque el capital esté pagado, pueden existir intereses corrientes pendientes
-        # Solo retornar 0 si no hay abonos (préstamo sin movimientos)
-        
-        # Calcular días transcurridos desde el día SIGUIENTE al último abono
-        cursor.execute("""
-            SELECT MAX(fecha) FROM abonos WHERE prestamo_id = ?
-        """, (prestamo_id,))
-        fecha_ultimo_abono = cursor.fetchone()[0]
-        
-        if fecha_ultimo_abono:
-            # CORRECCIÓN: Empezar a contar desde el día SIGUIENTE al último abono
-            fecha_ultimo_abono_dt = datetime.strptime(fecha_ultimo_abono, "%Y-%m-%d").date()
-            fecha_inicio_calculo = fecha_ultimo_abono_dt + timedelta(days=1)
-        else:
-            # Si no hay abonos, usar fecha del préstamo
-            fecha_inicio_calculo = datetime.strptime(fecha_prestamo, "%Y-%m-%d").date()
-        
-        fecha_actual = date.today()
-        dias_transcurridos = (fecha_actual - fecha_inicio_calculo).days
-        
-        # Asegurar que no sean días negativos
-        dias_transcurridos = max(0, dias_transcurridos)
-        
-        # Si no hay días transcurridos, no hay intereses pendientes
-        if dias_transcurridos <= 0:
-            return 0
-        
-        # Calcular interés usando tasa diaria
-        tasa_diaria = tasa_interes / 30  # 0.1 / 30 = 0.003333 (0.33% diario)
-        
-        # CORRECCIÓN: Si el capital está pagado, calcular intereses sobre el monto original
-        # Esto representa los intereses corrientes que se generaron pero no se pagaron
-        if capital_pendiente <= 0:
-            # Capital pagado: calcular intereses sobre monto original
-            interes_corriente_calculado = monto_total * tasa_diaria * dias_transcurridos
-        else:
-            # Capital pendiente: calcular intereses sobre capital pendiente
-            interes_corriente_calculado = capital_pendiente * tasa_diaria * dias_transcurridos
-        
-        # CORRECCIÓN: Los intereses corrientes se calculan sobre el capital pendiente actual
-        # NO se restan los intereses ya pagados, solo las condonaciones
-        interes_corriente_pendiente = max(0, interes_corriente_calculado - interes_corriente_condonado)
-        
-        return round(interes_corriente_pendiente, 2)
 
 
 def obtener_intereses_totales_pendientes_corregido(prestamo_id: int) -> Dict[str, float]:
@@ -6274,6 +6142,60 @@ def obtener_intereses_totales_pendientes_corregido(prestamo_id: int) -> Dict[str
         'interes_mora': saldo_info['interes_mora_pendiente'],
         'total_intereses': saldo_info['interes_corriente_pendiente'] + saldo_info['interes_mora_pendiente']
     }
+
+# ==================== DEPURACIÓN: ELIMINACIÓN DE MORA ====================
+# A partir de este punto se dejan overrides seguros que eliminan por completo
+# la lógica de interés de mora. Cualquier llamada existente quedará neutralizada
+# o delegada a la lógica de interés corriente.
+
+def calcular_interes_mora(*args, **kwargs) -> float:  # type: ignore[override]
+    """Deprecado: el sistema no usa interés de mora."""
+    return 0.0
+
+
+def _calcular_interes_mora_por_periodos(*args, **kwargs) -> float:  # type: ignore[override]
+    return 0.0
+
+
+def obtener_interes_mora_hasta_fecha(*args, **kwargs) -> float:  # type: ignore[override]
+    return 0.0
+
+
+def obtener_interes_mora(*args, **kwargs) -> float:  # type: ignore[override]
+    return 0.0
+
+
+def calcular_dias_mora(*args, **kwargs) -> int:  # type: ignore[override]
+    return 0
+
+
+def obtener_info_mora_cliente(*args, **kwargs):  # type: ignore[override]
+    return []
+
+
+def eliminar_condonacion_interes_mora(*args, **kwargs) -> bool:  # type: ignore[override]
+    return True
+
+
+def obtener_interes_mora_pendiente(*args, **kwargs) -> float:  # type: ignore[override]
+    return 0.0
+
+
+def _calcular_capital_en_mora(*args, **kwargs) -> float:  # type: ignore[override]
+    return 0.0
+
+
+
+
+def calcular_intereses_corrientes_por_tiempo_transcurrido(prestamo_id: int) -> float:  # type: ignore[override]
+    """Override: utiliza la fuente de verdad unificada del saldo pendiente."""
+    try:
+        info = calcular_saldo_total_pendiente(prestamo_id)
+        return float(info.get('interes_corriente_pendiente', 0.0))
+    except Exception:
+        return 0.0
+
+
 
 
 def _distribuir_abono_cuotas(
@@ -6709,3 +6631,32 @@ def migrar_crear_tabla_sesiones_activas() -> None:
         except Exception as e:
             print(f"[ERROR] No se pudo crear tabla active_sessions: {e}")
             raise
+
+# =============================================================================
+# COMPATIBILIDAD TEMPORAL - REEXPORTACIÓN DE SERVICIOS REFACTORIZADOS
+# =============================================================================
+
+# Importar servicios refactorizados para mantener compatibilidad con imports existentes
+try:
+    from prestamos.services.sessions_service import (
+        registrar_sesion_activa as _registrar_sesion_activa,
+        actualizar_ultima_actividad as _actualizar_ultima_actividad,
+        obtener_sesiones_activas as _obtener_sesiones_activas,
+        desactivar_sesion as _desactivar_sesion,
+        desactivar_todas_las_sesiones as _desactivar_todas_las_sesiones,
+        limpiar_sesiones_antiguas as _limpiar_sesiones_antiguas,
+        migrar_crear_tabla_sesiones_activas as _migrar_crear_tabla_sesiones_activas
+    )
+    
+    # Crear aliases para compatibilidad hacia atrás
+    registrar_sesion_activa = _registrar_sesion_activa
+    actualizar_ultima_actividad = _actualizar_ultima_actividad
+    obtener_sesiones_activas = _obtener_sesiones_activas
+    desactivar_sesion = _desactivar_sesion
+    desactivar_todas_las_sesiones = _desactivar_todas_las_sesiones
+    limpiar_sesiones_antiguas = _limpiar_sesiones_antiguas
+    migrar_crear_tabla_sesiones_activas = _migrar_crear_tabla_sesiones_activas
+    
+except ImportError:
+    # Si falla la importación, usar las funciones originales (ya están definidas arriba)
+    pass

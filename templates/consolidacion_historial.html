@@ -3,188 +3,827 @@
 {% block title %}Historial de Consolidaciones{% endblock %}
 {% block content %}
 
-<main class="seccion-principal">
-    <header>
-        <h1 class="titulo-con-icono">📜 Historial de Consolidaciones</h1>
-    </header>
+<style>
+:root {
+  --history-primary: #6366f1;
+  --history-secondary: #8b5cf6;
+  --history-accent: #06b6d4;
+  --history-success: #10b981;
+  --history-warning: #f59e0b;
+  --history-danger: #ef4444;
+  --history-glass: rgba(255, 255, 255, 0.12);
+  --history-glass-dark: rgba(255, 255, 255, 0.08);
+  --history-border: rgba(255, 255, 255, 0.18);
+  --history-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+  --history-shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+main.container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 32px 16px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.page-header {
+  background: linear-gradient(135deg, 
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(248, 250, 252, 0.9) 100%);
+  backdrop-filter: blur(20px);
+  border: 2px solid rgba(139, 92, 246, 0.15);
+  border-radius: 16px;
+  padding: 32px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  z-index: 1;
+}
+
+.page-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, 
+    #8b5cf6 0%, 
+    #3b82f6 50%,
+    #10b981 100%);
+  border-radius: 16px 16px 0 0;
+}
+
+.page-title {
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: #1e293b;
+  margin: 0;
+  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.filtro-container {
+  background: linear-gradient(135deg, 
+    rgba(139, 92, 246, 0.1) 0%,
+    rgba(59, 130, 246, 0.05) 100%);
+  backdrop-filter: blur(20px);
+  border: 2px solid rgba(139, 92, 246, 0.2);
+  border-radius: 16px;
+  padding: 32px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  margin-bottom: 0;
+}
+
+.filtro-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #8b5cf6 0%, #3b82f6 100%);
+  border-radius: 16px 16px 0 0;
+}
+
+.filtro-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.filtro-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 20px;
+  align-items: end;
+}
+
+.filtro-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filtro-label {
+  font-weight: 600;
+  color: #1e293b;
+  font-size: 0.9rem;
+  margin: 0 0 8px 0;
+}
+
+.filtro-control {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  color: #1e293b;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+  outline: none;
+  width: 100%;
+  min-height: 44px;
+}
+
+.filtro-control:focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.filtro-control::placeholder {
+  color: #64748b;
+}
+
+.filtro-control option {
+  background-color: white;
+  color: #1e293b;
+  padding: 8px;
+}
+
+.filtro-acciones {
+  display: flex;
+  justify-content: center;
+}
+
+.btn-group {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 32px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+}
+
+.btn--primary {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: white;
+  border: 1px solid transparent;
+}
+
+.btn--secondary {
+  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+  color: white;
+  border: 1px solid transparent;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.btn--primary:hover {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+  box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+}
+
+.btn--secondary:hover {
+  background: linear-gradient(135deg, #4b5563 0%, #374151 100%);
+  box-shadow: 0 8px 25px rgba(107, 114, 128, 0.3);
+}
+
+.resumen-general {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.card-info {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(20px);
+  border: 2px solid rgba(59, 130, 246, 0.15);
+  border-radius: 16px;
+  padding: 32px 24px;
+  text-align: center;
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.card-info::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #10b981 0%, #3b82f6 50%, #8b5cf6 100%);
+  border-radius: 16px 16px 0 0;
+}
+
+.card-info:hover {
+  transform: translateY(-4px);
+  box-shadow: 
+    0 10px 25px -5px rgba(0, 0, 0, 0.1), 
+    0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+.card-info-icono {
+  font-size: 3rem;
+  color: #3b82f6;
+  margin-bottom: 8px;
+}
+
+.card-info-contenido {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.card-info-contenido h2 {
+  font-size: 0.875rem;
+  color: #64748b;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0;
+}
+
+.card-valor {
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: #1e293b;
+  margin: 0;
+}
+
+.tabla-section {
+  margin-bottom: 32px;
+}
+
+.tabla-contenedor {
+  background: linear-gradient(135deg, 
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(248, 250, 252, 0.9) 100%);
+  backdrop-filter: blur(20px);
+  border: 2px solid rgba(59, 130, 246, 0.15);
+  border-radius: 16px;
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  position: relative;
+}
+
+.tabla-contenedor::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #3b82f6 0%, #10b981 100%);
+  border-radius: 16px 16px 0 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  background: transparent;
+}
+
+.table thead th {
+  background: linear-gradient(135deg, #1e293b, #334155);
+  color: white;
+  font-weight: 700;
+  padding: 20px 16px;
+  text-align: left;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  border: none;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.table tbody td {
+  padding: 16px;
+  color: #1e293b;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(255, 255, 255, 0.3);
+  transition: all 0.2s ease;
+}
+
+.table tbody tr:hover td {
+  background: rgba(59, 130, 246, 0.05);
+  color: #1e293b;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 50px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.badge--primary {
+  background: linear-gradient(135deg, var(--history-success), var(--history-accent));
+  color: white;
+}
+
+.link-prestamo {
+  display: inline-block;
+  color: var(--history-accent);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.2);
+  transition: all 0.3s ease;
+}
+
+.link-prestamo:hover {
+  color: white;
+  background: var(--history-accent);
+  border-color: var(--history-accent);
+  transform: translateY(-1px);
+}
+
+.monto {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.monto--success {
+  color: #10b981 !important;
+}
+
+.monto--danger {
+  color: #ef4444 !important;
+}
+
+.monto--muted {
+  color: #64748b !important;
+}
+
+.btn-group--compact {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn--sm {
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  min-width: auto;
+}
+
+.btn--ghost {
+  background: var(--history-glass);
+  border: 1px solid var(--history-border);
+  color: white;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.btn--ghost:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.btn--danger:hover {
+  background: var(--history-danger);
+  border-color: var(--history-danger);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 80px 32px;
+}
+
+.empty-state__content {
+  color: #64748b;
+}
+
+.empty-state__title {
+  font-size: 1.2rem;
+  margin: 0 0 16px 0;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.empty-state__description {
+  font-size: 1rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.page-actions {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.btn--lg {
+  padding: 18px 36px;
+  font-size: 1.1rem;
+  border-radius: 50px;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn--lg::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s;
+}
+
+.btn--lg:hover::before {
+  left: 100%;
+}
+
+.btn--lg:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 1024px) {
+  .table {
+    font-size: 0.8rem;
+  }
+  
+  .table thead th,
+  .table tbody td {
+    padding: 12px 8px;
+  }
+  
+  .btn-group--compact {
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .btn--sm {
+    width: 36px;
+    height: 36px;
+    font-size: 0.85rem;
+    padding: 6px;
+  }
+}
+
+@media (max-width: 768px) {
+  main.container {
+    padding: 24px 12px;
+  }
+  
+  .page-title {
+    font-size: 2rem;
+  }
+  
+  .filtro-container {
+    padding: 24px 20px;
+  }
+  
+  .filtro-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  
+  .btn-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .btn {
+    justify-content: center;
+  }
+  
+  .resumen-general {
+    grid-template-columns: 1fr;
+  }
+  
+  .tabla-contenedor {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  .table {
+    min-width: 1000px;
+    font-size: 0.75rem;
+  }
+  
+  .table thead th,
+  .table tbody td {
+    padding: 10px 6px;
+  }
+  
+  .page-actions {
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  
+  .btn--lg {
+    width: 100%;
+    max-width: 300px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-title {
+    font-size: 1.75rem;
+  }
+  
+  .filtro-container {
+    padding: 20px 16px;
+  }
+  
+  .card-info {
+    padding: 24px 20px;
+  }
+  
+  .card-valor {
+    font-size: 1.8rem;
+  }
+}
+</style>
+
+<main class="container">
+    <div class="seccion-principal">
+        <header class="page-header">
+            <h1 class="page-title">📜 Historial de Consolidaciones</h1>
+        </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
 
-    <section aria-labelledby="filtros-consolidacion" class="controles-clientes">
-        <h2 id="filtros-consolidacion" class="sr-only">Filtros de búsqueda</h2>
-        
         <div class="filtro-container">
-            <!-- Botón toggle solo visible en móvil - FUERA del form -->
-            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
-                🔍 Filtros <span class="toggle-icon">▼</span>
-            </button>
-            
-            <form method="get" class="filtro-form" autocomplete="off">
-                <fieldset>
-                    <legend class="sr-only">Filtrar consolidaciones por cliente</legend>
-                    
-                    <div class="filtro-grid">
-                        <div class="filtro-item">
-                            <label for="cliente" class="filtro-label">Filtrar por cliente:</label>
-                            <select name="cliente" id="cliente" class="filtro-control" aria-describedby="cliente-help">
-                                <option value="">Todos los clientes</option>
-                                {% for cliente_nombre in clientes %}
-                                    <option value="{{ cliente_nombre }}" 
-                                            {% if cliente_filtro == cliente_nombre %}selected{% endif %}>
-                                        {{ cliente_nombre }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                            <small id="cliente-help" class="sr-only">
-                                Filtrar consolidaciones por cliente específico
-                            </small>
-                        </div>
-                        
-                        <div class="filtro-item filtro-acciones">
-                            <label class="filtro-label">Acciones:</label>
-                            <div class="filtro-botones">
-                                <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Filtrar</button>
-                                {% if cliente_filtro %}
-                                    <a href="{{ url_for('consolidacion_historial') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
-                                {% endif %}
-                            </div>
-                        </div>
+            <form method="get" class="filtro-form">
+                <div class="filtro-grid">
+                    <div class="filtro-item">
+                        <label for="buscar" class="filtro-label">🔍 Buscar consolidaciones:</label>
+                        <input type="text" 
+                               id="buscar" 
+                               name="buscar" 
+                               class="filtro-control" 
+                               placeholder="Nombre del cliente..." 
+                               value="{{ request.args.get('buscar', '') }}"
+                               autocomplete="off">
                     </div>
-                </fieldset>
+                    
+                    <div class="filtro-item">
+                        <label for="cliente" class="filtro-label">Cliente:</label>
+                        <select name="cliente" id="cliente" class="filtro-control">
+                            <option value="">Todos los clientes</option>
+                            {% for cliente_nombre in clientes %}
+                                <option value="{{ cliente_nombre }}" 
+                                        {% if cliente_filtro == cliente_nombre %}selected{% endif %}>
+                                    {{ cliente_nombre }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="filtro-item">
+                        <label for="fecha_desde" class="filtro-label">Desde:</label>
+                        <input type="date" 
+                               id="fecha_desde" 
+                               name="fecha_desde" 
+                               class="filtro-control"
+                               value="{{ request.args.get('fecha_desde', '') }}">
+                    </div>
+                    
+                    <div class="filtro-item">
+                        <label for="fecha_hasta" class="filtro-label">Hasta:</label>
+                        <input type="date" 
+                               id="fecha_hasta" 
+                               name="fecha_hasta" 
+                               class="filtro-control"
+                               value="{{ request.args.get('fecha_hasta', '') }}">
+                    </div>
+                </div>
+                
+                <div class="filtro-acciones">
+                    <div class="btn-group">
+                        <button type="submit" class="btn btn--primary">🔍 Buscar</button>
+                        {% if request.args.get('buscar') or cliente_filtro or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
+                            <a href="{{ url_for('consolidacion_historial') }}" class="btn btn--secondary">🗑️ Limpiar</a>
+                        {% endif %}
+                    </div>
+                </div>
             </form>
         </div>
-    </section>
 
-    {% if consolidaciones %}
-    <section aria-labelledby="estadisticas-consolidacion" class="estadisticas-consolidacion">
-        <h2 id="estadisticas-consolidacion" class="sr-only">Estadísticas de consolidaciones</h2>
-        
-        {% set total_consolidaciones = consolidaciones|length %}
-        {% set total_prestamos_consolidados = consolidaciones|sum(attribute='total_prestamos_originales') %}
-        {% set total_ahorro = consolidaciones|sum(attribute='ahorro_estimado') %}
-        
-        <article class="stat-card">
-            <div class="stat-value">{{ total_consolidaciones }}</div>
-            <div class="stat-label">Consolidaciones realizadas</div>
-        </article>
-        
-        <article class="stat-card">
-            <div class="stat-value">{{ total_prestamos_consolidados }}</div>
-            <div class="stat-label">Préstamos consolidados</div>
-        </article>
-        
-        <article class="stat-card">
-            <div class="stat-value">${{ "{:,.2f}".format(total_ahorro) }}</div>
-            <div class="stat-label">Ahorro total estimado</div>
-        </article>
-    </section>
-    {% endif %}
-
-    <section aria-labelledby="tabla-historial" class="tabla-contenedor">
-        <h2 id="tabla-historial" class="sr-only">Lista de consolidaciones</h2>
-        
         {% if consolidaciones %}
-            <table class="tabla-historial" aria-label="Historial de consolidaciones realizadas">
-                <caption class="sr-only">
-                    Registro completo de todas las consolidaciones de préstamos realizadas
-                    {% if cliente_filtro %}para el cliente {{ cliente_filtro }}{% endif %}
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Fecha</th>
-                        <th scope="col">Cliente</th>
-                        <th scope="col">Préstamos Consolidados</th>
-                        <th scope="col">Nuevo Préstamo ID</th>
-                        <th scope="col">Saldo Original</th>
-                        <th scope="col">Nuevo Capital</th>
-                        <th scope="col">Nueva Tasa</th>
-                        <th scope="col">Ahorro Estimado</th>
-                        <th scope="col">Reducción Cuota</th>
-                        <th scope="col">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for consolidacion in consolidaciones %}
-                        <tr>
-                            <td>
-                                <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
-                            </td>
-                            <td class="texto-izquierda">
-                                <strong>{{ consolidacion.cliente }}</strong>
-                            </td>
-                            <td class="texto-centro">
-                                <span class="badge-consolidados">{{ consolidacion.total_prestamos_originales }}</span>
-                            </td>
-                            <td class="texto-centro">
-                                <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}" 
-                                    class="link-prestamo"
-                                    aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
-                                    #{{ consolidacion.prestamo_consolidado_id }}
-                                </a>
-                            </td>
-                            <td class="texto-derecha monto-destacado">
-                                ${{ "{:,.2f}".format(consolidacion.saldo_original) }}
-                            </td>
-                            <td class="texto-derecha monto-destacado">
-                                ${{ "{:,.2f}".format(consolidacion.nuevo_capital) }}
-                            </td>
-                            <td class="texto-centro">
-                                {{ (consolidacion.nueva_tasa * 100)|round(2) }}%
-                            </td>
-                            <td class="texto-derecha">
-                                {% if consolidacion.ahorro_estimado > 0 %}
-                                    <span class="monto-positivo">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
-                                {% else %}
-                                    <span class="monto-neutro">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
-                                {% endif %}
-                            </td>
-                            <td class="texto-derecha">
-                                {% if consolidacion.reduccion_cuota > 0 %}
-                                    <span class="monto-positivo">${{ "{:,.2f}".format(consolidacion.reduccion_cuota) }}</span>
-                                {% elif consolidacion.reduccion_cuota < 0 %}
-                                    <span class="monto-negativo">${{ "{:,.2f}".format(consolidacion.reduccion_cuota|abs) }}</span>
-                                {% else %}
-                                    <span class="monto-neutro">$0.00</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <div class="acciones">
-                                    <a href="{{ url_for('consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
-                                        title="Ver detalles completos" 
-                                        class="accion-btn">👁️</a>
-                                    <a href="{{ url_for('perfil_cliente', nombre=consolidacion.cliente|lower) }}" 
-                                        title="Ver perfil del cliente" 
-                                        class="accion-btn">👤</a>
-                                    <button type="button" 
-                                            onclick="confirmarDeshacerConsolidacion({{ consolidacion.id }}, '{{ consolidacion.cliente }}', {{ consolidacion.total_prestamos_originales }})"
-                                            title="Deshacer consolidación - ADVERTENCIA: Esto reactivará los préstamos originales" 
-                                            class="accion-btn accion-btn-peligro">🔄</button>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        {% else %}
-            <div class="mensaje-vacio">
-                <p>No se han realizado consolidaciones de préstamos.</p>
-                {% if cliente_filtro %}
-                    <p><small>No se encontraron consolidaciones para el cliente "{{ cliente_filtro }}".</small></p>
-                {% endif %}
-            </div>
+        <section class="resumen-general" aria-labelledby="estadisticas-consolidacion">
+            <h2 id="estadisticas-consolidacion" class="sr-only">Estadísticas de consolidaciones</h2>
+            
+            {% set total_consolidaciones = consolidaciones|length %}
+            {% set total_prestamos_consolidados = consolidaciones|sum(attribute='total_prestamos_originales') %}
+            {% set total_ahorro = consolidaciones|sum(attribute='ahorro_estimado') %}
+            
+            <article class="card-info">
+                <div class="card-info-icono">📊</div>
+                <div class="card-info-contenido">
+                    <h2>Consolidaciones realizadas</h2>
+                    <div class="card-valor">{{ total_consolidaciones }}</div>
+                </div>
+            </article>
+            
+            <article class="card-info">
+                <div class="card-info-icono">🔗</div>
+                <div class="card-info-contenido">
+                    <h2>Préstamos consolidados</h2>
+                    <div class="card-valor">{{ total_prestamos_consolidados }}</div>
+                </div>
+            </article>
+            
+            <article class="card-info">
+                <div class="card-info-icono">💰</div>
+                <div class="card-info-contenido">
+                    <h2>Ahorro total estimado</h2>
+                    <div class="card-valor">${{ "{:,.2f}".format(total_ahorro) }}</div>
+                </div>
+            </article>
+        </section>
         {% endif %}
-    </section>
 
-    <nav class="acciones-historial">
-        <a href="{{ url_for('consolidacion_inicio') }}" class="btn-nueva-consolidacion">
-            🔗 Nueva Consolidación
-        </a>
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
-    </nav>
+        <section aria-labelledby="tabla-historial" class="tabla-section">
+            <h2 id="tabla-historial" class="sr-only">Lista de consolidaciones</h2>
+            
+            {% if consolidaciones %}
+                <div class="tabla-contenedor">
+                    <table class="table table--responsive" aria-label="Historial de consolidaciones realizadas">
+                        <caption class="sr-only">
+                            Registro completo de todas las consolidaciones de préstamos realizadas
+                            {% if cliente_filtro %}para el cliente {{ cliente_filtro }}{% endif %}
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Cliente</th>
+                                <th scope="col">Préstamos</th>
+                                <th scope="col">ID Nuevo</th>
+                                <th scope="col">Saldo Original</th>
+                                <th scope="col">Nuevo Capital</th>
+                                <th scope="col">Tasa</th>
+                                <th scope="col">Ahorro</th>
+                                <th scope="col">Reducción</th>
+                                <th scope="col">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for consolidacion in consolidaciones %}
+                                <tr>
+                                    <td data-label="Fecha">
+                                        <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
+                                    </td>
+                                    <td data-label="Cliente">
+                                        <strong>{{ consolidacion.cliente }}</strong>
+                                    </td>
+                                    <td data-label="Préstamos" class="text-center">
+                                        <span class="badge badge--primary">{{ consolidacion.total_prestamos_originales }}</span>
+                                    </td>
+                                    <td data-label="ID Nuevo" class="text-center">
+                                        <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}" 
+                                            class="link-prestamo"
+                                            aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
+                                            #{{ consolidacion.prestamo_consolidado_id }}
+                                        </a>
+                                    </td>
+                                    <td data-label="Saldo Original" class="text-right">
+                                        <span class="monto">${{ "{:,.2f}".format(consolidacion.saldo_original) }}</span>
+                                    </td>
+                                    <td data-label="Nuevo Capital" class="text-right">
+                                        <span class="monto">${{ "{:,.2f}".format(consolidacion.nuevo_capital) }}</span>
+                                    </td>
+                                    <td data-label="Tasa" class="text-center">
+                                        {{ (consolidacion.nueva_tasa * 100)|round(2) }}%
+                                    </td>
+                                    <td data-label="Ahorro" class="text-right">
+                                        {% if consolidacion.ahorro_estimado > 0 %}
+                                            <span class="monto monto--success">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
+                                        {% else %}
+                                            <span class="monto monto--muted">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td data-label="Reducción" class="text-right">
+                                        {% if consolidacion.reduccion_cuota > 0 %}
+                                            <span class="monto monto--success">${{ "{:,.2f}".format(consolidacion.reduccion_cuota) }}</span>
+                                        {% elif consolidacion.reduccion_cuota < 0 %}
+                                            <span class="monto monto--danger">${{ "{:,.2f}".format(consolidacion.reduccion_cuota|abs) }}</span>
+                                        {% else %}
+                                            <span class="monto monto--muted">$0.00</span>
+                                        {% endif %}
+                                    </td>
+                                    <td data-label="Acciones">
+                                        <div class="btn-group btn-group--compact">
+                                            <a href="{{ url_for('consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
+                                                title="Ver detalles completos" 
+                                                class="btn btn--sm btn--ghost">👁️</a>
+                                            <a href="{{ url_for('perfil_cliente', nombre=consolidacion.cliente|lower) }}" 
+                                                title="Ver perfil del cliente" 
+                                                class="btn btn--sm btn--ghost">👤</a>
+                                            <button type="button" 
+                                                    onclick="confirmarDeshacerConsolidacion({{ consolidacion.id }}, '{{ consolidacion.cliente }}', {{ consolidacion.total_prestamos_originales }})"
+                                                    title="Deshacer consolidación - ADVERTENCIA: Esto reactivará los préstamos originales" 
+                                                    class="btn btn--sm btn--ghost btn--danger">🔄</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <div class="empty-state__content">
+                        <p class="empty-state__title">No se han realizado consolidaciones de préstamos.</p>
+                        {% if cliente_filtro or request.args.get('buscar') or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
+                            <p class="empty-state__description">No se encontraron consolidaciones con los filtros aplicados.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </section>
+
+        <nav class="page-actions">
+            <a href="{{ url_for('consolidacion_inicio') }}" class="btn btn--primary btn--lg">
+                🔗 Nueva Consolidación
+            </a>
+            <a href="{{ url_for('index') }}" class="btn btn--secondary btn--lg">
+                🔙 Volver al inicio
+            </a>
+        </nav>
+    </div>
 </main>
 
 <script>
+// Auto-focus en el input de búsqueda
+document.addEventListener("DOMContentLoaded", function() {
+    const buscarInput = document.getElementById('buscar');
+    if (buscarInput) {
+        setTimeout(() => {
+            buscarInput.focus();
+        }, 100);
+    }
+});
+
 function confirmarDeshacerConsolidacion(consolidacionId, cliente, totalPrestamos) {
     const mensaje = `⚠️ ADVERTENCIA: Esta acción DESHARÁ la consolidación de ${cliente}.\n\n` +
                    `Esto significa que:\n` +

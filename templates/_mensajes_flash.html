@@ -1,9 +1,24 @@
 
-{# Macro reutilizable para mostrar mensajes flash con accesibilidad mejorada #}
+{# Renderer único para todas las alertas del sistema #}
 {% macro mostrar_mensajes() %}
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            </section>
+            {% for category, message in messages %}
+                <div class="alerta alerta--{{ 'danger' if category == 'error' else category }}" role="{{ 'alert' if category in ['error', 'danger'] else 'status' }}" data-category="{{ category }}" data-auto-dismiss="true">
+                    <span class="alerta__icon" aria-hidden="true">
+                        {% if category == 'success' %}✅
+                        {% elif category == 'error' or category == 'danger' %}❌
+                        {% elif category == 'warning' %}⚠️
+                        {% elif category == 'info' %}ℹ️
+                        {% else %}📢
+                        {% endif %}
+                    </span>
+                    <div class="alerta__content">{{ message }}</div>
+                    <button class="alerta__close" aria-label="Cerrar alerta" data-dismiss="alert">
+                        <span aria-hidden="true">×</span>
+                    </button>
+                </div>
+            {% endfor %}
         {% endif %}
     {% endwith %}
 {% endmacro %}

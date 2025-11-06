@@ -1,0 +1,213 @@
+/* ============================================================================
+   SISTEMA TIPOGRÁFICO - ESCALAS Y ESTILOS COHERENTES
+   ============================================================================ */
+
+/* ===== CLASES UTILITARIAS DE TEXTO ===== */
+
+/* Tamaños de fuente */
+.text-xs { font-size: var(--fs-200); line-height: 1.3; }
+.text-sm { font-size: var(--fs-300); line-height: 1.4; }
+.text-base { font-size: var(--fs-400); line-height: var(--line-height-base); }
+.text-lg { font-size: var(--fs-500); line-height: 1.6; }
+.text-xl { font-size: var(--fs-600); line-height: 1.6; }
+.text-2xl { font-size: var(--fs-700); line-height: var(--line-height-tight); }
+.text-3xl { font-size: var(--fs-800); line-height: var(--line-height-tight); }
+.text-4xl { font-size: var(--fs-900); line-height: 1.1; }
+
+/* Pesos tipográficos */
+.font-light { font-weight: var(--font-weight-light); }
+.font-normal { font-weight: var(--font-weight-regular); }
+.font-medium { font-weight: var(--font-weight-medium); }
+.font-semibold { font-weight: var(--font-weight-semibold); }
+.font-bold { font-weight: var(--font-weight-bold); }
+
+/* Familia tipográfica */
+.font-sans { font-family: var(--font-sans); }
+.font-mono { font-family: var(--font-mono); }
+
+/* Colores semánticos de texto */
+.text-muted { color: var(--color-muted); }
+.text-primary { color: var(--color-primary); }
+.text-success { color: var(--color-success); }
+.text-warning { color: var(--color-warning); }
+.text-danger { color: var(--color-danger); }
+.text-info { color: var(--color-info); }
+
+/* Alineación */
+.text-left { text-align: left; }
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+.text-justify { text-align: justify; }
+
+/* Transformaciones */
+.uppercase { text-transform: uppercase; }
+.lowercase { text-transform: lowercase; }
+.capitalize { text-transform: capitalize; }
+
+/* Decoraciones */
+.underline { text-decoration: underline; }
+.no-underline { text-decoration: none; }
+
+/* Espaciado de letras */
+.tracking-tight { letter-spacing: -0.025em; }
+.tracking-normal { letter-spacing: 0; }
+.tracking-wide { letter-spacing: 0.025em; }
+
+/* ===== ELEMENTOS TIPOGRÁFICOS ESPECÍFICOS ===== */
+
+/* Títulos con iconos (muy común en la app) */
+.titulo-con-icono {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-600);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg);
+  margin-bottom: var(--space-4);
+}
+
+.titulo-con-icono [aria-hidden="true"] {
+  flex-shrink: 0;
+  font-size: 1.2em;
+}
+
+/* Lead text - texto destacado */
+.lead {
+  font-size: var(--fs-500);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-loose);
+  color: var(--color-muted);
+}
+
+/* Números destacados (para KPIs, valores monetarios) */
+.display-number {
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--fs-700);
+  line-height: 1;
+  color: var(--color-accent);
+}
+
+/* Etiquetas pequeñas */
+.label {
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+  color: var(--color-muted);
+}
+
+/* Texto de código/monospace */
+.code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background-color: var(--color-surface);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+/* ===== PROSE - CONTENIDO LARGO ===== */
+.prose {
+  max-width: 65ch;
+  line-height: var(--line-height-loose);
+}
+
+.prose > * + * {
+  margin-top: var(--space-4);
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  margin-top: var(--space-8);
+  margin-bottom: var(--space-3);
+  line-height: var(--line-height-tight);
+}
+
+.prose h1:first-child,
+.prose h2:first-child,
+.prose h3:first-child,
+.prose h4:first-child,
+.prose h5:first-child,
+.prose h6:first-child {
+  margin-top: 0;
+}
+
+.prose ul,
+.prose ol {
+  list-style: revert;
+  padding-left: var(--space-6);
+}
+
+.prose li + li {
+  margin-top: var(--space-2);
+}
+
+/* ===== RESPONSIVE TYPOGRAPHY ===== */
+
+/* Ajustes para pantallas pequeñas */
+@media (max-width: 480px) {
+  .titulo-con-icono {
+    font-size: var(--fs-500);
+  }
+  
+  .display-number {
+    font-size: var(--fs-600);
+  }
+  
+  /* Texto más compacto en móvil */
+  .text-compact {
+    line-height: 1.3;
+  }
+}
+
+/* ===== ESTADOS Y INTERACCIONES ===== */
+
+/* Texto seleccionable mejorado */
+.user-select-none { user-select: none; }
+.user-select-all { user-select: all; }
+.user-select-text { user-select: text; }
+
+/* Truncamiento de texto */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ===== ACCESIBILIDAD ===== */
+
+/* Mejorar legibilidad con reduced-motion */
+@media (prefers-reduced-motion: no-preference) {
+  .fade-in-text {
+    animation: fadeInText var(--dur-slow) var(--ease-standard);
+  }
+}
+
+@keyframes fadeInText {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

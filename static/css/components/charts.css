@@ -1,0 +1,498 @@
+/* ============================================================================
+   COMPONENTE: CHARTS - ESTILOS PARA GRÁFICOS Y VISUALIZACIONES
+   ============================================================================ */
+
+/* ===== CHART CONTAINERS ===== */
+.chart-container {
+  position: relative;
+  width: 100%;
+  background-color: var(--color-card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.chart-container__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chart-container__title {
+  margin: 0;
+  font-size: var(--fs-500);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg);
+}
+
+.chart-container__subtitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-300);
+  color: var(--color-muted);
+}
+
+.chart-container__actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* ===== CHART WRAPPER ===== */
+.chart-wrapper {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  margin-bottom: var(--space-4);
+}
+
+.chart-wrapper--sm {
+  height: 200px;
+}
+
+.chart-wrapper--lg {
+  height: 400px;
+}
+
+.chart-wrapper--xl {
+  height: 500px;
+}
+
+/* ===== RESPONSIVE CHARTS ===== */
+.chart-responsive {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-bottom: 56.25%; /* 16:9 aspect ratio */
+  overflow: hidden;
+}
+
+.chart-responsive canvas,
+.chart-responsive svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ===== CHART LEGENDS ===== */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: center;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.chart-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-300);
+  color: var(--color-fg);
+}
+
+.chart-legend__color {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.chart-legend__label {
+  font-weight: var(--font-weight-medium);
+}
+
+.chart-legend__value {
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent);
+  margin-left: var(--space-1);
+}
+
+/* ===== CHART COLORS ===== */
+.chart-color-primary { background-color: var(--color-primary); }
+.chart-color-accent { background-color: var(--color-accent); }
+.chart-color-success { background-color: var(--color-success); }
+.chart-color-warning { background-color: var(--color-warning); }
+.chart-color-danger { background-color: var(--color-danger); }
+.chart-color-info { background-color: var(--color-info); }
+
+/* Extended color palette for charts */
+.chart-color-1 { background-color: #3b82f6; }
+.chart-color-2 { background-color: #10b981; }
+.chart-color-3 { background-color: #f59e0b; }
+.chart-color-4 { background-color: #ef4444; }
+.chart-color-5 { background-color: #8b5cf6; }
+.chart-color-6 { background-color: #06b6d4; }
+.chart-color-7 { background-color: #84cc16; }
+.chart-color-8 { background-color: #f97316; }
+
+/* ===== SIMPLE BAR CHART ===== */
+.simple-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  height: 200px;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.simple-chart__bar {
+  flex: 1;
+  background-color: var(--color-accent);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  transition: all var(--dur-base) var(--ease-standard);
+  position: relative;
+  min-height: 10px;
+}
+
+.simple-chart__bar:hover {
+  background-color: var(--color-primary);
+  transform: translateY(-2px);
+}
+
+.simple-chart__bar::after {
+  content: attr(data-value);
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--fs-200);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-fg);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.simple-chart__bar:hover::after {
+  opacity: 1;
+}
+
+.simple-chart__labels {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.simple-chart__label {
+  flex: 1;
+  text-align: center;
+  font-size: var(--fs-200);
+  color: var(--color-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ===== PROGRESS CHARTS ===== */
+.progress-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.progress-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.progress-item__label {
+  min-width: 120px;
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-fg);
+}
+
+.progress-item__bar {
+  flex: 1;
+  height: 8px;
+  background-color: var(--color-border);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  position: relative;
+}
+
+.progress-item__fill {
+  height: 100%;
+  background-color: var(--color-accent);
+  border-radius: inherit;
+  transition: width var(--dur-slow) var(--ease-decelerate);
+  position: relative;
+}
+
+.progress-item__fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg, 
+    transparent, 
+    rgba(255, 255, 255, 0.3), 
+    transparent
+  );
+  animation: shimmer 2s infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+}
+
+.progress-item__value {
+  min-width: 40px;
+  text-align: right;
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-semibold);
+  font-family: var(--font-mono);
+  color: var(--color-accent);
+}
+
+/* ===== DONUT CHART (CSS only) ===== */
+.donut-chart {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  margin: 0 auto;
+}
+
+.donut-chart__circle {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--color-accent) var(--percentage, 0%),
+    var(--color-border) var(--percentage, 0%)
+  );
+  transition: all var(--dur-slow) var(--ease-standard);
+}
+
+.donut-chart__inner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 60%;
+  height: 60%;
+  background-color: var(--color-card-bg);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.donut-chart__value {
+  font-size: var(--fs-600);
+  font-weight: var(--font-weight-bold);
+  font-family: var(--font-mono);
+  color: var(--color-accent);
+  line-height: 1;
+}
+
+.donut-chart__label {
+  font-size: var(--fs-200);
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: var(--space-1);
+}
+
+/* ===== SPARKLINE ===== */
+.sparkline {
+  height: 40px;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.sparkline svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sparkline__line {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.sparkline__area {
+  fill: var(--color-accent);
+  fill-opacity: 0.1;
+}
+
+.sparkline__dots circle {
+  fill: var(--color-accent);
+  r: 2;
+}
+
+/* ===== CHART LOADING STATES ===== */
+.chart-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  color: var(--color-muted);
+}
+
+.chart-loading__spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--color-border);
+  border-top: 3px solid var(--color-accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-right: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-loading__spinner {
+    animation: none;
+  }
+}
+
+/* ===== CHART EMPTY STATES ===== */
+.chart-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.chart-empty__icon {
+  font-size: var(--fs-800);
+  margin-bottom: var(--space-4);
+  opacity: 0.5;
+}
+
+.chart-empty__title {
+  font-size: var(--fs-500);
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: var(--space-2);
+  color: var(--color-fg);
+}
+
+.chart-empty__description {
+  font-size: var(--fs-400);
+  line-height: var(--line-height-base);
+}
+
+/* ===== RESPONSIVE CHART BEHAVIOR ===== */
+@media (max-width: 768px) {
+  .chart-container {
+    padding: var(--space-4);
+  }
+  
+  .chart-wrapper {
+    height: 250px;
+  }
+  
+  .chart-wrapper--lg {
+    height: 300px;
+  }
+  
+  .chart-legend {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  
+  .chart-legend__item {
+    font-size: var(--fs-300);
+  }
+  
+  .simple-chart {
+    height: 150px;
+  }
+  
+  .donut-chart {
+    width: 120px;
+    height: 120px;
+  }
+  
+  .progress-item__label {
+    min-width: 80px;
+    font-size: var(--fs-200);
+  }
+}
+
+@media (max-width: 480px) {
+  .chart-container__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  
+  .chart-container__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  
+  .progress-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  
+  .progress-item__label {
+    min-width: auto;
+  }
+  
+  .progress-item__value {
+    text-align: left;
+  }
+}
+
+/* ===== CHART UTILITIES ===== */
+.chart-fullwidth {
+  width: 100%;
+}
+
+.chart-centered {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.chart-no-padding .chart-container {
+  padding: 0;
+}
+
+.chart-no-border .chart-container {
+  border: none;
+  box-shadow: none;
+}
+
+/* ===== PRINT STYLES ===== */
+@media print {
+  .chart-container {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px solid #000;
+  }
+  
+  .chart-loading,
+  .chart-loading__spinner {
+    display: none;
+  }
+  
+  .chart-legend__color {
+    border: 1px solid #000;
+  }
+}

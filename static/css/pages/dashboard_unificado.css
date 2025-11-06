@@ -1,0 +1,680 @@
+/* ============================================================================
+   PÁGINA: DASHBOARD UNIFICADO - Dashboard de Métricas y Analytics
+   Estructura: Layout > Header > Cards > Gráficos > Tablas > Responsive
+   ============================================================================ */
+
+/* ===== CONFIGURACIÓN BASE ===== */
+.page-dashboard {
+    /* Scope para overrides específicos de la página */
+}
+
+/* ===== LAYOUT PRINCIPAL ===== */
+.seccion-principal {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: var(--space-6) 0;
+    width: 100%;
+}
+
+/* ===== HEADER ===== */
+.seccion-principal header {
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-1);
+    margin-bottom: var(--space-8);
+    overflow: hidden;
+    padding: var(--space-6) var(--space-4);
+    position: relative;
+    text-align: center;
+    z-index: calc(var(--z-sticky) - 10);
+}
+
+.seccion-principal header::before {
+    background: linear-gradient(90deg,
+        var(--color-primary) 0%,
+        var(--color-accent) 25%,
+        var(--color-success) 50%,
+        var(--color-info) 75%,
+        var(--color-primary) 100%);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    content: '';
+    height: 4px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.titulo-con-icono {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-700);
+    font-weight: var(--font-weight-bold);
+    gap: var(--space-3);
+    justify-content: center;
+    line-height: 1.2;
+    margin: 0;
+    text-align: center;
+}
+
+/* ===== GRID PRINCIPAL ===== */
+.dashboard-grid {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    margin-bottom: var(--space-8);
+    width: 100%;
+}
+
+/* ===== CARDS DE MÉTRICAS ===== */
+.card-info {
+    align-items: center;
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-2);
+    display: flex;
+    gap: var(--space-4);
+    min-height: 120px;
+    overflow: hidden;
+    padding: var(--space-5);
+    position: relative;
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.card-info:hover {
+    border-color: var(--color-primary-200);
+    box-shadow: var(--shadow-3);
+}
+
+/* Línea superior eliminada en modo claro para consistencia */
+
+.card-info-icono {
+    align-items: center;
+    background: rgba(var(--color-primary-rgb), 0.1);
+    border: 2px solid rgba(var(--color-primary-rgb), 0.2);
+    border-radius: var(--radius-full);
+    display: flex;
+    flex-shrink: 0;
+    font-size: var(--fs-800);
+    height: 60px;
+    justify-content: center;
+    line-height: 1;
+    width: 60px;
+}
+
+.card-info-contenido {
+    flex: 1;
+    min-width: 0;
+}
+
+.card-info-contenido h3 {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
+    margin: 0 0 var(--space-2) 0;
+}
+
+.card-valor {
+    color: var(--color-fg);
+    font-size: var(--fs-600);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.1;
+    margin: 0;
+}
+
+.card-secundario {
+    color: var(--color-fg-muted);
+    font-size: var(--fs-100);
+    line-height: 1.3;
+    margin: var(--space-1) 0 0 0;
+}
+
+/* ===== SEPARADORES ===== */
+.separador-seccion,
+.separador-seccion-grande {
+    background: linear-gradient(90deg,
+        transparent 0%,
+        var(--color-border) 50%,
+        transparent 100%);
+    border: none;
+    height: 1px;
+    margin: var(--space-8) 0;
+    width: 100%;
+}
+
+.separador-seccion-grande {
+    background: linear-gradient(90deg,
+        transparent 0%,
+        var(--color-primary-300) 50%,
+        transparent 100%);
+    height: 2px;
+    margin: var(--space-12) 0;
+}
+
+/* ===== GRID DE ANÁLISIS ===== */
+.analisis-grid {
+    display: grid;
+    gap: var(--space-6);
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    margin-bottom: var(--space-8);
+    width: 100%;
+}
+
+/* ===== PANELES DE GRÁFICOS ===== */
+.panel-grafico {
+    backdrop-filter: blur(10px);
+    background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(43, 108, 176, 0.03) 50%,
+        rgba(255, 255, 255, 0.9) 100%
+    );
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-2);
+    overflow: hidden;
+    padding: var(--space-6);
+    position: relative;
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.panel-grafico:hover {
+    border-color: var(--color-primary-200);
+    box-shadow: var(--shadow-3);
+}
+
+.panel-grafico::before {
+    background: linear-gradient(90deg,
+        var(--color-primary) 0%,
+        var(--color-accent) 50%,
+        var(--color-success) 100%);
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.panel-grafico h2 {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-semibold);
+    gap: var(--space-2);
+    line-height: 1.2;
+    margin: 0 0 var(--space-4) 0;
+}
+
+.panel-doble {
+    grid-column: 1 / -1;
+}
+
+/* ===== CONTENEDOR DE GRÁFICOS ===== */
+.grafico-contenedor {
+    align-items: center;
+    backdrop-filter: blur(5px);
+    background: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(var(--color-border-rgb), 0.5);
+    border-radius: var(--radius-lg);
+    display: flex;
+    justify-content: center;
+    min-height: 250px;
+    padding: var(--space-3);
+    position: relative;
+    width: 100%;
+}
+
+.grafico-contenedor canvas {
+    border-radius: var(--radius);
+    height: auto !important;
+    max-width: 100%;
+}
+
+/* ===== FORMULARIO DE PROYECCIÓN ===== */
+.form-proyeccion {
+    align-items: center;
+    backdrop-filter: blur(5px);
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: flex;
+    gap: var(--space-3);
+    margin-bottom: var(--space-6);
+    padding: var(--space-4);
+}
+
+.form-proyeccion label {
+    color: var(--color-fg);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+}
+
+.form-proyeccion select {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-fg);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: var(--fs-300);
+    min-width: 120px;
+    padding: var(--space-2) var(--space-3);
+    transition: all var(--dur-fast) var(--ease-standard);
+}
+
+.form-proyeccion select:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-focus-ring);
+    outline: none;
+}
+
+.form-proyeccion select:hover {
+    background: var(--color-hover-bg);
+    border-color: var(--color-primary-300);
+}
+
+/* ===== ESTADÍSTICAS RESUMIDAS ===== */
+.resumen-stats {
+    backdrop-filter: blur(5px);
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    margin-bottom: var(--space-6);
+    padding: var(--space-4);
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.stat-label {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.3;
+}
+
+.stat-value {
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.2;
+}
+
+/* ===== TEXTO DE AYUDA ===== */
+.ayuda-texto {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-200);
+    font-style: italic;
+    line-height: 1.4;
+    margin: 0 0 var(--space-4) 0;
+}
+
+/* ===== TABLA DE ESTADÍSTICAS ===== */
+.tabla-contenedor {
+    backdrop-filter: blur(10px);
+    background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(43, 108, 176, 0.03) 50%,
+        rgba(255, 255, 255, 0.9) 100%
+    );
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-2);
+    overflow-x: auto;
+    padding: var(--space-1);
+    text-align: center;
+    width: 100%;
+}
+
+.tabla-stats {
+    border-collapse: collapse;
+    font-size: var(--fs-300);
+    font-variant-numeric: tabular-nums;
+    width: 100%;
+}
+
+.tabla-stats thead th {
+    background: linear-gradient(135deg,
+        var(--color-primary) 0%,
+        var(--color-accent) 100%);
+    border: none;
+    color: var(--color-primary-contrast);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.2;
+    padding: var(--space-4) var(--space-3);
+    text-align: center;
+}
+
+.tabla-stats thead th:first-child {
+    border-radius: var(--radius-lg) 0 0 0;
+}
+
+.tabla-stats thead th:last-child {
+    border-radius: 0 var(--radius-lg) 0 0;
+}
+
+.tabla-stats tbody td {
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-fg);
+    line-height: 1.3;
+    padding: var(--space-3) var(--space-3);
+}
+
+.tabla-stats tbody tr:hover {
+    background: rgba(var(--color-primary-rgb), 0.03);
+}
+
+.tabla-stats tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.tabla-stats tfoot td {
+    background: linear-gradient(135deg,
+        rgba(var(--color-success-rgb), 0.1) 0%,
+        rgba(var(--color-primary-rgb), 0.05) 100%);
+    border-bottom: none;
+    border-top: 2px solid var(--color-primary);
+    color: var(--color-fg);
+    font-weight: var(--font-weight-bold);
+    padding: var(--space-4) var(--space-3);
+}
+
+.tabla-stats tfoot td:first-child {
+    border-radius: 0 0 0 var(--radius-lg);
+}
+
+.tabla-stats tfoot td:last-child {
+    border-radius: 0 0 var(--radius-lg) 0;
+}
+
+/* ===== ESTILOS ESPECIALES ===== */
+.monto-destacado {
+    color: var(--color-success);
+    font-weight: var(--font-weight-semibold);
+}
+
+.resaltado {
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ===== NAVEGACIÓN ===== */
+.navegacion-principal {
+    padding: var(--space-6) 0;
+    text-align: center;
+}
+
+/* ===== UTILIDADES ===== */
+.mt-30 {
+    margin-top: var(--space-8);
+}
+
+/* ===== MEDIA QUERIES ===== */
+
+/* Grid Control (768px) */
+@media (max-width: 767px) {
+    .dashboard-grid {
+        gap: var(--space-3);
+        grid-template-columns: 1fr;
+    }
+
+    .analisis-grid {
+        gap: var(--space-4);
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Tablet (768px-1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .dashboard-grid {
+        gap: var(--space-4);
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* ===== MÉTRICAS ESPECIALES ===== */
+.dashboard-grid-especial {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    margin-bottom: var(--space-8);
+    margin-top: var(--space-3);
+    width: 100%;
+}
+
+.card-especial {
+    /* Mismo estilo que tarjetas normales para consistencia total */
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--color-border);
+    position: relative;
+}
+
+/* Sin línea superior en modo claro para consistencia con tarjetas normales */
+
+.card-valor.positivo {
+    color: var(--color-success);
+}
+
+.card-valor.negativo {
+    color: var(--color-danger);
+}
+
+/* Desktop (1024px+) */
+@media (min-width: 1024px) {
+    .dashboard-grid {
+        gap: var(--space-5);
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .dashboard-grid-especial {
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--space-5);
+    }
+}
+
+/* Mobile (480px) */
+@media (max-width: 480px) {
+    .seccion-principal {
+        padding: var(--space-4) 0;
+    }
+
+    .seccion-principal header {
+        margin-bottom: var(--space-6);
+        padding: var(--space-4) var(--space-3);
+    }
+
+    .titulo-con-icono {
+        flex-direction: column;
+        font-size: var(--fs-600);
+        gap: var(--space-2);
+    }
+
+    .card-info {
+        flex-direction: column;
+        gap: var(--space-3);
+        min-height: 140px;
+        padding: var(--space-4);
+        text-align: center;
+    }
+
+    .card-info-icono {
+        font-size: var(--fs-700);
+        height: 50px;
+        width: 50px;
+    }
+
+    .card-valor {
+        font-size: var(--fs-500);
+    }
+
+    .panel-grafico {
+        padding: var(--space-4);
+    }
+
+    .panel-grafico h2 {
+        flex-direction: column;
+        font-size: var(--fs-400);
+        gap: var(--space-1);
+        text-align: center;
+    }
+
+    .grafico-contenedor {
+        min-height: 200px;
+    }
+
+    .form-proyeccion {
+        align-items: stretch;
+        flex-direction: column;
+        gap: var(--space-2);
+        text-align: center;
+    }
+
+    .resumen-stats {
+        gap: var(--space-3);
+        grid-template-columns: 1fr;
+    }
+
+    .tabla-stats {
+        font-size: var(--fs-200);
+    }
+
+    .tabla-stats thead th,
+    .tabla-stats tbody td,
+    .tabla-stats tfoot td {
+        padding: var(--space-2) var(--space-2);
+    }
+}
+
+/* ===== TEMA OSCURO ===== */
+
+/* Dark mode gradient styling for headers */
+:root[data-theme="dark"] .seccion-principal header {
+    background: linear-gradient(135deg,
+        rgba(23, 24, 28, 0.95) 0%,
+        rgba(30, 41, 59, 0.9) 100%) !important;
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(59, 130, 246, 0.3);
+    border-radius: var(--radius-lg);
+}
+
+:root[data-theme="dark"] .seccion-principal header h1 {
+    color: var(--text-heading) !important;
+}
+
+:root[data-theme="dark"] .card-info,
+:root[data-theme="dark"] .panel-grafico,
+:root[data-theme="dark"] .tabla-contenedor {
+    backdrop-filter: none;
+    background: var(--color-card-bg);
+    border: none;
+}
+
+:root[data-theme="dark"] .form-proyeccion,
+:root[data-theme="dark"] .resumen-stats,
+:root[data-theme="dark"] .grafico-contenedor {
+    background: var(--color-surface);
+    border: none;
+}
+
+:root[data-theme="dark"] .form-proyeccion select {
+    background: var(--color-input-bg);
+    border: none;
+    color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .stat-item,
+:root[data-theme="dark"] .panel-doble {
+    background: var(--color-card-bg);
+    border: none;
+}
+
+:root[data-theme="dark"] .stat-label {
+    color: var(--color-fg-muted);
+}
+
+:root[data-theme="dark"] .stat-value {
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .card-info::before,
+:root[data-theme="dark"] .panel-grafico::before {
+    display: none;
+}
+
+/* Dark theme para métricas especiales */
+:root[data-theme="dark"] .card-especial {
+    backdrop-filter: none;
+    background: var(--color-card-bg);
+    border: none;
+}
+
+/* Sin líneas ::before en tema oscuro para consistencia */
+
+/* ===== ESTADOS DE CRISIS (solo para paneles gráficos) ===== */
+
+:root[data-crisis="medium"] .panel-grafico::before {
+    background: linear-gradient(90deg,
+        var(--color-warning) 0%,
+        var(--color-accent) 50%,
+        var(--color-success) 100%);
+}
+
+:root[data-crisis="high"] .panel-grafico::before {
+    background: linear-gradient(90deg,
+        var(--color-danger) 0%,
+        var(--color-warning) 50%,
+        var(--color-danger) 100%);
+}
+
+/* ===== RESPONSIVE PARA MÉTRICAS ESPECIALES ===== */
+
+/* Tablet - menos separación entre secciones */
+@media (max-width: 768px) {
+    .dashboard-grid-especial {
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: var(--space-3);
+        margin-top: var(--space-2);
+    }
+}
+
+/* Mobile - mínima separación entre secciones */
+@media (max-width: 480px) {
+    .dashboard-grid-especial {
+        grid-template-columns: 1fr;
+        gap: var(--space-2);
+        margin-top: var(--space-1);
+    }
+
+    .card-especial {
+        padding: var(--space-4);
+    }
+
+    .card-especial .card-info-icono {
+        font-size: var(--fs-600);
+        height: 45px;
+        width: 45px;
+    }
+
+    .card-especial .card-valor {
+        font-size: var(--fs-500);
+    }
+
+    .card-especial .card-secundario {
+        font-size: var(--fs-200);
+    }
+}

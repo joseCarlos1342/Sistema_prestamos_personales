@@ -7,6 +7,132 @@
  */
 
 document.addEventListener("DOMContentLoaded", function() {
+    
+    // No ejecutar en la página del simulador
+    if (window.SIMULATOR_PAGE) {
+        return;
+    }
+    
+    // ===== MEJORAS ESPECÍFICAS PARA NUEVO PRÉSTAMO =====
+    initializeNuevoPrestamo();
+    
+    function initializeNuevoPrestamo() {
+        const form = document.querySelector('.formulario-prestamo');
+        if (!form) return;
+        
+        // Auto-llenar fecha actual
+        const fechaInput = form.querySelector('#fecha');
+        if (fechaInput && !fechaInput.value) {
+            fechaInput.value = new Date().toISOString().split('T')[0];
+        }
+        
+        // Formateo automático de números
+        setupNumberFormatting();
+        
+        // Cálculos dinámicos
+        setupDynamicCalculations();
+        
+        // Estado de envío visual
+        setupSubmitState();
+    }
+    
+    function setupNumberFormatting() {
+        const montoInput = document.querySelector('#monto');
+        const interesInput = document.querySelector('#interes');
+        
+        [montoInput, interesInput].forEach(input => {
+            if (!input) return;
+            
+            input.addEventListener('input', function() {
+                // Formatear números mientras se escribe
+                let value = this.value.replace(/[^\d.]/g, '');
+                const parts = value.split('.');
+                if (parts.length > 2) {
+                    value = parts[0] + '.' + parts[1];
+                }
+                if (parts[1] && parts[1].length > 2) {
+                    value = parts[0] + '.' + parts[1].substring(0, 2);
+                }
+                this.value = value;
+            });
+            
+            input.addEventListener('blur', function() {
+                if (this.value && !isNaN(this.value)) {
+                    this.value = parseFloat(this.value).toFixed(2);
+                }
+            });
+        });
+    }
+    
+    function setupDynamicCalculations() {
+        const montoInput = document.querySelector('#monto');
+        const interesInput = document.querySelector('#interes');
+        const cuotasInput = document.querySelector('#cuotas');
+        const frecuenciaSelect = document.querySelector('#frecuencia');
+        
+        if (!montoInput || !interesInput) return;
+        
+        // Mostrar cálculo estimado del interés mensual
+        const showInterestCalculation = () => {
+            const monto = parseFloat(montoInput.value) || 0;
+            const interes = parseFloat(interesInput.value) || 0;
+            const interesAmount = (monto * interes) / 100;
+            
+            if (monto > 0 && interes > 0) {
+                showTempInfo(montoInput, `💰 Interés mensual estimado: $${interesAmount.toLocaleString('es-CO', {minimumFractionDigits: 0, maximumFractionDigits: 0})}`);
+            }
+        };
+        
+        [montoInput, interesInput].forEach(input => {
+            input.addEventListener('blur', showInterestCalculation);
+        });
+    }
+    
+    function setupSubmitState() {
+        const form = document.querySelector('.formulario-prestamo');
+        const submitBtn = form?.querySelector('.btn-registrar');
+        
+        if (!form || !submitBtn) return;
+        
+        form.addEventListener('submit', function() {
+            this.classList.add('enviando');
+            submitBtn.textContent = '💾 Registrando...';
+            submitBtn.disabled = true;
+        });
+    }
+    
+    function showTempInfo(element, message) {
+        // Remover mensaje anterior si existe
+        const existingInfo = element.parentNode.querySelector('.info-temp');
+        if (existingInfo) existingInfo.remove();
+        
+        // Crear nuevo mensaje
+        const info = document.createElement('div');
+        info.className = 'info-temp';
+        info.style.cssText = `
+            font-size: 0.875rem;
+            color: #059669;
+            margin-top: 0.25rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        `;
+        info.textContent = message;
+        
+        element.parentNode.appendChild(info);
+        
+        // Animación de entrada
+        requestAnimationFrame(() => {
+            info.style.opacity = '1';
+        });
+        
+        // Auto-remover después de 4 segundos
+        setTimeout(() => {
+            if (info.parentNode) {
+                info.style.opacity = '0';
+                setTimeout(() => info.remove(), 300);
+            }
+        }, 4000);
+    }
     /**
      * Valida que un campo contenga un número decimal válido
      * @param {HTMLInputElement} input - El elemento input a validar

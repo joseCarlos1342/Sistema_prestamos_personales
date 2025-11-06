@@ -1,0 +1,278 @@
+
+{% extends "base.html" %}
+{% block title %}Dashboard de Auditoría - Gestión de Préstamos{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/audit-dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="audit-dashboard">
+    <div class="audit-header">
+        <h1>📋 Dashboard de Auditoría</h1>
+        <div class="audit-subtitle">
+            Sistema de trazabilidad completa con análisis de riesgos
+        </div>
+    </div>
+
+
+    <!-- Estadísticas Generales -->
+    {% if stats and stats.general %}
+    <div class="stats-overview">
+        <div class="stat-card">
+            <div class="stat-number" style="color: #007bff;">
+                {{ stats.general.total_events or 0 }}
+            </div>
+            <div class="stat-label">Eventos Total (30 días)</div>
+            <div class="stat-trend trend-up">Sistema Activo</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-number" style="color: #28a745;">
+                {{ stats.general.unique_users or 0 }}
+            </div>
+            <div class="stat-label">Usuarios Únicos</div>
+            <div class="stat-trend trend-stable">Actividad Normal</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-number" style="color: #ffc107;">
+                {{ "%.1f"|format(stats.general.avg_risk_score or 0) }}
+            </div>
+            <div class="stat-label">Risk Score Promedio</div>
+            {% set avg_risk = stats.general.avg_risk_score or 0 %}
+            {% if avg_risk < 30 %}
+                <div class="stat-trend trend-safe">Riesgo Bajo</div>
+            {% elif avg_risk < 60 %}
+                <div class="stat-trend trend-warning">Riesgo Medio</div>
+            {% else %}
+                <div class="stat-trend trend-critical">Riesgo Alto</div>
+            {% endif %}
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-number" style="color: #dc3545;">
+                {{ stats.general.max_risk_score or 0 }}
+            </div>
+            <div class="stat-label">Risk Score Máximo</div>
+            {% set max_risk = stats.general.max_risk_score or 0 %}
+            {% if max_risk >= 80 %}
+                <div class="stat-trend trend-critical">Alerta Crítica</div>
+            {% elif max_risk >= 50 %}
+                <div class="stat-trend trend-warning">Vigilancia</div>
+            {% else %}
+                <div class="stat-trend trend-safe">Normal</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Distribución por Nivel -->
+    {% if stats.by_level %}
+    <div class="stat-card" style="margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem;">📊 Distribución por Nivel de Auditoría</h3>
+        <div style="display: flex; gap: 2rem; justify-content: space-around; flex-wrap: wrap;">
+            {% for level, count in stats.by_level.items() %}
+                <div style="text-align: center;">
+                    <div class="stat-number" style="font-size: 1.5rem; color:
+                        {% if level == 'critical' %}#dc3545
+                        {% elif level == 'warning' %}#ffc107
+                        {% elif level == 'security' %}#28a745
+                        {% else %}#007bff{% endif %};">
+                        {{ count }}
+                    </div>
+                    <div class="level-badge level-{{ level }}">{{ level.upper() }}</div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <!-- Acciones Administrativas -->
+    <div class="admin-actions">
+        <h3>⚙️ Acciones Administrativas</h3>
+        <div class="action-buttons">
+            <a href="{{ url_for('audit_search') }}" class="btn--primary">
+                🔍 Búsqueda Avanzada
+            </a>
+            <button class="btn--secondary" onclick="location.reload()">
+                🔄 Actualizar Dashboard
+            </button>
+            <button class="btn--danger" onclick="showCleanupModal()">
+                🧹 Limpiar Eventos Antiguos
+            </button>
+        </div>
+
+        <!-- Formulario de limpieza -->
+        <div class="critical-action" id="cleanupForm" style="display: none;">
+            <h4 style="text-align: center;">⚠️ Limpieza de Eventos Antiguos</h4>
+            <p style="text-align: center;">Esta acción eliminará eventos según las políticas de retención configuradas.</p>
+
+            <form method="POST" action="{{ url_for('audit_cleanup') }}" onsubmit="return confirmCleanup();">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+                <div class="cleanup-confirm-input">
+                    <label>Para confirmar, escriba <strong>LIMPIAR</strong>:</label>
+                    <input type="text" name="confirm_cleanup" class="form-control"
+                           placeholder="LIMPIAR" required>
+                </div>
+
+                <div class="retention-policies-info">
+                    <small><strong>⚠️ Políticas de retención:</strong><br>
+                    • INFO: 30 días | • WARNING: 90 días | • CRITICAL: 365 días | • SECURITY: Sin límite</small>
+                </div>
+
+                <div class="cleanup-actions">
+                    <button type="submit" class="btn--danger">🧹 Ejecutar Limpieza</button>
+                    <button type="button" class="btn--secondary" onclick="hideCleanupForm()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Panel de Eventos -->
+    <div class="events-grid">
+        <!-- Eventos Críticos -->
+        <div class="events-panel">
+            <div class="panel-header critical">
+                <span>🚨 Eventos Críticos</span>
+                <span class="badge badge-light">{{ critical_events|length }}</span>
+            </div>
+            <div class="panel-body">
+                {% if critical_events %}
+                    {% for event in critical_events %}
+                        <div class="event-item">
+                            <div class="event-header">
+                                <div class="event-title">{{ event.action }}</div>
+                                <div class="event-time">{{ event.timestamp[:19].replace('T', ' ') }}</div>
+                            </div>
+                            <div class="event-details">
+                                <strong>Usuario:</strong> {{ event.user_id or 'Sistema' }}<br>
+                                <strong>Recurso:</strong> {{ event.resource or 'N/A' }}<br>
+                                <strong>Resultado:</strong> {{ event.result }}
+                            </div>
+                            {% if event.risk_score %}
+                                <div class="event-risk
+                                    {% if event.risk_score >= 80 %}risk-critical
+                                    {% elif event.risk_score >= 60 %}risk-high
+                                    {% elif event.risk_score >= 30 %}risk-medium
+                                    {% else %}risk-low{% endif %}">
+                                    Risk: {{ event.risk_score }}/100
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        ✅ No hay eventos críticos recientes
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Eventos de Seguridad -->
+        <div class="events-panel">
+            <div class="panel-header security">
+                <span>🛡️ Eventos de Seguridad</span>
+                <span class="badge badge-light">{{ security_events|length }}</span>
+            </div>
+            <div class="panel-body">
+                {% if security_events %}
+                    {% for event in security_events %}
+                        <div class="event-item">
+                            <div class="event-header">
+                                <div class="event-title">{{ event.action }}</div>
+                                <div class="event-time">{{ event.timestamp[:19].replace('T', ' ') }}</div>
+                            </div>
+                            <div class="event-details">
+                                <strong>Usuario:</strong> {{ event.user_id or 'Sistema' }}<br>
+                                <strong>IP:</strong> {{ event.ip_address or 'N/A' }}<br>
+                                <strong>Resultado:</strong> {{ event.result }}
+                            </div>
+                            <div class="level-badge level-{{ event.level }}">{{ event.level.upper() }}</div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        📝 No hay eventos de seguridad recientes
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Mis Eventos -->
+    <div class="events-panel">
+        <div class="panel-header">
+            <span>👤 Mis Actividades Recientes</span>
+            <span class="badge badge-secondary">{{ user_events|length }}</span>
+        </div>
+        <div class="panel-body">
+            {% if user_events %}
+                {% for event in user_events[:10] %}
+                    <div class="event-item">
+                        <div class="event-header">
+                            <div class="event-title">{{ event.action }}</div>
+                            <div class="event-time">{{ event.timestamp[:19].replace('T', ' ') }}</div>
+                        </div>
+                        <div class="event-details">
+                            <strong>Categoría:</strong> {{ event.category }}<br>
+                            {% if event.resource %}<strong>Recurso:</strong> {{ event.resource }}<br>{% endif %}
+                            <strong>Resultado:</strong> {{ event.result }}
+                            {% if event.duration_ms %} ({{ event.duration_ms }}ms){% endif %}
+                        </div>
+                        <div class="level-badge level-{{ event.level }}">{{ event.level.upper() }}</div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center text-muted py-4">
+                    📝 No hay actividades registradas
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="text-center" style="margin-top: 2rem;">
+        <a href="{{ url_for('admin_panel') }}" class="btn--secondary">
+            ← Volver al Panel Administrativo
+        </a>
+    </div>
+</div>
+
+<script>
+function showCleanupModal() {
+    document.getElementById('cleanupForm').style.display = 'block';
+    // Cancelar auto-refresh durante el proceso de limpieza
+    if (autoRefreshTimer) {
+        clearTimeout(autoRefreshTimer);
+        console.log('Auto-refresh cancelado: formulario de limpieza activo');
+    }
+}
+
+function hideCleanupForm() {
+    document.getElementById('cleanupForm').style.display = 'none';
+}
+
+function confirmCleanup() {
+    const confirmText = document.querySelector('input[name="confirm_cleanup"]').value.trim().toUpperCase();
+
+    if (confirmText !== 'LIMPIAR') {
+        alert('Debe escribir exactamente "LIMPIAR" para confirmar la acción.');
+        return false;
+    }
+
+    return confirm('⚠️ ADVERTENCIA: Esta acción eliminará eventos antiguos de forma permanente según las políticas de retención.\n\n¿Está seguro de continuar?');
+}
+
+// Auto-refresh cada 5 minutos (pero no si hay alertas activas)
+const autoRefreshTimer = setTimeout(function() {
+    // No recargar si hay alertas activas
+    if (window.Alerts && window.Alerts.count() > 0) {
+        console.log('Auto-refresh cancelado: hay alertas activas');
+        return;
+    }
+    location.reload();
+}, 300000);
+</script>
+
+{% endblock %}

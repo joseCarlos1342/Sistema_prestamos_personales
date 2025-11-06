@@ -14,7 +14,7 @@ The application runs on `http://localhost:5000` by default (configurable via POR
 ```cmd
 gestion_de_creditos.bat
 ```
-Convenience script that activates virtual environment and starts the application.
+Convenience script that activates virtual environment and starts the application. Note: Update the path in the .bat file to match your project location.
 
 ### Database Initialization
 ```bash
@@ -75,10 +75,14 @@ python security_validator.py
 - System monitoring: `logs`, `alertas_flujo`, `configuracion_flujo`
 
 ### Frontend Architecture
-- **36 HTML templates** with responsive design and WCAG 2.1 accessibility
-- **Progressive Web App (PWA)** with service worker (`static/sw.js`)
+- **36+ HTML templates** with responsive design and WCAG 2.1 accessibility
+- **Progressive Web App (PWA)** with service worker (`static/sw.js`) and manifest (`static/manifest.json`)
 - **JavaScript modules**: Real-time validation, search system, performance optimization
-- **CSS architecture**: Modern flexbox/grid layout with loading states
+- **Modern CSS architecture**: ITCSS + BEM methodology with design system
+  - **Core styles**: Variables, themes, reset, typography, layout utilities, motion
+  - **Component library**: Modular CSS components (buttons, forms, tables, cards, etc.)
+  - **Design tokens**: Fluid typography, responsive breakpoints, crisis states
+  - **Accessibility**: WCAG 2.2 AA compliant with focus management and reduced motion support
 
 ### Security Implementation
 - **Multi-layer authentication**: bcrypt hashing, security questions, session management
@@ -128,3 +132,55 @@ The system uses environment variables for sensitive configuration (SECRET_KEY, d
 - Service worker is at `static/sw.js` - modifications affect offline functionality
 - PWA manifest at `static/manifest.json` defines app behavior when installed
 - Icons directory at `static/icons/` contains various sizes for different platforms
+
+### Frontend Development Patterns
+- **CSS Architecture**: Follow ITCSS + BEM methodology documented in `static/css/README.md`
+- **Component Creation**: Use BEM naming (`block__element--modifier`) and include in appropriate CSS files
+- **Responsive Design**: Mobile-first approach with fluid design tokens and breakpoints
+- **Theme System**: Support for light/dark themes and crisis states (`data-theme`, `data-crisis` attributes)
+- **Performance**: Critical CSS inlined, component styles loaded on demand
+
+## Database Management
+
+### Key Database Files
+- `database.sqlite`: Main application database (18 tables)
+- `security_logs.json`: Security audit trail and login tracking
+- `login_counter.json`: Failed login attempt monitoring
+
+### Database Migrations
+The system uses automatic migrations executed at startup in `app.py`:
+- All migration functions are in `db.py` and follow the pattern `migrar_*`
+- Run `python -c "from db import crear_base_datos; crear_base_datos()"` to initialize from scratch
+
+## Dependencies and Tech Stack
+
+### Core Backend Dependencies (from requirements.txt)
+- **Flask 2.3+**: Core web framework with 65+ routes
+- **bcrypt 4.0+**: Secure password hashing
+- **ReportLab 4.0+**: Professional PDF generation
+- **python-dateutil**: Advanced date/time calculations
+- **psutil 7.0+**: System resource monitoring
+- **Pillow 11.3+**: Image processing for icons/assets
+- **Flask-Session & Flask-WTF**: Session management and form handling
+
+### Development and Testing
+- **No formal test framework**: Use individual module execution for validation
+- **Module testing**: Each core module can be run standalone for verification
+- **Dependency validation**: Use `pip check` to verify package integrity
+
+## Important Development Instructions
+
+### Core Principles
+- Follow existing patterns - the system has clear separation of concerns
+- Use existing utilities in `utils.py` for financial calculations
+- Maintain security patterns established in `security_middleware.py`
+- All database operations must use context managers from `db.py`
+
+### File Structure Conventions
+- All business routes are centralized in `app.py` (65+ endpoints)
+- Database layer is completely abstracted in `db.py` with context managers for all operations
+- Authentication logic is isolated in `auth.py` with decorators
+- Utilities for loan calculations are in `utils.py`
+- Security middleware handles rate limiting and validation
+- Frontend assets organized in `static/` with CSS following ITCSS architecture
+- Templates in `templates/` with consistent base template inheritance

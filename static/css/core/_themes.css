@@ -1,0 +1,143 @@
+/* ============================================================================
+   SISTEMA DE TEMAS - CRISIS STATES + LIGHT/DARK MODE
+   ============================================================================ */
+
+/* ===== CRISIS STATES: COLORES DE ACENTO Y ATENCIÓN ===== */
+
+/* Low crisis (estado normal) */
+:root[data-crisis="low"] {
+  --color-accent: var(--color-primary);
+  --color-attention: var(--color-info);
+  --color-accent-bg: var(--color-info-bg);
+  --color-accent-border: var(--color-info-border);
+}
+
+/* Medium crisis (advertencia/precaución) */
+:root[data-crisis="medium"] {
+  --color-accent: var(--color-warning);
+  --color-attention: #d69e2e;
+  --color-accent-bg: var(--color-warning-bg);
+  --color-accent-border: var(--color-warning-border);
+}
+
+/* High crisis (urgente/crítico) */
+:root[data-crisis="high"] {
+  --color-accent: var(--color-danger);
+  --color-attention: #e53e3e;
+  --color-accent-bg: var(--color-danger-bg);
+  --color-accent-border: var(--color-danger-border);
+}
+
+/* ===== LIGHT MODE (por defecto) ===== */
+:root[data-theme="light"] {
+  --color-bg: #fff;
+  --color-fg: #121216;
+  --color-surface: #f6f7fb;
+  --color-border: #e2e8f0;
+  --color-muted: #64748b;
+
+  /* Colores específicos light */
+  --color-nav-bg: #fff;
+  --color-nav-border: var(--color-border);
+  --color-card-bg: #fff;
+  --color-input-bg: #fff;
+  --color-input-border: var(--color-border);
+  
+  /* Estados de hover/focus en light */
+  --color-hover-bg: #f1f5f9;
+  --color-focus-ring: rgba(59, 130, 246, 0.5);
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] {
+  --color-bg: #0e0f12;
+  --color-fg: #f5f7fb;
+  --color-surface: #17181c;
+  --color-border: #2a2d36;
+  --color-muted: #94a3b8;
+
+  /* Ajustar colores primarios para dark */
+  --color-primary: #6aa8ff;
+  --color-primary-contrast: #0b0c10;
+  --color-primary-hover: #5a9aef;
+
+  /* Colores específicos dark */
+  --color-nav-bg: var(--color-surface);
+  --color-nav-border: var(--color-border);
+  --color-card-bg: var(--color-surface);
+  --color-input-bg: var(--color-surface);
+  --color-input-border: var(--color-border);
+
+  /* Estados de hover/focus en dark */
+  --color-hover-bg: #1f2937;
+  --color-focus-ring: rgba(106, 168, 255, 0.4);
+
+  /* Ajustar colores semánticos para mejor contraste */
+  --color-success: #34d399;
+  --color-success-bg: rgba(16, 185, 129, 0.1);
+  --color-success-border: rgba(16, 185, 129, 0.3);
+
+  --color-warning: #fbbf24;
+  --color-warning-bg: rgba(245, 158, 11, 0.1);
+  --color-warning-border: rgba(245, 158, 11, 0.3);
+
+  --color-danger: #f87171;
+  --color-danger-bg: rgba(239, 68, 68, 0.1);
+  --color-danger-border: rgba(239, 68, 68, 0.3);
+
+  --color-info: #60a5fa;
+  --color-info-bg: rgba(59, 130, 246, 0.1);
+  --color-info-border: rgba(59, 130, 246, 0.3);
+
+  /* Sombras ajustadas para dark mode */
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-2: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+  --shadow-3: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+  --shadow-4: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 10px 10px -5px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== INICIALIZACIÓN AUTOMÁTICA CON PREFERS-COLOR-SCHEME ===== */
+/* Solo se aplica si no hay data-theme explícito */
+:root:not([data-theme]) {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-bg: #0e0f12;
+    --color-fg: #f5f7fb;
+    --color-surface: #17181c;
+    --color-border: #2a2d36;
+    --color-muted: #94a3b8;
+    
+    --color-primary: #6aa8ff;
+    --color-primary-contrast: #0b0c10;
+    --color-nav-bg: var(--color-surface);
+    --color-card-bg: var(--color-surface);
+    --color-input-bg: var(--color-surface);
+    --color-input-border: var(--color-border);
+    --color-hover-bg: #1f2937;
+    --color-focus-ring: rgba(106, 168, 255, 0.4);
+    
+    --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-2: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* ===== TRANSICIONES SUAVES PARA CAMBIO DE TEMA ===== */
+*, 
+*::before, 
+*::after {
+  transition: 
+    background-color var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard),
+    color var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard);
+}
+
+/* Desactivar transiciones durante cambios rápidos de tema */
+.theme-changing *,
+.theme-changing *::before,
+.theme-changing *::after {
+  transition-duration: 0ms !important;
+}

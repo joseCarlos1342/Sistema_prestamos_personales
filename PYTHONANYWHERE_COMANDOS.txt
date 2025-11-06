@@ -1,0 +1,279 @@
+═══════════════════════════════════════════════════════════════════════════
+    COMANDOS PARA PYTHONANYWHERE - SISTEMA DE GESTIÓN DE PRÉSTAMOS
+═══════════════════════════════════════════════════════════════════════════
+
+🔧 INSTALACIÓN INICIAL
+───────────────────────────────────────────────────────────────────────────
+
+# Clonar proyecto desde GitHub
+git clone https://github.com/TU_USUARIO/Negocio-Prestamos.git
+cd Negocio-Prestamos
+
+# Instalar dependencias
+pip3.10 install --user -r requirements.txt
+
+# Ejecutar script de inicialización automática
+python3 init_pythonanywhere.py
+
+
+🔐 CONFIGURACIÓN DE SEGURIDAD
+───────────────────────────────────────────────────────────────────────────
+
+# Generar SECRET_KEY segura
+python3 -c "import secrets; print('SECRET_KEY=' + secrets.token_hex(32))"
+
+# Crear archivo .env desde ejemplo
+cp .env.example .env
+
+# Editar .env (usar nano, vim, o interfaz web)
+nano .env
+
+
+🗄️ BASE DE DATOS
+───────────────────────────────────────────────────────────────────────────
+
+# Crear base de datos desde cero
+python3 -c "from db import crear_base_datos; crear_base_datos()"
+
+# Verificar base de datos creada
+ls -lh database.sqlite
+
+# Verificar tablas creadas
+python3 -c "
+from db import get_db_connection
+conn = get_db_connection()
+cursor = conn.cursor()
+cursor.execute('SELECT name FROM sqlite_master WHERE type=\"table\"')
+print('Tablas:', [row[0] for row in cursor.fetchall()])
+conn.close()
+"
+
+# Backup de base de datos
+cp database.sqlite database-backup-$(date +%Y%m%d-%H%M%S).sqlite
+
+# Backup en directorio específico
+mkdir -p backups
+cp database.sqlite backups/database-$(date +%Y%m%d-%H%M%S).sqlite
+
+
+📦 ACTUALIZACIÓN DE CÓDIGO
+───────────────────────────────────────────────────────────────────────────
+
+# Actualizar desde Git
+cd ~/Negocio-Prestamos
+git pull origin main
+
+# Reinstalar dependencias (si cambiaron)
+pip3.10 install --user -r requirements.txt
+
+# Después de actualizar: Reload en pestaña Web de PythonAnywhere
+
+
+🔍 VERIFICACIÓN Y DIAGNÓSTICO
+───────────────────────────────────────────────────────────────────────────
+
+# Verificar que la app se importa correctamente
+python3 -c "import app; print('✅ App OK')"
+
+# Verificar dependencias instaladas
+pip3.10 check
+
+# Verificar Flask instalado
+python3 -c "import flask; print('Flask version:', flask.__version__)"
+
+# Verificar todas las dependencias críticas
+python3 -c "
+import flask, bcrypt, reportlab, dotenv, PIL, psutil, cryptography
+print('✅ Todas las dependencias instaladas')
+"
+
+# Ver versión de Python
+python3 --version
+
+
+📊 LOGS Y MONITOREO
+───────────────────────────────────────────────────────────────────────────
+
+# Ver error log en tiempo real (Ctrl+C para salir)
+tail -f /var/log/TU_USERNAME.pythonanywhere.com.error.log
+
+# Ver últimas 50 líneas del error log
+tail -50 /var/log/TU_USERNAME.pythonanywhere.com.error.log
+
+# Ver server log
+tail -50 /var/log/TU_USERNAME.pythonanywhere.com.server.log
+
+# Ver logs de seguridad de la app
+tail -20 security_logs.json | python3 -m json.tool
+
+# Ver intentos de login fallidos
+cat login_counter.json | python3 -m json.tool
+
+
+🧹 LIMPIEZA Y MANTENIMIENTO
+───────────────────────────────────────────────────────────────────────────
+
+# Limpiar archivos temporales
+find . -type f -name "*.pyc" -delete
+find . -type d -name "__pycache__" -delete
+
+# Limpiar backups antiguos (más de 30 días)
+find backups/ -name "database-*.sqlite" -mtime +30 -delete
+
+# Ver espacio en disco usado
+du -sh ~/Negocio-Prestamos
+
+# Ver espacio disponible
+df -h
+
+
+🔄 GESTIÓN DE PROCESOS
+───────────────────────────────────────────────────────────────────────────
+
+# Ver procesos de Python corriendo
+ps aux | grep python
+
+# Verificar uso de memoria
+free -h
+
+
+📁 NAVEGACIÓN Y ARCHIVOS
+───────────────────────────────────────────────────────────────────────────
+
+# Ir al directorio del proyecto
+cd ~/Negocio-Prestamos
+
+# Listar archivos (incluyendo ocultos)
+ls -lah
+
+# Ver tamaño de todos los archivos
+ls -lhS
+
+# Buscar archivo por nombre
+find . -name "*.py" | head -20
+
+# Ver contenido de archivo
+cat config.py
+
+# Ver primeras líneas
+head -20 app.py
+
+# Ver últimas líneas
+tail -20 requirements.txt
+
+# Editar archivo con nano
+nano .env
+
+
+🌐 CONFIGURACIÓN WEB
+───────────────────────────────────────────────────────────────────────────
+
+# Contenido mínimo para WSGI file (copiar y pegar):
+
+import sys
+import os
+
+USERNAME = 'TU_USERNAME'  # ← CAMBIAR ESTO
+project_home = f'/home/{USERNAME}/Negocio-Prestamos'
+
+if project_home not in sys.path:
+    sys.path.insert(0, project_home)
+
+from dotenv import load_dotenv
+load_dotenv(os.path.join(project_home, '.env'))
+
+os.environ.setdefault('FLASK_ENV', 'production')
+os.environ.setdefault('DATABASE_PATH', os.path.join(project_home, 'database.sqlite'))
+
+from app import app as application
+
+
+🎨 CONFIGURACIÓN DE STATIC FILES
+───────────────────────────────────────────────────────────────────────────
+
+URL:       /static/
+Directory: /home/TU_USERNAME/Negocio-Prestamos/static
+
+
+🔐 CREDENCIALES POR DEFECTO
+───────────────────────────────────────────────────────────────────────────
+
+Usuario:  admin
+Password: 55118189
+
+⚠️  CAMBIAR INMEDIATAMENTE DESPUÉS DEL PRIMER LOGIN
+
+
+🚨 COMANDOS DE EMERGENCIA
+───────────────────────────────────────────────────────────────────────────
+
+# Si todo está roto, reiniciar desde cero:
+
+# 1. Backup de datos actuales
+cp database.sqlite ~/database-backup-emergency.sqlite
+cp .env ~/env-backup
+
+# 2. Re-clonar proyecto
+cd ~
+mv Negocio-Prestamos Negocio-Prestamos-OLD
+git clone https://github.com/TU_USUARIO/Negocio-Prestamos.git
+cd Negocio-Prestamos
+
+# 3. Restaurar configuración
+cp ~/env-backup .env
+cp ~/database-backup-emergency.sqlite database.sqlite
+
+# 4. Reinstalar dependencias
+pip3.10 install --user -r requirements.txt
+
+# 5. Reload en pestaña Web
+
+
+💰 UPGRADE A PLAN PAGO
+───────────────────────────────────────────────────────────────────────────
+
+# Crear virtualenv (solo plan pago)
+mkvirtualenv --python=/usr/bin/python3.10 prestamos-env
+
+# Activar virtualenv
+workon prestamos-env
+
+# Instalar dependencias en virtualenv
+pip install -r ~/Negocio-Prestamos/requirements.txt
+
+# Actualizar WSGI file para usar virtualenv (descomentar líneas)
+
+
+📞 INFORMACIÓN DE AYUDA
+───────────────────────────────────────────────────────────────────────────
+
+Documentación completa:     DEPLOY_PYTHONANYWHERE.md
+Guía rápida:               QUICKSTART_PYTHONANYWHERE.md
+Configuración general:      CLAUDE.md
+Variables de entorno:       .env.example
+
+Foro PythonAnywhere:       https://www.pythonanywhere.com/forums/
+Help docs:                 https://help.pythonanywhere.com/
+Soporte:                   support@pythonanywhere.com
+
+
+✅ CHECKLIST DE VERIFICACIÓN
+───────────────────────────────────────────────────────────────────────────
+
+[ ] Código clonado en ~/Negocio-Prestamos
+[ ] Dependencias instaladas (pip3.10 install)
+[ ] Archivo .env creado con SECRET_KEY
+[ ] Base de datos creada (database.sqlite existe)
+[ ] Web App configurada en pestaña Web
+[ ] WSGI file actualizado con USERNAME correcto
+[ ] Static files configurados (/static/)
+[ ] App reloaded (botón verde)
+[ ] Puede acceder a la URL
+[ ] Login funciona
+[ ] Password de admin cambiado
+[ ] Backup de base de datos creado
+
+
+═══════════════════════════════════════════════════════════════════════════
+                    ÚLTIMA ACTUALIZACIÓN: 2025-11-05
+═══════════════════════════════════════════════════════════════════════════

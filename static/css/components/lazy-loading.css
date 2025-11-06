@@ -1,0 +1,319 @@
+/* ============================================================================
+   COMPONENT: LAZY LOADING - VISUAL STATES AND ANIMATIONS
+   ============================================================================ */
+
+/* ===== SKELETON LOADING ANIMATIONS ===== */
+.skeleton-stats .row > div {
+    margin-bottom: var(--space-4);
+}
+
+.skeleton-table .skeleton-row {
+    display: flex;
+    gap: var(--space-4);
+    margin-bottom: var(--space-2);
+    padding: var(--space-2) 0;
+}
+
+.skeleton-chart {
+    height: 200px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(
+        90deg,
+        var(--color-surface) 25%,
+        var(--color-border) 37%,
+        var(--color-surface) 63%
+    );
+    background-size: 400% 100%;
+    animation: skeleton-loading var(--dur-slow) ease-in-out infinite;
+}
+
+.skeleton-default {
+    padding: var(--space-4);
+}
+
+.skeleton-card {
+    height: 120px;
+    border-radius: var(--radius);
+}
+
+.skeleton-row > .skeleton {
+    flex: 1;
+}
+
+/* ===== LOADING ANIMATIONS ===== */
+.lazy-loaded {
+    animation: fadeInUp var(--dur-base) var(--ease-decelerate);
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(var(--space-5));
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes skeleton-loading {
+    0% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+/* ===== ERROR STATES ===== */
+.lazy-load-error {
+    text-align: center;
+    padding: var(--space-8);
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius);
+    margin: var(--space-4);
+}
+
+.lazy-load-error .error-icon {
+    font-size: var(--fs-600);
+    margin-bottom: var(--space-3);
+    display: block;
+}
+
+.lazy-load-error p {
+    margin-bottom: var(--space-4);
+    color: var(--color-danger);
+    font-weight: var(--font-weight-medium);
+}
+
+.lazy-load-error .btn {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+    color: var(--color-white);
+}
+
+.lazy-load-error .btn:hover {
+    background: var(--color-danger-dark);
+    border-color: var(--color-danger-dark);
+}
+
+/* ===== TABLE LAZY LOADING ===== */
+.lazy-load-more-row {
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+}
+
+.lazy-load-more-row td {
+    padding: var(--space-4);
+    border: none;
+}
+
+.loading-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+}
+
+.loading-placeholder .skeleton {
+    width: 200px;
+    height: var(--space-4);
+    margin-bottom: var(--space-2);
+}
+
+.loading-placeholder small {
+    font-size: var(--fs-200);
+    color: var(--color-muted);
+}
+
+/* ===== IMAGE LAZY LOADING ===== */
+img[data-lazy-src] {
+    transition: opacity var(--dur-base) var(--ease-standard);
+    background: var(--color-surface);
+    border-radius: var(--radius-sm);
+}
+
+img[data-lazy-src]:not(.lazy-loaded) {
+    opacity: 0.6;
+    background-image: linear-gradient(
+        90deg,
+        var(--color-surface) 25%,
+        var(--color-border) 37%,
+        var(--color-surface) 63%
+    );
+    background-size: 400% 100%;
+    animation: skeleton-loading var(--dur-slow) ease-in-out infinite;
+}
+
+img.lazy-error {
+    opacity: 0.5;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+}
+
+/* ===== CONTENT STATES ===== */
+[data-lazy-load] {
+    min-height: var(--space-8);
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+[data-lazy-load][aria-busy="true"] {
+    pointer-events: none;
+    opacity: 0.8;
+}
+
+[data-lazy-load].lazy-loaded {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* ===== ACCESSIBILITY ===== */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+/* Focus indicators for lazy loading triggers */
+.lazy-load-trigger:focus,
+.lazy-load-error .btn:focus {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+    .skeleton-chart,
+    img[data-lazy-src]:not(.lazy-loaded),
+    .skeleton {
+        background: repeating-linear-gradient(
+            45deg,
+            var(--color-surface),
+            var(--color-surface) 10px,
+            var(--color-border) 10px,
+            var(--color-border) 20px
+        );
+    }
+}
+
+/* ===== RESPONSIVE DESIGN ===== */
+
+/* TABLET */
+@media (max-width: 768px) {
+    .skeleton-stats .row > div {
+        margin-bottom: var(--space-3);
+    }
+
+    .lazy-load-error {
+        padding: var(--space-6);
+        margin: var(--space-3);
+    }
+
+    .loading-placeholder {
+        padding: var(--space-3);
+    }
+
+    .skeleton-table .skeleton-row {
+        gap: var(--space-3);
+        flex-direction: column;
+    }
+}
+
+/* MOBILE */
+@media (max-width: 480px) {
+    .lazy-load-error {
+        padding: var(--space-4);
+        margin: var(--space-2);
+    }
+
+    .lazy-load-error .error-icon {
+        font-size: var(--fs-500);
+    }
+
+    .loading-placeholder {
+        padding: var(--space-2);
+    }
+
+    .loading-placeholder .skeleton {
+        width: 150px;
+        height: var(--space-3);
+    }
+
+    .skeleton-chart {
+        height: 150px;
+    }
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] .lazy-load-more-row {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] img[data-lazy-src]:not(.lazy-loaded) {
+    background: var(--color-surface);
+}
+
+:root[data-theme="dark"] .skeleton-chart {
+    background: linear-gradient(
+        90deg,
+        var(--color-surface) 25%,
+        var(--color-border) 37%,
+        var(--color-surface) 63%
+    );
+}
+
+/* ===== REDUCED MOTION ===== */
+@media (prefers-reduced-motion: reduce) {
+    .lazy-loaded {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
+
+    .skeleton-chart,
+    img[data-lazy-src]:not(.lazy-loaded),
+    .skeleton {
+        animation: none;
+    }
+
+    img[data-lazy-src] {
+        transition: none;
+    }
+}
+
+/* ===== PRINT STYLES ===== */
+@media print {
+    .lazy-load-error,
+    .loading-placeholder,
+    .skeleton,
+    .skeleton-chart {
+        display: none !important;
+    }
+
+    img[data-lazy-src] {
+        opacity: 1 !important;
+        background: none !important;
+    }
+}
+
+/* ===== DATA SAVER MODE ===== */
+@media (prefers-reduced-data: reduce) {
+    img[data-lazy-src] {
+        background: var(--color-surface);
+    }
+
+    .skeleton-chart,
+    .skeleton {
+        animation-duration: calc(var(--dur-slow) * 2);
+    }
+}

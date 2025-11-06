@@ -1,7 +1,21 @@
 /* 
 Sistema de Loading y Animaciones Optimizado
 Proporciona feedback visual suave y profesional
+Incluye transiciones de página tipo iOS
 */
+
+/* ===== PAGE LOADING - SOLO PARA PRIMERA CARGA ===== */
+/* Eliminadas todas las transiciones de navegación problemáticas */
+
+html.loading {
+    /* Sin efectos visuales - navegación instantánea */
+}
+
+html.is-loaded {
+    /* Sin transiciones - carga instantánea */
+}
+
+/* Sin reglas de transición - navegación instantánea siempre */
 
 /* ===== LOADING OVERLAY GLOBAL ===== */
 .loading-overlay {

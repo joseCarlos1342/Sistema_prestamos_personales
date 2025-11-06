@@ -1,0 +1,346 @@
+/**
+ * Error Pages Styles
+ * Shared styles for all error pages (400, 403, 404, 429, 500)
+ */
+
+.error-page {
+    min-height: 70vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+}
+
+.error-container {
+    max-width: 650px;
+    text-align: center;
+}
+
+.error-icon {
+    margin-bottom: 1.5rem;
+}
+
+.error-icon svg {
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.15));
+}
+
+/* Error 400 - Bad Request */
+.error-400 .error-icon,
+.error-400 .error-title {
+    color: #e67e22;
+}
+
+.error-400 .error-details li:before {
+    color: #e67e22;
+}
+
+/* Error 403 - Forbidden */
+.error-403 .error-icon,
+.error-403 .error-title {
+    color: #e74c3c;
+}
+
+.error-403 .error-details li:before {
+    color: #e74c3c;
+}
+
+/* Error 404 - Not Found */
+.error-404 .error-icon,
+.error-404 .error-title {
+    color: #9b59b6;
+}
+
+.error-404 .error-details li:before {
+    color: #9b59b6;
+}
+
+.error-404 .quick-link:hover {
+    border-color: #9b59b6;
+    box-shadow: 0 4px 12px rgba(155, 89, 182, 0.2);
+}
+
+.error-404 .quick-link svg {
+    color: #9b59b6;
+}
+
+/* Error 429 - Too Many Requests */
+.error-429 .error-icon,
+.error-429 .error-title {
+    color: #f39c12;
+}
+
+.error-429 .error-details li:before {
+    color: #f39c12;
+}
+
+.error-429 .error-icon svg {
+    animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.6;
+    }
+}
+
+/* Error 500 - Server Error */
+.error-500 .error-icon,
+.error-500 .error-title {
+    color: #c0392b;
+}
+
+.error-500 .error-details li:before {
+    color: #c0392b;
+}
+
+.error-title {
+    font-size: 6rem;
+    font-weight: 800;
+    margin: 0;
+    line-height: 1;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.error-subtitle {
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 1rem 0;
+}
+
+.error-message {
+    font-size: 1.1rem;
+    color: var(--text-secondary);
+    margin: 1.5rem 0;
+    line-height: 1.6;
+}
+
+.error-details {
+    background: var(--surface-secondary);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 2rem 0;
+    text-align: left;
+}
+
+.error-details h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+}
+
+.error-details ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.error-details li {
+    padding: 0.5rem 0;
+    padding-left: 1.5rem;
+    position: relative;
+    color: var(--text-secondary);
+}
+
+.error-details li:before {
+    content: "→";
+    position: absolute;
+    left: 0;
+    font-weight: bold;
+}
+
+.error-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 2rem;
+}
+
+.error-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 500;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s;
+    border: none;
+    cursor: pointer;
+}
+
+.error-actions .btn-primary {
+    background: #3498db;
+    color: white;
+}
+
+.error-actions .btn-primary:hover {
+    background: #2980b9;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
+}
+
+.error-actions .btn-secondary {
+    background: var(--surface-secondary);
+    color: var(--text-primary);
+    border: 2px solid var(--border-primary);
+}
+
+.error-actions .btn-secondary:hover:not(:disabled) {
+    background: var(--surface-tertiary);
+    transform: translateY(-2px);
+}
+
+.error-actions .btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* 404 Specific - Search Suggestions */
+.search-suggestion {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 2px solid var(--border-primary);
+}
+
+.search-suggestion p {
+    color: var(--text-secondary);
+    margin-bottom: 1.5rem;
+    font-weight: 500;
+}
+
+.quick-links {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.quick-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 1.5rem;
+    background: var(--surface-secondary);
+    border: 2px solid var(--border-primary);
+    border-radius: 8px;
+    text-decoration: none;
+    color: var(--text-primary);
+    transition: all 0.2s;
+    min-width: 120px;
+}
+
+.quick-link:hover {
+    background: var(--surface-tertiary);
+    transform: translateY(-4px);
+}
+
+.quick-link span {
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+/* 429 Specific - Countdown Timer */
+.countdown-timer {
+    background: linear-gradient(135deg, rgba(243, 156, 18, 0.1) 0%, rgba(243, 156, 18, 0.05) 100%);
+    border: 2px solid rgba(243, 156, 18, 0.3);
+    border-radius: 12px;
+    padding: 2rem;
+    margin: 2rem 0;
+}
+
+.countdown-timer svg {
+    color: #f39c12;
+    margin-bottom: 1rem;
+}
+
+.countdown-timer p {
+    color: var(--text-primary);
+    font-weight: 500;
+    margin-bottom: 1rem;
+}
+
+.timer-display {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #f39c12;
+}
+
+.timer-display #countdown {
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+/* 500 Specific - Technical Details */
+.technical-info {
+    background: var(--surface-secondary);
+    border-left: 4px solid #c0392b;
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin: 2rem 0;
+    text-align: left;
+}
+
+.technical-info h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 0.75rem;
+}
+
+.technical-info p {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    margin: 0;
+    line-height: 1.5;
+}
+
+.error-code {
+    font-family: 'Courier New', monospace;
+    background: rgba(0, 0, 0, 0.05);
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .error-title {
+        font-size: 4rem;
+    }
+
+    .error-subtitle {
+        font-size: 1.5rem;
+    }
+
+    .error-actions {
+        flex-direction: column;
+    }
+
+    .error-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .quick-links {
+        flex-direction: column;
+    }
+
+    .quick-link {
+        width: 100%;
+    }
+}
+
+/* Dark Mode Support */
+@media (prefers-color-scheme: dark) {
+    .error-code {
+        background: rgba(255, 255, 255, 0.05);
+    }
+}

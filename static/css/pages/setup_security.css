@@ -1,0 +1,636 @@
+/* ============================================================================
+   SETUP SECURITY - ESTILOS ESPECÍFICOS
+   ============================================================================ */
+
+/* ===== LAYOUT PRINCIPAL ===== */
+.setup-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 32px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    min-height: 100vh;
+    background: transparent;
+}
+
+:root[data-theme="dark"] .setup-container {
+    background: transparent;
+}
+
+.setup-container > header {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-card-border);
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-1);
+    z-index: 90;
+}
+
+/* Dark mode gradient styling for headers */
+:root[data-theme="dark"] .setup-container > header {
+    background: linear-gradient(135deg,
+        rgba(23, 24, 28, 0.95) 0%,
+        rgba(30, 41, 59, 0.9) 100%) !important;
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(59, 130, 246, 0.3);
+    border-radius: var(--radius-lg);
+}
+
+:root[data-theme="dark"] .setup-container > header h1 {
+    color: var(--text-heading) !important;
+}
+
+.setup-container > header::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg,
+        #10b981 0%,
+        #3b82f6 50%,
+        #10b981 100%);
+    border-radius: 8px 8px 0 0;
+}
+
+.titulo-con-icono {
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    margin: 0;
+    line-height: 1.2;
+    justify-content: center;
+}
+
+:root[data-theme="dark"] .titulo-con-icono {
+    color: var(--text-heading);
+}
+
+/* ===== FORMULARIO ===== */
+.setup-form {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-card-border);
+    border-radius: 12px;
+    padding: 40px 32px 32px 32px;
+    box-shadow: var(--shadow-1);
+    border-left: 4px solid var(--color-success);
+}
+
+:root[data-theme="dark"] .setup-form {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-card-border);
+    border-left: 4px solid var(--color-success);
+}
+
+/* ===== ALERTAS ===== */
+.alert {
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 1px solid var(--color-card-border);
+    box-shadow: var(--shadow-1);
+}
+
+.alert-success {
+    background: var(--color-card-bg);
+    border-left: 4px solid var(--color-success);
+    color: var(--text-body);
+}
+
+.alert-error {
+    background: var(--color-card-bg);
+    border-left: 4px solid var(--color-danger);
+    color: var(--text-body);
+}
+
+.alert-warning {
+    background: var(--color-card-bg);
+    border-left: 4px solid var(--color-warning);
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .alert {
+    border: 1px solid var(--color-card-border);
+}
+
+:root[data-theme="dark"] .alert-success {
+    background: var(--color-card-bg);
+    border-left: 4px solid var(--color-success);
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .alert-error {
+    background: var(--color-card-bg);
+    border-left: 4px solid var(--color-danger);
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .alert-warning {
+    background: var(--color-card-bg);
+    border-left: 4px solid var(--color-warning);
+    color: var(--text-body);
+}
+
+/* ===== INFO BOX ===== */
+.info-box {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-card-border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 32px;
+    border-left: 4px solid var(--color-primary);
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--text-body);
+}
+
+.info-box .icon {
+    font-size: 1.25rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.info-box strong {
+    color: var(--text-heading);
+    display: block;
+    margin-bottom: 8px;
+}
+
+:root[data-theme="dark"] .info-box {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-card-border);
+    border-left: 4px solid var(--color-primary);
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .info-box strong {
+    color: var(--text-heading);
+}
+
+/* ===== GRUPOS DE PREGUNTAS ===== */
+.question-group {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-card-border);
+    border-radius: 8px;
+    padding: 32px 24px 24px 24px;
+    margin-bottom: 24px;
+    position: relative;
+    box-shadow: var(--shadow-1);
+}
+
+.question-number {
+    position: absolute;
+    top: -18px;
+    left: 24px;
+    background: linear-gradient(135deg, var(--color-success) 0%, var(--color-success-dark) 100%);
+    color: white;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1rem;
+    box-shadow: var(--shadow-1);
+    border: 2px solid var(--color-card-bg);
+    z-index: 10;
+}
+
+
+/* ===== GRUPOS DE FORMULARIO ===== */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-body);
+    margin-bottom: 8px;
+    line-height: 1.25;
+}
+
+.form-group select,
+.form-group input {
+    width: 100%;
+    padding: 12px 16px;
+    font-size: 1rem;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text-body);
+    background: var(--color-input-bg);
+    border: 2px solid var(--color-input-border);
+    border-radius: 8px;
+    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
+    min-height: 44px;
+    box-sizing: border-box;
+}
+
+.form-group select:focus,
+.form-group input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+    background: var(--color-input-bg-focus);
+}
+
+.form-group select:hover:not(:focus),
+.form-group input:hover:not(:focus) {
+    border-color: var(--color-input-border-hover);
+    background: var(--color-input-bg-hover);
+}
+
+.form-group input::placeholder,
+.form-group select::placeholder {
+    color: var(--text-muted);
+}
+
+/* ===== CUSTOM QUESTIONS ===== */
+#custom1_group,
+#custom2_group,
+#custom3_group {
+    margin-top: 12px;
+    padding: 16px;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-primary);
+    border-radius: 6px;
+}
+
+/* ===== BOTÓN PRINCIPAL ===== */
+.setup-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 18px 24px;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: white;
+    background: linear-gradient(135deg,
+        #10b981 0%,
+        #059669 100%);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
+    min-height: 56px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    text-decoration: none;
+    position: relative;
+    overflow: hidden;
+}
+
+.setup-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.2) 50%,
+        transparent 100%);
+    transition: left 600ms ease;
+}
+
+.setup-btn:hover::before {
+    left: 100%;
+}
+
+.setup-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2), 0 2px 4px rgba(0, 0, 0, 0.05);
+    background: linear-gradient(135deg,
+        #059669 0%,
+        #047857 100%);
+}
+
+.setup-btn:focus-visible {
+    outline: 2px solid rgba(16, 185, 129, 0.5);
+    outline-offset: 2px;
+}
+
+/* ===== FORM ACTIONS ===== */
+.form-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 32px;
+}
+
+/* ===== SKIP OPTION MEJORADA ===== */
+.skip-option {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-warning);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-1);
+    border-left: 4px solid var(--color-warning);
+}
+
+.skip-option::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg,
+        var(--color-warning) 0%,
+        var(--color-danger) 50%,
+        var(--color-warning) 100%);
+    opacity: 0.6;
+}
+
+.skip-warning {
+    font-size: 0.875rem;
+    color: var(--text-body);
+    line-height: 1.5;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background: var(--color-card-bg);
+    border-radius: 6px;
+    border: 1px solid var(--color-warning);
+}
+
+.skip-warning strong {
+    color: var(--text-heading);
+    font-weight: 600;
+}
+
+.skip-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    color: var(--color-danger);
+    text-decoration: underline;
+    font-weight: 500;
+    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-danger);
+}
+
+.skip-link:hover {
+    color: var(--color-danger-dark);
+    text-decoration: none;
+    background: var(--color-danger-light);
+    border-color: var(--color-danger);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-1);
+}
+
+/* ===== VALIDATION STATES ===== */
+.form-group select:invalid,
+.form-group input:invalid {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+}
+
+.form-group select:valid,
+.form-group input:valid {
+    border-color: var(--color-success);
+}
+
+/* ===== RESPONSIVE DESIGN ===== */
+
+/* TABLET LANDSCAPE */
+@media (max-width: 767px) {
+    .setup-container {
+        padding: 16px 8px;
+        gap: 24px;
+    }
+
+    .setup-form {
+        padding: 32px 16px 24px 16px;
+    }
+
+    .question-group {
+        padding: 28px 16px 20px 16px;
+        margin-bottom: 20px;
+    }
+
+    .question-number {
+        width: 32px;
+        height: 32px;
+        font-size: 0.875rem;
+        left: 20px;
+        top: -16px;
+    }
+
+    .titulo-con-icono {
+        font-size: 1.5rem;
+    }
+
+    .form-group select,
+    .form-group input {
+        font-size: 16px;
+    }
+
+    .info-box {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+    }
+}
+
+/* MOBILE */
+@media (max-width: 480px) {
+    .setup-container {
+        padding: 12px 4px;
+        gap: 20px;
+    }
+
+    .setup-form {
+        padding: 28px 12px 16px 12px;
+    }
+
+    .question-group {
+        padding: 24px 12px 16px 12px;
+        margin-bottom: 16px;
+    }
+
+    .question-number {
+        width: 28px;
+        height: 28px;
+        font-size: 0.75rem;
+        left: 16px;
+        top: -14px;
+    }
+
+    .setup-btn {
+        padding: 16px 20px;
+        font-size: 1rem;
+        min-height: 48px;
+    }
+
+    .form-actions {
+        gap: 12px;
+    }
+
+    .skip-option {
+        padding: 16px;
+    }
+}
+
+/* ===== ACCESSIBILITY ===== */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ===== FOCUS STYLES ===== */
+select:focus-visible,
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 2px;
+}
+
+/* ===== ENHANCED SELECT STYLING ===== */
+select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+    padding-right: 40px;
+    appearance: none;
+}
+
+select:focus {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2310b981' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+}
+
+/* ===== DARK MODE ===== */
+
+/* Question groups */
+:root[data-theme="dark"] .question-group {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-card-border);
+}
+
+:root[data-theme="dark"] .question-number {
+    border: 2px solid var(--color-card-bg);
+    background: linear-gradient(135deg, var(--color-success) 0%, var(--color-success-dark) 100%);
+}
+
+/* Form elements */
+:root[data-theme="dark"] .form-group label {
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .form-group select,
+:root[data-theme="dark"] .form-group input {
+    background: var(--color-input-bg);
+    color: var(--text-body);
+    border: 2px solid var(--color-input-border);
+}
+
+:root[data-theme="dark"] .form-group select:focus,
+:root[data-theme="dark"] .form-group input:focus {
+    border-color: var(--color-primary);
+    background: var(--color-input-bg-focus);
+}
+
+:root[data-theme="dark"] .form-group select:hover:not(:focus),
+:root[data-theme="dark"] .form-group input:hover:not(:focus) {
+    border-color: var(--color-input-border-hover);
+    background: var(--color-input-bg-hover);
+}
+
+:root[data-theme="dark"] .form-group input::placeholder,
+:root[data-theme="dark"] .form-group select::placeholder {
+    color: var(--text-muted);
+}
+
+/* Custom questions */
+:root[data-theme="dark"] #custom1_group,
+:root[data-theme="dark"] #custom2_group,
+:root[data-theme="dark"] #custom3_group {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-primary);
+}
+
+/* Skip option */
+:root[data-theme="dark"] .skip-option {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-warning);
+    border-left: 4px solid var(--color-warning);
+}
+
+:root[data-theme="dark"] .skip-warning {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-warning);
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .skip-warning strong {
+    color: var(--text-heading);
+}
+
+:root[data-theme="dark"] .skip-link {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-danger);
+    color: var(--color-danger);
+}
+
+:root[data-theme="dark"] .skip-link:hover {
+    background: var(--color-danger-light);
+    border-color: var(--color-danger);
+    color: var(--color-danger-dark);
+}
+
+/* Validation states */
+:root[data-theme="dark"] .form-group select:invalid,
+:root[data-theme="dark"] .form-group input:invalid {
+    border-color: var(--color-danger);
+}
+
+:root[data-theme="dark"] .form-group select:valid,
+:root[data-theme="dark"] .form-group input:valid {
+    border-color: var(--color-success);
+}
+
+/* Select dropdown arrow for dark mode */
+:root[data-theme="dark"] select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23d1d5db' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+}
+
+:root[data-theme="dark"] select:focus {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2360a5fa' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+}

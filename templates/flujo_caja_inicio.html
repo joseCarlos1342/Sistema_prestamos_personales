@@ -3,26 +3,744 @@
 {% block title %}Flujo de Caja Proyectado{% endblock %}
 {% block content %}
 
-<main class="seccion-principal">
-    <header>
-        <h1 class="titulo-con-icono">💰 Flujo de Caja Proyectado</h1>
-    </header>
+<style>
+/* ===== FLUJO DE CAJA INICIO - DESIGN SYSTEM COMPLETO ===== */
+
+/* ===== Z-INDEX HIERARCHY - Fix navigation overlay issues ===== */
+/* Asegurar que todos los elementos de contenido estén por debajo del nav */
+.cashflow-container,
+.cashflow-header,
+.alertas-flujo-panel,
+.alerta-flujo-card,
+.alerta-header,
+.metric-card,
+.health-status,
+.card-info,
+.grafico-contenedor,
+.ar-card {
+    position: relative; 
+    z-index: 1;
+}
+
+/* ===== LAYOUT PRINCIPAL ===== */
+.cashflow-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: var(--space-8) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-height: calc(100vh - 80px);
+}
+
+/* ===== HEADER PRINCIPAL ===== */
+.cashflow-header {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(248, 250, 252, 0.9) 100%);
+    backdrop-filter: blur(20px);
+    border: 2px solid rgba(16, 185, 129, 0.15);
+    border-radius: var(--radius-lg);
+    padding: var(--space-8);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-2);
+}
+
+.cashflow-header::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, 
+        #10b981 0%, 
+        #3b82f6 50%,
+        #8b5cf6 100%);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.cashflow-header h1 {
+    font-size: var(--fs-800);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0;
+    line-height: var(--line-height-tight);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+}
+
+/* ===== PANEL DE SALUD FINANCIERA ===== */
+.health-status {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(248, 250, 252, 0.9) 100%);
+    backdrop-filter: blur(20px);
+    border: 2px solid rgba(16, 185, 129, 0.2);
+    border-radius: var(--radius-lg);
+    padding: var(--space-8);
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-2);
+}
+
+.health-indicator {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+}
+
+.health-icon {
+    font-size: 4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 80px;
+    height: 80px;
+    border-radius: var(--radius-full);
+    background: rgba(16, 185, 129, 0.1);
+}
+
+.health-text h3 {
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0 0 var(--space-2) 0;
+}
+
+.health-text p {
+    font-size: var(--fs-400);
+    color: var(--color-muted);
+    margin: 0;
+    line-height: var(--line-height-base);
+}
+
+/* Estados de salud */
+.health-status.saludable {
+    border-color: var(--color-success-border);
+}
+
+.health-status.saludable .health-icon {
+    background: var(--color-success-bg);
+}
+
+.health-status.precaucion {
+    border-color: var(--color-warning-border);
+}
+
+.health-status.precaucion .health-icon {
+    background: var(--color-warning-bg);
+}
+
+.health-status.riesgo {
+    border-color: var(--color-danger-border);
+}
+
+.health-status.riesgo .health-icon {
+    background: var(--color-danger-bg);
+}
+
+/* ===== GRID DE MÉTRICAS ===== */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--space-6);
+}
+
+/* ===== CARDS DE MÉTRICAS ===== */
+.metric-card {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    position: relative;
+    overflow: hidden;
+    transition: all var(--dur-fast) var(--ease-standard);
+    box-shadow: var(--shadow-1);
+}
+
+.metric-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-2);
+    border-color: rgba(var(--color-primary-rgb), 0.3);
+}
+
+.metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-success) 100%);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.metric-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.metric-icon {
+    font-size: 2rem;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--color-primary-rgb), 0.1);
+    border-radius: var(--radius);
+}
+
+.metric-title {
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    margin: 0;
+}
+
+.metric-value {
+    font-size: var(--fs-700);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0 0 var(--space-2) 0;
+    font-family: var(--font-mono);
+}
+
+.metric-description {
+    font-size: var(--fs-300);
+    color: var(--color-muted);
+    margin: 0;
+    line-height: var(--line-height-base);
+}
+
+/* ===== CARD META ESPECIAL ===== */
+.goal-card {
+    background: linear-gradient(135deg, 
+        rgba(var(--color-accent-rgb), 0.1) 0%,
+        rgba(var(--color-primary-rgb), 0.05) 100%);
+    border-color: rgba(var(--color-accent-rgb), 0.2);
+}
+
+.goal-card::before {
+    background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-primary) 100%);
+}
+
+.goal-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+}
+
+.goal-input {
+    background: var(--color-surface);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-fg);
+    font-family: var(--font-mono);
+    transition: all var(--dur-fast) var(--ease-standard);
+}
+
+.goal-input:focus {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px rgba(var(--color-accent-rgb), 0.1);
+}
+
+.goal-options {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.goal-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--fs-300);
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.goal-button {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-6);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+    transition: all var(--dur-fast) var(--ease-standard);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    min-height: 44px;
+}
+
+.goal-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(139, 92, 246, 0.3);
+}
+
+.goal-result {
+    background: rgba(var(--color-accent-rgb), 0.1);
+    border: 1px solid rgba(var(--color-accent-rgb), 0.2);
+    border-radius: var(--radius-sm);
+    padding: var(--space-3);
+    font-size: var(--fs-300);
+    color: var(--color-accent);
+    font-weight: var(--font-weight-medium);
+    margin-top: var(--space-2);
+    line-height: var(--line-height-base);
+}
+
+/* ===== DASHBOARD GRID (SEGUNDA SECCIÓN MÉTRICAS) ===== */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--space-4);
+    margin: var(--space-8) 0;
+}
+
+.card-info {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    transition: all var(--dur-fast) var(--ease-standard);
+    box-shadow: var(--shadow-1);
+}
+
+.card-info:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+    border-color: rgba(var(--color-primary-rgb), 0.3);
+}
+
+.card-info-icono {
+    font-size: 2rem;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--color-primary-rgb), 0.1);
+    border-radius: var(--radius);
+    flex-shrink: 0;
+}
+
+.card-info-contenido h3 {
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-muted);
+    margin: 0 0 var(--space-1) 0;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.card-valor {
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0;
+    font-family: var(--font-mono);
+}
+
+.card-secundario {
+    font-size: var(--fs-200);
+    color: var(--color-danger);
+    margin: var(--space-1) 0 0 0;
+    font-weight: var(--font-weight-medium);
+}
+
+/* ===== ALERTAS FLUJO PANEL ===== */
+.alertas-flujo-panel {
+    background: rgba(var(--color-danger-rgb), 0.03);
+    border: 1px solid rgba(var(--color-danger-rgb), 0.15);
+    border-radius: var(--radius);
+    padding: var(--space-6);
+    margin: var(--space-8) 0;
+    box-shadow: var(--shadow-1);
+}
+
+.subtitulo-seccion {
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0 0 var(--space-6) 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.alertas-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--space-4);
+}
+
+.alerta-flujo-card {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-warning);
+    border-radius: var(--radius-sm);
+    padding: var(--space-4);
+    transition: all var(--dur-fast) var(--ease-standard);
+}
+
+.alerta-flujo-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-1);
+}
+
+.alerta-deficit {
+    border-left-color: var(--color-danger);
+    background: rgba(var(--color-danger-rgb), 0.03);
+}
+
+.alerta-liquidez {
+    border-left-color: var(--color-success);
+    background: rgba(var(--color-success-rgb), 0.03);
+}
+
+.alerta-oportunidad {
+    border-left-color: var(--color-info);
+    background: rgba(var(--color-info-rgb), 0.03);
+}
+
+.alerta-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-2);
+}
+
+.alerta-prioridad {
+    font-size: 1.2rem;
+}
+
+.alerta-fecha {
+    font-size: var(--fs-200);
+    color: var(--color-muted);
+}
+
+.alerta-titulo {
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-fg);
+    margin-bottom: var(--space-2);
+}
+
+.alerta-mensaje {
+    font-size: var(--fs-300);
+    color: var(--color-muted);
+    line-height: var(--line-height-base);
+}
+
+.alertas-ver-mas {
+    text-align: center;
+    margin-top: var(--space-6);
+}
+
+.btn-ver-alertas {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition: all var(--dur-fast) var(--ease-standard);
+    min-height: 44px;
+}
+
+.btn-ver-alertas:hover {
+    background: var(--color-danger);
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(var(--color-danger-rgb), 0.3);
+}
+
+/* ===== GRÁFICO ===== */
+.grafico-contenedor {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-6);
+    margin: var(--space-8) 0;
+    box-shadow: var(--shadow-1);
+}
+
+.grafico-flujo-wrapper {
+    position: relative;
+    height: 400px;
+    width: 100%;
+}
+
+/* ===== ACCIONES RÁPIDAS ===== */
+.acciones-rapidas {
+    margin: var(--space-8) 0;
+}
+
+.titulo-seccion {
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0 0 var(--space-6) 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--space-4);
+}
+
+.ar-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition: all var(--dur-fast) var(--ease-standard);
+    box-shadow: var(--shadow-1);
+    position: relative;
+    overflow: hidden;
+}
+
+.ar-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-accent) 100%);
+}
+
+.ar-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-2);
+    border-color: rgba(var(--color-primary-rgb), 0.3);
+}
+
+.ar-icon {
+    font-size: 2rem;
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--color-primary-rgb), 0.1);
+    border-radius: var(--radius);
+    flex-shrink: 0;
+}
+
+.ar-body {
+    flex: 1;
+}
+
+.ar-title {
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-fg);
+    margin: 0 0 var(--space-1) 0;
+}
+
+.ar-desc {
+    font-size: var(--fs-300);
+    color: var(--color-muted);
+    margin: 0;
+    line-height: var(--line-height-base);
+}
+
+.ar-arrow {
+    font-size: 1.5rem;
+    color: var(--color-primary);
+    flex-shrink: 0;
+    transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.ar-card:hover .ar-arrow {
+    transform: translateX(4px);
+}
+
+/* ===== NAVEGACIÓN ===== */
+.navegacion-principal {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: var(--space-6);
+    background: var(--color-card-bg);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    margin-top: var(--space-8);
+}
+
+.btn-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    color: white;
+    background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition: all var(--dur-fast) var(--ease-standard);
+    box-shadow: 0 8px 25px rgba(107, 114, 128, 0.3);
+    min-height: 44px;
+}
+
+.btn-volver:hover {
+    background: linear-gradient(135deg, #4b5563 0%, #374151 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 35px rgba(107, 114, 128, 0.4);
+}
+
+/* ===== RESPONSIVE DESIGN ===== */
+@media (max-width: 1023px) {
+    .cashflow-container {
+        padding: var(--space-6) var(--space-3);
+        gap: var(--space-6);
+    }
+    
+    .metrics-grid,
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .cashflow-header h1 {
+        font-size: var(--fs-700);
+    }
+    
+    .health-indicator {
+        flex-direction: column;
+        text-align: center;
+        gap: var(--space-4);
+    }
+    
+    .alertas-grid,
+    .ar-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .grafico-flujo-wrapper {
+        height: 300px;
+    }
+}
+
+@media (max-width: 767px) {
+    .cashflow-container {
+        padding: var(--space-4) var(--space-2);
+        gap: var(--space-4);
+    }
+    
+    .cashflow-header {
+        padding: var(--space-6) var(--space-4);
+    }
+    
+    .cashflow-header h1 {
+        font-size: var(--fs-600);
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+    
+    .metric-card {
+        padding: var(--space-4);
+    }
+    
+    .health-status {
+        padding: var(--space-6) var(--space-4);
+    }
+    
+    .goal-options {
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+    
+    .ar-card {
+        flex-direction: column;
+        text-align: center;
+        gap: var(--space-3);
+    }
+    
+    .ar-arrow {
+        display: none;
+    }
+    
+    .dashboard-grid {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: var(--space-3);
+    }
+}
+
+/* ===== ACCESSIBILITY ===== */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+</style>
+
+<main class="cashflow-container">
+    <div class="cashflow-header">
+        <h1>💰 Flujo de Caja Proyectado</h1>
+    </div>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
 
-    <section aria-labelledby="salud-financiera" class="salud-financiera-panel">
+    <section aria-labelledby="salud-financiera" class="health-status {{ resumen.salud_financiera|lower }}">
         <h2 id="salud-financiera" class="sr-only">Estado de salud financiera</h2>
         
-        <div class="salud-indicador salud-{{ resumen.salud_financiera|lower }}">
-            <div class="salud-icono" aria-hidden="true">
+        <div class="health-indicator">
+            <div class="health-icon" aria-hidden="true">
                 {% if resumen.salud_financiera == 'SALUDABLE' %}💚
                 {% elif resumen.salud_financiera == 'PRECAUCION' %}💛
                 {% elif resumen.salud_financiera == 'RIESGO' %}🧡
                 {% else %}❤️
                 {% endif %}
             </div>
-            <div class="salud-texto">
+            <div class="health-text">
                 <h3>Estado: {{ resumen.salud_financiera|title }}</h3>
                 {% if resumen.salud_financiera == 'SALUDABLE' %}
                     <p>Su flujo de caja está en excelente estado</p>
@@ -37,42 +755,40 @@
         </div>
     </section>
 
-    <section class="panel-intereses-meta">
-        <h2 class="subtitulo-seccion">Intereses reinvertibles y metas</h2>
-        <div class="dashboard-grid">
-            <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">💹</span>
-            <div class="card-info-contenido">
-                <h3>Intereses próximos 30 días</h3>
-                <p class="card-valor">${{ "{:,.2f}".format(resumen.intereses_30d) }}</p>
-                <p class="card-secundario">Proyección solo de intereses por cobrar</p>
+    <section class="metrics-grid">
+        <article class="metric-card">
+            <div class="metric-header">
+                <span class="metric-icon" aria-hidden="true">💹</span>
+                <h3 class="metric-title">Intereses próximos 30 días</h3>
             </div>
-            </article>
+            <p class="metric-value">${{ "{:,.2f}".format(resumen.intereses_30d) }}</p>
+            <p class="metric-description">Proyección solo de intereses por cobrar</p>
+        </article>
 
-            <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">♻️</span>
-            <div class="card-info-contenido">
-                <h3>Intereses totales proyectados</h3>
-                <p class="card-valor">${{ "{:,.2f}".format(resumen.intereses_totales) }}</p>
+        <article class="metric-card">
+            <div class="metric-header">
+                <span class="metric-icon" aria-hidden="true">♻️</span>
+                <h3 class="metric-title">Intereses totales proyectados</h3>
             </div>
-            </article>
+            <p class="metric-value">${{ "{:,.2f}".format(resumen.intereses_totales) }}</p>
+        </article>
 
-            <article class="card-info card-meta">
-            <div class="card-info-contenido">
-                <h3>¿Cuándo tendré un monto para prestar?</h3>
-                <div class="meta-form">
+        <article class="metric-card goal-card">
+            <div class="metric-header">
+                <span class="metric-icon" aria-hidden="true">🎯</span>
+                <h3 class="metric-title">¿Cuándo tendré un monto para prestar?</h3>
+            </div>
+            <div class="goal-form">
                 <label for="montoObjetivo" class="sr-only">Monto objetivo</label>
-                <input id="montoObjetivo" type="number" min="0" step="1000" placeholder="Ej: 500000" />
-                <div class="meta-opciones" style="margin-top: 12px;">
-                    <label><input type="radio" name="tipoMeta" value="interes" checked /> Solo intereses</label>
-                    <label><input type="radio" name="tipoMeta" value="liquidez" /> Liquidez total</label>
+                <input id="montoObjetivo" class="goal-input" type="number" min="0" step="1000" placeholder="Ej: 500000" />
+                <div class="goal-options">
+                    <label class="goal-option"><input type="radio" name="tipoMeta" value="interes" checked /> Solo intereses</label>
+                    <label class="goal-option"><input type="radio" name="tipoMeta" value="liquidez" /> Liquidez total</label>
                 </div>
-                <button id="btnCalcularMeta" type="button" class="btn-primario">Calcular</button>
-                </div>
-                <p id="resultadoMeta" class="card-secundario" aria-live="polite"></p>
+                <button id="btnCalcularMeta" type="button" class="goal-button">Calcular</button>
             </div>
-            </article>
-        </div>
+            <p id="resultadoMeta" class="goal-result" aria-live="polite"></p>
+        </article>
     </section>
 
 
@@ -90,7 +806,7 @@
         <article class="card-info">
             <span class="card-info-icono" aria-hidden="true">📈</span>
             <div class="card-info-contenido">
-                <h3>Proyección Final</h3>
+                <h3>Saldo estimado ({{ resumen.dias_proyeccion }} días)</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(resumen.saldo_final_proyectado) }}</p>
             </div>
         </article>
@@ -98,7 +814,7 @@
         <article class="card-info">
             <span class="card-info-icono" aria-hidden="true">⬆️</span>
             <div class="card-info-contenido">
-                <h3>Ingresos Proyectados</h3>
+                <h3>Efectivo esperado ({{ resumen.dias_proyeccion }} días)</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(resumen.total_ingresos) }}</p>
             </div>
         </article>

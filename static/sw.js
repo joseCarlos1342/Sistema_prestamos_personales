@@ -1,76 +1,135 @@
 // Service Worker para PWA del Sistema de Préstamos
-// Versión 1.0 - Funcionalidades básicas offline
+// Versión 2.0 - Sistema de diseño optimizado + Cache inteligente
 
-const CACHE_NAME = 'prestamos-pwa-v1.0';
+const SW_VERSION = '2.0.1';
+const CACHE_NAMES = {
+    APP_SHELL: `prestamos-shell-v${SW_VERSION}`,
+    ASSETS: `prestamos-assets-v${SW_VERSION}`,
+    API: `prestamos-api-v${SW_VERSION}`,
+    IMAGES: `prestamos-images-v${SW_VERSION}`
+};
+
 const OFFLINE_URL = '/offline.html';
 
-// Archivos críticos para funcionar offline
-const CORE_FILES = [
+// App Shell - Archivos críticos del nuevo sistema de diseño
+const APP_SHELL_FILES = [
     '/',
-    '/static/style.css',
-    '/static/js/validacion.js',
+    '/static/css/app.css', // Nuevo sistema ITCSS
     '/static/manifest.json',
-    '/static/favicon.ico'
+    '/static/favicon.ico',
+    OFFLINE_URL
 ];
 
-// Páginas importantes para cachear
-const PAGES_TO_CACHE = [
+// Assets críticos del sistema de diseño
+const DESIGN_SYSTEM_ASSETS = [
+    '/static/css/app.css',
+    '/static/css/core/_variables.css',
+    '/static/css/core/_themes.css',
+    '/static/js/validacion.js'
+];
+
+// Páginas importantes para offline
+const CRITICAL_PAGES = [
     '/',
     '/dashboard_unificado',
     '/alertas',
     '/clientes',
     '/calendario',
-    '/admin',
-    OFFLINE_URL
+    '/nuevo',
+    '/abonar'
 ];
 
-// Recursos estáticos
-const STATIC_RESOURCES = [
-    '/static/style.css',
-    '/static/js/validacion.js',
+// Iconos y recursos gráficos del PWA
+const PWA_ASSETS = [
+    '/static/icons/icon-192x192.png',
+    '/static/icons/icon-512x512.png',
     '/static/favicon.ico'
 ];
 
-// Instalación del Service Worker
+// ============================================================================
+// INSTALACIÓN DEL SERVICE WORKER
+// ============================================================================
+
 self.addEventListener('install', event => {
-    console.log('[SW] Instalando Service Worker v1.0');
+    console.log(`[SW] Instalando Service Worker v${SW_VERSION}`);
     
     event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => {
-                console.log('[SW] Cacheando archivos principales');
-                return cache.addAll([...CORE_FILES, ...STATIC_RESOURCES]);
+        Promise.all([
+            // Cache App Shell
+            caches.open(CACHE_NAMES.APP_SHELL).then(cache => {
+                console.log('[SW] Cacheando App Shell');
+                return cache.addAll(APP_SHELL_FILES);
+            }),
+            
+            // Cache Assets del sistema de diseño
+            caches.open(CACHE_NAMES.ASSETS).then(cache => {
+                console.log('[SW] Cacheando assets del sistema de diseño');
+                return cache.addAll([...DESIGN_SYSTEM_ASSETS, ...PWA_ASSETS]);
+            }),
+            
+            // Cache páginas críticas
+            caches.open(CACHE_NAMES.API).then(cache => {
+                console.log('[SW] Pre-cacheando páginas críticas');
+                // Solo cachear las páginas más importantes
+                return Promise.allSettled(
+                    CRITICAL_PAGES.slice(0, 3).map(url => 
+                        fetch(url).then(response => {
+                            if (response.ok) {
+                                return cache.put(url, response);
+                            }
+                        }).catch(() => {
+                            console.log(`[SW] No se pudo pre-cachear: ${url}`);
+                        })
+                    )
+                );
             })
-            .then(() => {
-                console.log('[SW] Archivos principales cacheados exitosamente');
-                return self.skipWaiting(); // Activar inmediatamente
-            })
-            .catch(error => {
-                console.error('[SW] Error durante la instalación:', error);
-            })
+        ])
+        .then(() => {
+            console.log('[SW] Instalación completada exitosamente');
+            return self.skipWaiting(); // Activar inmediatamente
+        })
+        .catch(error => {
+            console.error('[SW] Error durante la instalación:', error);
+        })
     );
 });
 
-// Activación del Service Worker
+// ============================================================================
+// ACTIVACIÓN DEL SERVICE WORKER
+// ============================================================================
+
 self.addEventListener('activate', event => {
-    console.log('[SW] Activando Service Worker v1.0');
+    console.log(`[SW] Activando Service Worker v${SW_VERSION}`);
+    
+    const currentCacheNames = Object.values(CACHE_NAMES);
     
     event.waitUntil(
         caches.keys()
             .then(cacheNames => {
+                // Limpiar caches antiguos que no están en la lista actual
                 return Promise.all(
                     cacheNames.map(cacheName => {
-                        // Limpiar caches antiguos
-                        if (cacheName !== CACHE_NAME) {
-                            console.log('[SW] Eliminando cache antiguo:', cacheName);
+                        if (!currentCacheNames.includes(cacheName)) {
+                            console.log('[SW] Eliminando cache obsoleto:', cacheName);
                             return caches.delete(cacheName);
                         }
                     })
                 );
             })
             .then(() => {
-                console.log('[SW] Service Worker activado y listo');
+                console.log('[SW] Service Worker activado y controlando todas las páginas');
                 return self.clients.claim(); // Controlar todas las páginas inmediatamente
+            })
+            .then(() => {
+                // Notificar a todas las páginas que el SW está listo
+                return self.clients.matchAll().then(clients => {
+                    clients.forEach(client => {
+                        client.postMessage({
+                            type: 'SW_ACTIVATED',
+                            version: SW_VERSION
+                        });
+                    });
+                });
             })
     );
 });
@@ -85,9 +144,32 @@ self.addEventListener('fetch', event => {
         return;
     }
     
-    // Estrategia Cache First para recursos estáticos
-    if (request.destination === 'style' || 
-        request.destination === 'script' || 
+    // Estrategia especial para CSS: Network First con cache de fallback
+    if (request.destination === 'style' || url.pathname.endsWith('.css')) {
+        event.respondWith(
+            fetch(request)
+                .then(response => {
+                    console.log('[SW] CSS actualizado desde red:', request.url);
+                    // Cachear la nueva versión
+                    if (response.status === 200 && response.type === 'basic') {
+                        const responseClone = response.clone();
+                        caches.open(CACHE_NAMES.ASSETS)
+                            .then(cache => {
+                                cache.put(request, responseClone);
+                            });
+                    }
+                    return response;
+                })
+                .catch(() => {
+                    console.log('[SW] Red falló, intentando desde cache para CSS:', request.url);
+                    return caches.match(request);
+                })
+        );
+        return;
+    }
+    
+    // Estrategia Cache First para otros recursos estáticos
+    if (request.destination === 'script' || 
         request.destination === 'image' ||
         url.pathname.startsWith('/static/')) {
         
@@ -105,7 +187,7 @@ self.addEventListener('fetch', event => {
                             // Solo cachear respuestas exitosas
                             if (response.status === 200 && response.type === 'basic') {
                                 const responseClone = response.clone();
-                                caches.open(CACHE_NAME)
+                                caches.open(CACHE_NAMES.ASSETS)
                                     .then(cache => {
                                         cache.put(request, responseClone);
                                     });

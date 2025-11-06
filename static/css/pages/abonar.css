@@ -1,0 +1,485 @@
+/* ============================================================================
+   PÁGINA: ABONAR - Registro de Abonos con Filtros
+   Estructura: Contenedor > Secciones > Formularios > Controles
+   ============================================================================ */
+
+/* ===== VARIABLES Y CONFIGURACIÓN BASE ===== */
+.page-abonar {
+    /* Scope para overrides específicos de la página */
+}
+
+/* ===== CONTENEDOR PRINCIPAL ===== */
+.container-unificado {
+    backdrop-filter: blur(15px);
+    background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(139, 92, 246, 0.03) 25%,
+        rgba(43, 108, 176, 0.05) 50%,
+        rgba(16, 185, 129, 0.03) 75%,
+        rgba(255, 255, 255, 0.9) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-3);
+    margin: 0 auto;
+    max-width: 600px;
+    overflow: hidden;
+    position: relative;
+    width: calc(100% - calc(var(--space-4) * 2));
+    z-index: calc(var(--z-sticky) - 10);
+}
+
+.container-unificado::before {
+    background: linear-gradient(90deg, #3182ce 0%, #2c5282 50%, #3182ce 100%);
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+    z-index: 1;
+}
+
+/* ===== SECCIONES ===== */
+
+/* Sección título */
+.seccion-titulo {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding: var(--space-6) var(--space-8) var(--space-4) var(--space-8);
+}
+
+.seccion-titulo h1 {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    gap: var(--space-3);
+    margin: 0;
+}
+
+/* Sección filtro */
+.seccion-filtro {
+    background: rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding: var(--space-6) var(--space-8) var(--space-4) var(--space-8);
+}
+
+/* Sección formulario */
+.seccion-formulario {
+    padding: var(--space-8);
+}
+
+.seccion-formulario fieldset {
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* Sección navegación */
+.seccion-navegacion {
+    background: rgba(255, 255, 255, 0.03);
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    padding: var(--space-6) var(--space-8) var(--space-8) var(--space-8);
+    text-align: center;
+}
+
+/* ===== FORMULARIOS ===== */
+.form-grupo {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+    padding: var(--space-2);
+    transition: background-color var(--dur-base) var(--ease-standard);
+}
+
+.form-grupo:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.form-grupo label {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-medium);
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+
+/* Iconos de formulario */
+.form-grupo label::before {
+    font-size: var(--fs-500);
+    opacity: 0.7;
+}
+
+.form-grupo:has(#prestamo_id) label::before { content: '🎯'; }
+.form-grupo:has(#monto) label::before { content: '💰'; }
+.form-grupo:has(#fecha) label::before { content: '📅'; }
+.form-grupo:has(#tipo) label::before { content: '🏷️'; }
+.form-grupo:has(#observaciones) label::before { content: '📝'; }
+
+/* ===== CONTROLES DE ENTRADA ===== */
+.form-grupo input,
+.form-grupo select,
+.form-grupo textarea {
+    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-sizing: border-box;
+    color: var(--color-fg);
+    font-family: var(--font-base);
+    font-size: var(--fs-400);
+    min-height: 48px;
+    padding: var(--space-4) var(--space-5);
+    transition: all var(--dur-base) var(--ease-standard);
+    width: 100%;
+}
+
+.form-grupo input::placeholder,
+.form-grupo textarea::placeholder {
+    color: var(--color-muted);
+    font-style: italic;
+    opacity: 0.8;
+}
+
+/* Select con icono personalizado */
+.form-grupo select {
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-position: right var(--space-4) center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+    cursor: pointer;
+    padding-right: calc(var(--space-4) + 24px);
+}
+
+/* Estados focus */
+.form-grupo input:focus,
+.form-grupo select:focus,
+.form-grupo textarea:focus {
+    background-color: var(--color-input-bg);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+    outline: none;
+    position: relative;
+    z-index: 1;
+}
+
+/* ===== BOTONES ===== */
+.btn-registrar {
+    background: linear-gradient(135deg, 
+        var(--color-success) 0%, 
+        hsl(from var(--color-success) h s calc(l - 10)) 100%
+    );
+    border: none;
+    border-radius: var(--radius-full);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    color: #fff;
+    cursor: pointer;
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-bold);
+    margin-top: var(--space-6);
+    min-height: 56px;
+    overflow: hidden;
+    padding: var(--space-4) var(--space-6);
+    position: relative;
+    transition: all var(--dur-base) var(--ease-standard);
+    width: 100%;
+}
+
+.btn-registrar:hover {
+    background: linear-gradient(135deg, 
+        hsl(from var(--color-success) h s calc(l + 6)) 0%, 
+        var(--color-success) 100%
+    );
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    transform: translateY(-1px);
+}
+
+.btn-registrar:active {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    transform: translateY(0);
+}
+
+.btn-registrar:focus {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 0 0 3px var(--color-focus-ring);
+    outline: none;
+}
+
+/* ===== FILTROS ===== */
+.filtros-toggle {
+    align-items: center;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-fg);
+    cursor: pointer;
+    display: none;
+    font-weight: var(--font-weight-medium);
+    justify-content: space-between;
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    transition: all var(--dur-fast) var(--ease-standard);
+    width: 100%;
+}
+
+.filtros-toggle:hover {
+    background-color: var(--color-hover-bg);
+    border-color: var(--color-primary);
+}
+
+.toggle-icon {
+    font-size: 0.875em;
+    transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.filtros-toggle[aria-expanded="true"] .toggle-icon {
+    transform: rotate(180deg);
+}
+
+.filtro-form {
+    width: 100%;
+}
+
+.filtro-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.filtro-label {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-medium);
+    gap: var(--space-2);
+}
+
+.filtro-label::before {
+    content: '🔍';
+    font-size: var(--fs-500);
+    opacity: 0.7;
+}
+
+.filtro-control {
+    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-sizing: border-box;
+    color: var(--color-fg);
+    font-family: var(--font-base);
+    font-size: var(--fs-400);
+    min-height: 48px;
+    padding: var(--space-4) var(--space-5);
+    transition: all var(--dur-base) var(--ease-standard);
+    width: 100%;
+}
+
+.filtro-control::placeholder {
+    color: var(--color-muted);
+    font-style: italic;
+    opacity: 0.8;
+}
+
+.filtro-control:focus {
+    background-color: var(--color-input-bg);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+    outline: none;
+}
+
+.ayuda-texto {
+    color: var(--color-muted);
+    font-size: var(--fs-300);
+    font-style: italic;
+}
+
+/* ===== MEDIA QUERIES ===== */
+
+/* Tablet */
+@media (max-width: 768px) {
+    .container-unificado {
+        border-radius: var(--radius-xl);
+        width: calc(100% - var(--space-2) * 2);
+    }
+
+    .seccion-titulo {
+        padding: var(--space-4) var(--space-6) var(--space-3) var(--space-6);
+    }
+
+    .seccion-titulo h1 {
+        font-size: var(--fs-500);
+    }
+
+    .seccion-filtro,
+    .seccion-formulario,
+    .seccion-navegacion {
+        padding: var(--space-4) var(--space-6) var(--space-3) var(--space-6);
+    }
+
+    .filtros-toggle {
+        display: flex !important;
+        margin-bottom: var(--space-4);
+        width: 100%;
+    }
+
+    .filtro-form {
+        display: none;
+        opacity: 0;
+        transform: translateY(-10px);
+        transition: all 0.3s ease;
+    }
+
+    .filtro-form.expanded {
+        display: block;
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .form-grupo {
+        margin-bottom: var(--space-5);
+        padding: var(--space-2);
+    }
+
+    .form-grupo input,
+    .form-grupo select {
+        border-radius: var(--radius);
+        min-height: 44px;
+        padding: 12px 16px;
+    }
+
+    .form-grupo textarea {
+        border-radius: var(--radius);
+        min-height: 88px;
+        padding: 12px 16px;
+    }
+
+    .btn-registrar {
+        border-radius: var(--radius-full);
+        min-height: 48px;
+        padding: 12px var(--space-4);
+    }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+    .container-unificado {
+        border-radius: var(--radius-lg);
+        width: calc(100% - var(--space-1) * 2);
+    }
+
+    .seccion-titulo {
+        padding: var(--space-3) var(--space-4) var(--space-2) var(--space-4);
+    }
+
+    .seccion-titulo h1 {
+        font-size: var(--fs-400);
+        gap: var(--space-2);
+    }
+
+    .seccion-filtro,
+    .seccion-formulario,
+    .seccion-navegacion {
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .form-grupo {
+        margin-bottom: var(--space-4);
+        padding: var(--space-1);
+    }
+
+    .form-grupo input,
+    .form-grupo select,
+    .form-grupo textarea {
+        font-size: var(--fs-300);
+    }
+}
+
+/* ===== TEMA OSCURO ===== */
+
+/* Dark mode gradient styling for headers */
+:root[data-theme="dark"] .container-unificado {
+    background: linear-gradient(135deg,
+        rgba(23, 24, 28, 0.95) 0%,
+        rgba(30, 41, 59, 0.9) 100%) !important;
+    backdrop-filter: blur(10px) !important;
+    border: 2px solid rgba(59, 130, 246, 0.3) !important;
+}
+
+:root[data-theme="dark"] .container-unificado h1 {
+    color: var(--text-heading) !important;
+}
+
+:root[data-theme="dark"] .container-unificado::before {
+    display: none;
+}
+
+:root[data-theme="dark"] .seccion-filtro,
+:root[data-theme="dark"] .seccion-navegacion {
+    background: transparent;
+}
+
+:root[data-theme="dark"] .form-grupo {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .form-grupo:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .form-grupo label {
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .form-grupo input,
+:root[data-theme="dark"] .form-grupo select,
+:root[data-theme="dark"] .form-grupo textarea {
+    backdrop-filter: none;
+    background: var(--color-input-bg);
+    border-color: var(--color-border);
+    color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .form-grupo input:focus,
+:root[data-theme="dark"] .form-grupo select:focus,
+:root[data-theme="dark"] .form-grupo textarea:focus {
+    background: var(--color-surface-elevated);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+:root[data-theme="dark"] .filtro-control {
+    backdrop-filter: none;
+    background: var(--color-input-bg);
+    border-color: var(--color-border);
+    color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .filtro-control:focus {
+    background: var(--color-surface-elevated);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+:root[data-theme="dark"] .ayuda-texto {
+    color: var(--color-fg-muted);
+}
+
+:root[data-theme="dark"] .filtros-toggle {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .filtros-toggle:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-primary);
+}

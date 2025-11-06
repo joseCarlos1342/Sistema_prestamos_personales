@@ -1,0 +1,1183 @@
+/* ============================================================================
+   PÁGINA: CALENDARIO DE PAGOS - Sistema de Gestión de Vencimientos
+   Estructura: Layout > Header > Filtros > Tablas > Calendario > Modales > Responsive
+   ============================================================================ */
+
+/* ===== CONFIGURACIÓN BASE ===== */
+.page-calendario {
+    /* Scope para overrides específicos de la página */
+}
+
+/* ===== LAYOUT PRINCIPAL ===== */
+.seccion-principal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    margin: 0 auto;
+    max-width: 1400px;
+    min-height: calc(100vh - 80px);
+    padding: var(--space-8) var(--space-4);
+}
+
+/* ===== HEADER ===== */
+.seccion-principal header {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-6);
+    position: relative;
+    z-index: calc(var(--z-sticky) - 10);
+    overflow: hidden;
+}
+
+.seccion-principal header::before {
+    background: linear-gradient(90deg,
+        var(--color-primary) 0%,
+        var(--color-accent) 25%,
+        var(--color-success) 50%,
+        var(--color-info) 75%,
+        var(--color-primary) 100%);
+    content: '';
+    height: 4px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.titulo-con-icono {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-700);
+    font-weight: var(--font-weight-bold);
+    gap: var(--space-4);
+    justify-content: center;
+    line-height: 1.2;
+    margin: 0;
+    text-align: center;
+}
+
+.titulo-con-icono::before {
+    content: '📅';
+    font-size: var(--fs-700);
+    display: inline-block;
+    line-height: 1;
+}
+
+.subtitulo-seccion {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+/* ===== FILTROS Y CONTROLES ===== */
+.controles-clientes {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-6);
+}
+
+.filtros-toggle {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-fg);
+    cursor: pointer;
+    display: none;
+    font-weight: var(--font-weight-medium);
+    gap: var(--space-2);
+    justify-content: center;
+    margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    transition: all 0.2s ease;
+    width: 100%;
+}
+
+.filtros-toggle:hover {
+    background: var(--color-hover-bg);
+    border-color: var(--color-primary);
+}
+
+.toggle-icon {
+    transition: transform 0.2s ease;
+}
+
+.filtro-form {
+    display: block;
+}
+
+.filtro-grid {
+    align-items: end;
+    display: grid;
+    gap: var(--space-6);
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+
+.filtro-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.filtro-label {
+    color: var(--color-fg);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    margin-bottom: var(--space-1);
+}
+
+.filtro-control {
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+    min-height: 44px;
+    padding: var(--space-3) var(--space-4);
+    transition: all 0.2s ease;
+    width: 100%;
+}
+
+.filtro-control:focus {
+    border-color: var(--color-primary);
+    box-shadow: var(--color-focus-ring);
+    outline: none;
+}
+
+.filtro-acciones {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.filtro-botones {
+    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    min-height: 44px;
+}
+
+/* ===== BOTONES ===== */
+.btn-filtro {
+    align-items: center;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-fg);
+    cursor: pointer;
+    display: inline-flex;
+    flex: 1;
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    gap: var(--space-1);
+    height: 52px;
+    justify-content: center;
+    min-width: 110px;
+    padding: var(--space-3) var(--space-3);
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.btn-filtro:focus {
+    border-color: var(--color-primary);
+    box-shadow: var(--color-focus-ring);
+    outline: none;
+}
+
+/* Botón Exportar */
+.btn-filtro[onclick*="exportarCalendario"],
+.btn-filtro:first-child {
+    background: linear-gradient(135deg, #10b981, #059669);
+    border-color: #059669;
+    color: white;
+}
+
+.btn-filtro[onclick*="exportarCalendario"]:hover,
+.btn-filtro:first-child:hover {
+    background: linear-gradient(135deg, #059669, #047857);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+    transform: translateY(-1px);
+}
+
+/* Botón Alertas */
+.btn-filtro[onclick*="configurarAlertas"],
+.btn-filtro:last-child {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    border-color: #d97706;
+    color: white;
+}
+
+.btn-filtro[onclick*="configurarAlertas"]:hover,
+.btn-filtro:last-child:hover {
+    background: linear-gradient(135deg, #d97706, #b45309);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+    transform: translateY(-1px);
+}
+
+/* Botón Exportar PDF */
+.btn-exportar-pdf,
+a[href*="export=pdf"] {
+    background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+    border-color: #b91c1c !important;
+    color: white !important;
+}
+
+.btn-exportar-pdf:hover,
+a[href*="export=pdf"]:hover {
+    background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+    border-color: #dc2626 !important;
+    box-shadow: 0 6px 16px rgba(220, 38, 38, 0.5);
+    color: white !important;
+    transform: translateY(-1px);
+}
+
+/* Botón Flujo Caja */
+.btn-flujo-caja {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    border-color: #059669 !important;
+    color: white !important;
+}
+
+.btn-flujo-caja:hover {
+    background: linear-gradient(135deg, #22c55e, #10b981) !important;
+    border-color: #10b981 !important;
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.5);
+    color: white !important;
+    transform: translateY(-1px);
+}
+
+/* Botones navegación del calendario */
+.btn-nav-mes:hover {
+    background: linear-gradient(135deg, #8b5cf6, #7c3aed) !important;
+    border-color: #7c3aed !important;
+    box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+    color: white !important;
+    transform: translateY(-1px);
+}
+
+/* ===== VISTA CONTENIDO ===== */
+.vista-contenido {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-6);
+}
+
+/* ===== TABLAS ===== */
+.tabla-contenedor {
+    -webkit-overflow-scrolling: touch;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+}
+
+.tabla-pagos {
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 1200px;
+    table-layout: fixed;
+    width: 100%;
+}
+
+/* Anchos de columnas */
+.tabla-pagos .col-cliente { width: 24ch; }
+.tabla-pagos .col-dias { width: 10ch; }
+.tabla-pagos .col-estado { width: 12ch; }
+.tabla-pagos .col-fecha { width: 16ch; }
+.tabla-pagos .col-frecuencia { width: 12ch; }
+.tabla-pagos .col-prestamo { width: 10ch; }
+.tabla-pagos .col-saldo { width: 18ch; }
+
+.tabla-pagos th {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-fg);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    padding: var(--space-4);
+    text-align: center;
+}
+
+.tabla-pagos td {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+    padding: var(--space-4);
+    text-align: center;
+    vertical-align: middle;
+}
+
+.tabla-pagos tbody tr:hover {
+    background: var(--color-hover-bg);
+}
+
+.tabla-pagos tbody tr:hover td {
+    background: var(--color-hover-bg);
+}
+
+/* ===== CELDAS DE TABLA ===== */
+.cliente-cell strong {
+    color: var(--color-fg);
+    font-weight: var(--font-weight-semibold);
+}
+
+.cliente-cell small {
+    color: var(--color-muted);
+    display: block;
+    font-size: var(--fs-200);
+    margin-top: var(--space-1);
+}
+
+.fecha-cell time {
+    color: var(--color-fg);
+    font-weight: var(--font-weight-medium);
+}
+
+.dias-info {
+    color: var(--color-muted);
+    display: block;
+    font-size: var(--fs-200);
+    margin-top: var(--space-1);
+}
+
+.link-prestamo {
+    border-radius: var(--radius-sm);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-medium);
+    padding: var(--space-1) var(--space-2);
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.link-prestamo:hover {
+    background: var(--color-primary-bg);
+    color: var(--color-primary-hover);
+}
+
+.saldo-cell {
+    color: var(--color-fg);
+    font-family: var(--font-mono);
+    font-weight: var(--font-weight-semibold);
+}
+
+/* ===== ESTADOS Y BADGES ===== */
+.estado-badge {
+    align-items: center;
+    border-radius: var(--radius);
+    display: inline-flex;
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    gap: 4px;
+    padding: 2px 8px;
+    white-space: nowrap;
+}
+
+.estado-vencido {
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    color: var(--color-danger-text);
+}
+
+.estado-proximo {
+    background: var(--color-warning-bg);
+    border: 1px solid var(--color-warning-border);
+    color: var(--color-warning-text);
+}
+
+.estado-futuro {
+    background: var(--color-success-bg);
+    border: 1px solid var(--color-success-border);
+    color: var(--color-success-text);
+}
+
+.badge-ok {
+    background: var(--color-success-bg);
+    border-radius: var(--radius-sm);
+    color: var(--color-success);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    padding: var(--space-1) var(--space-2);
+}
+
+/* ===== MENSAJE VACÍO ===== */
+.mensaje-vacio-mejorado {
+    color: var(--color-muted);
+    padding: var(--space-16) var(--space-8);
+    text-align: center;
+}
+
+.icono-vacio {
+    font-size: var(--fs-700);
+    margin-bottom: var(--space-4);
+    opacity: 0.7;
+}
+
+.mensaje-vacio-mejorado h3 {
+    color: var(--color-fg);
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-semibold);
+    margin-bottom: var(--space-2);
+}
+
+/* ===== VISTA CALENDARIO ===== */
+.calendario-navegacion {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-4) var(--space-6);
+}
+
+.mes-titulo {
+    color: var(--color-fg);
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-bold);
+    margin: 0;
+    text-transform: capitalize;
+}
+
+.calendario-grid {
+    background: var(--color-border);
+    border-radius: var(--radius-lg);
+    display: grid;
+    gap: 1px;
+    grid-template-columns: repeat(7, 1fr);
+    overflow: hidden;
+}
+
+.calendario-header {
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    padding: var(--space-3);
+    text-align: center;
+}
+
+.calendario-dia {
+    background: var(--color-card-bg);
+    display: flex;
+    flex-direction: column;
+    min-height: 120px;
+    padding: var(--space-2);
+    transition: all 0.2s ease;
+}
+
+.calendario-dia.vacio {
+    background: var(--color-surface);
+    opacity: 0.5;
+}
+
+.calendario-dia.hoy {
+    background: var(--color-primary-bg);
+    border: 2px solid var(--color-primary);
+}
+
+.calendario-dia.tiene-vencidos {
+    background: var(--color-danger-bg);
+    border-left: 4px solid var(--color-danger);
+}
+
+.calendario-dia.tiene-proximos {
+    background: var(--color-warning-bg);
+    border-left: 4px solid var(--color-warning);
+}
+
+.calendario-dia.tiene-eventos {
+    background: var(--color-success-bg);
+    border-left: 4px solid var(--color-success);
+}
+
+.calendario-dia:hover:not(.vacio) {
+    box-shadow: var(--shadow-2);
+    transform: scale(1.02);
+    z-index: 10;
+}
+
+.dia-numero {
+    color: var(--color-fg);
+    font-weight: var(--font-weight-bold);
+    margin-bottom: var(--space-1);
+}
+
+.dia-eventos {
+    align-items: center;
+    background: var(--color-primary);
+    border-radius: 50%;
+    color: white;
+    display: flex;
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-bold);
+    height: 20px;
+    justify-content: center;
+    margin-left: auto;
+    margin-top: auto;
+    width: 20px;
+}
+
+/* ===== LEYENDA CALENDARIO ===== */
+.leyenda-calendario {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    justify-content: center;
+    padding: var(--space-4);
+}
+
+.leyenda-item {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-300);
+    gap: var(--space-2);
+}
+
+.color-vencido, .color-proximo, .color-futuro, .color-hoy {
+    border-radius: var(--radius-sm);
+    height: 16px;
+    width: 16px;
+}
+
+.color-vencido { background: var(--color-danger); }
+.color-proximo { background: var(--color-warning); }
+.color-futuro { background: var(--color-success); }
+.color-hoy { background: var(--color-primary); }
+
+/* ===== NAVEGACIÓN ===== */
+.navegacion-calendario {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    justify-content: center;
+    margin-top: auto;
+    padding-top: var(--space-6);
+}
+
+/* ===== VISTA RESUMEN ===== */
+.resumen-semanal {
+    display: grid;
+    gap: var(--space-6);
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+}
+
+.semana-card {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-6);
+    transition: all 0.2s ease;
+}
+
+.semana-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-2);
+    transform: translateY(-2px);
+}
+
+.semana-header {
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: var(--space-4);
+    padding-bottom: var(--space-3);
+}
+
+.semana-header h4 {
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-bold);
+    margin: 0 0 var(--space-1) 0;
+}
+
+.semana-header small {
+    color: var(--color-muted);
+    font-size: var(--fs-300);
+}
+
+.semana-metricas {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.metrica-semana {
+    align-items: center;
+    background: var(--color-surface);
+    border-radius: var(--radius);
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-3);
+}
+
+.metrica-label {
+    color: var(--color-muted);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+}
+
+.metrica-valor {
+    color: var(--color-fg);
+    font-weight: var(--font-weight-bold);
+}
+
+.eventos-importantes {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-4);
+}
+
+.eventos-importantes h5 {
+    color: var(--color-fg);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    margin: 0 0 var(--space-3) 0;
+    text-transform: uppercase;
+}
+
+.eventos-importantes ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.evento-importante {
+    border-radius: var(--radius);
+    font-size: var(--fs-300);
+    margin-bottom: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+}
+
+.evento-vencido {
+    background: var(--color-danger-bg);
+    border-left: 3px solid var(--color-danger);
+    color: var(--color-danger-text);
+}
+
+.evento-proximo {
+    background: var(--color-warning-bg);
+    border-left: 3px solid var(--color-warning);
+    color: var(--color-warning-text);
+}
+
+.evento-futuro {
+    background: var(--color-success-bg);
+    border-left: 3px solid var(--color-success);
+    color: var(--color-success-text);
+}
+
+/* ===== MODALES ===== */
+.modal-overlay {
+    align-items: center;
+    backdrop-filter: blur(4px);
+    background: rgba(0, 0, 0, 0.5);
+    bottom: 0;
+    display: flex;
+    justify-content: center;
+    left: 0;
+    padding: var(--space-4);
+    position: fixed;
+    right: 0;
+    top: 0;
+    z-index: var(--z-modal);
+}
+
+.modal-contenido {
+    animation: modalSlide 0.3s ease;
+    background: var(--color-card-bg);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-3);
+    max-height: 90vh;
+    max-width: 500px;
+    overflow-y: auto;
+    width: 100%;
+}
+
+@keyframes modalSlide {
+    from { opacity: 0; transform: translateY(-20px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-header {
+    align-items: center;
+    border-bottom: 1px solid var(--color-border);
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-6);
+}
+
+.modal-header h3 {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-bold);
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.btn-cerrar {
+    background: none;
+    border: none;
+    color: var(--color-fg);
+    cursor: pointer;
+    font-size: var(--fs-600);
+    padding: var(--space-2);
+}
+
+.form-pago-rapido, .form-alertas {
+    padding: var(--space-6);
+}
+
+.form-grupo {
+    margin-bottom: var(--space-5);
+}
+
+.form-grupo label {
+    color: var(--color-fg);
+    display: block;
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    margin-bottom: var(--space-2);
+}
+
+.form-grupo input, .form-grupo select, .form-grupo textarea {
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+    padding: var(--space-3) var(--space-4);
+    transition: all 0.2s ease;
+    width: 100%;
+}
+
+.form-grupo input:focus, .form-grupo select:focus, .form-grupo textarea:focus {
+    border-color: var(--color-primary);
+    box-shadow: var(--color-focus-ring);
+    outline: none;
+}
+
+.form-grupo textarea {
+    min-height: 80px;
+    resize: vertical;
+}
+
+.form-grupo input[type="checkbox"] {
+    margin-right: var(--space-2);
+    width: auto;
+}
+
+.form-grupo small {
+    color: var(--color-muted);
+    display: block;
+    font-size: var(--fs-200);
+    margin-top: var(--space-1);
+}
+
+.modal-acciones {
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    gap: var(--space-3);
+    justify-content: flex-end;
+    padding-top: var(--space-4);
+}
+
+/* ===== UTILIDADES ===== */
+.sr-only {
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+/* ===== ANIMACIONES ===== */
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== MEDIA QUERIES ===== */
+
+/* Tablet (1024px) */
+@media (max-width: 1024px) {
+    .calendario-dia {
+        min-height: 100px;
+    }
+}
+
+/* Tablet (768px) */
+@media (max-width: 768px) {
+    .seccion-principal {
+        gap: var(--space-6);
+        padding: var(--space-4) var(--space-2);
+    }
+
+    .seccion-principal header {
+        margin-bottom: var(--space-6);
+        padding: var(--space-6) var(--space-4);
+    }
+
+    .titulo-con-icono {
+        flex-direction: column;
+        font-size: var(--fs-600);
+        gap: var(--space-2);
+    }
+
+    .filtros-toggle {
+        display: flex;
+    }
+
+    .filtro-form {
+        display: none;
+    }
+
+    .filtro-form.active {
+        display: block;
+    }
+
+    .filtro-grid {
+        gap: var(--space-4);
+        grid-template-columns: 1fr;
+    }
+
+    .filtro-botones {
+        flex-direction: row;
+        gap: var(--space-2);
+    }
+
+    .btn-filtro {
+        flex: 1;
+        font-size: var(--fs-200);
+        min-width: 100px;
+        padding: var(--space-2);
+    }
+
+    .tabla-pagos {
+        font-size: var(--fs-200);
+        min-width: 800px;
+    }
+
+    .tabla-pagos .col-saldo {
+        font-size: var(--fs-200);
+        width: 20ch;
+    }
+
+    .tabla-pagos th,
+    .tabla-pagos td {
+        overflow: hidden;
+        padding: var(--space-2) var(--space-1);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .calendario-navegacion {
+        flex-direction: column;
+        gap: var(--space-3);
+        text-align: center;
+    }
+
+    .calendario-dia {
+        font-size: var(--fs-200);
+        min-height: 65px;
+        padding: 4px 2px;
+    }
+
+    .calendario-header {
+        font-size: var(--fs-200);
+        padding: var(--space-2) 4px;
+    }
+
+    .dia-eventos {
+        font-size: var(--fs-100);
+        height: 16px;
+        width: 16px;
+    }
+
+    .resumen-semanal {
+        grid-template-columns: 1fr;
+    }
+
+    .navegacion-calendario {
+        flex-direction: column;
+    }
+
+    .leyenda-calendario {
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+}
+
+/* Mobile (480px) */
+@media (max-width: 480px) {
+    .seccion-principal {
+        padding: var(--space-4) var(--space-1);
+    }
+
+    .seccion-principal header {
+        margin: 0 var(--space-1) var(--space-6);
+        padding: var(--space-4) var(--space-3);
+    }
+
+    .titulo-con-icono {
+        font-size: var(--fs-500);
+    }
+
+    .calendario-dia {
+        min-height: 55px;
+        padding: 2px 1px;
+    }
+
+    .modal-contenido {
+        margin: var(--space-2);
+        max-width: none;
+    }
+
+    .vista-contenido, .controles-clientes {
+        padding: var(--space-4);
+    }
+
+    .filtro-botones {
+        flex-direction: column;
+    }
+
+    .btn-filtro {
+        flex: none;
+        min-width: auto;
+        width: 100%;
+    }
+
+    .tabla-pagos {
+        font-size: var(--fs-100);
+        min-width: 900px;
+    }
+
+    .tabla-pagos .col-saldo {
+        width: 22ch;
+    }
+
+    .tabla-pagos th,
+    .tabla-pagos td {
+        font-size: var(--fs-100);
+        padding: var(--space-1);
+    }
+}
+
+/* Impresión */
+@media print {
+    .filtros-toggle, .controles-clientes, .navegacion-calendario, .modal-overlay {
+        display: none !important;
+    }
+
+    .vista-contenido {
+        border: 1px solid var(--color-border);
+        box-shadow: none;
+    }
+}
+
+/* Accesibilidad */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ===== ELIMINACIÓN DE GRADIENTES INNECESARIOS ===== */
+
+/* Remover líneas de gradiente en cabeceras de resúmenes (no títulos principales) */
+.subtitulo-seccion::before,
+.semana-header::before,
+.semana-header h4::before,
+.resumen-semanal h3::before,
+.metrica-label::before,
+.eventos-importantes h5::before {
+    display: none !important;
+}
+
+/* ===== TEMA OSCURO ===== */
+
+/* Dark mode gradient styling for headers */
+:root[data-theme="dark"] .seccion-principal header {
+    background: linear-gradient(135deg,
+        rgba(23, 24, 28, 0.95) 0%,
+        rgba(30, 41, 59, 0.9) 100%) !important;
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(59, 130, 246, 0.3);
+}
+
+:root[data-theme="dark"] .seccion-principal header h1 {
+    color: var(--text-heading) !important;
+}
+
+:root[data-theme="dark"] .controles-clientes,
+:root[data-theme="dark"] .vista-contenido,
+:root[data-theme="dark"] .calendario-navegacion,
+:root[data-theme="dark"] .leyenda-calendario,
+:root[data-theme="dark"] .semana-card {
+    background: var(--color-card-bg);
+    border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .titulo-con-icono,
+:root[data-theme="dark"] .subtitulo-seccion,
+:root[data-theme="dark"] .mes-titulo,
+:root[data-theme="dark"] .semana-header h4,
+:root[data-theme="dark"] .metrica-valor {
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .filtro-label,
+:root[data-theme="dark"] .leyenda-item {
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .filtro-control {
+    background: var(--color-input-bg);
+    border-color: var(--color-input-border);
+    color: var(--color-input-text);
+}
+
+:root[data-theme="dark"] .filtro-control:focus {
+    border-color: var(--color-input-border-focus);
+}
+
+:root[data-theme="dark"] .tabla-contenedor {
+    background: var(--color-card-bg);
+    border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .tabla-pagos th {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-fg);
+    text-align: center;
+}
+
+:root[data-theme="dark"] .tabla-pagos td {
+    background: var(--color-card-bg);
+    border-color: var(--color-border);
+    color: var(--color-fg);
+    text-align: center;
+    vertical-align: middle;
+}
+
+:root[data-theme="dark"] .tabla-pagos tbody tr:hover td {
+    background: var(--color-hover-bg);
+}
+
+:root[data-theme="dark"] .calendario-grid {
+    background: var(--color-border);
+}
+
+:root[data-theme="dark"] .calendario-header {
+    background: var(--color-surface);
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .calendario-dia {
+    background: var(--color-card-bg);
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .dia-numero {
+    color: var(--color-fg);
+}
+
+:root[data-theme="dark"] .metrica-semana {
+    background: var(--color-surface);
+}
+
+:root[data-theme="dark"] .metrica-label,
+:root[data-theme="dark"] .semana-header small {
+    color: var(--color-muted);
+}
+
+:root[data-theme="dark"] .btn-exportar-pdf,
+:root[data-theme="dark"] a[href*="export=pdf"] {
+    background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+    border-color: #b91c1c !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-exportar-pdf:hover,
+:root[data-theme="dark"] a[href*="export=pdf"]:hover {
+    background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+    border-color: #dc2626 !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-flujo-caja {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    border-color: #059669 !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-flujo-caja:hover {
+    background: linear-gradient(135deg, #22c55e, #10b981) !important;
+    border-color: #10b981 !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-nav-mes:hover {
+    background: linear-gradient(135deg, #8b5cf6, #7c3aed) !important;
+    border-color: #7c3aed !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-filtro[onclick*="exportarCalendario"]:hover,
+:root[data-theme="dark"] .btn-filtro:first-child:hover {
+    background: linear-gradient(135deg, #059669, #047857) !important;
+    border-color: #047857 !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-filtro[onclick*="configurarAlertas"]:hover,
+:root[data-theme="dark"] .btn-filtro:last-child:hover {
+    background: linear-gradient(135deg, #d97706, #b45309) !important;
+    border-color: #b45309 !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-confirmar:hover {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    border-color: #059669 !important;
+    color: white !important;
+}
+
+:root[data-theme="dark"] .btn-cancelar:hover {
+    background: linear-gradient(135deg, #6b7280, #4b5563) !important;
+    border-color: #4b5563 !important;
+    color: white !important;
+}
+
+/* Eliminar gradientes innecesarios también en modo oscuro */
+:root[data-theme="dark"] .subtitulo-seccion::before,
+:root[data-theme="dark"] .semana-header::before,
+:root[data-theme="dark"] .semana-header h4::before,
+:root[data-theme="dark"] .resumen-semanal h3::before,
+:root[data-theme="dark"] .metrica-label::before,
+:root[data-theme="dark"] .eventos-importantes h5::before {
+    display: none !important;
+}

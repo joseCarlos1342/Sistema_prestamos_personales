@@ -1,11 +1,662 @@
 
 {% extends "base.html" %}
 {% block title %}Historial de Abonos{% endblock %}
+
+{% block head %}
+<style>
+/* ============================================================================
+    PÁGINA: HISTORIAL - Historial de abonos y condonaciones de préstamo
+    ============================================================================ */
+
+/* ===== SCOPE DE PÁGINA ===== */
+.page-historial {
+    /* Contenedor de scope para overrides específicos */
+}
+
+/* ===== CONTENEDOR PRINCIPAL ===== */
+.seccion-principal {
+    padding: var(--space-6) 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* ===== HEADER PRINCIPAL ===== */
+.seccion-principal header {
+    margin-bottom: var(--space-8);
+    text-align: center;
+    padding: var(--space-6) var(--space-4);
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.9) 0%, 
+        rgba(139, 92, 246, 0.05) 50%,
+        rgba(255, 255, 255, 0.9) 100%
+    );
+    border-radius: var(--radius-2xl);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-1);
+    backdrop-filter: blur(10px);
+    position: relative;
+    z-index: calc(var(--z-sticky) - 10);
+}
+
+.titulo-con-icono {
+    margin: 0;
+    font-size: var(--fs-700);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    text-align: center;
+    line-height: 1.2;
+}
+
+/* ===== INFORMACIÓN DEL PRÉSTAMO ===== */
+.info-prestamo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-8);
+}
+
+.info-item {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.95) 0%, 
+        rgba(43, 108, 176, 0.03) 50%,
+        rgba(255, 255, 255, 0.9) 100%
+    );
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: var(--space-4);
+    box-shadow: var(--shadow-2);
+    backdrop-filter: blur(10px);
+    transition: all var(--dur-base) var(--ease-standard);
+    position: relative;
+    overflow: hidden;
+    margin: 0;
+}
+
+.info-item:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-3);
+    border-color: var(--color-primary-200);
+}
+
+.info-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, 
+        var(--color-info) 0%, 
+        var(--color-accent) 50%, 
+        var(--color-primary) 100%);
+}
+
+.info-label {
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-fg-subtle);
+    margin: 0 0 var(--space-2) 0;
+    line-height: 1.3;
+}
+
+.info-valor {
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    margin: 0;
+}
+
+/* ===== SECCIÓN ACCIONES CONDONACIÓN ===== */
+.acciones-condonacion {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.95) 0%, 
+        rgba(16, 185, 129, 0.03) 50%,
+        rgba(255, 255, 255, 0.9) 100%
+    );
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    padding: var(--space-6);
+    margin-bottom: var(--space-8);
+    box-shadow: var(--shadow-2);
+    backdrop-filter: blur(10px);
+    position: relative;
+    overflow: hidden;
+}
+
+.acciones-condonacion::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, 
+        var(--color-success) 0%, 
+        var(--color-accent) 50%, 
+        var(--color-primary) 100%);
+}
+
+.acciones-condonacion h2 {
+    margin: 0 0 var(--space-6) 0;
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    line-height: 1.2;
+    text-align: center;
+    justify-content: center;
+}
+
+.botones-condonacion {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* ===== FORMULARIOS CONDONACIÓN ===== */
+.form-condonacion-personalizada {
+    margin: 0;
+    background: linear-gradient(135deg, 
+        rgba(var(--color-primary-rgb), 0.03) 0%,
+        rgba(var(--color-success-rgb), 0.02) 100%);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    box-shadow: var(--shadow-1);
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.form-condonacion-personalizada:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+    background: linear-gradient(135deg, 
+        rgba(var(--color-primary-rgb), 0.05) 0%,
+        rgba(var(--color-success-rgb), 0.03) 100%);
+}
+
+.condonacion-personalizada {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    align-items: center;
+    text-align: center;
+}
+
+.label-condonacion {
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+}
+
+.input-group-condonacion {
+    display: flex;
+    gap: var(--space-3);
+    align-items: stretch;
+    justify-content: center;
+    width: 100%;
+    max-width: 500px;
+}
+
+.input-con-prefijo {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+}
+
+.prefijo-peso {
+    position: absolute;
+    left: var(--space-3);
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-success);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.input-monto-condonar {
+    width: 100%;
+    padding: var(--space-4) var(--space-8) var(--space-4) var(--space-8);
+    font-size: var(--fs-400);
+    font-family: var(--font-sans);
+    color: var(--color-fg);
+    background: var(--color-bg);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    transition: all var(--dur-fast) var(--ease-standard);
+    min-height: 48px;
+    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.input-monto-condonar:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-focus-ring);
+    background: var(--color-surface);
+}
+
+.input-monto-condonar:hover:not(:focus) {
+    border-color: var(--color-primary-300);
+    background: var(--color-hover-bg);
+}
+
+.btn-condonar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-primary-contrast);
+    background: linear-gradient(135deg, 
+        var(--color-success) 0%, 
+        var(--color-accent) 100%);
+    border: none;
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition: all var(--dur-base) var(--ease-standard);
+    min-height: 48px;
+    white-space: nowrap;
+    box-shadow: var(--shadow-2);
+}
+
+.btn-condonar:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-3);
+    background: linear-gradient(135deg, 
+        var(--color-accent) 0%, 
+        var(--color-success) 100%);
+}
+
+.btn-condonar:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.helper-text {
+    font-size: var(--fs-300);
+    color: var(--color-fg-subtle);
+    font-style: italic;
+    text-align: center;
+    max-width: 400px;
+    line-height: 1.4;
+}
+
+/* ===== TABLA CONTENEDOR ===== */
+.tabla-contenedor {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.95) 0%, 
+        rgba(43, 108, 176, 0.03) 50%,
+        rgba(255, 255, 255, 0.9) 100%
+    );
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-3);
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+    margin-bottom: var(--space-8);
+    position: relative;
+}
+
+.tabla-contenedor::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, 
+        var(--color-primary) 0%, 
+        var(--color-accent) 25%,
+        var(--color-info) 50%,
+        var(--color-success) 75%,
+        var(--color-primary) 100%);
+}
+
+.tabla-contenedor h2 {
+    margin: var(--space-4) var(--space-6) var(--space-4) var(--space-6);
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    line-height: 1.2;
+}
+
+/* ===== TABLA HISTORIAL ===== */
+.tabla-historial {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-300);
+    background: transparent;
+}
+
+.tabla-historial thead th {
+    background: linear-gradient(135deg, 
+        var(--color-primary) 0%, 
+        var(--color-accent) 100%);
+    color: var(--color-primary-contrast);
+    padding: var(--space-4) var(--space-3);
+    text-align: left;
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-300);
+    line-height: 1.2;
+    border: none;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.tabla-historial tbody td {
+    padding: var(--space-4) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-fg);
+    line-height: 1.4;
+    vertical-align: top;
+}
+
+.tabla-historial tbody tr:hover {
+    background: rgba(var(--color-primary-rgb), 0.03);
+}
+
+.tabla-historial tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* ===== ALINEACIONES DE TEXTO ===== */
+.texto-derecha {
+    text-align: right;
+}
+
+.texto-izquierda {
+    text-align: left;
+}
+
+.texto-centro {
+    text-align: center;
+    padding: var(--space-8) var(--space-4);
+    color: var(--color-fg-subtle);
+    font-style: italic;
+    font-size: var(--fs-400);
+}
+
+/* ===== BOTONES ELIMINAR ===== */
+.form-inline {
+    display: inline-block;
+    margin: 0;
+}
+
+.eliminar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    font-size: var(--fs-300);
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all var(--dur-fast) var(--ease-standard);
+    text-decoration: none;
+}
+
+.eliminar:hover {
+    background: var(--color-danger);
+    color: var(--color-danger-contrast);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-1);
+}
+
+.eliminar:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* ===== FILA CONDONACIÓN ===== */
+.fila-condonacion {
+    background: rgba(var(--color-success-rgb), 0.02) !important;
+}
+
+.monto-positivo {
+    color: var(--color-success);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.estado-condonado {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-1) var(--space-3);
+    background: var(--color-success-bg);
+    color: var(--color-success);
+    border: 1px solid var(--color-success-border);
+    border-radius: var(--radius-full);
+    font-size: var(--fs-100);
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+/* ===== NAVEGACIÓN PRINCIPAL ===== */
+.navegacion-principal {
+    text-align: center;
+    padding: var(--space-6) 0;
+}
+
+.btn-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-primary-contrast);
+    background: linear-gradient(135deg, 
+        var(--color-primary) 0%, 
+        var(--color-accent) 100%);
+    text-decoration: none;
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-2);
+    transition: all var(--dur-base) var(--ease-standard);
+    min-height: 44px;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-volver:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-3);
+    background: linear-gradient(135deg, 
+        var(--color-accent) 0%, 
+        var(--color-primary) 100%);
+}
+
+.btn-volver:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+/* ===== RESPONSIVE DESIGN ===== */
+@media (max-width: 1023px) {
+    .info-prestamo {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .input-group-condonacion {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-3);
+    }
+    
+    .input-con-prefijo {
+        max-width: none;
+    }
+}
+
+@media (max-width: 767px) {
+    .seccion-principal {
+        padding: var(--space-4) 0;
+    }
+    
+    .seccion-principal header {
+        padding: var(--space-4) var(--space-3);
+        margin-bottom: var(--space-6);
+    }
+    
+    .titulo-con-icono {
+        font-size: var(--fs-600);
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+    
+    .info-prestamo {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
+    }
+    
+    .info-item {
+        padding: var(--space-3);
+    }
+    
+    .info-valor {
+        font-size: var(--fs-400);
+    }
+    
+    .acciones-condonacion {
+        padding: var(--space-4);
+    }
+    
+    .acciones-condonacion h2 {
+        font-size: var(--fs-500);
+        flex-direction: column;
+        gap: var(--space-1);
+    }
+    
+    .input-group-condonacion {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .tabla-contenedor {
+        border-radius: var(--radius);
+        overflow-x: auto;
+    }
+    
+    .tabla-historial {
+        min-width: 600px;
+    }
+    
+    .tabla-historial thead th,
+    .tabla-historial tbody td {
+        padding: var(--space-2);
+        font-size: var(--fs-200);
+    }
+    
+    .tabla-contenedor h2 {
+        margin: var(--space-3) var(--space-4) var(--space-3) var(--space-4);
+        font-size: var(--fs-500);
+    }
+    
+    .eliminar {
+        width: 32px;
+        height: 32px;
+        font-size: var(--fs-200);
+    }
+}
+
+/* ===== DARK MODE SUPPORT ===== */
+:root[data-theme="dark"] .seccion-principal header,
+:root[data-theme="dark"] .info-item,
+:root[data-theme="dark"] .acciones-condonacion,
+:root[data-theme="dark"] .tabla-contenedor {
+    background: linear-gradient(135deg, 
+        rgba(23, 24, 28, 0.95) 0%, 
+        rgba(43, 108, 176, 0.1) 50%,
+        rgba(23, 24, 28, 0.9) 100%
+    );
+    border-color: var(--color-border-dark);
+}
+
+:root[data-theme="dark"] .input-monto-condonar {
+    background: var(--color-surface-dark);
+    color: var(--color-fg-dark);
+    border-color: var(--color-border-dark);
+}
+
+/* ===== CRISIS STATES ===== */
+:root[data-crisis="medium"] .info-item::before,
+:root[data-crisis="medium"] .acciones-condonacion::before,
+:root[data-crisis="medium"] .tabla-contenedor::before {
+    background: linear-gradient(90deg, 
+        var(--color-warning) 0%, 
+        var(--color-accent) 25%,
+        var(--color-primary) 50%,
+        var(--color-warning) 75%,
+        var(--color-warning) 100%);
+}
+
+:root[data-crisis="high"] .info-item::before,
+:root[data-crisis="high"] .acciones-condonacion::before,
+:root[data-crisis="high"] .tabla-contenedor::before {
+    background: linear-gradient(90deg, 
+        var(--color-danger) 0%, 
+        var(--color-warning) 25%,
+        var(--color-danger) 50%,
+        var(--color-warning) 75%,
+        var(--color-danger) 100%);
+}
+</style>
+<style>
+/* === OVERRIDES: Títulos unificados estilo Calendario/Panel de riesgo === */
+.seccion-principal > header {
+  background: linear-gradient(135deg,
+    rgba(var(--color-primary-rgb), 0.08) 0%,
+    rgba(var(--color-accent-rgb), 0.03) 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-8) var(--space-6);
+  box-shadow: var(--shadow-1);
+  position: relative; overflow: hidden;
+}
+.seccion-principal > header::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-accent) 100%);
+}
+.titulo-con-icono .title-text {
+  background: linear-gradient(135deg, var(--color-fg) 0%, var(--color-primary) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.titulo-con-icono .title-icon { color: var(--color-fg); }
+</style>
+{% endblock %}
+
 {% block content %}
 
-<main class="seccion-principal">
+<main class="seccion-principal page-historial">
     <header>
-        <h1 class="titulo-con-icono">📄 Historial de Abonos - Préstamo #{{ prestamo_id }}</h1>
+        <h1 class="titulo-con-icono"><span class="title-icon" aria-hidden="true">📄</span> <span class="title-text">Historial de Abonos - Préstamo #{{ prestamo_id }}</span></h1>
     </header>
 
     <h2 id="info-prestamo" class="sr-only">Información del préstamo</h2>

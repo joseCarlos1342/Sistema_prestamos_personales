@@ -1,0 +1,1416 @@
+/* ============================================================================
+   PÁGINA: CLIENTE DETALLE AVANZADO - Dashboard Crediticio Completo
+   Estructura: Layout > Header > Resumen > Métricas > Paneles > Tablas > Responsive > Dark Mode
+   ============================================================================ */
+
+/* ===== LAYOUT PRINCIPAL ===== */
+.seccion-principal {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: var(--space-6) 0;
+    width: 100%;
+}
+
+.seccion-principal > header {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-1);
+    margin-bottom: var(--space-8);
+    overflow: hidden;
+    padding: var(--space-8) var(--space-6);
+    position: relative;
+    text-align: center;
+    z-index: calc(var(--z-sticky) - 10);
+}
+
+.seccion-principal > header::before {
+    background: var(--color-primary);
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+/* ===== TÍTULOS ===== */
+.titulo-con-icono {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-700);
+    font-weight: var(--font-weight-bold);
+    gap: var(--space-3);
+    justify-content: center;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.titulo-con-icono .title-icon {
+    color: var(--color-fg);
+}
+
+.titulo-con-icono .title-text {
+    color: var(--color-fg);
+}
+
+.subtitulo-seccion {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    gap: var(--space-2);
+    line-height: 1.2;
+    margin: 0 0 var(--space-6) 0;
+}
+
+.subtitulo-panel {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    gap: var(--space-2);
+    line-height: 1.2;
+    margin: 0 0 var(--space-4) 0;
+}
+
+/* ===== RESUMEN EJECUTIVO ===== */
+.resumen-ejecutivo {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
+    color: var(--color-fg);
+    margin-bottom: var(--space-8);
+    padding: var(--space-8);
+    position: relative;
+}
+
+.resumen-ejecutivo::before {
+    background: var(--color-primary);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    content: '';
+    height: 4px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.resumen-layout {
+    align-items: center;
+    display: grid;
+    gap: var(--space-8);
+    grid-template-columns: auto 1fr;
+}
+
+/* ===== PUNTAJE PRINCIPAL ===== */
+.puntaje-principal {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    position: relative;
+}
+
+.puntaje-principal::before {
+    background: var(--color-primary);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.puntaje-numero {
+    font-size: 4rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+}
+
+.puntaje-numero.puntaje-alto {
+    color: var(--color-danger);
+}
+
+.puntaje-numero.puntaje-bajo {
+    color: var(--color-success);
+}
+
+.puntaje-numero.puntaje-medio {
+    color: var(--color-warning);
+}
+
+.puntaje-detalles {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.puntaje-rango {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-100);
+}
+
+/* ===== BADGES DE CATEGORÍA ===== */
+.categoria-badge {
+    border-radius: var(--radius-full);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.05em;
+    padding: var(--space-2) var(--space-4);
+    text-transform: uppercase;
+}
+
+.categoria-badge.categoria-alto {
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    color: var(--color-danger);
+}
+
+.categoria-badge.categoria-bajo {
+    background: var(--color-success-bg);
+    border: 1px solid var(--color-success-border);
+    color: var(--color-success);
+}
+
+.categoria-badge.categoria-medio {
+    background: var(--color-warning-bg);
+    border: 1px solid var(--color-warning-border);
+    color: var(--color-warning);
+}
+
+/* ===== MÉTRICAS PRINCIPALES ===== */
+.metricas-principales {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.metrica-item {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    position: relative;
+    text-align: center;
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.metrica-item::before {
+    background: var(--color-primary);
+    content: '';
+    height: 2px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.metrica-item:hover {
+    background: var(--color-surface-hover);
+    box-shadow: var(--shadow-2);
+    transform: translateY(-2px);
+}
+
+.metrica-label {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.2;
+}
+
+.metrica-valor {
+    color: var(--color-fg);
+    font-size: var(--fs-500);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.1;
+}
+
+/* ===== PANEL RECOMENDACIONES ===== */
+.panel-recomendaciones {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-2);
+    margin-bottom: var(--space-8);
+    padding: var(--space-6);
+    position: relative;
+}
+
+.panel-recomendaciones::before {
+    background: var(--color-primary);
+    content: '';
+    height: 4px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.panel-recomendaciones > h2.subtitulo-seccion {
+    align-items: center;
+    display: flex;
+    gap: var(--space-2);
+}
+
+.lista-recomendaciones {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.recomendacion-card {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: 96px 1fr;
+    min-height: 96px;
+    padding: var(--space-4);
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.recomendacion-card:hover {
+    box-shadow: var(--shadow-2);
+    transform: translateY(-1px);
+}
+
+.recomendacion-card.recomendacion-negativo {
+    background: var(--color-danger-bg);
+    border-color: var(--color-danger-border);
+}
+
+.recomendacion-card.recomendacion-positivo {
+    background: var(--color-success-bg);
+    border-color: var(--color-success-border);
+}
+
+.recomendacion-card.recomendacion-precaucion {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+}
+
+.recomendacion-header {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: var(--space-1);
+    justify-content: center;
+}
+
+.recomendacion-icono {
+    align-items: center;
+    background: var(--color-surface);
+    border-radius: 16px;
+    box-shadow: var(--shadow-1);
+    display: inline-flex;
+    font-size: var(--fs-600);
+    height: 72px;
+    justify-content: center;
+    line-height: 1;
+    width: 72px;
+}
+
+.recomendacion-tipo {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-100);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+}
+
+.recomendacion-mensaje {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    flex: 1;
+    font-size: var(--fs-300);
+    line-height: 1.4;
+    min-height: 60px;
+}
+
+.recomendacion-card .recomendacion-mensaje {
+    display: block;
+}
+
+/* ===== GRID DE ANÁLISIS ===== */
+.analisis-grid {
+    display: grid;
+    gap: var(--space-6);
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: var(--space-8);
+}
+
+.analisis-grid .panel-doble {
+    grid-column: 1 / -1;
+}
+
+.panel-completo {
+    grid-column: 1 / -1;
+}
+
+.panel-doble {
+    grid-column: 1 / -1;
+}
+
+/* ===== PANELES GRÁFICOS ===== */
+.panel-grafico {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-2);
+    padding: var(--space-6);
+    position: relative;
+}
+
+.panel-grafico::before {
+    background: var(--color-primary);
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.grafico-contenedor {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: flex;
+    justify-content: center;
+    min-height: 250px;
+    padding: var(--space-3);
+    position: relative;
+    width: 100%;
+}
+
+.grafico-contenedor canvas {
+    border-radius: var(--radius);
+    height: 100% !important;
+    max-height: 220px;
+    max-width: 100%;
+    width: 100% !important;
+}
+
+/* ===== PANEL ESTADÍSTICAS ===== */
+.panel-estadisticas {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    position: relative;
+}
+
+.panel-estadisticas::before {
+    background: var(--color-primary);
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.estadisticas-lista {
+    display: grid;
+    gap: var(--space-3) var(--space-4);
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0 auto;
+    max-width: 100%;
+}
+
+.estadistica-fila {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 80px;
+    padding: var(--space-3);
+    text-align: center;
+}
+
+.estadistica-label {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+}
+
+.estadistica-valor {
+    color: var(--color-fg);
+    font-size: var(--fs-300);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+}
+
+.acciones-cliente {
+    margin-top: auto;
+}
+
+/* ===== BOTONES ===== */
+.btn-actualizar-puntaje {
+    align-items: center;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    gap: var(--space-2);
+    justify-content: center;
+    padding: var(--space-3) var(--space-4);
+    transition: all var(--dur-base) var(--ease-standard);
+    width: 100%;
+}
+
+.controles-tendencias {
+    margin-top: var(--space-4);
+    text-align: center;
+}
+
+.btn-cargar-tendencias {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-fg);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    transition: all var(--dur-fast) var(--ease-standard);
+}
+
+.btn-cargar-tendencias:hover {
+    background: var(--color-hover-bg);
+    border-color: var(--color-primary-300);
+    transform: translateY(-1px);
+}
+
+.btn-cargar-tendencias:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+    transform: none;
+}
+
+/* ===== PANEL RENTABILIDAD ===== */
+.panel-rentabilidad {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-3);
+    margin-bottom: var(--space-8);
+    padding: var(--space-8);
+    position: relative;
+}
+
+.panel-rentabilidad::before {
+    background: var(--color-primary);
+    content: '';
+    height: 4px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.rentabilidad-grid {
+    display: grid;
+    gap: var(--space-6);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    margin-bottom: var(--space-8);
+}
+
+.rentabilidad-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-1);
+    padding: var(--space-5);
+    position: relative;
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.rentabilidad-card::before {
+    background: var(--color-primary);
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.rentabilidad-card:hover {
+    box-shadow: var(--shadow-3);
+    transform: translateY(-2px);
+}
+
+.rentabilidad-header {
+    align-items: center;
+    display: flex;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.rentabilidad-icono {
+    align-items: center;
+    background: rgba(var(--color-success-rgb), 0.1);
+    border: 2px solid rgba(var(--color-success-rgb), 0.2);
+    border-radius: var(--radius-full);
+    display: flex;
+    font-size: var(--fs-600);
+    height: 50px;
+    justify-content: center;
+    line-height: 1;
+    width: 50px;
+}
+
+.rentabilidad-titulo {
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+}
+
+.rentabilidad-contenido {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.rentabilidad-valor-principal {
+    color: var(--color-fg);
+    font-size: var(--fs-700);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.1;
+}
+
+.rentabilidad-valor-principal.roi-bajo {
+    color: var(--color-danger);
+}
+
+.rentabilidad-valor-principal.roi-bueno {
+    color: var(--color-info);
+}
+
+.rentabilidad-valor-principal.roi-excelente {
+    color: var(--color-success);
+}
+
+.rentabilidad-valor-principal.roi-regular {
+    color: var(--color-warning);
+}
+
+.rentabilidad-desglose {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.desglose-item {
+    align-items: center;
+    background: var(--color-surface-elevated);
+    border-radius: var(--radius);
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-2);
+}
+
+.desglose-label {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-200);
+}
+
+.desglose-valor {
+    color: var(--color-fg);
+    font-size: var(--fs-300);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-semibold);
+}
+
+.desglose-valor.margen-negativo {
+    color: var(--color-danger);
+}
+
+.desglose-valor.margen-positivo {
+    color: var(--color-success);
+}
+
+.desglose-valor.recuperacion-bajo {
+    color: var(--color-danger);
+}
+
+.desglose-valor.recuperacion-bueno {
+    color: var(--color-info);
+}
+
+.desglose-valor.recuperacion-excelente {
+    color: var(--color-success);
+}
+
+.desglose-valor.recuperacion-regular {
+    color: var(--color-warning);
+}
+
+.desglose-valor.valor-bajo {
+    color: var(--color-danger);
+}
+
+.desglose-valor.valor-bueno {
+    color: var(--color-info);
+}
+
+.desglose-valor.valor-excelente {
+    color: var(--color-success);
+}
+
+.desglose-valor.valor-regular {
+    color: var(--color-warning);
+}
+
+/* ===== MÉTRICAS ADICIONALES ===== */
+.rentabilidad-metricas-adicionales {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    margin-bottom: var(--space-6);
+}
+
+.metrica-adicional {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-4);
+}
+
+.metrica-icono {
+    align-items: center;
+    background: rgba(var(--color-accent-rgb), 0.1);
+    border-radius: var(--radius-full);
+    display: flex;
+    flex-shrink: 0;
+    font-size: var(--fs-500);
+    height: 40px;
+    justify-content: center;
+    width: 40px;
+}
+
+.metrica-info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.metrica-nombre {
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+}
+
+.metrica-valor {
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-bold);
+}
+
+/* ===== RESUMEN INTERPRETATIVO ===== */
+.rentabilidad-resumen {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: var(--space-6);
+}
+
+.resumen-titulo {
+    align-items: center;
+    color: var(--color-fg);
+    display: flex;
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4) 0;
+}
+
+.resumen-contenido {
+    font-size: var(--fs-300);
+    line-height: 1.6;
+}
+
+.interpretacion {
+    border-left: 4px solid;
+    border-radius: var(--radius-lg);
+    padding: var(--space-4);
+}
+
+.interpretacion-baja {
+    background: var(--color-danger-bg);
+    border-color: var(--color-danger);
+    color: var(--color-danger-text, var(--color-fg));
+}
+
+.interpretacion-buena {
+    background: var(--color-info-bg);
+    border-color: var(--color-info);
+    color: var(--color-info-text, var(--color-fg));
+}
+
+.interpretacion-excelente {
+    background: var(--color-success-bg);
+    border-color: var(--color-success);
+    color: var(--color-success-text, var(--color-fg));
+}
+
+.interpretacion-regular {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning);
+    color: var(--color-warning-text, var(--color-fg));
+}
+
+/* ===== PANELES DE HISTORIAL ===== */
+.panel-consolidaciones-cliente,
+.panel-historial,
+.panel-prestamos {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-2);
+    margin-bottom: var(--space-6);
+    padding: var(--space-6);
+    position: relative;
+}
+
+.panel-consolidaciones-cliente::before,
+.panel-historial::before,
+.panel-prestamos::before {
+    background: var(--color-primary);
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+/* ===== TABLAS ===== */
+.tabla-contenedor {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+}
+
+.tabla-consolidaciones-cliente,
+.tabla-historial-puntaje,
+.tabla-prestamos-cliente {
+    border-collapse: collapse;
+    font-size: var(--fs-300);
+    width: 100%;
+}
+
+.tabla-consolidaciones-cliente thead th,
+.tabla-historial-puntaje thead th,
+.tabla-prestamos-cliente thead th {
+    background: var(--color-primary);
+    border: none;
+    color: var(--color-primary-contrast);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.2;
+    padding: var(--space-4) var(--space-3);
+    text-align: left;
+}
+
+.tabla-consolidaciones-cliente tbody td,
+.tabla-historial-puntaje tbody td,
+.tabla-prestamos-cliente tbody td {
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-fg);
+    line-height: 1.4;
+    padding: var(--space-3);
+}
+
+.tabla-consolidaciones-cliente tbody tr:hover,
+.tabla-historial-puntaje tbody tr:hover,
+.tabla-prestamos-cliente tbody tr:hover {
+    background: rgba(var(--color-primary-rgb), 0.03);
+}
+
+.tabla-consolidaciones-cliente tbody tr:last-child td,
+.tabla-historial-puntaje tbody tr:last-child td,
+.tabla-prestamos-cliente tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* ===== ELEMENTOS ESPECÍFICOS DE TABLA ===== */
+.puntaje-nuevo {
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+.cambio-puntaje {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-semibold);
+}
+
+.cambio-puntaje.negativo {
+    color: var(--color-danger);
+}
+
+.cambio-puntaje.positivo {
+    color: var(--color-success);
+}
+
+.motivo-cambio {
+    color: var(--color-fg-subtle);
+    font-style: italic;
+}
+
+.monto-destacado {
+    color: var(--color-primary);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-semibold);
+}
+
+.estado-prestamo {
+    border-radius: var(--radius);
+    font-size: var(--fs-100);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.025em;
+    padding: var(--space-1) var(--space-2);
+    text-transform: uppercase;
+}
+
+.estado-activo {
+    background: var(--color-info-bg);
+    border: 1px solid var(--color-info-border);
+    color: var(--color-info);
+}
+
+.estado-pagado {
+    background: var(--color-success-bg);
+    border: 1px solid var(--color-success-border);
+    color: var(--color-success);
+}
+
+.prestamo-pagado {
+    opacity: 0.7;
+}
+
+.acciones {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.accion-btn {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    display: inline-flex;
+    font-size: var(--fs-200);
+    height: 32px;
+    justify-content: center;
+    text-decoration: none;
+    transition: all var(--dur-fast) var(--ease-standard);
+    width: 32px;
+}
+
+.accion-btn:hover {
+    background: var(--color-hover-bg);
+    box-shadow: var(--shadow-1);
+    transform: translateY(-1px);
+}
+
+/* ===== NAVEGACIÓN ===== */
+.navegacion-cliente {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    justify-content: center;
+    padding: var(--space-6) 0;
+}
+
+.btn-perfil-tradicional {
+    align-items: center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-2);
+    color: var(--color-fg);
+    display: inline-flex;
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-medium);
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-3) var(--space-6);
+    text-decoration: none;
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.btn-perfil-tradicional:hover {
+    background: var(--color-hover-bg);
+    border-color: var(--color-primary-300);
+    box-shadow: var(--shadow-3);
+    transform: translateY(-2px);
+}
+
+/* ===== MEDIA QUERIES ===== */
+
+/* Tablet (1024px) */
+@media (max-width: 1023px) {
+    .analisis-grid {
+        gap: var(--space-4);
+        grid-template-columns: 1fr;
+    }
+
+    .resumen-layout {
+        gap: var(--space-6);
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+
+    .metricas-principales {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .rentabilidad-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .rentabilidad-metricas-adicionales {
+        grid-template-columns: 1fr;
+    }
+
+    .estadisticas-lista {
+        gap: var(--space-3);
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Mobile (768px) */
+@media (max-width: 767px) {
+    .seccion-principal {
+        padding: var(--space-4) 0;
+    }
+
+    .seccion-principal header {
+        margin-bottom: var(--space-6);
+        padding: var(--space-4) var(--space-3);
+    }
+
+    .titulo-con-icono {
+        flex-direction: column;
+        font-size: var(--fs-600);
+        gap: var(--space-2);
+    }
+
+    .resumen-ejecutivo {
+        padding: var(--space-6);
+    }
+
+    .puntaje-numero {
+        font-size: 3rem;
+    }
+
+    .metricas-principales {
+        gap: var(--space-3);
+        grid-template-columns: 1fr;
+    }
+
+    .metrica-item {
+        padding: var(--space-3);
+    }
+
+    .recomendacion-card {
+        align-items: center;
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+
+    .panel-recomendaciones > h2.subtitulo-seccion {
+        justify-content: center;
+        text-align: center;
+        width: 100%;
+    }
+
+    .panel-rentabilidad {
+        padding: var(--space-4);
+    }
+
+    .rentabilidad-card {
+        padding: var(--space-4);
+    }
+
+    .rentabilidad-valor-principal {
+        font-size: var(--fs-600);
+    }
+
+    .navegacion-cliente {
+        align-items: center;
+        flex-direction: column;
+    }
+
+    .btn-perfil-tradicional {
+        justify-content: center;
+        max-width: 300px;
+        width: 100%;
+    }
+
+    .tabla-contenedor {
+        border-radius: var(--radius);
+    }
+
+    .estadisticas-lista {
+        gap: var(--space-2);
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .tabla-consolidaciones-cliente,
+    .tabla-historial-puntaje,
+    .tabla-prestamos-cliente {
+        font-size: var(--fs-200);
+        min-width: 750px;
+        table-layout: fixed;
+    }
+
+    .tabla-prestamos-cliente th:nth-child(6),
+    .tabla-prestamos-cliente td:nth-child(6) {
+        min-width: 100px;
+        width: 100px;
+    }
+
+    .tabla-prestamos-cliente th:nth-child(7),
+    .tabla-prestamos-cliente td:nth-child(7) {
+        min-width: 90px;
+        width: 90px;
+    }
+
+    .tabla-prestamos-cliente th:nth-child(8),
+    .tabla-prestamos-cliente td:nth-child(8) {
+        min-width: 120px;
+        width: 120px;
+    }
+
+    .tabla-consolidaciones-cliente thead th,
+    .tabla-historial-puntaje thead th,
+    .tabla-prestamos-cliente thead th,
+    .tabla-consolidaciones-cliente tbody td,
+    .tabla-historial-puntaje tbody td,
+    .tabla-prestamos-cliente tbody td {
+        padding: var(--space-2);
+    }
+}
+
+/* Mobile específico para recomendaciones */
+@media screen and (max-width: 767px) {
+    h2#recomendaciones-estrategicas,
+    #recomendaciones-estrategicas,
+    .panel-recomendaciones h2,
+    .subtitulo-seccion {
+        align-items: center !important;
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: center !important;
+        text-align: center !important;
+        width: 100% !important;
+    }
+
+    main.page-cliente-detalle section.panel-recomendaciones h2#recomendaciones-estrategicas.subtitulo-seccion {
+        align-items: center !important;
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: center !important;
+        text-align: center !important;
+    }
+}
+
+/* ===== TEMA OSCURO ===== */
+
+/* Contenedores principales */
+:root[data-theme="dark"] .contenedor-maestro,
+:root[data-theme="dark"] .seccion-principal {
+    border: none;
+}
+
+/* Dark mode gradient styling for headers */
+:root[data-theme="dark"] .seccion-principal > header {
+    background: linear-gradient(135deg,
+        rgba(23, 24, 28, 0.95) 0%,
+        rgba(30, 41, 59, 0.9) 100%) !important;
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(59, 130, 246, 0.3);
+}
+
+:root[data-theme="dark"] .seccion-principal > header h1 {
+    color: var(--text-heading) !important;
+}
+
+/* Paneles principales */
+:root[data-theme="dark"] .panel-consolidaciones-cliente,
+:root[data-theme="dark"] .panel-grafico,
+:root[data-theme="dark"] .panel-historial,
+:root[data-theme="dark"] .panel-prestamos,
+:root[data-theme="dark"] .panel-recomendaciones,
+:root[data-theme="dark"] .panel-rentabilidad {
+    background: var(--color-card-bg);
+    border: none;
+}
+
+/* Cards y elementos internos */
+:root[data-theme="dark"] .estadistica-fila,
+:root[data-theme="dark"] .metrica-adicional,
+:root[data-theme="dark"] .rentabilidad-card,
+:root[data-theme="dark"] .rentabilidad-resumen,
+:root[data-theme="dark"] .tabla-contenedor {
+    background: var(--color-surface);
+    border: none;
+    color: var(--text-body);
+}
+
+/* Títulos y encabezados */
+:root[data-theme="dark"] .titulo-cliente,
+:root[data-theme="dark"] .titulo-seccion,
+:root[data-theme="dark"] .panel-titulo,
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] h3,
+:root[data-theme="dark"] h4 {
+    background: transparent;
+    color: var(--text-heading);
+}
+
+/* Texto y etiquetas */
+:root[data-theme="dark"] .estadistica-label,
+:root[data-theme="dark"] .info-label,
+:root[data-theme="dark"] .metrica-label {
+    color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .estadistica-valor,
+:root[data-theme="dark"] .info-valor,
+:root[data-theme="dark"] .metrica-valor {
+    color: var(--text-heading);
+}
+
+/* Resumen ejecutivo crediticio */
+:root[data-theme="dark"] .credit-summary,
+:root[data-theme="dark"] .executive-summary,
+:root[data-theme="dark"] .resumen-crediticio {
+    background: var(--color-card-bg);
+    border: none;
+    color: var(--text-body);
+}
+
+/* Recomendaciones estratégicas */
+:root[data-theme="dark"] .mejora-seccion,
+:root[data-theme="dark"] .recomendaciones-estrategicas,
+:root[data-theme="dark"] .strategic-recommendations {
+    background: var(--color-card-bg);
+    border: none;
+    color: var(--text-body);
+}
+
+/* Análisis detallados de gráficas */
+:root[data-theme="dark"] .analisis-grafica,
+:root[data-theme="dark"] .chart-analysis,
+:root[data-theme="dark"] .grafico-detalle {
+    background: var(--color-card-bg);
+    border: none;
+    color: var(--text-body);
+}
+
+/* Tendencia de abonos */
+:root[data-theme="dark"] .abonos-analysis,
+:root[data-theme="dark"] .payment-trend,
+:root[data-theme="dark"] .tendencia-abonos {
+    background: var(--color-card-bg);
+    border: none;
+    color: var(--text-body);
+}
+
+/* Tablas */
+:root[data-theme="dark"] .tabla-historial,
+:root[data-theme="dark"] .tabla-prestamos,
+:root[data-theme="dark"] table {
+    background: var(--color-card-bg);
+    border: none;
+}
+
+:root[data-theme="dark"] .tabla-historial th,
+:root[data-theme="dark"] .tabla-prestamos th,
+:root[data-theme="dark"] table th {
+    background: var(--color-surface-elevated);
+    border: none;
+    color: var(--text-heading);
+}
+
+:root[data-theme="dark"] .tabla-historial td,
+:root[data-theme="dark"] .tabla-prestamos td,
+:root[data-theme="dark"] table td {
+    border: none;
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .tabla-historial tr:hover,
+:root[data-theme="dark"] .tabla-prestamos tr:hover,
+:root[data-theme="dark"] table tr:hover {
+    background: var(--color-surface-hover);
+}
+
+/* Botones */
+:root[data-theme="dark"] .btn-accion,
+:root[data-theme="dark"] .btn-detalle {
+    background: var(--color-primary);
+    border: none;
+    color: var(--color-primary-contrast);
+}
+
+:root[data-theme="dark"] .btn-outline,
+:root[data-theme="dark"] .btn-secundario {
+    background: var(--color-card-bg);
+    border: none;
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .btn-outline:hover,
+:root[data-theme="dark"] .btn-secundario:hover {
+    background: var(--color-surface-hover);
+    border: none;
+    color: var(--color-primary-light);
+}
+
+/* Badges y estados */
+:root[data-theme="dark"] .badge,
+:root[data-theme="dark"] .estado-prestamo,
+:root[data-theme="dark"] .indicador-estado {
+    background: var(--color-surface-elevated);
+    border: none;
+    color: var(--text-body);
+}
+
+:root[data-theme="dark"] .badge--success,
+:root[data-theme="dark"] .estado-activo {
+    background: var(--color-success-bg);
+    border: none;
+    color: var(--color-success-text);
+}
+
+:root[data-theme="dark"] .badge--warning,
+:root[data-theme="dark"] .estado-pendiente {
+    background: var(--color-warning-bg);
+    border: none;
+    color: var(--color-warning-text);
+}
+
+:root[data-theme="dark"] .badge--danger,
+:root[data-theme="dark"] .estado-vencido {
+    background: var(--color-danger-bg);
+    border: none;
+    color: var(--color-danger-text);
+}
+
+/* Resumen ejecutivo crediticio específicos */
+:root[data-theme="dark"] .resumen-ejecutivo {
+    background: var(--color-card-bg);
+    border: none;
+}
+
+:root[data-theme="dark"] .puntaje-principal {
+    background: var(--color-surface);
+    border: none;
+}
+
+:root[data-theme="dark"] .metrica-item {
+    background: var(--color-surface);
+    border: none;
+}
+
+:root[data-theme="dark"] .metrica-item:hover {
+    background: var(--color-surface-hover);
+}
+
+:root[data-theme="dark"] .recomendacion-icono {
+    background: var(--color-surface);
+    color: var(--text-body);
+}
+
+/* Panel gráfico específicos */
+:root[data-theme="dark"] .panel-estadisticas,
+:root[data-theme="dark"] .panel-grafico {
+    background: var(--color-card-bg);
+}
+
+:root[data-theme="dark"] .grafico-contenedor {
+    background: var(--color-surface);
+    border: none;
+}
+
+/* Desglose items específicos */
+:root[data-theme="dark"] .desglose-item,
+:root[data-theme="dark"] .estadistica-fila {
+    background: var(--color-surface-elevated);
+}
+
+/* Mobile dark mode */
+@media (max-width: 480px) {
+    :root[data-theme="dark"] .panel-grafico,
+    :root[data-theme="dark"] .panel-recomendaciones,
+    :root[data-theme="dark"] .panel-rentabilidad {
+        background: var(--color-card-bg);
+    }
+}
+
+/* ===== ESTADOS DE CRISIS ===== */
+:root[data-crisis="medium"] .resumen-ejecutivo::before {
+    background: var(--color-warning);
+}
+
+:root[data-crisis="high"] .resumen-ejecutivo::before {
+    background: var(--color-danger);
+}
+
+:root[data-crisis="medium"] .panel-grafico::before,
+:root[data-crisis="medium"] .panel-recomendaciones::before,
+:root[data-crisis="medium"] .panel-rentabilidad::before {
+    background: var(--color-warning);
+}
+
+:root[data-crisis="high"] .panel-grafico::before,
+:root[data-crisis="high"] .panel-recomendaciones::before,
+:root[data-crisis="high"] .panel-rentabilidad::before {
+    background: var(--color-danger);
+}
