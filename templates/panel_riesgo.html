@@ -1,17 +1,19 @@
-
 {% extends 'base.html' %}
 {% block title %}Panel de Control de Riesgo{% endblock %}
 {% block content %}
 
 <style>
-/* === PANEL DE RIESGO STYLES === */
-/* Nav safety: evitar superposición */
+/* ============================================================================
+   PANEL RIESGO - ESTILOS ESPECÍFICOS
+   ============================================================================ */
+
+/* ===== Z-INDEX HIERARCHY ===== */
 #navigation,
 .nav-principal { position: sticky; top: 0; z-index: var(--z-sticky, 100); }
 .seccion-principal header,
 .seccion-principal header h1 { position: relative; z-index: 1; }
+/* ===== DESIGN TOKENS ===== */
 :root {
-    /* Design tokens */
     --space-1: 0.25rem;
     --space-2: 0.5rem;
     --space-3: 0.75rem;
@@ -25,7 +27,8 @@
     --space-16: 4rem;
     --space-20: 5rem;
     
-    /* Typography scale */
+
+    /* ===== TYPOGRAPHY SCALE ===== */
     --fs-xs: 0.75rem;
     --fs-sm: 0.875rem;
     --fs-base: 1rem;
@@ -35,13 +38,13 @@
     --fs-3xl: 1.875rem;
     --fs-4xl: 2.25rem;
     
-    /* Font weights */
+    /* ===== FONT WEIGHTS ===== */
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
     --font-weight-bold: 700;
     
-    /* Color palette */
+    /* ===== COLOR PALETTE ===== */
     --color-white: #ffffff;
     --color-gray-50: #f9fafb;
     --color-gray-100: #f3f4f6;
@@ -84,7 +87,7 @@
     --color-orange-600: #ea580c;
     --color-orange-700: #c2410c;
     
-    /* Risk level colors */
+    /* ===== RISK LEVEL COLORS ===== */
     --color-riesgo-bajo: #22c55e;
     --color-riesgo-bajo-bg: #f0fdf4;
     --color-riesgo-medio: #f97316;
@@ -92,26 +95,26 @@
     --color-riesgo-alto: #ef4444;
     --color-riesgo-alto-bg: #fef2f2;
     
-    /* Shadows */
+    /* ===== SHADOWS ===== */
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
     --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
     
-    /* Border radius */
+    /* ===== BORDER RADIUS ===== */
     --radius-sm: 0.125rem;
     --radius-md: 0.375rem;
     --radius-lg: 0.5rem;
     --radius-xl: 0.75rem;
     --radius-2xl: 1rem;
     
-    /* Z-index scale */
+    /* ===== Z-INDEX SCALE ===== */
     --z-sticky: 100;
     --z-overlay: 1000;
     --z-modal: 1100;
 }
 
-/* === LAYOUT === */
+/* ===== LAYOUT ===== */
 .seccion-principal {
     max-width: 1400px;
     margin: 0 auto;
@@ -122,13 +125,12 @@
     min-height: calc(100vh - 80px);
 }
 
-/* === HEADER === */
+/* ===== HEADER ===== */
 .seccion-principal header {
     background: linear-gradient(135deg, var(--color-white) 0%, var(--color-red-50) 100%);
     border: 1px solid var(--color-red-200);
     border-radius: var(--radius-2xl);
-    padding: var(--space-8) var(--space-6);
-    margin-bottom: var(--space-8);
+    padding: var(--space-6);
     box-shadow: var(--shadow-sm);
     position: relative;
     overflow: hidden;
@@ -168,12 +170,11 @@
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
-/* === DASHBOARD GRID === */
+/* ===== DASHBOARD GRID ===== */
 .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: var(--space-6);
-    margin-bottom: var(--space-8);
 }
 
 .card-info {
@@ -191,7 +192,6 @@
 }
 
 .card-info:hover {
-    transform: translateY(-2px);
     box-shadow: var(--shadow-lg);
     border-color: var(--color-blue-300);
 }
@@ -241,17 +241,16 @@
     font-weight: var(--font-weight-medium);
 }
 
-/* === SECTION TITLES === */
+/* ===== SECTION TITLES ===== */
 .mt-5 {
-    margin-top: var(--space-16);
-    margin-bottom: var(--space-8);
+    margin-top: var(--space-6);
+    margin-bottom: var(--space-6);
 }
 
 .mt-4 {
-    margin-top: var(--space-8);
+    margin-top: var(--space-4);
 }
 
-/* Título de sección para filtros */
 #filtros-riesgo.titulo-con-icono {
     font-size: var(--fs-2xl);
     font-weight: var(--font-weight-bold);
@@ -276,12 +275,11 @@
     filter: none;
 }
 
-/* === FILTROS DE RIESGO === */
+/* ===== FILTROS DE RIESGO ===== */
 .filtro-riesgo {
     display: flex;
     gap: var(--space-3);
     flex-wrap: wrap;
-    margin-bottom: var(--space-6);
     padding: var(--space-4);
     background: var(--color-gray-50);
     border-radius: var(--radius-xl);
@@ -312,32 +310,26 @@
 .filtro-btn:hover {
     background: var(--color-gray-100);
     border-color: var(--color-gray-400);
-    transform: translateY(-1px);
     box-shadow: var(--shadow-sm);
     text-decoration: none;
 }
 
 .filtro-btn.activo {
-    background: linear-gradient(135deg, var(--color-blue-500) 0%, var(--color-blue-700) 100%);
-    color: var(--color-white);
     border-color: var(--color-blue-600);
     box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
 }
 
 .filtro-bajo.activo {
-    background: linear-gradient(135deg, var(--color-green-500) 0%, var(--color-green-700) 100%);
     border-color: var(--color-green-600);
     box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
 }
 
 .filtro-medio.activo {
-    background: linear-gradient(135deg, var(--color-orange-500) 0%, var(--color-orange-700) 100%);
     border-color: var(--color-orange-600);
     box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
 }
 
 .filtro-alto.activo {
-    background: linear-gradient(135deg, var(--color-red-500) 0%, var(--color-red-700) 100%);
     border-color: var(--color-red-600);
     box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
@@ -347,14 +339,13 @@
     outline-offset: 2px;
 }
 
-/* === TABLE SECTION === */
+/* ===== TABLE SECTION ===== */
 .tabla-contenedor {
     background: var(--color-white);
     border: 1px solid var(--color-gray-200);
     border-radius: var(--radius-xl);
     overflow: hidden;
     box-shadow: var(--shadow-sm);
-    margin-bottom: var(--space-8);
 }
 
 .tabla-prestamos {
@@ -367,12 +358,12 @@
     background: linear-gradient(135deg, var(--color-gray-50) 0%, var(--color-gray-100) 100%);
     position: sticky;
     top: 0;
-    z-index: var(--z-sticky);
+    z-index: calc(var(--z-sticky) - 10);
 }
 
 .tabla-prestamos th {
     padding: var(--space-4) var(--space-6);
-    text-align: left;
+    text-align: center;
     font-weight: var(--font-weight-semibold);
     color: var(--color-gray-700);
     font-size: var(--fs-sm);
@@ -389,7 +380,6 @@
 
 .tabla-prestamos tbody tr:hover {
     background: var(--color-gray-50);
-    transform: translateY(-1px);
 }
 
 .tabla-prestamos tbody tr:last-child {
@@ -400,8 +390,9 @@
     padding: var(--space-4) var(--space-6);
     font-size: var(--fs-sm);
     color: var(--color-gray-700);
-    vertical-align: top;
+    vertical-align: middle;
     line-height: 1.5;
+    text-align: center;
 }
 
 .tabla-prestamos td:first-child {
@@ -410,7 +401,7 @@
     font-family: 'Courier New', monospace;
 }
 
-/* === RISK BADGES === */
+/* ===== RISK BADGES ===== */
 .badge-riesgo {
     display: inline-flex;
     align-items: center;
@@ -442,7 +433,7 @@
     border-color: rgba(239, 68, 68, 0.3);
 }
 
-/* === ROW RISK STYLING === */
+/* ===== ROW RISK STYLING ===== */
 .riesgo-bajo {
     border-left: 4px solid var(--color-riesgo-bajo);
 }
@@ -455,7 +446,7 @@
     border-left: 4px solid var(--color-riesgo-alto);
 }
 
-/* === TEXT UTILITIES === */
+/* ===== TEXT UTILITIES ===== */
 .texto-centro {
     text-align: center;
     color: var(--color-gray-500);
@@ -463,8 +454,8 @@
     padding: var(--space-8) var(--space-4);
 }
 
-.texto-izquierda {
-    text-align: left;
+.texto-centro-tabla {
+    text-align: center !important;
 }
 
 .texto-error {
@@ -475,11 +466,15 @@
 .razon-riesgo {
     max-width: 200px;
     word-wrap: break-word;
+    word-break: break-word;
+    overflow-wrap: break-word;
     font-size: var(--fs-xs);
     line-height: 1.4;
+    white-space: normal;
+    hyphens: auto;
 }
 
-/* === ACTIONS === */
+/* ===== ACTIONS ===== */
 .acciones {
     display: flex;
     gap: var(--space-2);
@@ -505,7 +500,6 @@
     background: var(--color-blue-50);
     border-color: var(--color-blue-300);
     color: var(--color-blue-600);
-    transform: translateY(-1px);
     box-shadow: var(--shadow-sm);
     text-decoration: none;
 }
@@ -515,7 +509,7 @@
     outline-offset: 2px;
 }
 
-/* === NAVIGATION === */
+/* ===== NAVIGATION ===== */
 .navegacion-principal {
     display: flex;
     justify-content: center;
@@ -527,29 +521,23 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-4) var(--space-6);
-    background: linear-gradient(135deg, var(--color-gray-500) 0%, var(--color-gray-700) 100%);
-    color: var(--color-white);
-    text-decoration: none;
-    border-radius: var(--radius-lg);
+    padding: var(--space-3) var(--space-6);
+    font-size: var(--fs-400);
     font-weight: var(--font-weight-medium);
-    transition: all 0.2s ease;
-    min-height: 48px;
-    box-shadow: 0 4px 12px rgba(107, 114, 128, 0.3);
-}
-
-.btn-volver:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(107, 114, 128, 0.4);
     text-decoration: none;
+    border-radius: var(--radius-full);
+    transition: all var(--dur-base) var(--ease-standard);
+    min-height: 44px;
+    border: 1px solid transparent;
+    cursor: pointer;
 }
 
 .btn-volver:focus-visible {
-    outline: 2px solid var(--color-gray-300);
+    outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
 }
 
-/* === ACCESSIBILITY === */
+/* ===== ACCESIBILIDAD ===== */
 .sr-only {
     position: absolute;
     width: 1px;
@@ -562,7 +550,9 @@
     border: 0;
 }
 
-/* === RESPONSIVE DESIGN === */
+/* ===== RESPONSIVE DESIGN ===== */
+
+/* ===== TABLET LANDSCAPE (hasta 1024px) ===== */
 @media (max-width: 1024px) {
     .dashboard-grid {
         grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -570,6 +560,7 @@
     }
 }
 
+/* ===== MOBILE (hasta 768px) ===== */
 @media (max-width: 768px) {
     .seccion-principal {
         padding: var(--space-4) var(--space-3);
@@ -629,7 +620,18 @@
     }
     
     .tabla-prestamos {
-        min-width: 800px;
+        min-width: 900px;
+        table-layout: fixed;
+    }
+
+    .tabla-prestamos th:nth-child(8),
+    .tabla-prestamos td:nth-child(8) {
+        width: 120px;
+    }
+
+    .tabla-prestamos th:nth-child(9),
+    .tabla-prestamos td:nth-child(9) {
+        width: 90px;
     }
     
     .tabla-prestamos th,
@@ -638,10 +640,12 @@
     }
     
     .razon-riesgo {
-        max-width: 150px;
+        max-width: 120px;
+        font-size: 0.65rem;
     }
 }
 
+/* ===== MOBILE PEQUEÑO (hasta 480px) ===== */
 @media (max-width: 480px) {
     .seccion-principal header {
         padding: var(--space-4) var(--space-3);
@@ -691,11 +695,13 @@
     }
     
     .razon-riesgo {
-        max-width: 120px;
+        max-width: 100px;
+        font-size: 0.6rem;
+        line-height: 1.3;
     }
 }
 
-/* === ANIMATIONS === */
+/* ===== ANIMATIONS ===== */
 @keyframes slideIn {
     from {
         opacity: 0;
@@ -711,7 +717,7 @@
     animation: slideIn 0.3s ease;
 }
 
-/* === FOCUS MANAGEMENT === */
+/* ===== FOCUS MANAGEMENT ===== */
 @media (prefers-reduced-motion: reduce) {
     * {
         animation-duration: 0.01ms !important;
@@ -720,7 +726,7 @@
     }
 }
 
-/* === PRINT STYLES === */
+/* ===== PRINT STYLES ===== */
 @media print {
     .navegacion-principal,
     .filtro-riesgo {
@@ -741,6 +747,158 @@
         break-inside: avoid;
     }
 }
+
+/* ===== DARK MODE SUPPORT ===== */
+:root[data-theme="dark"] .seccion-principal header {
+    background: var(--color-card-bg) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: var(--shadow-1) !important;
+    backdrop-filter: none !important;
+}
+
+:root[data-theme="dark"] .seccion-principal header h1,
+:root[data-theme="dark"] .titulo-con-icono {
+    color: white !important;
+    -webkit-text-fill-color: white !important;
+    background: none !important;
+    background-clip: unset !important;
+    -webkit-background-clip: unset !important;
+}
+
+:root[data-theme="dark"] .card-info {
+    background: var(--color-card-bg) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: var(--shadow-1) !important;
+}
+
+:root[data-theme="dark"] .card-info:hover {
+    background: var(--color-surface-hover) !important;
+    box-shadow: var(--shadow-2) !important;
+}
+
+:root[data-theme="dark"] .card-info-contenido h3 {
+    color: var(--text-heading) !important;
+}
+
+:root[data-theme="dark"] .card-valor {
+    color: var(--text-heading) !important;
+}
+
+:root[data-theme="dark"] .card-secundario {
+    color: var(--text-body) !important;
+}
+
+:root[data-theme="dark"] .filtro-riesgo {
+    background: var(--color-card-bg) !important;
+    border: 1px solid var(--color-border) !important;
+}
+
+:root[data-theme="dark"] .filtro-btn {
+    background: var(--color-surface) !important;
+    color: var(--text-body) !important;
+    border: 1px solid var(--color-border) !important;
+}
+
+:root[data-theme="dark"] .filtro-btn:hover {
+    background: var(--color-surface-hover) !important;
+    color: var(--text-heading) !important;
+}
+
+:root[data-theme="dark"] .filtro-btn.activo {
+    background: var(--gradient-primary) !important;
+    color: var(--color-primary-contrast) !important;
+    border: 1px solid rgba(59, 130, 246, 0.3) !important;
+}
+
+:root[data-theme="dark"] .tabla-contenedor {
+    background: var(--color-card-bg) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: var(--shadow-1) !important;
+}
+
+:root[data-theme="dark"] .tabla-prestamos {
+    background: var(--color-card-bg) !important;
+}
+
+:root[data-theme="dark"] .tabla-prestamos thead {
+    background: var(--color-surface-elevated) !important;
+}
+
+:root[data-theme="dark"] .tabla-prestamos th {
+    background: var(--color-surface-elevated) !important;
+    color: var(--text-heading) !important;
+    border-bottom: 1px solid var(--color-border) !important;
+    text-align: center !important;
+}
+
+:root[data-theme="dark"] .tabla-prestamos tbody tr {
+    background: var(--color-card-bg) !important;
+    border-bottom: 1px solid var(--color-border) !important;
+}
+
+:root[data-theme="dark"] .tabla-prestamos tbody tr:hover {
+    background: var(--color-surface-hover) !important;
+}
+
+:root[data-theme="dark"] .tabla-prestamos td {
+    color: var(--text-body) !important;
+    border: 1px solid var(--color-border) !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+
+:root[data-theme="dark"] .tabla-prestamos td:first-child {
+    color: var(--text-heading) !important;
+    font-weight: var(--font-weight-semibold) !important;
+}
+
+:root[data-theme="dark"] .btn-volver {
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+    border: 1px solid var(--color-primary);
+}
+
+:root[data-theme="dark"] .btn-volver:hover {
+    background: var(--color-primary-hover);
+    color: var(--color-primary-contrast);
+    border-color: var(--color-primary-hover);
+}
+
+/* ===== ICONOS DE ACCIÓN EN MODO OSCURO ===== */
+:root[data-theme="dark"] .accion-btn {
+    background: var(--color-surface) !important;
+    border: 1px solid var(--color-border) !important;
+    color: var(--text-body) !important;
+    filter: brightness(1.2) contrast(1.1);
+}
+
+:root[data-theme="dark"] .accion-btn:hover {
+    background: var(--color-surface-hover) !important;
+    border-color: var(--color-primary) !important;
+    box-shadow: var(--shadow-2) !important;
+    filter: brightness(1.4) contrast(1.2);
+    transform: scale(1.05);
+}
+
+/* ===== BADGES DE RIESGO EN MODO OSCURO ===== */
+:root[data-theme="dark"] .badge-riesgo.bajo {
+    background: rgba(34, 197, 94, 0.2) !important;
+    color: #4ade80 !important;
+    border-color: rgba(34, 197, 94, 0.4) !important;
+}
+
+:root[data-theme="dark"] .badge-riesgo.medio {
+    background: rgba(249, 115, 22, 0.2) !important;
+    color: #fb923c !important;
+    border-color: rgba(249, 115, 22, 0.4) !important;
+}
+
+:root[data-theme="dark"] .badge-riesgo.alto {
+    background: rgba(239, 68, 68, 0.2) !important;
+    color: #f87171 !important;
+    border-color: rgba(239, 68, 68, 0.4) !important;
+}
+
 </style>
 
 <main class="seccion-principal">
@@ -869,7 +1027,7 @@
                                 {{ p.dias_atraso }}
                             {% endif %}
                         </td>
-                        <td class="texto-izquierda razon-riesgo">{{ p.razon }}</td>
+                        <td class="texto-centro-tabla razon-riesgo">{{ p.razon }}</td>
                         <td>
                             <div class="acciones">
                                 <a href="{{ url_for('historial', prestamo_id=p.id) }}" 
@@ -902,19 +1060,28 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    const etiquetasNivel = {{ etiquetas_nivel|tojson|safe }};
-    const cantidadesNivel = {{ cantidades_nivel|tojson|safe }};
-    const coloresNivel = {{ colores_nivel|tojson|safe }};
+    // Prevenir declaración duplicada de variables
+    if (typeof window.etiquetasNivel === 'undefined') {
+        window.etiquetasNivel = {{ etiquetas_nivel|tojson|safe }};
+    }
+    if (typeof window.cantidadesNivel === 'undefined') {
+        window.cantidadesNivel = {{ cantidades_nivel|tojson|safe }};
+    }
+    if (typeof window.coloresNivel === 'undefined') {
+        window.coloresNivel = {{ colores_nivel|tojson|safe }};
+    }
+
+    // Las variables están disponibles como window.etiquetasNivel, etc.
 
     if (document.getElementById('graficaRiesgo')) {
         new Chart(document.getElementById('graficaRiesgo').getContext('2d'), {
             type: 'doughnut',
             data: {
-                labels: etiquetasNivel,
+                labels: window.etiquetasNivel,
                 datasets: [{
                     label: 'Préstamos por nivel de riesgo',
-                    data: cantidadesNivel,
-                    backgroundColor: coloresNivel,
+                    data: window.cantidadesNivel,
+                    backgroundColor: window.coloresNivel,
                     borderWidth: 1,
                     borderColor: '#fff'
                 }]

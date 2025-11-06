@@ -1,6 +1,9 @@
-
-{% extends 'base.html' %}
+﻿{% extends 'base.html' %}
 {% block title %}Simulador de Préstamos{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/simulador.css') }}">
+{% endblock %}
 
 {% block head %}
 <!-- Deshabilitar validacion.js completamente para el simulador -->
@@ -12,533 +15,6 @@
 
 {% block content %}
 
-<!-- ESTILOS INLINE - DESIGN SYSTEM SIMULADOR -->
-<style>
-/* ===== SIMULADOR CALCULADORA - DESIGN SYSTEM CONSISTENTE ===== */
-
-/* ===== LAYOUT PRINCIPAL ===== */
-.simulator-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 32px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-    min-height: 100vh;
-}
-
-/* ===== HEADER PRINCIPAL ===== */
-.simulator-header {
-    background: linear-gradient(135deg, 
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%);
-    backdrop-filter: blur(20px);
-    border: 2px solid rgba(59, 130, 246, 0.15);
-    border-radius: 16px;
-    padding: 32px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 
-        0 4px 6px -1px rgba(0, 0, 0, 0.1), 
-        0 2px 4px -1px rgba(0, 0, 0, 0.06);
-}
-
-.simulator-header::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, 
-        #3b82f6 0%, 
-        #10b981 50%,
-        #8b5cf6 100%);
-    border-radius: 16px 16px 0 0;
-}
-
-.simulator-header h1 {
-    font-size: 2.25rem;
-    font-weight: 800;
-    color: #1e293b;
-    margin: 0;
-    line-height: 1.2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-}
-
-/* ===== ÁREA PRINCIPAL ===== */
-.simulator-main {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 48px;
-    align-items: start;
-}
-
-/* ===== CALCULADORA (FORMULARIO) ===== */
-.calculator-form {
-    background: linear-gradient(135deg, 
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%);
-    backdrop-filter: blur(20px);
-    border: 2px solid rgba(59, 130, 246, 0.2);
-    border-radius: 20px;
-    padding: 32px 28px;
-    box-shadow: 
-        0 10px 40px rgba(0, 0, 0, 0.1),
-        0 4px 6px -1px rgba(0, 0, 0, 0.06);
-    position: relative;
-    overflow: hidden;
-}
-
-.calculator-form::before {
-    content: '';
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 60px;
-    height: 4px;
-    background: linear-gradient(90deg, #3b82f6 0%, #10b981 100%);
-    border-radius: 2px;
-}
-
-
-.calculator-screen {
-    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-    border: 2px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 24px;
-    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
-    position: relative;
-}
-
-.calculator-screen::before {
-    content: '🧮';
-    position: absolute;
-    top: 8px;
-    right: 12px;
-    font-size: 1.2rem;
-    opacity: 0.7;
-}
-
-.screen-title {
-    color: #475569;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    margin: 0 0 8px 0;
-    text-align: center;
-}
-
-.screen-display {
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-    color: #10b981;
-    font-family: 'Courier New', monospace;
-    font-size: 1.25rem;
-    font-weight: 600;
-    padding: 12px 16px;
-    border-radius: 8px;
-    border: 1px solid #64748b;
-    text-align: center;
-    min-height: 40px;
-    
-    align-items: center;
-    justify-content: flex-end;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-/* ===== CONTROLES DE CALCULADORA ===== */
-.calculator-controls {
-    display: grid;
-    gap: 16px;
-}
-
-.calc-input-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.calc-label {
-    color: #374151;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.calc-input, .calc-select {
-    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-    color: #1e293b;
-    border: 2px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 16px 18px;
-    font-size: 1.125rem;
-    font-weight: 600;
-    font-family: 'Courier New', monospace;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow: 
-        0 1px 3px rgba(0, 0, 0, 0.1),
-        0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-.calc-input:focus, .calc-select:focus {
-    outline: none;
-    border-color: #3b82f6;
-    box-shadow: 
-        0 1px 3px rgba(0, 0, 0, 0.1),
-        0 0 0 3px rgba(59, 130, 246, 0.2),
-        0 4px 12px rgba(59, 130, 246, 0.15);
-    background: linear-gradient(135deg, #ffffff 0%, #fefeff 100%);
-}
-
-.calc-input::placeholder {
-    color: #9ca3af;
-    font-style: italic;
-}
-
-.calc-help {
-    color: #6b7280;
-    font-size: 0.75rem;
-    font-style: italic;
-    margin-top: 4px;
-}
-
-/* ===== BOTÓN CALCULAR ===== */
-.calc-button {
-    background: linear-gradient(135deg, 
-        #3b82f6 0%, 
-        #1d4ed8 100%);
-    color: white;
-    border: none;
-    border-radius: 16px;
-    padding: 20px 32px;
-    font-size: 1.125rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    cursor: pointer;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow: 
-        0 8px 25px -8px rgba(59, 130, 246, 0.3),
-        0 4px 6px -1px rgba(0, 0, 0, 0.1);
-    position: relative;
-    overflow: hidden;
-    margin-top: 24px;
-}
-
-.calc-button::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, 
-        transparent 0%, 
-        rgba(255, 255, 255, 0.2) 50%, 
-        transparent 100%);
-    transition: left 600ms ease;
-}
-
-.calc-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 
-        0 12px 35px -8px rgba(59, 130, 246, 0.4),
-        0 8px 15px -3px rgba(0, 0, 0, 0.15);
-    background: linear-gradient(135deg, 
-        #2563eb 0%, 
-        #1e40af 100%);
-}
-
-.calc-button:hover::before {
-    left: 100%;
-}
-
-.calc-button:active {
-    transform: translateY(0);
-}
-
-/* ===== PANTALLA DE RESULTADOS ===== */
-.results-display {
-    background: linear-gradient(135deg, 
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%);
-    backdrop-filter: blur(20px);
-    border: 2px solid #e2e8f0;
-    border-radius: 20px;
-    padding: 32px 28px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
-    position: sticky;
-    top: 32px;
-}
-
-.results-header {
-    text-align: center;
-    margin-bottom: 32px;
-    padding-bottom: 20px;
-    border-bottom: 2px solid #e2e8f0;
-}
-
-.results-header h2 {
-    font-size: 1.75rem;
-    font-weight: 800;
-    color: #1e293b;
-    margin: 0 0 8px 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-}
-
-.results-grid {
-    display: grid;
-    gap: 16px;
-}
-
-.result-item {
-    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-    border: 2px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.result-item:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px -5px rgba(0, 0, 0, 0.1);
-    border-color: #3b82f6;
-}
-
-.result-item.highlight {
-    background: linear-gradient(135deg, 
-        rgba(59, 130, 246, 0.1) 0%, 
-        rgba(16, 185, 129, 0.05) 100%);
-    border-color: #3b82f6;
-    transform: scale(1.02);
-}
-
-.result-label {
-    color: #475569;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-}
-
-.result-value {
-    color: #1e293b;
-    font-size: 1.25rem;
-    font-weight: 800;
-    font-family: 'Courier New', monospace;
-}
-
-.result-item.highlight .result-value {
-    color: #1d4ed8;
-    font-size: 1.5rem;
-}
-
-/* ===== BOTÓN PDF ===== */
-.pdf-button {
-    background: linear-gradient(135deg, 
-        #dc2626 0%, 
-        #b91c1c 100%);
-    color: white;
-    border: none;
-    border-radius: 12px;
-    padding: 16px 24px;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
-    margin-top: 24px;
-    width: 100%;
-}
-
-.pdf-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(220, 38, 38, 0.4);
-    background: linear-gradient(135deg, 
-        #b91c1c 0%, 
-        #991b1b 100%);
-}
-
-/* ===== BOTÓN VOLVER ===== */
-.back-button {
-    display: flex;
-    justify-content: center;
-    margin-top: 32px;
-}
-
-.back-button a {
-    background: linear-gradient(135deg, 
-        #1b3456 100%);
-    color: white;
-    text-decoration: none;
-    border-radius: 12px;
-    padding: 16px 32px;
-    font-size: 1rem;
-    font-weight: 600;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow: 0 4px 15px rgba(107, 114, 128, 0.3);
-}
-
-.back-button a:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(55, 65, 86, 0.4);
-    background: linear-gradient(135deg,  
-        #2b384d 100%);
-    color: white;
-}
-
-/* ===== RESPONSIVE DESIGN ===== */
-@media (max-width: 1023px) {
-    .simulator-main {
-        grid-template-columns: 1fr;
-        gap: 32px;
-    }
-    
-    .simulator-container {
-        padding: 24px 12px;
-    }
-    
-    .simulator-header h1 {
-        font-size: 2rem;
-    }
-}
-
-@media (max-width: 767px) {
-    .simulator-container {
-        padding: 16px 8px;
-        gap: 24px;
-    }
-    
-    .simulator-header {
-        padding: 24px 20px;
-    }
-    
-    .simulator-header h1 {
-        font-size: 1.75rem;
-        flex-direction: column;
-        gap: 8px;
-    }
-    
-    .calculator-form,
-    .results-display {
-        padding: 24px 20px;
-    }
-    
-    .calc-input, .calc-select {
-        padding: 14px 16px;
-        font-size: 1rem;
-    }
-    .screen-display {
-        font-size: 1rem;
-    }
-    
-    /* ===== TABLA RESPONSIVE ===== */
-    /* Ocultar tabla tradicional en móvil */
-    table[style*="min-width: 700px"] {
-        display: none !important;
-    }
-    
-    /* Vista de cards para móvil */
-    .cuotas-mobile-container {
-        display: block !important;
-        gap: 16px;
-    }
-    
-    .cuota-card {
-        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 12px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    }
-    
-    .cuota-card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 12px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid #f1f5f9;
-    }
-    
-    .cuota-numero {
-        font-weight: 700;
-        font-size: 1.1rem;
-        color: #1d4ed8;
-    }
-    
-    .cuota-total {
-        font-weight: 700;
-        font-size: 1.1rem;
-        color: #1d4ed8;
-        font-family: 'Courier New', monospace;
-    }
-    
-    .cuota-details {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        font-size: 0.875rem;
-    }
-    
-    .cuota-detail-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 4px 0;
-    }
-    
-    .cuota-detail-label {
-        color: #64748b;
-        font-weight: 500;
-    }
-    
-    .cuota-detail-value {
-        color: #374151;
-        font-family: 'Courier New', monospace;
-        font-weight: 600;
-    }
-}
-
-/* Ocultar vista móvil por defecto (desktop) */
-.cuotas-mobile-container {
-    display: none;
-}
-
-/* ===== ACCESSIBILITY ===== */
-@media (prefers-reduced-motion: reduce) {
-    * {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
-}
-
-input:focus-visible,
-button:focus-visible,
-select:focus-visible {
-    outline: 2px solid #3b82f6;
-    outline-offset: 2px;
-}
-</style>
 
 <main class="simulator-container">
     <div class="simulator-header">
@@ -557,6 +33,8 @@ select:focus-visible {
         <form method="post" id="form-simulador" class="calculator-controls" novalidate>
             <fieldset>
                 <legend class="sr-only">Parámetros para la simulación del préstamo</legend>
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 
                 <div class="calc-input-group">
                     <label for="nombre_cliente" class="calc-label">👤 Nombre del cliente:</label>
@@ -654,7 +132,7 @@ select:focus-visible {
                 <div class="results-header">
                     <h2>❌ Error en el cálculo</h2>
                 </div>
-                <div style="color: #dc2626; font-weight: 600; text-align: center; padding: 20px;">
+                <div class="error-message">
                     {{ resultado.error }}
                 </div>
             </div>
@@ -664,6 +142,7 @@ select:focus-visible {
                     <h2>📊 Resultados</h2>
                     
                     <form action="{{ url_for('exportar_simulacion_pdf') }}" method="post" id="form-pdf">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="monto" value="{{ resultado.monto }}">
                         <input type="hidden" name="interes" value="{{ request.form.interes }}">
                         <input type="hidden" name="cuotas" value="{{ resultado.cuotas }}">
@@ -709,7 +188,7 @@ select:focus-visible {
             </div>
         {% endif %}
         {% else %}
-        <div class="results-display" style="opacity: 0.6;">
+        <div class="results-display preview-mode">
             <div class="results-header">
                 <h2>📊 Vista Previa</h2>
             </div>
@@ -747,46 +226,46 @@ select:focus-visible {
         {% endif %}
     </div>
 
-    <nav class="back-button">
-        <a href="{{ url_for('index') }}">🔙 Volver al inicio</a>
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
     </nav>
     
 {% if resultado and not resultado.error and detalle %}
-<section style="max-width: 1200px; margin: 32px auto 0; padding: 0 16px;">
-    <div style="background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%); backdrop-filter: blur(20px); border: 2px solid #e2e8f0; border-radius: 20px; padding: 32px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1); overflow-x: auto;">
-        <h3 style="font-size: 1.5rem; font-weight: 700; color: #1e293b; text-align: center; margin: 0 0 24px 0;">📋 Detalle de Cuotas</h3>
+<section class="detalle-section">
+    <div class="detalle-container">
+        <h3 class="detalle-title">📋 Detalle de Cuotas</h3>
         
-        <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 700px;">
+        <table class="detalle-table">
             <caption class="sr-only">
                 Plan de pagos detallado para préstamo de ${{ "{:,.2f}".format(resultado.monto) }} 
                 en {{ resultado.cuotas }} cuotas {{ request.form.frecuencia }}es
             </caption>
             <thead>
-                <tr style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);">
-                    <th style="color: white; padding: 16px 12px; text-align: center; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Cuota</th>
-                    <th style="color: white; padding: 16px 12px; text-align: center; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Saldo inicial</th>
-                    <th style="color: white; padding: 16px 12px; text-align: center; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Capital</th>
-                    <th style="color: white; padding: 16px 12px; text-align: center; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Interés</th>
-                    <th style="color: white; padding: 16px 12px; text-align: center; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Total cuota</th>
-                    <th style="color: white; padding: 16px 12px; text-align: center; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">Saldo final</th>
+                <tr class="table-header">
+                    <th class="table-th">Cuota</th>
+                    <th class="table-th">Saldo inicial</th>
+                    <th class="table-th">Capital</th>
+                    <th class="table-th">Interés</th>
+                    <th class="table-th">Total cuota</th>
+                    <th class="table-th">Saldo final</th>
                 </tr>
             </thead>
             <tbody>
             {% for c in detalle %}
-                <tr style="background: {{ '#ffffff' if loop.index0 % 2 == 0 else '#fefefe' }}; border-bottom: 1px solid #f1f5f9; transition: all 150ms ease;">
-                    <td style="padding: 14px 12px; text-align: center; color: #374151; font-family: 'Courier New', monospace; font-weight: 600;">{{ c.nro }}</td>
-                    <td style="padding: 14px 12px; text-align: center; color: #374151; font-family: 'Courier New', monospace;">${{ "{:,.2f}".format(c.saldo_inicial) }}</td>
-                    <td style="padding: 14px 12px; text-align: center; color: #374151; font-family: 'Courier New', monospace;">${{ "{:,.2f}".format(c.capital) }}</td>
-                    <td style="padding: 14px 12px; text-align: center; color: #374151; font-family: 'Courier New', monospace;">${{ "{:,.2f}".format(c.interes) }}</td>
-                    <td style="padding: 14px 12px; text-align: center; color: #1d4ed8; font-family: 'Courier New', monospace; font-weight: 700; background: rgba(59, 130, 246, 0.1);">${{ "{:,.2f}".format(c.total) }}</td>
-                    <td style="padding: 14px 12px; text-align: center; color: #374151; font-family: 'Courier New', monospace;">${{ "{:,.2f}".format(c.saldo_final) }}</td>
+                <tr class="table-row {{ 'even' if loop.index0 % 2 == 0 else 'odd' }}">
+                    <td class="table-td td-numero">{{ c.nro }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.saldo_inicial) }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.capital) }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.interes) }}</td>
+                    <td class="table-td td-total">${{ "{:,.2f}".format(c.total) }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.saldo_final) }}</td>
                 </tr>
             {% endfor %}
             </tbody>
         </table>
         
         <!-- Mobile Card Layout -->
-        <div class="cuotas-mobile-container" style="display: none;">
+        <div class="cuotas-mobile-container">
             {% for c in detalle %}
             <div class="cuota-card">
                 <div class="cuota-card-header">
@@ -825,24 +304,41 @@ select:focus-visible {
         const nombreClienteInput = document.getElementById('nombre_cliente');
         const display = document.getElementById('calculator-display');
         
-        // Funcionalidad de pantalla de calculadora
+        // Función para formatear con separadores de miles
+        function formatearConMiles(numero) {
+            // Convertir a número y formatear
+            const num = parseFloat(numero);
+            if (isNaN(num)) return '';
+            
+            // Separar parte entera y decimal
+            const partes = num.toString().split('.');
+            
+            // Formatear parte entera con puntos como separadores de miles
+            partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            
+            // Unir con coma si hay decimales
+            return partes.join(',');
+        }
+        
+        // Función para limpiar formato y dejar solo números
+        function limpiarFormato(valor) {
+            if (!valor) return '';
+            // Quitar todos los puntos (separadores de miles) y reemplazar coma por punto
+            return valor.toString()
+                .replace(/\./g, '')
+                .replace(',', '.');
+        }
+        
         function normalizeDecimal(val) {
             if (typeof val !== 'string') return '';
-            // Reemplaza coma por punto y elimina caracteres no numéricos (excepto el primer punto)
-            let v = val.replace(',', '.').replace(/[^0-9.]/g, '');
-            const first = v.indexOf('.');
-            if (first !== -1) {
-                // quita puntos adicionales
-                v = v.slice(0, first + 1) + v.slice(first + 1).replace(/[.]/g, '');
-            }
-            return v;
+            // Solo limpiar sin formatear
+            return limpiarFormato(val);
         }
-
+        
         function updateDisplay() {
             const monto = normalizeDecimal(document.getElementById('monto').value);
             const interes = normalizeDecimal(document.getElementById('interes').value);
             const cuotas = document.getElementById('cuotas').value;
-            const frecuencia = document.getElementById('frecuencia').value;
             
             if (monto && interes && cuotas) {
                 const montoNum = parseFloat(monto || '0');
@@ -850,9 +346,10 @@ select:focus-visible {
                 const cuotasNum = parseInt(cuotas);
                 
                 if (montoNum > 0 && interesNum >= 0 && cuotasNum > 0) {
-                    // Cálculo aproximado de cuota
-                    const cuotaAprox = (montoNum * (interesNum * Math.pow(1 + interesNum, cuotasNum))) / (Math.pow(1 + interesNum, cuotasNum) - 1);
-                    const totalPagar = cuotaAprox * cuotasNum;
+                    // Cálculo simple de cuota
+                    const totalInteres = montoNum * interesNum * cuotasNum;
+                    const totalPagar = montoNum + totalInteres;
+                    const cuotaAprox = totalPagar / cuotasNum;
                     
                     display.textContent = `Cuota ≈ $${cuotaAprox.toLocaleString('es-CO', {maximumFractionDigits: 0})} | Total ≈ $${totalPagar.toLocaleString('es-CO', {maximumFractionDigits: 0})}`;
                 } else {
@@ -863,26 +360,116 @@ select:focus-visible {
             }
         }
         
-        // Actualizar pantalla cuando cambian los valores
-        const numericInputs = document.querySelectorAll('#monto, #interes, #cuotas, #frecuencia');
-        numericInputs.forEach(input => {
-            input.addEventListener('input', (e) => {
-                if (e.target.id === 'monto' || e.target.id === 'interes') {
-                    const cur = e.target.selectionStart;
-                    e.target.value = normalizeDecimal(e.target.value);
-                    // mantener actualización visual
-                }
-                updateDisplay();
-            });
-            input.addEventListener('change', (e) => {
-                if (e.target.id === 'monto' || e.target.id === 'interes') {
-                    e.target.value = normalizeDecimal(e.target.value);
-                }
-                updateDisplay();
-            });
+        // Manejar input de monto e interés
+        const montoInput = document.getElementById('monto');
+        const interesInput = document.getElementById('interes');
+        
+        // Para el campo de monto - NO formatear mientras escribe
+        montoInput.addEventListener('input', function(e) {
+            // Solo permitir números, punto y coma
+            let valor = e.target.value;
+            
+            // Remover caracteres no válidos excepto números, punto y coma
+            valor = valor.replace(/[^0-9.,]/g, '');
+            
+            // Si hay múltiples puntos o comas, mantener solo el último
+            const puntos = (valor.match(/\./g) || []).length;
+            const comas = (valor.match(/,/g) || []).length;
+            
+            if (puntos > 1) {
+                // Mantener solo el último punto
+                const partes = valor.split('.');
+                valor = partes.slice(0, -1).join('') + '.' + partes[partes.length - 1];
+            }
+            
+            if (comas > 1) {
+                // Mantener solo la última coma
+                const partes = valor.split(',');
+                valor = partes.slice(0, -1).join('') + ',' + partes[partes.length - 1];
+            }
+            
+            e.target.value = valor;
+            updateDisplay();
         });
         
-        // Efectos visuales para todos los inputs
+        // Formatear con miles SOLO cuando el campo pierde el foco
+        montoInput.addEventListener('blur', function(e) {
+            const valorLimpio = limpiarFormato(e.target.value);
+            if (valorLimpio) {
+                const numero = parseFloat(valorLimpio);
+                if (!isNaN(numero)) {
+                    // Formatear con separadores de miles
+                    e.target.value = formatearConMiles(numero);
+                }
+            }
+            updateDisplay();
+        });
+        
+        // Al hacer foco, quitar formato para edición fácil
+        montoInput.addEventListener('focus', function(e) {
+            const valorLimpio = limpiarFormato(e.target.value);
+            if (valorLimpio) {
+                e.target.value = valorLimpio;
+            }
+        });
+        
+        // Para el campo de interés (más simple, sin formato de miles)
+        interesInput.addEventListener('input', function(e) {
+            let valor = e.target.value;
+            // Solo permitir números, punto y coma
+            valor = valor.replace(/[^0-9.,]/g, '');
+            
+            // Limitar a un solo separador decimal
+            const puntos = (valor.match(/\./g) || []).length;
+            const comas = (valor.match(/,/g) || []).length;
+            
+            if (puntos + comas > 1) {
+                // Mantener solo el primer separador
+                if (puntos > 0 && comas > 0) {
+                    // Si hay ambos, mantener el que apareció primero
+                    const posPunto = valor.indexOf('.');
+                    const posComa = valor.indexOf(',');
+                    if (posPunto < posComa) {
+                        valor = valor.replace(/,/g, '');
+                    } else {
+                        valor = valor.replace(/\./g, '');
+                    }
+                } else if (puntos > 1) {
+                    const partes = valor.split('.');
+                    valor = partes[0] + '.' + partes.slice(1).join('');
+                } else if (comas > 1) {
+                    const partes = valor.split(',');
+                    valor = partes[0] + ',' + partes.slice(1).join('');
+                }
+            }
+            
+            e.target.value = valor;
+            updateDisplay();
+        });
+        
+        // Otros campos
+        document.getElementById('cuotas').addEventListener('input', updateDisplay);
+        document.getElementById('frecuencia').addEventListener('change', updateDisplay);
+        
+        // Antes de enviar el formulario, limpiar formato
+        formSimulador.addEventListener('submit', function(e) {
+            // Limpiar formato del monto antes de enviar
+            montoInput.value = limpiarFormato(montoInput.value);
+            interesInput.value = limpiarFormato(interesInput.value);
+            
+            // Guardar nombre si existe
+            if (nombreClienteInput.value) {
+                localStorage.setItem('simulador_nombre_cliente', nombreClienteInput.value);
+            }
+        });
+        
+        // Recuperar nombre guardado
+        const nombreGuardado = localStorage.getItem('simulador_nombre_cliente');
+        if (nombreGuardado && !nombreClienteInput.value) {
+            nombreClienteInput.value = nombreGuardado;
+        }
+        
+        // Efectos visuales
         const allInputs = document.querySelectorAll('.calc-input, .calc-select');
         allInputs.forEach(input => {
             input.addEventListener('focus', function() {
@@ -893,21 +480,10 @@ select:focus-visible {
                 this.style.transform = 'scale(1)';
             });
         });
-        
-        // Funcionalidad de localStorage para nombre
-        if (formSimulador && nombreClienteInput) {
-            formSimulador.addEventListener('submit', function() {
-                if (nombreClienteInput.value) {
-                    localStorage.setItem('simulador_nombre_cliente', nombreClienteInput.value);
-                }
-            });
-            
-            const nombreGuardado = localStorage.getItem('simulador_nombre_cliente');
-            if (nombreGuardado && !nombreClienteInput.value) {
-                nombreClienteInput.value = nombreGuardado;
-            }
-        }
     });
 </script>
 
 {% endblock %}
+
+
+
