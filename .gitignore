@@ -169,3 +169,20 @@ datos_clientes_reales.csv
 # Respaldos con fechas específicas que pueden contener datos sensibles
 backup_*
 *_backup_*
+
+# =============================================================================
+# ARCHIVOS DE CLAUDE CODE (DESARROLLO LOCAL)
+# =============================================================================
+
+# Configuración de Claude Code
+.claude/
+CLAUDE.md
+
+# Archivos de estado del sistema (generados en runtime)
+login_counter.json
+security_logs.json
+
+# Datos de seguridad generados
+security_data/
+audit_data/
+secure_backups/
