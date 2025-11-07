@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Backup Seguro Cifrado - Gestión de Préstamos{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/secure-backup.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="backup-container">
+    <div class="backup-header">
+        <h1 class="titulo-con-icono">
+            🔐 Backup Seguro Cifrado
+        </h1>
+        <div>
+            <a href="{{ url_for('admin_panel') }}" class="btn--secondary">
+                ← Panel Admin
+            </a>
+        </div>
+    </div>
+
+
+    <!-- Estadísticas -->
+    {% if stats and stats.total_backups > 0 %}
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.total_backups }}</span>
+            <div class="stat-label">Backups Seguros</div>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ "%.1f"|format(stats.total_size_mb) }} MB</span>
+            <div class="stat-label">Espacio Total</div>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ "%.1f"|format(stats.average_size_mb) }} MB</span>
+            <div class="stat-label">Tamaño Promedio</div>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">🔐</span>
+            <div class="stat-label">Cifrado AES-256</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Crear Nuevo Backup Seguro -->
+    <div class="backup-card">
+        <div class="card-header">
+            <h3>➕ Crear Nuevo Backup Cifrado</h3>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('security_create_backup') }}" class="backup-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="compression_level">Nivel de Compresión:</label>
+                        <select name="compression_level" id="compression_level" class="form-control">
+                            <option value="1">1 - Más Rápido</option>
+                            <option value="3">3 - Balanceado</option>
+                            <option value="6" selected>6 - Óptimo (Recomendado)</option>
+                            <option value="9">9 - Máxima Compresión</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" name="include_metadata" checked>
+                            Incluir Metadatos Detallados
+                        </label>
+                        <small class="text-muted d-block">
+                            Información sobre tablas, registros y esquema de BD
+                        </small>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn--primary">
+                    🔐 Crear Backup Cifrado
+                </button>
+
+                <div class="metadata-info">
+                    <strong>🛡️ Seguridad:</strong> El backup se cifra usando AES-256 con clave derivada de su SECRET_KEY mediante PBKDF2 (100,000 iteraciones).
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Lista de Backups Seguros -->
+    <div class="backup-card">
+        <div class="card-header">
+            <h3>🗄️ Backups Cifrados Disponibles</h3>
+        </div>
+        <div class="card-body">
+            {% if backups %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>🔐 Archivo</th>
+                                <th>📅 Creado</th>
+                                <th>💾 Tamaño</th>
+                                <th>📊 Metadatos</th>
+                                <th>⚙️ Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for backup in backups %}
+                            <tr>
+                                <td data-label="Archivo">
+                                    <span class="encrypted-icon">🔐</span>
+                                    <code>{{ backup.filename }}</code>
+                                </td>
+                                <td data-label="Creado">{{ backup.created_at[:19].replace('T', ' ') }}</td>
+                                <td data-label="Tamaño">
+                                    {% set size_mb = backup.size_bytes / (1024*1024) %}
+                                    {% if size_mb < 1 %}
+                                        {{ "%.1f"|format(backup.size_bytes / 1024) }} KB
+                                    {% else %}
+                                        {{ "%.1f"|format(size_mb) }} MB
+                                    {% endif %}
+                                </td>
+                                <td data-label="Metadatos">
+                                    {% if backup.metadata %}
+                                        <small class="text-success">
+                                            📊 {{ backup.metadata.table_count }} tablas,
+                                            {{ backup.metadata.record_count }} registros
+                                            {% if backup.metadata.compression_level %}
+                                                <br>🗜️ Compresión: {{ backup.metadata.compression_level }}
+                                            {% endif %}
+                                        </small>
+                                    {% else %}
+                                        <span class="text-muted">Sin metadatos</span>
+                                    {% endif %}
+                                </td>
+                                <td data-label="Acciones">
+                                    <div class="table-actions">
+                                        <button class="btn--secondary" onclick="showRestoreModal('{{ backup.filename }}')">
+                                            🔄 Restaurar
+                                        </button>
+                                        <button class="btn--danger" onclick="showDeleteModal('{{ backup.filename }}')">
+                                            🗑️ Eliminar
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center text-muted py-4">
+                    <p>📂 No hay backups cifrados disponibles</p>
+                    <p>Cree su primer backup seguro usando el formulario anterior</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Restaurar -->
+<div id="restoreModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>⚠️ Restaurar Backup Cifrado</h3>
+            <span class="close" onclick="hideModals()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div class="critical-action">
+                <p><strong>⚠️ ACCIÓN CRÍTICA:</strong> Esta operación reemplazará completamente la base de datos actual.</p>
+                <p><strong>Backup a restaurar:</strong> <code id="restoreFilename"></code></p>
+
+                <form method="POST" action="{{ url_for('restore_secure_backup') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <input type="hidden" name="backup_filename" id="restoreBackupFilename">
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" name="verify_integrity" checked>
+                            Verificar integridad de BD después de restaurar
+                        </label>
+                    </div>
+
+                    <div class="critical-confirm">
+                        <label for="confirmRestore">Para confirmar, escriba <strong>RESTAURAR</strong>:</label>
+                        <input type="text" name="confirm_restore" id="confirmRestore" class="form-control" placeholder="RESTAURAR" required>
+                    </div>
+
+                    <div class="modal-actions" style="margin-top: 1rem;">
+                        <button type="submit" class="btn--danger">🔄 Restaurar Base de Datos</button>
+                        <button type="button" class="btn--secondary" onclick="hideModals()">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Eliminar -->
+<div id="deleteModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>🗑️ Eliminar Backup Cifrado</h3>
+            <span class="close" onclick="hideModals()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p>¿Está seguro de que desea eliminar el backup cifrado?</p>
+            <p><strong>Archivo:</strong> <code id="deleteFilename"></code></p>
+
+            <form method="POST" action="{{ url_for('delete_secure_backup') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="backup_filename" id="deleteBackupFilename">
+
+                <div class="modal-actions" style="margin-top: 1rem;">
+                    <button type="submit" class="btn--danger">🗑️ Eliminar Backup</button>
+                    <button type="button" class="btn--secondary" onclick="hideModals()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function showRestoreModal(filename) {
+    console.log('Opening restore modal for:', filename);
+    const modal = document.getElementById('restoreModal');
+
+    document.getElementById('restoreFilename').textContent = filename;
+    document.getElementById('restoreBackupFilename').value = filename;
+    modal.classList.add('modal--active');
+
+    // Force display with inline styles to override any CSS conflicts
+    modal.style.display = 'block';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '1';
+    modal.style.position = 'fixed';
+    modal.style.zIndex = '999999';
+
+    // Focus con delay para permitir que se abra el modal
+    setTimeout(() => {
+        document.getElementById('confirmRestore').focus();
+    }, 100);
+}
+
+function showDeleteModal(filename) {
+    console.log('Opening delete modal for:', filename);
+    const modal = document.getElementById('deleteModal');
+
+    document.getElementById('deleteFilename').textContent = filename;
+    document.getElementById('deleteBackupFilename').value = filename;
+    modal.classList.add('modal--active');
+
+    // Force display with inline styles to override any CSS conflicts
+    modal.style.display = 'block';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '1';
+    modal.style.position = 'fixed';
+    modal.style.zIndex = '999999';
+}
+
+function hideModals() {
+    console.log('Hiding modals');
+    const restoreModal = document.getElementById('restoreModal');
+    const deleteModal = document.getElementById('deleteModal');
+
+    // Remove classes and reset inline styles
+    restoreModal.classList.remove('modal--active');
+    deleteModal.classList.remove('modal--active');
+
+    restoreModal.style.display = 'none';
+    deleteModal.style.display = 'none';
+
+    document.getElementById('confirmRestore').value = '';
+}
+
+// Cerrar modal al hacer clic fuera
+window.onclick = function(event) {
+    const restoreModal = document.getElementById('restoreModal');
+    const deleteModal = document.getElementById('deleteModal');
+    if (event.target === restoreModal || event.target === deleteModal) {
+        hideModals();
+    }
+}
+
+// Cerrar modal con tecla ESC
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        hideModals();
+    }
+});
+
+// Verificar que los elementos existan al cargar
+document.addEventListener('DOMContentLoaded', function() {
+    const elements = ['restoreModal', 'deleteModal', 'restoreFilename', 'deleteFilename'];
+    elements.forEach(id => {
+        if (!document.getElementById(id)) {
+            console.error('Missing modal element:', id);
+        }
+    });
+    console.log('Secure backup modals initialized');
+});
+</script>
+
+{% endblock %}

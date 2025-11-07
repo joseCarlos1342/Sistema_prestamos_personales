@@ -167,8 +167,12 @@ test_data_real.json
 datos_clientes_reales.csv
 
 # Respaldos con fechas específicas que pueden contener datos sensibles
-backup_*
-*_backup_*
+backup_*.sqlite
+backup_*.db
+backup_*.json
+*_backup_*.sqlite
+*_backup_*.db
+*_backup_*.json
 
 # =============================================================================
 # ARCHIVOS DE CLAUDE CODE (DESARROLLO LOCAL)
