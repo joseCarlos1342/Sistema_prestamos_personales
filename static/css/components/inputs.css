@@ -87,7 +87,6 @@ input[type="datetime-local"] {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  padding: var(--space-4) var(--space-5);
   min-height: 48px; /* consistente con inputs del sistema */
   font-family: var(--font-sans);
   font-size: var(--fs-400);

@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+{% block title %}Historial de Refinanciamientos{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/refinanciamiento.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<main class="container">
+    <div class="seccion-principal">
+        <header class="page-header">
+            <h1 class="page-title">📜 Historial de Refinanciamientos</h1>
+        </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+        <div class="filtro-container">
+            <!-- Botón toggle solo visible en móvil -->
+            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
+                🔍 Filtros <span class="toggle-icon">▼</span>
+            </button>
+
+            <form method="get" class="filtro-form">
+                <div class="filtro-grid">
+                    <div class="filtro-item">
+                        <label for="buscar" class="filtro-label">🔍 Buscar refinanciamientos:</label>
+                        <input type="text"
+                               id="buscar"
+                               name="buscar"
+                               class="filtro-control"
+                               placeholder="Nombre del cliente..."
+                               value="{{ request.args.get('buscar', '') }}"
+                               autocomplete="off">
+                    </div>
+
+                    <div class="filtro-item">
+                        <label for="cliente" class="filtro-label">Cliente:</label>
+                        <select name="cliente" id="cliente" class="filtro-control">
+                            <option value="">Todos los clientes</option>
+                            {% for cliente_nombre in clientes %}
+                                <option value="{{ cliente_nombre }}"
+                                        {% if cliente_filtro == cliente_nombre %}selected{% endif %}>
+                                    {{ cliente_nombre }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="filtro-item">
+                        <label for="fecha_desde" class="filtro-label">Desde:</label>
+                        <input type="date"
+                               id="fecha_desde"
+                               name="fecha_desde"
+                               class="filtro-control"
+                               value="{{ request.args.get('fecha_desde', '') }}">
+                    </div>
+
+                    <div class="filtro-item">
+                        <label for="fecha_hasta" class="filtro-label">Hasta:</label>
+                        <input type="date"
+                               id="fecha_hasta"
+                               name="fecha_hasta"
+                               class="filtro-control"
+                               value="{{ request.args.get('fecha_hasta', '') }}">
+                    </div>
+                </div>
+
+                <div class="filtro-acciones">
+                    <div class="btn-group">
+                        <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Buscar</button>
+                        {% if request.args.get('buscar') or cliente_filtro or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
+                            <a href="{{ url_for('refinanciamiento_historial') }}" class="btn-filtro">🗑️ Limpiar</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        {% if refinanciamientos %}
+        <section class="resumen-general" aria-labelledby="estadisticas-refinanciamiento">
+            <h2 id="estadisticas-refinanciamiento" class="sr-only">Estadísticas de refinanciamientos</h2>
+
+            {% set total_refinanciamientos = refinanciamientos|length %}
+            {% set total_capital_adicional = refinanciamientos|sum(attribute='capital_adicional') %}
+            {% set total_saldo_refinanciado = refinanciamientos|sum(attribute='saldo_pendiente_original') %}
+            {% set total_capital_nuevo = refinanciamientos|sum(attribute='nuevo_capital_total') %}
+
+            <article class="card-info">
+                <div class="card-info-icono">📊</div>
+                <div class="card-info-contenido">
+                    <h2>Refinanciamientos realizados</h2>
+                    <div class="card-valor">{{ total_refinanciamientos }}</div>
+                </div>
+            </article>
+
+            <article class="card-info">
+                <div class="card-info-icono">💵</div>
+                <div class="card-info-contenido">
+                    <h2>Capital adicional otorgado</h2>
+                    <div class="card-valor">${{ "{:,.2f}".format(total_capital_adicional) }}</div>
+                </div>
+            </article>
+
+            <article class="card-info">
+                <div class="card-info-icono">💰</div>
+                <div class="card-info-contenido">
+                    <h2>Total capital nuevo</h2>
+                    <div class="card-valor">${{ "{:,.2f}".format(total_capital_nuevo) }}</div>
+                </div>
+            </article>
+        </section>
+        {% endif %}
+
+        <section aria-labelledby="tabla-historial" class="tabla-section">
+            <h2 id="tabla-historial" class="sr-only">Lista de refinanciamientos</h2>
+
+            {% if refinanciamientos %}
+                <div class="tabla-contenedor">
+                    <table class="tabla-historial-refinanciamientos" aria-label="Historial de refinanciamientos realizados">
+                        <caption class="sr-only">
+                            Registro completo de todos los refinanciamientos de préstamos realizados
+                            {% if cliente_filtro %}para el cliente {{ cliente_filtro }}{% endif %}
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Cliente</th>
+                                <th scope="col">ID Original</th>
+                                <th scope="col">ID Nuevo</th>
+                                <th scope="col">Saldo Refinanciado</th>
+                                <th scope="col">Capital Adicional</th>
+                                <th scope="col">Total Nuevo</th>
+                                <th scope="col">Tasa</th>
+                                <th scope="col">Ahorro</th>
+                                <th scope="col">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ref in refinanciamientos %}
+                                <tr>
+                                    <td data-label="Fecha">
+                                        <time datetime="{{ ref.fecha_refinanciamiento }}">{{ ref.fecha_refinanciamiento }}</time>
+                                    </td>
+                                    <td data-label="Cliente">
+                                        <strong>{{ ref.nombre_cliente }}</strong>
+                                    </td>
+                                    <td data-label="ID Original">
+                                        <span class="badge badge--secondary">#{{ ref.prestamo_original_id }}</span>
+                                    </td>
+                                    <td data-label="ID Nuevo">
+                                        <a href="{{ url_for('historial', prestamo_id=ref.prestamo_refinanciado_id) }}"
+                                            class="link-prestamo"
+                                            aria-label="Ver historial del préstamo refinanciado {{ ref.prestamo_refinanciado_id }}">
+                                            #{{ ref.prestamo_refinanciado_id }}
+                                        </a>
+                                    </td>
+                                    <td data-label="Saldo Refinanciado">
+                                        <span class="monto">${{ "{:,.2f}".format(ref.saldo_pendiente_original) }}</span>
+                                    </td>
+                                    <td data-label="Capital Adicional">
+                                        {% if ref.capital_adicional > 0 %}
+                                            <span class="monto monto--success">+${{ "{:,.2f}".format(ref.capital_adicional) }}</span>
+                                        {% else %}
+                                            <span class="monto monto--muted">$0.00</span>
+                                        {% endif %}
+                                    </td>
+                                    <td data-label="Total Nuevo">
+                                        <span class="monto monto--primary">${{ "{:,.2f}".format(ref.nuevo_capital_total) }}</span>
+                                    </td>
+                                    <td data-label="Tasa">
+                                        {{ (ref.nueva_tasa_interes * 100)|round(2) }}%
+                                    </td>
+                                    <td data-label="Ahorro">
+                                        {% if ref.ahorro_interes_estimado > 0 %}
+                                            <span class="monto monto--success">${{ "{:,.2f}".format(ref.ahorro_interes_estimado) }}</span>
+                                        {% else %}
+                                            <span class="monto monto--muted">${{ "{:,.2f}".format(ref.ahorro_interes_estimado|abs) }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td data-label="Acciones">
+                                        <div class="btn-group btn-group--compact">
+                                            <a href="{{ url_for('refinanciamiento_detalle', refinanciamiento_id=ref.id) }}"
+                                                title="Ver detalles completos"
+                                                class="btn btn--sm btn--ghost">👁️</a>
+                                            <a href="{{ url_for('perfil_cliente', nombre=ref.nombre_cliente|lower) }}"
+                                                title="Ver perfil del cliente"
+                                                class="btn btn--sm btn--ghost">👤</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <div class="empty-state__content">
+                        <p class="empty-state__title">No se han realizado refinanciamientos de préstamos.</p>
+                        {% if cliente_filtro or request.args.get('buscar') or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
+                            <p class="empty-state__description">No se encontraron refinanciamientos con los filtros aplicados.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </section>
+
+        <nav class="page-actions">
+            <a href="{{ url_for('refinanciamiento_inicio') }}" class="btn-registrar">
+                💰 Nuevo Refinanciamiento
+            </a>
+            <a href="{{ url_for('index') }}" class="btn-volver">
+                🔙 Volver al inicio
+            </a>
+        </nav>
+    </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const buscarInput = document.getElementById('buscar');
+    if (buscarInput && !buscarInput.value) {
+        // Solo enfocar si no hay valor previo y sin delay para evitar rebote
+        buscarInput.focus({ preventScroll: true });
+    }
+
+    
+    // Mobile filter toggle functionality
+    const filtrosToggle = document.querySelector('.filtros-toggle');
+    const filtroForm = document.querySelector('.filtro-form');
+    const toggleIcon = document.querySelector('.toggle-icon');
+    
+    if (filtrosToggle && filtroForm) {
+        filtrosToggle.addEventListener('click', function() {
+            const isActive = filtroForm.classList.contains('active');
+            
+            if (isActive) {
+                filtroForm.classList.remove('active');
+                toggleIcon.textContent = '▼';
+                filtrosToggle.setAttribute('aria-expanded', 'false');
+            } else {
+                filtroForm.classList.add('active');
+                toggleIcon.textContent = '▲';
+                filtrosToggle.setAttribute('aria-expanded', 'true');
+            }
+        });
+    }
+});
+</script>
+
+{% endblock %}

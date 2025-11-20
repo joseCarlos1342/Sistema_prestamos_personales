@@ -603,8 +603,6 @@
   transform: translateY(-1px);
 }
 
-:root[data-theme="dark"] .btn-filtro,
-:root[data-theme="dark"] .btn-filtro-buscar,
 :root[data-theme="dark"] .btn--secondary,
 :root[data-theme="dark"] .btn-actualizar-masivo,
 :root[data-theme="dark"] .btn-cargar-tendencias,
@@ -622,8 +620,6 @@
   border-color: var(--color-border) !important;
 }
 
-:root[data-theme="dark"] .btn-filtro:hover,
-:root[data-theme="dark"] .btn-filtro-buscar:hover,
 :root[data-theme="dark"] .btn--secondary:hover,
 :root[data-theme="dark"] .btn-actualizar-masivo:hover,
 :root[data-theme="dark"] .btn-cargar-tendencias:hover,

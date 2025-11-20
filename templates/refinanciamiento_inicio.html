@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %}Refinanciamiento de Préstamos{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/refinanciamiento.css') }}">
+{% endblock %}
+
+{% block content %}
+<main class="refinancing-container">
+    <div class="refinancing-header">
+        <h1>💰 Refinanciamiento de Préstamos</h1>
+    </div>
+
+    <section aria-labelledby="info-refinanciamiento" class="info-panel">
+        <h2 id="info-refinanciamiento">¿Qué es el refinanciamiento de préstamos?</h2>
+        <p>El refinanciamiento permite a clientes con buen historial de pago refinanciar el saldo pendiente
+        de un préstamo activo y obtener capital adicional, potencialmente con mejores condiciones.</p>
+
+        <div class="differences-box">
+            <h3>💡 Diferencias clave con la Consolidación:</h3>
+            <div class="comparison-grid">
+                <div class="comparison-item consolidation">
+                    <strong>🔗 Consolidación</strong>
+                    <ul>
+                        <li>Para clientes con pagos en mora</li>
+                        <li>Requiere mínimo 2 préstamos activos</li>
+                        <li>Unifica múltiples deudas</li>
+                    </ul>
+                </div>
+                <div class="comparison-item refinancing">
+                    <strong>💰 Refinanciamiento</strong>
+                    <ul>
+                        <li>Para clientes con buen historial</li>
+                        <li>Trabaja con 1 solo préstamo</li>
+                        <li>Permite agregar capital adicional</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <h3>Beneficios:</h3>
+        <ul role="list" class="benefits-list">
+            <li class="benefit-item">✅ Liquidez inmediata (capital adicional)</li>
+            <li class="benefit-item">✅ Posible reducción de tasa de interés</li>
+            <li class="benefit-item">✅ Flexibilidad en plazo de pago</li>
+            <li class="benefit-item">✅ Mantiene buen historial crediticio</li>
+        </ul>
+    </section>
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+    <section aria-labelledby="clientes-elegibles" class="clients-section">
+        <h2 id="clientes-elegibles" class="section-title">Clientes Elegibles para Refinanciamiento</h2>
+
+        {% if clientes %}
+            <div class="table-container">
+                <table class="clients-table" aria-label="Clientes elegibles para refinanciamiento">
+                    <caption class="sr-only">
+                        Lista de clientes con préstamos activos que pueden optar por refinanciamiento
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Préstamos Disponibles</th>
+                            <th scope="col">Capital Total</th>
+                            <th scope="col">Saldo Pendiente</th>
+                            <th scope="col">Tasa Promedio</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cliente in clientes %}
+                            <tr>
+                                <td class="client-name">
+                                    {{ cliente.nombre }}
+                                </td>
+                                <td>
+                                    <span class="loans-badge"
+                                            aria-label="{{ cliente.total_prestamos }} préstamos disponibles">
+                                        {{ cliente.total_prestamos }}
+                                    </span>
+                                </td>
+                                <td class="amount-value">
+                                    ${{ "{:,.2f}".format(cliente.capital_total) }}
+                                </td>
+                                <td class="amount-value">
+                                    ${{ "{:,.2f}".format(cliente.saldo_pendiente) }}
+                                </td>
+                                <td class="rate-value">
+                                    {{ (cliente.promedio_interes * 100)|round(2) }}%
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('refinanciamiento_cliente', nombre_cliente=cliente.nombre|lower) }}"
+                                        title="Iniciar refinanciamiento para {{ cliente.nombre }}"
+                                        class="action-button">
+                                        💰 Refinanciar
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">💰</div>
+                <h3>No hay clientes elegibles</h3>
+                <p>No hay clientes con préstamos activos elegibles para refinanciamiento.</p>
+                <small>Para ser elegible, un cliente debe tener al menos 1 préstamo activo con saldo pendiente que no haya sido previamente refinanciado o consolidado.</small>
+            </div>
+        {% endif %}
+    </section>
+    <nav class="navigation-panel">
+        <a href="{{ url_for('refinanciamiento_historial') }}" class="btn-registrar">
+            📜 Ver Historial
+        </a>
+        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+    </nav>
+</main>
+{% endblock %}

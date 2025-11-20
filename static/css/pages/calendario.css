@@ -77,40 +77,6 @@
 }
 
 /* ===== FILTROS Y CONTROLES ===== */
-.controles-clientes {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-1);
-    padding: var(--space-6);
-}
-
-.filtros-toggle {
-    align-items: center;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    color: var(--color-fg);
-    cursor: pointer;
-    display: none;
-    font-weight: var(--font-weight-medium);
-    gap: var(--space-2);
-    justify-content: center;
-    margin-bottom: var(--space-4);
-    padding: var(--space-4);
-    transition: all 0.2s ease;
-    width: 100%;
-}
-
-.filtros-toggle:hover {
-    background: var(--color-hover-bg);
-    border-color: var(--color-primary);
-}
-
-.toggle-icon {
-    transition: transform 0.2s ease;
-}
-
 .filtro-form {
     display: block;
 }
@@ -133,24 +99,6 @@
     font-size: var(--fs-300);
     font-weight: var(--font-weight-medium);
     margin-bottom: var(--space-1);
-}
-
-.filtro-control {
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    color: var(--color-fg);
-    font-size: var(--fs-400);
-    min-height: 44px;
-    padding: var(--space-3) var(--space-4);
-    transition: all 0.2s ease;
-    width: 100%;
-}
-
-.filtro-control:focus {
-    border-color: var(--color-primary);
-    box-shadow: var(--color-focus-ring);
-    outline: none;
 }
 
 .filtro-acciones {
@@ -845,10 +793,6 @@ a[href*="export=pdf"]:hover {
         gap: var(--space-2);
     }
 
-    .filtros-toggle {
-        display: flex;
-    }
-
     .filtro-form {
         display: none;
     }
@@ -986,7 +930,7 @@ a[href*="export=pdf"]:hover {
 
 /* Impresión */
 @media print {
-    .filtros-toggle, .controles-clientes, .navegacion-calendario, .modal-overlay {
+    .controles-clientes, .navegacion-calendario, .modal-overlay {
         display: none !important;
     }
 
@@ -1051,16 +995,6 @@ a[href*="export=pdf"]:hover {
 :root[data-theme="dark"] .filtro-label,
 :root[data-theme="dark"] .leyenda-item {
     color: var(--color-fg);
-}
-
-:root[data-theme="dark"] .filtro-control {
-    background: var(--color-input-bg);
-    border-color: var(--color-input-border);
-    color: var(--color-input-text);
-}
-
-:root[data-theme="dark"] .filtro-control:focus {
-    border-color: var(--color-input-border-focus);
 }
 
 :root[data-theme="dark"] .tabla-contenedor {

@@ -30,14 +30,13 @@
                 </caption>
                 <thead>
                     <tr>
-                        <th scope="col" style="text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 8px; color: white;">
-                                <input type="checkbox" 
-                                        id="select-all" 
+                        <th scope="col" class="th-select-all">
+                            <div class="select-all-container">
+                                <input type="checkbox"
+                                        id="select-all"
                                         onchange="toggleAllPrestamos(this)"
-                                        aria-describedby="select-all-help"
-                                        style="margin: 0;">
-                                <label for="select-all" style="margin: 0; color: white; font-weight: normal;">
+                                        aria-describedby="select-all-help">
+                                <label for="select-all">
                                     Seleccionar todos
                                 </label>
                             </div>
@@ -82,13 +81,14 @@
             
             <!-- Versión móvil con cards -->
             <div class="select-all-mobile">
-                <input type="checkbox" 
-                        id="select-all-mobile" 
-                        onchange="toggleAllPrestamosMobile(this)"
-                        style="margin: 0;">
-                <label for="select-all-mobile" style="margin: 0;">
-                    Seleccionar todos los préstamos
-                </label>
+                <div class="select-all-container">
+                    <input type="checkbox"
+                            id="select-all-mobile"
+                            onchange="toggleAllPrestamosMobile(this)">
+                    <label for="select-all-mobile">
+                        Seleccionar todos los préstamos
+                    </label>
+                </div>
             </div>
             
             <div class="prestamos-cards-mobile">
@@ -510,7 +510,7 @@ function simularConsolidacion() {
             console.error('Error en la simulación:', data.error);
             // Mostrar error en la interfaz en lugar de alert
             const container = document.getElementById('resultado-simulacion');
-            container.innerHTML = `<div style="color: #e74c3c; text-align: center; padding: 20px;">Error: ${data.error}</div>`;
+            container.innerHTML = `<div class="simulation-error">Error: ${data.error}</div>`;
             return;
         }
         
@@ -523,7 +523,7 @@ function simularConsolidacion() {
         console.error('Error:', error);
         // Mostrar error específico en la interfaz
         const container = document.getElementById('resultado-simulacion');
-        container.innerHTML = `<div style="color: #e74c3c; text-align: center; padding: 20px;">
+        container.innerHTML = `<div class="simulation-error">
             <strong>Error al simular la consolidación:</strong><br>
             ${error.message}<br>
             <small>Por favor intente nuevamente.</small>
@@ -594,8 +594,8 @@ function mostrarResultadoSimulacion(data) {
                 </div>
             </div>
             
-            <div style="text-align: center; margin-top: 1rem; padding: 1rem; background: ${data.es_beneficiosa ? 'rgba(46, 125, 50, 0.1)' : 'rgba(198, 40, 40, 0.1)'}; border-radius: 8px;">
-                <strong style="color: ${data.es_beneficiosa ? '#2E7D32' : '#C62828'};">
+            <div class="benefit-result ${data.es_beneficiosa ? 'positive' : 'negative'}">
+                <strong>
                     ${data.es_beneficiosa ? '✅ Esta consolidación es beneficiosa' : '⚠️ Esta consolidación podría no ser beneficiosa'}
                 </strong>
             </div>

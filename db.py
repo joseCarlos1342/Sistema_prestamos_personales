@@ -3553,7 +3553,7 @@ def migrar_crear_tablas_consolidacion() -> None:
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        
+
         # Tabla principal de consolidaciones
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS consolidaciones (
@@ -3562,27 +3562,27 @@ def migrar_crear_tablas_consolidacion() -> None:
                 fecha_consolidacion TEXT NOT NULL,
                 usuario TEXT DEFAULT 'sistema',
                 observaciones TEXT,
-                
+
                 -- Datos de la situación anterior
                 total_prestamos_originales INTEGER NOT NULL,
                 total_capital_original REAL NOT NULL,
                 total_saldo_original REAL NOT NULL,
                 promedio_interes_original REAL NOT NULL,
-                
+
                 -- Datos de la situación nueva
                 nuevo_capital REAL NOT NULL,
                 nueva_tasa_interes REAL NOT NULL,
                 nuevas_cuotas INTEGER,
                 nueva_frecuencia TEXT DEFAULT 'mensual',
-                
+
                 -- Beneficios calculados
                 ahorro_interes_estimado REAL DEFAULT 0,
                 reduccion_cuota_mensual REAL DEFAULT 0,
-                
+
                 FOREIGN KEY (prestamo_consolidado_id) REFERENCES prestamos(id)
             )
         """)
-        
+
         # Tabla de relación consolidación-préstamos originales
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS consolidacion_prestamos (
@@ -3592,28 +3592,642 @@ def migrar_crear_tablas_consolidacion() -> None:
                 saldo_al_consolidar REAL NOT NULL,
                 interes_original REAL NOT NULL,
                 fecha_original TEXT NOT NULL,
-                
+
                 FOREIGN KEY (consolidacion_id) REFERENCES consolidaciones(id),
                 FOREIGN KEY (prestamo_original_id) REFERENCES prestamos(id)
             )
         """)
-        
+
         # Índices para optimización
         cursor.execute("""
-            CREATE INDEX IF NOT EXISTS idx_consolidaciones_fecha 
+            CREATE INDEX IF NOT EXISTS idx_consolidaciones_fecha
             ON consolidaciones(fecha_consolidacion)
         """)
         cursor.execute("""
-            CREATE INDEX IF NOT EXISTS idx_consolidacion_prestamos_consolidacion 
+            CREATE INDEX IF NOT EXISTS idx_consolidacion_prestamos_consolidacion
             ON consolidacion_prestamos(consolidacion_id)
         """)
         cursor.execute("""
-            CREATE INDEX IF NOT EXISTS idx_consolidacion_prestamos_original 
+            CREATE INDEX IF NOT EXISTS idx_consolidacion_prestamos_original
             ON consolidacion_prestamos(prestamo_original_id)
         """)
-        
+
         conn.commit()
-    
+
+
+def migrar_crear_tabla_refinanciamiento() -> None:
+    """
+    Crea la tabla necesaria para el sistema de refinanciamiento si no existe.
+
+    El refinanciamiento permite a clientes con buen historial de pago:
+    - Refinanciar el saldo pendiente de un préstamo activo
+    - Agregar capital adicional al refinanciamiento
+    - Mejorar condiciones (tasa, plazo)
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+
+        # Tabla principal de refinanciamientos
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS refinanciamientos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                prestamo_original_id INTEGER NOT NULL,
+                prestamo_refinanciado_id INTEGER NOT NULL,
+                fecha_refinanciamiento TEXT NOT NULL,
+                usuario TEXT DEFAULT 'sistema',
+                observaciones TEXT,
+
+                -- Datos del préstamo original
+                saldo_pendiente_original REAL NOT NULL,
+                interes_original REAL NOT NULL,
+                cuotas_restantes_original INTEGER,
+
+                -- Capital adicional agregado
+                capital_adicional REAL DEFAULT 0,
+
+                -- Datos del nuevo préstamo
+                nuevo_capital_total REAL NOT NULL,
+                nueva_tasa_interes REAL NOT NULL,
+                nuevas_cuotas INTEGER,
+                nueva_frecuencia TEXT DEFAULT 'mensual',
+
+                -- Beneficios/diferencias calculados
+                diferencia_tasa REAL DEFAULT 0,
+                ahorro_interes_estimado REAL DEFAULT 0,
+                reduccion_cuota_estimada REAL DEFAULT 0,
+
+                FOREIGN KEY (prestamo_original_id) REFERENCES prestamos(id),
+                FOREIGN KEY (prestamo_refinanciado_id) REFERENCES prestamos(id)
+            )
+        """)
+
+        # Índices para optimización
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_refinanciamientos_fecha
+            ON refinanciamientos(fecha_refinanciamiento)
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_refinanciamientos_original
+            ON refinanciamientos(prestamo_original_id)
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_refinanciamientos_nuevo
+            ON refinanciamientos(prestamo_refinanciado_id)
+        """)
+
+        conn.commit()
+
+
+def obtener_prestamos_refinanciables(nombre_cliente: str) -> List[Dict[str, Any]]:
+    """
+    Obtiene los préstamos activos de un cliente que pueden ser refinanciados.
+
+    A diferencia de la consolidación, el refinanciamiento trabaja con UN SOLO préstamo
+    activo que el cliente desea refinanciar para agregar más capital.
+
+    Args:
+        nombre_cliente: Nombre del cliente
+
+    Returns:
+        Lista de diccionarios con información de préstamos refinanciables
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+
+        # Obtener préstamos del cliente que NO han sido refinanciados ni consolidados
+        cursor.execute("""
+            SELECT id, monto, interes, fecha, cuotas, frecuencia_pago, observaciones
+            FROM prestamos
+            WHERE LOWER(nombre_cliente) = LOWER(?)
+            AND id NOT IN (
+                SELECT prestamo_original_id FROM refinanciamientos
+            )
+            AND id NOT IN (
+                SELECT prestamo_original_id FROM consolidacion_prestamos
+            )
+        """, (nombre_cliente,))
+
+        prestamos_raw = cursor.fetchall()
+        prestamos_refinanciables = []
+
+        for p in prestamos_raw:
+            # Usar la función obtener_saldo_pendiente que incluye intereses correctamente
+            saldo = obtener_saldo_pendiente(p[0])
+            if saldo > 1:  # Solo préstamos con saldo significativo
+                # Calcular cuotas restantes si aplica
+                cuotas_restantes = None
+                if p[4]:  # Si el préstamo tiene cuotas definidas
+                    # Contar abonos realizados
+                    cursor.execute("""
+                        SELECT COUNT(*) FROM abonos
+                        WHERE prestamo_id = ?
+                        AND tipo IN ('capital', 'total')
+                    """, (p[0],))
+                    abonos_count = cursor.fetchone()[0]
+                    cuotas_restantes = max(0, p[4] - abonos_count)
+
+                prestamos_refinanciables.append({
+                    "id": p[0],
+                    "monto_original": p[1],
+                    "interes": p[2],
+                    "fecha": p[3],
+                    "cuotas_originales": p[4],
+                    "cuotas_restantes": cuotas_restantes,
+                    "frecuencia": p[5],
+                    "observaciones": p[6],
+                    "saldo_pendiente": saldo
+                })
+
+        return prestamos_refinanciables
+
+
+def calcular_refinanciamiento_propuesta(
+    prestamo_id: int,
+    capital_adicional: float,
+    nueva_tasa: float,
+    nuevas_cuotas: Optional[int] = None,
+    nueva_frecuencia: str = "mensual"
+) -> Dict[str, Any]:
+    """
+    Calcula los beneficios y condiciones de un refinanciamiento propuesto.
+
+    Args:
+        prestamo_id: ID del préstamo a refinanciar
+        capital_adicional: Capital adicional a agregar al refinanciamiento
+        nueva_tasa: Nueva tasa de interés (decimal)
+        nuevas_cuotas: Nuevo número de cuotas (opcional)
+        nueva_frecuencia: Nueva frecuencia de pago
+
+    Returns:
+        Diccionario con análisis del refinanciamiento
+    """
+    if capital_adicional < 0:
+        return {"error": "El capital adicional no puede ser negativo"}
+
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+
+        # Obtener datos del préstamo original
+        cursor.execute("""
+            SELECT id, nombre_cliente, monto, interes, fecha, cuotas, frecuencia_pago
+            FROM prestamos
+            WHERE id = ?
+        """, (prestamo_id,))
+
+        prestamo_original = cursor.fetchone()
+        if not prestamo_original:
+            return {"error": "Préstamo no encontrado"}
+
+        # Verificar que no haya sido refinanciado previamente
+        cursor.execute("""
+            SELECT COUNT(*) FROM refinanciamientos
+            WHERE prestamo_original_id = ?
+        """, (prestamo_id,))
+
+        if cursor.fetchone()[0] > 0:
+            return {"error": "Este préstamo ya ha sido refinanciado"}
+
+        nombre_cliente = prestamo_original[1]
+        interes_original = prestamo_original[3]
+        cuotas_originales = prestamo_original[5]
+
+        # Calcular saldo pendiente actual
+        saldo_pendiente = obtener_saldo_pendiente(prestamo_id)
+
+        if saldo_pendiente <= 1:
+            return {"error": "El préstamo no tiene saldo pendiente suficiente"}
+
+        # Calcular cuotas restantes
+        cuotas_restantes = None
+        cuota_actual = 0
+        if cuotas_originales:
+            cursor.execute("""
+                SELECT COUNT(*) FROM abonos
+                WHERE prestamo_id = ?
+                AND tipo IN ('capital', 'total')
+            """, (prestamo_id,))
+            abonos_count = cursor.fetchone()[0]
+            cuotas_restantes = max(0, cuotas_originales - abonos_count)
+
+            if cuotas_restantes > 0:
+                # Estimar cuota actual
+                interes_info = obtener_intereses_totales_pendientes_corregido(prestamo_id)
+                interes_pendiente = interes_info['interes_corriente'] + interes_info['interes_mora']
+                cuota_actual = (saldo_pendiente + interes_pendiente) / cuotas_restantes
+        else:
+            # Sin cuotas: solo interés mensual
+            cuota_actual = saldo_pendiente * interes_original
+
+        situacion_actual = {
+            "saldo_pendiente": saldo_pendiente,
+            "interes": interes_original,
+            "cuotas_restantes": cuotas_restantes,
+            "cuota_estimada": cuota_actual
+        }
+
+        # Calcular situación propuesta
+        nuevo_capital_total = saldo_pendiente + capital_adicional
+
+        # Ajustar tasa según frecuencia
+        if nueva_frecuencia == "quincenal":
+            tasa_periodo = nueva_tasa * (15/30)
+        elif nueva_frecuencia == "20dias":
+            tasa_periodo = nueva_tasa * (20/30)
+        else:
+            tasa_periodo = nueva_tasa
+
+        # Calcular cuota nueva
+        if nuevas_cuotas and nuevas_cuotas > 0:
+            # Con cuotas: estimación de cuota fija
+            capital_por_cuota = nuevo_capital_total / nuevas_cuotas
+            interes_promedio_por_cuota = (nuevo_capital_total / 2) * tasa_periodo
+            cuota_nueva = capital_por_cuota + interes_promedio_por_cuota
+        else:
+            # Sin cuotas: interés sobre saldo
+            cuota_nueva = nuevo_capital_total * tasa_periodo
+
+        situacion_nueva = {
+            "capital_total": nuevo_capital_total,
+            "saldo_pendiente_original": saldo_pendiente,
+            "capital_adicional": capital_adicional,
+            "tasa_interes": nueva_tasa,
+            "cuotas": nuevas_cuotas,
+            "frecuencia": nueva_frecuencia,
+            "cuota_estimada": cuota_nueva
+        }
+
+        # Calcular beneficios/diferencias
+        diferencia_tasa = interes_original - nueva_tasa
+        reduccion_cuota = cuota_actual - cuota_nueva if cuota_actual > 0 else 0
+
+        # Estimación de ahorro en intereses
+        if nuevas_cuotas and nuevas_cuotas > 0:
+            meses = nuevas_cuotas
+            ahorro_mensual = nuevo_capital_total * diferencia_tasa
+            ahorro_total = ahorro_mensual * meses
+        else:
+            # Sin cuotas: estimación anual
+            ahorro_total = diferencia_tasa * nuevo_capital_total * 12
+
+        beneficios = {
+            "diferencia_tasa": diferencia_tasa,
+            "reduccion_cuota": reduccion_cuota,
+            "ahorro_total": ahorro_total,
+            "porcentaje_mejora_tasa": (diferencia_tasa / interes_original * 100) if interes_original > 0 else 0,
+            "capital_nuevo_disponible": capital_adicional
+        }
+
+        return {
+            "exito": True,
+            "prestamo_id": prestamo_id,
+            "nombre_cliente": nombre_cliente,
+            "situacion_actual": situacion_actual,
+            "situacion_nueva": situacion_nueva,
+            "beneficios": beneficios
+        }
+
+
+def ejecutar_refinanciamiento(
+    prestamo_id: int,
+    capital_adicional: float,
+    nueva_tasa: float,
+    nuevas_cuotas: Optional[int] = None,
+    nueva_frecuencia: str = "mensual",
+    fecha_refinanciamiento: Optional[str] = None,
+    observaciones: Optional[str] = None,
+    usuario: str = "sistema"
+) -> Dict[str, Any]:
+    """
+    Ejecuta un refinanciamiento de préstamo.
+
+    Proceso:
+    1. Marca el préstamo original como "refinanciado" (agregar observación)
+    2. Crea un nuevo préstamo con el capital refinanciado + adicional
+    3. Registra el refinanciamiento en la tabla correspondiente
+
+    Args:
+        prestamo_id: ID del préstamo a refinanciar
+        capital_adicional: Capital adicional a agregar
+        nueva_tasa: Nueva tasa de interés
+        nuevas_cuotas: Nuevo número de cuotas
+        nueva_frecuencia: Nueva frecuencia de pago
+        fecha_refinanciamiento: Fecha del refinanciamiento (opcional, usa hoy si no se proporciona)
+        observaciones: Observaciones adicionales
+        usuario: Usuario que realiza el refinanciamiento
+
+    Returns:
+        Diccionario con resultado de la operación
+    """
+    if capital_adicional < 0:
+        return {"exito": False, "error": "El capital adicional no puede ser negativo"}
+
+    # Validar que el refinanciamiento sea viable
+    propuesta = calcular_refinanciamiento_propuesta(
+        prestamo_id, capital_adicional, nueva_tasa, nuevas_cuotas, nueva_frecuencia
+    )
+
+    if not propuesta.get("exito"):
+        return propuesta
+
+    fecha_refinanciamiento = fecha_refinanciamiento or date.today().strftime("%Y-%m-%d")
+
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+
+            # Obtener datos del préstamo original
+            cursor.execute("""
+                SELECT nombre_cliente, interes, cuotas
+                FROM prestamos
+                WHERE id = ?
+            """, (prestamo_id,))
+
+            prestamo_data = cursor.fetchone()
+            if not prestamo_data:
+                return {"exito": False, "error": "Préstamo no encontrado"}
+
+            nombre_cliente = prestamo_data[0]
+            interes_original = prestamo_data[1]
+            cuotas_originales = prestamo_data[2]
+
+            saldo_pendiente = obtener_saldo_pendiente(prestamo_id)
+
+            # Calcular cuotas restantes
+            cursor.execute("""
+                SELECT COUNT(*) FROM abonos
+                WHERE prestamo_id = ?
+                AND tipo IN ('capital', 'total')
+            """, (prestamo_id,))
+            abonos_count = cursor.fetchone()[0]
+            cuotas_restantes = max(0, cuotas_originales - abonos_count) if cuotas_originales else None
+
+            # 1. Crear nuevo préstamo refinanciado
+            nuevo_capital_total = saldo_pendiente + capital_adicional
+
+            obs_nuevo = f"Refinanciamiento de préstamo #{prestamo_id}"
+            if observaciones:
+                obs_nuevo += f" - {observaciones}"
+
+            cursor.execute("""
+                INSERT INTO prestamos
+                (nombre_cliente, monto, interes, fecha, cuotas, frecuencia_pago, observaciones)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                nombre_cliente,
+                nuevo_capital_total,
+                nueva_tasa,
+                fecha_refinanciamiento,
+                nuevas_cuotas,
+                nueva_frecuencia,
+                obs_nuevo
+            ))
+
+            nuevo_prestamo_id = cursor.lastrowid
+
+            # 2. Marcar préstamo original como refinanciado
+            obs_original = f"[REFINANCIADO] en préstamo #{nuevo_prestamo_id} el {fecha_refinanciamiento}"
+
+            cursor.execute("""
+                UPDATE prestamos
+                SET observaciones = COALESCE(observaciones || ' ', '') || ?
+                WHERE id = ?
+            """, (obs_original, prestamo_id))
+
+            # 3. Registrar el refinanciamiento
+            cursor.execute("""
+                INSERT INTO refinanciamientos (
+                    prestamo_original_id,
+                    prestamo_refinanciado_id,
+                    fecha_refinanciamiento,
+                    usuario,
+                    observaciones,
+                    saldo_pendiente_original,
+                    interes_original,
+                    cuotas_restantes_original,
+                    capital_adicional,
+                    nuevo_capital_total,
+                    nueva_tasa_interes,
+                    nuevas_cuotas,
+                    nueva_frecuencia,
+                    diferencia_tasa,
+                    ahorro_interes_estimado,
+                    reduccion_cuota_estimada
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                prestamo_id,
+                nuevo_prestamo_id,
+                fecha_refinanciamiento,
+                usuario,
+                observaciones,
+                saldo_pendiente,
+                interes_original,
+                cuotas_restantes,
+                capital_adicional,
+                nuevo_capital_total,
+                nueva_tasa,
+                nuevas_cuotas,
+                nueva_frecuencia,
+                propuesta["beneficios"]["diferencia_tasa"],
+                propuesta["beneficios"]["ahorro_total"],
+                propuesta["beneficios"]["reduccion_cuota"]
+            ))
+
+            refinanciamiento_id = cursor.lastrowid
+
+            conn.commit()
+
+            return {
+                "exito": True,
+                "refinanciamiento_id": refinanciamiento_id,
+                "prestamo_original_id": prestamo_id,
+                "nuevo_prestamo_id": nuevo_prestamo_id,
+                "nombre_cliente": nombre_cliente,
+                "saldo_refinanciado": saldo_pendiente,
+                "capital_adicional": capital_adicional,
+                "capital_total": nuevo_capital_total,
+                "mensaje": f"Refinanciamiento completado. Nuevo préstamo #{nuevo_prestamo_id} creado."
+            }
+
+    except Exception as e:
+        print(f"[ERROR] Error ejecutando refinanciamiento: {e}")
+        return {"exito": False, "error": str(e)}
+
+
+def obtener_historial_refinanciamientos(nombre_cliente: Optional[str] = None) -> List[Dict[str, Any]]:
+    """
+    Obtiene el historial de refinanciamientos, opcionalmente filtrado por cliente.
+
+    Args:
+        nombre_cliente: Nombre del cliente (opcional, si no se proporciona devuelve todos)
+
+    Returns:
+        Lista de refinanciamientos con detalles
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+
+        if nombre_cliente:
+            cursor.execute("""
+                SELECT
+                    r.id,
+                    r.prestamo_original_id,
+                    r.prestamo_refinanciado_id,
+                    r.fecha_refinanciamiento,
+                    r.usuario,
+                    r.observaciones,
+                    r.saldo_pendiente_original,
+                    r.interes_original,
+                    r.cuotas_restantes_original,
+                    r.capital_adicional,
+                    r.nuevo_capital_total,
+                    r.nueva_tasa_interes,
+                    r.nuevas_cuotas,
+                    r.nueva_frecuencia,
+                    r.diferencia_tasa,
+                    r.ahorro_interes_estimado,
+                    r.reduccion_cuota_estimada,
+                    p.nombre_cliente
+                FROM refinanciamientos r
+                JOIN prestamos p ON r.prestamo_original_id = p.id
+                WHERE LOWER(p.nombre_cliente) = LOWER(?)
+                ORDER BY r.fecha_refinanciamiento DESC
+            """, (nombre_cliente,))
+        else:
+            cursor.execute("""
+                SELECT
+                    r.id,
+                    r.prestamo_original_id,
+                    r.prestamo_refinanciado_id,
+                    r.fecha_refinanciamiento,
+                    r.usuario,
+                    r.observaciones,
+                    r.saldo_pendiente_original,
+                    r.interes_original,
+                    r.cuotas_restantes_original,
+                    r.capital_adicional,
+                    r.nuevo_capital_total,
+                    r.nueva_tasa_interes,
+                    r.nuevas_cuotas,
+                    r.nueva_frecuencia,
+                    r.diferencia_tasa,
+                    r.ahorro_interes_estimado,
+                    r.reduccion_cuota_estimada,
+                    p.nombre_cliente
+                FROM refinanciamientos r
+                JOIN prestamos p ON r.prestamo_original_id = p.id
+                ORDER BY r.fecha_refinanciamiento DESC
+            """)
+
+        refinanciamientos_raw = cursor.fetchall()
+        historial = []
+
+        for r in refinanciamientos_raw:
+            historial.append({
+                "id": r[0],
+                "prestamo_original_id": r[1],
+                "prestamo_refinanciado_id": r[2],
+                "fecha_refinanciamiento": r[3],
+                "usuario": r[4],
+                "observaciones": r[5],
+                "saldo_pendiente_original": r[6],
+                "interes_original": r[7],
+                "cuotas_restantes_original": r[8],
+                "capital_adicional": r[9],
+                "nuevo_capital_total": r[10],
+                "nueva_tasa_interes": r[11],
+                "nuevas_cuotas": r[12],
+                "nueva_frecuencia": r[13],
+                "diferencia_tasa": r[14],
+                "ahorro_interes_estimado": r[15],
+                "reduccion_cuota_estimada": r[16],
+                "nombre_cliente": r[17]
+            })
+
+        return historial
+
+
+def obtener_detalle_refinanciamiento(refinanciamiento_id: int) -> Optional[Dict[str, Any]]:
+    """
+    Obtiene el detalle completo de un refinanciamiento específico.
+
+    Args:
+        refinanciamiento_id: ID del refinanciamiento
+
+    Returns:
+        Diccionario con información completa del refinanciamiento o None si no existe
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT
+                r.id,
+                r.prestamo_original_id,
+                r.prestamo_refinanciado_id,
+                r.fecha_refinanciamiento,
+                r.usuario,
+                r.observaciones,
+                r.saldo_pendiente_original,
+                r.interes_original,
+                r.cuotas_restantes_original,
+                r.capital_adicional,
+                r.nuevo_capital_total,
+                r.nueva_tasa_interes,
+                r.nuevas_cuotas,
+                r.nueva_frecuencia,
+                r.diferencia_tasa,
+                r.ahorro_interes_estimado,
+                r.reduccion_cuota_estimada,
+                p_orig.nombre_cliente,
+                p_orig.monto as monto_original,
+                p_orig.fecha as fecha_original,
+                p_nuevo.monto as monto_nuevo,
+                p_nuevo.fecha as fecha_nuevo
+            FROM refinanciamientos r
+            JOIN prestamos p_orig ON r.prestamo_original_id = p_orig.id
+            JOIN prestamos p_nuevo ON r.prestamo_refinanciado_id = p_nuevo.id
+            WHERE r.id = ?
+        """, (refinanciamiento_id,))
+
+        r = cursor.fetchone()
+        if not r:
+            return None
+
+        # Obtener saldo actual del nuevo préstamo
+        saldo_actual_nuevo = obtener_saldo_pendiente(r[2])
+
+        return {
+            "id": r[0],
+            "prestamo_original": {
+                "id": r[1],
+                "monto_original": r[18],
+                "fecha_original": r[19],
+                "saldo_al_refinanciar": r[6],
+                "interes": r[7],
+                "cuotas_restantes": r[8]
+            },
+            "prestamo_nuevo": {
+                "id": r[2],
+                "monto": r[20],
+                "fecha": r[21],
+                "saldo_actual": saldo_actual_nuevo,
+                "tasa_interes": r[11],
+                "cuotas": r[12],
+                "frecuencia": r[13]
+            },
+            "fecha_refinanciamiento": r[3],
+            "usuario": r[4],
+            "observaciones": r[5],
+            "capital_adicional": r[9],
+            "capital_total": r[10],
+            "nombre_cliente": r[17],
+            "beneficios": {
+                "diferencia_tasa": r[14],
+                "ahorro_interes_estimado": r[15],
+                "reduccion_cuota_estimada": r[16]
+            }
+        }
 
 
 def obtener_prestamos_consolidables(nombre_cliente: str) -> List[Dict[str, Any]]:

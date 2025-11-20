@@ -57,7 +57,8 @@ from db import (
     migrar_agregar_tipo_abono, migrar_agregar_frecuencia_pago,
     migrar_agregar_distribucion_abono, migrar_agregar_datos_json_logs,
     migrar_crear_tabla_riesgo, migrar_crear_tabla_clientes,
-    migrar_crear_tablas_consolidacion, migrar_crear_tablas_flujo_caja,
+    migrar_crear_tablas_consolidacion, migrar_crear_tabla_refinanciamiento,
+    migrar_crear_tablas_flujo_caja,
     migrar_agregar_fecha_vencimiento,
     migrar_agregar_condonacion_interes, migrar_agregar_interes_extra,
     obtener_saldos_pendientes_lote,  # FASE 3: Optimización N+1
@@ -84,7 +85,11 @@ from db import (
     calcular_estadisticas_cliente, calcular_rentabilidad_cliente, obtener_recomendaciones_cliente,
     obtener_prestamos_consolidables, calcular_consolidacion_propuesta,
     ejecutar_consolidacion, obtener_historial_consolidaciones,
-    obtener_detalles_consolidacion, deshacer_consolidacion, calcular_flujo_caja_proyectado,
+    obtener_detalles_consolidacion, deshacer_consolidacion,
+    obtener_prestamos_refinanciables, calcular_refinanciamiento_propuesta,
+    ejecutar_refinanciamiento, obtener_historial_refinanciamientos,
+    obtener_detalle_refinanciamiento,
+    calcular_flujo_caja_proyectado,
     registrar_movimiento_proyectado, obtener_movimientos_proyectados,
     eliminar_movimiento_proyectado,
     generar_alertas_flujo_caja, obtener_alertas_flujo_activas,
@@ -5522,6 +5527,370 @@ def consolidacion_deshacer(consolidacion_id: int):
     return redirect(url_for("consolidacion_historial"))
 
 
+# ==================== REFINANCIAMIENTO DE PRÉSTAMOS ====================
+
+@app.route("/refinanciamiento")
+@login_required
+def refinanciamiento_inicio():
+    """Página principal de refinanciamiento de préstamos."""
+    clientes_elegibles = _obtener_clientes_elegibles_refinanciamiento()
+
+    return render_template(
+        "refinanciamiento_inicio.html",
+        clientes=clientes_elegibles
+    )
+
+
+@app.route("/refinanciamiento/cliente/<nombre_cliente>")
+@login_required
+def refinanciamiento_cliente(nombre_cliente: str):
+    """
+    Muestra los préstamos refinanciables de un cliente específico.
+
+    Args:
+        nombre_cliente: Nombre del cliente
+
+    Returns:
+        Plantilla con préstamos refinanciables
+    """
+    prestamos_refinanciables = obtener_prestamos_refinanciables(nombre_cliente)
+
+    if not prestamos_refinanciables:
+        flash(
+            f"El cliente {nombre_cliente} no tiene préstamos activos disponibles para refinanciar.",
+            "warning"
+        )
+        return redirect(url_for("refinanciamiento_inicio"))
+
+    historial = obtener_historial_refinanciamientos(nombre_cliente)
+
+    return render_template(
+        "refinanciamiento_cliente.html",
+        cliente=nombre_cliente.title(),
+        prestamos=prestamos_refinanciables,
+        historial=historial
+    )
+
+
+@app.route("/refinanciamiento/simular", methods=["POST"])
+@login_required
+@validate_csrf_token
+@rate_limit_api(max_requests=50, window_minutes=30)  # SEGURIDAD: Limitar simulaciones
+def refinanciamiento_simular():
+    """API endpoint para simular un refinanciamiento."""
+    try:
+        data = request.get_json()
+
+        if not data:
+            return {"error": "No se recibieron datos"}, 400
+
+        # Validar y procesar datos
+        datos_simulacion = _validar_datos_refinanciamiento(data)
+
+        if not datos_simulacion['valido']:
+            return {"error": datos_simulacion['error']}, 400
+
+        # Calcular propuesta de refinanciamiento
+        analisis = calcular_refinanciamiento_propuesta(
+            datos_simulacion['prestamo_id'],
+            datos_simulacion['capital_adicional'],
+            datos_simulacion['nueva_tasa'],
+            datos_simulacion['nuevas_cuotas'],
+            datos_simulacion['nueva_frecuencia']
+        )
+
+        if "error" in analisis:
+            return {"error": analisis["error"]}, 400
+
+        return analisis
+
+    except Exception as e:
+        return {"error": f"Error procesando simulación: {str(e)}"}, 500
+
+
+@app.route("/refinanciamiento/ejecutar", methods=["POST"])
+@login_required
+@validate_csrf_token
+@rate_limit_forms(max_requests=10, window_minutes=60)  # SEGURIDAD: Restricción alta (operación crítica)
+def refinanciamiento_ejecutar():
+    """Ejecuta el refinanciamiento de un préstamo."""
+    try:
+        # Validar datos del formulario
+        datos = _procesar_formulario_refinanciamiento(request.form)
+
+        if not datos['valido']:
+            flash(datos['error'], "danger")
+            return redirect(request.referrer or url_for("refinanciamiento_inicio"))
+
+        # Ejecutar refinanciamiento
+        resultado = ejecutar_refinanciamiento(
+            datos['prestamo_id'],
+            datos['capital_adicional'],
+            datos['nueva_tasa'],
+            datos['nuevas_cuotas'],
+            datos['nueva_frecuencia'],
+            observaciones=datos['observaciones'],
+            usuario=session.get("username", "sistema")
+        )
+
+        if not resultado.get("exito"):
+            flash(f"Error en el refinanciamiento: {resultado.get('error', 'Error desconocido')}", "danger")
+            return redirect(request.referrer or url_for("refinanciamiento_inicio"))
+
+        # Registrar en log
+        _registrar_log_refinanciamiento(resultado, datos)
+
+        flash(
+            f"¡Refinanciamiento exitoso! Nuevo préstamo #{resultado['nuevo_prestamo_id']} creado. " +
+            f"Capital adicional otorgado: ${resultado['capital_adicional']:,.2f}",
+            "success"
+        )
+
+        return redirect(url_for("historial", prestamo_id=resultado["nuevo_prestamo_id"]))
+
+    except Exception as e:
+        flash(f"Error ejecutando refinanciamiento: {str(e)}", "danger")
+        return redirect(request.referrer or url_for("refinanciamiento_inicio"))
+
+
+@app.route("/refinanciamiento/historial")
+@login_required
+def refinanciamiento_historial():
+    """Muestra el historial completo de refinanciamientos realizados."""
+    # Obtener filtro por cliente
+    cliente_filtro = request.args.get("cliente", "").strip()
+
+    # Obtener datos
+    refinanciamientos = obtener_historial_refinanciamientos(cliente_filtro if cliente_filtro else None)
+    clientes_con_refinanciamientos = _obtener_clientes_con_refinanciamientos()
+
+    return render_template(
+        "refinanciamiento_historial.html",
+        refinanciamientos=refinanciamientos,
+        clientes=clientes_con_refinanciamientos,
+        cliente_filtro=cliente_filtro
+    )
+
+
+@app.route("/refinanciamiento/detalle/<int:refinanciamiento_id>")
+@login_required
+def refinanciamiento_detalle(refinanciamiento_id: int):
+    """
+    Muestra detalles específicos de un refinanciamiento.
+
+    Args:
+        refinanciamiento_id: ID del refinanciamiento
+
+    Returns:
+        Plantilla con detalles de refinanciamiento
+    """
+    refinanciamiento = obtener_detalle_refinanciamiento(refinanciamiento_id)
+
+    if not refinanciamiento:
+        flash("Refinanciamiento no encontrado.", "danger")
+        return redirect(url_for("refinanciamiento_historial"))
+
+    return render_template(
+        "refinanciamiento_detalle.html",
+        refinanciamiento=refinanciamiento
+    )
+
+
+# ==================== FUNCIONES AUXILIARES DE REFINANCIAMIENTO ====================
+
+def _obtener_clientes_elegibles_refinanciamiento() -> List[Dict]:
+    """Obtiene clientes elegibles para refinanciamiento."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT p.nombre_cliente, COUNT(*) as total_prestamos,
+                   SUM(p.monto) as capital_total,
+                   AVG(p.interes) as promedio_interes
+            FROM prestamos p
+            LEFT JOIN refinanciamientos r ON p.id = r.prestamo_original_id
+            LEFT JOIN consolidacion_prestamos cp ON p.id = cp.prestamo_original_id
+            WHERE r.prestamo_original_id IS NULL
+            AND cp.prestamo_original_id IS NULL
+            GROUP BY LOWER(p.nombre_cliente)
+            HAVING COUNT(*) >= 1
+            ORDER BY p.nombre_cliente
+        """)
+
+        clientes_raw = cursor.fetchall()
+        clientes_elegibles = []
+
+        for c in clientes_raw:
+            nombre_cliente = c[0]
+            prestamos_refinanciables = obtener_prestamos_refinanciables(nombre_cliente)
+
+            # Solo incluir si hay al menos 1 préstamo con saldo > 0
+            prestamos_activos = [
+                p for p in prestamos_refinanciables
+                if p["saldo_pendiente"] > 1
+            ]
+
+            if len(prestamos_activos) >= 1:
+                total_saldo_pendiente = sum(p["saldo_pendiente"] for p in prestamos_activos)
+
+                clientes_elegibles.append({
+                    "nombre": nombre_cliente,
+                    "total_prestamos": len(prestamos_activos),
+                    "capital_total": c[2],
+                    "saldo_pendiente": total_saldo_pendiente,
+                    "promedio_interes": c[3],
+                    "prestamos": prestamos_activos
+                })
+
+        return clientes_elegibles
+
+
+def _validar_datos_refinanciamiento(data: Dict) -> Dict[str, Any]:
+    """Valida los datos de refinanciamiento."""
+    try:
+        prestamo_id = int(data.get("prestamo_id", 0))
+        capital_adicional = float(data.get("capital_adicional", 0))
+        nueva_tasa = float(data.get("nueva_tasa", 0)) / 100
+        nuevas_cuotas = data.get("nuevas_cuotas")
+        nueva_frecuencia = data.get("nueva_frecuencia", "mensual")
+
+        if nuevas_cuotas:
+            nuevas_cuotas = int(nuevas_cuotas)
+
+        if not prestamo_id or prestamo_id <= 0:
+            return {
+                'valido': False,
+                'error': "Debe seleccionar un préstamo válido"
+            }
+
+        if capital_adicional < 0:
+            return {
+                'valido': False,
+                'error': "El capital adicional no puede ser negativo"
+            }
+
+        if nueva_tasa < 0:
+            return {
+                'valido': False,
+                'error': "La tasa no puede ser negativa"
+            }
+
+        return {
+            'valido': True,
+            'prestamo_id': prestamo_id,
+            'capital_adicional': capital_adicional,
+            'nueva_tasa': nueva_tasa,
+            'nuevas_cuotas': nuevas_cuotas,
+            'nueva_frecuencia': nueva_frecuencia
+        }
+
+    except (ValueError, TypeError) as e:
+        return {
+            'valido': False,
+            'error': f"Error en los datos: {str(e)}"
+        }
+
+
+def _procesar_formulario_refinanciamiento(form_data: Dict) -> Dict[str, Any]:
+    """Procesa y valida el formulario de refinanciamiento."""
+    try:
+        prestamo_id = int(form_data.get("prestamo_id", 0))
+
+        if not prestamo_id or prestamo_id <= 0:
+            return {
+                'valido': False,
+                'error': "Debe seleccionar un préstamo válido."
+            }
+
+        capital_adicional = float(form_data.get("capital_adicional", 0))
+        nueva_tasa = float(form_data["nueva_tasa"]) / 100
+        nuevas_cuotas = form_data.get("nuevas_cuotas")
+        nueva_frecuencia = form_data.get("nueva_frecuencia", "mensual")
+        observaciones = form_data.get("observaciones", "")
+
+        if nuevas_cuotas:
+            nuevas_cuotas = int(nuevas_cuotas)
+
+        if capital_adicional < 0:
+            return {
+                'valido': False,
+                'error': "El capital adicional no puede ser negativo."
+            }
+
+        if nueva_tasa < 0:
+            return {
+                'valido': False,
+                'error': "La tasa de interés no puede ser negativa."
+            }
+
+        return {
+            'valido': True,
+            'prestamo_id': prestamo_id,
+            'capital_adicional': capital_adicional,
+            'nueva_tasa': nueva_tasa,
+            'nuevas_cuotas': nuevas_cuotas,
+            'nueva_frecuencia': nueva_frecuencia,
+            'observaciones': observaciones
+        }
+
+    except (ValueError, TypeError) as e:
+        return {
+            'valido': False,
+            'error': f"Error procesando formulario: {str(e)}"
+        }
+
+
+def _obtener_clientes_con_refinanciamientos() -> List[str]:
+    """Obtiene lista de clientes que tienen refinanciamientos."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT DISTINCT p.nombre_cliente
+            FROM refinanciamientos r
+            JOIN prestamos p ON r.prestamo_original_id = p.id
+            ORDER BY p.nombre_cliente
+        """)
+
+        return [row[0] for row in cursor.fetchall()]
+
+
+def _registrar_log_refinanciamiento(resultado: Dict, datos: Dict) -> None:
+    """Registra una operación de refinanciamiento en el log."""
+    try:
+        log_data = {
+            "operacion": "REFINANCIAMIENTO",
+            "fecha": date.today().strftime("%Y-%m-%d"),
+            "usuario": session.get("username", "sistema"),
+            "refinanciamiento_id": resultado.get("refinanciamiento_id"),
+            "prestamo_original_id": resultado.get("prestamo_original_id"),
+            "nuevo_prestamo_id": resultado.get("nuevo_prestamo_id"),
+            "cliente": resultado.get("nombre_cliente"),
+            "saldo_refinanciado": resultado.get("saldo_refinanciado"),
+            "capital_adicional": resultado.get("capital_adicional"),
+            "capital_total": resultado.get("capital_total"),
+            "nueva_tasa": datos.get("nueva_tasa"),
+            "nuevas_cuotas": datos.get("nuevas_cuotas"),
+            "observaciones": datos.get("observaciones", "")
+        }
+
+        # Registrar en logs
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO logs (fecha, tipo, mensaje)
+                VALUES (?, ?, ?)
+            """, (
+                log_data["fecha"],
+                "REFINANCIAMIENTO",
+                f"Refinanciamiento #{log_data['refinanciamiento_id']} ejecutado para {log_data['cliente']}. "
+                f"Préstamo original #{log_data['prestamo_original_id']} refinanciado en préstamo #{log_data['nuevo_prestamo_id']}. "
+                f"Capital adicional: ${log_data['capital_adicional']:,.2f}"
+            ))
+            conn.commit()
+
+    except Exception as e:
+        print(f"[ERROR] Error registrando log de refinanciamiento: {e}")
+
+
 # ==================== FUNCIONES AUXILIARES DE CLIENTES ====================
 
 def _obtener_filtros_clientes() -> Dict[str, Any]:
@@ -6731,6 +7100,7 @@ def _ejecutar_migraciones() -> None:
         migrar_crear_tabla_riesgo,
         migrar_crear_tabla_clientes,
         migrar_crear_tablas_consolidacion,
+        migrar_crear_tabla_refinanciamiento,
         migrar_crear_tablas_flujo_caja,
         migrar_agregar_fecha_vencimiento,
         # migrar_agregar_campos_interes_mora - eliminado en sistema simplificado,
