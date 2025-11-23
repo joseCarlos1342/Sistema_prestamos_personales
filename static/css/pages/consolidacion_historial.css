@@ -176,6 +176,7 @@ main.container {
     gap: var(--space-3);
     grid-template-columns: 1fr;
     margin: 0;
+    align-content: start;
 }
 
 @media (min-width: 640px) {
@@ -187,7 +188,14 @@ main.container {
 
 @media (min-width: 1024px) {
     .resumen-general {
-        grid-template-columns: repeat(3, 1fr);
+        display: flex;
+        flex-direction: row;
+        gap: var(--space-4);
+    }
+    
+    .resumen-general > .card-info {
+        flex: 1;
+        min-width: 0;
     }
 }
 

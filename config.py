@@ -23,6 +23,21 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _get_env_int(key: str, default: int) -> int:
+    """Obtiene un valor entero de las variables de entorno, manejando comentarios."""
+    value = os.environ.get(key)
+    if value is None:
+        return default
+        
+    if isinstance(value, str):
+        value = value.split('#')[0].strip()
+        
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        return default
+
+
 class Config:
     """Configuración base para la aplicación."""
     # Configuración básica
@@ -35,11 +50,11 @@ class Config:
     DATABASE_PATH = os.environ.get('DATABASE_PATH', 'database.sqlite')
     
     # Configuración de negocio
-    DIAS_ALERTA = int(os.environ.get('DIAS_ALERTA', 3))  # Días para alertas de pagos próximos
+    DIAS_ALERTA = _get_env_int('DIAS_ALERTA', 3)  # Días para alertas de pagos próximos
 
     # Configuración de sesiones
-    SESSION_DURATION_NORMAL = int(os.environ.get('SESSION_DURATION_NORMAL', 43200))  # 12 horas en segundos
-    SESSION_DURATION_REMEMBER = int(os.environ.get('SESSION_DURATION_REMEMBER', 2592000))  # 30 días en segundos
+    SESSION_DURATION_NORMAL = _get_env_int('SESSION_DURATION_NORMAL', 43200)  # 12 horas en segundos
+    SESSION_DURATION_REMEMBER = _get_env_int('SESSION_DURATION_REMEMBER', 2592000)  # 30 días en segundos
     
     # Formatos de fecha
     FORMATO_FECHA = '%Y-%m-%d'
