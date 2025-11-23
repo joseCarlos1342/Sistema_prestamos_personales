@@ -136,16 +136,7 @@
             </form>
         </div>
 
-        <div class="acciones-masivas">
-            <form method="post" action="{{ url_for('actualizar_todos_puntajes') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" 
-                        class="btn-actualizar-masivo" 
-                        onclick="return confirm('¿Actualizar puntajes de todos los clientes? Esto puede tomar unos minutos.')">
-                    🔄 Actualizar Todos los Puntajes
-                </button>
-            </form>
-        </div>
+
     </section>
 
 <!-- Tabla de clientes -->
@@ -314,6 +305,17 @@
 
     <nav class="navegacion-principal">
         <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+        
+        <div class="acciones-masivas">
+            <form method="post" action="{{ url_for('actualizar_todos_puntajes') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" 
+                        class="btn-actualizar-masivo" 
+                        onclick="return confirm('¿Actualizar puntajes de todos los clientes? Esto puede tomar unos minutos.')">
+                    🔄 Actualizar Todos los Puntajes
+                </button>
+            </form>
+        </div>
     </nav>
 </main>
 

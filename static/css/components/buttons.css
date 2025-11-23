@@ -172,6 +172,59 @@
     box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.3);
 }
 
+/* ===== BOTONES DE FILTRO ===== */
+.btn-filtro {
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--fs-400);
+    font-weight: var(--font-weight-semibold);
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    background: var(--gradient-accent);
+    color: var(--color-primary-contrast);
+    text-decoration: none;
+    transition: all var(--dur-base) var(--ease-bounce);
+    cursor: pointer;
+    white-space: nowrap;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-2);
+    backdrop-filter: blur(10px);
+}
+
+.btn-filtro:active {
+    transform: translateY(-1px) scale(1.02);
+}
+
+.btn-filtro-buscar {
+    background: linear-gradient(135deg, var(--color-primary) 0%, rgba(var(--color-primary-rgb), 0.8) 100%);
+    color: var(--color-primary-contrast, #ffffff);
+    box-shadow: var(--shadow-2);
+}
+
+.btn-filtro-buscar:hover {
+    background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.9) 0%, var(--color-primary) 100%);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-3);
+}
+
+.btn-filtro-limpiar {
+    background: linear-gradient(135deg, var(--color-danger) 0%, rgba(var(--color-danger-rgb), 0.8) 100%);
+    color: #fff;
+    box-shadow: var(--shadow-2);
+}
+
+.btn-filtro-limpiar:hover {
+    background: linear-gradient(135deg, rgba(var(--color-danger-rgb), 0.9) 0%, var(--color-danger) 100%);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-3);
+}
+
+
 
 /* ===== PATRÓN SECUNDARIO/UTILITARIO: btn-filtro btn-filtro-buscar ===== */
 .btn--secondary,
@@ -207,31 +260,10 @@
   text-decoration: none;
 }
 
-/* ===== FILTROS ===== */
-.btn-filtro,
-.btn-filtro-buscar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--fs-400);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: all var(--dur-base) var(--ease-standard);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  min-height: 44px;
-  text-decoration: none;
-}
+/* Estilos de filtros centralizados arriba */
+
 
 .btn--secondary:hover:not(:disabled),
-.btn-filtro:hover:not(:disabled),
-.btn-filtro-buscar:hover:not(:disabled),
-.btn-actualizar-masivo:hover:not(:disabled),
 .btn-cargar-tendencias:hover:not(:disabled),
 .btn-exportar-pdf:hover:not(:disabled),
 .btn-flujo-caja:hover:not(:disabled),
@@ -250,8 +282,6 @@
 }
 
 .btn--secondary:active,
-.btn-filtro:active,
-.btn-filtro-buscar:active,
 .btn-actualizar-masivo:active,
 .btn-cargar-tendencias:active,
 .btn-exportar-pdf:active,
@@ -704,20 +734,13 @@
 :root[data-theme="dark"] .btn-analizar:hover,
 :root[data-theme="dark"] .btn-accion-principal:hover,
 :root[data-theme="dark"] .btn-accion-secundaria:hover,
-:root[data-theme="dark"] .btn-ver-alertas:hover,
-:root[data-theme="dark"] .btn-perfil-tradicional:hover {
+:root[data-theme="dark"] .btn-ver-alertas:hover {
   background: var(--color-primary) !important;
   color: var(--color-primary-contrast) !important;
   border-color: var(--color-primary) !important;
   transform: translateY(-1px);
 }
 
-:root[data-theme="dark"] .btn-perfil:hover {
-  background: linear-gradient(135deg, #10b981, #059669) !important;
-  color: white !important;
-  border-color: #10b981 !important;
-  transform: translateY(-1px);
-}
 
 :root[data-theme="dark"] .btn-volver,
 :root[data-theme="dark"] .btn--ghost,

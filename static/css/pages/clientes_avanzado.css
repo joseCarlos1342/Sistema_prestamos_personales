@@ -175,49 +175,8 @@
 }
 
 /* ===== BOTONES ===== */
-.btn-filtro {
-    align-items: center;
-    border: 1px solid transparent;
-    border-radius: var(--radius);
-    box-sizing: border-box;
-    cursor: pointer;
-    display: inline-flex;
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    gap: var(--space-2);
-    min-height: 44px;
-    padding: var(--space-3) var(--space-4);
-    text-decoration: none;
-    transition: all var(--dur-fast) var(--ease-standard);
-}
+/* Los estilos de btn-filtro están definidos globalmente en components/buttons.css */
 
-.btn-filtro-buscar {
-    background: linear-gradient(135deg,
-        var(--color-primary) 0%,
-        rgba(var(--color-primary-rgb), 0.8) 100%);
-    color: var(--color-primary-contrast);
-    box-shadow: var(--shadow-2);
-}
-
-.btn-filtro-buscar:hover {
-    background: linear-gradient(135deg,
-        rgba(var(--color-primary-rgb), 0.9) 0%,
-        var(--color-primary) 100%);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-3);
-}
-
-.btn-filtro-limpiar {
-    background: var(--color-surface);
-    border-color: var(--color-border);
-    color: var(--color-fg);
-}
-
-.btn-filtro-limpiar:hover {
-    background: var(--color-hover-bg);
-    border-color: var(--color-danger);
-    color: var(--color-danger);
-}
 
 .acciones-masivas {
     text-align: center;
@@ -242,6 +201,7 @@
 
 .btn-actualizar-masivo:hover {
     background: var(--color-success-hover);
+    color: #ffffff;
     box-shadow: var(--shadow-3);
     transform: translateY(-2px);
 }
@@ -599,6 +559,11 @@
 .navegacion-principal {
     padding: var(--space-6) 0;
     text-align: center;
+    display: flex;
+    justify-content: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    align-items: center;
 }
 
 /* ===== MEDIA QUERIES ===== */

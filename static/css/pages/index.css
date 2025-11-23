@@ -302,69 +302,8 @@
     margin-top: auto;
 }
 
-.btn-filtro {
-    padding: var(--space-3) var(--space-5);
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-semibold);
-    border: 2px solid transparent;
-    border-radius: var(--radius);
-    height: auto;
-    min-height: calc(var(--fs-400) + (var(--space-3) * 2) + 2px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--gradient-accent);
-    color: var(--color-primary-contrast);
-    text-decoration: none;
-    transition: all var(--dur-base) var(--ease-bounce);
-    cursor: pointer;
-    white-space: nowrap;
-    min-height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    overflow: hidden;
-    box-shadow: var(--shadow-2);
-    backdrop-filter: blur(10px);
-}
+/* Los estilos de btn-filtro están definidos globalmente en components/buttons.css */
 
-
-.btn-filtro-buscar {
-    background: linear-gradient(135deg,
-        var(--color-primary) 0%,
-        rgba(var(--color-primary-rgb), 0.8) 100%);
-    color: var(--color-primary-contrast);
-    box-shadow: var(--shadow-2);
-}
-
-.btn-filtro-buscar:hover {
-    background: linear-gradient(135deg,
-        rgba(var(--color-primary-rgb), 0.9) 0%,
-        var(--color-primary) 100%);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-3);
-}
-
-.btn-filtro-limpiar {
-    background: linear-gradient(135deg,
-        var(--color-danger) 0%,
-        rgba(var(--color-danger-rgb), 0.8) 100%);
-    color: #fff;
-    box-shadow: var(--shadow-2);
-}
-
-.btn-filtro-limpiar:hover {
-    background: linear-gradient(135deg,
-        rgba(var(--color-danger-rgb), 0.9) 0%,
-        var(--color-danger) 100%);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-3);
-}
-
-.btn-filtro:active {
-    transform: translateY(-1px) scale(1.02);
-}
 
 /* ===== TABLA PROFESIONAL ===== */
 .tabla-contenedor {

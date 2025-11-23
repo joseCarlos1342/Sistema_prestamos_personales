@@ -664,31 +664,8 @@
 
 
 /* Base */
-.btn-filtro {
-    padding: var(--space-3) var(--space-5);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-semibold);
-    border: 2px solid transparent;
-    border-radius: var(--radius);
-    min-height: 42px; /* Altura reducida para mejor proporción */
-    display: flex; align-items: center; justify-content: center;
-    background: var(--gradient-accent);
-    color: var(--color-primary-contrast);
-    text-decoration: none;
-    transition: all var(--dur-base) var(--ease-bounce);
-    cursor: pointer;
-    white-space: nowrap;
-    position: relative; overflow: hidden;
-    box-shadow: var(--shadow-2);
-    backdrop-filter: blur(10px);
-}
+/* Los estilos de btn-filtro están definidos globalmente en components/buttons.css */
 
-/* Variantes */
-.btn-filtro-buscar { background: var(--color-primary); color: var(--color-primary-contrast); }
-.btn-filtro-buscar:hover { background: var(--color-primary); opacity: 0.9; transform: translateY(-1px); }
-.btn-filtro-limpiar { background: var(--color-danger); color: #fff; }
-.btn-filtro-limpiar:hover { background: var(--color-danger); opacity: 0.9; transform: translateY(-1px); }
-.btn-filtro:active { transform: translateY(-1px) scale(1.02); }
 
 /* ===== MODO OSCURO ===== */
 :root[data-theme="dark"] .stat-card {

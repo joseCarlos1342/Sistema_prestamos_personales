@@ -15,7 +15,7 @@ main.container {
     flex-direction: column;
     gap: var(--space-3);
     margin: 0 auto;
-    max-width: 1400px; /* Match consolidacion_inicio */
+    max-width: 1200px; /* Match standard layout */
     min-height: 100vh;
     padding: var(--space-3) var(--space-2);
     width: 100%;
@@ -302,9 +302,8 @@ main.container {
     text-transform: uppercase;
     top: 0;
     z-index: var(--z-sticky);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    word-wrap: break-word;
 }
 
 @media (min-width: 768px) {
@@ -320,10 +319,9 @@ main.container {
     padding: var(--space-2);
     text-align: center;
     transition: all var(--dur-base) var(--ease-standard);
-    white-space: nowrap;
+    white-space: normal;
     vertical-align: middle;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    word-wrap: break-word;
 }
 
 @media (min-width: 768px) {
@@ -459,21 +457,8 @@ main.container {
 }
 
 /* ===== BOTONES ===== */
-.btn-filtro-buscar {
-    background: linear-gradient(135deg,
-        var(--color-primary) 0%,
-        rgba(var(--color-primary-rgb), 0.8) 100%);
-    color: var(--color-primary-contrast);
-    box-shadow: var(--shadow-2);
-}
+/* Los estilos de btn-filtro-buscar están definidos globalmente en components/buttons.css */
 
-.btn-filtro-buscar:hover {
-    background: linear-gradient(135deg,
-        rgba(var(--color-primary-rgb), 0.9) 0%,
-        var(--color-primary) 100%);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-3);
-}
 
 .btn--sm {
     align-items: center;
