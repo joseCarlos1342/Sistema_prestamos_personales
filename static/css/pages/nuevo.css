@@ -494,20 +494,6 @@ form.formulario-prestamo .form-grupo textarea {
     transform: translateY(-1px);
 }
 
-:root[data-theme="dark"] .btn-volver {
-    background: var(--color-card-bg);
-    color: var(--text-body);
-    border-color: var(--color-border);
-    backdrop-filter: none;
-}
-
-:root[data-theme="dark"] .btn-volver:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-primary-light);
-    border-color: var(--color-primary-light);
-    transform: translateY(-1px);
-}
-
 :root[data-theme="dark"] fieldset {
     border-color: var(--color-border);
 }
@@ -543,7 +529,6 @@ form.formulario-prestamo .form-grupo textarea {
 :root[data-theme="dark"] .form-grupo input,
 :root[data-theme="dark"] .form-grupo select,
 :root[data-theme="dark"] .form-grupo textarea,
-:root[data-theme="dark"] .btn-volver,
 :root[data-theme="dark"] .calculadora-preview {
     background-image: none;
 }
@@ -551,11 +536,6 @@ form.formulario-prestamo .form-grupo textarea {
 /* ===== DARK MODE RESPONSIVE OVERRIDES ===== */
 @media (max-width: 768px) {
     :root[data-theme="dark"] .container-unificado {
-        background: var(--color-card-bg);
-        backdrop-filter: none;
-    }
-
-    :root[data-theme="dark"] .btn-volver {
         background: var(--color-card-bg);
         backdrop-filter: none;
     }

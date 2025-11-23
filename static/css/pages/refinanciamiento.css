@@ -796,7 +796,6 @@ main.container {
 
 /* Botones uniformes */
 .btn-registrar,
-.btn-volver,
 .btn-perfil {
     align-items: center;
     background: var(--gradient-primary);
@@ -824,7 +823,6 @@ main.container {
 }
 
 .btn-registrar:hover:not(:disabled),
-.btn-volver:hover,
 .btn-perfil:hover {
     border-color: var(--color-primary-300);
     box-shadow: var(--shadow-2);

@@ -12,11 +12,18 @@
 .seccion-principal {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: var(--space-6);
     margin: 0 auto;
     max-width: 1200px;
     min-height: 100vh;
-    padding: var(--space-8) var(--space-4);
+    padding: var(--space-6) var(--space-4);
+}
+
+@media (min-width: 768px) {
+    .seccion-principal {
+        gap: var(--space-8);
+        padding: var(--space-8) var(--space-4);
+    }
 }
 
 /* ===== HEADER ===== */
@@ -53,12 +60,22 @@
     align-items: center;
     color: var(--color-fg);
     display: flex;
-    font-size: var(--fs-700);
+    flex-direction: column;
+    font-size: var(--fs-600);
     font-weight: var(--font-weight-bold);
-    gap: var(--space-3);
+    gap: var(--space-2);
     justify-content: center;
     line-height: var(--line-height-tight);
     margin: 0;
+    text-align: center;
+}
+
+@media (min-width: 768px) {
+    .titulo-con-icono {
+        flex-direction: row;
+        font-size: var(--fs-700);
+        gap: var(--space-3);
+    }
 }
 
 .subtitulo-seccion {
@@ -75,8 +92,14 @@
 .detalle-consolidacion {
     align-items: start;
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+    .detalle-consolidacion {
+        gap: var(--space-6);
+    }
 }
 
 /* Layout optimizado para escritorio - 2 columnas */
@@ -149,9 +172,18 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-1);
-    padding: var(--space-8);
+    padding: var(--space-5);
     position: relative;
     transition: all var(--dur-base) var(--ease-standard);
+}
+
+@media (min-width: 768px) {
+    .panel-info,
+    .panel-beneficios,
+    .panel-prestamos-originales,
+    .panel-observaciones {
+        padding: var(--space-8);
+    }
 }
 
 
@@ -366,46 +398,21 @@
 
 /* ===== NAVEGACIÓN Y ACCIONES ===== */
 .navegacion {
+    align-items: center;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
+    flex-direction: column;
+    gap: var(--space-3);
     justify-content: center;
     margin-top: var(--space-8);
+    width: 100%;
 }
 
-.btn-volver,
-.btn-perfil {
-    align-items: center;
-    background: var(--gradient-primary);
-    border: 2px solid transparent;
-    border-color: var(--color-primary-200);
-    border-radius: var(--radius-full);
-    box-shadow: var(--shadow-1);
-    box-sizing: border-box;
-    color: var(--color-primary-contrast);
-    cursor: pointer;
-    display: inline-flex;
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-bold);
-    gap: var(--space-2);
-    justify-content: center;
-    line-height: 1.2;
-    min-height: 48px;
-    min-width: 200px;
-    overflow: hidden;
-    padding: var(--space-3) var(--space-6);
-    position: relative;
-    text-align: center;
-    text-decoration: none;
-    transition: all var(--dur-fast) var(--ease-standard);
-}
-
-.btn-volver:hover,
-.btn-perfil:hover {
-    border-color: var(--color-primary-300);
-    box-shadow: var(--shadow-2);
-    color: var(--color-primary-contrast);
-    transform: translateY(-2px);
+@media (min-width: 480px) {
+    .navegacion {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: var(--space-4);
+    }
 }
 
 /* ===== UTILIDADES ===== */
@@ -422,73 +429,8 @@
 }
 
 /* ===== MEDIA QUERIES ===== */
+/* Mobile overrides are now integrated into the base styles (mobile-first approach) */
 
-/* Mobile (768px) */
-@media (max-width: 768px) {
-    .seccion-principal {
-        gap: var(--space-6);
-        padding: var(--space-6) var(--space-3);
-    }
-
-    .titulo-con-icono {
-        flex-direction: column;
-        font-size: var(--fs-600);
-        gap: var(--space-2);
-    }
-
-    .panel-info,
-    .panel-beneficios,
-    .panel-prestamos-originales,
-    .panel-observaciones {
-        padding: var(--space-6) var(--space-5);
-    }
-
-    .detalle-consolidacion {
-        gap: var(--space-5);
-        grid-template-columns: 1fr;
-    }
-
-    .beneficios-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .navegacion {
-        align-items: center;
-        flex-direction: column;
-        gap: var(--space-3);
-        width: 100%;
-    }
-
-    .btn-volver,
-    .btn-perfil {
-        justify-content: center;
-        width: 100%;
-    }
-
-    .prestamos-comparativa {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* Mobile Pequeño (480px) */
-@media (max-width: 480px) {
-    .titulo-con-icono {
-        font-size: var(--fs-500);
-    }
-
-    .subtitulo-seccion {
-        flex-direction: column;
-        font-size: var(--fs-500);
-        gap: var(--space-2);
-    }
-
-    .panel-info,
-    .panel-beneficios,
-    .panel-prestamos-originales,
-    .panel-observaciones {
-        padding: var(--space-5) var(--space-4);
-    }
-}
 
 /* ===== TEMA OSCURO ===== */
 
