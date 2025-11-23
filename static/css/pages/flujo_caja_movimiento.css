@@ -221,22 +221,8 @@
 }
 
 /* ===== BOTÓN PRINCIPAL ===== */
-.btn-registrar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    width: 100%;
-    padding: var(--space-4) var(--space-6);
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-semibold);
-    border: 2px solid transparent;
-    border-radius: var(--radius-full);
-    cursor: pointer;
-    transition: all var(--dur-fast) var(--ease-standard);
-    text-decoration: none;
-    min-height: 56px;
-}
+/* Los estilos de btn-registrar están definidos globalmente en components/buttons.css */
+
 
 /* ===== PANEL DE AYUDA ===== */
 .panel-ayuda {

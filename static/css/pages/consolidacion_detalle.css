@@ -512,16 +512,8 @@
     color: var(--color-fg);
 }
 
-:root[data-theme="dark"] .btn-perfil {
-    background: var(--color-success);
-    border-color: var(--color-success);
-    color: white;
-}
+/* Los estilos de btn-perfil están definidos globalmente en components/buttons.css */
 
-:root[data-theme="dark"] .btn-perfil:hover {
-    background: var(--color-success-hover);
-    border-color: var(--color-success-hover);
-}
 
 /* ===== ESTADOS DE CRISIS ===== */
 :root[data-crisis="medium"] .seccion-principal > header::before {

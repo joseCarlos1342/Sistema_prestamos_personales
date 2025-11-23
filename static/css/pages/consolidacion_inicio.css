@@ -4,9 +4,8 @@
    ============================================================================ */
 
 /* ===== CONFIGURACIÓN BASE ===== */
-.page-consolidacion-inicio {
-    /* Scope para overrides específicos de la página */
-}
+/* Los estilos específicos de página se definen a continuación */
+
 
 /* ===== LAYOUT PRINCIPAL ===== */
 .consolidation-container {
@@ -331,37 +330,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-4);
-    justify-content: space-between;
+    justify-content: center;
 }
 
-.btn-registrar {
-    align-items: center;
-    background: var(--gradient-primary);
-    border: 2px solid transparent;
-    border-color: var(--color-primary-200);
-    border-radius: var(--radius-full);
-    box-shadow: var(--shadow-1);
-    color: var(--color-primary-contrast);
-    cursor: pointer;
-    display: inline-flex;
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-bold);
-    gap: var(--space-2);
-    line-height: 1.2;
-    overflow: hidden;
-    padding: var(--space-3) var(--space-6);
-    position: relative;
-    text-align: center;
-    text-decoration: none;
-    transition: all var(--dur-fast) var(--ease-standard);
-}
-
-.btn-registrar:hover {
-    border-color: var(--color-primary-300);
-    box-shadow: var(--shadow-2);
-    color: var(--color-primary-contrast);
-    transform: translateY(-2px);
-}
 
 /* ===== UTILIDADES ===== */
 .sr-only {
@@ -493,12 +464,6 @@
         align-items: stretch;
         flex-direction: column;
         gap: var(--space-3);
-    }
-
-    .btn-registrar {
-        justify-content: center;
-        margin: 0 auto;
-        width: 100%;
     }
 }
 

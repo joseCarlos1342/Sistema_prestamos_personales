@@ -569,23 +569,11 @@ main.container {
     margin-top: var(--space-4);
 }
 
-.page-actions .btn-registrar {
-    font-size: var(--fs-400);
-    padding: var(--space-2) var(--space-5);
-    min-height: 40px;
-}
-
-
-
 @media (min-width: 768px) {
     .page-actions {
         flex-direction: row;
         flex-wrap: wrap;
         gap: var(--space-5);
-    }
-
-    .page-actions .btn-registrar {
-        width: auto;
     }
 }
 

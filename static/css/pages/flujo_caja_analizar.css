@@ -137,31 +137,8 @@
 }
 
 /* ===== BOTÓN PRINCIPAL ===== */
-.btn-registrar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    width: 100%;
-    padding: var(--space-4) var(--space-8);
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-bold);
-    border: 2px solid transparent;
-    border-radius: var(--radius-full);
-    cursor: pointer;
-    transition: all var(--dur-fast) var(--ease-standard);
-    text-decoration: none;
-    min-height: 56px;
-    margin-top: var(--space-4);
-    background: var(--color-primary);
-    color: var(--color-primary-contrast);
-}
+/* Los estilos de btn-registrar están definidos globalmente en components/buttons.css */
 
-.btn-registrar:hover {
-    background: var(--color-primary-hover);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-2);
-}
 
 /* ===== RESULTADO DE ANÁLISIS ===== */
 .resultado-analisis {
