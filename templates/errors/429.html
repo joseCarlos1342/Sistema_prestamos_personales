@@ -1,91 +1,134 @@
-{% extends "base.html" %}
-
-{% block title %}429 - Demasiadas Solicitudes{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/error-pages.css') }}">
-{% endblock %}
-
-{% block content %}
-<div class="error-page error-429">
-    <div class="error-container">
-        <div class="error-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-        </div>
-
-        <h1 class="error-title">429</h1>
-        <h2 class="error-subtitle">Demasiadas Solicitudes</h2>
-
-        <p class="error-message">
-            Has excedido el límite de solicitudes permitidas. Por favor, espera unos momentos antes de intentar nuevamente.
-        </p>
-
-        <div class="error-details">
-            <h3>¿Por qué sucede esto?</h3>
-            <ul>
-                <li>Protección contra uso excesivo del sistema</li>
-                <li>Has realizado demasiadas acciones en poco tiempo</li>
-                <li>Esta medida ayuda a mantener el servicio estable para todos</li>
-                <li>El límite se restablecerá automáticamente en unos minutos</li>
-            </ul>
-        </div>
-
-        <div class="countdown-timer">
-            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <p>Espera un momento y vuelve a intentarlo</p>
-            <div class="timer-display">
-                <span id="countdown">60</span> segundos
-            </div>
-        </div>
-
-        <div class="error-actions">
-            <a href="{{ url_for('index') }}" class="btn btn-primary">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                </svg>
-                Volver al Inicio
-            </a>
-            <button onclick="location.reload()" class="btn btn-secondary" id="retry-btn" disabled>
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="23 4 23 10 17 10"></polyline>
-                    <polyline points="1 20 1 14 7 14"></polyline>
-                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                </svg>
-                <span id="retry-text">Espera 60s</span>
-            </button>
-        </div>
+{% extends "errors/base_error.html" %} {% block title %}429 - Demasiadas
+Solicitudes{% endblock %} {% block content %}
+<div class="special-error-page special-error-429">
+  <div class="special-error-container">
+    <div class="special-error-header">
+      <div class="special-error-icon">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="120"
+          height="120"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+      </div>
+      <h1 class="special-error-title">429</h1>
     </div>
+
+    <h2 class="special-error-subtitle">Demasiadas Solicitudes</h2>
+
+    <p class="special-error-message">
+      Has excedido el límite de solicitudes permitidas. Por favor, espera unos
+      momentos antes de intentar nuevamente.
+    </p>
+
+    <div class="special-error-details">
+      <h3>¿Por qué sucede esto?</h3>
+      <ul>
+        <li>Protección contra uso excesivo del sistema</li>
+        <li>Has realizado demasiadas acciones en poco tiempo</li>
+        <li>Esta medida ayuda a mantener el servicio estable para todos</li>
+        <li>El límite se restablecerá automáticamente en unos minutos</li>
+      </ul>
+    </div>
+
+    <div class="special-error-countdown-timer">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="48"
+        height="48"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="12" cy="12" r="10"></circle>
+        <polyline points="12 6 12 12 16 14"></polyline>
+      </svg>
+      <p>Espera un momento y vuelve a intentarlo</p>
+      <div class="special-error-timer-display">
+        <span id="countdown">60</span> segundos
+      </div>
+    </div>
+
+    <div class="special-error-actions">
+      <a href="{{ url_for('index') }}" class="btn btn-primary">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        Volver al Inicio
+      </a>
+      <button
+        onclick="location.reload()"
+        class="btn btn-secondary"
+        id="retry-btn"
+        disabled
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <polyline points="1 20 1 14 7 14"></polyline>
+          <path
+            d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"
+          ></path>
+        </svg>
+        <span id="retry-text">Espera 60s</span>
+      </button>
+    </div>
+  </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
+{% endblock %} {% block extra_js %}
 <script>
-// Countdown timer
-let timeLeft = 60;
-const countdownEl = document.getElementById('countdown');
-const retryBtn = document.getElementById('retry-btn');
-const retryText = document.getElementById('retry-text');
+  // Countdown timer
+  let timeLeft = 60;
+  const countdownEl = document.getElementById("countdown");
+  const retryBtn = document.getElementById("retry-btn");
+  const retryText = document.getElementById("retry-text");
 
-const timer = setInterval(() => {
-    timeLeft--;
-    countdownEl.textContent = timeLeft;
-    retryText.textContent = `Espera ${timeLeft}s`;
+  if (countdownEl && retryBtn && retryText) {
+    const timer = setInterval(() => {
+      timeLeft--;
+      countdownEl.textContent = timeLeft;
+      retryText.textContent = `Espera ${timeLeft}s`;
 
-    if (timeLeft <= 0) {
+      if (timeLeft <= 0) {
         clearInterval(timer);
         retryBtn.disabled = false;
-        retryText.textContent = 'Reintentar Ahora';
-        retryBtn.style.background = '#27ae60';
-        retryBtn.style.color = 'white';
-        retryBtn.style.borderColor = '#27ae60';
-    }
-}, 1000);
+        retryText.textContent = "Reintentar Ahora";
+        retryBtn.style.background = "#27ae60";
+        retryBtn.style.color = "white";
+        retryBtn.style.borderColor = "#27ae60";
+      }
+    }, 1000);
+  }
 </script>
 {% endblock %}
