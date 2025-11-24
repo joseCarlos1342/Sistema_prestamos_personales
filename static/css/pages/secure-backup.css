@@ -24,6 +24,7 @@
 
 .backup-header .titulo-con-icono {
     display: flex;
+    color: white;
     align-items: center;
     gap: var(--space-2);
     margin: 0;
@@ -63,7 +64,7 @@
     text-align: center;
     box-shadow: var(--shadow-1);
     transition: transform var(--dur-base) var(--ease-standard),
-                box-shadow var(--dur-base) var(--ease-standard);
+        box-shadow var(--dur-base) var(--ease-standard);
 }
 
 .stat-card:hover {
@@ -232,7 +233,7 @@
 }
 
 /* Espaciado específico entre botones del header */
-.backup-header > div {
+.backup-header>div {
     display: flex;
     gap: var(--space-4);
     align-items: center;
@@ -406,6 +407,7 @@
         transform: translateY(-50px);
         opacity: 0;
     }
+
     to {
         transform: translateY(0);
         opacity: 1;
@@ -442,7 +444,7 @@
     padding: var(--space-2);
     border-radius: var(--radius-sm);
     transition: color var(--dur-base) var(--ease-standard),
-                background-color var(--dur-base) var(--ease-standard);
+        background-color var(--dur-base) var(--ease-standard);
 }
 
 .close:hover,
@@ -716,6 +718,7 @@
 
 /* High contrast support */
 @media (prefers-contrast: high) {
+
     .stat-card,
     .backup-card,
     .backup-form {
@@ -729,6 +732,7 @@
 
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
+
     .stat-card,
     .modal-content {
         transition: none;
