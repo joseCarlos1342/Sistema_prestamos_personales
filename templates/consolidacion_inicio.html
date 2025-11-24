@@ -88,10 +88,14 @@
         {% endif %}
     </section>
     <nav class="navigation-panel">
-        <a href="{{ url_for('consolidacion_historial') }}" class="btn-registrar">
-            📜 Ver Historial
-        </a>
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+        <div class="flex-center">
+            <a href="{{ url_for('consolidacion_historial') }}" class="btn-registrar">
+                📜 Ver Historial
+            </a>
+        </div>
+        <div class="flex-center">
+            <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+        </div>
     </nav>
 </main>
 {% endblock %}

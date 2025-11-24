@@ -12,9 +12,8 @@
 .container-unificado {
     backdrop-filter: blur(10px);
     background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%
-    );
+            rgba(255, 255, 255, 0.95) 0%,
+            rgba(248, 250, 252, 0.9) 100%);
     border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: var(--radius-2xl);
     box-shadow: var(--shadow-3);
@@ -29,11 +28,11 @@
 
 .container-unificado::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
     content: '';
     height: 4px;
     left: 0;
@@ -66,8 +65,11 @@
 
 .seccion-formulario fieldset {
     border: none;
-    margin: 0;
     padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
 
 /* ===== NAVEGACIÓN ===== */
@@ -85,6 +87,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    width: 100%;
     margin-bottom: var(--space-6);
     padding: var(--space-2);
     position: relative;
@@ -110,14 +113,37 @@
     opacity: 0.7;
 }
 
-.form-grupo:has(#nombre) label::before { content: '👤'; }
-.form-grupo:has(#monto) label::before { content: '💰'; }
-.form-grupo:has(#interes) label::before { content: '📈'; }
-.form-grupo:has(#fecha) label::before { content: '📅'; }
-.form-grupo:has(#cuotas) label::before { content: '📊'; }
-.form-grupo:has(#frecuencia) label::before { content: '⏰'; }
-.form-grupo:has(#fecha_vencimiento) label::before { content: '⚠️'; }
-.form-grupo:has(#observaciones) label::before { content: '📝'; }
+.form-grupo:has(#nombre) label::before {
+    content: '👤';
+}
+
+.form-grupo:has(#monto) label::before {
+    content: '💰';
+}
+
+.form-grupo:has(#interes) label::before {
+    content: '📈';
+}
+
+.form-grupo:has(#fecha) label::before {
+    content: '📅';
+}
+
+.form-grupo:has(#cuotas) label::before {
+    content: '📊';
+}
+
+.form-grupo:has(#frecuencia) label::before {
+    content: '⏰';
+}
+
+.form-grupo:has(#fecha_vencimiento) label::before {
+    content: '⚠️';
+}
+
+.form-grupo:has(#observaciones) label::before {
+    content: '📝';
+}
 
 /* ===== INPUTS Y CONTROLES ===== */
 .form-grupo input,
@@ -166,32 +192,7 @@
 }
 
 /* ===== BOTONES ===== */
-.btn-actualizar {
-    align-items: center;
-    background: var(--color-primary);
-    border: none;
-    border-radius: var(--radius-full);
-    color: var(--color-primary-contrast);
-    cursor: pointer;
-    display: flex;
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-semibold);
-    gap: var(--space-2);
-    justify-content: center;
-    margin-top: var(--space-8);
-    min-height: 56px;
-    overflow: hidden;
-    padding: var(--space-5) var(--space-6);
-    position: relative;
-    transition: all var(--dur-base) var(--ease-standard);
-    width: 100%;
-}
-
-.btn-actualizar:hover {
-    background: var(--color-primary-hover);
-    box-shadow: var(--shadow-2);
-    transform: translateY(-1px);
-}
+/* Los estilos de btn-actualizar están definidos globalmente en components/buttons.css */
 
 /* ===== TEXTO DE AYUDA ===== */
 .ayuda-texto {
@@ -244,11 +245,7 @@
         padding: 12px 16px;
     }
 
-    .btn-actualizar {
-        border-radius: var(--radius-lg);
-        min-height: 48px;
-        padding: 12px var(--space-4);
-    }
+
 }
 
 /* Mobile (480px) */
@@ -296,9 +293,9 @@
 
 /* Dark mode gradient styling for headers */
 :root[data-theme="dark"] .container-unificado {
-background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
+    background: linear-gradient(135deg,
+            rgba(23, 24, 28, 0.95) 0%,
+            rgba(30, 41, 59, 0.9) 100%) !important;
     backdrop-filter: blur(10px) !important;
     border: 2px solid rgba(59, 130, 246, 0.3) !important;
 }
@@ -406,7 +403,10 @@ background: linear-gradient(135deg,
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+
+    *,
+    *::before,
+    *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;

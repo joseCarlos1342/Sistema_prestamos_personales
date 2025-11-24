@@ -26,7 +26,7 @@ main.container {
 }
 
 /* ===== HEADER ===== */
-.seccion-principal > header {
+.seccion-principal>header {
     background: var(--color-card-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -38,13 +38,13 @@ main.container {
     z-index: calc(var(--z-sticky) - 10);
 }
 
-.seccion-principal > header:first-child::before {
+.seccion-principal>header:first-child::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     content: '';
     height: 4px;
@@ -599,6 +599,7 @@ main.container {
 
 /* Tablet (900px) */
 @media (max-width: 900px) {
+
     .config-grid,
     .comparativa-grid {
         grid-template-columns: 1fr;
@@ -627,7 +628,7 @@ main.container {
         padding: var(--space-3) var(--space-2);
     }
 
-    .seccion-principal > header {
+    .seccion-principal>header {
         margin-bottom: 0;
         padding: var(--space-4) var(--space-3);
     }
@@ -795,7 +796,7 @@ main.container {
         margin-top: var(--space-5);
     }
 
-    }
+}
 }
 
 /* Mobile Pequeño (480px) */
@@ -806,7 +807,7 @@ main.container {
         padding: var(--space-2) var(--space-1);
     }
 
-    .seccion-principal > header {
+    .seccion-principal>header {
         border-radius: var(--radius-md);
         padding: var(--space-4) var(--space-2);
     }
@@ -983,25 +984,25 @@ main.container {
 /* ===== TEMA OSCURO ===== */
 
 /* Dark mode gradient styling for headers */
-:root[data-theme="dark"] .seccion-principal > header {
+:root[data-theme="dark"] .seccion-principal>header {
     background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
+            rgba(23, 24, 28, 0.95) 0%,
+            rgba(30, 41, 59, 0.9) 100%) !important;
     backdrop-filter: blur(10px);
     border: 2px solid rgba(59, 130, 246, 0.3);
 }
 
-:root[data-theme="dark"] .seccion-principal > header h1 {
+:root[data-theme="dark"] .seccion-principal>header h1 {
     color: var(--text-heading) !important;
 }
 
-:root[data-theme="dark"] .seccion-principal > header:first-child::before {
+:root[data-theme="dark"] .seccion-principal>header:first-child::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
 }
 
 :root[data-theme="dark"] .seccion-principal header:nth-of-type(2) {

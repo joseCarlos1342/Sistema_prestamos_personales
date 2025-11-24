@@ -6390,11 +6390,9 @@ def flujo_caja_detallado():
     # Calcular flujo de caja
     flujo = calcular_flujo_caja_proyectado(dias_proyeccion)
 
-    # Obtener movimientos manuales (incluyendo los de días anteriores)
-    from datetime import date, timedelta
-    fecha_inicio_movimientos = date.today() - timedelta(days=30)  # 30 días atrás
+    # Obtener movimientos manuales (todos los registrados para que el usuario pueda gestionarlos)
     movimientos_manuales = obtener_movimientos_proyectados(
-        fecha_inicio_movimientos.strftime('%Y-%m-%d'),
+        None,  # Sin fecha de inicio para ver todos
         flujo['fecha_fin']
     )
 

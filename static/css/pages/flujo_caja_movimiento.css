@@ -30,8 +30,8 @@
 /* ===== HEADER PRINCIPAL ===== */
 .cashflow-movement-header {
     background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%);
+            rgba(255, 255, 255, 0.95) 0%,
+            rgba(248, 250, 252, 0.9) 100%);
     backdrop-filter: blur(15px);
     border: 2px solid rgba(139, 92, 246, 0.15);
     border-radius: var(--radius-lg);
@@ -50,9 +50,9 @@
     right: 0;
     height: 4px;
     background: linear-gradient(90deg,
-        #8b5cf6 0%,
-        #3b82f6 50%,
-        #10b981 100%);
+            #8b5cf6 0%,
+            #3b82f6 50%,
+            #10b981 100%);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
@@ -203,12 +203,12 @@
     position: relative;
 }
 
-.checkbox-container input[type="checkbox"]:checked + .checkmark {
+.checkbox-container input[type="checkbox"]:checked+.checkmark {
     background-color: var(--color-accent);
     border-color: var(--color-accent);
 }
 
-.checkbox-container input[type="checkbox"]:checked + .checkmark::after {
+.checkbox-container input[type="checkbox"]:checked+.checkmark::after {
     content: '✓';
     color: white;
     font-weight: var(--font-weight-bold);
@@ -220,67 +220,109 @@
     transform: scale(1.02);
 }
 
-/* ===== BOTÓN PRINCIPAL ===== */
-/* Los estilos de btn-registrar están definidos globalmente en components/buttons.css */
-
-
 /* ===== PANEL DE AYUDA ===== */
 .panel-ayuda {
-    background: linear-gradient(135deg,
-        rgba(16, 185, 129, 0.03) 0%,
-        rgba(59, 130, 246, 0.03) 100%);
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    border-radius: var(--radius);
-    padding: var(--space-6);
-    box-shadow: var(--shadow-1);
+    margin-top: var(--space-8);
 }
 
 .titulo-ayuda {
+    background-color: var(--color-card-bg);
     font-size: var(--fs-600);
     font-weight: var(--font-weight-bold);
     color: var(--color-fg);
-    margin: 0 0 var(--space-4) 0;
+    margin: 0 0 var(--space-6) 0;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-1);
 }
 
 .ayuda-contenido {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: var(--space-6);
+}
+
+.ayuda-seccion {
+    background: var(--color-card-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    transition: all var(--dur-base) var(--ease-standard);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.ayuda-seccion:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-3);
+    border-color: var(--color-primary);
+}
+
+/* Decoración superior de las tarjetas */
+.ayuda-seccion::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--color-border);
+    transition: background var(--dur-base) var(--ease-standard);
+}
+
+.ayuda-seccion:nth-child(1)::before {
+    background: var(--color-success);
+}
+
+.ayuda-seccion:nth-child(2)::before {
+    background: var(--color-danger);
+}
+
+.ayuda-seccion:nth-child(3)::before {
+    background: var(--color-accent);
 }
 
 .ayuda-seccion h3 {
     font-size: var(--fs-500);
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-bold);
     color: var(--color-fg);
-    margin: 0 0 var(--space-3) 0;
+    margin: var(--space-2) 0 var(--space-4) 0;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
 }
 
 .ayuda-seccion p {
     font-size: var(--fs-400);
     color: var(--color-muted);
-    margin: 0 0 var(--space-3) 0;
-    line-height: var(--line-height-base);
+    margin: 0 0 var(--space-4) 0;
+    line-height: var(--line-height-relaxed);
 }
 
 .ayuda-seccion ul {
     list-style: none;
     padding: 0;
     margin: 0;
+    flex: 1;
+    /* Para que ocupe el espacio restante */
 }
 
 .ayuda-seccion li {
     font-size: var(--fs-300);
     color: var(--color-fg);
-    padding: var(--space-2) 0;
-    padding-left: var(--space-5);
+    padding: var(--space-3) 0;
+    padding-left: var(--space-6);
     position: relative;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border-light);
+    transition: color var(--dur-fast) var(--ease-standard);
 }
 
 .ayuda-seccion li:last-child {
@@ -288,11 +330,17 @@
 }
 
 .ayuda-seccion li::before {
-    content: '•';
+    content: '✓';
     position: absolute;
-    left: var(--space-2);
+    left: 0;
     color: var(--color-primary);
     font-weight: var(--font-weight-bold);
+    opacity: 0.7;
+}
+
+.ayuda-seccion:hover li::before {
+    opacity: 1;
+    transform: scale(1.1);
 }
 
 /* ===== NAVEGACIÓN ===== */

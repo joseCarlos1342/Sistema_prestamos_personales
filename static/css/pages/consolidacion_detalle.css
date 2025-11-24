@@ -27,7 +27,7 @@
 }
 
 /* ===== HEADER ===== */
-.seccion-principal > header {
+.seccion-principal>header {
     background: var(--color-card-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -40,13 +40,13 @@
     z-index: calc(var(--z-sticky) - 10);
 }
 
-.seccion-principal > header::before {
+.seccion-principal>header::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     content: '';
     height: 4px;
@@ -109,26 +109,26 @@
     }
 
     /* Columna izquierda - usando nth-child para el orden exacto del HTML */
-    .detalle-consolidacion > section:nth-child(1) {
+    .detalle-consolidacion>section:nth-child(1) {
         /* Información General */
         grid-column: 1;
         grid-row: 1;
     }
 
-    .detalle-consolidacion > section:nth-child(3) {
+    .detalle-consolidacion>section:nth-child(3) {
         /* Capital Adicional */
         grid-column: 1;
         grid-row: 2;
     }
 
-    .detalle-consolidacion > section:nth-child(4) {
+    .detalle-consolidacion>section:nth-child(4) {
         /* Beneficios del Refinanciamiento */
         grid-column: 1;
         grid-row: 3;
     }
 
     /* Columna derecha */
-    .detalle-consolidacion > section:nth-child(2) {
+    .detalle-consolidacion>section:nth-child(2) {
         /* Información de Préstamos */
         grid-column: 2;
         grid-row: 1 / 4;
@@ -178,6 +178,7 @@
 }
 
 @media (min-width: 768px) {
+
     .panel-info,
     .panel-beneficios,
     .panel-prestamos-originales,
@@ -197,6 +198,7 @@
 
 .panel-prestamos-originales {
     grid-column: 1 / -1;
+    overflow: hidden;
 }
 
 /* ===== GRIDS DE INFORMACIÓN ===== */
@@ -288,12 +290,15 @@
     background: var(--color-card-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    max-width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .tabla-prestamos-originales {
     border-collapse: collapse;
     font-size: var(--fs-300);
+    min-width: 600px;
     width: 100%;
 }
 
@@ -435,25 +440,25 @@
 /* ===== TEMA OSCURO ===== */
 
 /* Dark mode gradient styling for headers */
-:root[data-theme="dark"] .seccion-principal > header {
+:root[data-theme="dark"] .seccion-principal>header {
     background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
+            rgba(23, 24, 28, 0.95) 0%,
+            rgba(30, 41, 59, 0.9) 100%) !important;
     backdrop-filter: blur(10px);
     border: 2px solid rgba(59, 130, 246, 0.3);
 }
 
-:root[data-theme="dark"] .seccion-principal > header h1 {
+:root[data-theme="dark"] .seccion-principal>header h1 {
     color: var(--text-heading) !important;
 }
 
-:root[data-theme="dark"] .seccion-principal > header::before {
+:root[data-theme="dark"] .seccion-principal>header::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
 }
 
 
@@ -516,10 +521,10 @@
 
 
 /* ===== ESTADOS DE CRISIS ===== */
-:root[data-crisis="medium"] .seccion-principal > header::before {
+:root[data-crisis="medium"] .seccion-principal>header::before {
     background: var(--color-warning);
 }
 
-:root[data-crisis="high"] .seccion-principal > header::before {
+:root[data-crisis="high"] .seccion-principal>header::before {
     background: var(--color-danger);
 }

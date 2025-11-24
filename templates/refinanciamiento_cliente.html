@@ -220,25 +220,29 @@
             </section>
 
             <div class="acciones-refinanciamiento">
-                <button type="button"
-                        id="btn-simular"
-                        onclick="simularRefinanciamiento()"
-                        class="btn-registrar"
-                        disabled
-                        aria-describedby="btn-simular-help">
-                    🧮 Simular Refinanciamiento
-                </button>
+                <div class="flex-center">
+                    <button type="button"
+                            id="btn-simular"
+                            onclick="simularRefinanciamiento()"
+                            class="btn-registrar"
+                            disabled
+                            aria-describedby="btn-simular-help">
+                        🧮 Simular Refinanciamiento
+                    </button>
+                </div>
                 <span id="btn-simular-help" class="sr-only">
                     Primero seleccione un préstamo para habilitar la simulación
                 </span>
 
-                <button type="submit"
-                        id="btn-ejecutar"
-                        class="btn-registrar"
-                        disabled
-                        aria-describedby="btn-ejecutar-help">
-                    ✅ Ejecutar Refinanciamiento
-                </button>
+                <div class="flex-center">
+                    <button type="submit"
+                            id="btn-ejecutar"
+                            class="btn-registrar"
+                            disabled
+                            aria-describedby="btn-ejecutar-help">
+                        ✅ Ejecutar Refinanciamiento
+                    </button>
+                </div>
                 <span id="btn-ejecutar-help" class="sr-only">
                     Ejecute primero una simulación para habilitar esta opción
                 </span>

@@ -142,10 +142,10 @@ class RealTimeValidator {
     validateCedulaAlgorithm(cedula) {
         // Algoritmo básico de validación de cédula colombiana
         if (cedula.length < 6) return false;
-        
+
         // Verificar que no todos los dígitos sean iguales
         if (new Set(cedula.split('')).size === 1) return false;
-        
+
         return true; // Simplificado para el ejemplo
     }
 
@@ -156,34 +156,34 @@ class RealTimeValidator {
     attachEventListeners() {
         document.addEventListener('input', (e) => {
             const field = e.target;
-            if (field.dataset.validate) {
+            if (field.dataset && field.dataset.validate) {
                 this.validateField(field);
             }
         });
 
         document.addEventListener('blur', (e) => {
             const field = e.target;
-            if (field.dataset.validate) {
+            if (field.dataset && field.dataset.validate) {
                 this.validateField(field, true); // Validación completa en blur
             }
-        });
+        }, true); // Use capture for blur as well just in case
 
         document.addEventListener('focus', (e) => {
             const field = e.target;
-            if (field.dataset.validate) {
+            if (field.dataset && field.dataset.validate) {
                 this.clearFieldError(field);
             }
-        });
+        }, true); // Use capture to detect focus events
     }
 
     validateField(field, immediate = false) {
         const validatorType = field.dataset.validate;
         const validator = this.validators.get(validatorType);
-        
+
         if (!validator) return;
 
         const fieldId = field.id || field.name;
-        
+
         // Debounce para validación suave (excepto en blur)
         if (!immediate) {
             clearTimeout(this.debounceTimers.get(fieldId));
@@ -334,9 +334,9 @@ class RealTimeValidator {
 
     calculateMonthlyPayment(principal, monthlyRate, numPayments) {
         if (monthlyRate === 0) return principal / numPayments;
-        
-        return (principal * monthlyRate * Math.pow(1 + monthlyRate, numPayments)) / 
-               (Math.pow(1 + monthlyRate, numPayments) - 1);
+
+        return (principal * monthlyRate * Math.pow(1 + monthlyRate, numPayments)) /
+            (Math.pow(1 + monthlyRate, numPayments) - 1);
     }
 
     updateCalculationPreview(calculation) {

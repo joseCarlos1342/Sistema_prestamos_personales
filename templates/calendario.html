@@ -254,9 +254,15 @@
     </section>
 
     <nav class="navegacion-calendario">
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
-        <a href="{{ url_for('calendario') }}?export=pdf" class="btn-exportar-pdf">📄 Exportar PDF</a>
-        <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-flujo-caja">💰 Ver Flujo de Caja</a>
+        <div class="flex-center">
+            <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+        </div>
+        <div class="flex-center">
+            <a href="{{ url_for('calendario') }}?export=pdf" class="btn-exportar-pdf">📄 Exportar PDF</a>
+        </div>
+        <div class="flex-center">
+            <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-flujo-caja">💰 Ver Flujo de Caja</a>
+        </div>
     </nav>
 </main>
 

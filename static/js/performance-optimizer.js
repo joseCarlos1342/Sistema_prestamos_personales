@@ -116,38 +116,47 @@ class PerformanceOptimizer {
     observeWebVitals() {
         // Largest Contentful Paint
         try {
-            const lcpObserver = new PerformanceObserver((entryList) => {
-                const entries = entryList.getEntries();
-                const lastEntry = entries[entries.length - 1];
-                this.metrics.largestContentfulPaint = lastEntry.startTime;
-            });
-            lcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
+            if (PerformanceObserver.supportedEntryTypes &&
+                PerformanceObserver.supportedEntryTypes.includes('largest-contentful-paint')) {
+                const lcpObserver = new PerformanceObserver((entryList) => {
+                    const entries = entryList.getEntries();
+                    const lastEntry = entries[entries.length - 1];
+                    this.metrics.largestContentfulPaint = lastEntry.startTime;
+                });
+                lcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
+            }
         } catch (e) {
             console.warn('[PerformanceOptimizer] LCP not supported');
         }
 
         // Cumulative Layout Shift
         try {
-            const clsObserver = new PerformanceObserver((entryList) => {
-                for (const entry of entryList.getEntries()) {
-                    if (!entry.hadRecentInput) {
-                        this.metrics.cumulativeLayoutShift += entry.value;
+            if (PerformanceObserver.supportedEntryTypes &&
+                PerformanceObserver.supportedEntryTypes.includes('layout-shift')) {
+                const clsObserver = new PerformanceObserver((entryList) => {
+                    for (const entry of entryList.getEntries()) {
+                        if (!entry.hadRecentInput) {
+                            this.metrics.cumulativeLayoutShift += entry.value;
+                        }
                     }
-                }
-            });
-            clsObserver.observe({ entryTypes: ['layout-shift'] });
+                });
+                clsObserver.observe({ entryTypes: ['layout-shift'] });
+            }
         } catch (e) {
             console.warn('[PerformanceOptimizer] CLS not supported');
         }
 
         // First Input Delay
         try {
-            const fidObserver = new PerformanceObserver((entryList) => {
-                for (const entry of entryList.getEntries()) {
-                    this.metrics.firstInputDelay = entry.processingStart - entry.startTime;
-                }
-            });
-            fidObserver.observe({ entryTypes: ['first-input'] });
+            if (PerformanceObserver.supportedEntryTypes &&
+                PerformanceObserver.supportedEntryTypes.includes('first-input')) {
+                const fidObserver = new PerformanceObserver((entryList) => {
+                    for (const entry of entryList.getEntries()) {
+                        this.metrics.firstInputDelay = entry.processingStart - entry.startTime;
+                    }
+                });
+                fidObserver.observe({ entryTypes: ['first-input'] });
+            }
         } catch (e) {
             console.warn('[PerformanceOptimizer] FID not supported');
         }
@@ -266,13 +275,13 @@ class PerformanceOptimizer {
         link.as = 'style';
         link.href = href;
 
-        link.onload = function() {
+        link.onload = function () {
             this.onload = null;
             this.rel = 'stylesheet';
         };
 
         // Fallback for browsers that don't support preload
-        link.onerror = function() {
+        link.onerror = function () {
             const fallbackLink = document.createElement('link');
             fallbackLink.rel = 'stylesheet';
             fallbackLink.href = href;
@@ -637,21 +646,25 @@ class PerformanceOptimizer {
      */
     monitorResourceTiming() {
         if ('PerformanceObserver' in window) {
-            const observer = new PerformanceObserver((list) => {
-                list.getEntries().forEach(entry => {
-                    const duration = entry.duration;
-                    const name = entry.name;
+            if (PerformanceObserver.supportedEntryTypes &&
+                PerformanceObserver.supportedEntryTypes.includes('resource')) {
 
-                    // Track slow resources
-                    if (duration > 1000) {
-                        console.warn(`[PerformanceOptimizer] Slow resource: ${name} (${duration.toFixed(2)}ms)`);
-                    }
+                const observer = new PerformanceObserver((list) => {
+                    list.getEntries().forEach(entry => {
+                        const duration = entry.duration;
+                        const name = entry.name;
 
-                    this.metrics.resourceLoadTime.set(name, duration);
+                        // Track slow resources
+                        if (duration > 1000) {
+                            console.warn(`[PerformanceOptimizer] Slow resource: ${name} (${duration.toFixed(2)}ms)`);
+                        }
+
+                        this.metrics.resourceLoadTime.set(name, duration);
+                    });
                 });
-            });
 
-            observer.observe({ entryTypes: ['resource'] });
+                observer.observe({ entryTypes: ['resource'] });
+            }
         }
     }
 
@@ -661,24 +674,29 @@ class PerformanceOptimizer {
     monitorLongTasks() {
         if ('PerformanceObserver' in window) {
             try {
-                const observer = new PerformanceObserver((list) => {
-                    list.getEntries().forEach(entry => {
-                        // Solo reportar tareas realmente problemáticas (>250ms)
-                        if (entry.duration > 250) {
-                            console.warn(`[PerformanceOptimizer] Blocking task detected: ${entry.duration.toFixed(2)}ms`);
-                        }
+                // Check if longtask is supported
+                if (PerformanceObserver.supportedEntryTypes &&
+                    PerformanceObserver.supportedEntryTypes.includes('longtask')) {
 
-                        // Track in metrics (pero solo las problemáticas)
-                        if (entry.duration > 200) {
-                            if (!this.metrics.resourceLoadTime.has('long_tasks')) {
-                                this.metrics.resourceLoadTime.set('long_tasks', []);
+                    const observer = new PerformanceObserver((list) => {
+                        list.getEntries().forEach(entry => {
+                            // Solo reportar tareas realmente problemáticas (>250ms)
+                            if (entry.duration > 250) {
+                                console.warn(`[PerformanceOptimizer] Blocking task detected: ${entry.duration.toFixed(2)}ms`);
                             }
-                            this.metrics.resourceLoadTime.get('long_tasks').push(entry.duration);
-                        }
-                    });
-                });
 
-                observer.observe({ entryTypes: ['longtask'] });
+                            // Track in metrics (pero solo las problemáticas)
+                            if (entry.duration > 200) {
+                                if (!this.metrics.resourceLoadTime.has('long_tasks')) {
+                                    this.metrics.resourceLoadTime.set('long_tasks', []);
+                                }
+                                this.metrics.resourceLoadTime.get('long_tasks').push(entry.duration);
+                            }
+                        });
+                    });
+
+                    observer.observe({ entryTypes: ['longtask'] });
+                }
             } catch (e) {
                 console.warn('[PerformanceOptimizer] Long tasks monitoring not supported');
             }

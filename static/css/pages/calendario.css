@@ -31,11 +31,11 @@
 
 .seccion-principal header::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
     content: '';
     height: 4px;
     left: 0;
@@ -159,6 +159,7 @@ a[href*="export=pdf"] {
     background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
     border-color: #b91c1c !important;
     color: white !important;
+    min-width: 200px;
 }
 
 .btn-exportar-pdf:hover,
@@ -175,6 +176,7 @@ a[href*="export=pdf"]:hover {
     background: linear-gradient(135deg, #10b981, #059669) !important;
     border-color: #059669 !important;
     color: white !important;
+    min-width: 200px;
 }
 
 .btn-flujo-caja:hover {
@@ -221,13 +223,33 @@ a[href*="export=pdf"]:hover {
 }
 
 /* Anchos de columnas */
-.tabla-pagos .col-cliente { width: 24ch; }
-.tabla-pagos .col-dias { width: 10ch; }
-.tabla-pagos .col-estado { width: 12ch; }
-.tabla-pagos .col-fecha { width: 16ch; }
-.tabla-pagos .col-frecuencia { width: 12ch; }
-.tabla-pagos .col-prestamo { width: 10ch; }
-.tabla-pagos .col-saldo { width: 18ch; }
+.tabla-pagos .col-cliente {
+    width: 24ch;
+}
+
+.tabla-pagos .col-dias {
+    width: 10ch;
+}
+
+.tabla-pagos .col-estado {
+    width: 12ch;
+}
+
+.tabla-pagos .col-fecha {
+    width: 16ch;
+}
+
+.tabla-pagos .col-frecuencia {
+    width: 12ch;
+}
+
+.tabla-pagos .col-prestamo {
+    width: 10ch;
+}
+
+.tabla-pagos .col-saldo {
+    width: 18ch;
+}
 
 .tabla-pagos th {
     background: var(--color-surface);
@@ -479,16 +501,30 @@ a[href*="export=pdf"]:hover {
     gap: var(--space-2);
 }
 
-.color-vencido, .color-proximo, .color-futuro, .color-hoy {
+.color-vencido,
+.color-proximo,
+.color-futuro,
+.color-hoy {
     border-radius: var(--radius-sm);
     height: 16px;
     width: 16px;
 }
 
-.color-vencido { background: var(--color-danger); }
-.color-proximo { background: var(--color-warning); }
-.color-futuro { background: var(--color-success); }
-.color-hoy { background: var(--color-primary); }
+.color-vencido {
+    background: var(--color-danger);
+}
+
+.color-proximo {
+    background: var(--color-warning);
+}
+
+.color-futuro {
+    background: var(--color-success);
+}
+
+.color-hoy {
+    background: var(--color-primary);
+}
 
 /* ===== NAVEGACIÓN ===== */
 .navegacion-calendario {
@@ -498,6 +534,12 @@ a[href*="export=pdf"]:hover {
     justify-content: center;
     margin-top: auto;
     padding-top: var(--space-6);
+}
+
+.navegacion-calendario .btn-volver,
+.navegacion-calendario .btn-exportar-pdf,
+.navegacion-calendario .btn-flujo-caja {
+    min-width: 200px;
 }
 
 /* ===== VISTA RESUMEN ===== */
@@ -639,8 +681,15 @@ a[href*="export=pdf"]:hover {
 }
 
 @keyframes modalSlide {
-    from { opacity: 0; transform: translateY(-20px) scale(0.95); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    from {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 .modal-header {
@@ -670,7 +719,8 @@ a[href*="export=pdf"]:hover {
     padding: var(--space-2);
 }
 
-.form-pago-rapido, .form-alertas {
+.form-pago-rapido,
+.form-alertas {
     padding: var(--space-6);
 }
 
@@ -686,7 +736,9 @@ a[href*="export=pdf"]:hover {
     margin-bottom: var(--space-2);
 }
 
-.form-grupo input, .form-grupo select, .form-grupo textarea {
+.form-grupo input,
+.form-grupo select,
+.form-grupo textarea {
     background: var(--color-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
@@ -697,7 +749,9 @@ a[href*="export=pdf"]:hover {
     width: 100%;
 }
 
-.form-grupo input:focus, .form-grupo select:focus, .form-grupo textarea:focus {
+.form-grupo input:focus,
+.form-grupo select:focus,
+.form-grupo textarea:focus {
     border-color: var(--color-primary);
     box-shadow: var(--color-focus-ring);
     outline: none;
@@ -743,8 +797,15 @@ a[href*="export=pdf"]:hover {
 
 /* ===== ANIMACIONES ===== */
 @keyframes slideDown {
-    from { opacity: 0; transform: translateY(-10px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* ===== MEDIA QUERIES ===== */
@@ -759,13 +820,13 @@ a[href*="export=pdf"]:hover {
 /* Tablet (768px) */
 @media (max-width: 768px) {
     .seccion-principal {
-        gap: var(--space-6);
+        gap: var(--space-4);
         padding: var(--space-4) var(--space-2);
     }
 
     .seccion-principal header {
         margin-bottom: var(--space-6);
-        padding: var(--space-6) var(--space-4);
+
     }
 
     .titulo-con-icono {
@@ -819,25 +880,40 @@ a[href*="export=pdf"]:hover {
 
     .calendario-navegacion {
         flex-direction: column;
-        gap: var(--space-3);
+        gap: var(--space-4);
+        padding: var(--space-4);
         text-align: center;
+    }
+
+    .mes-titulo {
+        font-size: var(--fs-400);
+        margin: var(--space-2) 0;
+    }
+
+    .btn-nav-mes {
+        padding: var(--space-3) var(--space-4);
+        width: 100%;
+    }
+
+    .calendario-grid {
+        margin-top: var(--space-4);
     }
 
     .calendario-dia {
         font-size: var(--fs-200);
-        min-height: 65px;
-        padding: 4px 2px;
+        min-height: 70px;
+        padding: var(--space-2);
     }
 
     .calendario-header {
         font-size: var(--fs-200);
-        padding: var(--space-2) 4px;
+        padding: var(--space-2);
     }
 
     .dia-eventos {
         font-size: var(--fs-100);
-        height: 16px;
-        width: 16px;
+        height: 18px;
+        width: 18px;
     }
 
     .resumen-semanal {
@@ -846,11 +922,15 @@ a[href*="export=pdf"]:hover {
 
     .navegacion-calendario {
         flex-direction: column;
+        gap: var(--space-3);
+        margin-top: var(--space-6);
     }
 
     .leyenda-calendario {
         flex-direction: column;
-        gap: var(--space-2);
+        gap: var(--space-3);
+        margin-top: var(--space-4);
+        padding: var(--space-4);
     }
 }
 
@@ -879,7 +959,8 @@ a[href*="export=pdf"]:hover {
         max-width: none;
     }
 
-    .vista-contenido, .controles-clientes {
+    .vista-contenido,
+    .controles-clientes {
         padding: var(--space-4);
     }
 
@@ -911,7 +992,10 @@ a[href*="export=pdf"]:hover {
 
 /* Impresión */
 @media print {
-    .controles-clientes, .navegacion-calendario, .modal-overlay {
+
+    .controles-clientes,
+    .navegacion-calendario,
+    .modal-overlay {
         display: none !important;
     }
 
@@ -923,7 +1007,10 @@ a[href*="export=pdf"]:hover {
 
 /* Accesibilidad */
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+
+    *,
+    *::before,
+    *::after {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }
@@ -946,8 +1033,8 @@ a[href*="export=pdf"]:hover {
 /* Dark mode gradient styling for headers */
 :root[data-theme="dark"] .seccion-principal header {
     background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
+            rgba(23, 24, 28, 0.95) 0%,
+            rgba(30, 41, 59, 0.9) 100%) !important;
     backdrop-filter: blur(10px);
     border: 2px solid rgba(59, 130, 246, 0.3);
 }
@@ -956,7 +1043,6 @@ a[href*="export=pdf"]:hover {
     color: var(--text-heading) !important;
 }
 
-:root[data-theme="dark"] .controles-clientes,
 :root[data-theme="dark"] .vista-contenido,
 :root[data-theme="dark"] .calendario-navegacion,
 :root[data-theme="dark"] .leyenda-calendario,

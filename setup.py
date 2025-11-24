@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
 Script de Instalación Completa - Sistema de Gestión de Préstamos
