@@ -345,7 +345,6 @@ class PerformanceOptimizer {
      */
     deferNonCriticalJS() {
         const deferredScripts = [
-            '/static/js/keyboard-shortcuts.js',
             '/static/js/lazy-loading.js'
         ];
 

@@ -224,308 +224,310 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-// Prevenir declaración duplicada de variables
-if (typeof window.labelsPastel === 'undefined') {
-    window.labelsPastel = {{ labels_pastel|tojson|safe }};
-}
-if (typeof window.datosPastel === 'undefined') {
-    window.datosPastel = {{ datos_pastel|tojson|safe }};
-}
+(function() {
+    // Prevenir declaración duplicada de variables
+    if (typeof window.labelsPastel === 'undefined') {
+        window.labelsPastel = {{ labels_pastel|tojson|safe }};
+    }
+    if (typeof window.datosPastel === 'undefined') {
+        window.datosPastel = {{ datos_pastel|tojson|safe }};
+    }
 
-// Las variables están disponibles como window.labelsPastel y window.datosPastel
+    // Las variables están disponibles como window.labelsPastel y window.datosPastel
 
-if (document.getElementById('pastelCartera')) {
-    new Chart(document.getElementById('pastelCartera').getContext('2d'), {
-        type: 'doughnut',
-        data: {
-            labels: window.labelsPastel,
-            datasets: [{
-                label: 'Estado de la cartera',
-                data: window.datosPastel,
-                backgroundColor: ['#3578e5', '#44c4a1', '#ff5e5e'],
-                borderWidth: 3,
-                borderColor: '#fff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            aspectRatio: 1, // Hace que sea cuadrado
-            plugins: {
-                legend: { 
-                    display: true, 
-                    position: 'bottom',
-                    labels: {
-                        padding: 20,
-                        font: {
-                            size: 12
-                        }
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            const label = context.label || '';
-                            const value = context.parsed || 0;
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
-                            return `${label}: $${value.toLocaleString()} (${percentage}%)`;
-                        }
-                    }
-                }
-            }
-        }
-    });
-}
-
-const meses = {{ meses|tojson|safe }};
-const montos = {{ montos|tojson|safe }};
-const colores = {{ colores|tojson|safe }};
-
-if (document.getElementById('graficaGanancias')) {
-    new Chart(document.getElementById('graficaGanancias').getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: meses,
-            datasets: [{
-                label: 'Ganancia mensual',
-                data: montos,
-                backgroundColor: colores,
-                borderWidth: 1,
-                borderRadius: 6,
-                borderSkipped: false
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            aspectRatio: 1, // Igual que el pastel para coincidencia visual
-            plugins: { 
-                legend: { 
-                    display: false 
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return 'Ganancia: $' + context.parsed.y.toLocaleString();
-                        }
-                    }
-                }
+    if (document.getElementById('pastelCartera')) {
+        new Chart(document.getElementById('pastelCartera').getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: window.labelsPastel,
+                datasets: [{
+                    label: 'Estado de la cartera',
+                    data: window.datosPastel,
+                    backgroundColor: ['#3578e5', '#44c4a1', '#ff5e5e'],
+                    borderWidth: 3,
+                    borderColor: '#fff'
+                }]
             },
-            scales: {
-                y: { 
-                    beginAtZero: true, 
-                    ticks: { 
-                        callback: value => '$' + value.toLocaleString(),
-                        font: {
-                            size: 11
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                aspectRatio: 1, // Hace que sea cuadrado
+                plugins: {
+                    legend: { 
+                        display: true, 
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            font: {
+                                size: 12
+                            }
                         }
                     },
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
-                    }
-                },
-                x: {
-                    ticks: {
-                        font: {
-                            size: 11
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.parsed || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                                return `${label}: $${value.toLocaleString()} (${percentage}%)`;
+                            }
                         }
-                    },
-                    grid: {
-                        display: false
                     }
                 }
             }
-        }
-    });
-}
+        });
+    }
 
-const proyeccionMeses = {{ proyeccion_meses|tojson|safe }};
-const proyeccionCapital = {{ proyeccion_capital|tojson|safe }};
+    const meses = {{ meses|tojson|safe }};
+    const montos = {{ montos|tojson|safe }};
+    const colores = {{ colores|tojson|safe }};
 
-if (document.getElementById('graficaProyeccion')) {
-    new Chart(document.getElementById('graficaProyeccion').getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: proyeccionMeses,
-            datasets: [{
-                label: 'Capital proyectado',
-                data: proyeccionCapital,
-                borderColor: '#3578e5',
-                backgroundColor: 'rgba(53,120,229,0.10)',
-                tension: 0.3,
-                fill: true,
-                borderWidth: 3,
-                pointBackgroundColor: '#3578e5',
-                pointBorderColor: '#fff',
-                pointBorderWidth: 2,
-                pointRadius: 5
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            aspectRatio: 2, // Más ancho para la proyección
-            plugins: {
-                legend: {
-                    display: true,
-                    position: 'top'
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return 'Capital: $' + context.parsed.y.toLocaleString();
-                        }
-                    }
-                }
+    if (document.getElementById('graficaGanancias')) {
+        new Chart(document.getElementById('graficaGanancias').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: meses,
+                datasets: [{
+                    label: 'Ganancia mensual',
+                    data: montos,
+                    backgroundColor: colores,
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
             },
-            scales: {
-                y: { 
-                    beginAtZero: true, 
-                    ticks: { 
-                        callback: value => '$' + value.toLocaleString(),
-                        font: {
-                            size: 11
-                        }
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                aspectRatio: 1, // Igual que el pastel para coincidencia visual
+                plugins: { 
+                    legend: { 
+                        display: false 
                     },
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Ganancia: $' + context.parsed.y.toLocaleString();
+                            }
+                        }
                     }
                 },
-                x: {
-                    ticks: {
-                        font: {
-                            size: 11
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        ticks: { 
+                            callback: value => '$' + value.toLocaleString(),
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0,0,0,0.1)'
                         }
                     },
-                    grid: {
-                        display: false
+                    x: {
+                        ticks: {
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
                     }
                 }
             }
-        }
-    });
-}
+        });
+    }
 
-const mesesRotacion = {{ meses_rotacion|tojson|safe }};
-const cantidadRotacion = {{ cantidad_rotacion|tojson|safe }};
+    const proyeccionMeses = {{ proyeccion_meses|tojson|safe }};
+    const proyeccionCapital = {{ proyeccion_capital|tojson|safe }};
 
-if (document.getElementById('graficoRotacion')) {
-    new Chart(document.getElementById('graficoRotacion').getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: mesesRotacion,
-            datasets: [{
-                label: 'Préstamos pagados',
-                data: cantidadRotacion,
-                backgroundColor: '#44c4a1',
-                borderRadius: 6,
-                borderSkipped: false
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            aspectRatio: 1.2, // Mismo que ganancias mensuales
-            plugins: { 
-                legend: { 
-                    display: false 
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return 'Préstamos pagados: ' + context.parsed.y;
-                        }
-                    }
-                }
+    if (document.getElementById('graficaProyeccion')) {
+        new Chart(document.getElementById('graficaProyeccion').getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: proyeccionMeses,
+                datasets: [{
+                    label: 'Capital proyectado',
+                    data: proyeccionCapital,
+                    borderColor: '#3578e5',
+                    backgroundColor: 'rgba(53,120,229,0.10)',
+                    tension: 0.3,
+                    fill: true,
+                    borderWidth: 3,
+                    pointBackgroundColor: '#3578e5',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 5
+                }]
             },
-            scales: {
-                y: { 
-                    beginAtZero: true,
-                    ticks: {
-                        stepSize: 1,
-                        font: {
-                            size: 11
-                        }
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                aspectRatio: 2, // Más ancho para la proyección
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
                     },
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Capital: $' + context.parsed.y.toLocaleString();
+                            }
+                        }
                     }
                 },
-                x: {
-                    ticks: {
-                        font: {
-                            size: 11
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        ticks: { 
+                            callback: value => '$' + value.toLocaleString(),
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0,0,0,0.1)'
                         }
                     },
-                    grid: {
-                        display: false
+                    x: {
+                        ticks: {
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
                     }
                 }
             }
-        }
-    });
-}
+        });
+    }
 
-const clientesNombres = {{ clientes_nombres|tojson|safe }};
-const clientesMontos = {{ clientes_montos|tojson|safe }};
+    const mesesRotacion = {{ meses_rotacion|tojson|safe }};
+    const cantidadRotacion = {{ cantidad_rotacion|tojson|safe }};
 
-if (document.getElementById('graficoClientes')) {
-    new Chart(document.getElementById('graficoClientes').getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: clientesNombres,
-            datasets: [{
-                label: 'Total abonado',
-                data: clientesMontos,
-                backgroundColor: '#ffb84c',
-                borderRadius: 6,
-                borderSkipped: false
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            aspectRatio: 1.2, // Mismo que otros gráficos de barras
-            plugins: { 
-                legend: { 
-                    display: false 
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return 'Total abonado: $' + context.parsed.y.toLocaleString();
-                        }
-                    }
-                }
+    if (document.getElementById('graficoRotacion')) {
+        new Chart(document.getElementById('graficoRotacion').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: mesesRotacion,
+                datasets: [{
+                    label: 'Préstamos pagados',
+                    data: cantidadRotacion,
+                    backgroundColor: '#44c4a1',
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
             },
-            scales: {
-                y: { 
-                    beginAtZero: true, 
-                    ticks: { 
-                        callback: value => '$' + value.toLocaleString(),
-                        font: {
-                            size: 11
-                        }
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                aspectRatio: 1.2, // Mismo que ganancias mensuales
+                plugins: { 
+                    legend: { 
+                        display: false 
                     },
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Préstamos pagados: ' + context.parsed.y;
+                            }
+                        }
                     }
                 },
-                x: {
-                    ticks: {
-                        font: {
-                            size: 11
+                scales: {
+                    y: { 
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1,
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0,0,0,0.1)'
                         }
                     },
-                    grid: {
-                        display: false
+                    x: {
+                        ticks: {
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
                     }
                 }
             }
-        }
-    });
-}
+        });
+    }
+
+    const clientesNombres = {{ clientes_nombres|tojson|safe }};
+    const clientesMontos = {{ clientes_montos|tojson|safe }};
+
+    if (document.getElementById('graficoClientes')) {
+        new Chart(document.getElementById('graficoClientes').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: clientesNombres,
+                datasets: [{
+                    label: 'Total abonado',
+                    data: clientesMontos,
+                    backgroundColor: '#ffb84c',
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                aspectRatio: 1.2, // Mismo que otros gráficos de barras
+                plugins: { 
+                    legend: { 
+                        display: false 
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Total abonado: $' + context.parsed.y.toLocaleString();
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        ticks: { 
+                            callback: value => '$' + value.toLocaleString(),
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0,0,0,0.1)'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            font: {
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+})();
 </script>
 {% endblock %}
 

@@ -1,715 +1,925 @@
 <!DOCTYPE html>
-<html lang="es" data-crisis="{{ crisis_state|default('low') }}" data-theme="{{ theme|default('light') }}" class="loading page-loading">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
+<html
+  lang="es"
+  data-crisis="{{ crisis_state|default('low') }}"
+  data-theme="{{ theme|default('light') }}"
+  class="loading page-loading"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
     <title>{% block title %}Gestión de Préstamos{% endblock %}</title>
-    
+
     <!-- PWA Meta Tags -->
-    <meta name="theme-color" content="#3498DB">
-    <meta name="description" content="Sistema completo de gestión de préstamos y microcréditos con análisis de riesgo y flujo de caja">
-    
+    <meta name="theme-color" content="#3498DB" />
+    <meta
+      name="description"
+      content="Sistema completo de gestión de préstamos y microcréditos con análisis de riesgo y flujo de caja"
+    />
+
     <!-- Apple iOS PWA Tags -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Préstamos">
-    
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Préstamos" />
+
     <!-- Microsoft Windows PWA Tags -->
-    <meta name="msapplication-TileColor" content="#1E4B6D">
-    <meta name="msapplication-navbutton-color" content="#3498DB">
-    <meta name="application-name" content="Sistema de Préstamos">
-    
+    <meta name="msapplication-TileColor" content="#1E4B6D" />
+    <meta name="msapplication-navbutton-color" content="#3498DB" />
+    <meta name="application-name" content="Sistema de Préstamos" />
+
     <!-- PWA Manifest -->
-    <link rel="manifest" href="{{ url_for('serve_manifest') }}">
-    
+    <link rel="manifest" href="{{ url_for('serve_manifest') }}" />
+
     <!-- Iconos para diferentes dispositivos -->
-    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
-    <link rel="apple-touch-icon" sizes="192x192" href="/static/icons/icon-192x192.png">
-    <link rel="apple-touch-icon" sizes="152x152" href="/static/icons/icon-152x152.png">
-    <link rel="apple-touch-icon" sizes="144x144" href="/static/icons/icon-144x144.png">
-    <link rel="apple-touch-icon" sizes="128x128" href="/static/icons/icon-128x128.png">
-    <link rel="apple-touch-icon" sizes="96x96" href="/static/icons/icon-96x96.png">
-    <link rel="apple-touch-icon" sizes="72x72" href="/static/icons/icon-72x72.png">
-    
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+    <link
+      rel="apple-touch-icon"
+      sizes="192x192"
+      href="/static/icons/icon-192x192.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="152x152"
+      href="/static/icons/icon-152x152.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="144x144"
+      href="/static/icons/icon-144x144.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="128x128"
+      href="/static/icons/icon-128x128.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="96x96"
+      href="/static/icons/icon-96x96.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="72x72"
+      href="/static/icons/icon-72x72.png"
+    />
+
     <!-- Favicon para diferentes tamaños -->
-    <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512x512.png">
-    <link rel="icon" type="image/png" sizes="384x384" href="/static/icons/icon-384x384.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192x192.png">
-    <link rel="icon" type="image/png" sizes="96x96" href="/static/icons/icon-96x96.png">
-    <link rel="icon" type="image/png" sizes="72x72" href="/static/icons/icon-72x72.png">
-    
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="512x512"
+      href="/static/icons/icon-512x512.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="384x384"
+      href="/static/icons/icon-384x384.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/static/icons/icon-192x192.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="96x96"
+      href="/static/icons/icon-96x96.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="72x72"
+      href="/static/icons/icon-72x72.png"
+    />
+
     <!-- iOS Splash Screens -->
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-iphone-se.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-iphone-6.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-6plus.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-x.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-iphone-xr.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-xs-max.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 360px) and (device-height: 780px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-12-mini.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-12.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/splash-iphone-12-max.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-ipad.png">
-    <link rel="apple-touch-startup-image" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/splash-ipad-pro.png">
-    
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)"
+      href="/static/splash/splash-iphone-se.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)"
+      href="/static/splash/splash-iphone-6.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)"
+      href="/static/splash/splash-iphone-6plus.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)"
+      href="/static/splash/splash-iphone-x.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)"
+      href="/static/splash/splash-iphone-xr.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)"
+      href="/static/splash/splash-iphone-xs-max.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 360px) and (device-height: 780px) and (-webkit-device-pixel-ratio: 3)"
+      href="/static/splash/splash-iphone-12-mini.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)"
+      href="/static/splash/splash-iphone-12.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)"
+      href="/static/splash/splash-iphone-12-max.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)"
+      href="/static/splash/splash-ipad.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)"
+      href="/static/splash/splash-ipad-pro.png"
+    />
+
     <!-- Sistema de estilos ITCSS + BEM -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS">
-    
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS"
+    />
+
     <!-- Precargar recursos críticos -->
-    <link rel="preload" href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS" as="style">
+    <link
+      rel="preload"
+      href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS"
+      as="style"
+    />
 
     <!-- CSRF Token for AJAX requests -->
-    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
 
     <!-- PREVENCIÓN DE FOUC (Flash of Unstyled Content) para modo oscuro -->
     <script>
-    (function() {
+      (function () {
         // Aplicar tema INMEDIATAMENTE para prevenir flash blanco
         function getInitialTheme() {
-            // 1. Preferencia guardada
-            try {
-                const saved = localStorage.getItem('theme-preference');
-                if (saved === 'dark' || saved === 'light') {
-                    return saved;
-                }
-            } catch (e) { /* ignore */ }
-
-            // 2. Preferencia del sistema
-            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                return 'dark';
+          // 1. Preferencia guardada
+          try {
+            const saved = localStorage.getItem("theme-preference");
+            if (saved === "dark" || saved === "light") {
+              return saved;
             }
+          } catch (e) {
+            /* ignore */
+          }
 
-            // 3. Por defecto
-            return 'light';
+          // 2. Preferencia del sistema
+          if (
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          ) {
+            return "dark";
+          }
+
+          // 3. Por defecto
+          return "light";
         }
 
         // Aplicar tema antes de que se renderice cualquier contenido
         const theme = getInitialTheme();
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute("data-theme", theme);
 
         // Opcional: También agregar clase si es necesario para algunos estilos
-        if (theme === 'dark') {
-            document.documentElement.classList.add('dark-theme');
+        if (theme === "dark") {
+          document.documentElement.classList.add("dark-theme");
         }
-    })();
+      })();
     </script>
 
-    {% block head %}{% endblock %}
-    {% block extra_head %}{% endblock %}
-
-</head>
-<body>
-
-
+    {% block head %}{% endblock %} {% block extra_head %}{% endblock %}
+  </head>
+  <body>
     <header id="navigation" role="banner">
-        <nav class="nav-principal" role="navigation" aria-label="Navegación principal">
-            <!-- Primera fila: Brand + Enlaces principales + Botón expandir -->
-            <div class="nav-row-primary">
-                <!-- Logo/Brand -->
-                <div class="nav-brand">
-                    <a href="{{ url_for('index') }}" class="brand-link">💼 Préstamos</a>
-                </div>
+      <nav
+        class="nav-principal"
+        role="navigation"
+        aria-label="Navegación principal"
+      >
+        <!-- Primera fila: Brand + Enlaces principales + Botón expandir -->
+        <div class="nav-row-primary">
+          <!-- Logo/Brand -->
+          <div class="nav-brand">
+            <a href="{{ url_for('index') }}" class="brand-link">💼 Préstamos</a>
+          </div>
 
-                <!-- Enlaces principales visibles (primera fila) - Solo desktop -->
-                <div class="nav-links-primary">
-                    <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
-                    <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
-                    <a href="{{ url_for('abonar') }}" class="nav-link">💵 Abono</a>
-                    <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
-                    <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
-                    <a href="{{ url_for('alertas') }}" class="nav-link">
-                        🔔 Alertas
-                        {% if cantidad_alertas > 0 %}
-                            <span class="alerta-notificacion"></span>
-                        {% endif %}
-                    </a>
-                </div>
-                
-                <!-- Botón de expansión para desktop -->
-                <button class="nav-expand-btn" aria-label="Mostrar más opciones" aria-expanded="false">
-                    <span class="expand-icon">⋯</span>
-                    <span class="expand-text">Más</span>
-                    <span class="expand-arrow">▼</span>
-                </button>
+          <!-- Enlaces principales visibles (primera fila) - Solo desktop -->
+          <div class="nav-links-primary">
+            <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
+            <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link"
+              >➕ Nuevo Préstamo</a
+            >
+            <a href="{{ url_for('abonar') }}" class="nav-link">💵 Abono</a>
+            <a href="{{ url_for('dashboard_unificado') }}" class="nav-link"
+              >📊 Dashboard</a
+            >
+            <a href="{{ url_for('lista_clientes') }}" class="nav-link"
+              >👥 Clientes</a
+            >
+            <a href="{{ url_for('alertas') }}" class="nav-link">
+              🔔 Alertas {% if cantidad_alertas > 0 %}
+              <span class="alerta-notificacion"></span>
+              {% endif %}
+            </a>
+          </div>
 
-                <!-- Botón hamburguesa - solo visible en móvil -->
-                <button class="nav-toggle" aria-label="Abrir menú" aria-expanded="false">
-                    <span class="hamburger"></span>
-                    <span class="hamburger"></span>
-                    <span class="hamburger"></span>
-                </button>
-            </div>
+          <!-- Botón de expansión para desktop -->
+          <button
+            class="nav-expand-btn"
+            aria-label="Mostrar más opciones"
+            aria-expanded="false"
+          >
+            <span class="expand-icon">⋯</span>
+            <span class="expand-text">Más</span>
+            <span class="expand-arrow">▼</span>
+          </button>
 
-            <!-- Enlaces expandidos (segunda fila) - Solo desktop -->
-            <div class="nav-links-expanded">
-                <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
-                <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link">🌊 Flujo de Caja</a>
-                <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link">🔗 Consolidación</a>
-                <a href="{{ url_for('refinanciamiento_inicio') }}" class="nav-link">💰 Refinanciamiento</a>
-                <a href="{{ url_for('panel_riesgo') }}" class="nav-link">🛡️ Panel de Riesgo</a>
-                <a href="{{ url_for('calendario') }}" class="nav-link">🗓️ Calendario</a>
-                <a href="{{ url_for('historial_acciones') }}" class="nav-link">📜 Historial</a>
-                
-                <!-- Enlaces de usuario -->
-                {% if session.username %}
-                <a href="{{ url_for('admin_panel') }}" class="nav-link admin-link" title="Administración">⚙️ Admin</a>
-                <a href="{{ url_for('logout') }}" class="nav-link logout-link" title="Cerrar sesión">🚪 Salir</a>
-                {% endif %}
-            </div>
+          <!-- Botón hamburguesa - solo visible en móvil -->
+          <button
+            class="nav-toggle"
+            aria-label="Abrir menú"
+            aria-expanded="false"
+          >
+            <span class="hamburger"></span>
+            <span class="hamburger"></span>
+            <span class="hamburger"></span>
+          </button>
+        </div>
 
-        </nav>
+        <!-- Enlaces expandidos (segunda fila) - Solo desktop -->
+        <div class="nav-links-expanded">
+          <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
+          <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link"
+            >🌊 Flujo de Caja</a
+          >
+          <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link"
+            >🔗 Consolidación</a
+          >
+          <a href="{{ url_for('refinanciamiento_inicio') }}" class="nav-link"
+            >💰 Refinanciamiento</a
+          >
+          <a href="{{ url_for('panel_riesgo') }}" class="nav-link"
+            >🛡️ Panel de Riesgo</a
+          >
+          <a href="{{ url_for('calendario') }}" class="nav-link"
+            >🗓️ Calendario</a
+          >
+          <a href="{{ url_for('historial_acciones') }}" class="nav-link"
+            >📜 Historial</a
+          >
+
+          <!-- Enlaces de usuario -->
+          {% if session.username %}
+          <a
+            href="{{ url_for('admin_panel') }}"
+            class="nav-link admin-link"
+            title="Administración"
+            >⚙️ Admin</a
+          >
+          <a
+            href="{{ url_for('logout') }}"
+            class="nav-link logout-link"
+            title="Cerrar sesión"
+            >🚪 Salir</a
+          >
+          {% endif %}
+        </div>
+      </nav>
     </header>
 
     <!-- Contenedor único para todas las alertas -->
-    <div id="alerts-root" class="alerts-root" aria-live="polite" aria-atomic="true">
-        {% from '_mensajes_flash.html' import mostrar_mensajes %}
-        {{ mostrar_mensajes() }}
+    <div
+      id="alerts-root"
+      class="alerts-root"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {% from '_mensajes_flash.html' import mostrar_mensajes %} {{
+      mostrar_mensajes() }}
     </div>
 
     <main id="main-content" class="container" role="main">
-        {% block content %}
-        {% endblock %}
-
+      {% block content %} {% endblock %}
     </main>
 
     <!-- CSRF Helper (cargar antes que otros scripts) -->
     <script src="{{ url_for('static', filename='js/csrf-helper.js') }}"></script>
-    
-    {% block scripts %}
-    {% endblock %}
+
+    {% block scripts %} {% endblock %}
 
     <!-- Control de scroll optimizado -->
     <script>
-        // Sistema simplificado de control de scroll sin rebotes
-        (function() {
-            let pageIsReady = false;
-            let scrollBlocked = false;
+      // Sistema simplificado de control de scroll sin rebotes
+      (function () {
+        let pageIsReady = false;
+        let scrollBlocked = false;
 
-            // Solo bloquear scroll si hay elementos con autofocus
-            const hasAutofocus = document.querySelector('[autofocus]') !== null;
+        // Solo bloquear scroll si hay elementos con autofocus
+        const hasAutofocus = document.querySelector("[autofocus]") !== null;
 
-            if (hasAutofocus) {
-                scrollBlocked = true;
+        if (hasAutofocus) {
+          scrollBlocked = true;
 
-                // Prevenir scroll de forma suave
-                function preventScrolling(e) {
-                    if (scrollBlocked && !pageIsReady) {
-                        e.preventDefault();
-                        return false;
-                    }
-                }
-
-                // Usar passive: false solo cuando es necesario
-                document.addEventListener('scroll', preventScrolling, { passive: false });
-                document.addEventListener('wheel', preventScrolling, { passive: false });
-                document.addEventListener('touchmove', preventScrolling, { passive: false });
+          // Prevenir scroll de forma suave
+          function preventScrolling(e) {
+            if (scrollBlocked && !pageIsReady) {
+              e.preventDefault();
+              return false;
             }
+          }
 
-            // Liberar control cuando todo esté listo
-            function releaseScroll() {
-                pageIsReady = true;
-                scrollBlocked = false;
-                document.documentElement.classList.remove('loading');
-                document.documentElement.classList.add('is-loaded');
-            }
+          // Usar passive: false solo cuando es necesario
+          document.addEventListener("scroll", preventScrolling, {
+            passive: false,
+          });
+          document.addEventListener("wheel", preventScrolling, {
+            passive: false,
+          });
+          document.addEventListener("touchmove", preventScrolling, {
+            passive: false,
+          });
+        }
 
-            // Liberar después de que el DOM esté listo
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', function() {
-                    setTimeout(releaseScroll, hasAutofocus ? 100 : 0);
-                });
-            } else {
-                setTimeout(releaseScroll, hasAutofocus ? 100 : 0);
-            }
-        })();
-        
-        document.addEventListener('DOMContentLoaded', function() {
-            // Manejar elementos con autofocus de forma más suave
-            const autofocusElements = document.querySelectorAll('[autofocus]');
+        // Liberar control cuando todo esté listo
+        function releaseScroll() {
+          pageIsReady = true;
+          scrollBlocked = false;
+          document.documentElement.classList.remove("loading");
+          document.documentElement.classList.add("is-loaded");
+        }
 
-            if (autofocusElements.length > 0) {
-                // Enfocar elementos sin scroll
-                setTimeout(() => {
-                    autofocusElements.forEach(element => {
-                        try {
-                            element.focus({ preventScroll: true });
-                        } catch (e) {
-                            // Fallback para navegadores que no soportan preventScroll
-                            const scrollPos = { x: window.scrollX, y: window.scrollY };
-                            element.focus();
-                            window.scrollTo(scrollPos.x, scrollPos.y);
-                        }
-                    });
-                }, 50);
-            }
+        // Liberar después de que el DOM esté listo
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", function () {
+            setTimeout(releaseScroll, hasAutofocus ? 100 : 0);
+          });
+        } else {
+          setTimeout(releaseScroll, hasAutofocus ? 100 : 0);
+        }
+      })();
 
-            // Elementos de navegación
-            const navToggle = document.querySelector('.nav-toggle');
-            const navLinksMobile = document.querySelector('.nav-links-mobile');
-            const navExpandBtn = document.querySelector('.nav-expand-btn');
-            const navLinksExpanded = document.querySelector('.nav-links-expanded');
-            const currentPath = window.location.pathname;
-            
-            // Marcar enlace activo y asegurar funcionalidad
-            document.querySelectorAll('.nav-link').forEach((link, index) => {
-                const linkPath = new URL(link.href).pathname;
-                if (linkPath === currentPath) {
-                    link.setAttribute('aria-current', 'page');
-                    link.classList.add('active');
-                }
-                
-                // FORZAR funcionalidad de enlaces
-                link.style.cursor = 'pointer';
-                link.style.pointerEvents = 'auto';
-                link.style.zIndex = '100';
-                
-                // Manejadores adicionales por si algo bloquea
-                link.addEventListener('click', function(e) {
-                    console.log('Clic en enlace:', link.textContent, link.href);
-                    // Asegurar navegación
-                    if (link.href && link.href !== '#') {
-                        window.location.href = link.href;
-                    }
-                });
-                
-                // Soporte para teclado
-                link.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        console.log('Enter/Espacio en enlace:', link.textContent);
-                        if (link.href && link.href !== '#') {
-                            window.location.href = link.href;
-                        }
-                    }
-                });
-                
-                console.log(`Enlace ${index + 1} configurado:`, link.textContent, {
-                    href: link.href,
-                    cursor: getComputedStyle(link).cursor,
-                    pointerEvents: getComputedStyle(link).pointerEvents,
-                    zIndex: getComputedStyle(link).zIndex
-                });
+      document.addEventListener("DOMContentLoaded", function () {
+        // Manejar elementos con autofocus de forma más suave
+        const autofocusElements = document.querySelectorAll("[autofocus]");
+
+        if (autofocusElements.length > 0) {
+          // Enfocar elementos sin scroll
+          setTimeout(() => {
+            autofocusElements.forEach((element) => {
+              try {
+                element.focus({ preventScroll: true });
+              } catch (e) {
+                // Fallback para navegadores que no soportan preventScroll
+                const scrollPos = { x: window.scrollX, y: window.scrollY };
+                element.focus();
+                window.scrollTo(scrollPos.x, scrollPos.y);
+              }
             });
-            
-            // Botón de expansión desktop
-            if (navExpandBtn && navLinksExpanded) {
-                console.log('Botón de expansión encontrado:', navExpandBtn);
-                console.log('Enlaces expandidos encontrados:', navLinksExpanded);
-                
-                // FORZAR funcionalidad del botón
-                navExpandBtn.style.cursor = 'pointer';
-                navExpandBtn.style.pointerEvents = 'auto';
-                navExpandBtn.style.zIndex = '100';
-                
-                navExpandBtn.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    
-                    const isExpanded = navExpandBtn.getAttribute('aria-expanded') === 'true';
-                    console.log('Expandiendo/contrayendo:', !isExpanded);
-                    console.log('Before toggle - isExpanded:', isExpanded);
-                    console.log('Before toggle - classList:', navLinksExpanded.classList.toString());
-                    
-                    navExpandBtn.setAttribute('aria-expanded', !isExpanded);
-                    navLinksExpanded.classList.toggle('expanded');
-                    
-                    console.log('After toggle - aria-expanded:', navExpandBtn.getAttribute('aria-expanded'));
-                    console.log('After toggle - classList:', navLinksExpanded.classList.toString());
-                    
-                    // Animar el icono de flecha
-                    const arrow = navExpandBtn.querySelector('.expand-arrow');
-                    if (arrow) {
-                        arrow.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
-                        console.log('Arrow rotated to:', isExpanded ? '0deg' : '180deg');
-                    }
-                });
-                
-                // Soporte para teclado en botón de expansión
-                navExpandBtn.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        navExpandBtn.click();
-                    }
-                });
-                
-                console.log('Botón de expansión configurado:', {
-                    cursor: getComputedStyle(navExpandBtn).cursor,
-                    pointerEvents: getComputedStyle(navExpandBtn).pointerEvents,
-                    zIndex: getComputedStyle(navExpandBtn).zIndex
-                });
-            } else {
-                console.log('No se encontraron elementos de expansión:', {
-                    navExpandBtn, navLinksExpanded
-                });
+          }, 50);
+        }
+
+        // Elementos de navegación
+        const navToggle = document.querySelector(".nav-toggle");
+        const navLinksMobile = document.querySelector(".nav-links-mobile");
+        const navExpandBtn = document.querySelector(".nav-expand-btn");
+        const navLinksExpanded = document.querySelector(".nav-links-expanded");
+        const currentPath = window.location.pathname;
+
+        // Marcar enlace activo y asegurar funcionalidad
+        document.querySelectorAll(".nav-link").forEach((link, index) => {
+          const linkPath = new URL(link.href).pathname;
+          if (linkPath === currentPath) {
+            link.setAttribute("aria-current", "page");
+            link.classList.add("active");
+          }
+
+          // FORZAR funcionalidad de enlaces
+          link.style.cursor = "pointer";
+          link.style.pointerEvents = "auto";
+          link.style.zIndex = "100";
+
+          // Manejadores adicionales por si algo bloquea
+          link.addEventListener("click", function (e) {
+            console.log("Clic en enlace:", link.textContent, link.href);
+            // Asegurar navegación
+            if (link.href && link.href !== "#") {
+              window.location.href = link.href;
             }
-            
-            // Navegación móvil
-            const navBackdrop = document.querySelector('.nav-backdrop');
-            const navClose = document.querySelector('.nav-links-mobile .nav-close');
-            if (navToggle && navLinksMobile && navBackdrop) {
-                console.log('Mobile navigation elements found:', { navToggle, navLinksMobile, navBackdrop });
-                
-                function setBodyScrollLock(lock) {
-                    try {
-                        if (lock) {
-                            // Calcular altura real del header con ajuste más preciso
-                            const header = document.querySelector('header');
-                            if (header) {
-                                let headerHeight = header.offsetHeight;
-                                // Ajustar para mobile - header ultra compacto
-                                headerHeight = Math.min(40, Math.max(30, headerHeight));
-                                document.documentElement.style.setProperty('--header-height', `${headerHeight}px`);
-                                console.log('Header height calculada para móvil:', headerHeight + 'px');
-                            }
-                            
-                            // Guardar posición actual
-                            const scrollY = window.scrollY;
-                            document.body.dataset.scrollY = scrollY;
-                            
-                            // Aplicar scroll lock sin "jump"
-                            document.body.classList.add('menu-open');
-                            document.body.style.position = 'fixed';
-                            document.body.style.top = `-${scrollY}px`;
-                            document.body.style.width = '100%';
-                        } else {
-                            // Restaurar posición sin "jump"
-                            const scrollY = parseInt(document.body.dataset.scrollY || '0', 10);
-                            document.body.classList.remove('menu-open');
-                            document.body.style.removeProperty('position');
-                            document.body.style.removeProperty('top');
-                            document.body.style.removeProperty('width');
-                            delete document.body.dataset.scrollY;
-                            
-                            // Restaurar scroll position
-                            window.scrollTo(0, scrollY);
-                        }
-                    } catch (err) { /* noop */ }
-                }
+          });
 
-                navToggle.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    
-                    const isExpanded = navToggle.getAttribute('aria-expanded') === 'true';
-                    console.log('Mobile menu toggle clicked:', { isExpanded });
-                    
-                    navToggle.setAttribute('aria-expanded', !isExpanded);
-                    navToggle.classList.toggle('active');
-                    navLinksMobile.classList.toggle('active');
-                    navBackdrop.classList.toggle('active');
-                    setBodyScrollLock(!isExpanded);
-                    
-                    // Forzar display del menú móvil
-                    if (!isExpanded) {
-                        navLinksMobile.style.display = 'flex';
-                        // Animación escalonada para móvil
-                        const links = navLinksMobile.querySelectorAll('.nav-link');
-                        links.forEach((link, index) => {
-                            link.style.animationDelay = `${(index + 1) * 0.05}s`;
-                        });
-                    } else {
-                        setTimeout(() => {
-                            if (!navLinksMobile.classList.contains('active')) {
-                                navLinksMobile.style.display = 'none';
-                            }
-                        }, 300);
-                    }
-                    
-                    console.log('Mobile menu state:', {
-                        expanded: !isExpanded,
-                        hasActiveClass: navLinksMobile.classList.contains('active'),
-                        display: navLinksMobile.style.display
-                    });
-                });
-                
-                // Cerrar menú al hacer clic en un enlace
-                navLinksMobile.addEventListener('click', function(e) {
-                    if (e.target.classList.contains('nav-link')) {
-                        // Marcar nuevo activo
-                        e.target.setAttribute('aria-current', 'page');
-                        
-                        // Cerrar menú
-                        setTimeout(() => {
-                            navToggle.classList.remove('active');
-                            navLinksMobile.classList.remove('active');
-                            navBackdrop.classList.remove('active');
-                            navToggle.setAttribute('aria-expanded', 'false');
-                            setBodyScrollLock(false);
-                        }, 200);
-                    }
-                });
-                
-                // Cerrar menú al hacer clic en el backdrop
-                // Cerrar menú con el botón X
-                if (navClose) {
-                    navClose.addEventListener('click', function(e) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        navToggle.classList.remove('active');
-                        navLinksMobile.classList.remove('active');
-                        navBackdrop.classList.remove('active');
-                        navToggle.setAttribute('aria-expanded', 'false');
-                        setBodyScrollLock(false);
-                        setTimeout(() => {
-                            if (!navLinksMobile.classList.contains('active')) {
-                                navLinksMobile.style.display = 'none';
-                            }
-                        }, 300);
-                        try { navToggle.focus({ preventScroll: true }); } catch (e) { /* noop */ }
-                    });
-                }
-
-                navBackdrop.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    navToggle.classList.remove('active');
-                    navLinksMobile.classList.remove('active');
-                    navBackdrop.classList.remove('active');
-                    navToggle.setAttribute('aria-expanded', 'false');
-                    setBodyScrollLock(false);
-                });
-
-                // Cerrar con ESC
-                document.addEventListener('keydown', function(e){
-                    if (e.key === 'Escape' && navToggle.classList.contains('active')) {
-                        navToggle.classList.remove('active');
-                        navLinksMobile.classList.remove('active');
-                        navBackdrop.classList.remove('active');
-                        navToggle.setAttribute('aria-expanded', 'false');
-                        setBodyScrollLock(false);
-                    }
-                });
+          // Soporte para teclado
+          link.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              console.log("Enter/Espacio en enlace:", link.textContent);
+              if (link.href && link.href !== "#") {
+                window.location.href = link.href;
+              }
             }
-            
-            // ============================================================================
-            // SISTEMA DE CAMBIO DE TEMA FLOTANTE (MODO OSCURO)
-            // ============================================================================
-            
-            const themeToggleButton = document.getElementById('theme-toggle-floating');
-            
-            if (themeToggleButton) {
-                // Función para aplicar tema (solo actualizar UI del botón, el tema ya está aplicado)
-                function updateThemeUI(theme) {
-                    // Actualizar el botón flotante
-                    themeToggleButton.setAttribute('data-theme', theme);
-                    const icon = themeToggleButton.querySelector('.theme-icon');
-                    const text = themeToggleButton.querySelector('.theme-text');
+          });
 
-                    if (theme === 'dark') {
-                        icon.textContent = '☀️';
-                        text.textContent = 'Modo Claro';
-                        themeToggleButton.setAttribute('title', 'Cambiar a modo claro');
-                        themeToggleButton.setAttribute('aria-label', 'Cambiar a modo claro');
-                    } else {
-                        icon.textContent = '🌙';
-                        text.textContent = 'Modo Oscuro';
-                        themeToggleButton.setAttribute('title', 'Cambiar a modo oscuro');
-                        themeToggleButton.setAttribute('aria-label', 'Cambiar a modo oscuro');
-                    }
-                    console.log('🎨 UI del tema actualizada:', theme);
-                }
-
-                // Función para aplicar tema completamente (cambio activo)
-                function applyTheme(theme) {
-                    const root = document.documentElement;
-                    root.setAttribute('data-theme', theme);
-
-                    // Agregar/quitar clase dark-theme
-                    if (theme === 'dark') {
-                        root.classList.add('dark-theme');
-                    } else {
-                        root.classList.remove('dark-theme');
-                    }
-
-                    // Actualizar UI
-                    updateThemeUI(theme);
-
-                    // Guardar preferencia
-                    localStorage.setItem('theme-preference', theme);
-                    console.log('🎨 Tema aplicado:', theme);
-                }
-
-                // Detectar tema actual (ya aplicado en el head)
-                const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
-
-                // Solo actualizar la UI del botón, no volver a aplicar el tema
-                updateThemeUI(currentTheme);
-                
-                // Event listener para el botón
-                themeToggleButton.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    
-                    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
-                    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
-                    
-                    console.log('🌙 Cambiando tema de', currentTheme, 'a', newTheme);
-                    
-                    // Agregar clase de transición suave
-                    document.documentElement.classList.add('theme-changing');
-                    
-                    // Animación del botón
-                    themeToggleButton.style.transform = 'scale(0.8) rotate(180deg)';
-                    
-                    setTimeout(() => {
-                        // Aplicar nuevo tema
-                        applyTheme(newTheme);
-                        themeToggleButton.style.transform = 'scale(1) rotate(0deg)';
-                        
-                        // Remover clase de transición
-                        setTimeout(() => {
-                            document.documentElement.classList.remove('theme-changing');
-                        }, 100);
-                    }, 150);
-                });
-                
-                // Soporte para teclado
-                themeToggleButton.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        themeToggleButton.click();
-                    }
-                });
-                
-                // Escuchar cambios en preferencias del sistema
-                if (window.matchMedia) {
-                    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-                    mediaQuery.addEventListener('change', function(e) {
-                        // Solo aplicar si no hay preferencia guardada
-                        if (!localStorage.getItem('theme-preference')) {
-                            const systemTheme = e.matches ? 'dark' : 'light';
-                            console.log('🔄 Sistema cambió a:', systemTheme);
-                            applyTheme(systemTheme);
-                        }
-                    });
-                }
-                
-                console.log('🌙 Sistema de tema flotante inicializado correctamente');
-            }
+          console.log(`Enlace ${index + 1} configurado:`, link.textContent, {
+            href: link.href,
+            cursor: getComputedStyle(link).cursor,
+            pointerEvents: getComputedStyle(link).pointerEvents,
+            zIndex: getComputedStyle(link).zIndex,
+          });
         });
 
-        // El scroll lock mejorado ya está implementado en el evento principal del menú móvil
-        
-        // JavaScript ULTRA SIMPLE para filtros móvil
-        const toggleBtn = document.querySelector('.filtros-toggle');
-        
-        if (toggleBtn) {
-            console.log('Botón encontrado!'); // Debug
-            
-            toggleBtn.addEventListener('click', function() {
-                console.log('Click en botón!'); // Debug
-                
-                const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
-                
-                // Toggle estado
-                toggleBtn.setAttribute('aria-expanded', !isExpanded);
-                
-                // Buscar elementos de filtros - tanto directos como dentro de forms
-                const filtroGrid = document.querySelector('.filtro-grid');
-                const filtroForm = document.querySelector('.filtro-container .filtro-form') || document.querySelector('.filtro-form');
-                
-                console.log('Grid encontrado:', !!filtroGrid); // Debug
-                console.log('Form encontrado:', !!filtroForm); // Debug
-                
-                // Aplicar clase expanded
-                if (filtroGrid) {
-                    filtroGrid.classList.toggle('expanded');
-                }
-                
-                if (filtroForm) {
-                    filtroForm.classList.toggle('expanded');
-                }
-                
-                // Cambiar texto del botón
-                if (!isExpanded) {
-                    toggleBtn.innerHTML = '🔍 Ocultar filtros <span class="toggle-icon">▲</span>';
-                } else {
-                    toggleBtn.innerHTML = '🔍 Filtros <span class="toggle-icon">▼</span>';
-                }
-            });
+        // Botón de expansión desktop
+        if (navExpandBtn && navLinksExpanded) {
+          console.log("Botón de expansión encontrado:", navExpandBtn);
+          console.log("Enlaces expandidos encontrados:", navLinksExpanded);
+
+          // FORZAR funcionalidad del botón
+          navExpandBtn.style.cursor = "pointer";
+          navExpandBtn.style.pointerEvents = "auto";
+          navExpandBtn.style.zIndex = "100";
+
+          navExpandBtn.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const isExpanded =
+              navExpandBtn.getAttribute("aria-expanded") === "true";
+            console.log("Expandiendo/contrayendo:", !isExpanded);
+            console.log("Before toggle - isExpanded:", isExpanded);
+            console.log(
+              "Before toggle - classList:",
+              navLinksExpanded.classList.toString()
+            );
+
+            navExpandBtn.setAttribute("aria-expanded", !isExpanded);
+            navLinksExpanded.classList.toggle("expanded");
+
+            console.log(
+              "After toggle - aria-expanded:",
+              navExpandBtn.getAttribute("aria-expanded")
+            );
+            console.log(
+              "After toggle - classList:",
+              navLinksExpanded.classList.toString()
+            );
+
+            // Animar el icono de flecha
+            const arrow = navExpandBtn.querySelector(".expand-arrow");
+            if (arrow) {
+              arrow.style.transform = isExpanded
+                ? "rotate(0deg)"
+                : "rotate(180deg)";
+              console.log("Arrow rotated to:", isExpanded ? "0deg" : "180deg");
+            }
+          });
+
+          // Soporte para teclado en botón de expansión
+          navExpandBtn.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              navExpandBtn.click();
+            }
+          });
+
+          console.log("Botón de expansión configurado:", {
+            cursor: getComputedStyle(navExpandBtn).cursor,
+            pointerEvents: getComputedStyle(navExpandBtn).pointerEvents,
+            zIndex: getComputedStyle(navExpandBtn).zIndex,
+          });
         } else {
-            console.log('Botón NO encontrado!'); // Debug
+          console.log("No se encontraron elementos de expansión:", {
+            navExpandBtn,
+            navLinksExpanded,
+          });
         }
+
+        // Navegación móvil
+        const navBackdrop = document.querySelector(".nav-backdrop");
+        const navClose = document.querySelector(".nav-links-mobile .nav-close");
+        if (navToggle && navLinksMobile && navBackdrop) {
+          console.log("Mobile navigation elements found:", {
+            navToggle,
+            navLinksMobile,
+            navBackdrop,
+          });
+
+          function setBodyScrollLock(lock) {
+            try {
+              if (lock) {
+                // Calcular altura real del header con ajuste más preciso
+                const header = document.querySelector("header");
+                if (header) {
+                  let headerHeight = header.offsetHeight;
+                  // Ajustar para mobile - header ultra compacto
+                  headerHeight = Math.min(40, Math.max(30, headerHeight));
+                  document.documentElement.style.setProperty(
+                    "--header-height",
+                    `${headerHeight}px`
+                  );
+                  console.log(
+                    "Header height calculada para móvil:",
+                    headerHeight + "px"
+                  );
+                }
+
+                // Guardar posición actual
+                const scrollY = window.scrollY;
+                document.body.dataset.scrollY = scrollY;
+
+                // Aplicar scroll lock sin "jump"
+                document.body.classList.add("menu-open");
+                document.body.style.position = "fixed";
+                document.body.style.top = `-${scrollY}px`;
+                document.body.style.width = "100%";
+              } else {
+                // Restaurar posición sin "jump"
+                const scrollY = parseInt(
+                  document.body.dataset.scrollY || "0",
+                  10
+                );
+                document.body.classList.remove("menu-open");
+                document.body.style.removeProperty("position");
+                document.body.style.removeProperty("top");
+                document.body.style.removeProperty("width");
+                delete document.body.dataset.scrollY;
+
+                // Restaurar scroll position
+                window.scrollTo(0, scrollY);
+              }
+            } catch (err) {
+              /* noop */
+            }
+          }
+
+          navToggle.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const isExpanded =
+              navToggle.getAttribute("aria-expanded") === "true";
+            console.log("Mobile menu toggle clicked:", { isExpanded });
+
+            navToggle.setAttribute("aria-expanded", !isExpanded);
+            navToggle.classList.toggle("active");
+            navLinksMobile.classList.toggle("active");
+            navBackdrop.classList.toggle("active");
+            setBodyScrollLock(!isExpanded);
+
+            // Forzar display del menú móvil
+            if (!isExpanded) {
+              navLinksMobile.style.display = "flex";
+              // Animación escalonada para móvil
+              const links = navLinksMobile.querySelectorAll(".nav-link");
+              links.forEach((link, index) => {
+                link.style.animationDelay = `${(index + 1) * 0.05}s`;
+              });
+            } else {
+              setTimeout(() => {
+                if (!navLinksMobile.classList.contains("active")) {
+                  navLinksMobile.style.display = "none";
+                }
+              }, 300);
+            }
+
+            console.log("Mobile menu state:", {
+              expanded: !isExpanded,
+              hasActiveClass: navLinksMobile.classList.contains("active"),
+              display: navLinksMobile.style.display,
+            });
+          });
+
+          // Cerrar menú al hacer clic en un enlace
+          navLinksMobile.addEventListener("click", function (e) {
+            if (e.target.classList.contains("nav-link")) {
+              // Marcar nuevo activo
+              e.target.setAttribute("aria-current", "page");
+
+              // Cerrar menú
+              setTimeout(() => {
+                navToggle.classList.remove("active");
+                navLinksMobile.classList.remove("active");
+                navBackdrop.classList.remove("active");
+                navToggle.setAttribute("aria-expanded", "false");
+                setBodyScrollLock(false);
+              }, 200);
+            }
+          });
+
+          // Cerrar menú al hacer clic en el backdrop
+          // Cerrar menú con el botón X
+          if (navClose) {
+            navClose.addEventListener("click", function (e) {
+              e.preventDefault();
+              e.stopPropagation();
+              navToggle.classList.remove("active");
+              navLinksMobile.classList.remove("active");
+              navBackdrop.classList.remove("active");
+              navToggle.setAttribute("aria-expanded", "false");
+              setBodyScrollLock(false);
+              setTimeout(() => {
+                if (!navLinksMobile.classList.contains("active")) {
+                  navLinksMobile.style.display = "none";
+                }
+              }, 300);
+              try {
+                navToggle.focus({ preventScroll: true });
+              } catch (e) {
+                /* noop */
+              }
+            });
+          }
+
+          navBackdrop.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            navToggle.classList.remove("active");
+            navLinksMobile.classList.remove("active");
+            navBackdrop.classList.remove("active");
+            navToggle.setAttribute("aria-expanded", "false");
+            setBodyScrollLock(false);
+          });
+
+          // Cerrar con ESC
+          document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && navToggle.classList.contains("active")) {
+              navToggle.classList.remove("active");
+              navLinksMobile.classList.remove("active");
+              navBackdrop.classList.remove("active");
+              navToggle.setAttribute("aria-expanded", "false");
+              setBodyScrollLock(false);
+            }
+          });
+        }
+
+        // ============================================================================
+        // SISTEMA DE CAMBIO DE TEMA FLOTANTE (MODO OSCURO)
+        // ============================================================================
+
+        const themeToggleButton = document.getElementById(
+          "theme-toggle-floating"
+        );
+
+        if (themeToggleButton) {
+          // Función para aplicar tema (solo actualizar UI del botón, el tema ya está aplicado)
+          function updateThemeUI(theme) {
+            // Actualizar el botón flotante
+            themeToggleButton.setAttribute("data-theme", theme);
+            const icon = themeToggleButton.querySelector(".theme-icon");
+            const text = themeToggleButton.querySelector(".theme-text");
+
+            if (theme === "dark") {
+              icon.textContent = "☀️";
+              text.textContent = "Modo Claro";
+              themeToggleButton.setAttribute("title", "Cambiar a modo claro");
+              themeToggleButton.setAttribute(
+                "aria-label",
+                "Cambiar a modo claro"
+              );
+            } else {
+              icon.textContent = "🌙";
+              text.textContent = "Modo Oscuro";
+              themeToggleButton.setAttribute("title", "Cambiar a modo oscuro");
+              themeToggleButton.setAttribute(
+                "aria-label",
+                "Cambiar a modo oscuro"
+              );
+            }
+            console.log("🎨 UI del tema actualizada:", theme);
+          }
+
+          // Función para aplicar tema completamente (cambio activo)
+          function applyTheme(theme) {
+            const root = document.documentElement;
+            root.setAttribute("data-theme", theme);
+
+            // Agregar/quitar clase dark-theme
+            if (theme === "dark") {
+              root.classList.add("dark-theme");
+            } else {
+              root.classList.remove("dark-theme");
+            }
+
+            // Actualizar UI
+            updateThemeUI(theme);
+
+            // Guardar preferencia
+            localStorage.setItem("theme-preference", theme);
+            console.log("🎨 Tema aplicado:", theme);
+          }
+
+          // Detectar tema actual (ya aplicado en el head)
+          const currentTheme =
+            document.documentElement.getAttribute("data-theme") || "light";
+
+          // Solo actualizar la UI del botón, no volver a aplicar el tema
+          updateThemeUI(currentTheme);
+
+          // Event listener para el botón
+          themeToggleButton.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const currentTheme =
+              document.documentElement.getAttribute("data-theme") || "light";
+            const newTheme = currentTheme === "light" ? "dark" : "light";
+
+            console.log("🌙 Cambiando tema de", currentTheme, "a", newTheme);
+
+            // Agregar clase de transición suave
+            document.documentElement.classList.add("theme-changing");
+
+            // Animación del botón
+            themeToggleButton.style.transform = "scale(0.8) rotate(180deg)";
+
+            setTimeout(() => {
+              // Aplicar nuevo tema
+              applyTheme(newTheme);
+              themeToggleButton.style.transform = "scale(1) rotate(0deg)";
+
+              // Remover clase de transición
+              setTimeout(() => {
+                document.documentElement.classList.remove("theme-changing");
+              }, 100);
+            }, 150);
+          });
+
+          // Soporte para teclado
+          themeToggleButton.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              themeToggleButton.click();
+            }
+          });
+
+          // Escuchar cambios en preferencias del sistema
+          if (window.matchMedia) {
+            const mediaQuery = window.matchMedia(
+              "(prefers-color-scheme: dark)"
+            );
+            mediaQuery.addEventListener("change", function (e) {
+              // Solo aplicar si no hay preferencia guardada
+              if (!localStorage.getItem("theme-preference")) {
+                const systemTheme = e.matches ? "dark" : "light";
+                console.log("🔄 Sistema cambió a:", systemTheme);
+                applyTheme(systemTheme);
+              }
+            });
+          }
+
+          console.log("🌙 Sistema de tema flotante inicializado correctamente");
+        }
+      });
+
+      // El scroll lock mejorado ya está implementado en el evento principal del menú móvil
+
+      // JavaScript ULTRA SIMPLE para filtros móvil
+      const toggleBtn = document.querySelector(".filtros-toggle");
+
+      if (toggleBtn) {
+        console.log("Botón encontrado!"); // Debug
+
+        toggleBtn.addEventListener("click", function () {
+          console.log("Click en botón!"); // Debug
+
+          const isExpanded = toggleBtn.getAttribute("aria-expanded") === "true";
+
+          // Toggle estado
+          toggleBtn.setAttribute("aria-expanded", !isExpanded);
+
+          // Buscar elementos de filtros - tanto directos como dentro de forms
+          const filtroGrid = document.querySelector(".filtro-grid");
+          const filtroForm =
+            document.querySelector(".filtro-container .filtro-form") ||
+            document.querySelector(".filtro-form");
+
+          console.log("Grid encontrado:", !!filtroGrid); // Debug
+          console.log("Form encontrado:", !!filtroForm); // Debug
+
+          // Aplicar clase expanded
+          if (filtroGrid) {
+            filtroGrid.classList.toggle("expanded");
+          }
+
+          if (filtroForm) {
+            filtroForm.classList.toggle("expanded");
+          }
+
+          // Cambiar texto del botón
+          if (!isExpanded) {
+            toggleBtn.innerHTML =
+              '🔍 Ocultar filtros <span class="toggle-icon">▲</span>';
+          } else {
+            toggleBtn.innerHTML =
+              '🔍 Filtros <span class="toggle-icon">▼</span>';
+          }
+        });
+      }
     </script>
 
     <!-- JavaScript de PWA -->
     <script>
-        // ============================================================================
-        // PWA SERVICE WORKER REGISTRATION
-        // ============================================================================
-        
-        // Registrar Service Worker - TEMPORALMENTE DESACTIVADO
-        if (false && 'serviceWorker' in navigator) {
-            window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js')
-                    .then(function(registration) {
-                        console.log('✅ Service Worker registrado exitosamente:', registration.scope);
-                        
-                        // Actualizar service worker cuando hay una nueva versión
-                        registration.addEventListener('updatefound', () => {
-                            console.log('🔄 Nueva versión de la app disponible');
-                            const newWorker = registration.installing;
-                            
-                            newWorker.addEventListener('statechange', () => {
-                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                    // Nueva versión instalada, mostrar notificación opcional
-                                    mostrarNotificacionActualizacion();
-                                }
-                            });
-                        });
-                    })
-                    .catch(function(error) {
-                        console.log('❌ Error registrando Service Worker:', error);
-                    });
+      // ============================================================================
+      // PWA SERVICE WORKER REGISTRATION
+      // ============================================================================
+
+      // Registrar Service Worker - TEMPORALMENTE DESACTIVADO
+      if (false && "serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker
+            .register("/sw.js")
+            .then(function (registration) {
+              console.log(
+                "✅ Service Worker registrado exitosamente:",
+                registration.scope
+              );
+
+              // Actualizar service worker cuando hay una nueva versión
+              registration.addEventListener("updatefound", () => {
+                console.log("🔄 Nueva versión de la app disponible");
+                const newWorker = registration.installing;
+
+                newWorker.addEventListener("statechange", () => {
+                  if (
+                    newWorker.state === "installed" &&
+                    navigator.serviceWorker.controller
+                  ) {
+                    // Nueva versión instalada, mostrar notificación opcional
+                    mostrarNotificacionActualizacion();
+                  }
+                });
+              });
+            })
+            .catch(function (error) {
+              console.log("❌ Error registrando Service Worker:", error);
             });
-        }
-        
-        // Escuchar mensajes del Service Worker
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.addEventListener('message', event => {
-                if (event.data && event.data.type === 'SYNC_SUCCESS') {
-                    console.log('✅ Datos sincronizados exitosamente');
-                    mostrarMensajeSync('Datos sincronizados exitosamente');
-                }
-            });
-        }
-        
-        // Mostrar prompt de instalación personalizado
-        let deferredPrompt;
-        let installButton = null;
-        
-        window.addEventListener('beforeinstallprompt', (e) => {
-            console.log('💾 PWA puede ser instalada');
-            e.preventDefault();
-            deferredPrompt = e;
-            
-            // Mostrar botón de instalación personalizado
-            mostrarBotonInstalacion();
         });
-        
-        // Manejar cuando la app es instalada
-        window.addEventListener('appinstalled', (evt) => {
-            console.log('✅ PWA instalada exitosamente');
-            ocultarBotonInstalacion();
-            mostrarMensajeSync('¡App instalada exitosamente! 🎉');
-            
-            // Log del evento
-            if (typeof LogManager !== 'undefined') {
-                LogManager.log_info('pwa_installed', 'PWA instalada por el usuario');
-            }
+      }
+
+      // Escuchar mensajes del Service Worker
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          if (event.data && event.data.type === "SYNC_SUCCESS") {
+            console.log("✅ Datos sincronizados exitosamente");
+            mostrarMensajeSync("Datos sincronizados exitosamente");
+          }
         });
-        
-        // Función para mostrar botón de instalación
-        function mostrarBotonInstalacion() {
-            // Verificar si ya existe el botón
-            if (document.getElementById('pwa-install-btn')) return;
-            
-            // Crear botón de instalación
-            const installBtn = document.createElement('button');
-            installBtn.id = 'pwa-install-btn';
-            installBtn.innerHTML = '📱 Instalar App';
-            installBtn.className = 'btn btn-acento pwa-install-button';
-            installBtn.style.cssText = `
+      }
+
+      // Mostrar prompt de instalación personalizado
+      let deferredPrompt;
+      let installButton = null;
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        console.log("💾 PWA puede ser instalada");
+        e.preventDefault();
+        deferredPrompt = e;
+
+        // Mostrar botón de instalación personalizado
+        mostrarBotonInstalacion();
+      });
+
+      // Manejar cuando la app es instalada
+      window.addEventListener("appinstalled", (evt) => {
+        console.log("✅ PWA instalada exitosamente");
+        ocultarBotonInstalacion();
+        mostrarMensajeSync("¡App instalada exitosamente! 🎉");
+
+        // Log del evento
+        if (typeof LogManager !== "undefined") {
+          LogManager.log_info("pwa_installed", "PWA instalada por el usuario");
+        }
+      });
+
+      // Función para mostrar botón de instalación
+      function mostrarBotonInstalacion() {
+        // Verificar si ya existe el botón
+        if (document.getElementById("pwa-install-btn")) return;
+
+        // Crear botón de instalación
+        const installBtn = document.createElement("button");
+        installBtn.id = "pwa-install-btn";
+        installBtn.innerHTML = "📱 Instalar App";
+        installBtn.className = "btn btn-acento pwa-install-button";
+        installBtn.style.cssText = `
                 position: fixed;
                 bottom: 20px;
                 right: 20px;
@@ -726,12 +936,12 @@
                 transition: all 0.3s ease;
                 animation: pulseInstall 2s infinite;
             `;
-            
-            // Agregar estilos de animación
-            if (!document.getElementById('pwa-styles')) {
-                const style = document.createElement('style');
-                style.id = 'pwa-styles';
-                style.textContent = `
+
+        // Agregar estilos de animación
+        if (!document.getElementById("pwa-styles")) {
+          const style = document.createElement("style");
+          style.id = "pwa-styles";
+          style.textContent = `
                     @keyframes pulseInstall {
                         0%, 100% { transform: scale(1); }
                         50% { transform: scale(1.05); }
@@ -774,56 +984,56 @@
                         transform: translateY(0);
                     }
                 `;
-                document.head.appendChild(style);
-            }
-            
-            installBtn.addEventListener('click', async () => {
-                if (deferredPrompt) {
-                    deferredPrompt.prompt();
-                    const { outcome } = await deferredPrompt.userChoice;
-                    console.log(`👤 Usuario eligió: ${outcome}`);
-                    deferredPrompt = null;
-                    ocultarBotonInstalacion();
-                } else {
-                    // Mostrar instrucciones manuales
-                    mostrarInstruccionesInstalacion();
-                }
-            });
-            
-            document.body.appendChild(installBtn);
-            installButton = installBtn;
-            
-            // Auto-ocultar después de 10 segundos
-            setTimeout(() => {
-                if (installButton && installButton.style.display !== 'none') {
-                    installButton.style.opacity = '0.7';
-                }
-            }, 10000);
+          document.head.appendChild(style);
         }
-        
-        // Función para ocultar botón de instalación
-        function ocultarBotonInstalacion() {
-            const btn = document.getElementById('pwa-install-btn');
-            if (btn) {
-                btn.style.transform = 'scale(0)';
-                setTimeout(() => btn.remove(), 300);
-            }
+
+        installBtn.addEventListener("click", async () => {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            console.log(`👤 Usuario eligió: ${outcome}`);
+            deferredPrompt = null;
+            ocultarBotonInstalacion();
+          } else {
+            // Mostrar instrucciones manuales
+            mostrarInstruccionesInstalacion();
+          }
+        });
+
+        document.body.appendChild(installBtn);
+        installButton = installBtn;
+
+        // Auto-ocultar después de 10 segundos
+        setTimeout(() => {
+          if (installButton && installButton.style.display !== "none") {
+            installButton.style.opacity = "0.7";
+          }
+        }, 10000);
+      }
+
+      // Función para ocultar botón de instalación
+      function ocultarBotonInstalacion() {
+        const btn = document.getElementById("pwa-install-btn");
+        if (btn) {
+          btn.style.transform = "scale(0)";
+          setTimeout(() => btn.remove(), 300);
         }
-        
-        // Función para mostrar instrucciones de instalación
-        async function mostrarInstruccionesInstalacion() {
-            try {
-                const response = await fetch('/pwa-install-prompt');
-                const instructions = await response.json();
-                
-                let mensaje = `<strong>📱 Cómo instalar en ${instructions.platform}:</strong><br><br>`;
-                instructions.steps.forEach((step, index) => {
-                    mensaje += `${index + 1}. ${step}<br>`;
-                });
-                
-                // Mostrar modal simple
-                const modal = document.createElement('div');
-                modal.style.cssText = `
+      }
+
+      // Función para mostrar instrucciones de instalación
+      async function mostrarInstruccionesInstalacion() {
+        try {
+          const response = await fetch("/pwa-install-prompt");
+          const instructions = await response.json();
+
+          let mensaje = `<strong>📱 Cómo instalar en ${instructions.platform}:</strong><br><br>`;
+          instructions.steps.forEach((step, index) => {
+            mensaje += `${index + 1}. ${step}<br>`;
+          });
+
+          // Mostrar modal simple
+          const modal = document.createElement("div");
+          modal.style.cssText = `
                     position: fixed;
                     top: 0;
                     left: 0;
@@ -835,8 +1045,8 @@
                     justify-content: center;
                     z-index: 2000;
                 `;
-                
-                modal.innerHTML = `
+
+          modal.innerHTML = `
                     <div style="
                         background: white;
                         padding: 30px;
@@ -863,45 +1073,47 @@
                         </button>
                     </div>
                 `;
-                modal.className = 'modal';
-                
-                document.body.appendChild(modal);
-                
-                // Cerrar al hacer click fuera
-                modal.addEventListener('click', (e) => {
-                    if (e.target === modal) {
-                        modal.remove();
-                    }
-                });
-                
-            } catch (error) {
-                console.error('Error obteniendo instrucciones de instalación:', error);
+          modal.className = "modal";
+
+          document.body.appendChild(modal);
+
+          // Cerrar al hacer click fuera
+          modal.addEventListener("click", (e) => {
+            if (e.target === modal) {
+              modal.remove();
             }
+          });
+        } catch (error) {
+          console.error(
+            "Error obteniendo instrucciones de instalación:",
+            error
+          );
         }
-        
-        // Función para mostrar mensajes de sincronización
-        function mostrarMensajeSync(mensaje) {
-            const syncMsg = document.createElement('div');
-            syncMsg.className = 'pwa-sync-message';
-            syncMsg.textContent = mensaje;
-            
-            document.body.appendChild(syncMsg);
-            
-            setTimeout(() => {
-                syncMsg.classList.add('show');
-            }, 100);
-            
-            setTimeout(() => {
-                syncMsg.classList.remove('show');
-                setTimeout(() => syncMsg.remove(), 300);
-            }, 3000);
-        }
-        
-        // Función para mostrar notificación de actualización
-        function mostrarNotificacionActualizacion() {
-            const updateBanner = document.createElement('div');
-            updateBanner.className = 'pwa-update-banner';
-            updateBanner.innerHTML = `
+      }
+
+      // Función para mostrar mensajes de sincronización
+      function mostrarMensajeSync(mensaje) {
+        const syncMsg = document.createElement("div");
+        syncMsg.className = "pwa-sync-message";
+        syncMsg.textContent = mensaje;
+
+        document.body.appendChild(syncMsg);
+
+        setTimeout(() => {
+          syncMsg.classList.add("show");
+        }, 100);
+
+        setTimeout(() => {
+          syncMsg.classList.remove("show");
+          setTimeout(() => syncMsg.remove(), 300);
+        }, 3000);
+      }
+
+      // Función para mostrar notificación de actualización
+      function mostrarNotificacionActualizacion() {
+        const updateBanner = document.createElement("div");
+        updateBanner.className = "pwa-update-banner";
+        updateBanner.innerHTML = `
                 <div>
                     🔄 Nueva versión disponible
                     <button onclick="location.reload()" style="
@@ -927,42 +1139,47 @@
                     </button>
                 </div>
             `;
-            
-            document.body.appendChild(updateBanner);
-            
-            setTimeout(() => {
-                updateBanner.classList.add('show');
-            }, 100);
+
+        document.body.appendChild(updateBanner);
+
+        setTimeout(() => {
+          updateBanner.classList.add("show");
+        }, 100);
+      }
+
+      // Manejar cambios en el estado de conexión
+      window.addEventListener("online", () => {
+        console.log("🌐 Conexión restaurada");
+        mostrarMensajeSync("Conexión restaurada - Sincronizando...");
+
+        // Intentar sincronizar datos pendientes
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.ready.then((registration) => {
+            registration.active.postMessage({ type: "SYNC_PENDING_REQUESTS" });
+          });
         }
-        
-        // Manejar cambios en el estado de conexión
-        window.addEventListener('online', () => {
-            console.log('🌐 Conexión restaurada');
-            mostrarMensajeSync('Conexión restaurada - Sincronizando...');
-            
-            // Intentar sincronizar datos pendientes
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.ready.then(registration => {
-                    registration.active.postMessage({ type: 'SYNC_PENDING_REQUESTS' });
-                });
-            }
-        });
-        
-        window.addEventListener('offline', () => {
-            console.log('📡 Sin conexión');
-            mostrarMensajeSync('Sin conexión - Los datos se guardarán para sincronizar después');
-        });
-        
-        // Detectar si la app se está ejecutando como PWA instalada
-        if (window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) {
-            console.log('📱 Ejecutándose como PWA instalada');
-            document.body.classList.add('pwa-mode');
-            
-            // Agregar estilos específicos para PWA instalada
-            if (!document.getElementById('pwa-standalone-styles')) {
-                const style = document.createElement('style');
-                style.id = 'pwa-standalone-styles';
-                style.textContent = `
+      });
+
+      window.addEventListener("offline", () => {
+        console.log("📡 Sin conexión");
+        mostrarMensajeSync(
+          "Sin conexión - Los datos se guardarán para sincronizar después"
+        );
+      });
+
+      // Detectar si la app se está ejecutando como PWA instalada
+      if (
+        window.navigator.standalone ||
+        window.matchMedia("(display-mode: standalone)").matches
+      ) {
+        console.log("📱 Ejecutándose como PWA instalada");
+        document.body.classList.add("pwa-mode");
+
+        // Agregar estilos específicos para PWA instalada
+        if (!document.getElementById("pwa-standalone-styles")) {
+          const style = document.createElement("style");
+          style.id = "pwa-standalone-styles";
+          style.textContent = `
                     .pwa-mode {
                         /* Ajustes para PWA instalada */
                     }
@@ -971,217 +1188,291 @@
                         display: none !important;
                     }
                 `;
-                document.head.appendChild(style);
-            }
+          document.head.appendChild(style);
         }
-        
-        console.log('🚀 PWA JavaScript cargado exitosamente');
+      }
+
+      console.log("🚀 PWA JavaScript cargado exitosamente");
     </script>
 
     <!-- Sistema de transiciones super consistente -->
     <script>
-        (function() {
-            // Función para mostrar la página
-            function showPage() {
-                document.documentElement.classList.remove('loading', 'page-loading');
-                document.body.classList.add('loaded');
-            }
+      (function () {
+        // Función para mostrar la página
+        function showPage() {
+          document.documentElement.classList.remove("loading", "page-loading");
+          document.body.classList.add("loaded");
+        }
 
-            // Sistema ultra consistente - mismo timing siempre
-            function initTransitions() {
-                // SIEMPRE esperar exactamente 150ms para consistencia total
-                setTimeout(showPage, 150);
-            }
+        // Sistema ultra consistente - mismo timing siempre
+        function initTransitions() {
+          // SIEMPRE esperar exactamente 150ms para consistencia total
+          setTimeout(showPage, 150);
+        }
 
-            // Manejar todos los casos de carga de manera uniforme
-            if (document.readyState === 'complete') {
-                // Página ya cargada (cache) - aplicar timing inmediatamente
-                initTransitions();
-            } else if (document.readyState === 'interactive') {
-                // DOM listo pero recursos cargando
-                initTransitions();
-            } else {
-                // Aún cargando
-                document.addEventListener('DOMContentLoaded', initTransitions);
-            }
+        // Manejar todos los casos de carga de manera uniforme
+        if (document.readyState === "complete") {
+          // Página ya cargada (cache) - aplicar timing inmediatamente
+          initTransitions();
+        } else if (document.readyState === "interactive") {
+          // DOM listo pero recursos cargando
+          initTransitions();
+        } else {
+          // Aún cargando
+          document.addEventListener("DOMContentLoaded", initTransitions);
+        }
 
-            // Scroll suave básico
-            document.documentElement.style.scrollBehavior = 'smooth';
+        // Scroll suave básico
+        document.documentElement.style.scrollBehavior = "smooth";
 
-            // Fallback de seguridad por si algo falla
-            setTimeout(() => {
-                if (!document.body.classList.contains('loaded')) {
-                    showPage();
-                }
-            }, 500);
-        })();
+        // Fallback de seguridad por si algo falla
+        setTimeout(() => {
+          if (!document.body.classList.contains("loaded")) {
+            showPage();
+          }
+        }, 500);
+      })();
     </script>
 
     <!-- ===== SISTEMA DE OPTIMIZACIONES AVANZADAS ===== -->
-    <link rel="stylesheet" href="/static/css/loading.css">
-    
-    <script src="/static/js/alerts.js?v=20250915001" defer id="script-alerts"></script>
-    <script src="/static/js/loading-manager.js?v=20250915001" defer id="script-loading"></script>
-    <script src="/static/js/real-time-validation.js?v=20250915001" defer id="script-validation"></script>
-    <script src="/static/js/keyboard-shortcuts.js?v=20251106001" defer id="script-shortcuts"></script>
-    <script src="/static/js/search-system.js?v=20251106001" defer id="script-search"></script>
-    <script src="/static/js/lazy-loading.js?v=20251106001" defer id="script-lazy"></script>
-    <script src="/static/js/performance-optimizer.js?v=20250915003-QUIETER" defer id="script-optimizer"></script>
-    
+    <link rel="stylesheet" href="/static/css/loading.css" />
+
+    <script
+      src="/static/js/alerts.js?v=20250915001"
+      defer
+      id="script-alerts"
+    ></script>
+    <script
+      src="/static/js/loading-manager.js?v=20250915001"
+      defer
+      id="script-loading"
+    ></script>
+    <script
+      src="/static/js/real-time-validation.js?v=20250915001"
+      defer
+      id="script-validation"
+    ></script>
+    <script
+      src="/static/js/keyboard-shortcuts.js?v=20251106001"
+      defer
+      id="script-shortcuts"
+    ></script>
+    <script
+      src="/static/js/search-system.js?v=20251106001"
+      defer
+      id="script-search"
+    ></script>
+    <script
+      src="/static/js/lazy-loading.js?v=20251106001"
+      defer
+      id="script-lazy"
+    ></script>
+    <script
+      src="/static/js/performance-optimizer.js?v=20250915003-QUIETER"
+      defer
+      id="script-optimizer"
+    ></script>
+
     <style id="nav-mobile-overrides">
-        /* === BOTÓN DE CIERRE DE MENÚ MÓVIL === */
-        .nav-links-mobile .nav-close {
-            position: sticky;
-            top: 0;
-            margin-left: auto;
-            margin-bottom: var(--space-1);
-            align-self: flex-end;
-            width: 44px;
-            height: 44px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: var(--radius-full);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(16px) saturate(1.8);
-            color: var(--text-heading);
-            box-shadow:
-                0 8px 32px rgba(0, 0, 0, 0.12),
-                inset 0 1px 0 rgba(255, 255, 255, 0.3);
-            cursor: pointer;
-            transition: all var(--dur-base) var(--ease-standard);
-            z-index: var(--z-above);
-        }
+      /* === BOTÓN DE CIERRE DE MENÚ MÓVIL === */
+      .nav-links-mobile .nav-close {
+        position: sticky;
+        top: 0;
+        margin-left: auto;
+        margin-bottom: var(--space-1);
+        align-self: flex-end;
+        width: 44px;
+        height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--radius-full);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(16px) saturate(1.8);
+        color: var(--text-heading);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12),
+          inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        cursor: pointer;
+        transition: all var(--dur-base) var(--ease-standard);
+        z-index: var(--z-above);
+      }
 
-        .nav-links-mobile .nav-close:hover {
-            background: rgba(255, 255, 255, 0.2);
-            border-color: rgba(255, 255, 255, 0.3);
-            box-shadow:
-                0 12px 40px rgba(0, 0, 0, 0.15),
-                inset 0 1px 0 rgba(255, 255, 255, 0.4);
-            transform: translateY(-2px) scale(1.05);
-        }
+      .nav-links-mobile .nav-close:hover {
+        background: rgba(255, 255, 255, 0.2);
+        border-color: rgba(255, 255, 255, 0.3);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15),
+          inset 0 1px 0 rgba(255, 255, 255, 0.4);
+        transform: translateY(-2px) scale(1.05);
+      }
 
-        .nav-links-mobile .nav-close:active {
-            transform: translateY(0) scale(0.98);
-            box-shadow:
-                0 4px 16px rgba(0, 0, 0, 0.1),
-                inset 0 1px 0 rgba(255, 255, 255, 0.2);
-        }
+      .nav-links-mobile .nav-close:active {
+        transform: translateY(0) scale(0.98);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1),
+          inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      }
 
-        .nav-links-mobile .nav-close:focus-visible {
-            outline: 3px solid var(--color-focus-ring);
-            outline-offset: 3px;
-            box-shadow:
-                0 0 0 6px rgba(59, 130, 246, 0.25),
-                0 12px 40px rgba(0, 0, 0, 0.15),
-                inset 0 1px 0 rgba(255, 255, 255, 0.4);
-        }
+      .nav-links-mobile .nav-close:focus-visible {
+        outline: 3px solid var(--color-focus-ring);
+        outline-offset: 3px;
+        box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.25),
+          0 12px 40px rgba(0, 0, 0, 0.15),
+          inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      }
 
-        .nav-links-mobile .nav-close > span[aria-hidden="true"] {
-            font-size: var(--fs-600);
-            line-height: 1;
-            font-weight: var(--font-weight-light);
-            font-family: var(--font-system);
-        }
+      .nav-links-mobile .nav-close > span[aria-hidden="true"] {
+        font-size: var(--fs-600);
+        line-height: 1;
+        font-weight: var(--font-weight-light);
+        font-family: var(--font-system);
+      }
     </style>
 
     <script>
-        // Inicialización de optimizaciones
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('🚀 Inicializando sistema de optimizaciones...');
-            
-            // Verificar que keyboard shortcuts se haya cargado
+      // Inicialización de optimizaciones
+      document.addEventListener("DOMContentLoaded", function () {
+        console.log("🚀 Inicializando sistema de optimizaciones...");
+
+        // Verificar que keyboard shortcuts se haya cargado
+        setTimeout(() => {
+          if (
+            typeof window.keyboardShortcuts !== "undefined" &&
+            typeof window.Shortcuts !== "undefined"
+          ) {
+            console.log("✅ Keyboard shortcuts cargado correctamente");
+            console.log("Shortcuts disponibles:", window.Shortcuts);
+          } else {
+            console.error("❌ ERROR: Keyboard shortcuts no cargó");
+            console.log(
+              "Debug - keyboardShortcuts:",
+              typeof window.keyboardShortcuts
+            );
+            console.log("Debug - Shortcuts:", typeof window.Shortcuts);
+          }
+        }, 500);
+
+        // Configurar validación en tiempo real para formularios de préstamos
+        if (document.querySelector(".loan-form, .simulador")) {
+          if (typeof Validator !== "undefined") {
+            Validator.setupLoanCalculator();
+            console.log("✅ Calculadora de préstamos optimizada");
+          }
+        }
+
+        // Mostrar mensaje de atajos solo una vez por sesión (solo en desktop)
+        if (
+          window.location.pathname === "/" ||
+          window.location.pathname === "/dashboard_unificado"
+        ) {
+          // Detectar si es dispositivo móvil
+          const isMobile =
+            /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i.test(
+              navigator.userAgent
+            ) ||
+            "ontouchstart" in window ||
+            navigator.maxTouchPoints > 0 ||
+            window.innerWidth <= 768;
+
+          const keyboardTipShown = sessionStorage.getItem("keyboardTipShown");
+
+          // Solo mostrar en desktop (no móviles)
+          if (!isMobile && !keyboardTipShown) {
             setTimeout(() => {
-                if (typeof window.keyboardShortcuts !== 'undefined' && typeof window.Shortcuts !== 'undefined') {
-                    console.log('✅ Keyboard shortcuts cargado correctamente');
-                    console.log('Shortcuts disponibles:', window.Shortcuts);
-                } else {
-                    console.error('❌ ERROR: Keyboard shortcuts no cargó');
-                    console.log('Debug - keyboardShortcuts:', typeof window.keyboardShortcuts);
-                    console.log('Debug - Shortcuts:', typeof window.Shortcuts);
-                }
-            }, 500);
-            
-            // Configurar validación en tiempo real para formularios de préstamos
-            if (document.querySelector('.loan-form, .simulador')) {
-                if (typeof Validator !== 'undefined') {
-                    Validator.setupLoanCalculator();
-                    console.log('✅ Calculadora de préstamos optimizada');
-                }
-            }
-            
-            // Mostrar mensaje de atajos solo una vez por sesión (solo en desktop)
-            if (window.location.pathname === '/' || window.location.pathname === '/dashboard_unificado') {
-                // Detectar si es dispositivo móvil
-                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i.test(navigator.userAgent) ||
-                                ('ontouchstart' in window) ||
-                                (navigator.maxTouchPoints > 0) ||
-                                window.innerWidth <= 768;
+              if (typeof Alerts !== "undefined") {
+                Alerts.info(
+                  "💡 Usa <kbd>Ctrl</kbd> + <kbd>/</kbd> para ver todos los atajos de teclado",
+                  4000
+                );
+                sessionStorage.setItem("keyboardTipShown", "true");
+              }
+            }, 1500);
+          } else if (isMobile) {
+            // En móviles, marcar como mostrado para no molestar
+            sessionStorage.setItem("keyboardTipShown", "true");
+            console.log(
+              "📱 Mobile device detected - keyboard shortcuts alert disabled"
+            );
+          }
+        }
 
-                const keyboardTipShown = sessionStorage.getItem('keyboardTipShown');
+        console.log("✅ Optimizaciones inicializadas correctamente");
 
-                // Solo mostrar en desktop (no móviles)
-                if (!isMobile && !keyboardTipShown) {
-                    setTimeout(() => {
-                        if (typeof Alerts !== 'undefined') {
-                            Alerts.info('💡 Usa <kbd>Ctrl</kbd> + <kbd>/</kbd> para ver todos los atajos de teclado', 4000);
-                            sessionStorage.setItem('keyboardTipShown', 'true');
-                        }
-                    }, 1500);
-                } else if (isMobile) {
-                    // En móviles, marcar como mostrado para no molestar
-                    sessionStorage.setItem('keyboardTipShown', 'true');
-                    console.log('📱 Mobile device detected - keyboard shortcuts alert disabled');
-                }
-            }
-            
-            console.log('✅ Optimizaciones inicializadas correctamente');
-            
-            console.log('✅ Optimizaciones inicializadas con sistema unificado de alertas');
-        });
+        console.log(
+          "✅ Optimizaciones inicializadas con sistema unificado de alertas"
+        );
+      });
     </script>
 
     <!-- Menú móvil overlay - fuera de contenedores limitantes -->
     <div class="nav-backdrop"></div>
     <div class="nav-links-mobile">
-        <!-- Botón cerrar menú móvil (X) -->
-        <button class="nav-close" aria-label="Cerrar menú" type="button" title="Cerrar"><span aria-hidden="true">×</span></button>
-        <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
-        <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
-        <a href="{{ url_for('abonar') }}" class="nav-link">💵 Registrar Abono</a>
-        <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
-        <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
-        <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
-        <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link">🌊 Flujo de Caja</a>
-        <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link">🔗 Consolidación</a>
-        <a href="{{ url_for('refinanciamiento_inicio') }}" class="nav-link">💰 Refinanciamiento</a>
-        <a href="{{ url_for('panel_riesgo') }}" class="nav-link">🛡️ Panel de Riesgo</a>
-        <a href="{{ url_for('calendario') }}" class="nav-link">🗓️ Calendario</a>
-        <a href="{{ url_for('alertas') }}" class="nav-link">
-            🔔 Alertas
-            {% if cantidad_alertas > 0 %}
-                <span class="alerta-notificacion"></span>
-            {% endif %}
-        </a>
-        <a href="{{ url_for('historial_acciones') }}" class="nav-link">📜 Historial</a>
-        
-        {% if session.username %}
-        <a href="{{ url_for('admin_panel') }}" class="nav-link admin-link" title="Administración">⚙️ Administración</a>
-        <a href="{{ url_for('logout') }}" class="nav-link logout-link" title="Cerrar sesión">🚪 Cerrar Sesión</a>
+      <!-- Botón cerrar menú móvil (X) -->
+      <button
+        class="nav-close"
+        aria-label="Cerrar menú"
+        type="button"
+        title="Cerrar"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+      <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
+      <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link"
+        >➕ Nuevo Préstamo</a
+      >
+      <a href="{{ url_for('abonar') }}" class="nav-link">💵 Registrar Abono</a>
+      <a href="{{ url_for('dashboard_unificado') }}" class="nav-link"
+        >📊 Dashboard</a
+      >
+      <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
+      <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
+      <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link"
+        >🌊 Flujo de Caja</a
+      >
+      <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link"
+        >🔗 Consolidación</a
+      >
+      <a href="{{ url_for('refinanciamiento_inicio') }}" class="nav-link"
+        >💰 Refinanciamiento</a
+      >
+      <a href="{{ url_for('panel_riesgo') }}" class="nav-link"
+        >🛡️ Panel de Riesgo</a
+      >
+      <a href="{{ url_for('calendario') }}" class="nav-link">🗓️ Calendario</a>
+      <a href="{{ url_for('alertas') }}" class="nav-link">
+        🔔 Alertas {% if cantidad_alertas > 0 %}
+        <span class="alerta-notificacion"></span>
         {% endif %}
+      </a>
+      <a href="{{ url_for('historial_acciones') }}" class="nav-link"
+        >📜 Historial</a
+      >
+
+      {% if session.username %}
+      <a
+        href="{{ url_for('admin_panel') }}"
+        class="nav-link admin-link"
+        title="Administración"
+        >⚙️ Administración</a
+      >
+      <a
+        href="{{ url_for('logout') }}"
+        class="nav-link logout-link"
+        title="Cerrar sesión"
+        >🚪 Cerrar Sesión</a
+      >
+      {% endif %}
     </div>
 
     <!-- ===== BOTÓN FLOTANTE DE MODO OSCURO ===== -->
-    <button id="theme-toggle-floating" 
-            class="theme-toggle-floating" 
-            aria-label="Cambiar tema" 
-            title="Cambiar a modo oscuro"
-            data-theme="light">
-        <span class="theme-icon" aria-hidden="true">🌙</span>
-        <span class="sr-only theme-text">Modo Oscuro</span>
+    <button
+      id="theme-toggle-floating"
+      class="theme-toggle-floating"
+      aria-label="Cambiar tema"
+      title="Cambiar a modo oscuro"
+      data-theme="light"
+    >
+      <span class="theme-icon" aria-hidden="true">🌙</span>
+      <span class="sr-only theme-text">Modo Oscuro</span>
     </button>
-
-</body>
+  </body>
 </html>
