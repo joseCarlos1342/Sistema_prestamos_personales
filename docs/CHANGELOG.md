@@ -8,6 +8,7 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 ## [Unreleased] - Por Implementar
 
 ### 🚀 Planificado
+
 - Dashboard con gráficos interactivos
 - Sistema de notificaciones push
 - API REST completa con documentación OpenAPI
@@ -18,6 +19,7 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 - Reportes avanzados con exportación Excel/PDF
 
 ### 🔧 Mejoras Técnicas Planificadas
+
 - Migración a PostgreSQL como opción
 - Implementación de microservicios
 - Sistema de logging estructurado
@@ -27,9 +29,34 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 
 ---
 
+## [1.2.0] - 2025-11-23
+
+### ✨ Agregado
+
+- **Módulo de Refinanciamiento**:
+  - Simulación de nuevas condiciones para préstamos existentes.
+  - Aplicación de refinanciamiento con ajuste de tasas y plazos.
+  - Historial detallado de refinanciamientos por cliente.
+- **Módulo de Consolidación**:
+  - Unificación de múltiples préstamos en una sola obligación.
+  - Recálculo de cuotas y plazos optimizados.
+- **Páginas de Error Rediseñadas**:
+  - Diseño moderno "Glassmorphism" para errores 400, 403, 404, 429, 500.
+  - Aislamiento total de estilos para evitar conflictos.
+  - Animaciones y mejor experiencia de usuario en situaciones de fallo.
+
+### 🛠️ Mejorado
+
+- **Flujo de Caja**: Nuevas herramientas de análisis y proyección detallada.
+- **Seguridad**: Mejoras en la validación de archivos importados.
+- **UX/UI**: Ajustes de responsividad en tablas y formularios complejos.
+
+---
+
 ## [1.1.0] - 2024-01-01
 
 ### ✨ Agregado
+
 - **GitHub Codespaces**: Configuración completa para desarrollo en la nube
 - **Demo Data**: Datos de demostración para testing y desarrollo
 - **Documentación Técnica**: Suite completa de documentación profesional
@@ -42,12 +69,14 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
   - docs/TROUBLESHOOTING.md con soluciones comunes
 
 ### 🛠️ Mejorado
+
 - **Performance**: Optimizaciones en consultas de base de datos
 - **Seguridad**: Headers de seguridad mejorados y validaciones
 - **UX/UI**: Refinamientos en la interfaz de usuario
 - **PWA**: Mejoras en el service worker y manifest
 
 ### 🔧 Técnico
+
 - Limpieza de código: Eliminación de prints innecesarios
 - Optimización de imports y dependencias
 - Mejoras en la estructura de archivos CSS
@@ -60,19 +89,23 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 ### 🎉 Release Inicial
 
 #### ✨ Funcionalidades Core
+
 - **Sistema de Autenticación**
+
   - Login seguro con bcrypt
   - Gestión de sesiones
   - Preguntas de seguridad
   - Rate limiting (20 intentos/hora)
 
 - **Gestión de Clientes**
+
   - CRUD completo de clientes
   - Validación de cédulas
   - Historial de interacciones
   - Búsqueda avanzada
 
 - **Sistema de Préstamos**
+
   - Creación y gestión de préstamos
   - Cálculo automático de intereses
   - Sistema de cuotas flexible
@@ -88,6 +121,7 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🏗️ Arquitectura
 
 - **Backend (Python/Flask)**
+
   - 65+ rutas HTTP organizadas
   - SQLite con 18 tablas optimizadas
   - Middleware de seguridad multicapa
@@ -95,6 +129,7 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
   - Pool de conexiones de BD
 
 - **Base de Datos (SQLite)**
+
   - **Tablas Core**: prestamos, clientes, abonos, usuarios
   - **Seguridad**: security_sessions, security_logs, active_sessions
   - **Análisis**: prestamos_riesgo, consolidaciones, movimientos_proyectados
@@ -112,12 +147,14 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🔒 Seguridad
 
 - **Autenticación Robusta**
+
   - Hashing bcrypt con salt
   - Tokens de sesión seguros
   - Validación CSRF
   - Headers de seguridad (HSTS, CSP, X-Frame-Options)
 
 - **Protección de Datos**
+
   - Sanitización de inputs
   - Prepared statements (anti SQL injection)
   - Escape de outputs (anti XSS)
@@ -131,18 +168,21 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 📊 Funcionalidades Avanzadas
 
 - **Análisis de Riesgo**
+
   - Scoring crediticio configurable
   - Evaluación automática de capacidad de pago
   - Alertas de riesgo en tiempo real
   - Historial de puntajes
 
 - **Consolidación de Deudas**
+
   - Unificación de múltiples préstamos
   - Recálculo automático de condiciones
   - Proyecciones financieras
   - Optimización de pagos
 
 - **Flujo de Caja**
+
   - Proyecciones a 12 meses
   - Análisis de liquidez
   - Alertas de vencimientos
@@ -157,12 +197,14 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🎨 Interfaz de Usuario
 
 - **Design System**
+
   - Paleta de colores consistente
   - Tipografía fluida y responsive
   - Componentes reutilizables
   - Estados de crisis configurables
 
 - **Experiencia de Usuario**
+
   - Navegación intuitiva
   - Formularios con validación en tiempo real
   - Feedback visual inmediato
@@ -177,6 +219,7 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### ⚡ Performance
 
 - **Optimizaciones Backend**
+
   - Connection pooling
   - Caché LRU para consultas frecuentes
   - Consultas SQL optimizadas
@@ -191,6 +234,7 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🛠️ Herramientas de Desarrollo
 
 - **Módulos de Utilidad**
+
   - `db_optimizer.py`: Optimización automática de BD
   - `security_validator.py`: Auditoría de seguridad
   - `cache_manager.py`: Gestión de caché avanzada
@@ -205,6 +249,7 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 📱 Compatibilidad
 
 - **Navegadores Soportados**
+
   - Chrome 90+
   - Firefox 88+
   - Safari 14+
@@ -230,24 +275,28 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 ### 🧪 Beta Release
 
 #### ✨ Funcionalidades Beta
+
 - Sistema básico de préstamos
 - Autenticación simple
 - CRUD de clientes básico
 - Cálculos de interés simple
 
 #### 🔧 Correcciones Críticas
+
 - **Fix**: Corrección crítica en cálculo de intereses
   - Error en fórmula de interés compuesto
   - Validación de parámetros mejorada
   - Precisión decimal corregida
 
 #### 🎨 Mejoras UI/UX
+
 - Interfaz básica responsive
 - Formularios con validación
 - Mensajes de error mejorados
 - Navegación simplificada
 
 #### 🛠️ Técnico
+
 - Estructura básica de BD SQLite
 - Sistema de logging implementado
 - Configuración de entornos
@@ -260,18 +309,21 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 ### 🚀 Alpha Release
 
 #### ✨ Funcionalidades Alpha
+
 - Prototipo inicial del sistema
 - Login básico sin cifrado
 - Gestión mínima de préstamos
 - Interfaz de prueba
 
 #### 🔧 Arquitectura Inicial
+
 - Flask app básica
 - SQLite sin optimizar
 - Templates HTML simples
 - CSS básico sin framework
 
 #### 🐛 Limitaciones Conocidas
+
 - Sin cifrado de passwords
 - Sin validaciones robustas
 - Performance no optimizada
@@ -300,6 +352,7 @@ Este proyecto usa [Semantic Versioning](https://semver.org/) (SemVer):
 - **PATCH version** (x.y.Z): Correcciones de bugs compatibles
 
 ### Ejemplo de Versionado
+
 - `1.0.0` → `1.0.1`: Bug fix (patch)
 - `1.0.0` → `1.1.0`: Nueva funcionalidad (minor)
 - `1.0.0` → `2.0.0`: Breaking change (major)
@@ -317,6 +370,7 @@ Los commits siguen el formato [Conventional Commits](https://www.conventionalcom
 ```
 
 ### Tipos de Commit
+
 - `feat`: Nueva funcionalidad
 - `fix`: Corrección de bug
 - `docs`: Solo cambios de documentación
@@ -327,6 +381,7 @@ Los commits siguen el formato [Conventional Commits](https://www.conventionalcom
 - `chore`: Cambios en build process o herramientas auxiliares
 
 ### Ejemplos de Commits
+
 ```bash
 feat: añadir cálculo de interés compuesto
 fix: corregir error en validación de cédula
@@ -341,13 +396,16 @@ chore: actualizar dependencias de desarrollo
 ## Roadmap Detallado
 
 ### Q1 2024 - Mejoras Core
+
 - [ ] **Dashboard Mejorado**
+
   - Gráficos interactivos con Chart.js
   - KPIs en tiempo real
   - Filtros avanzados
   - Export a Excel/PDF
 
 - [ ] **API REST Completa**
+
   - Documentación OpenAPI/Swagger
   - Autenticación JWT
   - Rate limiting por usuario
@@ -360,13 +418,16 @@ chore: actualizar dependencias de desarrollo
   - Plantillas personalizables
 
 ### Q2 2024 - Integraciones
+
 - [ ] **Pasarelas de Pago**
+
   - PayU Colombia
   - PSE (Pagos Seguros en Línea)
   - Tarjetas de crédito
   - Transferencias bancarias
 
 - [ ] **Integraciones Bancarias**
+
   - Consulta de centrales de riesgo
   - Validación de cuentas bancarias
   - Movimientos bancarios automáticos
@@ -379,13 +440,16 @@ chore: actualizar dependencias de desarrollo
   - Certificados timestamping
 
 ### Q3 2024 - Escalabilidad
+
 - [ ] **Multi-tenancy**
+
   - Soporte para múltiples organizaciones
   - Aislamiento de datos
   - Configuración por tenant
   - Billing por uso
 
 - [ ] **Microservicios**
+
   - Separación en servicios independientes
   - API Gateway
   - Event-driven architecture
@@ -398,13 +462,16 @@ chore: actualizar dependencias de desarrollo
   - Backup automático cloud
 
 ### Q4 2024 - Inteligencia Artificial
+
 - [ ] **Credit Scoring ML**
+
   - Modelo de machine learning
   - Análisis de patrones de pago
   - Predicción de defaults
   - Risk assessment automático
 
 - [ ] **Chatbot**
+
   - Asistente virtual para clientes
   - Respuestas automáticas FAQ
   - Integración WhatsApp Business
@@ -421,11 +488,13 @@ chore: actualizar dependencias de desarrollo
 ### Contributors Hall of Fame
 
 #### Core Team
-- **José Carlos** - *Founder & Lead Developer* - Arquitectura inicial, desarrollo core
-- **Claude AI** - *Documentation Engineer* - Documentación técnica completa
+
+- **José Carlos** - _Founder & Lead Developer_ - Arquitectura inicial, desarrollo core
+- **Claude AI** - _Documentation Engineer_ - Documentación técnica completa
 
 #### Contributors
-*¡Sé el primero en contribuir al proyecto!*
+
+_¡Sé el primero en contribuir al proyecto!_
 
 ### Como Contribuir
 
@@ -441,12 +510,14 @@ Ver [CONTRIBUTING.md](CONTRIBUTING.md) para guías detalladas.
 ## Soporte y Comunidad
 
 ### Canales de Soporte
+
 - **GitHub Issues**: Reportar bugs y solicitar features
 - **GitHub Discussions**: Preguntas y discusiones generales
 - **Documentation**: Documentación técnica completa
 - **Email**: soporte@prestamos-system.com (próximamente)
 
 ### Recursos
+
 - [Documentación Completa](docs/)
 - [API Reference](docs/API_REFERENCE.md)
 - [Guía de Despliegue](docs/DEPLOYMENT.md)
@@ -459,14 +530,14 @@ Este proyecto está licenciado bajo la **MIT License** - ver el archivo [LICENSE
 
 ### Dependencias y Licencias
 
-| Dependencia | Versión | Licencia |
-|-------------|---------|----------|
-| Flask | 2.3.3+ | BSD-3-Clause |
-| bcrypt | 4.0+ | Apache-2.0 |
-| ReportLab | 4.0+ | BSD-3-Clause |
-| python-dateutil | 2.8+ | Apache-2.0 |
-| psutil | 7.0+ | BSD-3-Clause |
-| Pillow | 11.3+ | PIL License |
+| Dependencia     | Versión | Licencia     |
+| --------------- | ------- | ------------ |
+| Flask           | 2.3.3+  | BSD-3-Clause |
+| bcrypt          | 4.0+    | Apache-2.0   |
+| ReportLab       | 4.0+    | BSD-3-Clause |
+| python-dateutil | 2.8+    | Apache-2.0   |
+| psutil          | 7.0+    | BSD-3-Clause |
+| Pillow          | 11.3+   | PIL License  |
 
 ## Agradecimientos
 

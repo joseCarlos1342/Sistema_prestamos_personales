@@ -12,31 +12,13 @@
 
 Diseñado para instituciones financieras pequeñas y medianas, cooperativas de crédito y prestamistas individuales.
 
-[📚 **Documentación Completa**](DOCUMENTACION.md) | [🚀 Demo](#) | [🐛 Issues](../../issues) | [🤝 Contribuir](docs/CONTRIBUTING.md)
-
-</div>
-
-## ✨ Características Principales
-
-- 💼 **Gestión completa de préstamos** con cálculos automáticos
-- 📊 **Dashboard en tiempo real** con métricas y analytics
-- 🔍 **Análisis de riesgo crediticio** automático
-- 📱 **PWA instalable** con funcionalidad offline
-- 🔒 **Seguridad multicapa** con auditoría completa
-- 📄 **Generación de PDFs** profesionales
-- 🔌 **API REST** para integraciones
-- 💹 **Proyección de flujo de caja** avanzada
-
-## 🚀 Instalación Rápida
-
-### Método 1: Instalación Automática (Recomendado) ⚡
-
 ```bash
 # Simplemente ejecuta el instalador:
 python setup.py
 ```
 
 **Desde VS Code:**
+
 1. Abre `setup.py` en el editor
 2. Click derecho → "Run Python File in Terminal"
 3. ¡Listo! El instalador configurará todo automáticamente
