@@ -124,14 +124,46 @@
     </div>
     
     <script>
-        // Mostrar/ocultar campos de pregunta personalizada
         document.addEventListener('DOMContentLoaded', function() {
+            const selects = [
+                document.getElementById('question1'),
+                document.getElementById('question2'),
+                document.getElementById('question3')
+            ];
+            
+            // Función para actualizar las opciones deshabilitadas
+            function updateDisabledOptions() {
+                // Obtener valores seleccionados actualmente
+                const selectedValues = selects.map(select => select.value).filter(val => val && val !== '');
+                
+                // Para cada select, deshabilitar las opciones que están seleccionadas en otros selects
+                selects.forEach((select, selectIndex) => {
+                    const currentValue = select.value;
+                    Array.from(select.options).forEach(option => {
+                        // No deshabilitar la opción vacía ni las personalizadas
+                        if (option.value === '' || option.value.startsWith('custom')) {
+                            option.disabled = false;
+                            return;
+                        }
+                        
+                        // Deshabilitar si está seleccionada en otro select
+                        const isSelectedElsewhere = selectedValues.includes(option.value) && option.value !== currentValue;
+                        option.disabled = isSelectedElsewhere;
+                    });
+                });
+            }
+            
+            // Mostrar/ocultar campos de pregunta personalizada
             for (let i = 1; i <= 3; i++) {
                 const select = document.getElementById(`question${i}`);
                 const customGroup = document.getElementById(`custom${i}_group`);
                 const customInput = document.getElementById(`custom${i}_text`);
                 
                 select.addEventListener('change', function() {
+                    // Actualizar opciones deshabilitadas
+                    updateDisabledOptions();
+                    
+                    // Mostrar/ocultar campo personalizado
                     if (this.value === `custom${i}`) {
                         customGroup.style.display = 'block';
                         customInput.required = true;
@@ -143,7 +175,10 @@
                 });
             }
             
-            // Validar que no se repitan preguntas
+            // Inicializar el estado de opciones deshabilitadas
+            updateDisabledOptions();
+            
+            // Validación al enviar (como respaldo, aunque ya no debería ser necesario)
             const form = document.querySelector('form');
             form.addEventListener('submit', function(e) {
                 const questions = [];
@@ -152,7 +187,7 @@
                     const customInput = document.getElementById(`custom${i}_text`);
                     const question = select.value === `custom${i}` ? customInput.value : select.value;
                     
-                    if (questions.includes(question)) {
+                    if (questions.includes(question) && question !== '') {
                         e.preventDefault();
                         alert('No puede usar la misma pregunta más de una vez. Por favor, elija preguntas diferentes.');
                         return;

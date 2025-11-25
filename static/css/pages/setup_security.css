@@ -2,6 +2,11 @@
    SETUP SECURITY - ESTILOS ESPECÍFICOS
    ============================================================================ */
 
+/* ===== OCULTAR NAVEGACIÓN (SEGURIDAD) ===== */
+header#navigation {
+    display: none !important;
+}
+
 /* ===== LAYOUT PRINCIPAL ===== */
 .setup-container {
     max-width: 800px;

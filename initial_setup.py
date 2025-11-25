@@ -1,6 +1,6 @@
 import os
 import secrets
-from auth import get_auth_manager
+from auth import AuthManager
 
 class InitialSetup:
     """
@@ -9,7 +9,8 @@ class InitialSetup:
     
     def __init__(self, db_path):
         self.db_path = db_path
-        self.auth_manager = get_auth_manager()
+        # CRÍTICO: No permitir que AuthManager recree el usuario admin por defecto
+        self.auth_manager = AuthManager(db_path, create_default_admin=False)
 
     def should_force_setup(self):
         """
@@ -40,22 +41,42 @@ class InitialSetup:
     def setup_admin_user(self, username, password):
         """
         Configura el usuario administrador.
-        Si el username es 'admin', actualiza su password.
-        Si es otro, crea uno nuevo y asegura la cuenta 'admin' por defecto.
+        ELIMINA TODOS LOS USUARIOS EXISTENTES y crea uno nuevo con las credenciales proporcionadas.
+        Esto asegura que:
+        1. No queden credenciales por defecto activas
+        2. No queden usuarios antiguos que puedan ser una vulnerabilidad
+        3. Solo existe UN usuario administrador con credenciales seguras
         """
+        import sqlite3
         try:
-            if username == 'admin':
-                # Actualizar contraseña del admin existente
-                return self.auth_manager.change_password('admin', '55118189', password)
-            else:
-                # Crear nuevo usuario admin
-                self.auth_manager.create_user(username, password)
+            # PASO 1: Eliminar TODOS los usuarios existentes
+            # Esto previene que queden credenciales por defecto o usuarios antiguos
+            try:
+                conn = sqlite3.connect(self.db_path)
+                cursor = conn.cursor()
                 
-                # Asegurar la cuenta admin por defecto cambiándole el password a algo aleatorio
-                # para que 'should_force_setup' deje de retornar True y la cuenta quede segura
-                random_pass = secrets.token_hex(16)
-                self.auth_manager.change_password('admin', '55118189', random_pass)
-                return True
+                # Obtener lista de usuarios a eliminar (para logging)
+                cursor.execute("SELECT username FROM usuarios")
+                old_users = [row[0] for row in cursor.fetchall()]
+                
+                # Eliminar TODOS los usuarios
+                cursor.execute("DELETE FROM usuarios")
+                conn.commit()
+                conn.close()
+                
+                if old_users:
+                    print(f"[SECURITY] Usuarios antiguos eliminados: {', '.join(old_users)}")
+            except Exception as e:
+                print(f"[ERROR] No se pudieron eliminar usuarios antiguos: {e}")
+                return False
+            
+            # PASO 2: Crear el nuevo usuario administrador
+            # auth_manager.create_user() automáticamente hashea la contraseña con bcrypt
+            self.auth_manager.create_user(username, password)
+            print(f"[SECURITY] Nuevo administrador creado: '{username}' (contraseña hasheada con bcrypt)")
+            
+            return True
+            
         except Exception as e:
             print(f"[ERROR] Error configurando usuario admin: {e}")
             return False

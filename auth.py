@@ -16,9 +16,9 @@ from flask import session, request, redirect, url_for, flash, current_app
 class AuthManager:
     """Gestor de autenticación y autorización."""
     
-    def __init__(self, db_path: str):
+    def __init__(self, db_path: str, create_default_admin: bool = True):
         self.db_path = db_path
-        self._init_auth_tables()
+        self._init_auth_tables(create_default_admin=create_default_admin)
     
     def _get_connection(self):
         """Obtiene una conexión SQLite con configuración optimizada para concurrencia."""
@@ -29,10 +29,9 @@ class AuthManager:
         conn.execute("PRAGMA cache_size = 10000")  # Cache más grande
         return conn
     
-    def _init_auth_tables(self):
+    def _init_auth_tables(self, create_default_admin: bool = True):
         """Inicializa las tablas de autenticación."""
-        conn = sqlite3.connect(self.db_path, timeout=10.0)
-        conn.execute("PRAGMA busy_timeout = 10000")
+        conn = self._get_connection()
         try:
             cursor = conn.cursor()
             
@@ -41,9 +40,9 @@ class AuthManager:
                 CREATE TABLE IF NOT EXISTS usuarios (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     username TEXT UNIQUE NOT NULL,
-                    password_hash TEXT NOT NULL,
+                    password_hash BLOB NOT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    last_login TIMESTAMP,
+                    last_login TIMESTAMP NULL,
                     is_active BOOLEAN DEFAULT 1,
                     failed_attempts INTEGER DEFAULT 0,
                     locked_until TIMESTAMP NULL
@@ -54,9 +53,9 @@ class AuthManager:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS security_questions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    user_id INTEGER,
+                    user_id INTEGER NOT NULL,
                     question TEXT NOT NULL,
-                    answer_hash TEXT NOT NULL,
+                    answer_hash BLOB NOT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (user_id) REFERENCES usuarios (id)
                 )
@@ -93,8 +92,9 @@ class AuthManager:
             
             conn.commit()
             
-            # Crear usuario admin por defecto si no existe
-            self._create_default_admin()
+            # Crear usuario admin por defecto SOLO si se solicita
+            if create_default_admin:
+                self._create_default_admin()
         finally:
             conn.close()
     
