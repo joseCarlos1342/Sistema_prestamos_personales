@@ -755,13 +755,22 @@ def configure_user_session(username: str, session_token: str, remember_me: bool 
 def login():
     """Página de inicio de sesión."""
     # Verificar si necesita setup inicial
+    # Verificar si necesita setup inicial
     try:
         from initial_setup import InitialSetup
         setup = InitialSetup(app.config.get('DATABASE_PATH', 'database.sqlite'))
         if setup.should_force_setup():
+            flash('⚠️ ALERTA DE SEGURIDAD: Se detectaron credenciales por defecto. Debe cambiarlas inmediatamente.', 'warning')
             return redirect(url_for('initial_setup'))
-    except Exception:
-        pass  # Continuar con login normal si hay error
+    except ImportError:
+        # Fallback si initial_setup.py no existe pero auth_manager tiene el método
+        if get_auth_manager().is_using_default_credentials():
+             flash('⚠️ ALERTA CRÍTICA: Credenciales por defecto activas y script de setup no encontrado.', 'danger')
+             # En este caso extremo, podríamos redirigir a una página de error o permitir login pero forzar cambio
+             # Por ahora, dejamos pasar pero logueamos el error grave
+             print("[CRITICAL] Default credentials active and initial_setup.py missing!")
+    except Exception as e:
+        print(f"[ERROR] Error checking initial setup: {e}")
     
     # Si ya está autenticado, redirigir al dashboard
     if 'user_id' in session:

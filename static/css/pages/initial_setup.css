@@ -1,0 +1,167 @@
+/* ============================================================================
+   INITIAL SETUP - ESTILOS ESPECÍFICOS
+   ============================================================================ */
+
+/* ===== Z-INDEX HIERARCHY ===== */
+header#navigation {
+    display: none;
+}
+
+/* ===== LAYOUT PRINCIPAL ===== */
+main.container {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    background-image:
+        radial-gradient(circle at 10% 20%, rgba(var(--color-primary-rgb), 0.03) 0%, transparent 20%),
+        radial-gradient(circle at 90% 80%, rgba(var(--color-accent-rgb), 0.03) 0%, transparent 20%);
+}
+
+.setup-layout {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+/* ===== CONTENEDOR DE TARJETA ===== */
+.setup-container {
+    background-color: var(--color-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-3);
+    border: 1px solid var(--color-border);
+    overflow: hidden;
+    transition: all var(--dur-base) var(--ease-standard);
+}
+
+.setup-container:hover {
+    box-shadow: var(--shadow-4);
+    border-color: var(--color-primary-200);
+    transform: translateY(-2px);
+}
+
+/* ===== HEADER ===== */
+.setup-header {
+    padding: var(--space-8) var(--space-6) var(--space-6);
+    text-align: center;
+    background: linear-gradient(135deg,
+            rgba(var(--color-primary-rgb), 0.05) 0%,
+            rgba(var(--color-accent-rgb), 0.05) 100%);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.setup-icon {
+    font-size: 3rem;
+    margin-bottom: var(--space-3);
+    display: block;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+.setup-title {
+    margin: 0;
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-heading);
+    line-height: 1.2;
+    margin-bottom: var(--space-2);
+}
+
+.setup-subtitle {
+    margin: 0;
+    font-size: var(--fs-300);
+    color: var(--color-muted);
+    line-height: 1.4;
+}
+
+/* ===== FORMULARIO ===== */
+.setup-form {
+    padding: var(--space-6) var(--space-8) var(--space-8);
+}
+
+/* ===== ALERTAS ===== */
+.setup-warning {
+    background-color: var(--color-warning-bg);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+    margin-bottom: var(--space-6);
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+}
+
+.setup-warning-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.setup-warning-content {
+    font-size: var(--fs-300);
+    color: var(--color-warning-text);
+    line-height: 1.4;
+}
+
+/* ===== PASSWORD TOGGLE (Replicado de login.css) ===== */
+.password-field {
+    position: relative;
+}
+
+.password-toggle {
+    position: absolute;
+    right: var(--space-3);
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    font-size: var(--fs-400);
+    color: var(--color-muted);
+    cursor: pointer;
+    padding: var(--space-1);
+    border-radius: var(--radius-sm);
+    transition: color var(--dur-fast) var(--ease-standard);
+    line-height: 1;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+}
+
+.password-toggle:hover {
+    color: var(--color-primary);
+    background-color: var(--color-hover-bg);
+}
+
+.password-field input {
+    padding-right: calc(var(--space-4) + 32px);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 480px) {
+    main.container {
+        padding: var(--space-2);
+        align-items: flex-start;
+    }
+
+    .setup-layout {
+        margin-top: var(--space-4);
+    }
+
+    .setup-form {
+        padding: var(--space-5);
+    }
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] .setup-container {
+    background-color: var(--color-card-bg);
+    border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .setup-header {
+    background: linear-gradient(135deg,
+            rgba(255, 255, 255, 0.03) 0%,
+            rgba(255, 255, 255, 0.01) 100%);
+}

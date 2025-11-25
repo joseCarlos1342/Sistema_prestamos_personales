@@ -106,6 +106,14 @@ class AuthManager:
         except ValueError:
             pass  # Usuario ya existe
     
+    def is_using_default_credentials(self) -> bool:
+        """Verifica si las credenciales por defecto (admin/55118189) están activas."""
+        try:
+            success, _ = self.authenticate('admin', '55118189')
+            return success
+        except:
+            return False
+    
     def create_user(self, username: str, password: str) -> bool:
         """Crea un nuevo usuario."""
         if len(password) < 8:

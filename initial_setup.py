@@ -1,0 +1,69 @@
+import os
+import secrets
+from auth import get_auth_manager
+
+class InitialSetup:
+    """
+    Gestiona la configuración inicial de seguridad y credenciales.
+    """
+    
+    def __init__(self, db_path):
+        self.db_path = db_path
+        self.auth_manager = get_auth_manager()
+
+    def should_force_setup(self):
+        """
+        Determina si se debe forzar el setup inicial.
+        Retorna True si el usuario admin existe y tiene la contraseña por defecto.
+        """
+        try:
+            # Verificar si las credenciales por defecto siguen activas
+            # admin / 55118189
+            success, _ = self.auth_manager.authenticate('admin', '55118189')
+            return success
+        except Exception as e:
+            print(f"[WARNING] Error verificando estado de setup: {e}")
+            return False
+
+    def validate_username(self, username):
+        """Valida el nombre de usuario."""
+        if not username or len(username) < 4:
+            return False, "El usuario debe tener al menos 4 caracteres"
+        return True, ""
+
+    def validate_password(self, password):
+        """Valida la contraseña."""
+        if not password or len(password) < 8:
+            return False, "La contraseña debe tener al menos 8 caracteres"
+        return True, ""
+
+    def setup_admin_user(self, username, password):
+        """
+        Configura el usuario administrador.
+        Si el username es 'admin', actualiza su password.
+        Si es otro, crea uno nuevo y asegura la cuenta 'admin' por defecto.
+        """
+        try:
+            if username == 'admin':
+                # Actualizar contraseña del admin existente
+                return self.auth_manager.change_password('admin', '55118189', password)
+            else:
+                # Crear nuevo usuario admin
+                self.auth_manager.create_user(username, password)
+                
+                # Asegurar la cuenta admin por defecto cambiándole el password a algo aleatorio
+                # para que 'should_force_setup' deje de retornar True y la cuenta quede segura
+                random_pass = secrets.token_hex(16)
+                self.auth_manager.change_password('admin', '55118189', random_pass)
+                return True
+        except Exception as e:
+            print(f"[ERROR] Error configurando usuario admin: {e}")
+            return False
+
+    def mark_setup_complete(self):
+        """
+        Marca el setup como completado.
+        En esta implementación, es implícito: al cambiar la contraseña del admin,
+        should_force_setup() retornará False automáticamente.
+        """
+        pass

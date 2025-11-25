@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Configuración Inicial - Sistema de Préstamos{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/initial_setup.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="setup-layout">
+    <div class="setup-container">
+        <header class="setup-header">
+            <span class="setup-icon">🛡️</span>
+            <h1 class="setup-title">Seguridad Requerida</h1>
+            <p class="setup-subtitle">Configure sus credenciales de acceso para continuar</p>
+        </header>
+        
+        <div class="setup-form">
+            <div class="setup-warning">
+                <span class="setup-warning-icon">⚠️</span>
+                <div class="setup-warning-content">
+                    <strong>Atención:</strong> Por motivos de seguridad, el sistema requiere que cambie la contraseña por defecto antes de acceder al panel de administración.
+                </div>
+            </div>
+
+            {% if error %}
+            <div class="alert alert-danger mb-4">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('initial_setup') }}" novalidate id="setupForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                
+                <div class="form-group">
+                    <label for="username" class="form-label">Usuario Administrador</label>
+                    <input type="text" 
+                           id="username" 
+                           name="username" 
+                           required 
+                           value="admin"
+                           readonly
+                           class="input input--disabled">
+                    <small class="form-help">El usuario 'admin' es obligatorio para la cuenta principal.</small>
+                </div>
+                
+                <div class="form-group password-field">
+                    <label for="password" class="form-label">Nueva Contraseña</label>
+                    <div class="input-group">
+                        <input type="password" 
+                               id="password" 
+                               name="password" 
+                               required 
+                               minlength="8"
+                               class="input"
+                               placeholder="Mínimo 8 caracteres"
+                               autofocus>
+                        <button type="button" class="password-toggle" id="togglePassword" aria-label="Mostrar/ocultar contraseña">
+                            👁️
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password_confirm" class="form-label">Confirmar Contraseña</label>
+                    <input type="password" 
+                           id="password_confirm" 
+                           name="password_confirm" 
+                           required 
+                           class="input"
+                           placeholder="Repita la contraseña">
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn--primary btn--full" id="submitButton">
+                        Actualizar Credenciales
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Toggle password visibility
+    const toggleBtn = document.getElementById('togglePassword');
+    const passInput = document.getElementById('password');
+    const confirmInput = document.getElementById('password_confirm');
+    
+    if (toggleBtn && passInput) {
+        toggleBtn.addEventListener('click', function() {
+            const type = passInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passInput.setAttribute('type', type);
+            if (confirmInput) confirmInput.setAttribute('type', type);
+            
+            // Update icon
+            toggleBtn.textContent = type === 'password' ? '👁️' : '🙈';
+            toggleBtn.setAttribute('aria-label', type === 'password' ? 'Mostrar contraseña' : 'Ocultar contraseña');
+        });
+    }
+});
+</script>
+{% endblock %}
