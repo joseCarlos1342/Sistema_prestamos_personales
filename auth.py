@@ -119,7 +119,7 @@ class AuthManager:
         if len(password) < 8:
             raise ValueError("La contraseña debe tener al menos 8 caracteres")
         
-        password_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
+        password_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(14))
         
         conn = self._get_connection()
         try:
@@ -214,7 +214,7 @@ class AuthManager:
         if not success:
             return False
         
-        new_password_hash = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt())
+        new_password_hash = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt(14))
         
         conn = self._get_connection()
         try:
@@ -254,7 +254,7 @@ class AuthManager:
             
             # Agregar nuevas preguntas
             for question, answer in questions_answers:
-                answer_hash = bcrypt.hashpw(answer.lower().strip().encode('utf-8'), bcrypt.gensalt())
+                answer_hash = bcrypt.hashpw(answer.lower().strip().encode('utf-8'), bcrypt.gensalt(14))
                 cursor.execute("""
                     INSERT INTO security_questions (user_id, question, answer_hash)
                     VALUES (?, ?, ?)

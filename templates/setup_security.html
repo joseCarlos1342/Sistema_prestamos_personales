@@ -22,10 +22,13 @@
             {% endwith %}
             
             <div class="info-box">
-                <span class="icon">💡</span>
-                <strong>¿Por qué configurar preguntas de seguridad?</strong><br>
-                Estas preguntas le permitirán recuperar el acceso a su cuenta si olvida su contraseña. 
-                Elija preguntas cuyas respuestas sean fáciles de recordar para usted pero difíciles de adivinar para otros.
+                <span class="icon">🛡️</span>
+                <strong>Consejos de Seguridad para sus Respuestas</strong><br>
+                • Use respuestas de <strong>mínimo 8 caracteres</strong><br>
+                • Evite respuestas simples como "Max", "Lima" o "San José"<br>
+                • Agregue detalles: "Mi primer perro Max en el año 2010"<br>
+                • No use información fácilmente encontrable en redes sociales<br>
+                • Las respuestas no distinguen mayúsculas/minúsculas
             </div>
             
             <form method="POST" action="{{ url_for('setup_security') }}">
@@ -51,7 +54,8 @@
                     </div>
                     <div class="form-group">
                         <label for="answer1">Respuesta</label>
-                        <input type="text" id="answer1" name="answer1" required placeholder="Su respuesta (no distingue mayúsculas)">
+                        <input type="text" id="answer1" name="answer1" required minlength="8" placeholder="Mínimo 8 caracteres (Ej: Mi perro Max en 2010)">
+                        <small class="form-help">💡 Use respuestas largas y únicas. Evite respuestas cortas como "Max" o "Lima".</small>
                     </div>
                 </div>
                 
@@ -76,7 +80,8 @@
                     </div>
                     <div class="form-group">
                         <label for="answer2">Respuesta</label>
-                        <input type="text" id="answer2" name="answer2" required placeholder="Su respuesta (no distingue mayúsculas)">
+                        <input type="text" id="answer2" name="answer2" required minlength="8" placeholder="Mínimo 8 caracteres (Ej: Mi perro Max en 2010)">
+                        <small class="form-help">💡 Use respuestas largas y únicas. Evite respuestas cortas como "Max" o "Lima".</small>
                     </div>
                 </div>
                 
@@ -101,7 +106,8 @@
                     </div>
                     <div class="form-group">
                         <label for="answer3">Respuesta</label>
-                        <input type="text" id="answer3" name="answer3" required placeholder="Su respuesta (no distingue mayúsculas)">
+                        <input type="text" id="answer3" name="answer3" required minlength="8" placeholder="Mínimo 8 caracteres (Ej: Mi perro Max en 2010)">
+                        <small class="form-help">💡 Use respuestas largas y únicas. Evite respuestas cortas como "Max" o "Lima".</small>
                     </div>
                 </div>
                 

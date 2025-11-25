@@ -903,6 +903,12 @@ def setup_security():
             flash('Debe completar las 3 preguntas de seguridad', 'danger')
             return render_template('setup_security.html')
         
+        # Validar longitud mínima de respuestas para seguridad
+        for question, answer in questions_answers:
+            if len(answer) < 8:
+                flash('Todas las respuestas deben tener al menos 8 caracteres para mayor seguridad', 'danger')
+                return render_template('setup_security.html')
+        
         # Verificar que no se repitan preguntas
         questions = [qa[0] for qa in questions_answers]
         if len(set(questions)) != 3:
@@ -919,7 +925,7 @@ def setup_security():
 
 
 @app.route("/forgot_password", methods=["GET", "POST"])
-@rate_limit(max_requests=15, window_minutes=30)  # 15 intentos cada 30 minutos
+@rate_limit(max_requests=5, window_minutes=30)  # 5 intentos cada 30 minutos (más restrictivo)
 def forgot_password():
     """Recuperar contraseña mediante preguntas de seguridad."""
     if request.method == "POST":
@@ -968,7 +974,7 @@ def forgot_password():
                 import bcrypt
                 import sqlite3
                 
-                password_hash = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt())
+                password_hash = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt(14))
                 
                 with sqlite3.connect(get_auth_manager().db_path) as conn:
                     cursor = conn.cursor()
