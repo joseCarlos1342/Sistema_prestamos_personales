@@ -46,10 +46,11 @@ class InitialSetup:
         1. No queden credenciales por defecto activas
         2. No queden usuarios antiguos que puedan ser una vulnerabilidad
         3. Solo existe UN usuario administrador con credenciales seguras
+        4. No quedan preguntas de seguridad huérfanas en la base de datos
         """
         import sqlite3
         try:
-            # PASO 1: Eliminar TODOS los usuarios existentes
+            # PASO 1: Eliminar TODOS los usuarios existentes y sus datos relacionados
             # Esto previene que queden credenciales por defecto o usuarios antiguos
             try:
                 conn = sqlite3.connect(self.db_path)
@@ -59,6 +60,17 @@ class InitialSetup:
                 cursor.execute("SELECT username FROM usuarios")
                 old_users = [row[0] for row in cursor.fetchall()]
                 
+                # Contar registros a eliminar
+                cursor.execute("SELECT COUNT(*) FROM security_questions")
+                questions_count = cursor.fetchone()[0]
+                cursor.execute("SELECT COUNT(*) FROM security_logs")
+                logs_count = cursor.fetchone()[0]
+                
+                # IMPORTANTE: Eliminar datos relacionados ANTES de eliminar usuarios
+                # para evitar violación de foreign key y registros huérfanos
+                cursor.execute("DELETE FROM security_questions")
+                cursor.execute("DELETE FROM security_logs")
+                
                 # Eliminar TODOS los usuarios
                 cursor.execute("DELETE FROM usuarios")
                 conn.commit()
@@ -66,6 +78,9 @@ class InitialSetup:
                 
                 if old_users:
                     print(f"[SECURITY] Usuarios antiguos eliminados: {', '.join(old_users)}")
+                    print(f"[SECURITY] Preguntas de seguridad eliminadas: {questions_count}")
+                    print(f"[SECURITY] Logs de seguridad eliminados: {logs_count}")
+                    print(f"[SECURITY] Base de datos limpia - estado inicial restaurado")
             except Exception as e:
                 print(f"[ERROR] No se pudieron eliminar usuarios antiguos: {e}")
                 return False
