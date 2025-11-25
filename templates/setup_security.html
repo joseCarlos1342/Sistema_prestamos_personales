@@ -21,14 +21,44 @@
                 {% endif %}
             {% endwith %}
             
-            <div class="info-box">
-                <span class="icon">🛡️</span>
-                <strong>Consejos de Seguridad para sus Respuestas</strong><br>
-                • Use respuestas de <strong>mínimo 8 caracteres</strong><br>
-                • Evite respuestas simples como "Max", "Lima" o "San José"<br>
-                • Agregue detalles: "Mi primer perro Max en el año 2010"<br>
-                • No use información fácilmente encontrable en redes sociales<br>
-                • Las respuestas no distinguen mayúsculas/minúsculas
+            <div class="security-tips-card">
+                <div class="security-tips-header">
+                    <span class="security-icon">🛡️</span>
+                    <h3>Consejos de Seguridad</h3>
+                </div>
+                <div class="security-tips-grid">
+                    <div class="security-tip-item">
+                        <span class="tip-icon">✓</span>
+                        <div class="tip-content">
+                            <strong>Mínimo 8 caracteres</strong>
+                            <p>Use respuestas largas y únicas</p>
+                        </div>
+                    </div>
+                    <div class="security-tip-item">
+                        <span class="tip-icon">✓</span>
+                        <div class="tip-content">
+                            <strong>Evite respuestas obvias</strong>
+                            <p>No use "Max", "Lima" o "San José"</p>
+                        </div>
+                    </div>
+                    <div class="security-tip-item">
+                        <span class="tip-icon">✓</span>
+                        <div class="tip-content">
+                            <strong>Agregue contexto</strong>
+                            <p>"Mi perro Max en el año 2010"</p>
+                        </div>
+                    </div>
+                    <div class="security-tip-item">
+                        <span class="tip-icon">✓</span>
+                        <div class="tip-content">
+                            <strong>Privacidad primero</strong>
+                            <p>No use info de redes sociales</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="security-note">
+                    <span>💡</span> Las respuestas no distinguen mayúsculas/minúsculas
+                </div>
             </div>
             
             <form method="POST" action="{{ url_for('setup_security') }}">
@@ -112,7 +142,7 @@
                 </div>
                 
                 <div class="form-actions">
-                    <button type="submit" class="setup-btn">
+                    <button type="submit" class="btn btn--primary btn--full btn--blue">
                         🔒 Guardar Configuración de Seguridad
                     </button>
                     
