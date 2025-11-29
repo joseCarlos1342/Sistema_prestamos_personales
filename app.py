@@ -56,6 +56,7 @@ from db import (
     get_db_connection, crear_base_datos,
     migrar_agregar_tipo_abono, migrar_agregar_frecuencia_pago,
     migrar_agregar_distribucion_abono, migrar_agregar_datos_json_logs,
+    migrar_agregar_estado_prestamo,
     migrar_crear_tabla_riesgo, migrar_crear_tabla_clientes,
     migrar_crear_tablas_consolidacion, migrar_crear_tabla_refinanciamiento,
     migrar_crear_tablas_flujo_caja,
@@ -7110,6 +7111,7 @@ def _ejecutar_migraciones() -> None:
         migrar_agregar_frecuencia_pago,
         migrar_agregar_distribucion_abono,
         migrar_agregar_datos_json_logs,
+        migrar_agregar_estado_prestamo,  # CRÍTICO: Para tracking de préstamos refinanciados/consolidados
         migrar_crear_tabla_riesgo,
         migrar_crear_tabla_clientes,
         migrar_crear_tablas_consolidacion,

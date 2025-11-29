@@ -99,12 +99,27 @@ class AuthManager:
             conn.close()
     
     def _create_default_admin(self):
-        """Crea el usuario administrador por defecto."""
+        """Crea el usuario administrador por defecto SOLO si no hay usuarios."""
+        conn = self._get_connection()
         try:
+            cursor = conn.cursor()
+            
+            # Verificar si existen usuarios en la base de datos
+            cursor.execute("SELECT COUNT(*) FROM usuarios")
+            count = cursor.fetchone()[0]
+            
+            if count > 0:
+                # Ya existen usuarios, no crear admin por defecto
+                return
+            
+            # Solo crear admin por defecto si la tabla está vacía
             self.create_user('admin', '55118189')
             pass  # Usuario admin creado silenciosamente
         except ValueError:
             pass  # Usuario ya existe
+        finally:
+            conn.close()
+
     
     def is_using_default_credentials(self) -> bool:
         """Verifica si las credenciales por defecto (admin/55118189) están activas."""

@@ -198,6 +198,8 @@ def migrar_agregar_distribucion_abono() -> None:
             pass
 
 
+
+
 def migrar_agregar_datos_json_logs() -> None:
     """
     Agrega la columna datos_json a la tabla logs si no existe.
@@ -217,6 +219,51 @@ def migrar_agregar_datos_json_logs() -> None:
                 print("[INFO] Columna 'datos_json' agregada a 'logs'")
         except Exception as e:
             print(f"[ERROR] No se pudo agregar la columna 'datos_json' a 'logs': {e}")
+
+
+def migrar_agregar_estado_prestamo() -> None:
+    """
+    Agrega el campo 'estado' a la tabla prestamos para tracking del ciclo de vida.
+    
+    Estados posibles:
+    - 'activo': Préstamo activo con saldo pendiente
+    - 'pagado': Préstamo completamente saldado
+    - 'refinanciado': Préstamo cerrado por refinanciamiento
+    - 'consolidado': Préstamo cerrado por consolidación
+    
+    Este campo es crítico para evitar duplicación en métricas contables
+    cuando se refinancian o consolidan préstamos.
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        try:
+            # Verificar si la columna ya existe
+            cursor.execute("PRAGMA table_info(prestamos)")
+            columns = cursor.fetchall()
+            column_names = [col[1] for col in columns]
+            
+            if 'estado' not in column_names:
+                # Agregar columna con valor por defecto 'activo'
+                cursor.execute("ALTER TABLE prestamos ADD COLUMN estado TEXT DEFAULT 'activo'")
+                
+                # Actualizar préstamos existentes a 'activo'
+                cursor.execute("UPDATE prestamos SET estado = 'activo' WHERE estado IS NULL")
+                
+                # Crear índice para optimización de consultas por estado
+                cursor.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_prestamos_estado 
+                    ON prestamos(estado)
+                """)
+                
+                conn.commit()
+                print("[INFO] Columna 'estado' agregada a 'prestamos' con índice")
+                print("[INFO] Préstamos existentes marcados como 'activo'")
+            else:
+                print("[INFO] Columna 'estado' ya existe en 'prestamos'")
+                
+        except Exception as e:
+            print(f"[ERROR] No se pudo agregar la columna 'estado' a 'prestamos': {e}")
+
 
 
 def migrar_crear_tabla_riesgo() -> None:
@@ -393,7 +440,10 @@ def actualizar_prestamo(
 
 def eliminar_prestamo_bd(prestamo_id: int) -> bool:
     """
-    Elimina un préstamo de la base de datos.
+    Elimina un préstamo y TODOS sus registros relacionados.
+    
+    IMPORTANTE: Elimina registros en orden correcto (hijos primero) para evitar
+    violaciones de foreign key constraints. Maneja tablas faltantes gracefully.
     
     Args:
         prestamo_id: ID del préstamo a eliminar
@@ -401,11 +451,100 @@ def eliminar_prestamo_bd(prestamo_id: int) -> bool:
     Returns:
         True si se eliminó correctamente, False si no se encontró
     """
-    with get_db_connection() as conn:
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM prestamos WHERE id = ?", (prestamo_id,))
-        conn.commit()
-        return cursor.rowcount > 0
+    def safe_delete(cursor, table: str, condition: str, params: tuple) -> int:
+        """Helper para eliminar con manejo de tablas faltantes."""
+        try:
+            cursor.execute(f"DELETE FROM {table} WHERE {condition}", params)
+            return cursor.rowcount
+        except sqlite3.OperationalError as e:
+            if "no such table" in str(e):
+                return 0  # Tabla no existe, continuar
+            raise  # Otro error, re-raise
+    
+    try:
+        # Variables para guardar datos del log (fuera de transacción)
+        log_data = None
+        
+        with get_db_transaction() as conn:
+            cursor = conn.cursor()
+            
+            # Verificar que el préstamo existe
+            cursor.execute("""
+                SELECT nombre_cliente, monto, COALESCE(estado, 'activo')
+                FROM prestamos WHERE id = ?
+            """, (prestamo_id,))
+            prestamo_data = cursor.fetchone()
+            
+            if not prestamo_data:
+                return False
+            
+            nombre_cliente, monto, estado = prestamo_data
+            counts = {}
+            
+            # 1. Eliminar abonos
+            counts['abonos'] = safe_delete(cursor, 'abonos', 'prestamo_id = ?', (prestamo_id,))
+            
+            # 2. Eliminar clasificaciones de riesgo
+            counts['riesgo'] = safe_delete(cursor, 'prestamos_riesgo', 'prestamo_id = ?', (prestamo_id,))
+            
+            # 3. Eliminar movimientos de flujo (puede no existir)
+            counts['flujo'] = safe_delete(cursor, 'movimientos_flujo', 'prestamo_id = ?', (prestamo_id,))
+            
+            # 4. Eliminar refinanciamientos (ambos lados)
+            ref_orig = safe_delete(cursor, 'refinanciamientos', 'prestamo_original_id = ?', (prestamo_id,))
+            ref_nuevo = safe_delete(cursor, 'refinanciamientos', 'prestamo_refinanciado_id = ?', (prestamo_id,))
+            counts['refinanciamientos'] = ref_orig + ref_nuevo
+            
+            # 5. Eliminar consolidaciones
+            counts['consolidaciones'] = safe_delete(cursor, 'consolidacion_prestamos', 'prestamo_original_id = ?', (prestamo_id,))
+            
+            # 6. Eliminar condonaciones
+            counts['condonaciones'] = safe_delete(cursor, 'condonaciones_interes', 'prestamo_id = ?', (prestamo_id,))
+            
+            # 7. Eliminar intereses extra
+            counts['intereses_extra'] = safe_delete(cursor, 'intereses_extra', 'prestamo_id = ?', (prestamo_id,))
+            
+            # 8. FINALMENTE: Eliminar préstamo
+            cursor.execute("DELETE FROM prestamos WHERE id = ?", (prestamo_id,))
+            if cursor.rowcount == 0:
+                return False
+            
+            # Guardar datos para log (FUERA de transacción para evitar lock)
+            log_data = {
+                'prestamo_id': prestamo_id,
+                'cliente': nombre_cliente,
+                'monto': monto,
+                'estado': estado,
+                'total_eliminados': sum(counts.values()),
+                'counts': counts
+            }
+            
+        # LOG FUERA DE TRANSACCIÓN para evitar "database is locked"
+        if log_data:
+            try:
+                registrar_log(
+                    "Eliminación de préstamo",
+                    f"Préstamo #{log_data['prestamo_id']} - Cliente: {log_data['cliente']}, Monto: {log_data['monto']}, Estado: {log_data['estado']} | {log_data['total_eliminados']} registros relacionados",
+                    {
+                        "prestamo_id": log_data['prestamo_id'],
+                        "cliente": log_data['cliente'],
+                        "monto": log_data['monto'],
+                        "estado": log_data['estado'],
+                        "registros_eliminados": log_data['counts']
+                    }
+                )
+            except Exception as log_error:
+                print(f"[WARNING] Error registrando log de eliminación: {log_error}")
+            
+            print(f"[INFO] Préstamo #{log_data['prestamo_id']} eliminado con {log_data['total_eliminados']} registros relacionados")
+        
+        return True
+            
+    except Exception as e:
+        print(f"[ERROR] Error eliminando préstamo {prestamo_id}: {e}")
+        raise
+
+
 
 
 def eliminar_abonos_por_prestamo(prestamo_id: int) -> int:
@@ -427,14 +566,19 @@ def eliminar_abonos_por_prestamo(prestamo_id: int) -> int:
 
 def listar_prestamos() -> List[Tuple]:
     """
-    Obtiene la lista de todos los préstamos.
+    Obtiene la lista de todos los préstamos activos y pagados.
+    Excluye préstamos refinanciados o consolidados para evitar duplicación.
     
     Returns:
         Lista de tuplas con información de préstamos
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM prestamos ORDER BY fecha DESC LIMIT 1000")
+        cursor.execute("""
+            SELECT * FROM prestamos 
+            WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
+            ORDER BY fecha DESC LIMIT 1000
+        """)
         return cursor.fetchall()
 
 
@@ -1011,12 +1155,27 @@ def obtener_saldo_pendiente(prestamo_id: int) -> float:
     Calcula el saldo pendiente total de un préstamo usando la nueva lógica.
     Incluye capital, intereses corrientes e intereses de mora, menos condonaciones.
     
+    IMPORTANTE: Si el préstamo está refinanciado o consolidado, retorna 0
+    para evitar duplicación en métricas contables.
+    
     Args:
         prestamo_id: ID del préstamo
         
     Returns:
         Saldo pendiente total
     """
+    # Verificar estado del préstamo
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT estado FROM prestamos WHERE id = ?", (prestamo_id,))
+        result = cursor.fetchone()
+        
+        if result:
+            estado = result[0] or 'activo'
+            # Si está refinanciado o consolidado, el saldo es 0
+            if estado in ('refinanciado', 'consolidado'):
+                return 0.0
+    
     saldo_info = calcular_saldo_total_pendiente(prestamo_id)
     return saldo_info['total']
 
@@ -3984,12 +4143,20 @@ def ejecutar_refinanciamiento(
 
             nuevo_prestamo_id = cursor.lastrowid
 
-            # 2. Marcar préstamo original como refinanciado
+            # 2. CRÍTICO: Cerrar préstamo original por refinanciamiento
+            # Crear abono especial que liquida el saldo pendiente
+            cursor.execute("""
+                INSERT INTO abonos (prestamo_id, monto, fecha, tipo, observaciones, monto_capital)
+                VALUES (?, ?, ?, 'refinanciamiento', 'Saldo liquidado por refinanciamiento en préstamo #' || ?, ?)
+            """, (prestamo_id, saldo_pendiente, fecha_refinanciamiento, nuevo_prestamo_id, saldo_pendiente))
+            
+            # Marcar préstamo original con estado 'refinanciado'
             obs_original = f"[REFINANCIADO] en préstamo #{nuevo_prestamo_id} el {fecha_refinanciamiento}"
-
+            
             cursor.execute("""
                 UPDATE prestamos
-                SET observaciones = COALESCE(observaciones || ' ', '') || ?
+                SET observaciones = COALESCE(observaciones || ' ', '') || ?,
+                    estado = 'refinanciado'
                 WHERE id = ?
             """, (obs_original, prestamo_id))
 
