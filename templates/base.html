@@ -157,13 +157,13 @@
     <!-- Sistema de estilos ITCSS + BEM -->
     <link
       rel="stylesheet"
-      href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS"
+      href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
     />
 
     <!-- Precargar recursos críticos -->
     <link
       rel="preload"
-      href="{{ url_for('static', filename='css/app.css') }}?v=20250915-SMOOTH-TRANSITIONS"
+      href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
       as="style"
     />
 
@@ -324,7 +324,7 @@
     </main>
 
     <!-- CSRF Helper (cargar antes que otros scripts) -->
-    <script src="{{ url_for('static', filename='js/csrf-helper.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/csrf-helper.js') }}?v={{ static_version }}"></script>
 
     {% block scripts %} {% endblock %}
 

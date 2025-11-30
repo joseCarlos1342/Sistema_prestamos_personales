@@ -2,7 +2,7 @@
 {% block title %}Información del Sistema - Gestión de Préstamos{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/system_info.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/system_info.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block content %}

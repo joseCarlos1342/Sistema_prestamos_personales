@@ -2,7 +2,7 @@
 {% block title %}Registrar Abono{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/abonar.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/abonar.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block content %}
@@ -117,7 +117,7 @@
     </div>
 </main>
 
-<script src="{{ url_for('static', filename='js/validacion.js') }}"></script>
+<script src="{{ url_for('static', filename='js/validacion.js') }}?v={{ static_version }}"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     const buscarInput = document.getElementById('buscar_cliente');

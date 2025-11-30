@@ -2,7 +2,7 @@
 {% block title %}Dashboard y Estadísticas{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/dashboard_unificado.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/dashboard_unificado.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block head %}

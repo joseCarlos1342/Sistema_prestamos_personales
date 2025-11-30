@@ -102,8 +102,11 @@ from db import (
 )
 
 # =============================================================================
-# CONFIGURACIÓN DE LA APLICACIÓN
+# CONFIGURACIÓN DE LA APLICACIÓN FLASK
 # =============================================================================
+
+# Versión para cache busting de archivos estáticos
+STATIC_VERSION = "1.1.0"  # Incrementar cuando cambien CSS/JS
 
 app = Flask(__name__)
 config = get_config()
@@ -510,8 +513,11 @@ class LogManager:
 
 @app.context_processor
 def inyectar_alertas() -> Dict[str, int]:
-    """Inyecta contador de alertas en templates."""
-    return {'cantidad_alertas': len(obtener_alertas())}
+    """Inyecta el conteo de alertas en todas las plantillas."""
+    return {
+        'cantidad_alertas': len(obtener_alertas()),
+        'static_version': STATIC_VERSION  # Para cache busting
+    }
 
 # =============================================================================
 # FUNCIONES AUXILIARES INTERNAS
@@ -3984,6 +3990,7 @@ def _exportar_audit_csv(events, filters):
             'Content-Type': 'text/csv; charset=utf-8'
         }
     )
+
 
 
 def _exportar_audit_txt(events, filters):

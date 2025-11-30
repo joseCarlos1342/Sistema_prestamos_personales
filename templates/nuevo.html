@@ -2,7 +2,7 @@
 {% block title %}Nuevo Préstamo{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/nuevo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/nuevo.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block content %}
@@ -161,6 +161,6 @@
     </div>
 </main>
 
-<script src="{{ url_for('static', filename='js/validacion.js') }}"></script>
+<script src="{{ url_for('static', filename='js/validacion.js') }}?v={{ static_version }}"></script>
 
 {% endblock %}
