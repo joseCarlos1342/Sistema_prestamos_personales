@@ -1549,16 +1549,21 @@ def obtener_ganancias_totales() -> float:
     return float(total)
 
 
-def obtener_ganancias_mensuales() -> List[Tuple[str, float]]:
+def obtener_ganancias_mensuales(meses: Optional[int] = None) -> List[Tuple[str, float]]:
     """
-    Obtiene las ganancias por intereses cobrados agrupadas por mes,
-    considerando tanto abonos 'interes' como interés embebido en 'total' y
-    'capital_interes', además de 'interes_mora' y ganancias extras.
+    Obtiene las ganancias por intereses cobrados agrupadas por mes.
+    
+    Args:
+        meses: Opcional. Número de meses recientes a obtener.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
+        
+        limit_clause = f"LIMIT {meses}" if meses else ""
+        order_direction = "DESC" if meses else "ASC"
+        
         cursor.execute(
-            """
+            f"""
             SELECT 
                 strftime('%Y-%m', fecha) AS mes,
                 SUM(
@@ -1573,11 +1578,19 @@ def obtener_ganancias_mensuales() -> List[Tuple[str, float]]:
                 ) AS interes_mes
             FROM abonos
             GROUP BY mes
-            ORDER BY mes ASC
+            ORDER BY mes {order_direction}
+            {limit_clause}
             """
         )
         resultados = cursor.fetchall()
-    return [(row[0], float(row[1]) if row[1] else 0.0) for row in resultados]
+    
+    datos = [(row[0], float(row[1]) if row[1] else 0.0) for row in resultados]
+    
+    # Si pedimos los últimos X meses, vendrán en orden descendente, así que los invertimos
+    if meses:
+        datos.reverse()
+        
+    return datos
 
 
 def obtener_ganancias_extras() -> float:
@@ -1600,29 +1613,42 @@ def obtener_ganancias_extras() -> float:
     return float(total_extras)
 
 
-def obtener_total_condonaciones() -> float:
+def obtener_total_condonaciones():
     """
     Calcula el total de condonaciones otorgadas a clientes.
-    Incluye condonaciones de intereses corrientes y de mora.
+    Incluye condonaciones de capital, intereses corrientes y de mora.
 
     Returns:
-        Total de condonaciones otorgadas
+        Dict con desglose: {
+            'total': float,
+            'capital': float,
+            'intereses': float
+        }
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
             SELECT
+                COALESCE(SUM(capital_condonado), 0) as capital_condonado,
                 COALESCE(SUM(interes_corriente_condonado), 0) as corriente_condonado,
                 COALESCE(SUM(interes_mora_condonado), 0) as mora_condonado
             FROM prestamos
-            WHERE (interes_corriente_condonado IS NOT NULL AND interes_corriente_condonado > 0)
+            WHERE (capital_condonado IS NOT NULL AND capital_condonado > 0)
+               OR (interes_corriente_condonado IS NOT NULL AND interes_corriente_condonado > 0)
                OR (interes_mora_condonado IS NOT NULL AND interes_mora_condonado > 0)
         """)
         resultado = cursor.fetchone()
-        corriente = resultado[0] or 0
-        mora = resultado[1] or 0
+        capital = float(resultado[0] or 0)
+        corriente = float(resultado[1] or 0)
+        mora = float(resultado[2] or 0)
+        
+        intereses_total = corriente + mora
 
-    return float(corriente + mora)
+    return {
+        'total': capital + intereses_total,
+        'capital': capital,
+        'intereses': intereses_total
+    }
 
 
 def obtener_prestamos_entregados_mes() -> int:
@@ -6199,6 +6225,23 @@ def migrar_agregar_interes_extra() -> None:
                 raise
 
 
+def migrar_agregar_capital_condonado() -> None:
+    """
+    Agrega campo para registrar condonación de capital.
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("ALTER TABLE prestamos ADD COLUMN capital_condonado REAL DEFAULT 0")
+            print("Campo capital_condonado agregado a tabla prestamos")
+        except sqlite3.OperationalError as e:
+            if "duplicate column name" in str(e):
+                pass
+            else:
+                raise
+
+
 def condonar_interes_mora(prestamo_id: int, monto_a_condonar: float = None) -> bool:
     """
     Condona intereses de mora de un préstamo.
@@ -6310,6 +6353,67 @@ def condonar_interes_corriente(prestamo_id: int, monto_a_condonar: float = None)
         return True
 
 
+def condonar_capital(prestamo_id: int, monto_a_condonar: float = None) -> bool:
+    """
+    Condona capital pendiente de un préstamo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        monto_a_condonar: Monto específico a condonar. Si None, condona todo el capital pendiente
+        
+    Returns:
+        True si se pudo condonar exitosamente
+        
+    Raises:
+        ValueError: Si el préstamo no existe o el monto es inválido
+    """
+    if monto_a_condonar is not None and monto_a_condonar <= 0:
+        raise ValueError("El monto a condonar debe ser mayor que cero")
+    
+    with get_db_transaction() as conn:
+        cursor = conn.cursor()
+        
+        # Verificar que el préstamo existe
+        cursor.execute("""
+            SELECT id, capital_condonado, monto
+            FROM prestamos 
+            WHERE id = ?
+        """, (prestamo_id,))
+        prestamo = cursor.fetchone()
+        if not prestamo:
+            raise ValueError(f"No existe un préstamo con ID {prestamo_id}")
+        
+        _, capital_ya_condonado, monto_total = prestamo
+        capital_ya_condonado = capital_ya_condonado or 0
+        
+        # Calcular capital pendiente usando la función oficial
+        saldo_detalle = calcular_saldo_total_pendiente(prestamo_id)
+        capital_pendiente = saldo_detalle['capital_pendiente']
+        
+        if capital_pendiente <= 0:
+            raise ValueError("No hay capital pendiente para condonar")
+        
+        # Determinar el monto a condonar
+        if monto_a_condonar is None:
+            monto_condonado = capital_pendiente
+        else:
+            monto_condonado = min(monto_a_condonar, capital_pendiente)
+        
+        # Actualizar el monto total condonado
+        nuevo_total_condonado = capital_ya_condonado + monto_condonado
+        
+        cursor.execute("""
+            UPDATE prestamos 
+            SET capital_condonado = ? 
+            WHERE id = ?
+        """, (nuevo_total_condonado, prestamo_id))
+        
+        # Invalidar cachés después de la actualización
+        invalidate_cache()
+        
+        return True
+
+
 
 
 
@@ -6353,6 +6457,46 @@ def eliminar_condonacion_interes_corriente(prestamo_id: int) -> bool:
         return False
 
 
+def eliminar_condonacion_capital(prestamo_id: int) -> bool:
+    """
+    Elimina (deshace) la condonación de capital de un préstamo.
+    Resetea el campo capital_condonado a 0.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        True si la operación fue exitosa, False en caso contrario
+    """
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            
+            # Verificar que existe condonación de capital
+            cursor.execute("SELECT capital_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
+            resultado = cursor.fetchone()
+            if not resultado or (resultado[0] or 0) <= 0:
+                return False  # No hay condonación para eliminar
+            
+            # Resetear la condonación de capital
+            cursor.execute("""
+                UPDATE prestamos 
+                SET capital_condonado = 0
+                WHERE id = ?
+            """, (prestamo_id,))
+            
+            conn.commit()
+            
+            # Invalidar cachés
+            invalidate_cache()
+            
+            return True
+            
+    except Exception:
+        return False
+
+
+
 def obtener_condonaciones_activas(prestamo_id: int) -> Dict[str, float]:
     """
     Obtiene las condonaciones activas de un préstamo.
@@ -6367,7 +6511,7 @@ def obtener_condonaciones_activas(prestamo_id: int) -> Dict[str, float]:
         cursor = conn.cursor()
         
         cursor.execute("""
-            SELECT interes_mora_condonado, interes_corriente_condonado 
+            SELECT interes_mora_condonado, interes_corriente_condonado, capital_condonado
             FROM prestamos 
             WHERE id = ?
         """, (prestamo_id,))
@@ -6376,10 +6520,11 @@ def obtener_condonaciones_activas(prestamo_id: int) -> Dict[str, float]:
         if resultado:
             return {
                 'interes_mora_condonado': resultado[0] or 0,
-                'interes_corriente_condonado': resultado[1] or 0
+                'interes_corriente_condonado': resultado[1] or 0,
+                'capital_condonado': resultado[2] or 0
             }
         
-        return {'interes_mora_condonado': 0, 'interes_corriente_condonado': 0}
+        return {'interes_mora_condonado': 0, 'interes_corriente_condonado': 0, 'capital_condonado': 0}
 
 
 def _calcular_interes_requerido_hasta_fecha(
@@ -6425,7 +6570,14 @@ def _calcular_interes_requerido_hasta_fecha(
             WHERE prestamo_id = ?
         """, (prestamo_id,))
         capital_pagado = cursor.fetchone()[0] or 0
-        capital_pendiente = max(0, monto_total - capital_pagado)
+        
+        # Obtener capital condonado
+        cursor.execute("SELECT capital_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
+        resultado_condonacion = cursor.fetchone()
+        capital_condonado = resultado_condonacion[0] if resultado_condonacion and resultado_condonacion[0] else 0
+        
+        # Capital pendiente = monto total - capital pagado - capital condonado
+        capital_pendiente = max(0, monto_total - capital_pagado - capital_condonado)
         
         # CORRECCIÓN: Si no hay capital pendiente pero SÍ se pagó capital,
         # aún puede haber interés pendiente sobre el monto original
@@ -6770,18 +6922,26 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
         
         monto_total, tasa_interes, fecha_prestamo = resultado
         
-        # 1. Calcular capital pendiente
+        # 1. Calcular capital pendiente (considerando condonaciones)
         cursor.execute("""
-            SELECT SUM(CASE 
-                WHEN tipo = 'capital' THEN monto 
-                WHEN tipo = 'total' THEN monto_capital 
+            SELECT 
+                SUM(CASE 
+                    WHEN tipo = 'capital' THEN monto 
+                    WHEN tipo = 'total' THEN monto_capital 
                 ELSE 0 
             END) 
             FROM abonos 
             WHERE prestamo_id = ?
         """, (prestamo_id,))
         capital_pagado = cursor.fetchone()[0] or 0
-        capital_pendiente = max(0, monto_total - capital_pagado)
+        
+        # Obtener capital condonado
+        cursor.execute("SELECT capital_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
+        resultado_condonacion = cursor.fetchone()
+        capital_condonado = resultado_condonacion[0] if resultado_condonacion and resultado_condonacion[0] else 0
+        
+        # Capital pendiente = monto total - capital pagado - capital condonado
+        capital_pendiente = max(0, monto_total - capital_pagado - capital_condonado)
         
         # 2. Calcular interés corriente usando la nueva lógica simplificada
         interes_corriente_pendiente = _calcular_interes_corriente_simplificado(
@@ -7175,7 +7335,7 @@ def _distribuir_abono_cuotas_sin_mora(
 def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
     """
     Determina si un préstamo está completamente saldado considerando:
-    - Capital pagado
+    - Capital pagado + capital condonado
     - Intereses corrientes pagados
     - Intereses de mora pagados o condonados
     
@@ -7188,9 +7348,9 @@ def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
     with get_db_connection() as conn:
         cursor = conn.cursor()
         
-        # Obtener información del préstamo
+        # Obtener información del préstamo (INCLUYE capital_condonado)
         cursor.execute("""
-            SELECT monto, interes, cuotas, frecuencia_pago, interes_mora_condonado 
+            SELECT monto, interes, cuotas, frecuencia_pago, interes_mora_condonado, capital_condonado
             FROM prestamos 
             WHERE id = ?
         """, (prestamo_id,))
@@ -7198,8 +7358,9 @@ def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
         if not resultado:
             return False
         
-        monto_total, tasa_interes, cuotas, frecuencia_pago, interes_mora_condonado = resultado
+        monto_total, tasa_interes, cuotas, frecuencia_pago, interes_mora_condonado, capital_condonado = resultado
         interes_mora_condonado = interes_mora_condonado or 0
+        capital_condonado = capital_condonado or 0
         
         # 1. Verificar capital pagado
         cursor.execute("""
@@ -7214,8 +7375,9 @@ def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
         """, (prestamo_id,))
         capital_pagado = cursor.fetchone()[0] or 0
         
-        # Capital debe estar completamente pagado
-        if capital_pagado < monto_total - 0.01:
+        # CORREGIDO: Capital debe estar completamente pagado (considerando condonaciones)
+        # capital_pagado + capital_condonado >= monto_total
+        if capital_pagado + capital_condonado < monto_total - 0.01:
             return False
         
         # 2. Usar la misma lógica que calcular_saldo_total_pendiente para consistencia

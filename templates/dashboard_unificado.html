@@ -84,8 +84,11 @@
             <span class="card-info-icono" aria-hidden="true">🎁</span>
             <div class="card-info-contenido">
                 <h3>Condonaciones</h3>
-                <p class="card-valor">${{ "{:,.2f}".format(total_condonaciones) }}</p>
-                <p class="card-secundario">Intereses perdonados</p>
+                <p class="card-valor">${{ "{:,.2f}".format(total_condonaciones.total) }}</p>
+                <p class="card-secundario">
+                    💵 Capital: ${{ "{:,.2f}".format(total_condonaciones.capital) }}<br>
+                    💰 Intereses: ${{ "{:,.2f}".format(total_condonaciones.intereses) }}
+                </p>
             </div>
         </article>
 
@@ -215,6 +218,12 @@
             </table>
         </div>
     </section>
+
+    <div class="export-section">
+        <a href="{{ url_for('exportar_informe_negocio') }}" class="btn-exportar">
+            <span class="btn-exportar-icon">📊</span> Descargar informe
+        </a>
+    </div>
 
     <nav class="navegacion-principal mt-30">
         <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>

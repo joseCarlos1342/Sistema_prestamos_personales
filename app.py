@@ -62,6 +62,7 @@ from db import (
     migrar_crear_tablas_flujo_caja,
     migrar_agregar_fecha_vencimiento,
     migrar_agregar_condonacion_interes, migrar_agregar_interes_extra,
+    migrar_agregar_capital_condonado,  # Migración de capital condonado
     obtener_saldos_pendientes_lote,  # FASE 3: Optimización N+1
     # Funciones de sesiones activas
     registrar_sesion_activa, actualizar_ultima_actividad, obtener_sesiones_activas,
@@ -78,8 +79,8 @@ from db import (
     obtener_alertas, obtener_alertas_vencidas, proyectar_cuotas, simular_prestamo,
     registrar_log, obtener_logs, obtener_estadisticas_logs, obtener_estadisticas_riesgo,
     obtener_intereses_totales_pendientes, obtener_intereses_totales_pendientes_corregido,
-    condonar_interes_corriente, esta_prestamo_completamente_saldado,
-    eliminar_condonacion_interes_corriente,
+    condonar_interes_corriente, condonar_capital, esta_prestamo_completamente_saldado,
+    eliminar_condonacion_interes_corriente, eliminar_condonacion_capital,
     obtener_condonaciones_activas,
     obtener_prestamos_por_riesgo, poblar_datos_clientes_existentes,
     obtener_tendencias_cliente_simplificadas, actualizar_puntaje_cliente,
@@ -2172,6 +2173,127 @@ def index():
                          resumen=resumen, filtro=filtro)
 
 
+@app.route("/exportar-informe-negocio")
+@login_required
+def exportar_informe_negocio():
+    """Genera y descarga informe ejecutivo en PDF con métricas del negocio."""
+    try:
+        from pdf_report import generar_informe_pdf
+        from datetime import datetime
+        
+        # Recopilar métricas del negocio
+        metricas = _recopilar_metricas_negocio()
+        
+        # Generar PDF
+        pdf_buffer = generar_informe_pdf(metricas)
+        
+        # Nombre del archivo con fecha
+        fecha_actual = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"informe_ejecutivo_{fecha_actual}.pdf"
+        
+        # Enviar PDF al cliente
+        from flask import send_file
+        return send_file(
+            pdf_buffer,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=filename
+        )
+        
+    except Exception as e:
+        print(f"[ERROR] Error generando PDF: {e}")
+        import traceback
+        traceback.print_exc()
+        flash(f"Error al generar el informe PDF: {str(e)}", "danger")
+        return redirect(url_for('index'))
+
+
+def _recopilar_metricas_negocio() -> dict:
+    """
+    Recopila todas las métricas necesarias para el informe ejecutivo.
+    
+    Returns:
+        Diccionario con métricas del negocio
+    """
+    from datetime import datetime
+    
+    prestamos = listar_prestamos()
+    prestamos_con_saldo = _procesar_prestamos_con_saldo(prestamos)
+    
+    # Métricas básicas
+    capital_activo = sum(p['saldo'] for p in prestamos_con_saldo)
+    prestamos_activos = len([p for p in prestamos_con_saldo if p['saldo'] > 0])
+    
+    # Calcular tasa de recuperación
+    total_entregado = obtener_inversion_total()
+    total_recuperado = sum(contar_abonos() for _ in [1])  # Simplificado
+    tasa_recuperacion = (total_recuperado / total_entregado * 100) if total_entregado > 0 else 0
+    
+    # Intereses pendientes
+    intereses_pendientes = obtener_interes_estimado()
+    
+    # Métricas mensuales
+    entregado_mes = obtener_prestamos_entregados_mes()
+    recuperado_mes = obtener_total_recuperado_mes()
+    
+    # Performance financiero
+    ingresos_totales = obtener_ganancias_totales()
+    ganancias_estimadas = obtener_ganancias_totales()  # Usar la misma para estimado
+    rotacion_cartera_data = obtener_rotacion_cartera()
+    if rotacion_cartera_data:
+        # Calcular promedio de préstamos pagados por mes
+        rotacion_cartera = sum(item[1] for item in rotacion_cartera_data) / len(rotacion_cartera_data)
+    else:
+        rotacion_cartera = 0
+    
+    # Ganancias mensuales (últimos 6 meses)
+    ganancias_mensuales_data = obtener_ganancias_mensuales(meses=6)
+    
+    # Top clientes por saldo pendiente
+    top_clientes = sorted(
+        [{'nombre': p['cliente'], 'saldo': p['saldo'], 'total_abonado': 0} 
+         for p in prestamos_con_saldo if p['saldo'] > 0],
+        key=lambda x: x['saldo'],
+        reverse=True
+    )[:10]
+    
+    # Operational
+    total_transacciones = contar_abonos()
+    total_clientes = len(set(p['nombre_cliente'] for p in prestamos))
+    proyeccion_30_dias = intereses_pendientes * 0.1  # Estimación simplificada
+    alertas_activas = len(obtener_alertas())
+    
+    # ROI (estimación)
+    roi_promedio = (ingresos_totales / total_entregado * 100) if total_entregado > 0 else 0
+    
+    return {
+        # KPIs principales
+        'capital_activo': capital_activo,
+        'prestamos_activos': prestamos_activos,
+        'tasa_recuperacion': tasa_recuperacion,
+        'intereses_pendientes': intereses_pendientes,
+        'entregado_mes': entregado_mes,
+        'recuperado_mes': recuperado_mes,
+        
+        # Performance financiero
+        'ingresos_totales': ingresos_totales,
+        'ganancias_estimadas': ganancias_estimadas,
+        'roi_promedio': roi_promedio,
+        'rotacion_cartera': rotacion_cartera,
+        'ganancias_mensuales': ganancias_mensuales_data,
+        
+        # Clientes
+        'top_clientes': top_clientes,
+        
+        # Operacional
+        'total_transacciones': total_transacciones,
+        'total_clientes': total_clientes,
+        'proyeccion_30_dias': proyeccion_30_dias,
+        'alertas_activas': alertas_activas,
+    }
+
+
+
 @app.route("/nuevo", methods=["GET", "POST"])
 @login_required
 @rate_limit_forms(max_requests=15, window_minutes=10)
@@ -2582,6 +2704,77 @@ def condonar_interes_corriente_route(prestamo_id: int):
 
 
 
+@app.route("/condonar_capital/<int:prestamo_id>", methods=["POST"])
+@login_required
+@validate_csrf_token
+def condonar_capital_route(prestamo_id: int):
+    """
+    Condona el capital pendiente de un préstamo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        Redirección a la página de historial del préstamo
+    """
+    try:
+        # Obtener información del cliente para el log
+        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
+        if not info_cliente:
+            flash("No se encontró información del préstamo", "danger")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Obtener monto actual de capital pendiente
+        saldo_detalle = calcular_saldo_total_pendiente(prestamo_id)
+        capital_total = saldo_detalle['capital_pendiente']
+        
+        # Obtener monto a condonar del formulario
+        monto_condonar_str = request.form.get('monto_condonar_capital', '').strip()
+        
+        if monto_condonar_str:
+            try:
+                monto_condonar = float(monto_condonar_str)
+                if monto_condonar <= 0:
+                    flash("El monto a condonar debe ser mayor a 0", "danger")
+                    return redirect(url_for("historial", prestamo_id=prestamo_id))
+                elif monto_condonar > capital_total:
+                    flash(f"El monto a condonar (${monto_condonar:,.2f}) no puede ser mayor al capital pendiente (${capital_total:,.2f})", "danger")
+                    return redirect(url_for("historial", prestamo_id=prestamo_id))
+            except ValueError:
+                flash("Monto a condonar inválido", "danger")
+                return redirect(url_for("historial", prestamo_id=prestamo_id))
+        else:
+            # Si no se especifica monto, condonar todo
+            monto_condonar = None
+        
+        # Condonar capital (parcial o total)
+        if condonar_capital(prestamo_id, monto_condonar):
+            # Determinar el monto realmente condonado
+            monto_realmente_condonado = monto_condonar if monto_condonar else capital_total
+            
+            # Registrar en el log
+            registrar_log(
+                "Condonación de capital",
+                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
+                f"Monto condonado: ${monto_realmente_condonado:,.2f}",
+                {
+                    "prestamo_id": prestamo_id,
+                    "cliente": info_cliente['nombre'],
+                    "tipo_condonacion": "capital",
+                    "monto_condonado": monto_realmente_condonado,
+                    "monto_personalizado": monto_condonar is not None
+                }
+            )
+            
+            flash(f"Capital condonado: ${monto_realmente_condonado:,.2f}", "success")
+        else:
+            flash("Error al condonar el capital", "danger")
+            
+    except Exception as e:
+        flash(f"Error al condonar capital: {e}", "danger")
+    
+    return redirect(url_for("historial", prestamo_id=prestamo_id))
+
 
 @app.route("/eliminar_condonacion_corriente/<int:prestamo_id>", methods=["POST"])
 @login_required
@@ -2632,6 +2825,59 @@ def eliminar_condonacion_corriente_route(prestamo_id: int):
             
     except Exception as e:
         flash(f"Error al eliminar condonación corriente: {e}", "danger")
+    
+    return redirect(url_for("historial", prestamo_id=prestamo_id))
+
+
+@app.route("/eliminar_condonacion_capital/<int:prestamo_id>", methods=["POST"])
+@login_required
+@validate_csrf_token
+def eliminar_condonacion_capital_route(prestamo_id: int):
+    """
+    Elimina (deshace) la condonación de capital de un préstamo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        
+    Returns:
+        Redirección a la página de historial del préstamo
+    """
+    try:
+        # Obtener información del cliente para el log
+        info_cliente = _obtener_info_cliente_prestamo(prestamo_id)
+        if not info_cliente:
+            flash("No se encontró información del préstamo", "danger")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Obtener monto actual condonado antes de eliminar
+        condonaciones = obtener_condonaciones_activas(prestamo_id)
+        monto_condonado = condonaciones.get('capital_condonado', 0)
+        
+        if monto_condonado <= 0:
+            flash("No hay condonación de capital para eliminar", "warning")
+            return redirect(url_for("historial", prestamo_id=prestamo_id))
+        
+        # Eliminar la condonación
+        if eliminar_condonacion_capital(prestamo_id):
+            # Registrar en el log
+            registrar_log(
+                "Eliminación de condonación de capital",
+                f"Cliente: {info_cliente['nombre']}, Préstamo ID: {prestamo_id}, " +
+                f"Monto restaurado: ${monto_condonado:,.2f}",
+                {
+                    "prestamo_id": prestamo_id,
+                    "cliente": info_cliente['nombre'],
+                    "tipo_accion": "eliminar_condonacion_capital",
+                    "monto_restaurado": monto_condonado
+                }
+            )
+            
+            flash(f"Condonación de capital eliminada. Monto restaurado: ${monto_condonado:,.2f}", "success")
+        else:
+            flash("Error al eliminar la condonación de capital", "danger")
+            
+    except Exception as e:
+        flash(f"Error al eliminar condonación de capital: {e}", "danger")
     
     return redirect(url_for("historial", prestamo_id=prestamo_id))
 
@@ -2997,7 +3243,7 @@ def _obtener_datos_estadisticas() -> Dict[str, Any]:
         'total_ganancias': total_ganancias,
         'ganancias_extras': ganancias_extras,
         'total_condonaciones': total_condonaciones,
-        'balance_neto': ganancias_extras - total_condonaciones,
+        'balance_neto': ganancias_extras - total_condonaciones['total'],
         'ganancias_mensuales': ganancias_mensuales,
         'ganancias_mensuales_con_acumulado': ganancias_mensuales_con_acumulado,
         'rotacion': rotacion,
@@ -7122,6 +7368,7 @@ def _ejecutar_migraciones() -> None:
         # migrar_agregar_condonacion_mora - eliminado en sistema simplificado,
         migrar_agregar_condonacion_interes,
         migrar_agregar_interes_extra,
+        migrar_agregar_capital_condonado,  # Condonación de capital
         migrar_crear_tabla_sesiones_activas
     ]
     

@@ -16,7 +16,7 @@
     box-sizing: border-box;
 }
 
-.seccion-principal > header {
+.seccion-principal>header {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -29,7 +29,10 @@
 .titulo-con-icono .title-text {
     color: var(--color-fg);
 }
-.titulo-con-icono .title-icon { color: var(--color-fg); }
+
+.titulo-con-icono .title-icon {
+    color: var(--color-fg);
+}
 
 /* ===== HEADER PRINCIPAL ===== */
 .seccion-principal header {
@@ -396,6 +399,20 @@
     letter-spacing: 0.025em;
 }
 
+/* Centrar todo el contenido de la tabla de condonaciones */
+.fila-condonacion td {
+    text-align: center !important;
+}
+
+.fila-condonacion th {
+    text-align: center !important;
+}
+
+/* Centrar headers de la tabla de condonaciones */
+section[aria-labelledby="condonaciones-activas"] .tabla-historial thead th {
+    text-align: center !important;
+}
+
 /* ===== NAVEGACIÓN PRINCIPAL ===== */
 .navegacion-principal {
     text-align: center;
@@ -512,8 +529,8 @@
 /* Dark mode gradient styling for headers */
 :root[data-theme="dark"] .seccion-principal header {
     background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
+            rgba(23, 24, 28, 0.95) 0%,
+            rgba(30, 41, 59, 0.9) 100%) !important;
     backdrop-filter: blur(10px);
     border: 2px solid rgba(59, 130, 246, 0.3);
 }
@@ -545,20 +562,20 @@
 :root[data-crisis="medium"] .acciones-condonacion::before,
 :root[data-crisis="medium"] .tabla-contenedor::before {
     background: linear-gradient(90deg,
-        var(--color-warning) 0%,
-        var(--color-accent) 25%,
-        var(--color-primary) 50%,
-        var(--color-warning) 75%,
-        var(--color-warning) 100%);
+            var(--color-warning) 0%,
+            var(--color-accent) 25%,
+            var(--color-primary) 50%,
+            var(--color-warning) 75%,
+            var(--color-warning) 100%);
 }
 
 :root[data-crisis="high"] .info-item::before,
 :root[data-crisis="high"] .acciones-condonacion::before,
 :root[data-crisis="high"] .tabla-contenedor::before {
     background: linear-gradient(90deg,
-        var(--color-danger) 0%,
-        var(--color-warning) 25%,
-        var(--color-danger) 50%,
-        var(--color-warning) 75%,
-        var(--color-danger) 100%);
+            var(--color-danger) 0%,
+            var(--color-warning) 25%,
+            var(--color-danger) 50%,
+            var(--color-warning) 75%,
+            var(--color-danger) 100%);
 }

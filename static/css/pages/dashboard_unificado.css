@@ -32,11 +32,11 @@
 
 .seccion-principal header::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
     border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
     content: '';
     height: 4px;
@@ -138,9 +138,9 @@
 .separador-seccion,
 .separador-seccion-grande {
     background: linear-gradient(90deg,
-        transparent 0%,
-        var(--color-border) 50%,
-        transparent 100%);
+            transparent 0%,
+            var(--color-border) 50%,
+            transparent 100%);
     border: none;
     height: 1px;
     margin: var(--space-8) 0;
@@ -149,9 +149,9 @@
 
 .separador-seccion-grande {
     background: linear-gradient(90deg,
-        transparent 0%,
-        var(--color-primary-300) 50%,
-        transparent 100%);
+            transparent 0%,
+            var(--color-primary-300) 50%,
+            transparent 100%);
     height: 2px;
     margin: var(--space-12) 0;
 }
@@ -169,10 +169,9 @@
 .panel-grafico {
     backdrop-filter: blur(10px);
     background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(43, 108, 176, 0.03) 50%,
-        rgba(255, 255, 255, 0.9) 100%
-    );
+            rgba(255, 255, 255, 0.95) 0%,
+            rgba(43, 108, 176, 0.03) 50%,
+            rgba(255, 255, 255, 0.9) 100%);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-2xl);
     box-shadow: var(--shadow-2);
@@ -189,9 +188,9 @@
 
 .panel-grafico::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 50%,
-        var(--color-success) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 50%,
+            var(--color-success) 100%);
     content: '';
     height: 3px;
     left: 0;
@@ -327,10 +326,9 @@
 .tabla-contenedor {
     backdrop-filter: blur(10px);
     background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(43, 108, 176, 0.03) 50%,
-        rgba(255, 255, 255, 0.9) 100%
-    );
+            rgba(255, 255, 255, 0.95) 0%,
+            rgba(43, 108, 176, 0.03) 50%,
+            rgba(255, 255, 255, 0.9) 100%);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-2);
@@ -349,8 +347,8 @@
 
 .tabla-stats thead th {
     background: linear-gradient(135deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 100%);
+            var(--color-primary) 0%,
+            var(--color-accent) 100%);
     border: none;
     color: var(--color-primary-contrast);
     font-size: var(--fs-300);
@@ -385,8 +383,8 @@
 
 .tabla-stats tfoot td {
     background: linear-gradient(135deg,
-        rgba(var(--color-success-rgb), 0.1) 0%,
-        rgba(var(--color-primary-rgb), 0.05) 100%);
+            rgba(var(--color-success-rgb), 0.1) 0%,
+            rgba(var(--color-primary-rgb), 0.05) 100%);
     border-bottom: none;
     border-top: 2px solid var(--color-primary);
     color: var(--color-fg);
@@ -565,8 +563,8 @@
 /* Dark mode gradient styling for headers */
 :root[data-theme="dark"] .seccion-principal header {
     background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
+            rgba(23, 24, 28, 0.95) 0%,
+            rgba(30, 41, 59, 0.9) 100%) !important;
     backdrop-filter: blur(10px);
     border: 2px solid rgba(59, 130, 246, 0.3);
     border-radius: var(--radius-lg);
@@ -629,16 +627,16 @@
 
 :root[data-crisis="medium"] .panel-grafico::before {
     background: linear-gradient(90deg,
-        var(--color-warning) 0%,
-        var(--color-accent) 50%,
-        var(--color-success) 100%);
+            var(--color-warning) 0%,
+            var(--color-accent) 50%,
+            var(--color-success) 100%);
 }
 
 :root[data-crisis="high"] .panel-grafico::before {
     background: linear-gradient(90deg,
-        var(--color-danger) 0%,
-        var(--color-warning) 50%,
-        var(--color-danger) 100%);
+            var(--color-danger) 0%,
+            var(--color-warning) 50%,
+            var(--color-danger) 100%);
 }
 
 /* ===== RESPONSIVE PARA MÉTRICAS ESPECIALES ===== */
@@ -677,4 +675,52 @@
     .card-especial .card-secundario {
         font-size: var(--fs-200);
     }
+}
+
+/* ===== SECCIÓN DE EXPORTACIÓN ===== */
+.export-section {
+    margin-top: var(--space-8);
+    margin-bottom: var(--space-8);
+    text-align: center;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border);
+}
+
+.export-description {
+    margin-top: var(--space-3);
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-300);
+}
+
+.btn-exportar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+    color: white;
+    text-decoration: none;
+    border-radius: 50px;
+    font-weight: var(--font-weight-bold);
+    font-size: var(--fs-400);
+    box-shadow: 0 4px 6px rgba(26, 115, 232, 0.2);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-exportar:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(26, 115, 232, 0.3);
+    color: white;
+    text-decoration: none;
+}
+
+.btn-exportar:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(26, 115, 232, 0.2);
+}
+
+.btn-exportar-icon {
+    font-size: 1.2em;
 }

@@ -88,6 +88,36 @@
             </form>
             {% endif %}
             
+            {# Condonar Capital #}
+            {% if saldo_pendiente %}
+            <form action="{{ url_for('condonar_capital_route', prestamo_id=prestamo_id) }}"
+                  method="post"
+                  class="form-condonacion-personalizada">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="condonacion-personalizada">
+                    <label for="monto_condonar_capital" class="label-condonacion">
+                        💵 Condonar Capital
+                    </label>
+                    <div class="input-group-condonacion">
+                        <div class="input-con-prefijo">
+                            <span class="prefijo-peso">$</span>
+                            <input type="number" 
+                                   id="monto_condonar_capital"
+                                   name="monto_condonar_capital" 
+                                   min="0" 
+                                   step="0.01" 
+                                   placeholder="Monto a condonar"
+                                   class="input-monto-condonar">
+                        </div>
+                        <button type="submit" class="btn-condonar btn-condonar-capital">
+                            Condonar
+                        </button>
+                    </div>
+                    <small class="helper-text">Deja vacío para condonar todo el capital pendiente</small>
+                </div>
+            </form>
+            {% endif %}
+            
         </div>
     </section>
     {% endif %}
@@ -149,7 +179,7 @@
     </section>
 
     <!-- Sección de condonaciones activas -->
-    {% if condonaciones_activas and (condonaciones_activas.interes_mora_condonado > 0 or condonaciones_activas.interes_corriente_condonado > 0) %}
+    {% if condonaciones_activas and (condonaciones_activas.interes_mora_condonado > 0 or condonaciones_activas.interes_corriente_condonado > 0 or condonaciones_activas.get('capital_condonado', 0) > 0) %}
     <section aria-labelledby="condonaciones-activas" class="tabla-contenedor">
         <h2 id="condonaciones-activas">🎁 Condonaciones Activas</h2>
         
@@ -183,6 +213,28 @@
                                     title="Eliminar condonación de intereses corrientes"
                                     aria-label="Eliminar condonación de intereses corrientes por ${{ '{:,.2f}'.format(condonaciones_activas.interes_corriente_condonado) }}"
                                     onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurarán los intereses corrientes.');">
+                                🗑️
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endif %}
+                
+                {% if condonaciones_activas.get('capital_condonado', 0) > 0 %}
+                <tr class="fila-condonacion">
+                    <td>Capital</td>
+                    <td class="texto-derecha monto-positivo">${{ "{:,.2f}".format(condonaciones_activas.get('capital_condonado', 0)) }}</td>
+                    <td><span class="estado-condonado">Condonado</span></td>
+                    <td>
+                        <form action="{{ url_for('eliminar_condonacion_capital_route', prestamo_id=prestamo_id) }}"
+                                method="post"
+                                class="form-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" 
+                                    class="eliminar" 
+                                    title="Eliminar condonación de capital"
+                                    aria-label="Eliminar condonación de capital por ${{ '{:,.2f}'.format(condonaciones_activas.get('capital_condonado', 0)) }}"
+                                    onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurará el capital.');">
                                 🗑️
                             </button>
                         </form>

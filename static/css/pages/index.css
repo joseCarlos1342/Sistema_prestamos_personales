@@ -932,3 +932,51 @@
         border: 1pt solid #000;
     }
 }
+
+/* ===== SECCIÓN DE EXPORTACIÓN ===== */
+.export-section {
+    margin-top: var(--space-8);
+    margin-bottom: var(--space-8);
+    text-align: center;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border);
+}
+
+.export-description {
+    margin-top: var(--space-3);
+    color: var(--color-fg-subtle);
+    font-size: var(--fs-300);
+}
+
+.btn-exportar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+    color: white;
+    text-decoration: none;
+    border-radius: 50px;
+    font-weight: var(--font-weight-bold);
+    font-size: var(--fs-400);
+    box-shadow: 0 4px 6px rgba(26, 115, 232, 0.2);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-exportar:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(26, 115, 232, 0.3);
+    color: white;
+    text-decoration: none;
+}
+
+.btn-exportar:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(26, 115, 232, 0.2);
+}
+
+.btn-exportar-icon {
+    font-size: 1.2em;
+}
