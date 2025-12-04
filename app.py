@@ -3392,8 +3392,18 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
     # Calcular desglose detallado de abonos para todos los préstamos del cliente
     desglose_abonos = _calcular_desglose_abonos_cliente(prestamos_detalle)
     
-    # Calcular capital pendiente (total prestado - capital abonado)
-    capital_pendiente = total_prestado - desglose_abonos['total_abonado_capital']
+    # CORRECCIÓN: Calcular total de capital condonado de todos los préstamos
+    total_capital_condonado = 0
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        for p in prestamos_detalle:
+            cursor.execute("SELECT capital_condonado FROM prestamos WHERE id = ?", (p["id"],))
+            result = cursor.fetchone()
+            if result and result[0]:
+                total_capital_condonado += result[0]
+    
+    # Calcular capital pendiente (total prestado - capital abonado - capital condonado)
+    capital_pendiente = total_prestado - desglose_abonos['total_abonado_capital'] - total_capital_condonado
     
     return {
         'total_prestado': total_prestado,

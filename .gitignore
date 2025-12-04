@@ -189,4 +189,4 @@ security_logs.json
 # Datos de seguridad generados
 security_data/
 audit_data/
-secure_backups/
+secure_backups/test_suite_completo.py

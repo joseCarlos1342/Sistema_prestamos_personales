@@ -627,22 +627,35 @@ def listar_prestamos_con_saldos() -> List[Dict[str, Any]]:
         return resultado
 
 
-def listar_prestamos_por_cliente(nombre_cliente: str) -> List[Tuple]:
+def listar_prestamos_por_cliente(nombre_cliente: str, incluir_refinanciados: bool = False) -> List[Tuple]:
     """
     Obtiene la lista de préstamos de un cliente específico.
     
     Args:
         nombre_cliente: Nombre del cliente a buscar
+        incluir_refinanciados: Si True, incluye préstamos con estado 'refinanciado'
         
     Returns:
         Lista de tuplas con información de préstamos
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            "SELECT * FROM prestamos WHERE lower(nombre_cliente) = lower(?) ORDER BY fecha DESC", 
-            (nombre_cliente,)
-        )
+        
+        if incluir_refinanciados:
+            # Incluir todos los préstamos
+            query = "SELECT * FROM prestamos WHERE lower(nombre_cliente) = lower(?) ORDER BY fecha DESC"
+            params = (nombre_cliente,)
+        else:
+            # CORRECCIÓN: Excluir préstamos refinanciados (cerrados por refinanciamiento)
+            query = """
+                SELECT * FROM prestamos 
+                WHERE lower(nombre_cliente) = lower(?) 
+                AND (estado IS NULL OR estado != 'refinanciado')
+                ORDER BY fecha DESC
+            """
+            params = (nombre_cliente,)
+        
+        cursor.execute(query, params)
         return cursor.fetchall()
     
 # ==================== ABONOS - OPERACIONES CRUD ====================
@@ -6884,8 +6897,9 @@ def _calcular_interes_corriente_capital_pagado(prestamo_id: int, monto_total: fl
         if interes_pagado >= interes_total_generado:
             interes_pendiente = 0
         
-        # Aplicar tolerancia para diferencias menores a $50 por redondeos
-        if interes_pendiente < 50:
+        # Aplicar tolerancia para diferencias menores por redondeos
+        # CORREGIDO: $50 era demasiado agresivo, cambiar a $0.10 para precisión
+        if interes_pendiente < 0.10:
             interes_pendiente = 0
         
         return interes_pendiente
@@ -6955,10 +6969,11 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
         if abs(interes_corriente_pendiente) < 0.01:
             interes_corriente_pendiente = 0
         
-        # CORRECCIÓN: Si el capital está completamente pagado y el interés corriente es ≤ $1.00,
-        # considerar el préstamo como completamente saldado (total = 0)
-        # Esto mantiene consistencia con esta_prestamo_completamente_saldado()
-        if capital_pendiente <= 0.01 and interes_corriente_pendiente <= 1.00:
+        # CORREGIDO: Solo zerear cuando ambos componentes son verdaderamente insignificantes
+        # Tolerancia unificada de $0.10 para evitar ocultar balances reales pero manejar redondeos
+        if capital_pendiente < 0.10 and interes_corriente_pendiente < 0.10:
+            capital_pendiente = 0
+            interes_corriente_pendiente = 0
             total_pendiente = 0
         else:
             total_pendiente = capital_pendiente + interes_corriente_pendiente
@@ -6969,6 +6984,54 @@ def calcular_saldo_total_pendiente(prestamo_id: int, fecha_hasta: date = None) -
             'interes_mora_pendiente': 0.0,  # Siempre 0 en la nueva versión
             'total': round(total_pendiente, 2)
         }
+
+
+def _calcular_interes_desde_ultimo_pago(
+    prestamo_id: int,
+    capital_pendiente: float,
+    tasa_interes: float
+) -> float:
+    """
+    Calcula interés solo desde el último pago de interés.
+    Útil para casos de prepago o cambio de tasa retroactivo.
+    
+    Args:
+        prestamo_id: ID del préstamo
+        capital_pendiente: Capital pendiente actual
+        tasa_interes: Tasa de interés mensual (decimal)
+    
+    Returns:
+        Interés acumulado desde el último pago
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        # Obtener fecha del último abono de interés o total
+        cursor.execute("""
+            SELECT MAX(fecha) 
+            FROM abonos 
+            WHERE prestamo_id = ? AND tipo IN ('interes', 'total')
+        """, (prestamo_id,))
+        
+        ultima_fecha = cursor.fetchone()[0]
+        
+        if not ultima_fecha:
+            # Si no hay abonos de interés, usar fecha del préstamo
+            cursor.execute("SELECT fecha FROM prestamos WHERE id = ?", (prestamo_id,))
+            ultima_fecha = cursor.fetchone()[0]
+        
+        from datetime import datetime, date
+        fecha_inicio = datetime.strptime(ultima_fecha, '%Y-%m-%d').date()
+        hoy = date.today()
+        
+        if hoy <= fecha_inicio:
+            return 0
+        
+        dias = (hoy - fecha_inicio).days
+        tasa_diaria = tasa_interes / 30
+        interes = capital_pendiente * tasa_diaria * dias
+        
+        return round(interes, 2)
 
 
 def _calcular_interes_corriente_simplificado(
@@ -7038,13 +7101,20 @@ def _calcular_interes_corriente_simplificado(
             interes_periodo = capital_actual * tasa_diaria * dias
             interes_total_generado += interes_periodo
         
-        # CORREGIR: Obtener condonaciones de intereses corrientes
+        # CORRECCIÓN: Obtener condonaciones de intereses corrientes
         cursor.execute("SELECT interes_corriente_condonado FROM prestamos WHERE id = ?", (prestamo_id,))
         resultado_condonacion = cursor.fetchone()
         interes_condonado = resultado_condonacion[0] if resultado_condonacion and resultado_condonacion[0] else 0
         
         # Interés corriente pendiente = generado - pagado - condonado
         interes_pendiente = max(0, interes_total_generado - interes_total_pagado - interes_condonado)
+        
+        # NUEVO: Detectar y corregir edge case de prepago o cambio de tasa
+        # Si hay capital pendiente pero interés es $0, calcular desde último pago
+        if interes_pendiente == 0 and capital_actual > 0.10:
+            interes_pendiente = _calcular_interes_desde_ultimo_pago(
+                prestamo_id, capital_actual, tasa_interes
+            )
         
         return round(interes_pendiente, 2)
 
@@ -7377,15 +7447,17 @@ def esta_prestamo_completamente_saldado(prestamo_id: int) -> bool:
         
         # CORREGIDO: Capital debe estar completamente pagado (considerando condonaciones)
         # capital_pagado + capital_condonado >= monto_total
-        if capital_pagado + capital_condonado < monto_total - 0.01:
+        # Tolerancia unificada de $0.10 para consistencia
+        if capital_pagado + capital_condonado < monto_total - 0.10:
             return False
         
         # 2. Usar la misma lógica que calcular_saldo_total_pendiente para consistencia
         saldo_detalle = calcular_saldo_total_pendiente(prestamo_id)
         interes_corriente_pendiente = saldo_detalle['interes_corriente_pendiente']
         
-        # Interés corriente debe estar completamente pagado (tolerancia de $1)
-        if interes_corriente_pendiente > 1.00:
+        # Interés corriente debe estar completamente pagado
+        # CORREGIDO: Tolerancia unificada de $0.10 para consistencia
+        if interes_corriente_pendiente > 0.10:
             return False
         
         # 4. Sistema sin interés de mora - no hay restricción adicional

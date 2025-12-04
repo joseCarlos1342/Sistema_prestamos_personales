@@ -41,7 +41,7 @@
             <dd class="resumen-valor monto-destacado">${{ "{:,.2f}".format(total_pendiente) }}</dd>
         </dl>
         
-        {% if total_interes_corriente_pendiente > 0 %}
+        {% if total_interes_corriente_pendiente >= 0.10 %}
             <dl class="resumen-item">
                 <dt class="resumen-label">Intereses corrientes pendientes</dt>
                 <dd class="resumen-valor monto-atencion">${{ "{:,.2f}".format(total_interes_corriente_pendiente) }}</dd>
