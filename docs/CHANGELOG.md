@@ -29,6 +29,48 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 
 ---
 
+## [1.2.1] - 2025-12-04
+
+### 🐛 Corregido
+
+- **Fix Crítico: Préstamos Refinanciados en Listado Activo**
+  - Préstamos con `estado='refinanciado'` ya no aparecen como activos
+  - Modificado `listar_prestamos_por_cliente()` con parámetro `incluir_refinanciados`
+  - Previene confusión de clientes mostrando préstamos cerrados
+  - **Impacto**: 2 de 42 préstamos corregidos (4.8%)
+
+- **Fix: Cálculo de Intereses con Prepago/Cambio de Tasa**
+  - Nueva función `_calcular_interes_desde_ultimo_pago()` para manejar edge cases
+  - Detecta cuando capital > $0 pero interés = $0 (indicador de prepago)
+  - Recalcula interés desde último pago de interés/total
+  - Resuelve problema de préstamos con tasa editada después de pagos
+  - **Impacto**: 1 de 42 préstamos corregido (2.4%)
+
+- **Fix: Condonaciones no Consideradas en Totales de Cliente**
+  - Modificado `_calcular_totales_cliente()` para restar `capital_condonado`
+  - Corrige visualización de capital pendiente en perfil de cliente
+  - **Impacto**: 1 de 42 préstamos corregido (2.4%)
+
+### 🔒 Seguridad
+
+- Tolerancias unificadas a **$0.10** en todo el sistema
+  - Consistencia entre cálculos de saldo y visualización
+  - Previene ocultar balances reales pequeños
+  - Evita mostrar valores insignificantes por redondeo
+
+### 🛠️ Técnico
+
+- Creado suite de testing comprehensivo (`test_suite_completo.py` - solo local)
+- 11 tests automatizados cubriendo áreas críticas:
+  - Refinanciamiento
+  - Cálculo de intereses
+  - Condonaciones
+  - Tolerancia consistente
+  - Suma de componentes
+  - Integridad de abonos
+
+---
+
 ## [1.2.0] - 2025-11-23
 
 ### ✨ Agregado
