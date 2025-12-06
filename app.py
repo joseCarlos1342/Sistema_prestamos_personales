@@ -83,6 +83,7 @@ from db import (
     eliminar_condonacion_interes_corriente, eliminar_condonacion_capital,
     obtener_condonaciones_activas,
     obtener_prestamos_por_riesgo, poblar_datos_clientes_existentes,
+    obtener_tendencia_mora_mensual, obtener_distribucion_antiguedad_mora,
     obtener_tendencias_cliente_simplificadas, actualizar_puntaje_cliente,
     calcular_estadisticas_cliente, calcular_rentabilidad_cliente, obtener_recomendaciones_cliente,
     obtener_prestamos_consolidables, calcular_consolidacion_propuesta,
@@ -4697,14 +4698,20 @@ def panel_riesgo():
     nivel_filtro = request.args.get("nivel", None)
     prestamos = obtener_prestamos_por_riesgo(nivel_filtro)
     
-    # Preparar datos para gráficos
+    # Preparar datos para gráficos existentes
     datos_graficos = _preparar_datos_graficos_riesgo(estadisticas)
+    
+    # Obtener datos para nuevos gráficos
+    tendencia_mora = obtener_tendencia_mora_mensual()
+    distribucion_antiguedad = obtener_distribucion_antiguedad_mora()
     
     return render_template(
         "panel_riesgo.html",
         estadisticas=estadisticas,
         prestamos=prestamos,
         nivel_filtro=nivel_filtro,
+        tendencia_mora=tendencia_mora,
+        distribucion_antiguedad=distribucion_antiguedad,
         **datos_graficos
     )
 
