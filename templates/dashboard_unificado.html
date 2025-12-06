@@ -18,48 +18,47 @@
     <h2 id="metricas-principales" class="sr-only">Métricas principales del negocio</h2>
     <section aria-labelledby="metricas-principales" class="dashboard-grid">
 
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">🔵</span>
+        <article class="card-info card-info--blue">
+            <span class="card-info-icono" aria-hidden="true">📋</span>
             <div class="card-info-contenido">
                 <h3>Cartera activa</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(cartera_activa) }}</p>
             </div>
         </article>
 
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">✅</span>
+        <article class="card-info card-info--green">
+            <span class="card-info-icono" aria-hidden="true">✓</span>
             <div class="card-info-contenido">
                 <h3>Cartera pagada</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(cartera_pagada) }}</p>
             </div>
         </article>
 
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">⚠️</span>
+        <article class="card-info card-info--orange">
+            <span class="card-info-icono" aria-hidden="true">⚡</span>
             <div class="card-info-contenido">
                 <h3>Cartera vencida</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(cartera_vencida) }}</p>
-                <p class="card-secundario">Sistema simplificado - sin mora</p>
             </div>
         </article>
 
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">📈</span>
+        <article class="card-info card-info--cyan">
+            <span class="card-info-icono" aria-hidden="true">$</span>
             <div class="card-info-contenido">
                 <h3>Ganancias totales</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(total_ganancias) }}</p>
             </div>
         </article>
 
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">💸</span>
+        <article class="card-info card-info--teal">
+            <span class="card-info-icono" aria-hidden="true">↩</span>
             <div class="card-info-contenido">
                 <h3>Total recuperado</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(total_recuperado) }}</p>
             </div>
         </article>
 
-        <article class="card-info">
+        <article class="card-info card-info--indigo">
             <span class="card-info-icono" aria-hidden="true">📅</span>
             <div class="card-info-contenido">
                 <h3>Ganancia del mes</h3>
@@ -71,33 +70,27 @@
     <h2 id="metricas-especiales" class="sr-only">Métricas especiales del negocio</h2>
     <section aria-labelledby="metricas-especiales" class="dashboard-grid-especial">
 
-        <article class="card-info card-especial">
-            <span class="card-info-icono" aria-hidden="true">💎</span>
+        <article class="card-info card-info--cyan">
+            <span class="card-info-icono" aria-hidden="true">$</span>
             <div class="card-info-contenido">
                 <h3>Ganancias extras</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(ganancias_extras) }}</p>
-                <p class="card-secundario">Sobrepagos voluntarios</p>
             </div>
         </article>
 
-        <article class="card-info card-especial">
-            <span class="card-info-icono" aria-hidden="true">🎁</span>
+        <article class="card-info card-info--purple">
+            <span class="card-info-icono" aria-hidden="true">⊘</span>
             <div class="card-info-contenido">
                 <h3>Condonaciones</h3>
                 <p class="card-valor">${{ "{:,.2f}".format(total_condonaciones.total) }}</p>
-                <p class="card-secundario">
-                    💵 Capital: ${{ "{:,.2f}".format(total_condonaciones.capital) }}<br>
-                    💰 Intereses: ${{ "{:,.2f}".format(total_condonaciones.intereses) }}
-                </p>
             </div>
         </article>
 
-        <article class="card-info card-especial">
-            <span class="card-info-icono" aria-hidden="true">📊</span>
+        <article class="card-info card-info--teal">
+            <span class="card-info-icono" aria-hidden="true">⚖</span>
             <div class="card-info-contenido">
                 <h3>Balance neto</h3>
                 <p class="card-valor {% if balance_neto >= 0 %}positivo{% else %}negativo{% endif %}">${{ "{:,.2f}".format(balance_neto) }}</p>
-                <p class="card-secundario">Extras - Condonaciones</p>
             </div>
         </article>
     </section>
@@ -106,7 +99,7 @@
 
     <div class="analisis-grid">
         <section aria-labelledby="estado-cartera" class="panel-grafico">
-            <h2 id="estado-cartera" class="titulo-con-icono">🍰 Estado de la Cartera</h2>
+            <h2 id="estado-cartera">Estado de la Cartera</h2>
             <div class="grafico-contenedor">
                 <canvas id="pastelCartera" 
                         aria-label="Gráfico circular mostrando la distribución del estado de la cartera"></canvas>
@@ -114,7 +107,7 @@
         </section>
 
         <section aria-labelledby="ganancias-mensuales" class="panel-grafico">
-            <h2 id="ganancias-mensuales" class="titulo-con-icono">📅 Ganancias Mensuales</h2>
+            <h2 id="ganancias-mensuales">Ganancias Mensuales</h2>
             <div class="grafico-contenedor">
                 <canvas id="graficaGanancias"
                         aria-label="Gráfico de barras mostrando las ganancias mensuales"></canvas>
@@ -124,44 +117,47 @@
 
     <hr class="separador-seccion">
 
-    <section aria-labelledby="proyeccion-capital" class="panel-grafico panel-doble">
-        <h2 id="proyeccion-capital" class="titulo-con-icono">📉 Proyección de Capital Reinvertido</h2>
+    <section aria-labelledby="proyeccion-capital" class="panel-grafico panel-doble panel-proyeccion">
+        <h2 id="proyeccion-capital">Proyección de Capital Reinvertido</h2>
+        
+        <div class="proyeccion-layout">
+            <div class="proyeccion-controles">
+                <form method="post" action="{{ url_for('dashboard_unificado') }}" class="form-proyeccion">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <label for="meses">Meses de proyección</label>
+                    <select name="meses" id="meses" onchange="this.form.submit()" aria-label="Seleccionar período de proyección">
+                        {% for i in [6, 12, 18, 24, 36] %}
+                            <option value="{{ i }}" {% if i == cantidad_meses %}selected{% endif %}>{{ i }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
 
-        <form method="post" action="{{ url_for('dashboard_unificado') }}" class="form-proyeccion">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-            <label for="meses">Meses a proyectar:</label>
-            <select name="meses" id="meses" onchange="this.form.submit()" aria-label="Seleccionar período de proyección">
-                {% for i in [6, 12, 18, 24, 36] %}
-                    <option value="{{ i }}" {% if i == cantidad_meses %}selected{% endif %}>{{ i }} meses</option>
-                {% endfor %}
-            </select>
-        </form>
-
-        <dl class="resumen-stats">
-            <div class="stat-item">
-                <dt class="stat-label">Capital inicial usado en la proyección:</dt>
-                <dd class="stat-value">${{ "{:,.2f}".format(inversion) }}</dd>
+                <dl class="resumen-stats resumen-stats--vertical">
+                    <div class="stat-item">
+                        <dt class="stat-label">Ganancias totales</dt>
+                        <dd class="stat-value">${{ "{:,.2f}".format(inversion) }}</dd>
+                    </div>
+                    <div class="stat-item">
+                        <dt class="stat-label">Tasa mensual</dt>
+                        <dd class="stat-value">{{ "{:.2f}".format(tasa_mensual * 100) }}%</dd>
+                    </div>
+                </dl>
             </div>
-            <div class="stat-item">
-                <dt class="stat-label">Tasa mensual promedio estimada:</dt>
-                <dd class="stat-value">{{ "{:.2%}".format(tasa_mensual) }}</dd>
+            
+            <div class="proyeccion-grafico">
+                <div class="grafico-contenedor">
+                    <canvas id="graficaProyeccion" 
+                            aria-label="Gráfico de línea mostrando la proyección de capital reinvertido"></canvas>
+                </div>
             </div>
-        </dl>
-
-        <div class="grafico-contenedor">
-            <canvas id="graficaProyeccion" 
-                    width="400" 
-                    height="200"
-                    aria-label="Gráfico de línea mostrando la proyección de capital reinvertido"></canvas>
         </div>
     </section>
 
-    <hr class="separador-seccion-grande">
+    <hr class="separador-seccion">
 
     <div class="analisis-grid">
         <section aria-labelledby="rotacion-cartera" class="panel-grafico">
-            <h2 id="rotacion-cartera" class="titulo-con-icono">🔁 Rotación de Cartera</h2>
-            <p class="ayuda-texto">Préstamos pagados por mes</p>
+            <h2 id="rotacion-cartera">Rotación de Cartera</h2>
             <div class="grafico-contenedor">
                 <canvas id="graficoRotacion" 
                         width="400" 
@@ -171,8 +167,7 @@
         </section>
         
         <section aria-labelledby="comparativa-clientes" class="panel-grafico">
-            <h2 id="comparativa-clientes" class="titulo-con-icono">👥 Top Clientes por Abonos</h2>
-            <p class="ayuda-texto">Total abonado por cliente</p>
+            <h2 id="comparativa-clientes">Top Clientes por Abonos</h2>
             <div class="grafico-contenedor">
                 <canvas id="graficoClientes" 
                         width="400" 
@@ -183,38 +178,32 @@
     </div>
 
     <section aria-labelledby="detalle-ganancias" class="mt-30">
-        <h2 id="detalle-ganancias" class="titulo-con-icono">📋 Detalle de Ganancias Mensuales</h2>
         <div class="tabla-contenedor">
+            <h2 id="detalle-ganancias">Detalle de Ganancias Mensuales</h2>
             <table class="tabla-stats" aria-label="Ganancias mensuales detalladas">
                 <caption class="sr-only">
                     Detalle de ganancias obtenidas por mes
                 </caption>
                 <thead>
                     <tr>
-                        <th scope="col">Mes</th>
-                        <th scope="col">Ganancia</th>
-                        <th scope="col">% del Total</th>
-                        <th scope="col">Acumulado</th>
+                        <th scope="col">Mensuales</th>
+                        <th scope="col">Cartera activa</th>
+                        <th scope="col">Cartera pagada</th>
+                        <th scope="col">Condonaciones</th>
+                        <th scope="col">Balance neto</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for mes, monto, acumulado_valor in ganancias_mensuales_con_acumulado|reverse %}
                         <tr>
                             <td>{{ mes }}</td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(monto) }}</td>
-                            <td>{{ "{:.1f}%".format((monto / total_ganancias * 100) if total_ganancias > 0 else 0) }}</td>
-                            <td class="resaltado">${{ "{:,.2f}".format(acumulado_valor) }}</td>
+                            <td class="monto-destacado">${{ "{:,.2f}".format(cartera_activa) }}</td>
+                            <td>${{ "{:,.2f}".format(cartera_pagada) }}</td>
+                            <td>${{ "{:,.2f}".format(total_condonaciones.total) }}</td>
+                            <td class="resaltado">${{ "{:,.2f}".format(balance_neto) }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
-                <tfoot>
-                    <tr style="font-weight: bold; background-color: var(--color-gris-200);">
-                        <td>TOTAL</td>
-                        <td class="resaltado">${{ "{:,.2f}".format(total_ganancias) }}</td>
-                        <td>100%</td>
-                        <td class="resaltado">${{ "{:,.2f}".format(total_ganancias) }}</td>
-                    </tr>
-                </tfoot>
             </table>
         </div>
     </section>
@@ -234,6 +223,75 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 (function() {
+    'use strict';
+    
+    // === PALETA DE COLORES VIBRANTES === //
+    const colors = {
+        blue: '#3b82f6',
+        green: '#10b981',
+        orange: '#f59e0b',
+        red: '#ef4444',
+        yellow: '#eab308',
+        cyan: '#06b6d4',
+        purple: '#8b5cf6',
+        pink: '#ec4899',
+        teal: '#14b8a6',
+        indigo: '#6366f1',
+        lime: '#84cc16',
+        amber: '#f59e0b'
+    };
+    
+    // Detectar tema oscuro
+    const isDarkMode = document.documentElement.getAttribute('data-theme') === 'dark';
+    const textColor = isDarkMode ? '#e4e6ea' : '#374151';
+    const gridColor = isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)';
+    
+    // === FUNCIÓN PARA COLORES DINÁMICOS BASADOS EN VALOR === //
+    function getColorByValue(value, min, max, ctx) {
+        const range = max - min;
+        const percentage = range > 0 ? (value - min) / range : 0.5;
+        
+        if (percentage >= 0.7) {
+            // Alto - Verde con gradiente
+            const gradient = ctx.createLinearGradient(0, 0, 0, 150);
+            gradient.addColorStop(0, '#10b981');
+            gradient.addColorStop(1, '#059669');
+            return gradient;
+        } else if (percentage >= 0.4) {
+            // Medio - Amarillo/Naranja con gradiente
+            const gradient = ctx.createLinearGradient(0, 0, 0, 150);
+            gradient.addColorStop(0, '#f59e0b');
+            gradient.addColorStop(1, '#d97706');
+            return gradient;
+        } else {
+            // Bajo - Azul con gradiente (no rojo para no alarmar)
+            const gradient = ctx.createLinearGradient(0, 0, 0, 150);
+            gradient.addColorStop(0, '#3b82f6');
+            gradient.addColorStop(1, '#2563eb');
+            return gradient;
+        }
+    }
+    
+    // Función para generar array de colores dinámicos
+    function getDynamicColors(data, ctx) {
+        const min = Math.min(...data);
+        const max = Math.max(...data);
+        return data.map(value => getColorByValue(value, min, max, ctx));
+    }
+    
+    // === TOOLTIP PERSONALIZADO === //
+    const customTooltip = {
+        backgroundColor: isDarkMode ? 'rgba(26, 29, 35, 0.95)' : 'rgba(255, 255, 255, 0.98)',
+        titleColor: isDarkMode ? '#fff' : '#1f2937',
+        bodyColor: isDarkMode ? '#e4e6ea' : '#374151',
+        borderColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+        borderWidth: 1,
+        cornerRadius: 8,
+        padding: 10,
+        titleFont: { weight: 'bold', size: 12 },
+        bodyFont: { size: 11 }
+    };
+    
     // Prevenir declaración duplicada de variables
     if (typeof window.labelsPastel === 'undefined') {
         window.labelsPastel = {{ labels_pastel|tojson|safe }};
@@ -242,8 +300,7 @@
         window.datosPastel = {{ datos_pastel|tojson|safe }};
     }
 
-    // Las variables están disponibles como window.labelsPastel y window.datosPastel
-
+    // === GRÁFICO DOUGHNUT - ESTADO DE CARTERA (MÁS COMPACTO) === //
     if (document.getElementById('pastelCartera')) {
         new Chart(document.getElementById('pastelCartera').getContext('2d'), {
             type: 'doughnut',
@@ -252,27 +309,30 @@
                 datasets: [{
                     label: 'Estado de la cartera',
                     data: window.datosPastel,
-                    backgroundColor: ['#3578e5', '#44c4a1', '#ff5e5e'],
-                    borderWidth: 3,
-                    borderColor: '#fff'
+                    backgroundColor: [colors.blue, colors.green, colors.orange, colors.purple],
+                    borderWidth: 0,
+                    hoverOffset: 6
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                aspectRatio: 1, // Hace que sea cuadrado
+                aspectRatio: 2,
+                cutout: '60%',
                 plugins: {
                     legend: { 
                         display: true, 
-                        position: 'bottom',
+                        position: 'right',
                         labels: {
-                            padding: 20,
-                            font: {
-                                size: 12
-                            }
+                            padding: 12,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            font: { size: 12, weight: '500' },
+                            color: textColor
                         }
                     },
                     tooltip: {
+                        ...customTooltip,
                         callbacks: {
                             label: function(context) {
                                 const label = context.label || '';
@@ -288,33 +348,43 @@
         });
     }
 
-    const meses = {{ meses|tojson|safe }};
-    const montos = {{ montos|tojson|safe }};
-    const colores = {{ colores|tojson|safe }};
+    // === GRÁFICO DE BARRAS - GANANCIAS MENSUALES (COLORES DINÁMICOS) === //
+    const mesesRaw = {{ meses|tojson|safe }};
+    const montosRaw = {{ montos|tojson|safe }};
+    
+    // Limitar a máximo 6 barras (los más recientes)
+    const MAX_BARS = 6;
+    const meses = mesesRaw.slice(-MAX_BARS);
+    const montos = montosRaw.slice(-MAX_BARS);
 
     if (document.getElementById('graficaGanancias')) {
-        new Chart(document.getElementById('graficaGanancias').getContext('2d'), {
+        const ctx = document.getElementById('graficaGanancias').getContext('2d');
+        
+        // Colores dinámicos basados en el valor de cada barra
+        const dynamicBarColors = getDynamicColors(montos, ctx);
+        
+        new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: meses,
                 datasets: [{
                     label: 'Ganancia mensual',
                     data: montos,
-                    backgroundColor: colores,
-                    borderWidth: 1,
-                    borderRadius: 6,
-                    borderSkipped: false
+                    backgroundColor: dynamicBarColors,
+                    borderRadius: 4,
+                    borderSkipped: false,
+                    barThickness: 'flex',
+                    maxBarThickness: 32
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                aspectRatio: 1, // Igual que el pastel para coincidencia visual
+                aspectRatio: 1.8,
                 plugins: { 
-                    legend: { 
-                        display: false 
-                    },
+                    legend: { display: false },
                     tooltip: {
+                        ...customTooltip,
                         callbacks: {
                             label: function(context) {
                                 return 'Ganancia: $' + context.parsed.y.toLocaleString();
@@ -326,62 +396,61 @@
                     y: { 
                         beginAtZero: true, 
                         ticks: { 
-                            callback: value => '$' + value.toLocaleString(),
-                            font: {
-                                size: 11
-                            }
+                            callback: value => '$' + (value / 1000).toFixed(0) + 'k',
+                            font: { size: 12, weight: '500' },
+                            color: textColor,
+                            maxTicksLimit: 5
                         },
-                        grid: {
-                            color: 'rgba(0,0,0,0.1)'
-                        }
+                        grid: { color: gridColor, drawBorder: false }
                     },
                     x: {
-                        ticks: {
-                            font: {
-                                size: 11
-                            }
-                        },
-                        grid: {
-                            display: false
-                        }
+                        ticks: { font: { size: 12, weight: '500' }, color: textColor },
+                        grid: { display: false }
                     }
                 }
             }
         });
     }
 
+    // === GRÁFICO DE LÍNEA - PROYECCIÓN (MÁS COMPACTO) === //
     const proyeccionMeses = {{ proyeccion_meses|tojson|safe }};
     const proyeccionCapital = {{ proyeccion_capital|tojson|safe }};
 
     if (document.getElementById('graficaProyeccion')) {
-        new Chart(document.getElementById('graficaProyeccion').getContext('2d'), {
+        const ctx = document.getElementById('graficaProyeccion').getContext('2d');
+        
+        // Gradiente para el área
+        const areaGradient = ctx.createLinearGradient(0, 0, 0, 150);
+        areaGradient.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
+        areaGradient.addColorStop(1, 'rgba(6, 182, 212, 0.02)');
+        
+        new Chart(ctx, {
             type: 'line',
             data: {
                 labels: proyeccionMeses,
                 datasets: [{
                     label: 'Capital proyectado',
                     data: proyeccionCapital,
-                    borderColor: '#3578e5',
-                    backgroundColor: 'rgba(53,120,229,0.10)',
-                    tension: 0.3,
+                    borderColor: '#06b6d4',
+                    backgroundColor: areaGradient,
+                    tension: 0.4,
                     fill: true,
-                    borderWidth: 3,
-                    pointBackgroundColor: '#3578e5',
-                    pointBorderColor: '#fff',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#06b6d4',
+                    pointBorderColor: isDarkMode ? '#1a1d23' : '#fff',
                     pointBorderWidth: 2,
-                    pointRadius: 5
+                    pointRadius: 3,
+                    pointHoverRadius: 5
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                aspectRatio: 2, // Más ancho para la proyección
+                aspectRatio: 2.5,
                 plugins: {
-                    legend: {
-                        display: true,
-                        position: 'top'
-                    },
+                    legend: { display: true, position: 'top', labels: { color: textColor, font: { size: 12, weight: '500' } } },
                     tooltip: {
+                        ...customTooltip,
                         callbacks: {
                             label: function(context) {
                                 return 'Capital: $' + context.parsed.y.toLocaleString();
@@ -393,55 +462,57 @@
                     y: { 
                         beginAtZero: true, 
                         ticks: { 
-                            callback: value => '$' + value.toLocaleString(),
-                            font: {
-                                size: 11
-                            }
+                            callback: value => '$' + (value / 1000000).toFixed(1) + 'M',
+                            font: { size: 12, weight: '500' },
+                            color: textColor,
+                            maxTicksLimit: 5
                         },
-                        grid: {
-                            color: 'rgba(0,0,0,0.1)'
-                        }
+                        grid: { color: gridColor, drawBorder: false }
                     },
                     x: {
-                        ticks: {
-                            font: {
-                                size: 11
-                            }
-                        },
-                        grid: {
-                            display: false
-                        }
+                        ticks: { font: { size: 12, weight: '500' }, color: textColor },
+                        grid: { display: false }
                     }
                 }
             }
         });
     }
 
-    const mesesRotacion = {{ meses_rotacion|tojson|safe }};
-    const cantidadRotacion = {{ cantidad_rotacion|tojson|safe }};
+    // === GRÁFICO DE BARRAS - ROTACIÓN (COLORES DINÁMICOS) === //
+    const mesesRotacionRaw = {{ meses_rotacion|tojson|safe }};
+    const cantidadRotacionRaw = {{ cantidad_rotacion|tojson|safe }};
+    
+    // Limitar a máximo 6 barras
+    const mesesRotacion = mesesRotacionRaw.slice(-MAX_BARS);
+    const cantidadRotacion = cantidadRotacionRaw.slice(-MAX_BARS);
 
     if (document.getElementById('graficoRotacion')) {
-        new Chart(document.getElementById('graficoRotacion').getContext('2d'), {
+        const ctx = document.getElementById('graficoRotacion').getContext('2d');
+        
+        // Colores dinámicos
+        const rotacionColors = getDynamicColors(cantidadRotacion, ctx);
+        
+        new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: mesesRotacion,
                 datasets: [{
                     label: 'Préstamos pagados',
                     data: cantidadRotacion,
-                    backgroundColor: '#44c4a1',
-                    borderRadius: 6,
-                    borderSkipped: false
+                    backgroundColor: rotacionColors,
+                    borderRadius: 4,
+                    borderSkipped: false,
+                    maxBarThickness: 40
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                aspectRatio: 1.2, // Mismo que ganancias mensuales
+                aspectRatio: 1.8,
                 plugins: { 
-                    legend: { 
-                        display: false 
-                    },
+                    legend: { display: false },
                     tooltip: {
+                        ...customTooltip,
                         callbacks: {
                             label: function(context) {
                                 return 'Préstamos pagados: ' + context.parsed.y;
@@ -453,55 +524,56 @@
                     y: { 
                         beginAtZero: true,
                         ticks: {
-                            stepSize: 1,
-                            font: {
-                                size: 11
-                            }
+                            font: { size: 12, weight: '500' },
+                            color: textColor,
+                            maxTicksLimit: 5
                         },
-                        grid: {
-                            color: 'rgba(0,0,0,0.1)'
-                        }
+                        grid: { color: gridColor, drawBorder: false }
                     },
                     x: {
-                        ticks: {
-                            font: {
-                                size: 11
-                            }
-                        },
-                        grid: {
-                            display: false
-                        }
+                        ticks: { font: { size: 12, weight: '500' }, color: textColor },
+                        grid: { display: false }
                     }
                 }
             }
         });
     }
 
-    const clientesNombres = {{ clientes_nombres|tojson|safe }};
-    const clientesMontos = {{ clientes_montos|tojson|safe }};
+    // === GRÁFICO DE BARRAS - TOP CLIENTES (COLORES DINÁMICOS) === //
+    const clientesNombresRaw = {{ clientes_nombres|tojson|safe }};
+    const clientesMontosRaw = {{ clientes_montos|tojson|safe }};
+    
+    // Limitar a máximo 6 clientes (los de mayores montos, que ya vienen ordenados)
+    const clientesNombres = clientesNombresRaw.slice(0, MAX_BARS);
+    const clientesMontos = clientesMontosRaw.slice(0, MAX_BARS);
 
     if (document.getElementById('graficoClientes')) {
-        new Chart(document.getElementById('graficoClientes').getContext('2d'), {
+        const ctx = document.getElementById('graficoClientes').getContext('2d');
+        
+        // Colores dinámicos basados en montos
+        const clientesColors = getDynamicColors(clientesMontos, ctx);
+        
+        new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: clientesNombres,
                 datasets: [{
                     label: 'Total abonado',
                     data: clientesMontos,
-                    backgroundColor: '#ffb84c',
-                    borderRadius: 6,
-                    borderSkipped: false
+                    backgroundColor: clientesColors,
+                    borderRadius: 4,
+                    borderSkipped: false,
+                    maxBarThickness: 32
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                aspectRatio: 1.2, // Mismo que otros gráficos de barras
+                aspectRatio: 1.8,
                 plugins: { 
-                    legend: { 
-                        display: false 
-                    },
+                    legend: { display: false },
                     tooltip: {
+                        ...customTooltip,
                         callbacks: {
                             label: function(context) {
                                 return 'Total abonado: $' + context.parsed.y.toLocaleString();
@@ -513,24 +585,16 @@
                     y: { 
                         beginAtZero: true, 
                         ticks: { 
-                            callback: value => '$' + value.toLocaleString(),
-                            font: {
-                                size: 11
-                            }
+                            callback: value => '$' + (value / 1000).toFixed(0) + 'k',
+                            font: { size: 12, weight: '500' },
+                            color: textColor,
+                            maxTicksLimit: 5
                         },
-                        grid: {
-                            color: 'rgba(0,0,0,0.1)'
-                        }
+                        grid: { color: gridColor, drawBorder: false }
                     },
                     x: {
-                        ticks: {
-                            font: {
-                                size: 11
-                            }
-                        },
-                        grid: {
-                            display: false
-                        }
+                        ticks: { font: { size: 11, weight: '500' }, color: textColor, maxRotation: 45 },
+                        grid: { display: false }
                     }
                 }
             }

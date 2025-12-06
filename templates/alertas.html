@@ -8,38 +8,76 @@
 {% block content %}
 
 <main class="seccion-principal">
+    
+    <!-- HEADER PRINCIPAL GLOBAL -->
     <header>
-        <h1 class="titulo-con-icono">✉️ Alertas de Pagos Próximos</h1>
+        <h1 class="titulo-pagina">✉️ Centro de Alertas</h1>
     </header>
 
-    <section aria-labelledby="alertas-proximas" class="seccion-alertas">
-        <h2 id="alertas-proximas" class="sr-only">Alertas de pagos próximos</h2>
-        
-        <div class="tabla-contenedor">
+    <!-- SECCIÓN: ALERTAS DE PAGOS PRÓXIMOS (AZUL) -->
+    <section aria-labelledby="alertas-proximas" class="seccion-cards seccion-proximos">
+        <header class="header-seccion header-proximos">
+            <div class="header-icono">
+                <!-- Icono Mail/Calendar -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="20" height="16" x="2" y="4" rx="2"/>
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                </svg>
+                <div class="icono-badge">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>
+                    </svg>
+                </div>
+            </div>
+            <h1 id="alertas-proximas" class="titulo-seccion">Alertas de Pagos Próximos</h1>
+        </header>
+
+        <div class="cards-grid">
             {% if alertas %}
-                <table class="tabla-alertas" aria-label="Tabla de pagos próximos">
-                    <caption class="sr-only">
-                        Lista de préstamos con pagos próximos en los siguientes 3 días
-                    </caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" class="col-id">ID Préstamo</th>
-                            <th scope="col" class="col-cliente texto-izquierda">Cliente</th>
-                            <th scope="col" class="col-fecha">Fecha Venc.</th>
-                            <th scope="col" class="col-dias">Días<br>Restantes</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for id, cliente, fecha, dias in alertas %}
-                            <tr>
-                                <td>{{ id }}</td>
-                                <td class="texto-izquierda">{{ cliente }}</td>
-                                <td>{{ fecha }}</td>
-                                <td>{{ dias }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                {% for id, cliente, fecha, dias in alertas %}
+                <article class="card-alerta card-proximo">
+                    <!-- Columna 1: Info Cliente -->
+                    <div class="card-col-info">
+                        <div class="dato-fila">
+                            <span class="icono-dato" title="ID Préstamo">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+                            </span>
+                            <span class="label-dato">ID PRÉSTAMO:</span>
+                            <span class="valor-dato">{{ id }}</span>
+                        </div>
+                        <div class="dato-fila">
+                            <span class="icono-dato" title="Cliente">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            </span>
+                            <span class="valor-cliente">{{ cliente }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Columna 2: Fecha -->
+                    <div class="card-col-fecha">
+                        <span class="icono-fecha">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                        </span>
+                        <div class="fecha-info">
+                            <span class="label-fecha">FECHA VENC.:</span>
+                            <span class="valor-fecha">{{ fecha }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Columna 3: Badge Dias -->
+                    <div class="card-col-estado">
+                        <div class="badge-dias badge-azul">
+                            <div class="badge-icono">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            </div>
+                            <div class="badge-texto">
+                                <span class="dias-numero">{{ dias }}</span>
+                                <span class="dias-label">DÍAS RESTANTES</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                {% endfor %}
             {% else %}
                 <div class="mensaje-vacio">
                     <p class="texto-suave">No hay pagos próximos en los siguientes 3 días.</p>
@@ -48,38 +86,61 @@
         </div>
     </section>
 
-    <hr class="separador-seccion-largo">
-
-    <section aria-labelledby="pagos-vencidos" class="seccion-alertas">
-        <header>
-            <h2 id="pagos-vencidos" class="subtitulo-seccion texto-error">⚠️ Pagos Vencidos</h2>
+    <!-- SECCIÓN: PAGOS VENCIDOS (ROJO) -->
+    <section aria-labelledby="pagos-vencidos" class="seccion-cards seccion-vencidos">
+        <header class="header-seccion header-vencidos">
+            <div class="header-icono-simple">
+                <!-- Icono X / Alerta -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>
+            </div>
+            <h2 id="pagos-vencidos" class="titulo-seccion">Pagos Vencidos</h2>
         </header>
 
-        <div class="tabla-contenedor">
+        <div class="cards-grid">
             {% if vencidos %}
-                <table class="tabla-alertas" aria-label="Tabla de pagos vencidos">
-                    <caption class="sr-only">
-                        Lista de préstamos con pagos vencidos
-                    </caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" class="col-id">ID Préstamo</th>
-                            <th scope="col" class="col-cliente texto-izquierda">Cliente</th>
-                            <th scope="col" class="col-fecha">Fecha Venc.</th>
-                            <th scope="col" class="col-dias">Días<br>Retraso</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for id, cliente, fecha, dias in vencidos %}
-                            <tr>
-                                <td>{{ id }}</td>
-                                <td class="texto-izquierda">{{ cliente }}</td>
-                                <td>{{ fecha }}</td>
-                                <td class="dias-retraso">{{ dias }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                {% for id, cliente, fecha, dias in vencidos %}
+                <article class="card-alerta card-vencido">
+                    <!-- Columna 1: Info Cliente -->
+                    <div class="card-col-info">
+                        <div class="dato-fila">
+                            <span class="icono-dato" title="ID Préstamo">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+                            </span>
+                            <span class="label-dato">ID PRÉSTAMO: {{ id }}</span>
+                        </div>
+                        <div class="dato-fila">
+                            <span class="icono-dato" title="Cliente">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            </span>
+                            <span class="valor-cliente">{{ cliente }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Columna 2: Fecha -->
+                    <div class="card-col-fecha">
+                        <span class="icono-fecha warn">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+                        </span>
+                        <div class="fecha-info">
+                            <span class="label-fecha">FECHA VENC.:</span>
+                            <span class="valor-fecha">{{ fecha }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Columna 3: Badge Dias Vencidos -->
+                    <div class="card-col-estado">
+                        <div class="badge-dias badge-rojo">
+                            <div class="badge-icono">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+                            </div>
+                            <div class="badge-texto">
+                                <span class="dias-numero">{{ dias }}</span>
+                                <span class="dias-label">DÍAS RETRASO</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                {% endfor %}
             {% else %}
                 <div class="mensaje-vacio">
                     <p class="texto-suave">No hay pagos vencidos por el momento.</p>
@@ -89,7 +150,10 @@
     </section>
 
     <nav class="navegacion-principal">
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
+        <a href="{{ url_for('index') }}" class="btn-volver">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" x2="5" y1="12" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Volver al inicio
+        </a>
     </nav>
 </main>
 

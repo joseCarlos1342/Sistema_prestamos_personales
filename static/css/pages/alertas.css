@@ -1,7 +1,24 @@
 /* ============================================================================
-   PÁGINA: ALERTAS DE PAGOS - Sistema de Notificaciones
-   Estructura: Layout > Header > Tablas > Estados > Responsive > Dark Mode
+   PÁGINA: ALERTAS DE PAGOS - Rediseño Card Style (Glassmorphism/Modern)
    ============================================================================ */
+
+/* ===== VARIABLES LOCALES ===== */
+:root {
+    --color-card-bg-dark: #1e293b;
+    --color-card-bg-darker: #0f172a;
+
+    /* Azul - Próximos */
+    --gradient-blue-header: linear-gradient(90deg, #1e3a8a 0%, #3b82f6 100%);
+    --color-blue-glow: rgba(59, 130, 246, 0.5);
+
+    /* Rojo - Vencidos */
+    --gradient-red-header: linear-gradient(90deg, #7f1d1d 0%, #ef4444 100%);
+    --gradient-red-card: linear-gradient(180deg, rgba(127, 29, 29, 0.2) 0%, rgba(15, 23, 42, 0) 100%);
+    --color-red-glow: rgba(239, 68, 68, 0.4);
+
+    --radius-card: 16px;
+    --radius-pill: 9999px;
+}
 
 /* ===== LAYOUT PRINCIPAL ===== */
 .seccion-principal {
@@ -9,31 +26,402 @@
     flex-direction: column;
     gap: var(--space-8);
     margin: 0 auto;
-    max-width: 1200px;
+    max-width: 800px;
+    /* Ancho más controlado para las cards */
     min-height: 100vh;
-    padding: var(--space-8) var(--space-4);
+    padding: var(--space-6) var(--space-4);
 }
 
-.seccion-principal > header {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-1);
-    padding: var(--space-6);
+/* ===== ENCABEZADOS DE SECCIÓN (Pill style) ===== */
+.header-seccion {
+    align-items: center;
+    border-radius: var(--radius-pill);
+    color: white;
+    display: flex;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+    padding: var(--space-3) var(--space-5);
     position: relative;
-    text-align: center;
-    z-index: calc(var(--z-sticky) - 10);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.titulo-seccion {
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-semibold);
+    margin: 0;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* Header Azul (Próximos) */
+.header-proximos {
+    background: var(--gradient-blue-header);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+/* Header Rojo (Vencidos) */
+.header-vencidos {
+    background: var(--gradient-red-header);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+/* Iconos de Header */
+.header-icono {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.icono-badge {
+    background: var(--color-surface);
+    border-radius: 4px;
+    bottom: -2px;
+    color: var(--color-primary);
+    padding: 1px;
+    position: absolute;
+    right: -4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.header-icono-simple {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+
+/* ===== GRID DE CARDS ===== */
+.cards-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* Contenedor de tarjeta - Mobile First (Grid Areas Compacto) */
+.card-alerta {
+    background: var(--color-card-bg);
+    border-radius: var(--radius-card);
+    display: grid;
+    /* Estructura Móvil: Arriba(ID+Fecha) -> Medio(Cliente) -> Abajo(Badge) */
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+        "id fecha"
+        "cliente cliente"
+        "estado estado";
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    position: relative;
+    transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
     overflow: hidden;
 }
 
-.seccion-principal > header::before {
+/* Columna 1: Info (ID + Cliente) */
+/* En móvil usamos display: contents para que los hijos participen en el grid padre */
+.card-col-info {
+    display: contents;
+}
+
+.card-col-info>.dato-fila:first-child {
+    grid-area: id;
+    /* El ID va arriba a la izquierda */
+    align-self: center;
+}
+
+.card-col-info>.dato-fila:last-child {
+    grid-area: cliente;
+    /* El Cliente va debajo ocupando todo el ancho */
+    padding-top: var(--space-1);
+}
+
+/* Columna 2: Fecha */
+.card-col-fecha {
+    grid-area: fecha;
+    /* La fecha va arriba a la derecha */
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: end;
+    /* Pegado a la derecha */
+    text-align: right;
+
+}
+
+/* Ajuste móvil para alinear labels de fecha a la derecha */
+.card-col-fecha .fecha-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+/* Columna 3: Badge Estado */
+.card-col-estado {
+    grid-area: estado;
+    /* Badge abajo */
+    display: flex;
+    justify-content: center;
+    margin-top: var(--space-2);
+    width: 100%;
+}
+
+/* Escritorio: Restaurar layout de 3 columnas CLÁSICO */
+@media (min-width: 768px) {
+    .card-alerta {
+        display: grid;
+        /* Definir 3 columnas explícitas */
+        grid-template-columns: 1.5fr 1fr 1fr;
+        grid-template-rows: auto;
+        grid-template-areas: "col-info col-fecha col-estado";
+        align-items: center;
+        padding: var(--space-3) var(--space-5);
+        gap: var(--space-4);
+    }
+
+    /* 1. Columna Info: Recupera su caja y se pone en columna 1 */
+    .card-col-info {
+        display: flex;
+        flex-direction: column;
+        grid-area: col-info;
+        gap: var(--space-1);
+    }
+
+    /* Resetear hacks de móvil en los hijos */
+    .card-col-info>.dato-fila:first-child,
+    .card-col-info>.dato-fila:last-child {
+        grid-area: auto;
+        padding: 0;
+        align-self: auto;
+    }
+
+    /* 2. Columna Fecha: Se pone en columna 2 */
+    .card-col-fecha {
+        grid-area: col-fecha;
+        justify-self: start;
+        /* Alinear a la izquierda relativo a su columna */
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        text-align: left;
+        gap: var(--space-3);
+    }
+
+    .card-col-fecha .fecha-info {
+        align-items: flex-start;
+    }
+
+    /* 3. Columna Estado: Se pone en columna 3 */
+    .card-col-estado {
+        grid-area: col-estado;
+        display: flex;
+        justify-content: flex-end;
+        /* A la derecha total */
+        margin-top: 0;
+        width: auto;
+    }
+
+    .badge-dias {
+        width: auto;
+        min-width: auto;
+    }
+}
+
+/* ===== ESTILO DARK CARD (Base para ambos temas en modo oscuro) ===== */
+:root[data-theme="dark"] .card-alerta {
+    background: var(--color-card-bg-dark);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+}
+
+/* Variante: Próximo (Azul/Dark) */
+.card-proximo:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .card-proximo {
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+}
+
+/* Variante: Vencido (Rojo con Glow) */
+.card-vencido {
+    position: relative;
+}
+
+:root[data-theme="dark"] .card-vencido {
+    background: var(--gradient-red-card);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    box-shadow: 0 0 15px rgba(239, 68, 68, 0.15), inset 0 0 20px rgba(127, 29, 29, 0.2);
+}
+
+:root[data-theme="dark"] .card-vencido::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: #ef4444;
+    box-shadow: 0 0 8px #ef4444;
+}
+
+/* ===== CONTENIDO DE LA CARD ===== */
+
+/* Columna 1: Info */
+.dato-fila {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.icono-dato {
+    color: var(--color-muted);
+    display: flex;
+    align-items: center;
+}
+
+.label-dato {
+    font-size: var(--fs-200);
+    color: var(--color-muted);
+    font-weight: var(--font-weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.valor-dato {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+}
+
+.valor-cliente {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    font-size: var(--fs-400);
+}
+
+/* Columna 2: Fecha */
+.icono-fecha {
+    color: var(--color-text-body);
+}
+
+.icono-fecha.warn {
+    color: var(--color-warning);
+}
+
+.fecha-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.label-fecha {
+    font-size: var(--fs-100);
+    color: var(--color-muted);
+    text-transform: uppercase;
+}
+
+.valor-fecha {
+    font-weight: var(--font-weight-medium);
+    font-size: var(--fs-300);
+}
+
+/* Columna 3: Badge Estado */
+/* Ajuste en móvil para que el badge "respire" mejor */
+.badge-dias {
+    border-radius: var(--radius-lg);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    min-width: 140px;
+    /* En móvil, ocupa todo el ancho disponible para verse mejor */
+    width: 100%;
+    max-width: 300px;
+    /* Pero no exageradamente ancho */
+}
+
+/* En Desktop, ancho automático */
+@media (min-width: 640px) {
+    .badge-dias {
+        width: auto;
+    }
+}
+
+.badge-icono {
+    padding: var(--space-2) var(--space-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.badge-texto {
+    padding: var(--space-2) var(--space-3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    line-height: 1;
+}
+
+.dias-numero {
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-bold);
+}
+
+.dias-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    font-weight: var(--font-weight-bold);
+    white-space: nowrap;
+}
+
+/* Estilos Badge Azul */
+.badge-azul .badge-icono {
+    background: #1e40af;
+    /* Azul oscuro */
+    color: white;
+}
+
+.badge-azul .badge-texto {
+    background: #3b82f6;
+    /* Azul brillante */
+    color: white;
+}
+
+/* Estilos Badge Rojo */
+.badge-rojo .badge-icono {
+    background: #991b1b;
+    /* Rojo oscuro */
+    color: white;
+}
+
+.badge-rojo .badge-texto {
+    background: #dc2626;
+    /* Rojo brillante */
+    color: white;
+}
+
+
+/* ===== HEADER GLOBAL ===== */
+/* ===== HEADER GLOBAL (Estilo Dashboard Unificado) ===== */
+.seccion-principal>header {
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-1);
+    margin-bottom: var(--space-6);
+    overflow: hidden;
+    padding: var(--space-6) var(--space-4);
+    position: relative;
+    text-align: center;
+    z-index: 10;
+}
+
+.seccion-principal>header::before {
     background: linear-gradient(90deg,
-        var(--color-primary) 0%,
-        var(--color-accent) 25%,
-        var(--color-success) 50%,
-        var(--color-info) 75%,
-        var(--color-primary) 100%);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+            var(--color-primary) 0%,
+            var(--color-accent) 25%,
+            var(--color-success) 50%,
+            var(--color-info) 75%,
+            var(--color-primary) 100%);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
     content: '';
     height: 4px;
     left: 0;
@@ -42,8 +430,7 @@
     top: 0;
 }
 
-/* ===== TÍTULOS ===== */
-.titulo-con-icono {
+.titulo-pagina {
     align-items: center;
     color: var(--color-fg);
     display: flex;
@@ -51,353 +438,69 @@
     font-weight: var(--font-weight-bold);
     gap: var(--space-3);
     justify-content: center;
-    line-height: var(--line-height-tight);
+    line-height: 1.2;
     margin: 0;
     text-align: center;
 }
 
-.subtitulo-seccion {
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-semibold);
-    line-height: var(--line-height-tight);
-    margin: 0;
-}
-
-.subtitulo-seccion .texto-error {
-    border-radius: var(--radius-full);
-}
-
-.texto-error {
-    color: var(--color-danger);
-}
-
-/* ===== SECCIONES DE ALERTAS ===== */
-.seccion-alertas {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-1);
-    padding: var(--space-6);
-    transition: box-shadow var(--dur-base) var(--ease-standard);
-}
-
-.seccion-alertas:hover {
-    box-shadow: var(--shadow-2);
-}
-
-.seccion-alertas > header {
-    align-items: center;
-    display: flex;
-    margin-bottom: var(--space-6);
-    min-height: 60px;
-    z-index: calc(var(--z-sticky) - 10);
-}
-
-/* ===== TABLAS ===== */
-.tabla-contenedor {
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    max-width: 100%;
-    overflow-x: auto;
-}
-
-.tabla-alertas {
-    background: var(--color-card-bg);
-    border-collapse: separate;
-    border-radius: var(--radius-lg);
-    border-spacing: 0;
-    font-size: var(--fs-400);
-    min-width: 600px;
-    overflow: hidden;
-    width: 100%;
-}
-
-/* Header de tabla */
-.tabla-alertas thead {
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.tabla-alertas th {
-    background: var(--color-surface);
-    color: var(--color-fg);
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    letter-spacing: 0.05em;
-    padding: var(--space-5) var(--space-4);
-    text-align: center;
-    text-transform: uppercase;
-}
-
-.tabla-alertas th:first-child {
-    border-top-left-radius: var(--radius-lg);
-}
-
-.tabla-alertas th:last-child {
-    border-top-right-radius: var(--radius-lg);
-}
-
-.tabla-alertas th.texto-izquierda {
-    text-align: left;
-}
-
-/* Anchos de columnas */
-.tabla-alertas .col-id {
-    width: 15%;
-}
-
-.tabla-alertas .col-cliente {
-    width: 45%;
-}
-
-.tabla-alertas .col-fecha {
-    width: 25%;
-}
-
-.tabla-alertas .col-dias {
-    width: 15%;
-}
-
-/* Cuerpo de tabla */
-.tabla-alertas tbody tr {
-    background: var(--color-card-bg);
-    transition: all var(--dur-fast) var(--ease-standard);
-}
-
-.tabla-alertas tbody tr:hover {
-    background: var(--color-hover-bg);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.tabla-alertas tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.tabla-alertas tbody tr:last-child td:first-child {
-    border-bottom-left-radius: var(--radius-lg);
-}
-
-.tabla-alertas tbody tr:last-child td:last-child {
-    border-bottom-right-radius: var(--radius-lg);
-}
-
-.tabla-alertas td {
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-fg);
-    font-variant-numeric: tabular-nums;
-    line-height: var(--line-height-base);
-    padding: var(--space-4) var(--space-4);
-    text-align: center;
-}
-
-.tabla-alertas td.texto-izquierda {
-    font-weight: var(--font-weight-medium);
-    text-align: left;
-}
-
-/* ===== ELEMENTOS ESPECIALES ===== */
-.dias-retraso {
-    background: var(--color-danger-bg);
-    border: 1px solid var(--color-danger-border);
-    border-radius: var(--radius);
-    color: var(--color-danger) !important;
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    padding: var(--space-2) var(--space-3);
-}
-
-.mensaje-vacio {
-    background: var(--color-surface);
-    border: 2px dashed var(--color-border);
-    border-radius: var(--radius);
-    padding: var(--space-8);
-    text-align: center;
-}
-
-.texto-suave {
-    color: var(--color-muted);
-    font-size: var(--fs-400);
-    font-style: italic;
-    line-height: var(--line-height-loose);
-    margin: 0;
-}
-
-/* ===== NAVEGACIÓN ===== */
-.navegacion-principal {
-    padding: var(--space-6) 0;
-    text-align: center;
-}
-
-.separador-seccion-largo {
-    display: none;
-}
-
-/* ===== UTILIDADES DE ACCESIBILIDAD ===== */
-.sr-only {
-    border: 0 !important;
-    clip: rect(0, 0, 0, 0) !important;
-    height: 1px !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    padding: 0 !important;
-    position: absolute !important;
-    white-space: nowrap !important;
-    width: 1px !important;
-}
-
-/* ===== MEDIA QUERIES ===== */
-
-/* Tablet (1024px) */
-@media (max-width: 1023px) {
-    .seccion-principal {
-        gap: var(--space-6);
-        padding: var(--space-6) var(--space-3);
-    }
-
-    .titulo-con-icono {
-        flex-direction: column;
-        font-size: var(--fs-600);
-        gap: var(--space-2);
-    }
-
-    .tabla-alertas th,
-    .tabla-alertas td {
-        font-size: var(--fs-300);
-        padding: var(--space-3) var(--space-2);
-    }
-}
-
-/* Mobile (768px) */
-@media (max-width: 767px) {
-    .seccion-principal {
-        gap: var(--space-4);
-        padding: var(--space-4) var(--space-2);
-    }
-
-    .titulo-con-icono {
-        flex-direction: column;
-        font-size: var(--fs-500);
-        gap: var(--space-1);
-    }
-
-    .subtitulo-seccion {
-        font-size: var(--fs-400);
-    }
-
-    .tabla-contenedor {
-        -webkit-overflow-scrolling: touch;
-        border-radius: var(--radius-sm);
-        overflow-x: auto;
-        scrollbar-width: thin;
-    }
-
-    .tabla-contenedor::-webkit-scrollbar {
-        background: var(--color-border);
-        height: 4px;
-    }
-
-    .tabla-contenedor::-webkit-scrollbar-thumb {
-        background: var(--color-primary);
-        border-radius: var(--radius-sm);
-    }
-
-    .tabla-alertas {
-        font-size: var(--fs-300);
-        min-width: 700px;
-    }
-
-    .tabla-alertas th {
-        font-size: var(--fs-200);
-        line-height: 1.2;
-    }
-
-    .tabla-alertas th,
-    .tabla-alertas td {
-        padding: var(--space-2);
-        white-space: nowrap;
-    }
-}
-
-/* Preferencia de movimiento reducido */
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
-}
-
-/* ===== TEMA OSCURO ===== */
-
-/* Dark mode gradient styling for headers */
-:root[data-theme="dark"] .seccion-principal > header {
-    background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(59, 130, 246, 0.3);
-    border-radius: var(--radius-lg);
-}
-
-:root[data-theme="dark"] .seccion-principal > header h1 {
-    color: var(--text-heading) !important;
-}
-
-:root[data-theme="dark"] .seccion-alertas {
-    background: var(--color-card-bg);
-    border-color: var(--color-border);
-    box-shadow: var(--shadow-1);
-}
-
-:root[data-theme="dark"] .tabla-contenedor {
-    background: transparent;
-    border-color: var(--color-border);
-}
-
-:root[data-theme="dark"] .tabla-alertas {
-    background: var(--color-card-bg);
-}
-
-:root[data-theme="dark"] .tabla-alertas thead,
-:root[data-theme="dark"] .tabla-alertas th {
-    background: var(--color-surface-elevated);
-    border-color: var(--color-border);
-    color: var(--text-heading);
-}
-
-:root[data-theme="dark"] .tabla-alertas tbody tr {
-    background: var(--color-card-bg);
-}
-
-:root[data-theme="dark"] .tabla-alertas tbody tr:hover {
-    background: var(--color-hover-bg);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-:root[data-theme="dark"] .tabla-alertas td {
-    border-bottom-color: var(--color-border);
-    color: var(--text-body);
-}
-
-:root[data-theme="dark"] .mensaje-vacio {
-    background: var(--color-surface);
-    border-color: var(--color-border);
-}
-
-:root[data-theme="dark"] .dias-retraso {
-    background: var(--color-danger-bg);
-    border-color: var(--color-danger-border);
-    color: var(--color-danger-text);
-}
 
 /* ===== ESTADOS DE CRISIS ===== */
-:root[data-crisis="medium"] .seccion-principal > header::before {
+:root[data-crisis="medium"] .seccion-principal>header::before {
     background: var(--color-warning);
 }
 
-:root[data-crisis="high"] .seccion-principal > header::before {
+:root[data-crisis="high"] .seccion-principal>header::before {
     background: var(--color-danger);
+}
+
+/* ===== BOTÓN VOLVER (Layout solo) ===== */
+.navegacion-principal {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--space-8);
+    padding-bottom: var(--space-6);
+    /* Posición normal al final del documento */
+    position: relative;
+    z-index: 1;
+}
+
+/* El estilo de .btn-volver se hereda globalmente de buttons.css */
+.btn-volver {
+    pointer-events: auto;
+}
+
+/* ===== MENSAJE VACÍO ===== */
+.mensaje-vacio {
+    text-align: center;
+    padding: var(--space-8);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: var(--radius-card);
+    border: 2px dashed var(--color-border);
+}
+
+/* ===== ADAPTACIÓN A TEMA CLARO (LIGHT MODE) ===== */
+/* Forzamos estilos legibles si el usuario está en modo claro pero quiere mantener consistencia */
+:root[data-theme="light"] .card-alerta {
+    background: white;
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-2);
+}
+
+:root[data-theme="light"] .card-vencido {
+    background: #fef2f2;
+    /* Rojo muy suave */
+    border-color: #fecaca;
+}
+
+:root[data-theme="light"] .card-vencido::before {
+    background: #dc2626;
+    box-shadow: none;
+}
+
+:root[data-theme="light"] .valor-cliente {
+    color: var(--color-grey-900);
+}
+
+:root[data-theme="light"] .icono-dato {
+    color: var(--color-grey-500);
 }
