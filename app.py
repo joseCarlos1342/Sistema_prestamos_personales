@@ -107,7 +107,7 @@ from db import (
 # =============================================================================
 
 # Versión para cache busting de archivos estáticos
-STATIC_VERSION = "1.2.0"  # Incrementar cuando cambien CSS/JS
+STATIC_VERSION = "1.3.0"  # Incrementar cuando cambien CSS/JS
 
 app = Flask(__name__)
 config = get_config()

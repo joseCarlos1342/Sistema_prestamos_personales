@@ -747,14 +747,17 @@
     }
 
     .tabla-stats {
-        font-size: 0.65rem;
-        min-width: 500px;
+        font-size: 0.70rem;
+        /* Ligeramente más legible */
+        min-width: 600px;
+        /* Forzar más scroll lateral para evitar que se peguen columnas */
     }
 
     .tabla-stats thead th,
     .tabla-stats tbody td,
     .tabla-stats tfoot td {
-        padding: var(--space-2) var(--space-1);
+        padding: var(--space-2);
+        /* Padding uniforme para separar contenido */
         white-space: nowrap;
     }
 
