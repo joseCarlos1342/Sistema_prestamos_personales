@@ -314,6 +314,9 @@
 .info-value.mono {
     font-family: 'JetBrains Mono', 'Fira Code', monospace;
     font-size: 0.8rem;
+    word-break: break-all;
+    text-align: right;
+    max-width: 60%;
 }
 
 /* ===== STATUS BADGES ===== */
