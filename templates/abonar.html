@@ -22,12 +22,10 @@
         <section aria-labelledby="busqueda-clientes" class="seccion-filtro">
             <h2 id="busqueda-clientes" class="sr-only">Búsqueda de clientes</h2>
             
-            <!-- Botón toggle solo visible en móvil -->
-            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
-                🔍 Filtros <span class="toggle-icon">▼</span>
-            </button>
+            <!-- Botón toggle eliminado para simplificar UX móvil -->
+            <!-- <button type="button" class="filtros-toggle" ...> (Eliminado) -->
             
-            <div class="filtro-form">
+            <div id="filtro-form-abonar" class="expanded">
                 <div class="filtro-item">
                     <label for="buscar_cliente" class="filtro-label">Buscar cliente:</label>
                     <input 
@@ -125,34 +123,11 @@ document.addEventListener("DOMContentLoaded", function() {
     const toggleBtn = document.querySelector('.filtros-toggle');
     
     // Enfocar automáticamente el campo de búsqueda (solo en desktop)
-    function focusBuscar() {
-        if (window.innerWidth > 768) {
-            setTimeout(() => {
-                buscarInput.focus();
-            }, 100);
-        }
-    }
-    
-    // Focus inicial
-    focusBuscar();
-    
-    // Funcionalidad del botón toggle para filtros
-    if (toggleBtn) {
-        // Mostrar botón en móvil
-        if (window.innerWidth <= 768) {
-            toggleBtn.style.display = 'flex';
-        }
-
-        // Manejar click del toggle
-        toggleBtn.addEventListener('click', function() {
-            const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
-            if (isExpanded) {
-                setTimeout(() => {
-                    buscarInput.focus();
-                }, 350);
-            }
-        });
-    }
+    // Funcionalidad del toggle eliminada, el filtro es visible por defecto
+    // Focus inicial siempre
+    setTimeout(() => {
+        buscarInput.focus();
+    }, 100);
     
     const todasOpciones = Array.from(selectElement.options).map(opt => opt.cloneNode(true));
     

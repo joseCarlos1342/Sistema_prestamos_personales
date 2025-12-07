@@ -12,12 +12,11 @@
 .container-unificado {
     backdrop-filter: blur(15px);
     background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(139, 92, 246, 0.03) 25%,
-        rgba(43, 108, 176, 0.05) 50%,
-        rgba(16, 185, 129, 0.03) 75%,
-        rgba(255, 255, 255, 0.9) 100%
-    );
+            rgba(255, 255, 255, 0.95) 0%,
+            rgba(139, 92, 246, 0.03) 25%,
+            rgba(43, 108, 176, 0.05) 50%,
+            rgba(16, 185, 129, 0.03) 75%,
+            rgba(255, 255, 255, 0.9) 100%);
     border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: var(--radius-2xl);
     box-shadow: var(--shadow-3);
@@ -122,11 +121,25 @@
     opacity: 0.7;
 }
 
-.form-grupo:has(#prestamo_id) label::before { content: '🎯'; }
-.form-grupo:has(#monto) label::before { content: '💰'; }
-.form-grupo:has(#fecha) label::before { content: '📅'; }
-.form-grupo:has(#tipo) label::before { content: '🏷️'; }
-.form-grupo:has(#observaciones) label::before { content: '📝'; }
+.form-grupo:has(#prestamo_id) label::before {
+    content: '🎯';
+}
+
+.form-grupo:has(#monto) label::before {
+    content: '💰';
+}
+
+.form-grupo:has(#fecha) label::before {
+    content: '📅';
+}
+
+.form-grupo:has(#tipo) label::before {
+    content: '🏷️';
+}
+
+.form-grupo:has(#observaciones) label::before {
+    content: '📝';
+}
 
 /* ===== CONTROLES DE ENTRADA ===== */
 .form-grupo input,
@@ -182,6 +195,25 @@
 
 /* ===== FILTROS ===== */
 
+
+/* Force visibility for this specific filter form on all devices, overriding form.css mobile hiding */
+#filtro-form-abonar {
+    /* Layout & Visibility - Nuclear Option */
+    display: block !important;
+    opacity: 1 !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    visibility: visible !important;
+
+    /* Visual Styles (replaces .filtro-form styles) */
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) !important;
+    margin-bottom: var(--space-6);
+    width: 100%;
+}
 
 .filtro-form {
     width: 100%;
@@ -239,18 +271,9 @@
 
 
 
-    .filtro-form {
-        display: none;
-        opacity: 0;
-        transform: translateY(-10px);
-        transition: all 0.3s ease;
-    }
-
-    .filtro-form.expanded {
-        display: block;
-        opacity: 1;
-        transform: translateY(0);
-    }
+    /* .filtro-form logic for mobile toggle removed - always visible now */
+    /* Force visibility for filter form */
+    /* .filtro-form rules removed - using #id approach */
 
     .form-grupo {
         margin-bottom: var(--space-5);
@@ -287,6 +310,9 @@
         gap: var(--space-2);
     }
 
+    /* Redundant force for 480px */
+    /* Redundant rules removed */
+
     .seccion-filtro,
     .seccion-formulario,
     .seccion-navegacion {
@@ -310,8 +336,8 @@
 /* Dark mode gradient styling for headers */
 :root[data-theme="dark"] .container-unificado {
     background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
+            rgba(23, 24, 28, 0.95) 0%,
+            rgba(30, 41, 59, 0.9) 100%) !important;
     backdrop-filter: blur(10px) !important;
     border: 2px solid rgba(59, 130, 246, 0.3) !important;
 }
@@ -361,4 +387,3 @@
 :root[data-theme="dark"] .ayuda-texto {
     color: var(--color-fg-muted);
 }
-

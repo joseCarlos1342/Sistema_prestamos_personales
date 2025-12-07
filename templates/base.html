@@ -219,28 +219,62 @@
       >
         <!-- Primera fila: Brand + Enlaces principales + Botón expandir -->
         <div class="nav-row-primary">
-          <!-- Logo/Brand -->
-          <div class="nav-brand">
+          <!-- MOBILE HEADER: Back Button -->
+          <div class="mobile-header-left">
+            {% if request.endpoint != 'index' %}
+            <button class="nav-back-btn" aria-label="Volver" onclick="history.back()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+            </button>
+            {% else %}
+             <div class="nav-brand mobile-brand">
+                <span class="brand-text">Préstamos</span>
+             </div>
+            {% endif %}
+             {% if request.endpoint != 'index' %}
+                <span class="mobile-page-title"><!-- JS can populate this or leave dynamic --></span>
+             {% endif %}
+          </div>
+
+          <!-- DESKTOP Logo/Brand (Hidden on Mobile if not index, or handled via CSS) -->
+          <div class="nav-brand desktop-brand">
             <a href="{{ url_for('index') }}" class="brand-link">💼 Préstamos</a>
           </div>
 
           <!-- Enlaces principales visibles (primera fila) - Solo desktop -->
           <div class="nav-links-primary">
             <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
-            <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link"
-              >➕ Nuevo Préstamo</a
-            >
+            <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
             <a href="{{ url_for('abonar') }}" class="nav-link">💵 Abono</a>
-            <a href="{{ url_for('dashboard_unificado') }}" class="nav-link"
-              >📊 Dashboard</a
-            >
-            <a href="{{ url_for('lista_clientes') }}" class="nav-link"
-              >👥 Clientes</a
-            >
+            <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
+            <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
             <a href="{{ url_for('alertas') }}" class="nav-link">
               🔔 Alertas {% if cantidad_alertas > 0 %}
               <span class="alerta-notificacion"></span>
               {% endif %}
+            </a>
+          </div>
+
+          <!-- MOBILE ACTIONS: Search, Alerts, Profile -->
+          <div class="mobile-header-actions">
+            <!-- Search Icon -->
+            <button id="header-search-btn" class="header-icon-btn search-trigger" aria-label="Buscar">
+               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </button>
+            
+            <!-- Alerts Icon -->
+            <a href="{{ url_for('alertas') }}" class="header-icon-btn" aria-label="Alertas">
+               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+               {% if cantidad_alertas > 0 %}
+               <span class="alerta-dot"></span>
+               {% endif %}
+            </a>
+
+            <!-- Profile/Admin Icon -->
+            <a href="{{ url_for('admin_panel') }}" class="header-icon-btn profile-icon" aria-label="Perfil">
+               <!-- Placeholder Image/Icon -->
+               <div class="profile-avatar">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+               </div>
             </a>
           </div>
 
@@ -255,16 +289,10 @@
             <span class="expand-arrow">▼</span>
           </button>
 
-          <!-- Botón hamburguesa - solo visible en móvil -->
-          <button
-            class="nav-toggle"
-            aria-label="Abrir menú"
-            aria-expanded="false"
-          >
-            <span class="hamburger"></span>
-            <span class="hamburger"></span>
-            <span class="hamburger"></span>
-          </button>
+          <!-- Botón hamburguesa - eliminado, reemplazado por barra inferior -->
+          <!--
+          <button class="nav-toggle" ...> ... </button>
+          -->
         </div>
 
         <!-- Enlaces expandidos (segunda fila) - Solo desktop -->
@@ -400,7 +428,7 @@
         }
 
         // Elementos de navegación
-        const navToggle = document.querySelector(".nav-toggle");
+        // navToggle declaration removed here to avoid duplication (declared later)
         const navLinksMobile = document.querySelector(".nav-links-mobile");
         const navExpandBtn = document.querySelector(".nav-expand-btn");
         const navLinksExpanded = document.querySelector(".nav-links-expanded");
@@ -513,6 +541,7 @@
         }
 
         // Navegación móvil
+        const navToggle = document.querySelector(".nav-more-trigger") || document.querySelector(".nav-toggle");
         const navBackdrop = document.querySelector(".nav-backdrop");
         const navClose = document.querySelector(".nav-links-mobile .nav-close");
         if (navToggle && navLinksMobile && navBackdrop) {
@@ -671,122 +700,130 @@
         }
 
         // ============================================================================
-        // SISTEMA DE CAMBIO DE TEMA FLOTANTE (MODO OSCURO)
+        // SISTEMA DE CAMBIO DE TEMA UNIFICADO (DESKTOP + MOBILE)
         // ============================================================================
 
-        const themeToggleButton = document.getElementById(
-          "theme-toggle-floating"
-        );
+        const themeToggleButton = document.getElementById("theme-toggle-floating");
+        const mobileThemeSwitch = document.getElementById("mobile-theme-switch");
 
-        if (themeToggleButton) {
-          // Función para aplicar tema (solo actualizar UI del botón, el tema ya está aplicado)
+        function initThemeSystem() {
+          // Función core para actualizar UI
           function updateThemeUI(theme) {
-            // Actualizar el botón flotante
-            themeToggleButton.setAttribute("data-theme", theme);
-            const icon = themeToggleButton.querySelector(".theme-icon");
-            const text = themeToggleButton.querySelector(".theme-text");
+             const isDark = theme === 'dark';
+             
+             // 1. Actualizar botón flotante (si existe)
+             if (themeToggleButton) {
+                themeToggleButton.setAttribute("data-theme", theme);
+                const icon = themeToggleButton.querySelector(".theme-icon");
+                if(icon) icon.textContent = isDark ? "☀️" : "🌙";
+             }
 
-            if (theme === "dark") {
-              icon.textContent = "☀️";
-              text.textContent = "Modo Claro";
-              themeToggleButton.setAttribute("title", "Cambiar a modo claro");
-              themeToggleButton.setAttribute(
-                "aria-label",
-                "Cambiar a modo claro"
-              );
-            } else {
-              icon.textContent = "🌙";
-              text.textContent = "Modo Oscuro";
-              themeToggleButton.setAttribute("title", "Cambiar a modo oscuro");
-              themeToggleButton.setAttribute(
-                "aria-label",
-                "Cambiar a modo oscuro"
-              );
-            }
-            console.log("🎨 UI del tema actualizada:", theme);
+             // 2. Actualizar switch móvil (si existe)
+             if (mobileThemeSwitch) {
+                mobileThemeSwitch.checked = isDark;
+             }
           }
 
-          // Función para aplicar tema completamente (cambio activo)
+          // Función core para aplicar tema
           function applyTheme(theme) {
             const root = document.documentElement;
             root.setAttribute("data-theme", theme);
-
-            // Agregar/quitar clase dark-theme
+            
             if (theme === "dark") {
               root.classList.add("dark-theme");
             } else {
               root.classList.remove("dark-theme");
             }
-
-            // Actualizar UI
-            updateThemeUI(theme);
-
-            // Guardar preferencia
+            
             localStorage.setItem("theme-preference", theme);
+            updateThemeUI(theme);
             console.log("🎨 Tema aplicado:", theme);
           }
 
-          // Detectar tema actual (ya aplicado en el head)
-          const currentTheme =
-            document.documentElement.getAttribute("data-theme") || "light";
-
-          // Solo actualizar la UI del botón, no volver a aplicar el tema
-          updateThemeUI(currentTheme);
-
-          // Event listener para el botón
-          themeToggleButton.addEventListener("click", function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-
-            const currentTheme =
-              document.documentElement.getAttribute("data-theme") || "light";
-            const newTheme = currentTheme === "light" ? "dark" : "light";
-
-            console.log("🌙 Cambiando tema de", currentTheme, "a", newTheme);
-
-            // Agregar clase de transición suave
-            document.documentElement.classList.add("theme-changing");
-
-            // Animación del botón
-            themeToggleButton.style.transform = "scale(0.8) rotate(180deg)";
-
-            setTimeout(() => {
-              // Aplicar nuevo tema
-              applyTheme(newTheme);
-              themeToggleButton.style.transform = "scale(1) rotate(0deg)";
-
-              // Remover clase de transición
-              setTimeout(() => {
+          // Toggle handler logic
+          function handleThemeToggle() {
+             const currentTheme = document.documentElement.getAttribute("data-theme") || "light";
+             const newTheme = currentTheme === "light" ? "dark" : "light";
+             
+             document.documentElement.classList.add("theme-changing");
+             applyTheme(newTheme);
+             
+             setTimeout(() => {
                 document.documentElement.classList.remove("theme-changing");
-              }, 100);
-            }, 150);
-          });
-
-          // Soporte para teclado
-          themeToggleButton.addEventListener("keydown", function (e) {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              themeToggleButton.click();
-            }
-          });
-
-          // Escuchar cambios en preferencias del sistema
-          if (window.matchMedia) {
-            const mediaQuery = window.matchMedia(
-              "(prefers-color-scheme: dark)"
-            );
-            mediaQuery.addEventListener("change", function (e) {
-              // Solo aplicar si no hay preferencia guardada
-              if (!localStorage.getItem("theme-preference")) {
-                const systemTheme = e.matches ? "dark" : "light";
-                console.log("🔄 Sistema cambió a:", systemTheme);
-                applyTheme(systemTheme);
-              }
-            });
+             }, 300);
           }
 
-          console.log("🌙 Sistema de tema flotante inicializado correctamente");
+          // Inicialización
+          const savedTheme = localStorage.getItem("theme-preference");
+          const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          const initialTheme = savedTheme || systemTheme;
+          
+          // Aplicar estado inicial UI (el tema ya debería estar aplicado por script head crítico, pero aseguramos)
+          updateThemeUI(initialTheme);
+          if (!savedTheme && document.documentElement.getAttribute("data-theme") !== initialTheme) {
+             // Si no hay saved y el HTML no coincide (raro), aplicamos
+             applyTheme(initialTheme);
+          }
+
+          // Event Listeners
+          if (themeToggleButton) {
+             themeToggleButton.addEventListener("click", (e) => {
+                e.preventDefault();
+                handleThemeToggle();
+             });
+          }
+
+          if (mobileThemeSwitch) {
+             mobileThemeSwitch.addEventListener("change", (e) => {
+                handleThemeToggle();
+             });
+          }
         }
+        
+        // ============================================================================
+        // SMART SEARCH IMPLEMENTATION (Auto-scroll & Expand Filters)
+        // ============================================================================
+        const headerSearchBtn = document.getElementById("header-search-btn");
+        
+        if (headerSearchBtn) {
+            headerSearchBtn.addEventListener("click", function(e) {
+                // 1. Identificar si hay filtros en la página
+                // Prioridad: 1. Input #buscar, 2. Form .filtro-form
+                const searchInput = document.getElementById("buscar") || document.querySelector("input[type='search']");
+                const filterSection = document.querySelector(".controles-clientes") || document.querySelector(".filtro-container") || document.querySelector(".dashboard-grid-especial"); // Fallback for specific pages
+                const filterToggle = document.querySelector(".filtros-toggle");
+                
+                if (searchInput || filterSection) {
+                    e.preventDefault();
+                    
+                    // 2. Si hay toggle de filtros (móvil) y está cerrado, abrirlo
+                    if (filterToggle && filterToggle.getAttribute("aria-expanded") === "false") {
+                        console.log("🔍 Smart Search: Abriendo filtros...");
+                        filterToggle.click();
+                    }
+                    
+                    // 3. Scroll suave hacia los filtros/input
+                    const target = filterSection || searchInput;
+                    if (target) {
+                        console.log("🔍 Smart Search: Scrolleando a objetivo...");
+                        target.scrollIntoView({ behavior: "smooth", block: "start" });
+                        
+                        // 4. Enfocar el input después del scroll (pequeño delay para la animación)
+                        if (searchInput) {
+                            setTimeout(() => {
+                                searchInput.focus({ preventScroll: true }); 
+                            }, 500);
+                        }
+                    }
+                } else {
+                    console.log("🔍 Smart Search: No se encontraron filtros en esta página.");
+                    // Opcional: Podríamos mostrar un toast "No hay búsqueda disponible equipo"
+                }
+            });
+        }
+
+        // Ejecutar inicialización
+        initThemeSystem();
       });
 
       // El scroll lock mejorado ya está implementado en el evento principal del menú móvil
@@ -1405,63 +1442,137 @@
 
     <!-- Menú móvil overlay - fuera de contenedores limitantes -->
     <div class="nav-backdrop"></div>
+    <!-- Menú móvil overlay restructure -->
     <div class="nav-links-mobile">
-      <!-- Botón cerrar menú móvil (X) -->
-      <button
-        class="nav-close"
-        aria-label="Cerrar menú"
-        type="button"
-        title="Cerrar"
-      >
-        <span aria-hidden="true">×</span>
-      </button>
-      <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
-      <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link"
-        >➕ Nuevo Préstamo</a
-      >
-      <a href="{{ url_for('abonar') }}" class="nav-link">💵 Registrar Abono</a>
-      <a href="{{ url_for('dashboard_unificado') }}" class="nav-link"
-        >📊 Dashboard</a
-      >
-      <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
-      <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
-      <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link"
-        >🌊 Flujo de Caja</a
-      >
-      <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link"
-        >🔗 Consolidación</a
-      >
-      <a href="{{ url_for('refinanciamiento_inicio') }}" class="nav-link"
-        >💰 Refinanciamiento</a
-      >
-      <a href="{{ url_for('panel_riesgo') }}" class="nav-link"
-        >🛡️ Panel de Riesgo</a
-      >
-      <a href="{{ url_for('calendario') }}" class="nav-link">🗓️ Calendario</a>
-      <a href="{{ url_for('alertas') }}" class="nav-link">
-        🔔 Alertas {% if cantidad_alertas > 0 %}
-        <span class="alerta-notificacion"></span>
-        {% endif %}
-      </a>
-      <a href="{{ url_for('historial_acciones') }}" class="nav-link"
-        >📜 Historial</a
-      >
+      <div class="mobile-menu-header">
+        <h3 class="mobile-menu-title">Más Opciones</h3>
+        <button class="nav-close" aria-label="Cerrar menú">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
 
-      {% if session.username %}
-      <a
-        href="{{ url_for('admin_panel') }}"
-        class="nav-link admin-link"
-        title="Administración"
-        >⚙️ Administración</a
-      >
-      <a
-        href="{{ url_for('logout') }}"
-        class="nav-link logout-link"
-        title="Cerrar sesión"
-        >🚪 Cerrar Sesión</a
-      >
-      {% endif %}
+      <div class="mobile-menu-container">
+          <!-- Profile Section Removed as requested -->
+
+          <div class="mobile-menu-section">
+             <a href="{{ url_for('dashboard_unificado') }}" class="mobile-menu-item">
+               <span class="menu-icon">📊</span>
+               <span class="menu-text">Dashboard</span>
+               <span class="menu-chevron">›</span>
+             </a>
+             <a href="{{ url_for('lista_clientes') }}" class="mobile-menu-item">
+               <span class="menu-icon">👥</span>
+               <span class="menu-text">Clientes</span>
+               <span class="menu-chevron">›</span>
+             </a>
+             <a href="{{ url_for('simulador') }}" class="mobile-menu-item">
+               <span class="menu-icon">🧮</span>
+               <span class="menu-text">Simulador</span>
+               <span class="menu-chevron">›</span>
+             </a>
+          </div>
+
+          <div class="mobile-menu-section">
+             <a href="{{ url_for('consolidacion_inicio') }}" class="mobile-menu-item">
+               <span class="menu-icon">🔗</span>
+               <span class="menu-text">Consolidación</span>
+               <span class="menu-chevron">›</span>
+             </a>
+             <a href="{{ url_for('refinanciamiento_inicio') }}" class="mobile-menu-item">
+               <span class="menu-icon">💰</span>
+               <span class="menu-text">Refinanciamiento</span>
+               <span class="menu-chevron">›</span>
+             </a>
+             <a href="{{ url_for('panel_riesgo') }}" class="mobile-menu-item">
+               <span class="menu-icon">🛡️</span>
+               <span class="menu-text">Riesgo</span>
+               <span class="menu-chevron">›</span>
+             </a>
+             <a href="{{ url_for('calendario') }}" class="mobile-menu-item">
+               <span class="menu-icon">🗓️</span>
+               <span class="menu-text">Calendario</span>
+               <span class="menu-chevron">›</span>
+             </a>
+             <a href="{{ url_for('historial_acciones') }}" class="mobile-menu-item">
+               <span class="menu-icon">📜</span>
+               <span class="menu-text">Historial</span>
+               <span class="menu-chevron">›</span>
+             </a>
+          </div>
+          
+          <!-- Theme Toggle Section -->
+          <div class="mobile-menu-section">
+             <div class="mobile-menu-item theme-toggle-item">
+                 <span class="menu-icon">🌓</span>
+                 <span class="menu-text">Cambiar Tema</span>
+                 <label class="theme-switch">
+                     <input type="checkbox" id="mobile-theme-switch">
+                     <span class="slider round"></span>
+                 </label>
+             </div>
+          </div>
+
+          <!-- Logout Section -->
+          {% if session.username %}
+          <div class="mobile-menu-section">
+              <a href="{{ url_for('logout') }}" class="mobile-menu-item logout-item">
+                  <span class="menu-icon">🚪</span>
+                  <span class="menu-text">Cerrar Sesión</span>
+                  <span class="menu-chevron">›</span>
+              </a>
+          </div>
+          {% endif %}
+      </div>
     </div>
+
+    <!-- ===== BOTTOM NAVIGATION BAR (FIXED MOBILE) ===== -->
+    <nav class="bottom-nav">
+       <!-- 1. INICIO -->
+       <a href="{{ url_for('index') }}" class="bottom-nav-item {% if request.endpoint == 'index' %}active{% endif %}" title="Inicio">
+          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+             <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+          <span class="bottom-nav-label">Inicio</span>
+       </a>
+
+       <!-- 2. NUEVO -->
+       <a href="{{ url_for('nuevo_prestamo') }}" class="bottom-nav-item {% if request.endpoint == 'nuevo_prestamo' %}active{% endif %}" title="Nuevo">
+          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+             <circle cx="12" cy="12" r="10"></circle>
+             <line x1="12" y1="8" x2="12" y2="16"></line>
+             <line x1="8" y1="12" x2="16" y2="12"></line>
+          </svg>
+          <span class="bottom-nav-label">Nuevo</span>
+       </a>
+
+       <!-- 3. ABONAR -->
+       <a href="{{ url_for('abonar') }}" class="bottom-nav-item {% if request.endpoint == 'abonar' %}active{% endif %}" title="Abonar">
+          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+             <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+             <line x1="2" y1="10" x2="22" y2="10"></line>
+          </svg>
+          <span class="bottom-nav-label">Abonar</span>
+       </a>
+
+       <!-- 4. FLUJO -->
+       <a href="{{ url_for('flujo_caja_inicio') }}" class="bottom-nav-item {% if request.endpoint and 'flujo' in request.endpoint %}active{% endif %}" title="Flujo">
+          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span class="bottom-nav-label">Flujo</span>
+       </a>
+
+       <!-- 5. MAS (Toggle Overlay) -->
+       <button class="bottom-nav-item nav-more-trigger" title="Más">
+          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+             <circle cx="12" cy="12" r="1"></circle>
+             <circle cx="19" cy="12" r="1"></circle>
+             <circle cx="5" cy="12" r="1"></circle>
+          </svg>
+          <span class="bottom-nav-label">Más</span>
+       </button>
+    </nav>
 
     <!-- ===== BOTÓN FLOTANTE DE MODO OSCURO ===== -->
     <button
