@@ -154,6 +154,11 @@
       href="/static/splash/splash-ipad-pro.png"
     />
 
+    <!-- Google Fonts: Space Grotesk (matches tech logo aesthetic) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <!-- Sistema de estilos ITCSS + BEM -->
     <link
       rel="stylesheet"
@@ -227,6 +232,7 @@
             </button>
             {% else %}
              <div class="nav-brand mobile-brand">
+                <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" class="brand-logo-img" width="32" height="32">
                 <span class="brand-text">Préstamos</span>
              </div>
             {% endif %}
@@ -237,7 +243,10 @@
 
           <!-- DESKTOP Logo/Brand (Hidden on Mobile if not index, or handled via CSS) -->
           <div class="nav-brand desktop-brand">
-            <a href="{{ url_for('index') }}" class="brand-link">💼 Préstamos</a>
+            <a href="{{ url_for('index') }}" class="brand-link">
+              <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" class="brand-logo-img" width="36" height="36">
+              <span>Préstamos</span>
+            </a>
           </div>
 
           <!-- Enlaces principales visibles (primera fila) - Solo desktop -->
@@ -271,9 +280,9 @@
 
             <!-- Profile/Admin Icon -->
             <a href="{{ url_for('admin_panel') }}" class="header-icon-btn profile-icon" aria-label="Perfil">
-               <!-- Placeholder Image/Icon -->
+               <!-- User Profile Photo -->
                <div class="profile-avatar">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                  <img src="{{ url_for('static', filename='images/profile.jpg') }}" alt="Perfil">
                </div>
             </a>
           </div>

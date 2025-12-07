@@ -1,267 +1,491 @@
 /* ============================================================================
-   LOGIN - ESTILOS ESPECÍFICOS (FINAL FIX)
+   LOGIN - FLOATING CARDS LAYOUT
    ============================================================================ */
 
-/* ===== VARIABLES LOCALES ===== */
-.login-container-unificado {
-    --login-primary: #5B21B6;
-    /* Morado Intenso #5B21B6 */
-    --login-primary-hover: #4C1D95;
-    --login-bg-input: #F3F4F6;
-    /* Gris Claro */
-    --login-text-main: #111827;
-    --login-text-sub: #6B7280;
+/* ===== LOCAL VARIABLES & OVERRIDES ===== */
+:root {
+    /* Login Specific Colors */
+    --login-brand-bg: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%);
+    /* Lighter Blue Gradient for Brand Card */
+    --login-bg-page: #F3F4F6;
+    --login-card-bg: #FFFFFF;
+    --login-input-bg: #F3F4F6;
+    --login-btn-green: #388E3C;
+    --login-btn-green-hover: #2E7D32;
 
-    background-color: white !important;
+    /* Dimensions */
+    --card-radius: 24px;
 }
 
-/* ===== FIX GLOBAL & LAYOUT ===== */
-/* Ocultar navegación global si existe */
-header#navigation,
-.nav-container,
-#mobile-nav {
+/* ===== LAYOUT ESSENTIALS ===== */
+body {
+    background-color: var(--login-bg-page);
+    margin: 0;
+    min-height: 100vh;
+}
+
+header#navigation {
     display: none !important;
 }
 
-/* Contenedor principal */
 main.container {
     padding: 0 !important;
-    background-color: white !important;
+    max-width: 100% !important;
     min-height: 100vh;
     display: flex;
+    align-items: center;
     justify-content: center;
-    align-items: flex-start;
-    /* Alineación superior en móvil */
 }
 
 .login-layout {
-    width: 100%;
-    max-width: 100%;
-    margin: 0;
     display: flex;
+    /* Flex row for floating cards */
     flex-direction: column;
-}
-
-/* ===== BRAND PANEL (DESKTOP ONLY) - OCULTO EN MÓVIL DIRECTAMENTE ===== */
-.brand-panel {
-    display: none !important;
-    /* ULTRA IMPORTANTE: OCULTO POR DEFECTO */
-}
-
-/* ===== HEADER ===== */
-.seccion-auth-header {
-    text-align: center;
-    padding: 3rem 1.5rem 2rem;
-    background-color: white !important;
-}
-
-.auth-brand {
-    display: flex;
-    flex-direction: column;
+    /* Default stack for mobile */
     align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 1100px;
+    padding: 1rem;
     gap: 1rem;
+    /* Gap between stacked cards */
 }
 
-.auth-logo {
-    width: 70px;
-    height: 70px;
-    background-color: #EDE9FE !important;
-    /* Lavanda suave */
-    border-radius: 50%;
+/* ============================================================================
+   CARD 1: BRAND PANEL (FLOATING)
+   ============================================================================ */
+.brand-panel {
+    display: none;
+    /* Hidden on mobile */
+    background: var(--login-brand-bg);
+    color: white;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 3rem;
+    position: relative;
+    overflow: hidden;
+
+    /* Card Styles */
+    border-radius: var(--card-radius);
+    box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.4);
+    /* Blue colored shadow */
+    width: 100%;
+    max-width: 450px;
+    aspect-ratio: 1/1;
+    /* Roughly square as per mockup */
+}
+
+.brand-content {
+    text-align: center;
+    z-index: 2;
+}
+
+.brand-logo-wrapper {
+    width: 80px;
+    height: 80px;
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
     display: flex;
     align-items: center;
     justify-content: center;
+    margin: 0 auto 2rem auto;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.brand-icon {
+    width: 40px;
+    height: 40px;
+    color: white;
+}
+
+.brand-title {
+    font-size: 2rem;
+    font-weight: 700;
     margin-bottom: 0.5rem;
-    color: #5B21B6 !important;
-    /* Icono morado */
+    letter-spacing: -0.025em;
+}
+
+.brand-subtitle {
+    font-size: 1rem;
+    color: rgba(255, 255, 255, 0.9);
+    margin-bottom: 2rem;
+}
+
+.brand-features {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    text-align: left;
+}
+
+.brand-features li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.check-icon {
+    width: 18px;
+    height: 18px;
+    color: white;
+    flex-shrink: 0;
+}
+
+
+/* ============================================================================
+   CARD 2: LOGIN FORM (FLOATING)
+   ============================================================================ */
+.login-right-panel {
+    width: 100%;
+    max-width: 450px;
+    /* Match left panel width */
+    display: flex;
+    justify-content: center;
+}
+
+.login-container-card {
+    background-color: var(--login-card-bg);
+    padding: 2.5rem;
+    border-radius: var(--card-radius);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    width: 100%;
+    position: relative;
+
+    /* Make it squarer to match brand panel */
+    min-height: 450px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* Auth Header */
+.seccion-auth-header {
+    text-align: center;
+    margin-bottom: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    /* Apply styles to the Main Container as requested ("sobre todo el titulo") */
+    background: #F3F4F6;
+    padding: 1.5rem 2rem;
+    border-radius: 24px;
+    /* Big rounded corners, not full pill (999px) to avoid football shape with multi-line */
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.auth-header-content {
+    background: transparent;
+    /* Remove from inner */
+    padding: 0;
+    border-radius: 0;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: auto;
+    margin-bottom: 0.25rem;
+}
+
+.lock-icon {
+    width: 22px;
+    height: 22px;
+    color: #4B5563;
+    margin: 0;
+    flex-shrink: 0;
 }
 
 .auth-title {
-    font-size: 1.75rem;
-    font-weight: 800;
-    color: #111827 !important;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #1F2937;
     margin: 0;
     line-height: 1.2;
 }
 
 .auth-subtitle {
-    color: #6B7280 !important;
-    font-size: 0.95rem;
-    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    color: #6B7280;
+    margin: 0;
 }
 
-/* ===== FORMULARIO ===== */
-.seccion-auth-form {
-    padding: 0 1.5rem 2rem;
-    background-color: white !important;
-}
-
+/* Inputs */
 .form-group {
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
     position: relative;
 }
 
+/* New Label Style: Combined with input or outside? 
+   Ref image shows "Usuario ----- line".
+   We will keep the standard clean label on top for robustness, but style it subtly.
+*/
 .form-group label {
     display: block;
-    margin-bottom: 0.5rem;
-    font-weight: 600;
-    font-size: 0.9rem;
-    color: #374151 !important;
+    font-size: 0.75rem;
+    color: #6B7280;
+    margin-bottom: 0.25rem;
+    margin-left: 0.5rem;
+    font-weight: 500;
 }
 
-/* ===== INPUTS (ESTILO PLANO GRIS) ===== */
-.login-input-wrapper {
+.form-group input {
+    width: 100%;
+    padding: 0.875rem 1.25rem;
+    border-radius: 99px;
+    background-color: var(--login-input-bg);
+    border: 1px solid transparent;
+    /* No border initially for cleaner look */
+    color: #1F2937;
+    font-size: 0.95rem;
+    transition: all 0.2s;
+    box-sizing: border-box;
+    border: 1px solid #E5E7EB;
+}
+
+.form-group input:focus {
+    outline: none;
+    background-color: #FFFFFF;
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+
+/* Password Field - Position toggle relative to input only */
+.password-field {
     position: relative;
-    width: 100%;
 }
 
-.login-input-icon {
-    position: absolute;
-    left: 16px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #9CA3AF !important;
-    pointer-events: none;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-}
-
-/* OVERRIDE AGRESIVO PARA INPUTS */
-.login-input-field,
-input.login-input-field,
-.login-container-unificado input[type="text"],
-.login-container-unificado input[type="password"] {
-    width: 100%;
-    height: 56px !important;
-    padding: 0 16px 0 48px !important;
-    /* Espacio para icono */
-    font-size: 1rem !important;
-    color: #111827 !important;
-    background-color: #F3F4F6 !important;
-    /* GRIS CLARO - CLAVE */
-    border: 1px solid transparent !important;
-    border-radius: 12px !important;
-    box-shadow: none !important;
-    box-sizing: border-box !important;
-}
-
-.login-input-field:focus,
-input.login-input-field:focus {
-    background-color: white !important;
-    border-color: #5B21B6 !important;
-    /* Borde Morado */
-    box-shadow: 0 0 0 4px rgba(91, 33, 182, 0.1) !important;
-    outline: none !important;
-}
-
-/* Password Toggle */
 .password-toggle {
     position: absolute;
-    right: 16px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: transparent !important;
-    border: none !important;
-    color: #9CA3AF !important;
+    right: 1rem;
+    /* Position from top of input, not form-group. Input starts after label (~1.5rem). 
+       Input is ~3rem tall (0.875rem padding * 2 + line-height). Center is ~1.5rem from input top.
+       So total from form-group top = ~1.5rem (label) + 1.5rem (center of input) = ~3rem */
+    bottom: 0.875rem;
+    /* Match input's bottom padding for vertical alignment */
+    background: none;
+    border: none;
     cursor: pointer;
-    padding: 4px;
+    color: #9CA3AF;
+    padding: 0;
     display: flex;
     align-items: center;
-    z-index: 20;
 }
 
-/* Padding extra a la derecha para password */
-.password-field .login-input-field {
-    padding-right: 48px !important;
+.eye-icon {
+    width: 20px;
+    height: 20px;
 }
 
-/* ===== RECORDARME ===== */
+/* Hide form errors by default - Only show via JS when there's an error */
+.form-error {
+    display: none;
+}
+
+.form-group.has-error .form-error {
+    display: block;
+    color: #DC2626;
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+    margin-left: 0.5rem;
+}
+
+/* Checkbox */
 .remember-group {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.5rem;
 }
 
 .remember-checkbox {
-    width: 18px !important;
-    height: 18px !important;
-    accent-color: #5B21B6 !important;
+    width: 16px;
+    height: 16px;
+    accent-color: #2563EB;
 }
 
 .remember-label {
-    color: #4B5563 !important;
+    font-size: 0.875rem;
+    color: #374151;
+    font-weight: 500;
 }
 
-/* ===== BOTÓN LOGIN (MORADO) ===== */
-.btn-login,
-button.btn-login,
-.login-container-unificado button[type="submit"] {
+/* Button */
+.btn-login {
     width: 100%;
-    height: 56px !important;
-    background-color: #5B21B6 !important;
-    /* MORADO #5B21B6 */
-    color: white !important;
-    border: none !important;
-    border-radius: 12px !important;
-    font-size: 1.125rem !important;
-    font-weight: 700 !important;
+    padding: 0.875rem;
+    background-color: var(--login-btn-green);
+    color: white;
+    font-weight: 600;
+    font-size: 1rem;
+    border: none;
+    border-radius: 99px;
     cursor: pointer;
-    box-shadow: 0 4px 6px -1px rgba(91, 33, 182, 0.4) !important;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 1rem;
-    position: static !important;
-    /* No fixed */
+    transition: all 0.2s;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
 .btn-login:hover {
-    background-color: #4C1D95 !important;
+    background-color: var(--login-btn-green-hover);
+    transform: translateY(-1px);
 }
 
-/* ===== LINKS ===== */
-.seccion-auth-links {
+.auth-footer {
     text-align: center;
-    padding-bottom: 2rem;
+    margin-top: 1.5rem;
 }
 
 .auth-link {
-    color: #5B21B6 !important;
-    font-weight: 600;
+    font-size: 0.875rem;
+    color: #2563EB;
     text-decoration: none;
+    font-weight: 500;
 }
 
-/* ===== MEDIA QUERIES (DESKTOP) ===== */
+/* ============================================================================
+   DESKTOP (Flex Row of Floating Cards)
+   ============================================================================ */
 @media (min-width: 1024px) {
-    main.container {
-        background-color: #F9FAFB !important;
+    .login-layout {
+        flex-direction: row;
         align-items: center;
-        /* Centrado en desktop */
+        justify-content: center;
+        gap: 4rem;
+        /* Big gap between the two floating pills */
+    }
+
+    .brand-panel {
+        display: flex;
+        /* It has its own constraints defined above */
+    }
+}
+
+/* ============================================================================
+   DARK MODE (The Fix)
+   ============================================================================ */
+:root[data-theme="dark"] body {
+    background-color: #111827;
+    /* Really dark background */
+}
+
+:root[data-theme="dark"] .brand-panel {
+    background: #1E3A8A;
+    /* Deep Blue, flat or subtle gradient */
+    box-shadow: none;
+    /* Cleaner in dark mode */
+}
+
+
+:root[data-theme="dark"] .login-container-card {
+    background-color: #1F2937;
+    /* Dark Gray Card */
+    border: 1px solid #374151;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05);
+    /* Subtle rim */
+}
+
+/* New Header Container Dark Mode */
+:root[data-theme="dark"] .seccion-auth-header {
+    background-color: #111827;
+    /* Darker than card */
+}
+
+/* Remove obsolete .auth-header-content override, it's transparent now */
+
+:root[data-theme="dark"] .auth-title {
+    color: #F3F4F6;
+}
+
+:root[data-theme="dark"] .lock-icon {
+    color: #9CA3AF;
+    /* Light gray icon */
+}
+
+/* Inputs Dark */
+:root[data-theme="dark"] .form-group input {
+    background-color: #374151;
+    /* Match card or slightly lighter? Usually slightly lighter/darker depending on preference. */
+    background-color: #262E3D;
+    /* Slightly darker than card */
+    border-color: #4B5563;
+    color: white;
+}
+
+:root[data-theme="dark"] .form-group input:focus {
+    border-color: #60A5FA;
+    background-color: #1F2937;
+}
+
+:root[data-theme="dark"] .form-group label,
+:root[data-theme="dark"] .auth-subtitle,
+:root[data-theme="dark"] .remember-label {
+    color: #9CA3AF;
+}
+
+:root[data-theme="dark"] .auth-link {
+    color: #60A5FA;
+}
+
+/* ============================================================================
+   MOBILE RESPONSIVE
+   ============================================================================ */
+@media (max-width: 768px) {
+    main.container {
+        align-items: flex-start;
+        /* Allow scroll if needed, or center? Center is fine for single card */
+        padding: 1rem !important;
     }
 
     .login-layout {
-        max-width: 900px;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        background-color: white !important;
-        border-radius: 24px;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        overflow: hidden;
-    }
-
-    /* Mostrar panel lateral solo en desktop */
-    .brand-panel {
-        display: flex !important;
         flex-direction: column;
-        justify-content: center;
-        padding: 4rem;
-        background: linear-gradient(135deg, #5B21B6 0%, #3e1a96 100%) !important;
-        color: white !important;
+        gap: 0;
+        width: 100%;
+        padding: 0;
     }
 
-    .login-container-unificado {
-        padding: 2rem;
+    .brand-panel {
+        display: none;
+    }
+
+    .login-right-panel {
+        max-width: 100%;
+    }
+
+
+    .login-container-card {
+        padding: 1.5rem;
+        /* Keep card look: Do NOT remove shadow/bg/border */
+        width: 100%;
+        max-width: 400px;
+        /* Limit width on mobile */
+    }
+
+    /* Hide subtitle on mobile as requested */
+    .auth-subtitle {
+        display: none;
+    }
+
+    .auth-header-content {
+        /* Keep transparency for inner content if needed, but outer header has style */
+        padding: 0;
+    }
+
+    /* Dark mode mobile: Ensure card keeps dark background */
+    :root[data-theme="dark"] .login-container-card {
+        background-color: #1F2937;
+        border: 1px solid #374151;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05);
+    }
+
+    :root[data-theme="dark"] .auth-header-content {
+        background: transparent;
     }
 }

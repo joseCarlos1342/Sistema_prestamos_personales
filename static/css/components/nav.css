@@ -192,10 +192,30 @@ header {
   flex-shrink: 0;
 }
 
+/* New Logo Image Styling */
+.brand-logo-img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+  transition: transform var(--dur-base) ease;
+}
+
+.brand-link:hover .brand-logo-img {
+  transform: scale(1.1) rotate(-5deg);
+}
+
+.mobile-brand .brand-logo-img {
+  width: 28px;
+  height: 28px;
+}
+
 .brand-link {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  font-family: 'Space Grotesk', sans-serif;
+  /* Modern tech font */
   font-size: var(--fs-600);
   font-weight: var(--font-weight-bold);
   color: #1a365d;
