@@ -6,234 +6,295 @@
 {% endblock %}
 
 {% block content %}
-
-<div class="system-info-container">
-    <div class="system-info-header">
-        <h1>📊 Información del Sistema</h1>
-        <p class="subtitle">Monitoreo completo del estado del sistema y la aplicación</p>
-        <a href="{{ url_for('admin_panel') }}" class="btn-volver">
+<div class="system-info-page">
+    <!-- Header con H1 -->
+    <header class="page-header">
+        <h1 class="titulo-con-icono">📊 Información del Sistema</h1>
+        <p class="header-subtitle">Monitoreo completo del estado del sistema y la aplicación</p>
+        <a href="{{ url_for('admin_panel') }}" class="btn-back-header">
             ← Volver al Panel
         </a>
-    </div>
+    </header>
 
-    <div class="system-info-grid">
-        <!-- Sistema Operativo -->
-        <div class="info-card os-card">
-            <div class="info-card-header">
-                <h3>🖥️ Sistema Operativo</h3>
-            </div>
-            <div class="info-card-content">
-                <div class="info-grid">
-                    <div class="info-item">
-                        <span class="info-label">💻 Plataforma:</span>
-                        <span class="info-value">{{ system.platform }}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">🌐 Sistema:</span>
-                        <span class="info-value">{{ system.system }} {{ system.release }}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">🏗️ Arquitectura:</span>
-                        <span class="info-value">{{ system.architecture }}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">⚡ Procesador:</span>
-                        <span class="info-value">{{ system.processor or 'No disponible' }}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">🏠 Hostname:</span>
-                        <span class="info-value">{{ system.hostname }}</span>
-                    </div>
+    <!-- Grid de 6 tarjetas -->
+    <div class="sysinfo-grid">
+        
+        <!-- Card 1: Recursos del Sistema -->
+        <div class="sysinfo-card resources-card">
+            <div class="card-header">
+                <div class="header-icon pink">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+                        <rect x="9" y="9" width="6" height="6"></rect>
+                        <line x1="9" y1="1" x2="9" y2="4"></line>
+                        <line x1="15" y1="1" x2="15" y2="4"></line>
+                        <line x1="9" y1="20" x2="9" y2="23"></line>
+                        <line x1="15" y1="20" x2="15" y2="23"></line>
+                        <line x1="20" y1="9" x2="23" y2="9"></line>
+                        <line x1="20" y1="14" x2="23" y2="14"></line>
+                        <line x1="1" y1="9" x2="4" y2="9"></line>
+                        <line x1="1" y1="14" x2="4" y2="14"></line>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h2>Recursos del Sistema</h2>
+                    <span class="header-subtitle">Uso de hardware</span>
                 </div>
             </div>
-        </div>
-
-        <!-- Información de la Aplicación -->
-        <div class="info-card app-card">
-            <div class="info-card-header">
-                <h3>🚀 Aplicación</h3>
-            </div>
-            <div class="info-card-content">
-                <div class="info-grid">
-                    <div class="info-item">
-                        <span class="info-label">📦 Versión:</span>
-                        <span class="info-value">{{ app.version }}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">🐛 Modo Debug:</span>
-                        <span class="info-value">
-                            {% if app.debug_mode %}
-                                <span class="status-badge warning">⚠️ Activado</span>
-                            {% else %}
-                                <span class="status-badge success">✅ Desactivado</span>
-                            {% endif %}
-                        </span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">🗄️ Base de Datos:</span>
-                        <span class="info-value">{{ app.database_path }}</span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">🔐 SECRET_KEY:</span>
-                        <span class="info-value">
-                            {% if app.secret_key_length > 0 %}
-                                <span class="status-badge success">✅ Configurada ({{ app.secret_key_length }} chars)</span>
-                            {% else %}
-                                <span class="status-badge error">❌ No configurada</span>
-                            {% endif %}
-                        </span>
-                    </div>
-                    <div class="info-item">
-                        <span class="info-label">🐍 Python:</span>
-                        <span class="info-value">{{ system.python_version.split()[0] }}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="system-info-grid">
-        <!-- Recursos del Sistema -->
-        <div class="info-card resources-card">
-            <div class="info-card-header">
-                <h3>💾 Recursos del Sistema</h3>
-            </div>
-            <div class="info-card-content">
+            <div class="card-content">
                 {% if system.memory_total > 0 %}
-                <div class="resource-item">
-                    <div class="resource-header">
-                        <span class="resource-label">🧠 Memoria RAM</span>
-                        <span class="resource-percentage">{{ system.memory_percent|round(1) }}%</span>
+                <div class="resources-row">
+                    <!-- RAM Circular -->
+                    <div class="resource-circle">
+                        <div class="circle-progress" style="--progress: {{ system.memory_percent }}; --color: #06b6d4;">
+                            <span class="circle-value">{{ system.memory_percent|round(1) }}%</span>
+                        </div>
+                        <div class="circle-info">
+                            <span class="circle-label">
+                                <span class="dot cyan"></span> RAM
+                            </span>
+                            <span class="circle-detail">{{ "%.1f"|format(system.memory_available/(1024**3)) }} GB disponible</span>
+                            <span class="circle-subdetail">de {{ "%.1f"|format(system.memory_total/(1024**3)) }} GB total</span>
+                        </div>
                     </div>
-                    <div class="progress-bar-custom">
-                        <div class="progress-fill memory" style="width: {{ system.memory_percent }}%"></div>
-                    </div>
-                    <div class="resource-details">
-                        {{ "%.1f"|format(system.memory_available/(1024**3)) }} GB disponible de 
-                        {{ "%.1f"|format(system.memory_total/(1024**3)) }} GB total
-                    </div>
-                </div>
-                
-                <div class="resource-item">
-                    <div class="resource-header">
-                        <span class="resource-label">💿 Espacio en Disco</span>
-                        <span class="resource-percentage">{{ system.disk_percent|round(1) }}%</span>
-                    </div>
-                    <div class="progress-bar-custom">
-                        <div class="progress-fill disk" style="width: {{ system.disk_percent }}%"></div>
-                    </div>
-                    <div class="resource-details">
-                        {{ "%.1f"|format(system.disk_free/(1024**3)) }} GB libre de 
-                        {{ "%.1f"|format(system.disk_total/(1024**3)) }} GB total
+                    
+                    <!-- Disco Circular -->
+                    <div class="resource-circle">
+                        <div class="circle-progress" style="--progress: {{ system.disk_percent }}; --color: #f59e0b;">
+                            <span class="circle-value">{{ system.disk_percent|round(1) }}%</span>
+                        </div>
+                        <div class="circle-info">
+                            <span class="circle-label">
+                                <span class="dot orange"></span> Disco
+                            </span>
+                            <span class="circle-detail">{{ "%.1f"|format(system.disk_free/(1024**3)) }} GB libre</span>
+                            <span class="circle-subdetail">de {{ "%.1f"|format(system.disk_total/(1024**3)) }} GB total</span>
+                        </div>
                     </div>
                 </div>
                 {% else %}
-                <div class="info-alert">
-                    <span class="alert-icon">ℹ️</span>
-                    <span class="alert-text">Información de recursos no disponible</span>
+                <div class="info-unavailable">
+                    <span>ℹ️</span> Información de recursos no disponible
                 </div>
                 {% endif %}
             </div>
         </div>
-
-        <!-- Base de Datos -->
-        <div class="info-card database-card">
-            <div class="info-card-header">
-                <h3>🗄️ Base de Datos</h3>
+        
+        <!-- Card 2: Sistema Operativo -->
+        <div class="sysinfo-card os-card">
+            <div class="card-header">
+                <div class="header-icon green">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                        <line x1="8" y1="21" x2="16" y2="21"></line>
+                        <line x1="12" y1="17" x2="12" y2="21"></line>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h2>Sistema Operativo</h2>
+                    <span class="header-subtitle">Detalles del entorno</span>
+                </div>
             </div>
-            <div class="info-card-content">
+            <div class="card-content">
+                <div class="info-list">
+                    <div class="info-row">
+                        <span class="info-icon">💻</span>
+                        <span class="info-label">Plataforma</span>
+                        <span class="info-value mono">{{ system.platform }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-icon">🌐</span>
+                        <span class="info-label">Sistema</span>
+                        <span class="info-value mono">{{ system.system }} {{ system.release }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-icon">🏗️</span>
+                        <span class="info-label">Arquitectura</span>
+                        <span class="info-value mono">{{ system.architecture }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Card 3: Aplicación -->
+        <div class="sysinfo-card app-card">
+            <div class="card-header">
+                <div class="header-icon teal">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="16 18 22 12 16 6"></polyline>
+                        <polyline points="8 6 2 12 8 18"></polyline>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h2>Aplicación</h2>
+                    <span class="header-subtitle">Estado y configuración</span>
+                </div>
+            </div>
+            <div class="card-content">
+                <div class="info-list">
+                    <div class="info-row">
+                        <span class="info-icon">📦</span>
+                        <span class="info-label">Versión</span>
+                        <span class="info-value mono">{{ app.version }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-icon">🐛</span>
+                        <span class="info-label">Modo Debug</span>
+                        {% if app.debug_mode %}
+                        <span class="status-badge warning">ACTIVADO</span>
+                        {% else %}
+                        <span class="status-badge success">DESACTIVADO</span>
+                        {% endif %}
+                    </div>
+                    <div class="info-row">
+                        <span class="info-icon">🔐</span>
+                        <span class="info-label">SECRET_KEY</span>
+                        {% if app.secret_key_length > 0 %}
+                        <span class="status-badge purple">CONFIGURADA ({{ app.secret_key_length }} CHARS)</span>
+                        {% else %}
+                        <span class="status-badge danger">NO CONFIGURADA</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Card 4: Base de Datos -->
+        <div class="sysinfo-card database-card">
+            <div class="card-header">
+                <div class="header-icon blue">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h2>Base de Datos</h2>
+                    <span class="header-subtitle">Estadísticas clave</span>
+                </div>
+            </div>
+            <div class="card-content">
                 {% if database.error %}
-                <div class="info-alert error">
-                    <span class="alert-icon">❌</span>
-                    <span class="alert-text">{{ database.error }}</span>
+                <div class="info-unavailable error">
+                    <span>❌</span> {{ database.error }}
                 </div>
                 {% else %}
-                <div class="database-stats">
+                <div class="stats-row">
                     <div class="stat-box">
                         <span class="stat-icon">👥</span>
-                        <div class="stat-content">
-                            <span class="stat-number">{{ database.total_clientes }}</span>
-                            <span class="stat-label">Clientes</span>
-                        </div>
+                        <span class="stat-number">{{ database.total_clientes }}</span>
+                        <span class="stat-label">CLIENTES</span>
                     </div>
                     <div class="stat-box">
                         <span class="stat-icon">💰</span>
-                        <div class="stat-content">
-                            <span class="stat-number">{{ database.total_prestamos }}</span>
-                            <span class="stat-label">Préstamos</span>
-                        </div>
+                        <span class="stat-number">{{ database.total_prestamos }}</span>
+                        <span class="stat-label">PRÉSTAMOS</span>
                     </div>
                     <div class="stat-box">
                         <span class="stat-icon">💳</span>
-                        <div class="stat-content">
-                            <span class="stat-number">{{ database.total_abonos }}</span>
-                            <span class="stat-label">Abonos</span>
-                        </div>
+                        <span class="stat-number">{{ database.total_abonos }}</span>
+                        <span class="stat-label">ABONOS</span>
                     </div>
                     <div class="stat-box">
                         <span class="stat-icon">📊</span>
-                        <div class="stat-content">
-                            <span class="stat-number">
-                                {% if database.db_size > 0 %}
-                                    {% if database.db_size < 1024*1024 %}
-                                        {{ "%.1f"|format(database.db_size/1024) }} KB
-                                    {% else %}
-                                        {{ "%.1f"|format(database.db_size/(1024*1024)) }} MB
-                                    {% endif %}
+                        <span class="stat-number">
+                            {% if database.db_size > 0 %}
+                                {% if database.db_size < 1024*1024 %}
+                                    {{ "%.0f"|format(database.db_size/1024) }}<small>KB</small>
                                 {% else %}
-                                    N/A
+                                    {{ "%.1f"|format(database.db_size/(1024*1024)) }}<small>MB</small>
                                 {% endif %}
-                            </span>
-                            <span class="stat-label">
-                                Tamaño DB
-                                {% if database.db_path_found %}
-                                    <br><small style="font-size: 0.6rem; opacity: 0.7;">{{ database.db_path_found }}</small>
-                                {% endif %}
-                            </span>
-                        </div>
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </span>
+                        <span class="stat-label">TAMAÑO</span>
                     </div>
                 </div>
                 {% endif %}
             </div>
         </div>
-    </div>
-
-    <!-- Acciones Rápidas -->
-    <div class="quick-actions-section">
-        <div class="info-card actions-card">
-            <div class="info-card-header">
-                <h3>⚡ Acciones Rápidas</h3>
+        
+        <!-- Card 5: Acciones Rápidas -->
+        <div class="sysinfo-card actions-card">
+            <div class="card-header">
+                <div class="header-icon purple">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h2>Acciones Rápidas</h2>
+                    <span class="header-subtitle">Tareas comunes</span>
+                </div>
             </div>
-            <div class="info-card-content">
-                <div class="actions-grid">
-                    <div class="action-item">
-                        <div class="action-icon-wrapper security">
-                            <span class="action-icon">🔒</span>
-                        </div>
-                        <div class="action-content">
-                            <h4>Seguridad</h4>
-                            <p>Sistema protegido con autenticación activa</p>
-                            <span class="status-badge success">✅ Activo</span>
-                        </div>
+            <div class="card-content">
+                <div class="action-item-security">
+                    <div class="security-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            <polyline points="9 12 11 14 15 10"></polyline>
+                        </svg>
                     </div>
-                    
-                    <div class="action-item">
-                        <div class="action-icon-wrapper backup">
-                            <span class="action-icon">🔐</span>
-                        </div>
-                        <div class="action-content">
-                            <h4>Respaldos Cifrados</h4>
-                            <p>Gestione los backups cifrados seguros de la base de datos</p>
-                            <a href="{{ url_for('security_backup_panel') }}" class="action-btn">
-                                🔐 Gestión de Backups Cifrados
-                            </a>
-                        </div>
+                    <div class="security-info">
+                        <strong>Seguridad</strong>
+                        <span>Sistema protegido.</span>
                     </div>
-                    
+                </div>
+                <a href="{{ url_for('security_backup_panel') }}" class="action-btn-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                    </svg>
+                    Gestión de Backups
+                </a>
+            </div>
+        </div>
+        
+        <!-- Card 6: Entorno de Ejecución -->
+        <div class="sysinfo-card environment-card">
+            <div class="card-header">
+                <div class="header-icon teal">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+                        <rect x="9" y="9" width="6" height="6"></rect>
+                        <line x1="9" y1="1" x2="9" y2="4"></line>
+                        <line x1="15" y1="1" x2="15" y2="4"></line>
+                        <line x1="9" y1="20" x2="9" y2="23"></line>
+                        <line x1="15" y1="20" x2="15" y2="23"></line>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h2>Entorno de Ejecución</h2>
+                    <span class="header-subtitle">Dependencias y hardware</span>
+                </div>
+            </div>
+            <div class="card-content">
+                <div class="info-list">
+                    <div class="info-row">
+                        <span class="info-icon">🐍</span>
+                        <span class="info-label">Python</span>
+                        <span class="info-value mono">{{ system.python_version.split()[0] }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-icon">🗄️</span>
+                        <span class="info-label">Base de Datos</span>
+                        <span class="info-value mono">{{ app.database_path|default('database.sqlite') }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-icon">⚡</span>
+                        <span class="info-label">Procesador</span>
+                        <span class="info-value mono">{{ system.processor or 'No disponible' }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-icon">🏠</span>
+                        <span class="info-label">Hostname</span>
+                        <span class="info-value mono">{{ system.hostname }}</span>
+                    </div>
                 </div>
             </div>
         </div>
+        
     </div>
 </div>
-
 {% endblock %}
