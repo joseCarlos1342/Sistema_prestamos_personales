@@ -1526,6 +1526,7 @@
     </div>
 
     <!-- ===== BOTTOM NAVIGATION BAR (FIXED MOBILE) ===== -->
+    {% if session.username %}
     <nav class="bottom-nav">
        <!-- 1. INICIO -->
        <a href="{{ url_for('index') }}" class="bottom-nav-item {% if request.endpoint == 'index' %}active{% endif %}" title="Inicio">
@@ -1573,6 +1574,7 @@
           <span class="bottom-nav-label">Más</span>
        </button>
     </nav>
+    {% endif %}
 
     <!-- ===== BOTÓN FLOTANTE DE MODO OSCURO ===== -->
     <button
