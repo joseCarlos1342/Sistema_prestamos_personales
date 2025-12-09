@@ -149,9 +149,7 @@
                         <div class="filtro-item filtro-acciones">
                             <div class="filtro-botones">
                                 <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Buscar</button>
-                                {% if request.args %}
-                                    <a href="{{ url_for('index') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
-                                {% endif %}
+                                <a href="{{ url_for('index') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
                             </div>
                         </div>
                     </div>
