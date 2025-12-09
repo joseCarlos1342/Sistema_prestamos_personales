@@ -47,24 +47,24 @@
 .btn-login,
 .btn-primary,
 .btn-confirmar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-5);
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-bold);
-    color: #fff;
-    background: linear-gradient(135deg, 
-        #10b981 0%, 
-        #059669 100%);
-    border: 1.5px solid rgba(16, 185, 129, 0.3);
-    border-radius: var(--radius-full);
-    cursor: pointer;
-    transition: all var(--dur-base) var(--ease-standard);
-    box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.2);
-    min-height: 44px;
-    text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+  background: linear-gradient(135deg,
+      #10b981 0%,
+      #059669 100%);
+  border: 1.5px solid rgba(16, 185, 129, 0.3);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+  min-height: 44px;
+  text-decoration: none;
 }
 
 .btn--primary:hover:not(:disabled),
@@ -77,9 +77,9 @@
 .btn-login:hover:not(:disabled),
 .btn-primary:hover:not(:disabled),
 .btn-confirmar:hover:not(:disabled) {
-  background: linear-gradient(135deg, 
-    #22c55e 0%, 
-    #16a34a 100%);
+  background: linear-gradient(135deg,
+      #22c55e 0%,
+      #16a34a 100%);
   border-color: rgba(34, 197, 94, 0.5);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.3);
@@ -95,6 +95,42 @@
 .btn-login:active,
 .btn-primary:active,
 .btn-confirmar:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* ===== PATRÓN SECUNDARIO: btn-secondary (Azul / Brand) ===== */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+  background: linear-gradient(135deg,
+      var(--color-primary) 0%,
+      var(--color-primary-hover) 100%);
+  border: 1.5px solid rgba(var(--color-primary-rgb), 0.3);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--dur-base) var(--ease-standard);
+  box-shadow: 0 2px 4px rgba(var(--color-primary-rgb), 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(135deg,
+      var(--color-primary-hover) 0%,
+      var(--color-primary) 100%);
+  border-color: rgba(var(--color-primary-rgb), 0.5);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+}
+
+.btn-secondary:active {
   transform: translateY(0);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
@@ -117,111 +153,111 @@
 /* ===== BOTÓN PERFIL (TRADICIONAL) ===== */
 .btn-perfil,
 .btn-perfil-tradicional {
-    align-items: center;
-    background: var(--gradient-primary);
-    border: 2px solid transparent;
-    border-color: var(--color-primary-200);
-    border-radius: var(--radius-full);
-    box-shadow: var(--shadow-1);
-    box-sizing: border-box;
-    color: var(--color-primary-contrast);
-    cursor: pointer;
-    display: inline-flex;
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-bold);
-    gap: var(--space-2);
-    justify-content: center;
-    line-height: 1.2;
-    min-height: 48px;
-    min-width: 200px;
-    overflow: hidden;
-    padding: var(--space-3) var(--space-6);
-    position: relative;
-    text-align: center;
-    text-decoration: none;
-    transition: all var(--dur-fast) var(--ease-standard);
+  align-items: center;
+  background: var(--gradient-primary);
+  border: 2px solid transparent;
+  border-color: var(--color-primary-200);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-1);
+  box-sizing: border-box;
+  color: var(--color-primary-contrast);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-bold);
+  gap: var(--space-2);
+  justify-content: center;
+  line-height: 1.2;
+  min-height: 48px;
+  min-width: 200px;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-6);
+  position: relative;
+  text-align: center;
+  text-decoration: none;
+  transition: all var(--dur-fast) var(--ease-standard);
 }
 
 .btn-perfil:hover,
 .btn-perfil-tradicional:hover {
-    border-color: var(--color-primary-300);
-    box-shadow: var(--shadow-2);
-    color: var(--color-primary-contrast);
-    transform: translateY(-2px);
+  border-color: var(--color-primary-300);
+  box-shadow: var(--shadow-2);
+  color: var(--color-primary-contrast);
+  transform: translateY(-2px);
 }
 
 .btn-perfil:focus-visible,
 .btn-perfil-tradicional:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 0 0 3px var(--color-focus-ring);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 0 0 3px var(--color-focus-ring);
 }
 
 /* Dark Mode para btn-perfil */
 :root[data-theme="dark"] .btn-perfil,
 :root[data-theme="dark"] .btn-perfil-tradicional {
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
-    border-color: var(--color-primary-700);
-    color: #ffffff;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
+  border-color: var(--color-primary-700);
+  color: #ffffff;
 }
 
 :root[data-theme="dark"] .btn-perfil:hover,
 :root[data-theme="dark"] .btn-perfil-tradicional:hover {
-    background: linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary) 100%);
-    border-color: var(--color-primary-500);
-    box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.3);
+  background: linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary) 100%);
+  border-color: var(--color-primary-500);
+  box-shadow: 0 4px 12px rgba(var(--color-primary-rgb), 0.3);
 }
 
 /* ===== BOTONES DE FILTRO ===== */
 .btn-filtro {
-    padding: var(--space-3) var(--space-5);
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-semibold);
-    border: 2px solid transparent;
-    border-radius: var(--radius);
-    min-height: 48px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    background: var(--gradient-accent);
-    color: var(--color-primary-contrast);
-    text-decoration: none;
-    transition: all var(--dur-base) var(--ease-bounce);
-    cursor: pointer;
-    white-space: nowrap;
-    position: relative;
-    overflow: hidden;
-    box-shadow: var(--shadow-2);
-    backdrop-filter: blur(10px);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--fs-400);
+  font-weight: var(--font-weight-semibold);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  background: var(--gradient-accent);
+  color: var(--color-primary-contrast);
+  text-decoration: none;
+  transition: all var(--dur-base) var(--ease-bounce);
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(10px);
 }
 
 .btn-filtro:active {
-    transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px) scale(1.02);
 }
 
 .btn-filtro-buscar {
-    background: linear-gradient(135deg, var(--color-primary) 0%, rgba(var(--color-primary-rgb), 0.8) 100%);
-    color: var(--color-primary-contrast, #ffffff);
-    box-shadow: var(--shadow-2);
+  background: linear-gradient(135deg, var(--color-primary) 0%, rgba(var(--color-primary-rgb), 0.8) 100%);
+  color: var(--color-primary-contrast, #ffffff);
+  box-shadow: var(--shadow-2);
 }
 
 .btn-filtro-buscar:hover {
-    background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.9) 0%, var(--color-primary) 100%);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-3);
+  background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.9) 0%, var(--color-primary) 100%);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-3);
 }
 
 .btn-filtro-limpiar {
-    background: linear-gradient(135deg, var(--color-danger) 0%, rgba(var(--color-danger-rgb), 0.8) 100%);
-    color: #fff;
-    box-shadow: var(--shadow-2);
+  background: linear-gradient(135deg, var(--color-danger) 0%, rgba(var(--color-danger-rgb), 0.8) 100%);
+  color: #fff;
+  box-shadow: var(--shadow-2);
 }
 
 .btn-filtro-limpiar:hover {
-    background: linear-gradient(135deg, rgba(var(--color-danger-rgb), 0.9) 0%, var(--color-danger) 100%);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-3);
+  background: linear-gradient(135deg, rgba(var(--color-danger-rgb), 0.9) 0%, var(--color-danger) 100%);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-3);
 }
 
 
@@ -343,9 +379,9 @@
   font-size: var(--fs-400);
   font-weight: var(--font-weight-medium);
   color: var(--color-fg);
-  background: linear-gradient(135deg, 
-    rgba(139, 92, 246, 0.08) 0%, 
-    rgba(168, 85, 247, 0.05) 100%);
+  background: linear-gradient(135deg,
+      rgba(139, 92, 246, 0.08) 0%,
+      rgba(168, 85, 247, 0.05) 100%);
   border: 1.5px solid rgba(139, 92, 246, 0.2);
   border-radius: var(--radius-full);
   cursor: pointer;
@@ -361,9 +397,9 @@
 .btn-cerrar:hover:not(:disabled) {
   color: #7c3aed;
   border-color: rgba(124, 58, 237, 0.4);
-  background: linear-gradient(135deg, 
-    rgba(139, 92, 246, 0.15) 0%, 
-    rgba(168, 85, 247, 0.1) 100%);
+  background: linear-gradient(135deg,
+      rgba(139, 92, 246, 0.15) 0%,
+      rgba(168, 85, 247, 0.1) 100%);
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(139, 92, 246, 0.2), inset 0 1px 2px rgba(255, 255, 255, 0.6);
 }
@@ -644,6 +680,7 @@
 
 /* ===== ACCESSIBILITY ===== */
 @media (prefers-reduced-motion: reduce) {
+
   .btn-registrar,
   .btn-filtro,
   .btn-filtro-buscar,
@@ -655,10 +692,10 @@
   .btn--danger,
   .btn {
     transition: background-color var(--dur-base) var(--ease-standard),
-                color var(--dur-base) var(--ease-standard),
-                border-color var(--dur-base) var(--ease-standard);
+      color var(--dur-base) var(--ease-standard),
+      border-color var(--dur-base) var(--ease-standard);
   }
-  
+
   .btn-registrar:hover,
   .btn-filtro:hover,
   .btn-filtro-buscar:hover,
@@ -683,9 +720,9 @@
 :root[data-theme="dark"] .btn-crear,
 :root[data-theme="dark"] .btn-abonar,
 :root[data-theme="dark"] .btn-primary {
-  background: linear-gradient(135deg, 
-    #10b981 0%, 
-    #059669 100%) !important;
+  background: linear-gradient(135deg,
+      #10b981 0%,
+      #059669 100%) !important;
   color: #fff !important;
   border: 1.5px solid rgba(16, 185, 129, 0.4) !important;
   box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.15) !important;
@@ -700,9 +737,9 @@
 :root[data-theme="dark"] .btn-crear:hover,
 :root[data-theme="dark"] .btn-abonar:hover,
 :root[data-theme="dark"] .btn-primary:hover {
-  background: linear-gradient(135deg, 
-    #22c55e 0%, 
-    #10b981 100%) !important;
+  background: linear-gradient(135deg,
+      #22c55e 0%,
+      #10b981 100%) !important;
   border-color: rgba(34, 197, 94, 0.6) !important;
   transform: translateY(-1px);
   box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.2) !important;
@@ -818,25 +855,25 @@
     padding: var(--space-3);
     font-size: var(--fs-300);
   }
-  
+
   .btn--lg {
     padding: var(--space-4);
     font-size: var(--fs-400);
   }
-  
+
   .btn-group {
     flex-direction: column;
   }
-  
+
   .btn-group .btn {
     border-right-width: 1px;
     border-bottom-width: 0;
   }
-  
+
   .btn-group .btn:first-child {
     border-radius: var(--radius) var(--radius) 0 0;
   }
-  
+
   .btn-group .btn:last-child {
     border-radius: 0 0 var(--radius) var(--radius);
     border-bottom-width: 1px;
@@ -849,6 +886,7 @@
     from {
       transform: rotate(0deg);
     }
+
     to {
       transform: rotate(360deg);
     }

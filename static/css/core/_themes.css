@@ -36,6 +36,7 @@
   --color-border: #e2e8f0;
   --color-muted: #64748b;
   --color-primary-contrast: #ffffff;
+  --bg-body: #f8fafc;
 
   /* Colores específicos light */
   --color-nav-bg: #fff;
@@ -43,15 +44,18 @@
   --color-card-bg: #fff;
   --color-input-bg: #fff;
   --color-input-border: var(--color-border);
-  
+
   /* Estados de hover/focus en light */
   --color-hover-bg: #f1f5f9;
   --color-focus-ring: rgba(59, 130, 246, 0.5);
 
   /* Hover variants para semánticos (usados por barras de puntaje) */
-  --color-success-hover: #0ea371; /* ~success dark */
-  --color-warning-hover: #d97706; /* ~warning dark */
-  --color-danger-hover:  #dc2626; /* ~danger dark */
+  --color-success-hover: #0ea371;
+  /* ~success dark */
+  --color-warning-hover: #d97706;
+  /* ~warning dark */
+  --color-danger-hover: #dc2626;
+  /* ~danger dark */
 }
 
 /* ===== DARK MODE PROFESIONAL ===== */
@@ -65,7 +69,9 @@
   --color-border: #34394a;
   --color-border-light: #4a5568;
   --color-muted: #9ca3af;
+  --color-muted: #9ca3af;
   --color-muted-light: #d1d5db;
+  --bg-body: #0a0b0d;
 
   /* ===== COLORES PRIMARIOS AJUSTADOS ===== */
   --color-primary: #60a5fa;
@@ -147,24 +153,24 @@
   --shadow-inner: inset 0 2px 6px rgba(0, 0, 0, 0.3);
 
   /* ===== GRADIENTES OSCUROS ===== */
-  --gradient-bg: linear-gradient(135deg, 
-    #0a0b0d 0%, 
-    #1a1d23 25%,
-    #242830 50%,
-    #1a1d23 75%,
-    #0a0b0d 100%);
-  
+  --gradient-bg: linear-gradient(135deg,
+      #0a0b0d 0%,
+      #1a1d23 25%,
+      #242830 50%,
+      #1a1d23 75%,
+      #0a0b0d 100%);
+
   --gradient-surface: linear-gradient(135deg,
-    rgba(26, 29, 35, 0.9) 0%,
-    rgba(36, 40, 48, 0.8) 100%);
+      rgba(26, 29, 35, 0.9) 0%,
+      rgba(36, 40, 48, 0.8) 100%);
 
   --gradient-primary: linear-gradient(135deg,
-    #60a5fa 0%,
-    #3b82f6 100%);
+      #60a5fa 0%,
+      #3b82f6 100%);
 
   --gradient-accent: linear-gradient(135deg,
-    #a78bfa 0%,
-    #7c3aed 100%);
+      #a78bfa 0%,
+      #7c3aed 100%);
 
   /* ===== EFECTOS ESPECIALES ===== */
   --blur-backdrop: blur(12px) saturate(180%);
@@ -201,7 +207,7 @@
     --color-surface: #17181c;
     --color-border: #2a2d36;
     --color-muted: #94a3b8;
-    
+
     --color-primary: #6aa8ff;
     --color-primary-contrast: #0b0c10;
     --color-nav-bg: var(--color-surface);
@@ -210,17 +216,17 @@
     --color-input-border: var(--color-border);
     --color-hover-bg: #1f2937;
     --color-focus-ring: rgba(106, 168, 255, 0.4);
-    
+
     --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
     --shadow-2: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
   }
 }
 
 /* ===== TRANSICIONES SUAVES PARA CAMBIO DE TEMA ===== */
-*, 
-*::before, 
+*,
+*::before,
 *::after {
-  transition: 
+  transition:
     background-color var(--dur-base) var(--ease-standard),
     border-color var(--dur-base) var(--ease-standard),
     color var(--dur-base) var(--ease-standard),

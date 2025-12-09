@@ -9,7 +9,20 @@
 <main class="seccion-principal">
 
     <section aria-labelledby="resumen-operativo">
-        <h1 id="resumen-operativo" class="titulo-con-icono">📊 Resumen Operativo</h1>
+    <section aria-labelledby="resumen-operativo">
+        <div class="titulo-con-icono" id="resumen-operativo">
+            <h1>📊 Dashboard Principal</h1>
+            <div class="action-buttons">
+                <a href="{{ url_for('nuevo_prestamo') }}" class="btn btn-primary" style="display: flex; align-items: center; gap: 8px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    Nuevo Préstamo
+                </a>
+                <a href="{{ url_for('abonar') }}" class="btn btn-secondary" style="display: flex; align-items: center; gap: 8px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                    Abono
+                </a>
+            </div>
+        </div>
         
         <div class="resumen-general">
             <article class="card-info">
@@ -245,6 +258,19 @@ document.addEventListener("DOMContentLoaded", function() {
     if (buscarInput && !buscarInput.value) {
         // Solo enfocar si no hay valor previo y sin delay para evitar rebote
         buscarInput.focus({ preventScroll: true });
+    }
+
+    // Scroll horizontal en la tabla con la rueda del mouse (Solo Header)
+    const tableHeader = document.querySelector('.tabla-contenedor thead');
+    const tableContainer = document.querySelector('.tabla-contenedor');
+
+    if (tableHeader && tableContainer) {
+        tableHeader.addEventListener('wheel', (evt) => {
+            if (evt.deltaY !== 0) {
+                evt.preventDefault();
+                tableContainer.scrollLeft += evt.deltaY;
+            }
+        });
     }
 });
 </script>
