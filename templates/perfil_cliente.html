@@ -8,8 +8,11 @@
 {% block content %}
 
 <main class="seccion-principal page-perfil-cliente" aria-labelledby="perfil-cliente-titulo">
-    <header>
+    <header class="perfil-header">
         <h1 id="perfil-cliente-titulo" class="titulo-con-icono perfil-cliente"><span class="title-icon" aria-hidden="true">👤</span> <span class="title-text">Perfil del Cliente: {{ nombre }}</span></h1>
+        {% if prestamo_id_principal %}
+        <p class="cliente-id">ID Préstamo: <strong>#{{ prestamo_id_principal }}</strong></p>
+        {% endif %}
     </header>
 
     <h2 id="resumen-financiero" class="sr-only">Resumen financiero del cliente</h2>
@@ -53,6 +56,13 @@
     <section aria-labelledby="prestamos-registrados">
         <h2 id="prestamos-registrados" class="subtitulo-seccion">📋 Préstamos registrados</h2>
         
+        <!-- Filtro de Tablas de Proyección -->
+        <div class="filtro-tablas" role="tablist" aria-label="Filtrar por estado de préstamo">
+            <button class="filtro-tab active" data-filtro="todos" role="tab" aria-selected="true">Todos</button>
+            <button class="filtro-tab" data-filtro="pendientes" role="tab" aria-selected="false">Pendientes</button>
+            <button class="filtro-tab" data-filtro="pagados" role="tab" aria-selected="false">Pagados</button>
+        </div>
+        
         <div class="tabla-contenedor">
             <table class="tabla-prestamos-perfil" aria-label="Préstamos de {{ nombre }}">
                 <caption class="sr-only">
@@ -71,7 +81,7 @@
                 </thead>
                 <tbody>
                     {% for p in prestamos %}
-                        <tr>
+                        <tr class="fila-prestamo" data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'pendiente' }}" data-prestamo-id="{{ p.id }}">
                             <td>{{ p.id }}</td>
                             <td class="monto-destacado">${{ "{:,.2f}".format(p.monto) }}</td>
                             <td>{{ p.interes * 100 }}%</td>
@@ -89,7 +99,7 @@
                         </tr>
                         
                         {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
-                            <tr class="fila-cuotas">
+                            <tr class="fila-cuotas" data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'pendiente' }}" data-prestamo-id="{{ p.id }}">
                                 <td colspan="6" class="celda-cuotas">
                                     <div class="tabla-cuotas-contenedor">
                                         <table class="tabla-cuotas-perfil" 
@@ -143,4 +153,54 @@
     </nav>
 </main>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // === FILTRO DE TABLAS DE PROYECCIÓN ===
+    const tabs = document.querySelectorAll('.filtro-tab');
+    const filaPrestamos = document.querySelectorAll('.fila-prestamo');
+    const filaCuotas = document.querySelectorAll('.fila-cuotas');
+    
+    tabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            // Actualizar estado activo de tabs
+            tabs.forEach(t => {
+                t.classList.remove('active');
+                t.setAttribute('aria-selected', 'false');
+            });
+            this.classList.add('active');
+            this.setAttribute('aria-selected', 'true');
+            
+            const filtro = this.dataset.filtro;
+            
+            // Filtrar filas de préstamos y sus cuotas
+            filaPrestamos.forEach(fila => {
+                const estado = fila.dataset.estado;
+                const prestamoId = fila.dataset.prestamoId;
+                let visible = false;
+                
+                if (filtro === 'todos') {
+                    visible = true;
+                } else if (filtro === 'pendientes' && estado === 'pendiente') {
+                    visible = true;
+                } else if (filtro === 'pagados' && estado === 'pagado') {
+                    visible = true;
+                }
+                
+                fila.style.display = visible ? '' : 'none';
+                
+                // También filtrar la fila de cuotas asociada
+                const filaCuota = document.querySelector(`.fila-cuotas[data-prestamo-id="${prestamoId}"]`);
+                if (filaCuota) {
+                    filaCuota.style.display = visible ? '' : 'none';
+                }
+            });
+        });
+    });
+    
+    console.log('✅ Filtro de préstamos inicializado');
+});
+</script>
 {% endblock %}

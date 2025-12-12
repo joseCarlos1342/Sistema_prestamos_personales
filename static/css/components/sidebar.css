@@ -39,6 +39,12 @@
         grid-template-columns: 80px 1fr !important;
     }
 
+    .app-wrapper.no-sidebar {
+        grid-template-columns: 1fr !important;
+        display: block;
+        /* Fallback/Override */
+    }
+
     /* SIDEBAR CONTAINER */
     .desktop-sidebar {
         display: flex !important;
@@ -264,7 +270,7 @@
         padding: 12px;
         border-radius: 12px;
         background-color: var(--color-bg-surface-2, #f8fafc);
-        margin-bottom: 12px;
+        margin-bottom: 2px;
     }
 
     :root[data-theme="dark"] .user-profile {
@@ -281,12 +287,36 @@
     .user-info {
         display: flex;
         flex-direction: column;
+        flex: 1;
+        min-width: 0;
     }
 
     .user-name {
         font-size: 0.875rem;
         font-weight: 600;
         color: var(--color-fg, #0f172a);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* LOGOUT BUTTON SPECIFIC */
+    .logout-link {
+        color: var(--color-danger, #ef4444) !important;
+        margin-top: 4px;
+    }
+
+    .logout-link:hover {
+        background-color: #fef2f2 !important;
+        /* light red bg */
+        color: #dc2626 !important;
+        /* darker red */
+        opacity: 1;
+    }
+
+    :root[data-theme="dark"] .logout-link:hover {
+        background-color: rgba(239, 68, 68, 0.1) !important;
+        color: #f87171 !important;
     }
 
     .user-role {

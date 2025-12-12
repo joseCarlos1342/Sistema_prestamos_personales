@@ -346,7 +346,8 @@
       </nav>
     </header>
 
-    <div class="app-wrapper sidebar-collapsed">
+    <div class="app-wrapper sidebar-collapsed {% block wrapper_class %}{% endblock %}">
+       {% block sidebar %}
        <aside class="desktop-sidebar collapsed">
          <button id="sidebar-toggle" class="sidebar-toggle-btn" aria-label="Toggle Sidebar">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -447,15 +448,14 @@
                      <span class="user-role">Administrador</span>
                  </div>
              </a>
-             <div style="display:flex; justify-content:space-between; padding:0 4px;">
-                 <a href="{{ url_for('logout') }}" style="color:var(--color-danger); font-size:0.875rem; text-decoration:none; display:flex; align-items:center; gap:6px;">
-                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg> 
-                     Salir
-                 </a>
-              </div>
+             <a href="{{ url_for('logout') }}" class="sidebar-link logout-link">
+                 <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg> 
+                 <span>Salir</span>
+             </a>
              {% endif %}
          </div>
        </aside>
+       {% endblock %}
              <div class="content-wrapper" style="width: 100%; max-width: 100%; overflow-x: hidden;">
        <!-- MAIN CONTENT WRAPPER -->
       <main id="main-content" class="container" role="main">

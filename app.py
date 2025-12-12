@@ -107,7 +107,7 @@ from db import (
 # =============================================================================
 
 # Versión para cache busting de archivos estáticos
-STATIC_VERSION = "2.9.1"  # Incrementar cuando cambien CSS/JS
+STATIC_VERSION = "2.9.9"  # Incrementar cuando cambien CSS/JS
 
 app = Flask(__name__)
 config = get_config()
@@ -3056,10 +3056,23 @@ def perfil_cliente(nombre: str):
     # Calcular totales
     totales = _calcular_totales_cliente(prestamos_detalle)
     
+    # Determinar ID del préstamo principal (activo más reciente, o el más reciente si todos pagados)
+    prestamo_id_principal = None
+    if prestamos_detalle:
+        # Buscar préstamos activos (pendientes)
+        activos = [p for p in prestamos_detalle if p['estado'] != 'Pagado']
+        if activos:
+            # El más reciente de los activos
+            prestamo_id_principal = max(activos, key=lambda p: p['id'])['id']
+        else:
+            # Todos pagados, mostrar el más reciente
+            prestamo_id_principal = max(prestamos_detalle, key=lambda p: p['id'])['id']
+    
     return render_template(
         "perfil_cliente.html",
         nombre=nombre.title(),
         prestamos=prestamos_detalle,
+        prestamo_id_principal=prestamo_id_principal,
         **totales
     )
 
