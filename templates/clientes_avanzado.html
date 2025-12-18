@@ -1,404 +1,434 @@
 {% extends 'base.html' %}
-{% block title %}Gestión Avanzada de Clientes{% endblock %}
+{% block title %}Gestión de Clientes - Premium Alert{% endblock %}
 
 {% block extra_head %}
+<!-- Vinculamos el CSS Premium que acabamos de crear -->
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/clientes_avanzado.css') }}?v={{ static_version }}">
 {% endblock %}
 
-{% block head %}
-{% endblock %}
-
 {% block content %}
-
 <main class="seccion-principal page-clientes-avanzado">
-    <header>
-        <h1 class="titulo-con-icono"><span class="title-icon" aria-hidden="true">👥</span> <span class="title-text">Gestión Avanzada de Clientes</span></h1>
-    </header>
+    
+    <!-- HEADER & INTRO -->
+    <div class="mb-8 px-2">
+        <h1 class="text-3xl md:text-4xl font-black leading-tight mb-2" style="font-size: 2rem; font-weight: 800; color: var(--premium-text-main);">Gestión de Clientes</h1>
+        <p class="text-base font-normal" style="color: var(--premium-text-secondary);">Administración avanzada de riesgos y perfiles</p>
+    </div>
 
-    {% from "_mensajes_flash.html" import mostrar_mensajes %}
-    {{ mostrar_mensajes() }}
+    <!-- STATS GRID -->
+    <section class="stats-grid">
+        <!-- Total -->
+        <article class="stat-card">
+            <div class="stat-header">
+                <span class="stat-label">Total Clientes</span>
+                <span class="material-symbols-outlined stat-icon">groups</span>
+            </div>
+            <div class="stat-value">{{ estadisticas.total_clientes }}</div>
+        </article>
 
-    <h2 id="estadisticas-generales" class="sr-only">Estadísticas generales de clientes</h2>
-    <section aria-labelledby="estadisticas-generales" class="dashboard-grid">
-        
-        
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">📊</span>
-            <div class="card-info-contenido">
-                <h3>Total de Clientes</h3>
-                <p class="card-valor">{{ estadisticas.total_clientes }}</p>
+        <!-- Promedio -->
+        <article class="stat-card">
+            <div class="stat-header">
+                <span class="stat-label">Promedio</span>
+                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-info);">bar_chart</span>
             </div>
+            <div class="stat-value">{{ estadisticas.puntaje_promedio }}</div>
         </article>
-        
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">⭐</span>
-            <div class="card-info-contenido">
-                <h3>Puntaje Promedio</h3>
-                <p class="card-valor">{{ estadisticas.puntaje_promedio }}</p>
+
+        <!-- Bajo Riesgo -->
+        <article class="stat-card">
+            <div class="stat-accent" style="background-color: var(--premium-success);"></div>
+            <div class="stat-header">
+                <span class="stat-label">Riesgo Bajo</span>
+                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-success);">check_circle</span>
             </div>
+            <div class="stat-value">{{ estadisticas.bajo_riesgo }}</div>
         </article>
-        
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">🟢</span>
-            <div class="card-info-contenido">
-                <h3>Riesgo Bajo</h3>
-                <p class="card-valor">{{ estadisticas.bajo_riesgo }}</p>
-                <p class="card-secundario">{{ "%.1f"|format((estadisticas.bajo_riesgo / estadisticas.total_clientes * 100) if estadisticas.total_clientes > 0 else 0) }}%</p>
+
+        <!-- Medio Riesgo -->
+        <article class="stat-card">
+            <div class="stat-accent" style="background-color: var(--premium-warning);"></div>
+            <div class="stat-header">
+                <span class="stat-label">Riesgo Medio</span>
+                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-warning);">warning</span>
             </div>
+            <div class="stat-value">{{ estadisticas.medio_riesgo }}</div>
         </article>
-        
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">🟡</span>
-            <div class="card-info-contenido">
-                <h3>Riesgo Medio</h3>
-                <p class="card-valor">{{ estadisticas.medio_riesgo }}</p>
-                <p class="card-secundario">{{ "%.1f"|format((estadisticas.medio_riesgo / estadisticas.total_clientes * 100) if estadisticas.total_clientes > 0 else 0) }}%</p>
+
+        <!-- Alto Riesgo -->
+        <article class="stat-card">
+            <div class="stat-accent" style="background-color: var(--premium-danger);"></div>
+            <div class="stat-header">
+                <span class="stat-label">Riesgo Alto</span>
+                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-danger);">error</span>
             </div>
-        </article>
-        
-        <article class="card-info">
-            <span class="card-info-icono" aria-hidden="true">🔴</span>
-            <div class="card-info-contenido">
-                <h3>Riesgo Alto</h3>
-                <p class="card-valor">{{ estadisticas.alto_riesgo }}</p>
-                <p class="card-secundario">{{ "%.1f"|format((estadisticas.alto_riesgo / estadisticas.total_clientes * 100) if estadisticas.total_clientes > 0 else 0) }}%</p>
-            </div>
+            <div class="stat-value">{{ estadisticas.alto_riesgo }}</div>
         </article>
     </section>
 
-    <section aria-labelledby="controles-clientes" class="controles-clientes">
-        <h2 id="controles-clientes" class="sr-only">Controles de filtrado y búsqueda</h2>
-        
-        <div class="filtro-container">
-            <!-- Botón toggle solo visible en móvil - FUERA del form -->
-            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
-                🔍 Filtros <span class="toggle-icon">▼</span>
-            </button>
-            
-            <form method="get" class="filtro-form" autocomplete="off">
-                <fieldset>
-                    <legend class="sr-only">Filtros de búsqueda de clientes</legend>
-                    
-                    <div class="filtro-grid">
-                        <div class="filtro-item">
-                            <label for="buscar" class="filtro-label">Buscar cliente:</label>
-                            <input type="text" 
-                                    name="buscar" 
-                                    id="buscar" 
-                                    placeholder="Buscar cliente por nombre, cédula o teléfono..." 
-                                    value="{{ buscar }}" 
-                                    class="filtro-control search-input" 
-                                    data-search="clients"
-                                    autocomplete="off"
-                                    aria-describedby="buscar-help"
-                                    autofocus>
-                            <small id="buscar-help" class="sr-only">
-                                Buscar clientes por nombre
-                            </small>
-                        </div>
-                        
-                        <div class="filtro-item">
-                            <label for="categoria" class="filtro-label">Categoría de riesgo:</label>
-                            <select name="categoria" id="categoria" class="filtro-control" aria-describedby="categoria-help">
-                                <option value="">Todas las categorías</option>
-                                <option value="BAJO" {% if filtro_categoria == 'BAJO' %}selected{% endif %}>Riesgo Bajo</option>
-                                <option value="MEDIO" {% if filtro_categoria == 'MEDIO' %}selected{% endif %}>Riesgo Medio</option>
-                                <option value="ALTO" {% if filtro_categoria == 'ALTO' %}selected{% endif %}>Riesgo Alto</option>
-                            </select>
-                            <small id="categoria-help" class="sr-only">
-                                Filtrar por categoría de riesgo crediticio
-                            </small>
-                        </div>
-                        
-                        <div class="filtro-item">
-                            <label for="orden" class="filtro-label">Ordenar por:</label>
-                            <select name="orden" id="orden" class="filtro-control" aria-describedby="orden-help">
-                                <option value="puntaje_desc" {% if ordenar_por == 'puntaje_desc' %}selected{% endif %}>Puntaje (Mayor a Menor)</option>
-                                <option value="puntaje_asc" {% if ordenar_por == 'puntaje_asc' %}selected{% endif %}>Puntaje (Menor a Mayor)</option>
-                                <option value="nombre" {% if ordenar_por == 'nombre' %}selected{% endif %}>Nombre (A-Z)</option>
-                                <option value="ultimo_prestamo" {% if ordenar_por == 'ultimo_prestamo' %}selected{% endif %}>Último Préstamo</option>
-                            </select>
-                            <small id="orden-help" class="sr-only">
-                                Criterio para ordenar la lista de clientes
-                            </small>
-                        </div>
-                        
-                        <div class="filtro-item filtro-acciones">
-                            <div class="filtro-botones">
-                                <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Filtrar</button>
-                                {% if request.args %}
-                                    <a href="{{ url_for('lista_clientes') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </fieldset>
-            </form>
+    <!-- FILTERS BAR -->
+    <section class="filters-container">
+        <div class="filters-wrapper">
+            <!-- Search -->
+            <div class="input-group input-group-search">
+                <div class="input-icon">
+                    <span class="material-symbols-outlined">search</span>
+                </div>
+                <input type="text" id="searchInput" class="premium-input" placeholder="Buscar cliente por nombre o ID...">
+            </div>
+
+            <!-- Filter Category -->
+            <div class="input-group input-group-select">
+                <select id="categoryFilter" class="premium-select">
+                    <option value="all">Todas Categorías</option>
+                    <option value="bajo">Riesgo Bajo</option>
+                    <option value="medio">Riesgo Medio</option>
+                    <option value="alto">Riesgo Alto</option>
+                </select>
+                <div class="input-chevron">
+                    <span class="material-symbols-outlined">expand_more</span>
+                </div>
+            </div>
+
+            <!-- Sort -->
+            <div class="input-group input-group-select">
+                <select id="sortFilter" class="premium-select">
+                    <option value="score_desc">Mayor Puntaje</option>
+                    <option value="score_asc">Menor Puntaje</option>
+                    <option value="name">Nombre</option>
+                </select>
+                <div class="input-chevron">
+                    <span class="material-symbols-outlined">sort</span>
+                </div>
+            </div>
         </div>
 
-
+        <!-- Action Button -->
+         <form method="post" action="{{ url_for('actualizar_todos_puntajes') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-update" onclick="return confirm('¿Actualizar puntajes manuales?')">
+                <span class="material-symbols-outlined">refresh</span>
+                <span>Actualizar Puntajes</span>
+            </button>
+        </form>
     </section>
 
-<!-- Tabla de clientes -->
-    <section aria-labelledby="lista-clientes" class="tabla-contenedor-premium">
-        <h2 id="lista-clientes" class="sr-only">Lista de clientes</h2>
-        
-        <table class="tabla-clientes-premium" aria-label="Lista de clientes con análisis crediticio">
-            <caption class="sr-only">
-                
-                {% if filtro_categoria %}filtrados por categoría {{ filtro_categoria }}{% endif %}
-            </caption>
-            <thead>
-                <tr>
-                    <th scope="col">Cliente</th>
-                    <th scope="col">Puntaje</th>
-                    <th scope="col">Categoría</th>
-                    <th scope="col">Préstamos</th>
-                    <th scope="col">Total Abonado</th>
-                    <th scope="col">Promedio Días</th>
-                    <th scope="col">Recomendaciones</th>
-                    <th scope="col">Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for cliente in clientes %}
-                    <tr class="fila-cliente">
-                        <!-- Columna Cliente -->
+    <!-- DATA TABLE -->
+    <section class="table-card">
+        <div class="table-responsive">
+            <table class="premium-table">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th style="width: 140px;">Puntaje</th>
+                        <th>Categoría</th>
+                        <th class="col-center">Préstamos</th>
+                        <th class="col-right">Total Abonado</th>
+                        <th class="col-center">Promedio Días</th>
+                        <th>Recomendaciones</th>
+                        <th class="col-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="clientsTableBody">
+                    {% for cliente in clientes %}
+                    <!-- DATA ATTRIBUTES FOR JS FILTERING -->
+                    <tr class="client-row"
+                        data-name="{{ cliente.nombre|lower }}"
+                        data-id="{{ cliente.id }}"
+                        data-category="{{ cliente.categoria|lower }}"
+                        data-score="{{ cliente.puntaje }}"
+                        data-date="{{ cliente.ultimo_prestamo or '' }}">
+                        
+                        <!-- Cliente -->
                         <td>
-                            <div class="cliente-info">
-                                <span class="cliente-nombre">{{ cliente.nombre }}</span>
-                                {% if cliente.ultimo_prestamo %}
-                                    <span class="cliente-fecha">
-                                        <time datetime="{{ cliente.ultimo_prestamo }}">
-                                            {{ cliente.ultimo_prestamo }}
-                                        </time>
-                                    </span>
-                                {% endif %}
+                            <div class="client-cell">
+                                <span class="client-name">{{ cliente.nombre }}</span>
+                                <span class="client-meta">Reg: {{ cliente.ultimo_prestamo[:10] if cliente.ultimo_prestamo else 'N/A' }}</span>
                             </div>
                         </td>
-                        
-                        <!-- Columna Puntaje -->
+
+                        <!-- Puntaje -->
                         <td>
-                            <div class="puntaje-visual">
-                                <span class="puntaje-numero puntaje-{{ cliente.categoria|lower }}">
-                                    {{ cliente.puntaje }}
-                                </span>
-                                <div class="puntaje-barra" 
-                                    role="progressbar" 
-                                    aria-valuenow="{{ cliente.puntaje }}" 
-                                    aria-valuemin="300" 
-                                    aria-valuemax="850"
-                                    aria-label="Puntaje crediticio">
-                                    <div class="puntaje-progreso {{ cliente.categoria|lower }}" 
+                            <div class="score-wrapper">
+                                <div class="score-header">
+                                    <span class="score-val 
+                                        {% if cliente.categoria == 'BAJO' %}text-emerald
+                                        {% elif cliente.categoria == 'MEDIO' %}text-amber
+                                        {% else %}text-red{% endif %}">
+                                        {{ cliente.puntaje }}
+                                    </span>
+                                    <span class="score-label">
+                                        {% if cliente.categoria == 'BAJO' %}Excelente
+                                        {% elif cliente.categoria == 'MEDIO' %}Regular
+                                        {% else %}Crítico{% endif %}
+                                    </span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill 
+                                        {% if cliente.categoria == 'BAJO' %}bg-emerald
+                                        {% elif cliente.categoria == 'MEDIO' %}bg-amber
+                                        {% else %}bg-red{% endif %}"
                                         style="width: {{ ((cliente.puntaje - 300) / 550 * 100)|round(1) }}%">
                                     </div>
                                 </div>
                             </div>
                         </td>
-                        
-                        <!-- Columna Categoría -->
+
+                        <!-- Categoría -->
                         <td>
-                            <span class="categoria-chip categoria-{{ cliente.categoria|lower }}">
-                                <span class="categoria-icono">
-                                    {% if cliente.categoria == 'BAJO' %}✅
-                                    {% elif cliente.categoria == 'MEDIO' %}⚠️
-                                    {% else %}🚨{% endif %}
-                                </span>
-                                {{ cliente.categoria }}
+                            <span class="cat-pill 
+                                {% if cliente.categoria == 'BAJO' %}low
+                                {% elif cliente.categoria == 'MEDIO' %}medium
+                                {% else %}high{% endif %}">
+                                {{ cliente.categoria|title }}
                             </span>
                         </td>
-                        
-                        <!-- Columna Préstamos -->
+
+                        <!-- Préstamos -->
+                        <td class="col-center">
+                            <div class="loans-cell">
+                                <span class="loan-pill loan-active">{{ cliente.activos }} Activos</span>
+                                <span class="loan-pill loan-finished">{{ cliente.finalizados }} Fin.</span>
+                            </div>
+                        </td>
+
+                        <!-- Total Abonado -->
+                        <td class="col-right">
+                            <span style="font-weight: 500;">${{ "{:,.0f}".format(cliente.total_abonado) }}</span>
+                        </td>
+
+                        <!-- Promedio Días -->
+                        <td class="col-center">
+                            <div class="days-wrapper">
+                                <span>{{ cliente.promedio_dias }} días</span>
+                                <div class="status-dot 
+                                    {% if cliente.promedio_dias <= 20 %}bg-emerald
+                                    {% elif cliente.promedio_dias <= 35 %}bg-amber
+                                    {% else %}bg-red{% endif %}">
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Recomendaciones -->
                         <td>
-                            <div class="prestamos-visual">
-                                <span class="prestamo-badge prestamo-activo">
-                                    {{ cliente.activos }} activos
+                            <div class="rec-wrapper">
+                                <span class="material-symbols-outlined" style="font-size: 18px; color: currentcolor;">
+                                    {% if cliente.categoria == 'BAJO' %}verified
+                                    {% elif cliente.categoria == 'MEDIO' %}trending_up
+                                    {% else %}priority_high{% endif %}
                                 </span>
-                                <span class="prestamo-badge prestamo-finalizado">
-                                    {{ cliente.finalizados }} finalizados
+                                <span class="rec-text">
+                                    {% if cliente.recomendaciones %}
+                                        {{ cliente.recomendaciones[0].mensaje[:20] }}...
+                                    {% else %}
+                                        Sin alertas
+                                    {% endif %}
                                 </span>
                             </div>
                         </td>
-                        
-                        <!-- Columna Total Abonado -->
-                        <td>
-                            <div class="monto-visual">
-                                <span class="monto-principal">
-                                    ${{ "{:,.0f}".format(cliente.total_abonado) }}
-                                </span>
-                                <span class="monto-formato">COP</span>
-                            </div>
-                        </td>
-                        
-                        <!-- Columna Promedio Días -->
-                        <td>
-                            <div class="dias-visual">
-                                <span class="dias-indicador 
-                                    {% if cliente.promedio_dias <= 20 %}dias-rapido
-                                    {% elif cliente.promedio_dias <= 35 %}dias-normal
-                                    {% else %}dias-lento{% endif %}">
-                                </span>
-                                <span class="dias-numero">{{ cliente.promedio_dias }}</span>
-                                <span class="dias-texto">días</span>
-                            </div>
-                        </td>
-                        
-                        <!-- Columna Recomendaciones -->
-                        <td>
-                            <div class="recomendaciones-grid">
-                                {% for recomendacion in cliente.recomendaciones[:3] %}
-                                    <span class="recom-pill recom-{{ recomendacion.tipo|lower }}"
-                                        title="{{ recomendacion.mensaje }}">
-                                        {{ recomendacion.icono }} 
-                                        {{ recomendacion.mensaje[:20] }}{% if recomendacion.mensaje|length > 20 %}...{% endif %}
-                                    </span>
-                                {% endfor %}
-                                {% if cliente.recomendaciones|length > 3 %}
-                                    <span class="recom-pill" style="background: #f1f5f9; color: #64748b;">
-                                        +{{ cliente.recomendaciones|length - 3 }} más
-                                    </span>
-                                {% endif %}
-                            </div>
-                        </td>
-                        
-                        <!-- Columna Acciones -->
-                        <td>
-                            <div class="acciones-grupo">
-                                <a href="{{ url_for('cliente_detalle_avanzado', nombre=cliente.nombre|lower) }}" 
-                                title="Ver análisis detallado" 
-                                class="btn-accion btn-accion-analisis"
-                                aria-label="Ver análisis de {{ cliente.nombre }}">
-                                    📊
-                                </a>
-                                <a href="{{ url_for('perfil_cliente', nombre=cliente.nombre|lower) }}" 
-                                title="Ver perfil tradicional" 
-                                class="btn-accion btn-accion-perfil"
-                                aria-label="Ver perfil de {{ cliente.nombre }}">
-                                    👤
-                                </a>
-                                <form method="post"
-                                    action="{{ url_for('actualizar_puntaje_manual', nombre=cliente.nombre) }}"
-                                    class="form-inline">
+
+                        <!-- Acciones -->
+                        <td class="col-center">
+                            <div class="actions-cell">
+                                <form method="post" action="{{ url_for('actualizar_puntaje_manual', nombre=cliente.nombre) }}" style="display: contents;">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" 
-                                            class="btn-accion btn-accion-actualizar" 
-                                            title="Actualizar puntaje"
-                                            aria-label="Actualizar puntaje de {{ cliente.nombre }}">
-                                        🔄
+                                    <button type="submit" class="btn-icon" title="Actualizar Puntaje">
+                                        <span class="material-symbols-outlined text-[20px]">refresh</span>
                                     </button>
                                 </form>
+                                <a href="{{ url_for('cliente_detalle_avanzado', nombre=cliente.nombre) }}" class="btn-icon" title="Análisis">
+                                    <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+                                </a>
+                                <a href="{{ url_for('perfil_cliente', nombre=cliente.nombre) }}" class="btn-icon" title="Perfil">
+                                    <span class="material-symbols-outlined text-[20px]">person</span>
+                                </a>
                             </div>
                         </td>
                     </tr>
-                {% else %}
-                    <tr>
-                        <td colspan="8" style="text-align: center; padding: 3rem; color: #94a3b8;">
-                            <div style="font-size: 3rem; margin-bottom: 1rem;">🔍</div>
-                            <p style="font-size: 1.1rem; font-weight: 600;">No se encontraron clientes</p>
-                            <p style="font-size: 0.9rem;">Intenta ajustar los filtros de búsqueda</p>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- PAGINATION CONTROLS -->
+        <div id="paginationControls" class="pagination-container p-4 border-t border-border-dark">
+            <p class="pagination-info">
+                Mostrando <strong id="pageInfoStart">0</strong>-<strong id="pageInfoEnd">0</strong> de <strong id="pageInfoTotal">0</strong> clientes
+            </p>
+            <div class="pagination-controls" id="paginationButtons">
+                <!-- JS will inject buttons here -->
+            </div>
+        </div>
+
+        <!-- NO RESULTS MESSAGE -->
+        <div id="noResults" class="p-8 text-center hidden">
+            <span class="material-symbols-outlined text-4xl text-gray-500 mb-2">search_off</span>
+            <p class="text-gray-400">No se encontraron clientes con esos filtros.</p>
+        </div>
+
     </section>
 
-    <nav class="navegacion-principal">
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
-        
-        <div class="acciones-masivas">
-            <form method="post" action="{{ url_for('actualizar_todos_puntajes') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" 
-                        class="btn-actualizar-masivo" 
-                        onclick="return confirm('¿Actualizar puntajes de todos los clientes? Esto puede tomar unos minutos.')">
-                    🔄 Actualizar Todos los Puntajes
-                </button>
-            </form>
-        </div>
-    </nav>
 </main>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Enfocar automáticamente el campo de búsqueda
-    const buscarInput = document.getElementById('buscar');
-    if (buscarInput) {
-        setTimeout(() => {
-            buscarInput.focus();
-        }, 100);
+    console.log('🚀 Inicializando Gestión de Clientes Premium...');
+
+    // STATE
+    const state = {
+        currentPage: 1,
+        rowsPerPage: 10,
+        allRows: [], // Array of TR elements
+        filteredRows: [] // Currently matching TR elements
+    };
+
+    // DOM ELEMENTS
+    const tableBody = document.getElementById('clientsTableBody');
+    const allRowsNodeList = document.querySelectorAll('.client-row');
+    const searchInput = document.getElementById('searchInput');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const sortFilter = document.getElementById('sortFilter');
+    
+    // Pagination Elements
+    const pageInfoStart = document.getElementById('pageInfoStart');
+    const pageInfoEnd = document.getElementById('pageInfoEnd');
+    const pageInfoTotal = document.getElementById('pageInfoTotal');
+    const paginationButtons = document.getElementById('paginationButtons');
+    const noResults = document.getElementById('noResults');
+
+    // INITIALIZE
+    state.allRows = Array.from(allRowsNodeList);
+    state.filteredRows = [...state.allRows];
+    
+    // Function to parse row data
+    function getRowData(row) {
+        return {
+            name: row.dataset.name,
+            category: row.dataset.category,
+            score: parseInt(row.dataset.score || 0),
+            element: row
+        };
     }
-    
-    // ===== TOGGLE DE FILTROS MÓVIL =====
-    const filtrosToggle = document.querySelector('.filtros-toggle');
-    const filtroForm = document.querySelector('.filtro-form');
-    const toggleIcon = document.querySelector('.toggle-icon');
-    
-    if (filtrosToggle && filtroForm) {
-        filtrosToggle.addEventListener('click', function() {
-            const isOpen = filtroForm.classList.contains('filtros-abiertos');
+
+    // CORE LOGIC: FILTER & SORT
+    function applyFilters() {
+        const searchText = searchInput.value.toLowerCase().trim();
+        const categoryVal = categoryFilter.value;
+        const sortVal = sortFilter.value;
+
+        // 1. Filter
+        state.filteredRows = state.allRows.filter(row => {
+            const data = getRowData(row);
             
-            if (isOpen) {
-                filtroForm.classList.remove('filtros-abiertos');
-                this.setAttribute('aria-expanded', 'false');
-                if (toggleIcon) toggleIcon.textContent = '▼';
-            } else {
-                filtroForm.classList.add('filtros-abiertos');
-                this.setAttribute('aria-expanded', 'true');
-                if (toggleIcon) toggleIcon.textContent = '▲';
+            // Text Match
+            const matchesText = data.name.includes(searchText);
+            
+            // Category Match
+            let matchesCat = true;
+            if (categoryVal !== 'all') {
+                matchesCat = (data.category === categoryVal);
+            }
+
+            return matchesText && matchesCat;
+        });
+
+        // 2. Sort
+        state.filteredRows.sort((a, b) => {
+            const dataA = getRowData(a);
+            const dataB = getRowData(b);
+
+            switch(sortVal) {
+                case 'score_desc': return dataB.score - dataA.score;
+                case 'score_asc': return dataA.score - dataB.score;
+                case 'name': return dataA.name.localeCompare(dataB.name);
+                default: return 0; // Default order
             }
         });
-    }
-    
-    // Obtener elementos de la tabla
-    const tablaContenedor = document.querySelector('.tabla-contenedor-premium');
-    const tabla = document.querySelector('.tabla-clientes-premium');
-    const thead = tabla ? tabla.querySelector('thead') : null;
-    
 
-    if (tablaContenedor && tabla && thead) {
+        // 3. Reset to Page 1 and Render
+        state.currentPage = 1;
+        renderTable();
+    }
+
+    // RENDER FUNCTION
+    function renderTable() {
+        // Clear current body
+        tableBody.innerHTML = '';
         
-        // Scroll con rueda del mouse sobre encabezado
-        thead.addEventListener('wheel', function(e) {
-            e.preventDefault();
-            const scrollAmount = e.deltaY * 2;
-            tablaContenedor.scrollLeft += scrollAmount;
-        });
-        
-        // Cambiar cursor cuando esté sobre el encabezado
-        thead.style.cursor = 'grab';
-        
-        // Limpiar NBSP de nombres largos en móvil para permitir corte de línea
-        if (window.innerWidth <= 767) {
-            const nombresClientes = document.querySelectorAll('.cliente-nombre');
-            nombresClientes.forEach(nombre => {
-                // Reemplazar NBSP (U+00A0) con espacios normales
-                if (nombre.textContent.includes('\u00A0')) {
-                    nombre.textContent = nombre.textContent.replace(/\u00A0/g, ' ');
-                    console.log('NBSP reemplazado en:', nombre.textContent);
-                }
-                // También manejar otros espacios especiales
-                nombre.textContent = nombre.textContent
-                    .replace(/[\u2000-\u200B\u2028\u2029\u202F\u205F\u3000\uFEFF]/g, ' ')
-                    .replace(/\s+/g, ' ')
-                    .trim();
-            });
+        const total = state.filteredRows.length;
+        pageInfoTotal.textContent = total;
+
+        if (total === 0) {
+            noResults.classList.remove('hidden');
+            pageInfoStart.textContent = 0;
+            pageInfoEnd.textContent = 0;
+            paginationButtons.innerHTML = '';
+            return;
         }
         
+        noResults.classList.add('hidden');
+
+        // Slice for Pagination
+        const start = (state.currentPage - 1) * state.rowsPerPage;
+        const end = Math.min(start + state.rowsPerPage, total);
         
-        // ===== BARRAS DE PUNTAJE DINÁMICAS =====
-        const barrasPuntaje = document.querySelectorAll('.puntaje-barra');
-        barrasPuntaje.forEach(barra => {
-            const progressBar = barra.querySelector('.puntaje-progreso');
-            if (progressBar) {
-                // Animar la barra de progreso al cargar
-                setTimeout(() => {
-                    progressBar.style.opacity = '1';
-                }, 100);
-            }
-        });
+        const rowsToShow = state.filteredRows.slice(start, end);
+        
+        // Append rows
+        rowsToShow.forEach(row => tableBody.appendChild(row));
+
+        // Update Info
+        pageInfoStart.textContent = start + 1;
+        pageInfoEnd.textContent = end;
+
+        // Render Pagination Controls
+        renderPaginationControls(Math.ceil(total / state.rowsPerPage));
     }
+
+    function renderPaginationControls(totalPages) {
+        paginationButtons.innerHTML = '';
+
+        // Prev Button
+        const btnPrev = document.createElement('button');
+        btnPrev.className = 'btn-page';
+        btnPrev.innerHTML = '<span class="material-symbols-outlined">chevron_left</span>';
+        btnPrev.disabled = state.currentPage === 1;
+        btnPrev.onclick = () => { if (state.currentPage > 1) { state.currentPage--; renderTable(); } };
+        paginationButtons.appendChild(btnPrev);
+
+        // Page Numbers (Simple logic: Show all if < 7, otherwise condensed)
+        // For simplicity in this iteration, we show a max of 5 buttons around current
+        let startPage = Math.max(1, state.currentPage - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        
+        if (endPage - startPage < 4) {
+            startPage = Math.max(1, endPage - 4);
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            const btn = document.createElement('button');
+            btn.className = `btn-page ${i === state.currentPage ? 'active' : ''}`;
+            btn.textContent = i;
+            btn.onclick = () => { state.currentPage = i; renderTable(); };
+            paginationButtons.appendChild(btn);
+        }
+
+        // Next Button
+        const btnNext = document.createElement('button');
+        btnNext.className = 'btn-page';
+        btnNext.innerHTML = '<span class="material-symbols-outlined">chevron_right</span>';
+        btnNext.disabled = state.currentPage === totalPages;
+        btnNext.onclick = () => { if (state.currentPage < totalPages) { state.currentPage++; renderTable(); } };
+        paginationButtons.appendChild(btnNext);
+    }
+
+    // EVENT LISTENERS
+    searchInput.addEventListener('input', applyFilters);
+    categoryFilter.addEventListener('change', applyFilters);
+    sortFilter.addEventListener('change', applyFilters);
+
+    // Init
+    applyFilters();
 });
 </script>
-
 {% endblock %}
