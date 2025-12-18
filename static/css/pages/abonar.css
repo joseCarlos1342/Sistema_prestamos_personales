@@ -1,389 +1,436 @@
 /* ============================================================================
-   PÁGINA: ABONAR - Registro de Abonos con Filtros
-   Estructura: Contenedor > Secciones > Formularios > Controles
+   PAGE: ABONAR (REDESIGN)
+   Matches the style of "Register New Loan"
    ============================================================================ */
 
-/* ===== VARIABLES Y CONFIGURACIÓN BASE ===== */
-.page-abonar {
-    /* Scope para overrides específicos de la página */
+/* --- Page Specific Variables --- */
+:root {
+    /* Default (Light Mode) */
+    --pay-bg-page: #f8fafc;
+    --pay-bg-surface: #ffffff;
+    --pay-bg-input: #f1f5f9;
+    --pay-border-input: #e2e8f0;
+    --pay-text-primary: #0f172a;
+    --pay-text-secondary: #64748b;
+    --pay-text-placeholder: #94a3b8;
+
+    --pay-accent: #7c3aed;
+    /* Violet 600 */
+    --pay-accent-hover: #6d28d9;
+    --pay-accent-light: rgba(124, 58, 237, 0.1);
+    --pay-accent-glow: 0 0 15px rgba(124, 58, 237, 0.3);
+
+    --pay-shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+
+    --pay-radius-field: 0.75rem;
+    /* 12px */
+    --pay-radius-card: 1rem;
+    /* 16px */
 }
 
-/* ===== CONTENEDOR PRINCIPAL ===== */
-.container-unificado {
-    backdrop-filter: blur(15px);
-    background: linear-gradient(135deg,
-            rgba(255, 255, 255, 0.95) 0%,
-            rgba(139, 92, 246, 0.03) 25%,
-            rgba(43, 108, 176, 0.05) 50%,
-            rgba(16, 185, 129, 0.03) 75%,
-            rgba(255, 255, 255, 0.9) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-3);
+/* Dark Mode Overrides */
+:root[data-theme="dark"] {
+    --pay-bg-page: #0f172a;
+    /* Slate 900 */
+    --pay-bg-surface: #1e293b;
+    /* Slate 800 */
+    --pay-bg-input: #0f172a;
+    /* Slate 900 inputs on Slate 800 card */
+    --pay-border-input: #334155;
+    /* Slate 700 */
+    --pay-text-primary: #f1f5f9;
+    /* Slate 100 */
+    --pay-text-secondary: #cbd5e1;
+    /* Slate 300 */
+    --pay-text-placeholder: #64748b;
+    /* Slate 500 */
+
+    --pay-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 6px -1px rgba(0, 0, 0, 0.25);
+}
+
+/* --- Layout Structure --- */
+.pay-container {
+    width: 100%;
+    max-width: 1200px;
     margin: 0 auto;
-    max-width: 600px;
-    overflow: hidden;
+    padding: 2rem 1.5rem;
+}
+
+.pay-header {
+    margin-bottom: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.pay-title {
+    font-size: 1.875rem;
+    /* 3xl */
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--pay-text-primary);
+    margin: 0;
+}
+
+.pay-subtitle {
+    color: var(--pay-text-secondary);
+    font-weight: 500;
+    font-size: 1rem;
+}
+
+/* Main Grid Layout */
+.pay-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    align-items: start;
+}
+
+@media (min-width: 1024px) {
+    .pay-grid {
+        grid-template-columns: repeat(12, 1fr);
+    }
+}
+
+/* --- Left Column: Form Card --- */
+.pay-form-card {
+    background-color: var(--pay-bg-surface);
+    border-radius: var(--pay-radius-card);
+    padding: 2rem;
+    box-shadow: var(--pay-shadow-card);
+    border: 1px solid var(--pay-border-input);
+}
+
+@media (min-width: 1024px) {
+    .pay-form-card {
+        grid-column: span 8;
+    }
+}
+
+.pay-section-title {
+    font-size: 1.125rem;
+    /* lg */
+    font-weight: 700;
+    color: var(--pay-text-primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--pay-border-input);
+    padding-bottom: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
+.pay-section-title .material-symbols-outlined {
+    color: var(--pay-accent);
+}
+
+.pay-fields-group {
+    margin-bottom: 2rem;
+}
+
+/* Search Dropdown Area */
+.search-area {
+    margin-bottom: 1rem;
+}
+
+.search-input-wrapper {
     position: relative;
-    width: calc(100% - calc(var(--space-4) * 2));
-    z-index: calc(var(--z-sticky) - 10);
+    margin-bottom: 0.5rem;
 }
 
-.container-unificado::before {
-    background: linear-gradient(90deg, #3182ce 0%, #2c5282 50%, #3182ce 100%);
-    content: '';
-    height: 3px;
-    left: 0;
-    position: absolute;
-    right: 0;
-    top: 0;
-    z-index: 1;
-}
-
-/* ===== SECCIONES ===== */
-
-/* Sección título */
-.seccion-titulo {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-    padding: var(--space-6) var(--space-8) var(--space-4) var(--space-8);
-}
-
-.seccion-titulo h1 {
-    align-items: center;
-    color: var(--color-fg);
-    display: flex;
-    font-size: var(--fs-600);
-    font-weight: var(--font-weight-bold);
-    gap: var(--space-3);
-    margin: 0;
-}
-
-/* Sección filtro */
-.seccion-filtro {
-    background: rgba(255, 255, 255, 0.05);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-    padding: var(--space-6) var(--space-8) var(--space-4) var(--space-8);
-}
-
-/* Sección formulario */
-.seccion-formulario {
-    padding: var(--space-8);
-}
-
-.seccion-formulario fieldset {
-    border: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-/* Sección navegación */
-.seccion-navegacion {
-    background: rgba(255, 255, 255, 0.03);
-    border-top: 1px solid rgba(255, 255, 255, 0.2);
-    padding: var(--space-6) var(--space-8) var(--space-8) var(--space-8);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-/* ===== FORMULARIOS ===== */
-.form-grupo {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: var(--radius-lg);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+.search-input {
     width: 100%;
-    margin-bottom: var(--space-6);
-    padding: var(--space-2);
-    transition: background-color var(--dur-base) var(--ease-standard);
+    height: 3rem;
+    background-color: var(--pay-bg-input);
+    border: 1px solid var(--pay-border-input);
+    border-radius: var(--pay-radius-field);
+    padding: 0 1rem 0 2.75rem;
+    font-size: 1rem;
+    color: var(--pay-text-primary);
+    font-weight: 500;
+    transition: all 0.2s ease;
 }
 
-.form-grupo:hover {
-    background: rgba(255, 255, 255, 0.15);
-}
-
-.form-grupo label {
-    align-items: center;
-    color: var(--color-fg);
-    display: flex;
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-medium);
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-}
-
-/* Iconos de formulario */
-.form-grupo label::before {
-    font-size: var(--fs-500);
-    opacity: 0.7;
-}
-
-.form-grupo:has(#prestamo_id) label::before {
-    content: '🎯';
-}
-
-.form-grupo:has(#monto) label::before {
-    content: '💰';
-}
-
-.form-grupo:has(#fecha) label::before {
-    content: '📅';
-}
-
-.form-grupo:has(#tipo) label::before {
-    content: '🏷️';
-}
-
-.form-grupo:has(#observaciones) label::before {
-    content: '📝';
-}
-
-/* ===== CONTROLES DE ENTRADA ===== */
-.form-grupo input,
-.form-grupo select,
-.form-grupo textarea {
-    backdrop-filter: blur(8px);
-    background: rgba(255, 255, 255, 0.7);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-sizing: border-box;
-    color: var(--color-fg);
-    font-family: var(--font-base);
-    font-size: var(--fs-400);
-    min-height: 48px;
-    padding: var(--space-4) var(--space-5);
-    transition: all var(--dur-base) var(--ease-standard);
-    width: 100%;
-}
-
-.form-grupo input::placeholder,
-.form-grupo textarea::placeholder {
-    color: var(--color-muted);
-    font-style: italic;
-    opacity: 0.8;
-}
-
-/* Select con icono personalizado */
-.form-grupo select {
-    appearance: none;
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
-    background-position: right var(--space-4) center;
-    background-repeat: no-repeat;
-    background-size: 16px;
-    cursor: pointer;
-    padding-right: calc(var(--space-4) + 24px);
-}
-
-/* Estados focus */
-.form-grupo input:focus,
-.form-grupo select:focus,
-.form-grupo textarea:focus {
-    background-color: var(--color-input-bg);
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--color-focus-ring);
+.search-input:focus {
     outline: none;
+    border-color: var(--pay-accent);
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2);
+}
+
+.search-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--pay-text-placeholder);
+    pointer-events: none;
+}
+
+.pay-row-2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .pay-row-2 {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* --- Input Fields --- */
+.pay-field-label {
+    display: block;
+    font-size: 0.875rem;
+    /* sm */
+    font-weight: 600;
+    color: var(--pay-text-secondary);
+    margin-bottom: 0.5rem;
+}
+
+.input-wrapper {
     position: relative;
-    z-index: 1;
 }
 
-/* ===== BOTONES ===== */
-/* Los estilos de btn-registrar están definidos globalmente en components/buttons.css */
-
-
-/* ===== FILTROS ===== */
-
-
-/* Force visibility for this specific filter form on all devices, overriding form.css mobile hiding */
-#filtro-form-abonar {
-    /* Layout & Visibility - Nuclear Option */
-    display: block !important;
-    opacity: 1 !important;
-    max-height: none !important;
-    height: auto !important;
-    overflow: visible !important;
-    visibility: visible !important;
-
-    /* Visual Styles (replaces .filtro-form styles) */
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4) !important;
-    margin-bottom: var(--space-6);
+.pay-input {
     width: 100%;
+    height: 3rem;
+    /* 12 (48px) */
+    background-color: var(--pay-bg-input);
+    border: 1px solid var(--pay-border-input);
+    border-radius: var(--pay-radius-field);
+    padding: 0 1rem;
+    font-size: 1rem;
+    color: var(--pay-text-primary);
+    font-weight: 500;
+    transition: all 0.2s ease;
 }
 
-.filtro-form {
-    width: 100%;
+.pay-input:focus {
+    outline: none;
+    border-color: var(--pay-accent);
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2);
 }
 
-.filtro-item {
+.pay-input.has-icon-left {
+    padding-left: 2.75rem;
+}
+
+.pay-input.has-icon-right {
+    padding-right: 2.75rem;
+}
+
+/* Date Picker Dark Mode Support */
+:root[data-theme="dark"] ::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    opacity: 0.6;
+    cursor: pointer;
+}
+
+:root[data-theme="dark"] ::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+}
+
+.field-icon {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--pay-text-placeholder);
+    pointer-events: none;
+    font-size: 1.25rem;
+}
+
+.field-icon.left {
+    left: 1rem;
+}
+
+.field-icon.right {
+    right: 1rem;
+}
+
+.input-wrapper:focus-within .field-icon {
+    color: var(--pay-accent);
+}
+
+/* Button Group */
+.pay-actions {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 1rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--pay-border-input);
+    margin-top: 0.5rem;
+    align-items: center;
+    /* Center buttons horizontally on mobile */
+}
+
+@media (min-width: 768px) {
+    .pay-actions {
+        flex-direction: row;
+        justify-content: flex-end;
+        align-items: center;
+    }
+}
+
+.btn-cancel {
+    padding: 0.875rem 1.5rem;
+    border-radius: 9999px;
+    color: var(--pay-text-secondary);
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: color 0.2s;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+}
+
+.btn-cancel:hover {
+    color: var(--pay-text-primary);
+}
+
+.btn-submit {
+    padding: 0.875rem 2.5rem;
+    border-radius: 9999px;
+    background-color: var(--pay-accent);
+    color: white;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    box-shadow: var(--pay-accent-glow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    transition: all 0.2s;
+}
+
+.btn-submit:hover {
+    background-color: var(--pay-accent-hover);
+    transform: translateY(-1px);
+}
+
+/* --- Right Column: Summary Widget --- */
+.pay-summary-column {
+    position: sticky;
+    top: 3rem;
+}
+
+@media (min-width: 1024px) {
+    .pay-summary-column {
+        grid-column: span 4;
+    }
+}
+
+.pay-summary-card {
+    background-color: var(--pay-bg-surface);
+    border-radius: var(--pay-radius-card);
+    padding: 1.5rem;
+    box-shadow: var(--pay-shadow-card);
+    border: 1px solid var(--pay-border-input);
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 1.5rem;
 }
 
-.filtro-label {
-    align-items: center;
-    color: var(--color-fg);
-    display: flex;
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-medium);
-    gap: var(--space-2);
+.summary-header h3 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--pay-text-primary);
+    margin-bottom: 0.25rem;
 }
 
-.filtro-label::before {
-    content: '🔍';
-    font-size: var(--fs-500);
-    opacity: 0.7;
+.summary-header p {
+    font-size: 0.875rem;
+    color: var(--pay-text-secondary);
+    font-weight: 500;
 }
 
-.ayuda-texto {
-    color: var(--color-muted);
-    font-size: var(--fs-300);
+/* Balance Box */
+.balance-box {
+    background-color: #0f172a;
+    border-radius: var(--pay-radius-card);
+    padding: 2rem;
+    border: 1px solid #334155;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    color: white;
+}
+
+.balance-glow {
+    position: absolute;
+    top: -3rem;
+    right: -3rem;
+    width: 8rem;
+    height: 8rem;
+    background-color: rgba(16, 185, 129, 0.2);
+    /* Green glow for money */
+    border-radius: 50%;
+    filter: blur(40px);
+    pointer-events: none;
+}
+
+.balance-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-bottom: 0.5rem;
+}
+
+.balance-amount {
+    font-size: 2rem;
+    font-weight: 800;
+    color: white;
+}
+
+.client-name {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--pay-text-primary);
+    text-align: center;
+    margin-bottom: -0.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--pay-border-input);
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2rem 0;
+    color: var(--pay-text-secondary);
     font-style: italic;
 }
 
-/* ===== MEDIA QUERIES ===== */
-
-/* Tablet */
-@media (max-width: 768px) {
-    .container-unificado {
-        border-radius: var(--radius-xl);
-        width: calc(100% - var(--space-2) * 2);
-    }
-
-    .seccion-titulo {
-        padding: var(--space-4) var(--space-6) var(--space-3) var(--space-6);
-    }
-
-    .seccion-titulo h1 {
-        font-size: var(--fs-500);
-    }
-
-    .seccion-filtro,
-    .seccion-formulario,
-    .seccion-navegacion {
-        padding: var(--space-4) var(--space-6) var(--space-3) var(--space-6);
-    }
-
-
-
-    /* .filtro-form logic for mobile toggle removed - always visible now */
-    /* Force visibility for filter form */
-    /* .filtro-form rules removed - using #id approach */
-
-    .form-grupo {
-        margin-bottom: var(--space-5);
-        padding: var(--space-2);
-    }
-
-    .form-grupo input,
-    .form-grupo select {
-        border-radius: var(--radius);
-        min-height: 44px;
-        padding: 12px 16px;
-    }
-
-    .form-grupo textarea {
-        border-radius: var(--radius);
-        min-height: 88px;
-        padding: 12px 16px;
-    }
+.new-balance-preview {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 1rem;
+    border-top: 1px solid var(--pay-border-input);
 }
 
-/* Mobile */
-@media (max-width: 480px) {
-    .container-unificado {
-        border-radius: var(--radius-lg);
-        width: calc(100% - var(--space-1) * 2);
-    }
-
-    .seccion-titulo {
-        padding: var(--space-3) var(--space-4) var(--space-2) var(--space-4);
-    }
-
-    .seccion-titulo h1 {
-        font-size: var(--fs-400);
-        gap: var(--space-2);
-    }
-
-    /* Redundant force for 480px */
-    /* Redundant rules removed */
-
-    .seccion-filtro,
-    .seccion-formulario,
-    .seccion-navegacion {
-        padding: var(--space-3) var(--space-4);
-    }
-
-    .form-grupo {
-        margin-bottom: var(--space-4);
-        padding: var(--space-1);
-    }
-
-    .form-grupo input,
-    .form-grupo select,
-    .form-grupo textarea {
-        font-size: var(--fs-300);
-    }
+.new-balance-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--pay-text-secondary);
 }
 
-/* ===== TEMA OSCURO ===== */
-
-/* Dark mode gradient styling for headers */
-:root[data-theme="dark"] .container-unificado {
-    background: linear-gradient(135deg,
-            rgba(23, 24, 28, 0.95) 0%,
-            rgba(30, 41, 59, 0.9) 100%) !important;
-    backdrop-filter: blur(10px) !important;
-    border: 2px solid rgba(59, 130, 246, 0.3) !important;
+.new-balance-amount {
+    font-family: monospace;
+    font-weight: 700;
+    color: var(--pay-text-primary);
+    font-size: 1.125rem;
 }
 
-:root[data-theme="dark"] .container-unificado h1 {
-    color: var(--text-heading) !important;
+.amount-negative {
+    color: #ef4444;
+    /* Red if invalid */
 }
 
-:root[data-theme="dark"] .container-unificado::before {
-    display: none;
-}
-
-:root[data-theme="dark"] .seccion-filtro,
-:root[data-theme="dark"] .seccion-navegacion {
-    background: transparent;
-}
-
-:root[data-theme="dark"] .form-grupo {
-    background: rgba(255, 255, 255, 0.05);
-}
-
-:root[data-theme="dark"] .form-grupo:hover {
-    background: rgba(255, 255, 255, 0.08);
-}
-
-:root[data-theme="dark"] .form-grupo label {
-    color: var(--color-fg);
-}
-
-:root[data-theme="dark"] .form-grupo input,
-:root[data-theme="dark"] .form-grupo select,
-:root[data-theme="dark"] .form-grupo textarea {
-    backdrop-filter: none;
-    background: var(--color-input-bg);
-    border-color: var(--color-border);
-    color: var(--color-input-text);
-}
-
-:root[data-theme="dark"] .form-grupo input:focus,
-:root[data-theme="dark"] .form-grupo select:focus,
-:root[data-theme="dark"] .form-grupo textarea:focus {
-    background: var(--color-surface-elevated);
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-
-:root[data-theme="dark"] .ayuda-texto {
-    color: var(--color-fg-muted);
+.amount-positive {
+    color: #10b981;
+    /* Green */
 }

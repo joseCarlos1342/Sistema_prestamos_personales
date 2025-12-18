@@ -107,7 +107,7 @@ from db import (
 # =============================================================================
 
 # Versión para cache busting de archivos estáticos
-STATIC_VERSION = "2.9.9"  # Incrementar cuando cambien CSS/JS
+STATIC_VERSION = "3.0.0"  # Incrementar cuando cambien CSS/JS
 
 app = Flask(__name__)
 config = get_config()
@@ -551,9 +551,9 @@ def _procesar_prestamos_con_saldo(prestamos: List[Tuple]) -> List[Dict[str, Any]
 
 def _aplicar_filtros_prestamos(
     prestamos: List[Dict[str, Any]], buscar: str, frecuencia: str,
-    fecha_inicio: str, filtro: str
+    fecha_inicio: str, fecha_fin: str, filtro: str
 ) -> List[Dict[str, Any]]:
-    """Aplica filtros de búsqueda, fecha y estado a préstamos."""
+    """Aplica filtros de búsqueda, rango de fechas y estado a préstamos."""
     resultado = prestamos
     
     if buscar:
@@ -569,6 +569,9 @@ def _aplicar_filtros_prestamos(
     
     if fecha_inicio:
         resultado = [p for p in resultado if p["fecha"] >= fecha_inicio]
+        
+    if fecha_fin:
+        resultado = [p for p in resultado if p["fecha"] <= fecha_fin]
     
     if filtro == "activos":
         resultado = [p for p in resultado if p["saldo"] > 0]
@@ -2168,16 +2171,40 @@ def index():
     buscar = request.args.get("buscar", "").strip().lower()
     frecuencia = request.args.get("frecuencia", "")
     fecha_inicio = request.args.get("fecha_inicio", "")
+    fecha_fin = request.args.get("fecha_fin", "")
+    page = request.args.get("page", 1, type=int)
+    per_page = 10
 
     prestamos = listar_prestamos()
     prestamos_con_saldo = _procesar_prestamos_con_saldo(prestamos)
     prestamos_filtrados = _aplicar_filtros_prestamos(
-        prestamos_con_saldo, buscar, frecuencia, fecha_inicio, filtro
+        prestamos_con_saldo, buscar, frecuencia, fecha_inicio, fecha_fin, filtro
     )
     resumen = _calcular_resumen_prestamos(prestamos, prestamos_filtrados)
 
-    return render_template("index.html", prestamos=prestamos_filtrados, 
-                         resumen=resumen, filtro=filtro)
+    # --- Pagination Logic ---
+    total_items = len(prestamos_filtrados)
+    total_pages = (total_items + per_page - 1) // per_page
+    page = max(1, min(page, total_pages)) if total_pages > 0 else 1
+    
+    start_index = (page - 1) * per_page
+    end_index = min(start_index + per_page, total_items)
+    
+    prestamos_paginados = prestamos_filtrados[start_index:end_index]
+    
+    pagination = {
+        "current_page": page,
+        "total_pages": total_pages,
+        "total_items": total_items,
+        "start_index": start_index + 1 if total_items > 0 else 0,
+        "end_index": end_index,
+        "has_prev": page > 1,
+        "has_next": page < total_pages,
+        "per_page": per_page
+    }
+
+    return render_template("index.html", prestamos=prestamos_paginados, 
+                         resumen=resumen, filtro=filtro, pagination=pagination)
 
 
 @app.route("/exportar-informe-negocio")
@@ -3033,7 +3060,93 @@ def eliminar_prestamo(prestamo_id: int):
     
     return redirect(url_for("index"))
 
+def _calcular_distribucion_plazos(prestamos: List[Tuple]) -> List[Dict[str, Any]]:
+    """
+    Calcula la distribución de la cartera por plazo (Corto, Mediano, Largo).
+    Basado en tiempo estimado de duración (Cuotas * Frecuencia).
+    """
+    corto = 0
+    mediano = 0
+    largo = 0
+    total = 0
+    
+    for p in prestamos:
+        # Schema: 6=cuotas, 7=frecuencia
+        try:
+            cuotas = int(p[6] or 1)
+            frec = (p[7] or 'mensual').lower()
+            
+            # Normalizar a meses
+            duracion_meses = cuotas
+            if frec == 'quincenal':
+                duracion_meses = cuotas / 2
+            elif frec == 'semanal':
+                duracion_meses = cuotas / 4
+            elif frec == 'diario':
+                duracion_meses = cuotas / 30
+            
+            if duracion_meses < 3:
+                corto += 1
+            elif 3 <= duracion_meses <= 6:
+                mediano += 1
+            else:
+                largo += 1
+            total += 1
+        except:
+            continue
+            
+    if total == 0:
+        return [
+            {'label': 'Préstamos Corto Plazo (< 3 meses)', 'pct': 0, 'color': 'var(--dash-primary)'},
+            {'label': 'Préstamos Mediano Plazo (3-6 meses)', 'pct': 0, 'color': 'var(--dash-primary-light)'}, # Fallback color
+            {'label': 'Largo Plazo (> 6 meses)', 'pct': 0, 'color': '#e5e7eb'}
+        ]
+        
+    return [
+        {'label': 'Préstamos Corto Plazo (< 3 meses)', 'pct': round((corto/total)*100), 'color': '#7f13ec'}, # Primary
+        {'label': 'Préstamos Mediano Plazo (3-6 meses)', 'pct': round((mediano/total)*100), 'color': '#a78bfa'}, # Purple Soft
+        {'label': 'Largo Plazo (> 6 meses)', 'pct': round((largo/total)*100), 'color': '#ddd6fe'}  # Very Light
+    ]
 
+def _procesar_top_clientes(comparativa: List[Tuple[str, float]]) -> List[Dict[str, Any]]:
+    """
+    Procesa la comparativa de clientes para el diseño de 'Top Clientes'.
+    Añade Tag y Porcentaje relativo al máximo.
+    Toma top 3.
+    """
+    if not comparativa:
+        return []
+        
+    top_3 = comparativa[:3] # Ensure sorted DESC by SQL
+    if not top_3:
+        return []
+        
+    max_val = top_3[0][1] or 1 # Avoid div by zero
+    
+    processed = []
+    for i, (nombre, monto) in enumerate(top_3):
+        pct = (monto / max_val) * 100
+        
+        # Simple Logic for Tags based on rank
+        if i == 0:
+            tag = 'Excelente'
+            tag_color = 'success' # Green
+        elif i == 1:
+            tag = 'Bueno'
+            tag_color = 'success' # Green/Good
+        else:
+            tag = 'Regular'
+            tag_color = 'warning' # Yellow/Regular
+            
+        processed.append({
+            'nombre': nombre,
+            'monto': monto,
+            'pct': pct,
+            'tag': tag,
+            'tag_color': tag_color
+        })
+        
+    return processed
 # ==================== VISTAS DE ANÁLISIS ====================
 
 
@@ -3144,11 +3257,15 @@ def dashboard_unificado():
         metricas_cartera, cartera_vencida
     )
     
-    # Preparar datos para gráfico de pastel
     datos_graficos_dashboard = _preparar_datos_graficos_dashboard(
         metricas_cartera, cartera_vencida
     )
     
+    # NUEVO: Datos para Rediseño (Fase 5)
+    prestamos_raw = listar_prestamos() # Need raw list for duration calc
+    distribucion_plazos = _calcular_distribucion_plazos(prestamos_raw)
+    top_clientes_processed = _procesar_top_clientes(datos_estadisticas.get('comparativa_clientes', []))
+
     return render_template(
         "dashboard_unificado.html",
         # Datos de estadísticas
@@ -3161,7 +3278,10 @@ def dashboard_unificado():
         cartera_vencida=cartera_vencida,
         cartera_pagada=indicadores['cartera_pagada'],
         porcentaje_mora=0,
-        **datos_graficos_dashboard
+        **datos_graficos_dashboard,
+        # NUEVO
+        distribucion_plazos=distribucion_plazos,
+        top_clientes_processed=top_clientes_processed
     )
 
 

@@ -2,165 +2,321 @@
 {% block title %}Nuevo Préstamo{% endblock %}
 
 {% block head %}
+<!-- Custom Design for New Loan Page -->
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/nuevo.css') }}?v={{ static_version }}">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
 
-<main class="seccion-principal">
+<main class="loan-container">
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
 
-    <!-- CONTENEDOR UNIFICADO -->
-    <div class="container-unificado">
-        <!-- SECCIÓN TÍTULO -->
-        <header class="seccion-titulo">
-            <h1 class="titulo-con-icono">➕ Registrar Nuevo Préstamo</h1>
-        </header>
+    <!-- Header -->
+    <div class="loan-header">
+        <h1 class="loan-title">Registrar Nuevo Préstamo</h1>
+        <p class="loan-subtitle">Ingrese los detalles del préstamo para calcular automáticamente los plazos.</p>
+    </div>
 
-        <!-- SECCIÓN FORMULARIO -->
-        <form method="post" autocomplete="off" class="seccion-formulario" novalidate>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <fieldset>
-                <legend class="sr-only">Datos del nuevo préstamo</legend>
-            
-            <div class="form-grupo">
-                <label for="nombre">Nombre del cliente:</label>
-                <input type="text" 
-                        id="nombre" 
-                        name="nombre" 
-                        required 
-                        autofocus 
-                        placeholder="Ej: Juan Pérez" 
-                        value="{{ request.form.nombre if request.form.nombre is defined else '' }}"
-                        aria-label="Nombre del cliente"
-                        aria-describedby="nombre-help">
-                <small id="nombre-help" class="ayuda-texto">
-                    Nombre completo de la persona que recibe el préstamo
-                </small>
+    <div class="loan-grid">
+        <!-- LEFT COLUMN: FORM -->
+        <div class="loan-form-card">
+            <form method="post" autocomplete="off" id="loanForm" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <!-- Section 1: Client Info -->
+                <div class="loan-fields-group">
+                    <h3 class="loan-section-title">
+                        <span class="material-symbols-outlined">person</span>
+                        Información del Cliente
+                    </h3>
+                    
+                    <label class="loan-field-label" for="nombre">Nombre del Cliente</label>
+                    <div class="menu-field-wrapper">
+                        <input type="text" 
+                               id="nombre" 
+                               name="nombre" 
+                               class="loan-input" 
+                               placeholder="Ingrese el nombre completo" 
+                               required 
+                               autofocus
+                               value="{{ request.form.nombre if request.form.nombre is defined else '' }}">
+                    </div>
+                </div>
+
+                <!-- Section 2: Loan Details -->
+                <div class="loan-fields-group">
+                    <h3 class="loan-section-title">
+                        <span class="material-symbols-outlined">payments</span>
+                        Detalles del Préstamo
+                    </h3>
+
+                    <div class="loan-row-2">
+                        <div>
+                            <label class="loan-field-label" for="monto">Monto del Préstamo</label>
+                            <div class="menu-field-wrapper">
+                                <span class="material-symbols-outlined loan-field-icon left">attach_money</span>
+                                <input type="number" 
+                                       id="monto" 
+                                       name="monto" 
+                                       class="loan-input has-icon-left" 
+                                       placeholder="0.00" 
+                                       step="0.01" 
+                                       min="1" 
+                                       required
+                                       value="{{ request.form.monto if request.form.monto is defined else '' }}">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="loan-field-label" for="interes">Tasa de Interés %</label>
+                            <div class="menu-field-wrapper">
+                                <span class="material-symbols-outlined loan-field-icon right">percent</span>
+                                <input type="number" 
+                                       id="interes" 
+                                       name="interes" 
+                                       class="loan-input has-icon-right" 
+                                       placeholder="Ej: 15.0" 
+                                       step="0.01" 
+                                       min="0" 
+                                       required
+                                       value="{{ request.form.interes if request.form.interes is defined else '' }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="loan-row-2" style="margin-top: 1.5rem;">
+                        <div>
+                            <label class="loan-field-label" for="fecha">Fecha del Préstamo</label>
+                            <div class="menu-field-wrapper">
+                                <input type="date" 
+                                       id="fecha" 
+                                       name="fecha" 
+                                       class="loan-input" 
+                                       required
+                                       value="{{ request.form.fecha if request.form.fecha is defined else fecha_actual }}">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="loan-field-label" for="fecha_vencimiento">Primer Pago (Opcional)</label>
+                            <div class="menu-field-wrapper">
+                                <input type="date" 
+                                       id="fecha_vencimiento" 
+                                       name="fecha_vencimiento" 
+                                       class="loan-input"
+                                       value="{{ request.form.fecha_vencimiento if request.form.fecha_vencimiento is defined else '' }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Payment Terms -->
+                <div class="loan-fields-group">
+                    <h3 class="loan-section-title">
+                        <span class="material-symbols-outlined">update</span>
+                        Términos de Pago
+                    </h3>
+
+                    <div class="loan-row-2">
+                        <div>
+                            <label class="loan-field-label" for="frecuencia">Frecuencia de Pago</label>
+                            <div class="menu-field-wrapper">
+                                <span class="material-symbols-outlined loan-field-icon right">expand_more</span>
+                                <select id="frecuencia" name="frecuencia" class="loan-input has-icon-right" style="appearance: none; cursor: pointer;" required>
+                                    <option value="mensual" {% if request.form.frecuencia == 'mensual' %}selected{% endif %}>Mensual</option>
+                                    <option value="quincenal" {% if request.form.frecuencia == 'quincenal' %}selected{% endif %}>Quincenal</option>
+                                    <option value="20dias" {% if request.form.frecuencia == '20dias' %}selected{% endif %}>Cada 20 días</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="loan-field-label" for="cuotas">Número de Cuotas</label>
+                            <div class="menu-field-wrapper">
+                                <input type="number" 
+                                       id="cuotas" 
+                                       name="cuotas" 
+                                       class="loan-input" 
+                                       placeholder="Ej: 12 (Vacío = solo interés)" 
+                                       min="0"
+                                       value="{{ request.form.cuotas if request.form.cuotas is defined else '' }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 4: Notes -->
+                <div class="loan-fields-group">
+                    <label class="loan-field-label" for="observaciones">Observaciones / Notas</label>
+                    <textarea id="observaciones" 
+                              name="observaciones" 
+                              class="loan-input loan-textarea" 
+                              placeholder="Agregue cualquier nota adicional sobre este préstamo...">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
+                </div>
+
+                <!-- Actions -->
+                <div class="loan-actions">
+                    <a href="{{ url_for('index') }}" class="btn-cancel">Cancelar</a>
+                    <button type="submit" class="btn-register">
+                        <span class="material-symbols-outlined">check</span>
+                        Registrar Préstamo
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- RIGHT COLUMN: SUMMARY WIDGET -->
+        <div class="loan-summary-column">
+            <div class="loan-summary-card">
+                <div class="summary-header">
+                    <h3>Resumen del Préstamo</h3>
+                    <p>Detalles estimados basados en su entrada.</p>
+                </div>
+
+                <!-- Payment Highlight -->
+                <div class="payment-highlight dark-always">
+                    <div class="payment-glow"></div>
+                    <p class="payment-label">Cuota Estimada</p>
+                    <div class="payment-amount">
+                        <span class="currency">$</span>
+                        <span id="summary-payment">0.00</span>
+                    </div>
+                </div>
+
+                <!-- Breakdown -->
+                <div class="summary-breakdown">
+                    <div class="breakdown-row">
+                        <div class="breakdown-label">
+                            <div class="dot capital"></div>
+                            <span class="breakdown-text">Capital Total</span>
+                        </div>
+                        <span class="breakdown-value" id="summary-capital">$0.00</span>
+                    </div>
+                    <div class="breakdown-row">
+                        <div class="breakdown-label">
+                            <div class="dot interest"></div>
+                            <span class="breakdown-text">Interés Estimado</span>
+                        </div>
+                        <span class="breakdown-value highlight" id="summary-interest">+$0.00</span>
+                    </div>
+                    <div class="breakdown-row total-row">
+                        <span class="label">Total a Pagar</span>
+                        <span class="value" id="summary-total">$0.00</span>
+                    </div>
+                </div>
+
+                <!-- Info Box -->
+                <div class="info-box">
+                    <span class="material-symbols-outlined">info</span>
+                    <p class="info-text">
+                        Los cálculos son estimaciones. Los términos finales pueden variar según la fecha exacta de aprobación.
+                    </p>
+                </div>
             </div>
-
-            <div class="form-grupo">
-                <label for="monto">Monto del préstamo:</label>
-                <input type="number" 
-                        id="monto" 
-                        name="monto" 
-                        step="0.01" 
-                        min="1" 
-                        required 
-                        placeholder="Ej: 500000" 
-                        value="{{ request.form.monto if request.form.monto is defined else '' }}"
-                        aria-label="Monto del préstamo"
-                        aria-describedby="monto-help">
-                <small id="monto-help" class="ayuda-texto">
-                    Cantidad de dinero que se prestará al cliente
-                </small>
-            </div>
-
-            <div class="form-grupo">
-                <label for="interes">Interés (% mensual):</label>
-                <input type="number" 
-                        id="interes" 
-                        name="interes" 
-                        step="0.01" 
-                        min="0" 
-                        required 
-                        placeholder="Ej: 10" 
-                        value="{{ request.form.interes if request.form.interes is defined else '' }}"
-                        aria-label="Tasa de interés mensual"
-                        aria-describedby="interes-help">
-                <small id="interes-help" class="ayuda-texto">
-                    Porcentaje de interés que se aplicará mensualmente
-                </small>
-            </div>
-
-            <div class="form-grupo">
-                <label for="fecha">Fecha del préstamo:</label>
-                <input type="date" 
-                        id="fecha" 
-                        name="fecha" 
-                        required 
-                        value="{{ request.form.fecha if request.form.fecha is defined else fecha_actual }}"
-                        aria-label="Fecha del préstamo"
-                        aria-describedby="fecha-help">
-                <small id="fecha-help" class="ayuda-texto">
-                    Fecha en que se entrega el préstamo al cliente
-                </small>
-            </div>
-
-            <div class="form-grupo">
-                <label for="cuotas">Número de cuotas (opcional):</label>
-                <input type="number" 
-                        id="cuotas" 
-                        name="cuotas" 
-                        min="0" 
-                        placeholder="Déjalo vacío si no hay cuotas pactadas" 
-                        value="{{ request.form.cuotas if request.form.cuotas is defined else '' }}"
-                        aria-label="Número de cuotas"
-                        aria-describedby="cuotas-help">
-                <small id="cuotas-help" class="ayuda-texto">
-                    Si no especifica cuotas, se considerará como pago único. Si especifica cuotas, el pago se dividirá según la frecuencia seleccionada.
-                </small>
-            </div>
-
-            <div class="form-grupo">
-                <label for="frecuencia">Frecuencia de pago:</label>
-                <select id="frecuencia" 
-                        name="frecuencia" 
-                        required 
-                        aria-label="Frecuencia de pago"
-                        aria-describedby="frecuencia-help">
-                    <option value="mensual" {% if request.form.frecuencia == 'mensual' %}selected{% endif %}>
-                        Mensual
-                    </option>
-                    <option value="quincenal" {% if request.form.frecuencia == 'quincenal' %}selected{% endif %}>
-                        Quincenal
-                    </option>
-                    <option value="20dias" {% if request.form.frecuencia == '20dias' %}selected{% endif %}>
-                        Cada 20 días
-                    </option>
-                </select>
-                <small id="frecuencia-help" class="ayuda-texto">
-                    Con qué periodicidad el cliente realizará los pagos
-                </small>
-            </div>
-
-            <div class="form-grupo">
-                <label for="fecha_vencimiento">Fecha de vencimiento del primer pago (opcional):</label>
-                <input type="date" 
-                        id="fecha_vencimiento" 
-                        name="fecha_vencimiento" 
-                        value="{{ request.form.fecha_vencimiento if request.form.fecha_vencimiento is defined else '' }}"
-                        aria-label="Fecha de vencimiento del primer pago"
-                        aria-describedby="fecha-vencimiento-help">
-                <small id="fecha-vencimiento-help" class="ayuda-texto">
-                    Si no se especifica, se calculará automáticamente según la frecuencia de pago
-                </small>
-            </div>
-
-            <div class="form-grupo">
-                <label for="observaciones">Observaciones:</label>
-                <textarea id="observaciones" 
-                            name="observaciones" 
-                            placeholder="Anota detalles, acuerdos, etc."
-                            aria-label="Observaciones adicionales"
-                            aria-describedby="observaciones-help">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
-                <small id="observaciones-help" class="ayuda-texto">
-                    Información adicional sobre acuerdos especiales, condiciones particulares o cualquier detalle relevante
-                </small>
-            </div>
-
-                <button type="submit" class="btn-registrar">💾 Registrar Préstamo</button>
-            </fieldset>
-        </form>
-
-        <!-- SECCIÓN NAVEGACIÓN -->
-        <nav class="seccion-navegacion">
-            <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
-        </nav>
+        </div>
     </div>
 </main>
 
-<script src="{{ url_for('static', filename='js/validacion.js') }}?v={{ static_version }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Elements
+        const inputs = {
+            monto: document.getElementById('monto'),
+            interes: document.getElementById('interes'),
+            cuotas: document.getElementById('cuotas'),
+            frecuencia: document.getElementById('frecuencia')
+        };
+
+        const display = {
+            payment: document.getElementById('summary-payment'),
+            capital: document.getElementById('summary-capital'),
+            interestStatement: document.getElementById('summary-interest'),
+            total: document.getElementById('summary-total')
+        };
+
+        function formatMoney(amount) {
+            return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function calculate() {
+            const monto = parseFloat(inputs.monto.value) || 0;
+            const tasaMensual = parseFloat(inputs.interes.value) || 0;
+            const cuotas = parseInt(inputs.cuotas.value) || 0;
+            // Assuming standard logic: rate is monthly. 
+            // If paying not monthly, logic gets complex, for estimate we use simple amortization
+            
+            if (monto === 0) {
+                updateDisplay(0, 0, 0, 0);
+                return;
+            }
+
+            let pagoPeriodico = 0;
+            let totalInteres = 0;
+            let totalPagar = 0;
+
+            // Simple calculation logic for UI estimate
+            if (cuotas > 0) {
+                // Amortization Formula: P * (r * (1+r)^n) / ((1+r)^n - 1)
+                // Need to adjust rate based on frequency? 
+                // Usually "Tasa de Interes" input is Monthly % in this system context.
+                // If frequency is 'quincenal', rate per period ~= monthly / 2
+                
+                let periodosPorMes = 1;
+                if (inputs.frecuencia.value === 'quincenal') periodosPorMes = 2;
+                if (inputs.frecuencia.value === '20dias') periodosPorMes = 1.5; // Approx
+
+                let r = (tasaMensual / 100) / periodosPorMes; 
+                let n = cuotas;
+                
+                if (r > 0) {
+                    pagoPeriodico = monto * (r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+                    totalPagar = pagoPeriodico * n;
+                    totalInteres = totalPagar - monto;
+                } else {
+                    pagoPeriodico = monto / n;
+                    totalPagar = monto;
+                    totalInteres = 0;
+                }
+            } else {
+                // Interest only loop ( Pago unico al final? Or just monthly interest?)
+                // Usually "0 cuotas" implies indefinite or single payment at end
+                // Showing "Monthly Interest" as the payment
+                let r = (tasaMensual / 100);
+                pagoPeriodico = monto * r;
+                totalInteres = 0; // Unknown duration
+                totalPagar = monto; // Principal only guaranteed
+            }
+
+            updateDisplay(pagoPeriodico, monto, totalInteres, totalPagar);
+        }
+
+        function updateDisplay(payment, capital, interest, total) {
+            display.payment.textContent = formatMoney(payment);
+            display.capital.textContent = "$" + formatMoney(capital);
+            
+            if (interest > 0) {
+                display.interestStatement.textContent = "+$" + formatMoney(interest);
+                display.total.textContent = "$" + formatMoney(total);
+            } else {
+                 if (inputs.cuotas.value && inputs.cuotas.value > 0) {
+                     display.interestStatement.textContent = "$0.00";
+                     display.total.textContent = "$" + formatMoney(total);
+                 } else {
+                     display.interestStatement.textContent = "N/A (Indefinido)";
+                     display.total.textContent = "$" + formatMoney(capital) + " + Int.";
+                 }
+            }
+        }
+
+        // Listeners
+        Object.values(inputs).forEach(input => {
+            input.addEventListener('input', calculate);
+            input.addEventListener('change', calculate);
+        });
+
+        // Initialize
+        calculate();
+    });
+</script>
 
 {% endblock %}
