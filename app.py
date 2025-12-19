@@ -5551,7 +5551,7 @@ def cliente_detalle_avanzado(nombre: str):
     
     # Obtener historial de consolidaciones del cliente
     historial_consolidaciones = obtener_historial_consolidaciones(nombre)
-    
+
     return render_template(
         "cliente_detalle_avanzado.html",
         nombre=nombre.title(),
@@ -5565,6 +5565,53 @@ def cliente_detalle_avanzado(nombre: str):
         **graficos['datos_graficos'],
         **metricas
     )
+
+
+@app.route("/cliente/<nombre>/exportar_reporte_v2")
+@login_required
+def exportar_reporte_cliente_v2(nombre: str):
+    """
+    Genera y descarga reporte premium detallado del cliente.
+    """
+    try:
+        from pdf_report import generar_reporte_cliente_premium
+        from flask import send_file
+        from datetime import datetime
+        
+        # Obtener datos (mismo lógica que detalle avanzado)
+        datos_cliente = _obtener_datos_cliente_completos(nombre)
+        if not datos_cliente:
+            flash("Cliente no encontrado.", "danger")
+            return redirect(url_for("lista_clientes"))
+            
+        historial_puntajes = _obtener_historial_puntajes(datos_cliente['id'])
+        estadisticas = calcular_estadisticas_cliente(nombre)
+        rentabilidad = calcular_rentabilidad_cliente(nombre)
+        graficos = _preparar_graficos_cliente(datos_cliente['id'], nombre)
+        
+        # Generar PDF
+        pdf_buffer = generar_reporte_cliente_premium(
+            cliente=datos_cliente,
+            estadisticas=estadisticas,
+            historial=historial_puntajes,
+            rentabilidad=rentabilidad,
+            chart_data=graficos['datos_graficos']
+        )
+        
+        # Nombre archivo
+        fecha = datetime.now().strftime("%Y%m%d")
+        filename = f"Reporte_Credito_{nombre.replace(' ', '_')}_{fecha}.pdf"
+        
+        return send_file(
+            pdf_buffer,
+            download_name=filename,
+            as_attachment=True,
+            mimetype='application/pdf'
+        )
+    except Exception as e:
+        print(f"Error generando reporte premium: {e}")
+        flash(f"Error generando reporte: {str(e)}", "danger")
+        return redirect(url_for("cliente_detalle_avanzado", nombre=nombre))
 
 
 @app.route("/cliente/<nombre>/actualizar_puntaje", methods=["POST"])
@@ -6461,9 +6508,11 @@ def _preparar_graficos_cliente(cliente_id: int, nombre: str) -> Dict:
             )
             valores_puntaje = [cursor.fetchone()[0]]
         
-        # Distribución de préstamos por monto
+        # Distribución de pagos (Anticipado / A tiempo / Con mora)
+        distribucion_pagos = _calcular_distribucion_pagos(nombre)
+        
+        # Necesario para el detalle de préstamos
         prestamos = listar_prestamos_por_cliente(nombre)
-        distribucion_montos = _calcular_distribucion_montos(prestamos)
         
         # Procesar préstamos con proyección
         prestamos_detalle = _procesar_prestamos_cliente(prestamos)
@@ -6472,30 +6521,41 @@ def _preparar_graficos_cliente(cliente_id: int, nombre: str) -> Dict:
             'datos_graficos': {
                 'fechas_puntaje': fechas_puntaje,
                 'valores_puntaje': valores_puntaje,
-                'labels_montos': list(distribucion_montos.keys()),
-                'datos_montos': list(distribucion_montos.values())
+                'labels_distribucion': list(distribucion_pagos.keys()),
+                'datos_distribucion': list(distribucion_pagos.values())
             },
             'prestamos_detalle': prestamos_detalle
         }
 
 
-def _calcular_distribucion_montos(prestamos: List) -> Dict[str, int]:
-    """Calcula la distribución de préstamos por categoría de monto."""
+def _calcular_distribucion_pagos(nombre_cliente: str) -> Dict[str, int]:
+    """Calcula la distribución de pagos por estado para el gráfico."""
     distribucion = {
-        'Pequeño (< $500K)': 0,
-        'Mediano ($500K-$2M)': 0,
-        'Grande (> $2M)': 0
+        'Anticipado': 0,
+        'A tiempo': 0,
+        'Con mora': 0
     }
     
-    for prestamo in prestamos:
-        monto = prestamo[2]
-        if monto < 500000:
-            distribucion['Pequeño (< $500K)'] += 1
-        elif monto < 2000000:
-            distribucion['Mediano ($500K-$2M)'] += 1
-        else:
-            distribucion['Grande (> $2M)'] += 1
-    
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT a.tipo, a.fecha
+            FROM abonos a
+            JOIN prestamos p ON a.prestamo_id = p.id
+            WHERE LOWER(p.nombre_cliente) = LOWER(?)
+        """, (nombre_cliente,))
+        
+        abonos = cursor.fetchall()
+        
+        for tipo, fecha in abonos:
+            if tipo in ('interes_mora', 'mora'):
+                distribucion['Con mora'] += 1
+            elif 'anticipado' in str(tipo).lower():
+                distribucion['Anticipado'] += 1
+            else:
+                # Por defecto asumo "A tiempo" si no es mora ni explícitamente anticipado
+                distribucion['A tiempo'] += 1
+                
     return distribucion
 
 

@@ -571,3 +571,246 @@ def generar_informe_pdf(metricas: Dict[str, Any]) -> BytesIO:
     
     buffer.seek(0)
     return buffer
+
+
+# =============================================================================
+# REPORTE PREMIUM (V2) - CLIENTE DETALLE AVANZADO
+# =============================================================================
+
+def generar_reporte_cliente_premium(cliente: Dict, estadisticas: Dict,
+                                  historial: List, rentabilidad: Dict,
+                                  chart_data: Dict) -> BytesIO:
+    """
+    Genera un reporte PDF premium para el cliente con diseño exclusivo.
+    
+    Args:
+        cliente: Datos del cliente (nombre, id, puntaje...)
+        estadisticas: Estadísticas generales
+        historial: Historial de puntajes (lista de tuplas/objetos)
+        rentabilidad: Datos financieros
+        chart_data: Datos para el gráfico (fechas, valores)
+        
+    Returns:
+        BytesIO con el PDF generado
+    """
+    buffer = BytesIO()
+    
+    # 1. Configuración del Documento (A4)
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=2*cm,
+        leftMargin=2*cm,
+        topMargin=2*cm,
+        bottomMargin=2*cm
+    )
+    
+    # 2. Definición de Colores Premium
+    COLOR_VIOLET = colors.HexColor('#7f13ec')
+    COLOR_VIOLET_LIGHT = colors.HexColor('#f3e8ff')
+    COLOR_TEXT_SEC = colors.HexColor('#6b7280')
+    
+    # 3. Estilos Locales
+    styles = getSampleStyleSheet()
+    
+    style_title = ParagraphStyle(
+        'PremiumTitle',
+        parent=styles['Heading1'],
+        fontName='Helvetica-Bold',
+        fontSize=24,
+        textColor=COLOR_VIOLET,
+        leading=28,
+        spaceAfter=1*cm
+    )
+    
+    style_subtitle = ParagraphStyle(
+        'PremiumSubtitle',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=COLOR_TEXT_SEC,
+        alignment=TA_RIGHT
+    )
+    
+    style_kpi_label = ParagraphStyle(
+        'KPILabel',
+        fontName='Helvetica-Bold',
+        fontSize=8,
+        textColor=COLOR_TEXT_SEC,
+        alignment=TA_LEFT,
+        textTransform='uppercase'
+    )
+    
+    style_kpi_value = ParagraphStyle(
+        'KPIValue',
+        fontName='Helvetica-Bold',
+        fontSize=18,
+        textColor=COLOR_VIOLET,
+        alignment=TA_LEFT,
+        leading=22
+    )
+
+    style_section = ParagraphStyle(
+        'SectionHeader',
+        fontName='Helvetica-Bold',
+        fontSize=14,
+        textColor=COLOR_VIOLET,
+        spaceBefore=1.5*cm,
+        spaceAfter=0.5*cm
+    )
+
+    story = []
+    
+    # --- HEADER ---
+    header_table_data = [
+        [
+            Paragraph("Análisis Crediticio Detallado", style_title),
+            [
+                Paragraph("REPORTE CONFIDENCIAL", style_subtitle),
+                Spacer(1, 2*mm),
+                Paragraph(f"Generado el: {datetime.now().strftime('%d %B %Y')}", style_subtitle),
+                Paragraph(f"Cliente: {cliente.get('nombre', 'N/A')}", style_subtitle)
+            ]
+        ]
+    ]
+    
+    header_table = Table(header_table_data, colWidths=[11*cm, 6*cm])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('ALIGN', (1,0), (1,0), 'RIGHT'),
+        ('LINEBELOW', (0,0), (-1,-1), 0.5, COLOR_VIOLET_LIGHT),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+    ]))
+    story.append(header_table)
+    story.append(Spacer(1, 1*cm))
+    
+    # --- KPI GRID ---
+    kpi1_data = [[Paragraph("SCORE ACTUAL", style_kpi_label)], [Spacer(1, 5)], [Paragraph(f"{cliente.get('puntaje_crediticio', 0)}", style_kpi_value)], [Paragraph("Puntos", style_subtitle)]]
+    kpi2_data = [[Paragraph("TOTAL PRESTADO", style_kpi_label)], [Spacer(1, 5)], [Paragraph(f"${rentabilidad.get('capital_total_prestado', 0):,.0f}", style_kpi_value)], [Paragraph("Acumulado", style_subtitle)]]
+    kpi3_data = [[Paragraph("TOTAL ABONADO", style_kpi_label)], [Spacer(1, 5)], [Paragraph(f"${estadisticas.get('total_abonado', 0):,.0f}", style_kpi_value)], [Paragraph("Pagado", style_subtitle)]]
+    kpi4_data = [[Paragraph("% RECUPERACIÓN", style_kpi_label)], [Spacer(1, 5)], [Paragraph(f"{rentabilidad.get('tasa_recuperacion', 0):.1f}%", style_kpi_value)], [Paragraph("Global", style_subtitle)]]
+    
+    def crear_kpi_box(data):
+        box = Table(data, colWidths=[4*cm])
+        box.setStyle(TableStyle([
+            ('BOX', (0,0), (-1,-1), 0.5, colors.lightgrey),
+            ('BACKGROUND', (0,0), (-1,-1), colors.white),
+            ('TOPPADDING', (0,0), (-1,-1), 10),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+            ('LEFTPADDING', (0,0), (-1,-1), 10),
+        ]))
+        return box
+
+    kpis_layout = Table([[crear_kpi_box(kpi1_data), crear_kpi_box(kpi2_data), crear_kpi_box(kpi3_data), crear_kpi_box(kpi4_data)]], colWidths=[4.2*cm, 4.2*cm, 4.2*cm, 4.2*cm])
+    kpis_layout.setStyle(TableStyle([('ALIGN', (0,0), (-1,-1), 'CENTER'), ('VALIGN', (0,0), (-1,-1), 'TOP')]))
+    story.append(kpis_layout)
+    
+    # --- CHART ---
+    story.append(Paragraph("Evolución del Puntaje", style_section))
+    story.append(Paragraph("Comportamiento histórico (últimos 12 meses)", style_subtitle))
+    story.append(Spacer(1, 0.5*cm))
+    
+    fechas = chart_data.get('fechas_puntaje', [])
+    valores = chart_data.get('valores_puntaje', [])
+    
+    if fechas and valores:
+        if len(fechas) > 12:
+            step = len(fechas) // 12 + 1
+            fechas_chart = fechas[::step]
+            valores_chart = valores[::step]
+        else:
+            fechas_chart = fechas
+            valores_chart = valores
+
+        drawing = Drawing(16*cm, 8*cm)
+        lc = HorizontalLineChart()
+        lc.x = 1*cm
+        lc.y = 1*cm
+        lc.height = 6*cm
+        lc.width = 14*cm
+        lc.data = [valores_chart]
+        lc.categoryAxis.categoryNames = [str(f)[:7] for f in fechas_chart]
+        lc.categoryAxis.labels.angle = 45
+        lc.categoryAxis.labels.boxAnchor = 'ne'
+        lc.lines[0].strokeColor = COLOR_VIOLET
+        lc.lines[0].strokeWidth = 2
+        lc.lines[0].symbol = makeMarker('FilledCircle')
+        lc.lines[0].symbol.fillColor = COLOR_VIOLET
+        lc.lines[0].symbol.strokeColor = colors.white
+        lc.lines[0].symbol.size = 4
+        lc.valueAxis.valueMin = 300
+        lc.valueAxis.valueMax = 850
+        lc.valueAxis.gridStrokeColor = colors.lightgrey
+        lc.valueAxis.gridStrokeWidth = 0.5
+        drawing.add(lc)
+        story.append(drawing)
+    else:
+        story.append(Paragraph("No hay datos suficientes para el gráfico.", style_subtitle))
+    
+    story.append(Spacer(1, 1*cm))
+    
+    # --- TABLE ---
+    story.append(Paragraph("Historial de Cambios", style_section))
+    
+    # Headers
+    headers = [
+        Paragraph("Fecha", style_kpi_label),
+        Paragraph("Anterior", style_kpi_label),
+        Paragraph("Nuevo", style_kpi_label),
+        Paragraph("Motivo", style_kpi_label)
+    ]
+    table_data = [headers]
+    
+    if historial:
+        # Estilo para texto de celda normal
+        style_cell = ParagraphStyle(
+            'CellText',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=9,
+            leading=11
+        )
+        
+        for item in historial[:20]:
+            # La query en app.py devuelve: (puntaje_anterior, puntaje_nuevo, motivo, fecha_cambio)
+            punt_ant = item[0]
+            punt_nue = item[1]
+            motivo = item[2]
+            fecha_str = item[3]
+            
+            # Formatear fecha si es objeto datetime o string
+            if hasattr(fecha_str, 'strftime'):
+                fecha_fmt = fecha_str.strftime('%d-%m-%Y')
+            else:
+                fecha_fmt = str(fecha_str) # Asumimos string YYYY-MM-DD
+            
+            row = [
+                Paragraph(fecha_fmt, style_cell),
+                Paragraph(str(punt_ant), style_cell),
+                Paragraph(str(punt_nue), style_cell),
+                Paragraph(str(motivo), style_cell) # Paragraph necesario para wrap de texto largo
+            ]
+            table_data.append(row)
+
+    # Ajustamos anchos: Fecha, Ant, Nue, Motivo (este último más ancho)
+    t = Table(table_data, colWidths=[2.5*cm, 2*cm, 2*cm, 9.5*cm])
+    
+    t_style = [
+        ('BACKGROUND', (0,0), (-1,0), COLOR_VIOLET),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'), # Alineación superior para texto largo
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('GRID', (0,0), (-1,-1), 0.5, colors.lightgrey),
+        # Headers background fix (Paragraphs inside table usually need explicit background on cell)
+    ]
+    
+    for i in range(1, len(table_data)):
+        if i % 2 == 0:
+            t_style.append(('BACKGROUND', (0, i), (-1, i), COLOR_VIOLET_LIGHT))
+            
+    t.setStyle(TableStyle(t_style))
+    story.append(t)
+    
+    doc.build(story)
+    buffer.seek(0)
+    return buffer

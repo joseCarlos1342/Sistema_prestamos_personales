@@ -1,457 +1,620 @@
 {% extends "base.html" %}
-{% block title %}Análisis Detallado - {{ nombre }}{% endblock %}
+{% block title %}Análisis Crediticio - {{ nombre }}{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/cliente_detalle_avanzado.css') }}?v={{ static_version }}">
-{% endblock %}
-
-{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
-
 <main class="seccion-principal page-cliente-detalle">
-    <header>
-        <h1 class="titulo-con-icono"><span class="title-icon" aria-hidden="true">📊</span> <span class="title-text">Análisis Crediticio Completo: {{ nombre }}</span></h1>
-    </header>
-
-    {% from "_mensajes_flash.html" import mostrar_mensajes %}
-    {{ mostrar_mensajes() }}
-
-    <section aria-labelledby="resumen-ejecutivo" class="resumen-ejecutivo">
-        <h2 id="resumen-ejecutivo" class="subtitulo-seccion">Resumen ejecutivo crediticio</h2>
+    <div class="cda-container">
         
-        <div class="resumen-layout">
-            <div class="puntaje-principal">
-                <div class="puntaje-numero puntaje-{{ cliente.categoria_riesgo|lower }}" 
-                    aria-label="Puntaje crediticio de {{ cliente.puntaje_crediticio }} puntos">
-                    {{ cliente.puntaje_crediticio }}
-                </div>
-                <div class="puntaje-detalles">
-                    <div class="categoria-badge categoria-{{ cliente.categoria_riesgo|lower }}">
-                        {{ cliente.categoria_riesgo }}
-                    </div>
-                    <div class="puntaje-rango">
-                        <small>Rango: 300-850</small>
-                    </div>
-                </div>
-            </div>
+        {# ===== FLASH MESSAGES ===== #}
+        {% from "_mensajes_flash.html" import mostrar_mensajes %}
+        {{ mostrar_mensajes() }}
 
-            <div class="metricas-principales">
-                <div class="metrica-item">
-                    <span class="metrica-valor">${{ "{:,.0f}".format(estadisticas.monto_total_historico) }}</span>
-                    <span class="metrica-label">Total Prestado</span>
-                </div>
-                <div class="metrica-item">
-                    <span class="metrica-valor">${{ "{:,.0f}".format(estadisticas.total_abonado) }}</span>
-                    <span class="metrica-label">Total Abonado</span>
-                </div>
-                <div class="metrica-item">
-                    <span class="metrica-valor">{{ porcentaje_recuperacion }}%</span>
-                    <span class="metrica-label">% Recuperación</span>
-                </div>
-                <div class="metrica-item">
-                    <span class="metrica-valor">{{ estadisticas.promedio_dias_pago }} días</span>
-                    <span class="metrica-label">Promedio Pago</span>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    {% if recomendaciones %}
-    <section aria-labelledby="recomendaciones-estrategicas" class="panel-recomendaciones">
-        <h2 id="recomendaciones-estrategicas" class="subtitulo-seccion">💡 Recomendaciones Estratégicas</h2>
-        <div class="lista-recomendaciones">
-            {% for recomendacion in recomendaciones %}
-                <article class="recomendacion-card recomendacion-{{ recomendacion.tipo|lower }}">
-                    <header class="recomendacion-header">
-                        <span class="recomendacion-icono" aria-hidden="true">{{ recomendacion.icono }}</span>
-                        <span class="recomendacion-tipo">{{ recomendacion.tipo }}</span>
-                    </header>
-                    <div class="recomendacion-mensaje">{{ recomendacion.mensaje }}</div>
-                </article>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    <h2 id="analisis-detallado" class="subtitulo-seccion">📊 Análisis Detallado</h2>
-    <section aria-labelledby="analisis-detallado" class="analisis-grid">
-        
-        <article class="panel-grafico">
-            <h3 class="subtitulo-panel">📈 Evolución del Puntaje Crediticio</h3>
-            <div class="grafico-contenedor">
-                <canvas id="graficoEvolucionPuntaje" aria-label="Gráfico de evolución del puntaje crediticio"></canvas>
-            </div>
-        </article>
-
-        <article class="panel-grafico">
-            <h3 class="subtitulo-panel">🍰 Distribución por Montos</h3>
-            <div class="grafico-contenedor">
-                <canvas id="graficoDistribucionMontos" aria-label="Gráfico de distribución de préstamos por monto"></canvas>
-            </div>
-        </article>
-
-        <aside class="panel-estadisticas panel-doble">
-            <h3 class="subtitulo-panel">📋 Estadísticas Detalladas</h3>
-            <dl class="estadisticas-lista">
-                <div class="estadistica-fila">
-                    <dt class="estadistica-label">Cliente desde:</dt>
-                    <dd class="estadistica-valor">{{ cliente.fecha_registro[:10] if cliente.fecha_registro else 'N/A' }}</dd>
-                </div>
-                <div class="estadistica-fila">
-                    <dt class="estadistica-label">Préstamos históricos:</dt>
-                    <dd class="estadistica-valor">{{ estadisticas.total_prestamos }}</dd>
-                </div>
-                <div class="estadistica-fila">
-                    <dt class="estadistica-label">Préstamos activos:</dt>
-                    <dd class="estadistica-valor">{{ estadisticas.prestamos_activos }}</dd>
-                </div>
-                <div class="estadistica-fila">
-                    <dt class="estadistica-label">Préstamos finalizados:</dt>
-                    <dd class="estadistica-valor">{{ estadisticas.prestamos_finalizados }}</dd>
-                </div>
-                <div class="estadistica-fila">
-                    <dt class="estadistica-label">Monto promedio:</dt>
-                    <dd class="estadistica-valor">${{ "{:,.2f}".format(estadisticas.monto_promedio) if estadisticas.monto_promedio else '0.00' }}</dd>
-                </div>
-                <div class="estadistica-fila">
-                    <dt class="estadistica-label">Abono promedio:</dt>
-                    <dd class="estadistica-valor">${{ "{:,.2f}".format(estadisticas.abono_promedio) if estadisticas.abono_promedio else '0.00' }}</dd>
-                </div>
-                <div class="estadistica-fila">
-                    <dt class="estadistica-label">Última actualización:</dt>
-                    <dd class="estadistica-valor">{{ cliente.fecha_ultima_actualizacion[:10] if cliente.fecha_ultima_actualizacion else 'N/A' }}</dd>
-                </div>
-            </dl>
-            
-            <div class="acciones-cliente">
-                <form method="post" action="{{ url_for('actualizar_puntaje_manual', nombre=nombre) }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn-actualizar-puntaje">🔄 Actualizar Puntaje</button>
-                </form>
-            </div>
-        </aside>
-
-        <article class="panel-grafico panel-doble">
-            <h3 class="subtitulo-panel">📊 Tendencias de Abonos</h3>
-            <div class="grafico-contenedor">
-                <canvas id="graficoTendenciasAbonos" aria-label="Gráfico de tendencias mensuales de abonos"></canvas>
-            </div>
-            <div class="controles-tendencias">
-                <button onclick="cargarTendencias()" class="btn-cargar-tendencias">🔄 Cargar Tendencias</button>
-            </div>
-        </article>
-
-        <section class="panel-rentabilidad panel-completo" aria-labelledby="rentabilidad-cliente">
-            <h3 id="rentabilidad-cliente" class="subtitulo-panel">💰 Análisis de Rentabilidad</h3>
-            
-            <div class="rentabilidad-grid">
-                <!-- Métricas principales de rentabilidad -->
-                <article class="rentabilidad-card rentabilidad-ingresos">
-                    <header class="rentabilidad-header">
-                        <span class="rentabilidad-icono">📈</span>
-                        <h4 class="rentabilidad-titulo">Ingresos Totales</h4>
-                    </header>
-                    <div class="rentabilidad-contenido">
-                        <div class="rentabilidad-valor-principal">
-                            ${{ "{:,.2f}".format(rentabilidad.ingresos_totales) }}
-                        </div>
-                        <div class="rentabilidad-desglose">
-                            <div class="desglose-item">
-                                <span class="desglose-label">Intereses:</span>
-                                <span class="desglose-valor">${{ "{:,.2f}".format(rentabilidad.intereses_cobrados) }}</span>
-                            </div>
-                            {# Sistema simplificado - sin mora #}
-                        </div>
-                    </div>
-                </article>
-
-                <!-- ROI y Rentabilidad -->
-                <article class="rentabilidad-card rentabilidad-roi">
-                    <header class="rentabilidad-header">
-                        <span class="rentabilidad-icono">🎯</span>
-                        <h4 class="rentabilidad-titulo">ROI del Cliente</h4>
-                    </header>
-                    <div class="rentabilidad-contenido">
-                        <div class="rentabilidad-valor-principal roi-{{ 'excelente' if rentabilidad.roi_porcentaje >= 25 else 'bueno' if rentabilidad.roi_porcentaje >= 15 else 'regular' if rentabilidad.roi_porcentaje >= 5 else 'bajo' }}">
-                            {{ "{:.2f}".format(rentabilidad.roi_porcentaje) }}%
-                        </div>
-                        <div class="rentabilidad-desglose">
-                            <div class="desglose-item">
-                                <span class="desglose-label">Ganancia promedio/préstamo:</span>
-                                <span class="desglose-valor">${{ "{:,.2f}".format(rentabilidad.ganancia_promedio_prestamo) }}</span>
-                            </div>
-                            <div class="desglose-item">
-                                <span class="desglose-label">Margen bruto:</span>
-                                <span class="desglose-valor margen-{{ 'positivo' if rentabilidad.margen_bruto > 0 else 'negativo' }}">${{ "{:,.2f}".format(rentabilidad.margen_bruto) }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </article>
-
-                <!-- Capital y Recuperación -->
-                <article class="rentabilidad-card rentabilidad-capital">
-                    <header class="rentabilidad-header">
-                        <span class="rentabilidad-icono">💼</span>
-                        <h4 class="rentabilidad-titulo">Capital Invertido</h4>
-                    </header>
-                    <div class="rentabilidad-contenido">
-                        <div class="rentabilidad-valor-principal">
-                            ${{ "{:,.2f}".format(rentabilidad.capital_total_prestado) }}
-                        </div>
-                        <div class="rentabilidad-desglose">
-                            <div class="desglose-item">
-                                <span class="desglose-label">Capital recuperado:</span>
-                                <span class="desglose-valor">${{ "{:,.2f}".format(rentabilidad.capital_recuperado) }}</span>
-                            </div>
-                            <div class="desglose-item">
-                                <span class="desglose-label">Tasa recuperación:</span>
-                                <span class="desglose-valor recuperacion-{{ 'excelente' if rentabilidad.tasa_recuperacion >= 90 else 'bueno' if rentabilidad.tasa_recuperacion >= 75 else 'regular' if rentabilidad.tasa_recuperacion >= 50 else 'bajo' }}">{{ "{:.1f}".format(rentabilidad.tasa_recuperacion) }}%</span>
-                            </div>
-                        </div>
-                    </div>
-                </article>
-
-                <!-- Proyección y Valor -->
-                <article class="rentabilidad-card rentabilidad-proyeccion">
-                    <header class="rentabilidad-header">
-                        <span class="rentabilidad-icono">🔮</span>
-                        <h4 class="rentabilidad-titulo">Proyección Total</h4>
-                    </header>
-                    <div class="rentabilidad-contenido">
-                        <div class="rentabilidad-valor-principal">
-                            ${{ "{:,.2f}".format(rentabilidad.rentabilidad_potencial_total) }}
-                        </div>
-                        <div class="rentabilidad-desglose">
-                            <div class="desglose-item">
-                                <span class="desglose-label">Intereses pendientes:</span>
-                                <span class="desglose-valor">${{ "{:,.2f}".format(rentabilidad.intereses_pendientes_proyectados) }}</span>
-                            </div>
-                            <div class="desglose-item">
-                                <span class="desglose-label">Puntuación valor:</span>
-                                <span class="desglose-valor valor-{{ 'excelente' if rentabilidad.puntuacion_valor >= 80 else 'bueno' if rentabilidad.puntuacion_valor >= 60 else 'regular' if rentabilidad.puntuacion_valor >= 40 else 'bajo' }}">{{ "{:.1f}".format(rentabilidad.puntuacion_valor) }}/100</span>
-                            </div>
-                        </div>
-                    </div>
-                </article>
-            </div>
-
-            <!-- Métricas temporales y eficiencia -->
-            <div class="rentabilidad-metricas-adicionales">
-                <article class="metrica-adicional">
-                    <div class="metrica-icono">🕒</div>
-                    <div class="metrica-info">
-                        <div class="metrica-nombre">Duración relación</div>
-                        <div class="metrica-valor">{{ "{:.1f}".format(rentabilidad.meses_relacion) }} meses</div>
-                    </div>
-                </article>
-                
-                <article class="metrica-adicional">
-                    <div class="metrica-icono">📊</div>
-                    <div class="metrica-info">
-                        <div class="metrica-nombre">Ingresos mensuales promedio</div>
-                        <div class="metrica-valor">${{ "{:,.2f}".format(rentabilidad.ingresos_mensuales_promedio) }}</div>
-                    </div>
-                </article>
-                
-                <article class="metrica-adicional">
-                    <div class="metrica-icono">⚡</div>
-                    <div class="metrica-info">
-                        <div class="metrica-nombre">Eficiencia cliente</div>
-                        <div class="metrica-valor">{{ "{:.2f}".format(rentabilidad.eficiencia_cliente) }}</div>
-                    </div>
-                </article>
-                
-                <article class="metrica-adicional">
-                    <div class="metrica-icono">💳</div>
-                    <div class="metrica-info">
-                        <div class="metrica-nombre">Capital pendiente</div>
-                        <div class="metrica-valor">${{ "{:,.2f}".format(rentabilidad.capital_pendiente) }}</div>
-                    </div>
-                </article>
-            </div>
-
-            <!-- Resumen interpretativo -->
-            <div class="rentabilidad-resumen">
-                <h4 class="resumen-titulo">📋 Interpretación de la Rentabilidad</h4>
-                <div class="resumen-contenido">
-                    {% if rentabilidad.roi_porcentaje >= 20 %}
-                        <p class="interpretacion interpretacion-excelente">
-                            <strong>Cliente Altamente Rentable:</strong> Este cliente genera un ROI excepcional del {{ "{:.1f}".format(rentabilidad.roi_porcentaje) }}%. 
-                            Es un cliente premium que aporta significativamente a la rentabilidad del negocio.
-                        </p>
-                    {% elif rentabilidad.roi_porcentaje >= 10 %}
-                        <p class="interpretacion interpretacion-buena">
-                            <strong>Cliente Rentable:</strong> Con un ROI del {{ "{:.1f}".format(rentabilidad.roi_porcentaje) }}%, este cliente está 
-                            generando ganancias consistentes y es valioso para el portafolio.
-                        </p>
-                    {% elif rentabilidad.roi_porcentaje >= 5 %}
-                        <p class="interpretacion interpretacion-regular">
-                            <strong>Rentabilidad Moderada:</strong> ROI del {{ "{:.1f}".format(rentabilidad.roi_porcentaje) }}%. Cliente estable pero 
-                            con potencial de mejora en términos de rentabilidad.
-                        </p>
-                    {% else %}
-                        <p class="interpretacion interpretacion-baja">
-                            <strong>Rentabilidad Limitada:</strong> ROI del {{ "{:.1f}".format(rentabilidad.roi_porcentaje) }}%. 
-                            Se recomienda revisar las condiciones de préstamo o estrategias de cobranza.
-                        </p>
+        {# ===== HEADER SECTION ===== #}
+        <header class="cda-header">
+            <div class="cda-header-info">
+                <h1 class="cda-title">Dashboard Análisis Crediticio</h1>
+                <p class="cda-client-info">
+                    {% if cliente.puntaje_crediticio >= 700 %}
+                    <span class="cda-badge cda-badge--vip">CLIENTE VIP</span>
+                    {% elif cliente.puntaje_crediticio >= 600 %}
+                    <span class="cda-badge">CLIENTE PREMIUM</span>
                     {% endif %}
+                    {{ nombre }} | ID: {{ cliente.id if cliente.id else 'N/A' }}
+                </p>
+            </div>
+            <a href="{{ url_for('exportar_reporte_cliente_v2', nombre=nombre) }}" class="cda-export-btn">
+                <span class="material-symbols-outlined">download</span>
+                Exportar Reporte
+            </a>
+        </header>
+
+        {# ===== HERO GRID: Score + KPIs + Recommendation ===== #}
+        <section class="cda-hero-grid" aria-label="Resumen crediticio">
+            
+            {# Credit Score Panel #}
+            <div class="cda-score-panel">
+                <h3 class="cda-score-label">Puntaje Crediticio</h3>
+                <div class="cda-score-gauge">
+                    {% set score = cliente.puntaje_crediticio|default(500) %}
+                    {% set score_percent = ((score - 300) / 550 * 100)|round(1) %}
+                    <svg class="cda-gauge-svg" viewBox="0 0 36 36" aria-hidden="true">
+                        <path class="cda-gauge-bg"
+                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831">
+                        </path>
+                        <path class="cda-gauge-fill"
+                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                            stroke-dasharray="{{ score_percent }}, 100">
+                        </path>
+                    </svg>
+                    <div class="cda-gauge-value">
+                        <span class="cda-score-number" aria-label="Puntaje: {{ score }} puntos">{{ score }}</span>
+                        <span class="cda-score-pts">pts</span>
+                    </div>
+                </div>
+                <div class="cda-score-status cda-score-status--{{ cliente.categoria_riesgo|lower if cliente.categoria_riesgo else 'regular' }}">
+                    <span class="cda-score-dot"></span>
+                    <span>{{ cliente.categoria_riesgo|upper if cliente.categoria_riesgo else 'REGULAR' }}</span>
+                </div>
+            </div>
+
+            {# KPI Cards Grid #}
+            <div class="cda-kpi-grid">
+                <div class="cda-kpi-card">
+                    <div class="cda-kpi-header">
+                        <span class="cda-kpi-label">Total Prestado</span>
+                        <span class="material-symbols-outlined cda-kpi-icon">payments</span>
+                    </div>
+                    <div class="cda-kpi-body">
+                        <p class="cda-kpi-value">${{ "{:,.0f}".format(estadisticas.monto_total_historico) }}</p>
+                        <p class="cda-kpi-trend cda-kpi-trend--neutral">
+                            {{ estadisticas.total_prestamos }} préstamos históricos
+                        </p>
+                    </div>
+                </div>
+
+                <div class="cda-kpi-card">
+                    <div class="cda-kpi-header">
+                        <span class="cda-kpi-label">Total Abonado</span>
+                        <span class="material-symbols-outlined cda-kpi-icon">check_circle</span>
+                    </div>
+                    <div class="cda-kpi-body">
+                        <p class="cda-kpi-value">${{ "{:,.0f}".format(estadisticas.total_abonado) }}</p>
+                        <p class="cda-kpi-trend cda-kpi-trend--neutral">
+                            {% if estadisticas.monto_total_historico > 0 %}
+                            {{ ((estadisticas.total_abonado / estadisticas.monto_total_historico) * 100)|round(1) }}% del capital total
+                            {% else %}0% del capital total{% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="cda-kpi-card">
+                    <div class="cda-kpi-header">
+                        <span class="cda-kpi-label">% Recuperación</span>
+                        <span class="material-symbols-outlined cda-kpi-icon">pie_chart</span>
+                    </div>
+                    <div class="cda-kpi-body">
+                        <p class="cda-kpi-value">{{ porcentaje_recuperacion }}%</p>
+                        <p class="cda-kpi-trend {% if porcentaje_recuperacion >= 60 %}cda-kpi-trend--positive{% else %}cda-kpi-trend--neutral{% endif %}">
+                            {% if porcentaje_recuperacion >= 60 %}
+                            <span class="material-symbols-outlined" style="font-size: 14px;">trending_up</span>
+                            Sobre el promedio (60%)
+                            {% else %}
+                            <span class="material-symbols-outlined" style="font-size: 14px;">trending_down</span>
+                            Por debajo del promedio
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="cda-kpi-card">
+                    <div class="cda-kpi-header">
+                        <span class="cda-kpi-label">Promedio Pago</span>
+                        <span class="material-symbols-outlined cda-kpi-icon">calendar_month</span>
+                    </div>
+                    <div class="cda-kpi-body">
+                        <p class="cda-kpi-value">{{ estadisticas.promedio_dias_pago }} Días</p>
+                        <p class="cda-kpi-trend {% if estadisticas.promedio_dias_pago <= 15 %}cda-kpi-trend--positive{% else %}cda-kpi-trend--neutral{% endif %}">
+                            {% if estadisticas.promedio_dias_pago <= 15 %}Excelente comportamiento{% else %}Comportamiento regular{% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {# Strategic Recommendation Panel #}
+            <div class="cda-recommendation">
+                <div class="cda-recommendation-header">
+                    <div class="cda-recommendation-icon">
+                        <span class="material-symbols-outlined">star</span>
+                    </div>
+                    <h3 class="cda-recommendation-title">Recomendación Estratégica</h3>
+                </div>
+                <p class="cda-recommendation-text">
+                    {% if recomendaciones and recomendaciones|length > 0 %}
+                        {{ recomendaciones[0].mensaje }}
+                    {% elif cliente.puntaje_crediticio >= 700 %}
+                        El cliente muestra alta capacidad de pago. Se recomienda ofrecer una 
+                        <strong>ampliación de línea de crédito del 15%</strong> con tasa preferencial.
+                    {% elif cliente.puntaje_crediticio >= 600 %}
+                        Cliente con buen historial. Considerar <strong>mantener condiciones actuales</strong> 
+                        y evaluar incremento en próxima renovación.
+                    {% else %}
+                        Se recomienda <strong>monitorear de cerca</strong> los pagos y evaluar 
+                        condiciones antes de nuevos préstamos.
+                    {% endif %}
+                </p>
+                {% if recomendaciones and recomendaciones|length > 1 %}
+                <button class="cda-recommendation-btn" onclick="document.getElementById('recomendaciones-section').scrollIntoView({behavior: 'smooth'})">
+                    Ver {{ recomendaciones|length }} Recomendaciones
+                </button>
+                {% endif %}
+            </div>
+        </section>
+
+        {# ===== SYMMETRIC GRID LAYOUT (50% / 50%) ===== #}
+        <section class="cda-symmetric-grid" aria-label="Análisis detallado">
+            
+            {# === ROW 1: Score Chart | Donut Chart === #}
+            <div class="cda-grid-cell">
+                <div class="cda-chart-panel">
+                    <div class="cda-chart-header">
+                        <h3 class="cda-chart-title">Evolución de Puntaje</h3>
+                        <select class="cda-chart-select" aria-label="Período de tiempo">
+                            <option>Últimos 6 meses</option>
+                            <option>Último año</option>
+                        </select>
+                    </div>
+                    <div class="cda-chart-container">
+                        <canvas id="graficoEvolucionPuntaje" aria-label="Gráfico de evolución del puntaje crediticio"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cda-grid-cell">
+                <div class="cda-distribution-panel cda-distribution-panel--centered">
+                    <h3 class="cda-chart-title" style="margin-bottom: var(--space-4);">Distribución de Pagos</h3>
+                    <div class="cda-distribution-content cda-distribution-content--centered">
+                        <div class="cda-distribution-chart">
+                            <canvas id="graficoDistribucionMontos" aria-label="Gráfico de distribución de pagos"></canvas>
+                        </div>
+                        <div class="cda-distribution-legend">
+                            <div class="cda-legend-item">
+                                <span class="cda-legend-label">
+                                    <span class="cda-legend-dot cda-legend-dot--primary"></span>
+                                    Anticipado
+                                </span>
+                                <span class="cda-legend-value">--</span>
+                            </div>
+                            <div class="cda-legend-item">
+                                <span class="cda-legend-label">
+                                    <span class="cda-legend-dot cda-legend-dot--secondary"></span>
+                                    A tiempo
+                                </span>
+                                <span class="cda-legend-value">--</span>
+                            </div>
+                            <div class="cda-legend-item">
+                                <span class="cda-legend-label">
+                                    <span class="cda-legend-dot cda-legend-dot--tertiary"></span>
+                                    Con mora
+                                </span>
+                                <span class="cda-legend-value">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            {# === ROW 2: Trends Chart | Stats Panel === #}
+            <div class="cda-grid-cell">
+                <div class="cda-chart-panel">
+                    <div class="cda-chart-header">
+                        <h3 class="cda-chart-title">
+                            <span class="material-symbols-outlined" style="vertical-align: middle; margin-right: var(--space-1); font-size: 1rem;">trending_up</span>
+                            Tendencia de Intereses
+                        </h3>
+                        <button onclick="cargarTendencias()" class="cda-chart-select" style="cursor: pointer;">
+                            <span class="material-symbols-outlined" style="font-size: 14px; vertical-align: middle;">sync</span>
+                            Cargar
+                        </button>
+                    </div>
+                    <div class="cda-chart-container" style="height: 220px;">
+                        <canvas id="graficoTendenciasAbonos" aria-label="Gráfico de tendencias de abonos"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cda-grid-cell">
+                <div class="cda-stats-panel cda-stats-panel--symmetric">
+                    <h3 class="cda-stats-title">Estadísticas Generales</h3>
+                    <div class="cda-stats-list">
+                        <div class="cda-stat-row">
+                            <span class="cda-stat-label">Cliente desde</span>
+                            <span class="cda-stat-value">{{ cliente.fecha_registro[:10] if cliente.fecha_registro else 'N/A' }}</span>
+                        </div>
+                        <div class="cda-stat-row">
+                            <span class="cda-stat-label">Préstamos Totales</span>
+                            <span class="cda-stat-value">{{ estadisticas.total_prestamos }}</span>
+                        </div>
+                        <div class="cda-stat-row">
+                            <span class="cda-stat-label">Préstamos Activos</span>
+                            <span class="cda-stat-value">{{ estadisticas.prestamos_activos }}</span>
+                        </div>
+                        <div class="cda-stat-row">
+                            <span class="cda-stat-label">Préstamos Finalizados</span>
+                            <span class="cda-stat-value">{{ estadisticas.prestamos_finalizados }}</span>
+                        </div>
+                        <div class="cda-stat-row">
+                            <span class="cda-stat-label">Monto Promedio</span>
+                            <span class="cda-stat-value">${{ "{:,.2f}".format(estadisticas.monto_promedio) if estadisticas.monto_promedio else '0.00' }}</span>
+                        </div>
+                        <div class="cda-stat-row">
+                            <span class="cda-stat-label">Abono Promedio</span>
+                            <span class="cda-stat-value">${{ "{:,.2f}".format(estadisticas.abono_promedio) if estadisticas.abono_promedio else '0.00' }}</span>
+                        </div>
+                    </div>
+                    <form method="post" action="{{ url_for('actualizar_puntaje_manual', nombre=nombre) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="cda-update-btn">
+                            <span class="material-symbols-outlined">refresh</span>
+                            Actualizar Puntaje
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            {# === ROW 3: Full-Width Análisis de Rentabilidad === #}
+            <div class="cda-grid-cell cda-grid-cell--full">
+                <div class="cda-profitability-horizontal">
+                    <h3 class="cda-section-title">
+                        <span class="material-symbols-outlined">trending_up</span>
+                        Análisis de Rentabilidad
+                    </h3>
+
+                    {# Main KPIs: Horizontal 4-Column Row #}
+                    <div class="cda-profit-row-4">
+                        <div class="cda-profit-cell-h">
+                            <div class="cda-profit-cell-header">
+                                <span class="material-symbols-outlined cda-profit-cell-icon cda-profit-cell-icon--success">payments</span>
+                                <span class="cda-profit-cell-label">Ingresos Totales</span>
+                            </div>
+                            <p class="cda-profit-cell-value cda-metric-value--success">${{ "{:,.0f}".format(rentabilidad.ingresos_totales) }}</p>
+                            <span class="cda-profit-cell-badge cda-profit-cell-badge--positive">+{{ "{:.0f}".format(rentabilidad.roi_porcentaje) }}%</span>
+                        </div>
+
+                        <div class="cda-profit-cell-h">
+                            <div class="cda-profit-cell-header">
+                                <span class="material-symbols-outlined cda-profit-cell-icon cda-profit-cell-icon--success">show_chart</span>
+                                <span class="cda-profit-cell-label">ROI del Cliente</span>
+                            </div>
+                            <p class="cda-profit-cell-value cda-metric-value--success">{{ "{:.1f}".format(rentabilidad.roi_porcentaje) }}%</p>
+                            <div class="cda-profit-cell-sub">
+                                <span>Ganancia: ${{ "{:,.0f}".format(rentabilidad.ganancia_promedio_prestamo) }}</span>
+                            </div>
+                        </div>
+
+                        <div class="cda-profit-cell-h">
+                            <div class="cda-profit-cell-header">
+                                <span class="material-symbols-outlined cda-profit-cell-icon cda-profit-cell-icon--primary">account_balance</span>
+                                <span class="cda-profit-cell-label">Capital Invertido</span>
+                            </div>
+                            <p class="cda-profit-cell-value">${{ "{:,.0f}".format(rentabilidad.capital_total_prestado) }}</p>
+                            <div class="cda-profit-cell-sub">
+                                <span style="color: var(--color-success);">{{ "{:.0f}".format(rentabilidad.tasa_recuperacion) }}% recup.</span>
+                            </div>
+                        </div>
+
+                        <div class="cda-profit-cell-h">
+                            <div class="cda-profit-cell-header">
+                                <span class="material-symbols-outlined cda-profit-cell-icon cda-profit-cell-icon--primary">trending_up</span>
+                                <span class="cda-profit-cell-label">Proyección Total</span>
+                            </div>
+                            <p class="cda-profit-cell-value cda-metric-value--primary">${{ "{:,.0f}".format(rentabilidad.rentabilidad_potencial_total) }}</p>
+                            <span class="cda-profit-cell-badge">Potencial</span>
+                        </div>
+                    </div>
+
+                    {# Bottom Row: Secondary Metrics + Interpretation #}
+                    <div class="cda-profit-bottom-row">
+                        {# Secondary Metrics Grid (4 columns) #}
+                        <div class="cda-profit-submetrics-wide">
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Margen Bruto</span>
+                                <span class="cda-profit-submetric-value">${{ "{:,.0f}".format(rentabilidad.margen_bruto) }}</span>
+                            </div>
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Cap. Recuperado</span>
+                                <span class="cda-profit-submetric-value">${{ "{:,.0f}".format(rentabilidad.capital_recuperado) }}</span>
+                            </div>
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Duración</span>
+                                <span class="cda-profit-submetric-value">{{ "{:.1f}".format(rentabilidad.meses_relacion / 12) if rentabilidad.meses_relacion else '0.1' }} Años</span>
+                            </div>
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Ingreso Mensual</span>
+                                <span class="cda-profit-submetric-value">${{ "{:,.0f}".format(rentabilidad.ingresos_mensuales_promedio) if rentabilidad.ingresos_mensuales_promedio else '0' }}</span>
+                            </div>
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Eficiencia</span>
+                                <span class="cda-profit-submetric-value" style="color: var(--color-success);">{{ "{:.1f}".format(rentabilidad.eficiencia_cliente) if rentabilidad.eficiencia_cliente else '0' }}</span>
+                            </div>
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Cap. Pendiente</span>
+                                <span class="cda-profit-submetric-value">${{ "{:,.0f}".format(rentabilidad.capital_pendiente) if rentabilidad.capital_pendiente else '0' }}</span>
+                            </div>
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Int. Pendientes</span>
+                                <span class="cda-profit-submetric-value">${{ "{:,.0f}".format(rentabilidad.intereses_pendientes_proyectados) }}</span>
+                            </div>
+                            <div class="cda-profit-submetric">
+                                <span class="cda-profit-submetric-label">Puntuación</span>
+                                <span class="cda-profit-submetric-value" style="color: var(--cda-primary);">{{ "{:.1f}".format(rentabilidad.puntuacion_valor) }}/100</span>
+                            </div>
+                        </div>
+
+                        {# Interpretation Box #}
+                        <div class="cda-roi-interpretation cda-roi-interpretation--wide">
+                            <h4 class="cda-roi-interpretation-title">
+                                <span class="material-symbols-outlined">lightbulb</span>
+                                Interpretación
+                            </h4>
+                            <p class="cda-roi-interpretation-text">
+                                {% if rentabilidad.roi_porcentaje >= 20 %}
+                                    <strong>Excelente:</strong> Top 10% de rentabilidad. Bajo riesgo, alto retorno.
+                                {% elif rentabilidad.roi_porcentaje >= 10 %}
+                                    <strong>Bueno:</strong> ROI {{ "{:.0f}".format(rentabilidad.roi_porcentaje) }}%. Ganancias consistentes.
+                                {% elif rentabilidad.roi_porcentaje >= 5 %}
+                                    <strong>Moderado:</strong> Cliente estable con potencial de mejora.
+                                {% else %}
+                                    <strong>Bajo:</strong> Rentabilidad {{ "{:.0f}".format(rentabilidad.roi_porcentaje) }}%. Revisar condiciones.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
-    </section>
 
-    {% if historial_puntajes %}
-    <section aria-labelledby="historial-puntajes" class="panel-historial">
-        <h3 id="historial-puntajes" class="subtitulo-panel">📜 Historial de Cambios de Puntaje</h3>
-        <div class="tabla-contenedor">
-            <table class="tabla-historial-puntaje" aria-label="Historial de cambios de puntaje crediticio">
-                <caption class="sr-only">
-                    Registro cronológico de los cambios en el puntaje crediticio del cliente
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Fecha</th>
-                        <th scope="col">Puntaje Anterior</th>
-                        <th scope="col">Puntaje Nuevo</th>
-                        <th scope="col">Cambio</th>
-                        <th scope="col">Motivo</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for cambio in historial_puntajes %}
-                        <tr>
-                            <td>{{ cambio[3][:10] }}</td>
-                            <td>{{ cambio[0] }}</td>
-                            <td class="puntaje-nuevo">{{ cambio[1] }}</td>
-                            <td class="cambio-puntaje {% if (cambio[1] - cambio[0]) > 0 %}positivo{% elif (cambio[1] - cambio[0]) < 0 %}negativo{% endif %}">
-                                {% set diferencia = cambio[1] - cambio[0] %}
-                                {% if diferencia > 0 %}+{{ diferencia }}{% else %}{{ diferencia }}{% endif %}
-                            </td>
-                            <td class="motivo-cambio">{{ cambio[2] }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
-    {% endif %}
 
-    <section aria-labelledby="prestamos-cliente" class="panel-prestamos">
-        <h3 id="prestamos-cliente" class="subtitulo-panel">💼 Préstamos del Cliente</h3>
-        <div class="tabla-contenedor">
-            <table class="tabla-prestamos-cliente" aria-label="Lista de préstamos del cliente">
-                <thead>
-                    <tr>
-                        <th scope="col">ID</th>
-                        <th scope="col">Monto</th>
-                        <th scope="col">Interés</th>
-                        <th scope="col">Fecha</th>
-                        <th scope="col">Cuotas</th>
-                        <th scope="col">Saldo</th>
-                        <th scope="col">Estado</th>
-                        <th scope="col">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for prestamo in prestamos %}
-                        <tr class="{% if prestamo.estado == 'Pagado' %}prestamo-pagado{% endif %}">
-                            <td>{{ prestamo.id }}</td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(prestamo.monto) }}</td>
-                            <td>{{ (prestamo.interes * 100)|round(2) }}%</td>
-                            <td>{{ prestamo.fecha }}</td>
-                            <td>{{ prestamo.cuotas or 'N/A' }}</td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(prestamo.saldo) }}</td>
-                            <td>
-                                <span class="estado-prestamo estado-{{ prestamo.estado|lower }}">
-                                    {{ prestamo.estado }}
-                                </span>
-                            </td>
-                            <td>
-                                <div class="acciones">
-                                    <a href="{{ url_for('historial', prestamo_id=prestamo.id) }}" 
-                                        title="Ver historial" class="accion-btn">📄</a>
-                                    <a href="{{ url_for('editar_prestamo', prestamo_id=prestamo.id) }}" 
-                                        title="Editar" class="accion-btn">✏️</a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
+        {# ===== RECOMMENDATIONS SECTION (if multiple) ===== #}
+        {% if recomendaciones and recomendaciones|length > 1 %}
+        <section id="recomendaciones-section" class="cda-table-container" aria-labelledby="recomendaciones-titulo">
+            <div class="cda-table-header">
+                <div class="cda-table-header-content">
+                    <div class="cda-table-icon">
+                        <span class="material-symbols-outlined">lightbulb</span>
+                    </div>
+                    <h3 id="recomendaciones-titulo" class="cda-table-title">Recomendaciones Estratégicas</h3>
+                </div>
+            </div>
+            <div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+                {% for recomendacion in recomendaciones %}
+                <div class="cda-metric-card" style="border-left: 4px solid {% if recomendacion.tipo|lower == 'positivo' %}var(--color-success){% elif recomendacion.tipo|lower == 'negativo' %}var(--color-danger){% else %}var(--color-warning){% endif %};">
+                    <div style="display: flex; gap: var(--space-3); align-items: flex-start;">
+                        <span style="font-size: 1.5rem;">{{ recomendacion.icono }}</span>
+                        <div>
+                            <p class="cda-metric-label" style="margin-bottom: var(--space-1);">{{ recomendacion.tipo }}</p>
+                            <p style="color: var(--color-fg); font-size: var(--fs-300); line-height: 1.5; margin: 0;">{{ recomendacion.mensaje }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
 
-    {% if historial_consolidaciones %}
-    <section aria-labelledby="historial-consolidaciones-cliente" class="panel-consolidaciones-cliente">
-        <h3 id="historial-consolidaciones-cliente" class="subtitulo-panel">🔗 Historial de Consolidaciones</h3>
-        <div class="tabla-contenedor">
-            <table class="tabla-consolidaciones-cliente" aria-label="Historial de consolidaciones del cliente">
-                <caption class="sr-only">
-                    Registro de todas las consolidaciones realizadas por {{ nombre }}
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Fecha</th>
-                        <th scope="col">Préstamos Consolidados</th>
-                        <th scope="col">Nuevo Préstamo</th>
-                        <th scope="col">Saldo Original</th>
-                        <th scope="col">Nueva Tasa</th>
-                        <th scope="col">Ahorro Estimado</th>
-                        <th scope="col">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for consolidacion in historial_consolidaciones %}
-                        <tr>
-                            <td>
-                                <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
-                            </td>
-                            <td class="texto-centro">
-                                <span class="badge-consolidados">{{ consolidacion.total_prestamos_originales }}</span>
-                            </td>
-                            <td class="texto-centro">
-                                <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}" 
-                                    class="link-prestamo"
-                                    aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
-                                    #{{ consolidacion.prestamo_consolidado_id }}
-                                </a>
-                            </td>
-                            <td class="texto-derecha monto-destacado">
-                                ${{ "{:,.2f}".format(consolidacion.saldo_original) }}
-                            </td>
-                            <td class="texto-centro">
-                                {{ (consolidacion.nueva_tasa * 100)|round(2) }}%
-                            </td>
-                            <td class="texto-derecha">
-                                {% if consolidacion.ahorro_estimado > 0 %}
-                                    <span class="monto-positivo">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
-                                {% else %}
-                                    <span class="monto-neutro">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <div class="acciones">
-                                    <a href="{{ url_for('consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
-                                        title="Ver detalles de la consolidación" 
-                                        class="accion-btn">👁️</a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
-    {% endif %}
+        {# ===== DATA TABLES SECTION ===== #}
+        <section class="cda-table-section" aria-label="Tablas de datos">
+            
+            {# Score History Table #}
+            {% if historial_puntajes %}
+            <div class="cda-table-container">
+                <div class="cda-table-header">
+                    <h3 class="cda-table-title">Historial de Puntaje</h3>
+                </div>
+                <div class="cda-table-wrapper">
+                    <table class="cda-table" aria-label="Historial de cambios de puntaje crediticio">
+                        <caption class="cda-sr-only">Registro cronológico de los cambios en el puntaje crediticio del cliente</caption>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Puntaje Anterior</th>
+                                <th>Puntaje Nuevo</th>
+                                <th>Cambio</th>
+                                <th style="width: 40%;">Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cambio in historial_puntajes %}
+                            <tr>
+                                <td>{{ cambio[3][:10] }}</td>
+                                <td class="cda-table-secondary">{{ cambio[0] }}</td>
+                                <td class="cda-table-amount--bold">{{ cambio[1] }}</td>
+                                <td>
+                                    {% set diferencia = cambio[1] - cambio[0] %}
+                                    <span class="cda-table-change {% if diferencia > 0 %}cda-table-change--positive{% elif diferencia < 0 %}cda-table-change--negative{% endif %}">
+                                        {% if diferencia > 0 %}+{% endif %}{{ diferencia }}
+                                    </span>
+                                </td>
+                                <td class="cda-table-secondary" style="white-space: normal;">{{ cambio[2] }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
 
-    <nav class="navegacion-cliente">
-        <a href="{{ url_for('lista_clientes') }}" class="btn-volver">🔙 Volver a Clientes</a>
-        <a href="{{ url_for('perfil_cliente', nombre=nombre|lower) }}" class="btn-perfil-tradicional">👤 Ver Perfil Tradicional</a>
-    </nav>
+            {# Loans Detail Table #}
+            <div class="cda-table-container">
+                <div class="cda-table-header">
+                    <div class="cda-table-header-content">
+                        <div class="cda-table-icon">
+                            <span class="material-symbols-outlined">table_view</span>
+                        </div>
+                        <h3 class="cda-table-title">Detalle Completo de Préstamos</h3>
+                    </div>
+                </div>
+                <div class="cda-table-wrapper">
+                    <table class="cda-table" aria-label="Lista de préstamos del cliente">
+                        <thead>
+                            <tr>
+                                <th>ID Préstamo</th>
+                                <th>Fecha Inicio</th>
+                                <th>Monto Original</th>
+                                <th>Interés (%)</th>
+                                <th>Cuotas</th>
+                                <th>Saldo Pendiente</th>
+                                <th>Estado</th>
+                                <th style="text-align: center;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for prestamo in prestamos %}
+                            <tr>
+                                <td class="cda-table-id">#{{ prestamo.id }}</td>
+                                <td class="cda-table-secondary">{{ prestamo.fecha }}</td>
+                                <td class="cda-table-amount">${{ "{:,.2f}".format(prestamo.monto) }}</td>
+                                <td class="cda-table-secondary">{{ (prestamo.interes * 100)|round(2) }}%</td>
+                                <td class="cda-table-secondary">{{ prestamo.cuotas or 'N/A' }}</td>
+                                <td class="cda-table-amount--bold">${{ "{:,.2f}".format(prestamo.saldo) }}</td>
+                                <td>
+                                    {% if prestamo.estado|lower == 'activo' %}
+                                    <span class="cda-status cda-status--active">
+                                        <span class="cda-status-dot"></span>
+                                        ACTIVO
+                                    </span>
+                                    {% elif prestamo.estado|lower == 'pagado' %}
+                                    <span class="cda-status cda-status--complete">
+                                        <span class="cda-status-dot"></span>
+                                        FINALIZADO
+                                    </span>
+                                    {% else %}
+                                    <span class="cda-status cda-status--pending">
+                                        <span class="cda-status-dot"></span>
+                                        {{ prestamo.estado|upper }}
+                                    </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="cda-table-actions">
+                                        <a href="{{ url_for('historial', prestamo_id=prestamo.id) }}" 
+                                           class="cda-action-btn cda-action-btn--view" 
+                                           title="Ver Detalles">
+                                            <span class="material-symbols-outlined">visibility</span>
+                                        </a>
+                                        {% if prestamo.estado|lower == 'activo' %}
+                                        <a href="{{ url_for('abonar') }}?prestamo_id={{ prestamo.id }}" 
+                                           class="cda-action-btn cda-action-btn--payment" 
+                                           title="Registrar Pago">
+                                            <span class="material-symbols-outlined">payments</span>
+                                        </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if prestamos|length > 5 %}
+                <div class="cda-table-footer">
+                    <button class="cda-view-more-btn">
+                        Ver historial completo ({{ prestamos|length }} préstamos)
+                        <span class="material-symbols-outlined" style="font-size: 18px;">arrow_drop_down</span>
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+
+            {# Consolidations History Table #}
+            {% if historial_consolidaciones %}
+            <div class="cda-table-container">
+                <div class="cda-table-header">
+                    <div class="cda-table-header-content">
+                        <div class="cda-table-icon">
+                            <span class="material-symbols-outlined">link</span>
+                        </div>
+                        <h3 class="cda-table-title">Historial de Consolidaciones</h3>
+                    </div>
+                </div>
+                <div class="cda-table-wrapper">
+                    <table class="cda-table" aria-label="Historial de consolidaciones del cliente">
+                        <caption class="cda-sr-only">Registro de todas las consolidaciones realizadas por {{ nombre }}</caption>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th style="text-align: center;">Préstamos Consolidados</th>
+                                <th style="text-align: center;">Nuevo Préstamo</th>
+                                <th>Saldo Original</th>
+                                <th>Nueva Tasa</th>
+                                <th>Ahorro Estimado</th>
+                                <th style="text-align: center;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for consolidacion in historial_consolidaciones %}
+                            <tr>
+                                <td>
+                                    <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
+                                </td>
+                                <td style="text-align: center;">
+                                    <span class="cda-table-change cda-table-change--positive">{{ consolidacion.total_prestamos_originales }}</span>
+                                </td>
+                                <td style="text-align: center;">
+                                    <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}" 
+                                       class="cda-table-id" style="text-decoration: none;">
+                                        #{{ consolidacion.prestamo_consolidado_id }}
+                                    </a>
+                                </td>
+                                <td class="cda-table-amount">${{ "{:,.2f}".format(consolidacion.saldo_original) }}</td>
+                                <td class="cda-table-secondary">{{ (consolidacion.nueva_tasa * 100)|round(2) }}%</td>
+                                <td>
+                                    {% if consolidacion.ahorro_estimado > 0 %}
+                                    <span style="color: var(--color-success); font-weight: var(--font-weight-semibold);">
+                                        ${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}
+                                    </span>
+                                    {% else %}
+                                    <span class="cda-table-secondary">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="cda-table-actions">
+                                        <a href="{{ url_for('consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
+                                           class="cda-action-btn cda-action-btn--view" 
+                                           title="Ver detalles de la consolidación">
+                                            <span class="material-symbols-outlined">visibility</span>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        </section>
+
+        {# ===== FOOTER NAVIGATION ===== #}
+        <nav class="cda-footer-nav" aria-label="Navegación de página">
+            <a href="{{ url_for('lista_clientes') }}" class="cda-nav-btn">
+                <span class="material-symbols-outlined">arrow_back</span>
+                Volver a Clientes
+            </a>
+            <a href="{{ url_for('perfil_cliente', nombre=nombre|lower) }}" class="cda-nav-btn cda-nav-btn--secondary">
+                <span class="material-symbols-outlined">history_edu</span>
+                Ver Perfil Tradicional
+            </a>
+        </nav>
+
+    </div>
 </main>
 
+{# ===== CHART.JS SCRIPTS ===== #}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -473,11 +636,30 @@ document.addEventListener('DOMContentLoaded', function() {
         nombre: "{{ nombre|lower }}",
         fechas_puntaje: {{ fechas_puntaje|tojson|safe }},
         valores_puntaje: {{ valores_puntaje|tojson|safe }},
-        labels_montos: {{ labels_montos|tojson|safe }},
-        datos_montos: {{ datos_montos|tojson|safe }}
+        labels_distribucion: {{ labels_distribucion|tojson|safe }},
+        datos_distribucion: {{ datos_distribucion|tojson|safe }}
     };
     
     console.log('📊 Datos del cliente:', clienteData);
+    
+    // Detectar tema actual
+    function isDarkMode() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+    }
+    
+    // Colores adaptados al tema
+    function getChartColors() {
+        const dark = isDarkMode();
+        return {
+            primary: '#7f13ec',
+            primaryBg: dark ? 'rgba(127, 19, 236, 0.2)' : 'rgba(127, 19, 236, 0.1)',
+            text: dark ? '#e4e6ea' : '#121216',
+            textMuted: dark ? '#ab9db9' : '#64748b',
+            grid: dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)',
+            success: '#22c55e',
+            successBg: dark ? 'rgba(34, 197, 94, 0.2)' : 'rgba(34, 197, 94, 0.1)'
+        };
+    }
     
     // ===== GRÁFICO DE EVOLUCIÓN DEL PUNTAJE =====
     function inicializarGraficoEvolucion() {
@@ -489,6 +671,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const fechas = clienteData.fechas_puntaje || [];
         const valores = clienteData.valores_puntaje || [];
+        const colors = getChartColors();
         
         console.log('📈 Datos evolución:', { fechas, valores });
         
@@ -505,12 +688,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     datasets: [{
                         label: 'Puntaje Crediticio',
                         data: valores,
-                        borderColor: '#3498DB',
-                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        borderColor: colors.primary,
+                        backgroundColor: colors.primaryBg,
                         borderWidth: 3,
                         fill: true,
                         tension: 0.4,
-                        pointBackgroundColor: '#3498DB',
+                        pointBackgroundColor: colors.primary,
                         pointBorderColor: '#fff',
                         pointBorderWidth: 2,
                         pointRadius: 5
@@ -525,15 +708,26 @@ document.addEventListener('DOMContentLoaded', function() {
                             min: 300,
                             max: 850,
                             ticks: {
+                                color: colors.textMuted,
                                 callback: function(value) {
                                     return value + ' pts';
                                 }
-                            }
+                            },
+                            grid: { color: colors.grid }
+                        },
+                        x: {
+                            ticks: { color: colors.textMuted },
+                            grid: { display: false }
                         }
                     },
                     plugins: {
                         legend: { display: false },
                         tooltip: {
+                            backgroundColor: isDarkMode() ? '#1a1d23' : '#fff',
+                            titleColor: colors.text,
+                            bodyColor: colors.text,
+                            borderColor: colors.grid,
+                            borderWidth: 1,
                             callbacks: {
                                 label: function(context) {
                                     return 'Puntaje: ' + context.parsed.y + ' puntos';
@@ -558,8 +752,9 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
         
-        const labels = clienteData.labels_montos || [];
-        const datos = clienteData.datos_montos || [];
+        const labels = clienteData.labels_distribucion || [];
+        const datos = clienteData.datos_distribucion || [];
+        const colors = getChartColors();
         
         console.log('🍰 Datos distribución:', { labels, datos });
         
@@ -575,16 +770,24 @@ document.addEventListener('DOMContentLoaded', function() {
                     labels: labels,
                     datasets: [{
                         data: datos,
-                        backgroundColor: ['#4CAF50', '#FF9800', '#F44336'],
-                        borderWidth: 2,
-                        borderColor: '#fff'
+                        backgroundColor: [colors.primary, '#a855f7', '#d8b4fe'],
+                        borderWidth: 0,
+                        hoverOffset: 4
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    cutout: '65%',
                     plugins: {
-                        legend: { position: 'bottom' }
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDarkMode() ? '#1a1d23' : '#fff',
+                            titleColor: colors.text,
+                            bodyColor: colors.text,
+                            borderColor: colors.grid,
+                            borderWidth: 1
+                        }
                     }
                 }
             });
@@ -598,12 +801,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // ===== CARGAR TENDENCIAS =====
     window.cargarTendencias = function() {
         const nombre = clienteData.nombre;
-        const btn = document.querySelector('.btn-cargar-tendencias');
+        const btn = document.querySelector('.controles-tendencias button');
         
-        if (!btn) return;
-        
-        btn.textContent = '⏳ Cargando...';
-        btn.disabled = true;
+        if (btn) {
+            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px; animation: spin 1s linear infinite;">sync</span> Cargando...';
+            btn.disabled = true;
+        }
         
         console.log('📡 Cargando tendencias para:', nombre);
         
@@ -628,8 +831,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 mostrarErrorTendencias(error.message);
             })
             .finally(() => {
-                btn.textContent = '🔄 Cargar Tendencias';
-                btn.disabled = false;
+                if (btn) {
+                    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px;">sync</span> Cargar Tendencias';
+                    btn.disabled = false;
+                }
             });
     };
     
@@ -644,6 +849,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const meses = data.evolucion_abonos?.meses || [];
         const montos = data.evolucion_abonos?.montos || [];
+        const colors = getChartColors();
         
         if (!meses.length) {
             mostrarMensajeVacio(ctx, 'No hay datos de tendencias');
@@ -658,9 +864,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     datasets: [{
                         label: 'Abonos Mensuales',
                         data: montos,
-                        borderColor: '#29C0B1',
-                        backgroundColor: 'rgba(41, 192, 177, 0.1)',
-                        borderWidth: 3,
+                        borderColor: colors.success,
+                        backgroundColor: colors.successBg,
+                        borderWidth: 2,
                         fill: true,
                         tension: 0.4
                     }]
@@ -672,14 +878,27 @@ document.addEventListener('DOMContentLoaded', function() {
                         y: {
                             beginAtZero: true,
                             ticks: {
+                                color: colors.textMuted,
                                 callback: function(value) {
                                     return '$' + value.toLocaleString();
                                 }
-                            }
+                            },
+                            grid: { color: colors.grid }
+                        },
+                        x: {
+                            ticks: { color: colors.textMuted },
+                            grid: { display: false }
                         }
                     },
                     plugins: {
-                        legend: { position: 'top' }
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDarkMode() ? '#1a1d23' : '#fff',
+                            titleColor: colors.text,
+                            bodyColor: colors.text,
+                            borderColor: colors.grid,
+                            borderWidth: 1
+                        }
                     }
                 }
             });
@@ -698,8 +917,8 @@ document.addEventListener('DOMContentLoaded', function() {
         canvas.height = rect.height;
         
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#666';
-        ctx.font = '16px Arial';
+        ctx.fillStyle = isDarkMode() ? '#ab9db9' : '#64748b';
+        ctx.font = '14px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(mensaje, canvas.width / 2, canvas.height / 2);
     }
@@ -711,22 +930,24 @@ document.addEventListener('DOMContentLoaded', function() {
         canvas.height = rect.height;
         
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#e74c3c';
-        ctx.font = '14px Arial';
+        ctx.fillStyle = '#ef4444';
+        ctx.font = '14px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(mensaje, canvas.width / 2, canvas.height / 2);
     }
     
     function mostrarErrorTendencias(mensaje) {
-        const container = document.querySelector('#graficoTendenciasAbonos').parentNode;
-        container.innerHTML = `
-            <div style="text-align: center; padding: 40px; color: #e74c3c;">
-                <p>❌ ${mensaje}</p>
-                <button onclick="cargarTendencias()" class="btn-cargar-tendencias" style="margin-top: 10px;">
-                    🔄 Reintentar
-                </button>
-            </div>
-        `;
+        const container = document.querySelector('#graficoTendenciasAbonos')?.parentNode;
+        if (container) {
+            container.innerHTML = `
+                <div style="text-align: center; padding: 40px; color: #ef4444;">
+                    <p>❌ ${mensaje}</p>
+                    <button onclick="cargarTendencias()" class="cda-recommendation-btn" style="margin-top: 10px; width: auto;">
+                        🔄 Reintentar
+                    </button>
+                </div>
+            `;
+        }
     }
     
     // ===== INICIALIZACIÓN =====
@@ -746,7 +967,31 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch (error) {
         console.error('❌ Error en inicialización:', error);
     }
+    
+    // Escuchar cambios de tema para actualizar gráficos
+    const observer = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+            if (mutation.attributeName === 'data-theme') {
+                console.log('🎨 Tema cambiado, actualizando gráficos...');
+                if (graficoEvolucion) graficoEvolucion.destroy();
+                if (graficoDistribucion) graficoDistribucion.destroy();
+                inicializarGraficoEvolucion();
+                inicializarGraficoDistribucion();
+            }
+        });
+    });
+    
+    observer.observe(document.documentElement, { attributes: true });
 });
-</script>
 
+// CSS para animación de carga
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+`;
+document.head.appendChild(style);
+</script>
 {% endblock %}
