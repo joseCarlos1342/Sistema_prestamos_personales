@@ -6,201 +6,321 @@
 {% endblock %}
 
 {% block content %}
-
-<main class="seccion-principal page-perfil-cliente" aria-labelledby="perfil-cliente-titulo">
-    <header class="perfil-header">
-        <h1 id="perfil-cliente-titulo" class="titulo-con-icono perfil-cliente"><span class="title-icon" aria-hidden="true">👤</span> <span class="title-text">Perfil del Cliente: {{ nombre }}</span></h1>
-        {% if prestamo_id_principal %}
-        <p class="cliente-id">ID Préstamo: <strong>#{{ prestamo_id_principal }}</strong></p>
-        {% endif %}
-    </header>
-
-    <h2 id="resumen-financiero" class="sr-only">Resumen financiero del cliente</h2>
-    <section aria-labelledby="resumen-financiero" class="lista-resumen-cliente">
-        
-        <dl class="resumen-item">
-            <dt class="resumen-label">Total prestado</dt>
-            <dd class="resumen-valor monto-destacado">${{ "{:,.2f}".format(total_prestado) }}</dd>
-        </dl>
-        
-        <dl class="resumen-item">
-            <dt class="resumen-label">Total abonado</dt>
-            <dd class="resumen-valor monto-positivo">${{ "{:,.2f}".format(total_abonado) }}</dd>
-            <div class="desglose-pequeño">
-                <small>Capital: ${{ "{:,.2f}".format(total_abonado_capital) }}</small>
-                <small>Interés corriente: ${{ "{:,.2f}".format(total_abonado_interes_corriente) }}</small>
+<main class="page-perfil">
+    <div class="profile-grid">
+        <!-- ========================================
+             LEFT COLUMN: Loans Section
+             ======================================== -->
+        <section class="profile-main">
+            <!-- Section Header with Title and Filters -->
+            <div class="section-header">
+                <div class="section-header__content">
+                    <h1 class="section-header__title">Préstamos Registrados</h1>
+                    <p class="section-header__subtitle">Historial de transacciones y estado actual</p>
+                </div>
+                
+                <!-- Filter Tabs -->
+                <div class="filter-tabs" role="tablist" aria-label="Filtrar préstamos por estado">
+                    <button class="filter-tab filter-tab--active" 
+                            data-filter="todos" 
+                            role="tab" 
+                            aria-selected="true">Todos</button>
+                    <button class="filter-tab" 
+                            data-filter="pendiente" 
+                            role="tab" 
+                            aria-selected="false">Pendientes</button>
+                    <button class="filter-tab" 
+                            data-filter="pagado" 
+                            role="tab" 
+                            aria-selected="false">Pagados</button>
+                </div>
             </div>
-        </dl>
-        
-        {% if capital_pendiente > 0 %}
-            <dl class="resumen-item">
-                <dt class="resumen-label">Capital pendiente</dt>
-                <dd class="resumen-valor monto-destacado">${{ "{:,.2f}".format(capital_pendiente) }}</dd>
-            </dl>
-        {% endif %}
-        
-        <dl class="resumen-item">
-            <dt class="resumen-label">Saldo pendiente</dt>
-            <dd class="resumen-valor monto-destacado">${{ "{:,.2f}".format(total_pendiente) }}</dd>
-        </dl>
-        
-        {% if total_interes_corriente_pendiente >= 0.10 %}
-            <dl class="resumen-item">
-                <dt class="resumen-label">Intereses corrientes pendientes</dt>
-                <dd class="resumen-valor monto-atencion">${{ "{:,.2f}".format(total_interes_corriente_pendiente) }}</dd>
-            </dl>
-        {% endif %}
-    </section>
 
-
-    <section aria-labelledby="prestamos-registrados">
-        <h2 id="prestamos-registrados" class="subtitulo-seccion">📋 Préstamos registrados</h2>
-        
-        <!-- Filtro de Tablas de Proyección -->
-        <div class="filtro-tablas" role="tablist" aria-label="Filtrar por estado de préstamo">
-            <button class="filtro-tab active" data-filtro="todos" role="tab" aria-selected="true">Todos</button>
-            <button class="filtro-tab" data-filtro="pendientes" role="tab" aria-selected="false">Pendientes</button>
-            <button class="filtro-tab" data-filtro="pagados" role="tab" aria-selected="false">Pagados</button>
-        </div>
-        
-        <div class="tabla-contenedor">
-            <table class="tabla-prestamos-perfil" aria-label="Préstamos de {{ nombre }}">
-                <caption class="sr-only">
-                    Lista completa de préstamos registrados para {{ nombre }}, 
-                    incluyendo información de cuotas proyectadas cuando aplique
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">ID</th>
-                        <th scope="col">Monto</th>
-                        <th scope="col">Interés</th>
-                        <th scope="col">Fecha</th>
-                        <th scope="col">Saldo</th>
-                        <th scope="col">Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for p in prestamos %}
-                        <tr class="fila-prestamo" data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'pendiente' }}" data-prestamo-id="{{ p.id }}">
-                            <td>{{ p.id }}</td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(p.monto) }}</td>
-                            <td>{{ p.interes * 100 }}%</td>
-                            <td>
-                                <time datetime="{{ p.fecha }}">{{ p.fecha }}</time>
-                            </td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(p.saldo) }}</td>
-                            <td>
+            <!-- Loans List -->
+            <div class="loans-list">
+                {% for p in prestamos %}
+                <article class="loan-card {% if p.estado == 'Pagado' %}loan-card--paid{% endif %} {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}loan-card--has-schedule{% endif %}" 
+                         data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'pendiente' }}"
+                         data-prestamo-id="{{ p.id }}"
+                         data-has-schedule="{{ 'true' if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 else 'false' }}">
+                    
+                    <!-- Loan Card Header (Clickable for accordion) -->
+                    <div class="loan-card__header" 
+                         role="button" 
+                         tabindex="0"
+                         aria-expanded="false"
+                         aria-controls="schedule-{{ p.id }}">
+                        <div class="loan-card__info">
+                            <div class="loan-card__icon">
                                 {% if p.estado == 'Pagado' %}
-                                    <span class="estado-pagado">{{ p.estado }}</span>
+                                <span class="material-symbols-outlined">check_circle</span>
                                 {% else %}
-                                    <span class="estado-pendiente">{{ p.estado }}</span>
+                                <span class="material-symbols-outlined">description</span>
                                 {% endif %}
-                            </td>
-                        </tr>
-                        
-                        {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
-                            <tr class="fila-cuotas" data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'pendiente' }}" data-prestamo-id="{{ p.id }}">
-                                <td colspan="6" class="celda-cuotas">
-                                    <div class="tabla-cuotas-contenedor">
-                                        <table class="tabla-cuotas-perfil" 
-                                                aria-label="Cuotas proyectadas para préstamo #{{ p.id }}">
-                                            <caption class="sr-only">
-                                                Plan de cuotas para el préstamo #{{ p.id }} de ${{ "{:,.2f}".format(p.monto) }}
-                                            </caption>
-                                            <thead>
-                                                <tr>
-                                                    <th scope="col">Cuota</th>
-                                                    <th scope="col">Fecha</th>
-                                                    <th scope="col">Capital</th>
-                                                    <th scope="col">Interés</th>
-                                                    <th scope="col">Total</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {% for cuota in p.cuotas_proyectadas %}
-                                                    <tr {% if cuota.estado == 'Pagada' %}class="cuota-pagada"{% endif %}>
-                                                        <td>{{ cuota.nro }}</td>
-                                                        <td>
-                                                            <time datetime="{{ cuota.fecha }}">{{ cuota.fecha }}</time>
-                                                        </td>
-                                                        <td>${{ "{:,.2f}".format(cuota.capital) }}</td>
-                                                        <td>${{ "{:,.2f}".format(cuota.interes) }}</td>
-                                                        <td>
-                                                            <strong>${{ "{:,.2f}".format(cuota.total) }}</strong>
-                                                        </td>
-                                                    </tr>
-                                                {% endfor %}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </td>
-                            </tr>
+                            </div>
+                            <div class="loan-card__details">
+                                <div class="loan-card__title-row">
+                                    <h3 class="loan-card__title">Préstamo #{{ p.id }}</h3>
+                                    {% if p.estado == 'Pagado' %}
+                                    <span class="loan-card__badge loan-card__badge--paid">Pagado</span>
+                                    {% else %}
+                                    <span class="loan-card__badge loan-card__badge--active">Activo</span>
+                                    {% endif %}
+                                </div>
+                                <p class="loan-card__meta">
+                                    Inicio: {{ p.fecha }} • Tasa: {{ (p.interes * 100)|int }}% Mensual
+                                </p>
+                            </div>
+                        </div>
+                        <div class="loan-card__amounts">
+                            <div class="loan-card__amount">
+                                <span class="loan-card__amount-label">Monto</span>
+                                <span class="loan-card__amount-value">${{ "{:,.2f}".format(p.monto) }}</span>
+                            </div>
+                            <div class="loan-card__amount">
+                                <span class="loan-card__amount-label">Saldo</span>
+                                <span class="loan-card__amount-value loan-card__amount-value--balance {% if p.saldo == 0 %}loan-card__amount-value--zero{% endif %}">
+                                    ${{ "{:,.2f}".format(p.saldo) }}
+                                </span>
+                            </div>
+                            {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
+                            <button class="loan-card__toggle" aria-label="Expandir detalles">
+                                <span class="material-symbols-outlined">expand_more</span>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+
+
+                    <!-- Payment Schedule (Collapsible) -->
+                    {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
+                    <div class="loan-card__schedule" id="schedule-{{ p.id }}">
+                        <h4 class="schedule-title">Cronograma de Pagos</h4>
+                        <table class="payment-schedule">
+                            <thead>
+                                <tr>
+                                    <th>Cuota</th>
+                                    <th>Fecha</th>
+                                    <th>Capital</th>
+                                    <th>Interés</th>
+                                    <th>Total</th>
+                                    <th class="payment-schedule__estado">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for cuota in p.cuotas_proyectadas %}
+                                <tr>
+                                    <td class="payment-schedule__cuota">{{ cuota.nro }}/{{ p.cuotas_proyectadas|length }}</td>
+                                    <td>{{ cuota.fecha }}</td>
+                                    <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.capital) }}</td>
+                                    <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.interes) }}</td>
+                                    <td class="payment-schedule__total">${{ "{:,.2f}".format(cuota.total) }}</td>
+                                    <td class="payment-schedule__estado">
+                                        {% if cuota.estado == 'Pagada' %}
+                                        <span class="status-badge status-badge--paid">
+                                            <span class="material-symbols-outlined">check</span> Pagada
+                                        </span>
+                                        {% else %}
+                                        <span class="status-badge status-badge--pending">
+                                            <span class="material-symbols-outlined">schedule</span> Pendiente
+                                        </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% endif %}
+                </article>
+                {% else %}
+                <div class="loans-list__empty">
+                    <p>No hay préstamos registrados para este cliente.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- ========================================
+             RIGHT COLUMN: Profile Sidebar
+             ======================================== -->
+        <aside class="profile-sidebar">
+            <!-- Client Profile Card -->
+            <div class="client-profile">
+                <div class="client-avatar">
+                    <div class="client-avatar__image client-avatar__image--icon">
+                        <span class="material-symbols-outlined">person</span>
+                    </div>
+                    <div class="client-avatar__badge">
+                        <span class="material-symbols-outlined">check</span>
+                    </div>
+                </div>
+                <div class="client-info">
+                    <h2 class="client-info__name">{{ nombre }}</h2>
+                    {% if prestamo_id_principal %}
+                    <span class="client-info__id">ID #{{ prestamo_id_principal }}</span>
+                    {% endif %}
+                    <p class="client-info__since">Cliente activo</p>
+                </div>
+            </div>
+
+            <!-- Financial Health Section -->
+            <div class="financial-health">
+                <h3 class="financial-health__title">
+                    <span class="material-symbols-outlined">monitoring</span>
+                    Salud Financiera
+                </h3>
+                <div class="financial-health__stats">
+                    <!-- Total Prestado -->
+                    <div class="stat-row">
+                        <div class="stat-row__content">
+                            <span class="stat-row__label">Total Prestado</span>
+                            <span class="stat-row__value">${{ "{:,.2f}".format(total_prestado) }}</span>
+                        </div>
+                        <div class="stat-row__icon">
+                            <span class="material-symbols-outlined">account_balance_wallet</span>
+                        </div>
+                    </div>
+
+                    <!-- Total Abonado -->
+                    <div class="stat-row">
+                        <div class="stat-row__content">
+                            <span class="stat-row__label">Total Abonado</span>
+                            <span class="stat-row__value stat-row__value--success">${{ "{:,.2f}".format(total_abonado) }}</span>
+                        </div>
+                        <div class="stat-row__icon stat-row__icon--success">
+                            <span class="material-symbols-outlined">payments</span>
+                        </div>
+                    </div>
+
+                    <!-- Mini Stats Grid -->
+                    <div class="stat-mini-grid">
+                        <div class="stat-mini">
+                            <span class="stat-mini__label">Saldo Pendiente</span>
+                            <span class="stat-mini__value">${{ "{:,.2f}".format(total_pendiente) }}</span>
+                        </div>
+                        {% if total_interes_corriente_pendiente >= 0.10 %}
+                        <div class="stat-mini stat-mini--warning">
+                            <span class="stat-mini__label">Intereses Pend.</span>
+                            <span class="stat-mini__value">${{ "{:,.2f}".format(total_interes_corriente_pendiente) }}</span>
+                        </div>
+                        {% else %}
+                        <div class="stat-mini">
+                            <span class="stat-mini__label">Intereses Pend.</span>
+                            <span class="stat-mini__value">$0.00</span>
+                        </div>
                         {% endif %}
-                    {% else %}
-                        <tr>
-                            <td colspan="6" class="texto-centro">
-                                No hay préstamos registrados para este cliente.
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
 
-    <nav class="navegacion-principal">
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al listado</a>
-    </nav>
+    <!-- Footer Link -->
+    <footer class="page-footer">
+        <a href="{{ url_for('index') }}" class="footer-link-back">
+            <span class="material-symbols-outlined">arrow_back</span>
+            Volver al listado de clientes
+        </a>
+    </footer>
 </main>
-
 {% endblock %}
 
 {% block scripts %}
 <script>
+/**
+ * PERFIL CLIENTE - Interactive JavaScript
+ * Handles: Accordion toggle, Filter tabs
+ */
 document.addEventListener('DOMContentLoaded', function() {
-    // === FILTRO DE TABLAS DE PROYECCIÓN ===
-    const tabs = document.querySelectorAll('.filtro-tab');
-    const filaPrestamos = document.querySelectorAll('.fila-prestamo');
-    const filaCuotas = document.querySelectorAll('.fila-cuotas');
     
-    tabs.forEach(tab => {
+    // ========================================
+    // ACCORDION FUNCTIONALITY
+    // ========================================
+    const loanCards = document.querySelectorAll('.loan-card');
+    
+    loanCards.forEach(card => {
+        const header = card.querySelector('.loan-card__header');
+        const toggle = card.querySelector('.loan-card__toggle');
+        const hasSchedule = card.dataset.hasSchedule === 'true';
+        
+        // Only add accordion functionality if card has a schedule
+        if (!header || !hasSchedule) return;
+        
+        // Click handler for header
+        const toggleAccordion = (e) => {
+            // Don't toggle if clicking a link inside (except toggle button)
+            if (e.target.closest('a') && e.target !== toggle) return;
+            
+            const isExpanded = card.classList.contains('loan-card--expanded');
+            
+            // Toggle current card
+            card.classList.toggle('loan-card--expanded');
+            
+            // Update ARIA
+            header.setAttribute('aria-expanded', !isExpanded);
+        };
+        
+        header.addEventListener('click', toggleAccordion);
+        
+        // Keyboard support
+        header.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleAccordion(e);
+            }
+        });
+    });
+    
+    // ========================================
+    // FILTER TABS FUNCTIONALITY
+    // ========================================
+    const filterTabs = document.querySelectorAll('.filter-tab');
+    const allCards = document.querySelectorAll('.loan-card[data-estado]');
+    
+    filterTabs.forEach(tab => {
         tab.addEventListener('click', function() {
-            // Actualizar estado activo de tabs
-            tabs.forEach(t => {
-                t.classList.remove('active');
+            const filter = this.dataset.filter;
+            
+            // Update active tab state
+            filterTabs.forEach(t => {
+                t.classList.remove('filter-tab--active');
                 t.setAttribute('aria-selected', 'false');
             });
-            this.classList.add('active');
+            this.classList.add('filter-tab--active');
             this.setAttribute('aria-selected', 'true');
             
-            const filtro = this.dataset.filtro;
-            
-            // Filtrar filas de préstamos y sus cuotas
-            filaPrestamos.forEach(fila => {
-                const estado = fila.dataset.estado;
-                const prestamoId = fila.dataset.prestamoId;
+            // Filter loan cards
+            allCards.forEach(card => {
+                const estado = card.dataset.estado;
                 let visible = false;
                 
-                if (filtro === 'todos') {
+                if (filter === 'todos') {
                     visible = true;
-                } else if (filtro === 'pendientes' && estado === 'pendiente') {
-                    visible = true;
-                } else if (filtro === 'pagados' && estado === 'pagado') {
+                } else if (filter === estado) {
                     visible = true;
                 }
                 
-                fila.style.display = visible ? '' : 'none';
+                // Toggle visibility using data attribute (CSS handles display)
+                card.setAttribute('data-hidden', !visible);
                 
-                // También filtrar la fila de cuotas asociada
-                const filaCuota = document.querySelector(`.fila-cuotas[data-prestamo-id="${prestamoId}"]`);
-                if (filaCuota) {
-                    filaCuota.style.display = visible ? '' : 'none';
-                }
+                // Direct style fallback
+                card.style.display = visible ? '' : 'none';
             });
         });
     });
     
-    console.log('✅ Filtro de préstamos inicializado');
+    // ========================================
+    // EXPAND FIRST ACTIVE LOAN WITH SCHEDULE BY DEFAULT
+    // ========================================
+    const firstActiveLoanWithSchedule = document.querySelector('.loan-card--has-schedule:not(.loan-card--paid)');
+    if (firstActiveLoanWithSchedule) {
+        firstActiveLoanWithSchedule.classList.add('loan-card--expanded');
+        const header = firstActiveLoanWithSchedule.querySelector('.loan-card__header');
+        if (header) header.setAttribute('aria-expanded', 'true');
+    }
+    
+    console.log('✅ Perfil Cliente: Accordion & Filter initialized');
 });
 </script>
 {% endblock %}
