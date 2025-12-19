@@ -1507,6 +1507,18 @@
     border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
+/* Specific column spacing for readability with large amounts */
+.cda-table th:nth-child(6),
+.cda-table td:nth-child(6) {
+    min-width: 160px;
+    /* Saldo Pendiente */
+}
+
+.cda-table th:nth-child(7),
+.cda-table td:nth-child(7) {
+    min-width: 140px;
+}
+
 .cda-status {
     display: inline-flex;
     align-items: center;
@@ -1704,7 +1716,7 @@
     }
 
     .cda-table {
-        min-width: 700px;
+        min-width: 850px;
     }
 }
 
