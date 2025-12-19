@@ -625,6 +625,12 @@
     justify-content: center;
 }
 
+@media (max-width: 767px) {
+    .dash-btn-secondary {
+        display: none;
+    }
+}
+
 :root[data-theme="dark"] .dash-btn-secondary {
     border-color: #374151;
     color: #9ca3af;

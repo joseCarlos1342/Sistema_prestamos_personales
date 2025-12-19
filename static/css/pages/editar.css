@@ -260,6 +260,12 @@
     transition: color 0.2s;
 }
 
+@media (max-width: 767px) {
+    .btn-cancel {
+        display: none;
+    }
+}
+
 .btn-cancel:hover {
     color: var(--loan-text-primary);
 }

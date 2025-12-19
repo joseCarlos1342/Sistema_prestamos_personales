@@ -286,6 +286,12 @@
     text-align: center;
 }
 
+@media (max-width: 767px) {
+    .btn-cancel {
+        display: none;
+    }
+}
+
 .btn-cancel:hover {
     color: var(--pay-text-primary);
 }
