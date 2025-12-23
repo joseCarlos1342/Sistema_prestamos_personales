@@ -292,8 +292,8 @@
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     const buscarInput = document.getElementById('buscar');
-    if (buscarInput && !buscarInput.value) {
-        // Solo enfocar si no hay valor previo y sin delay para evitar rebote
+    // Solo enfocar en escritorio para evitar que se despliegue el teclado o haya saltos en móvil
+    if (buscarInput && !buscarInput.value && window.matchMedia("(min-width: 769px)").matches) {
         buscarInput.focus({ preventScroll: true });
     }
 

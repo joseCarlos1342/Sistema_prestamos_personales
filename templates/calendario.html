@@ -34,7 +34,7 @@
                     <div class="filtro-grid">
                         <div class="filtro-item">
                             <label for="cliente_filtro" class="filtro-label">Filtrar por cliente:</label>
-                            <select name="cliente" id="cliente_filtro" class="filtro-control" onchange="this.form.submit()" aria-describedby="cliente-help" autofocus>
+                            <select name="cliente" id="cliente_filtro" class="filtro-control" onchange="this.form.submit()" aria-describedby="cliente-help">
                                 <option value="">Todos los clientes</option>
                                 {% for cliente_nombre in clientes_activos %}
                                     <option value="{{ cliente_nombre }}" {% if filtro_cliente == cliente_nombre %}selected{% endif %}>
@@ -522,10 +522,10 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     const clienteFiltro = document.getElementById('cliente_filtro');
-    if (clienteFiltro) {
-        // Enfocar automáticamente el select de clientes
+    if (clienteFiltro && window.matchMedia("(min-width: 769px)").matches) {
+        // Enfocar automáticamente solo en escritorio para evitar saltos en móvil
         setTimeout(() => {
-            clienteFiltro.focus();
+            clienteFiltro.focus({ preventScroll: true });
         }, 100);
     }
     

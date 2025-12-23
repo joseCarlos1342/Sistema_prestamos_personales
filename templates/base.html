@@ -504,8 +504,9 @@
         let pageIsReady = false;
         let scrollBlocked = false;
 
-        // Solo bloquear scroll si hay elementos con autofocus
-        const hasAutofocus = document.querySelector("[autofocus]") !== null;
+        // Solo bloquear scroll si hay elementos con autofocus y NO estamos en móvil
+        const isMobile = window.matchMedia("(max-width: 768px)").matches;
+        const hasAutofocus = document.querySelector("[autofocus]") !== null && !isMobile;
 
         if (hasAutofocus) {
           scrollBlocked = true;
@@ -553,8 +554,9 @@
       document.addEventListener("DOMContentLoaded", function () {
         // Manejar elementos con autofocus de forma más suave
         const autofocusElements = document.querySelectorAll("[autofocus]");
+        const isMobile = window.matchMedia("(max-width: 768px)").matches;
 
-        if (autofocusElements.length > 0) {
+        if (autofocusElements.length > 0 && !isMobile) {
           // Enfocar elementos sin scroll
           setTimeout(() => {
             autofocusElements.forEach((element) => {
@@ -945,11 +947,15 @@
                         filterToggle.click();
                     }
                     
-                    // 3. Scroll suave hacia los filtros/input
+                    // 3. Scroll suave hacia los filtros/input (Solo en escritorio)
                     const target = filterSection || searchInput;
+                    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+                    
                     if (target) {
-                        console.log("🔍 Smart Search: Scrolleando a objetivo...");
-                        target.scrollIntoView({ behavior: "smooth", block: "start" });
+                        if (!isMobile) {
+                            console.log("🔍 Smart Search: Scrolleando a objetivo...");
+                            target.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
                         
                         // 4. Enfocar el input después del scroll (pequeño delay para la animación)
                         if (searchInput) {
