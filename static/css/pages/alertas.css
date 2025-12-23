@@ -1,506 +1,524 @@
 /* ============================================================================
-   PÁGINA: ALERTAS DE PAGOS - Rediseño Card Style (Glassmorphism/Modern)
+   CENTRO de ALERTAS - Rediseño Moderno
+   Arquitectura: BEM (Block Element Modifier)
+   Design System: Integración con _variables.css y _themes.css
    ============================================================================ */
 
-/* ===== VARIABLES LOCALES ===== */
-:root {
-    --color-card-bg-dark: #1e293b;
-    --color-card-bg-darker: #0f172a;
-
-    /* Azul - Próximos */
-    --gradient-blue-header: linear-gradient(90deg, #1e3a8a 0%, #3b82f6 100%);
-    --color-blue-glow: rgba(59, 130, 246, 0.5);
-
-    /* Rojo - Vencidos */
-    --gradient-red-header: linear-gradient(90deg, #7f1d1d 0%, #ef4444 100%);
-    --gradient-red-card: linear-gradient(180deg, rgba(127, 29, 29, 0.2) 0%, rgba(15, 23, 42, 0) 100%);
-    --color-red-glow: rgba(239, 68, 68, 0.4);
-
-    --radius-card: 16px;
-    --radius-pill: 9999px;
-}
-
-/* ===== LAYOUT PRINCIPAL ===== */
-.seccion-principal {
+/* ===== 1. LAYOUT PRINCIPAL ===== */
+.alerts-page {
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
+    max-width: 1200px;
     margin: 0 auto;
-    max-width: 800px;
-    /* Ancho más controlado para las cards */
-    min-height: 100vh;
     padding: var(--space-6) var(--space-4);
+    animation: fadeIn var(--dur-slow) var(--ease-standard);
 }
 
-/* ===== ENCABEZADOS DE SECCIÓN (Pill style) ===== */
-.header-seccion {
-    align-items: center;
-    border-radius: var(--radius-pill);
-    color: white;
-    display: flex;
-    gap: var(--space-4);
-    margin-bottom: var(--space-6);
-    padding: var(--space-3) var(--space-5);
-    position: relative;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
-.titulo-seccion {
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-semibold);
+/* ===== 2. HEADER ===== */
+.alerts-page__header {
+    margin-bottom: var(--space-4);
+    text-align: left;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.alerts-page__title {
+    font-size: var(--fs-800);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    letter-spacing: -0.02em;
     margin: 0;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
-/* Header Azul (Próximos) */
-.header-proximos {
-    background: var(--gradient-blue-header);
-    border: 1px solid rgba(59, 130, 246, 0.3);
+.alerts-page__subtitle {
+    font-size: var(--fs-400);
+    color: var(--color-muted);
+    margin-top: var(--space-2);
+    max-width: 600px;
 }
 
-/* Header Rojo (Vencidos) */
-.header-vencidos {
-    background: var(--gradient-red-header);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-/* Iconos de Header */
-.header-icono {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.icono-badge {
-    background: var(--color-surface);
-    border-radius: 4px;
-    bottom: -2px;
-    color: var(--color-primary);
-    padding: 1px;
-    position: absolute;
-    right: -4px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-.header-icono-simple {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-
-/* ===== GRID DE CARDS ===== */
-.cards-grid {
-    display: flex;
-    flex-direction: column;
+/* ===== 3. KPI GRID ===== */
+.kpis-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: var(--space-4);
 }
 
-/* Contenedor de tarjeta - Mobile First (Grid Areas Compacto) */
-.card-alerta {
-    background: var(--color-card-bg);
-    border-radius: var(--radius-card);
-    display: grid;
-    /* Estructura Móvil: Arriba(ID+Fecha) -> Medio(Cliente) -> Abajo(Badge) */
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-        "id fecha"
-        "cliente cliente"
-        "estado estado";
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-3);
+.kpi-card {
     position: relative;
-    transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
-    overflow: hidden;
-}
-
-/* Columna 1: Info (ID + Cliente) */
-/* En móvil usamos display: contents para que los hijos participen en el grid padre */
-.card-col-info {
-    display: contents;
-}
-
-.card-col-info>.dato-fila:first-child {
-    grid-area: id;
-    /* El ID va arriba a la izquierda */
-    align-self: center;
-}
-
-.card-col-info>.dato-fila:last-child {
-    grid-area: cliente;
-    /* El Cliente va debajo ocupando todo el ancho */
-    padding-top: var(--space-1);
-}
-
-/* Columna 2: Fecha */
-.card-col-fecha {
-    grid-area: fecha;
-    /* La fecha va arriba a la derecha */
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    justify-self: end;
-    /* Pegado a la derecha */
-    text-align: right;
-
+    gap: var(--space-4);
+    padding: var(--space-6);
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    transition:
+        transform var(--dur-base) var(--ease-standard),
+        border-color var(--dur-base) var(--ease-standard),
+        box-shadow var(--dur-base) var(--ease-standard);
 }
 
-/* Ajuste móvil para alinear labels de fecha a la derecha */
-.card-col-fecha .fecha-info {
+.kpi-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-3);
+    border-color: rgba(var(--color-primary-rgb), 0.3);
+}
+
+.kpi-card__indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 6px;
+    height: 100%;
+}
+
+.kpi-card--danger .kpi-card__indicator {
+    background: var(--color-danger);
+}
+
+.kpi-card--warning .kpi-card__indicator {
+    background: var(--color-warning);
+}
+
+.kpi-card--success .kpi-card__indicator {
+    background: var(--color-success);
+}
+
+.kpi-card__content {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
 }
 
-/* Columna 3: Badge Estado */
-.card-col-estado {
-    grid-area: estado;
-    /* Badge abajo */
-    display: flex;
-    justify-content: center;
-    margin-top: var(--space-2);
-    width: 100%;
-}
-
-/* Escritorio: Restaurar layout de 3 columnas CLÁSICO */
-@media (min-width: 768px) {
-    .card-alerta {
-        display: grid;
-        /* Definir 3 columnas explícitas */
-        grid-template-columns: 1.5fr 1fr 1fr;
-        grid-template-rows: auto;
-        grid-template-areas: "col-info col-fecha col-estado";
-        align-items: center;
-        padding: var(--space-3) var(--space-5);
-        gap: var(--space-4);
-    }
-
-    /* 1. Columna Info: Recupera su caja y se pone en columna 1 */
-    .card-col-info {
-        display: flex;
-        flex-direction: column;
-        grid-area: col-info;
-        gap: var(--space-1);
-    }
-
-    /* Resetear hacks de móvil en los hijos */
-    .card-col-info>.dato-fila:first-child,
-    .card-col-info>.dato-fila:last-child {
-        grid-area: auto;
-        padding: 0;
-        align-self: auto;
-    }
-
-    /* 2. Columna Fecha: Se pone en columna 2 */
-    .card-col-fecha {
-        grid-area: col-fecha;
-        justify-self: start;
-        /* Alinear a la izquierda relativo a su columna */
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        text-align: left;
-        gap: var(--space-3);
-    }
-
-    .card-col-fecha .fecha-info {
-        align-items: flex-start;
-    }
-
-    /* 3. Columna Estado: Se pone en columna 3 */
-    .card-col-estado {
-        grid-area: col-estado;
-        display: flex;
-        justify-content: flex-end;
-        /* A la derecha total */
-        margin-top: 0;
-        width: auto;
-    }
-
-    .badge-dias {
-        width: auto;
-        min-width: auto;
-    }
-}
-
-/* ===== ESTILO DARK CARD (Base para ambos temas en modo oscuro) ===== */
-:root[data-theme="dark"] .card-alerta {
-    background: var(--color-card-bg-dark);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
-}
-
-/* Variante: Próximo (Azul/Dark) */
-.card-proximo:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-}
-
-:root[data-theme="dark"] .card-proximo {
-    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-}
-
-/* Variante: Vencido (Rojo con Glow) */
-.card-vencido {
-    position: relative;
-}
-
-:root[data-theme="dark"] .card-vencido {
-    background: var(--gradient-red-card);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-    box-shadow: 0 0 15px rgba(239, 68, 68, 0.15), inset 0 0 20px rgba(127, 29, 29, 0.2);
-}
-
-:root[data-theme="dark"] .card-vencido::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    background: #ef4444;
-    box-shadow: 0 0 8px #ef4444;
-}
-
-/* ===== CONTENIDO DE LA CARD ===== */
-
-/* Columna 1: Info */
-.dato-fila {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-
-.icono-dato {
-    color: var(--color-muted);
-    display: flex;
-    align-items: center;
-}
-
-.label-dato {
+.kpi-card__label {
     font-size: var(--fs-200);
-    color: var(--color-muted);
     font-weight: var(--font-weight-medium);
+    color: var(--color-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
 
-.valor-dato {
+.kpi-card__value {
+    font-size: var(--fs-600);
     font-weight: var(--font-weight-bold);
     color: var(--color-fg);
+    margin-top: var(--space-1);
 }
 
-.valor-cliente {
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-    font-size: var(--fs-400);
-}
-
-/* Columna 2: Fecha */
-.icono-fecha {
-    color: var(--color-text-body);
-}
-
-.icono-fecha.warn {
-    color: var(--color-warning);
-}
-
-.fecha-info {
+.kpi-card__icon {
     display: flex;
-    flex-direction: column;
-}
-
-.label-fecha {
-    font-size: var(--fs-100);
-    color: var(--color-muted);
-    text-transform: uppercase;
-}
-
-.valor-fecha {
-    font-weight: var(--font-weight-medium);
-    font-size: var(--fs-300);
-}
-
-/* Columna 3: Badge Estado */
-/* Ajuste en móvil para que el badge "respire" mejor */
-.badge-dias {
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
     border-radius: var(--radius-lg);
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-    min-width: 140px;
-    /* En móvil, ocupa todo el ancho disponible para verse mejor */
-    width: 100%;
-    max-width: 300px;
-    /* Pero no exageradamente ancho */
+    background: var(--color-surface);
+    color: var(--color-primary);
 }
 
-/* En Desktop, ancho automático */
-@media (min-width: 640px) {
-    .badge-dias {
-        width: auto;
-    }
+.kpi-card--danger .kpi-card__icon {
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
 }
 
-.badge-icono {
-    padding: var(--space-2) var(--space-3);
+.kpi-card--warning .kpi-card__icon {
+    color: var(--color-warning);
+    background: var(--color-warning-bg);
+}
+
+.kpi-card--success .kpi-card__icon {
+    color: var(--color-success);
+    background: var(--color-success-bg);
+}
+
+/* ===== 4. FILTER TABS ===== */
+.alerts-filters {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: var(--space-4);
+    flex-wrap: wrap;
 }
 
-.badge-texto {
-    padding: var(--space-2) var(--space-3);
-    display: flex;
-    flex-direction: column;
+.alerts-filter {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    flex: 1;
-    line-height: 1;
+    padding: var(--space-2) var(--space-4);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius);
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-muted);
+    cursor: pointer;
+    transition:
+        background var(--dur-fast) var(--ease-standard),
+        color var(--dur-fast) var(--ease-standard);
 }
 
-.dias-numero {
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-bold);
+.alerts-filter:hover {
+    background: var(--color-surface);
+    color: var(--color-fg);
 }
 
-.dias-label {
-    font-size: 10px;
-    text-transform: uppercase;
-    font-weight: var(--font-weight-bold);
-    white-space: nowrap;
+.alerts-filter--active {
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+    font-weight: var(--font-weight-semibold);
 }
 
-/* Estilos Badge Azul */
-.badge-azul .badge-icono {
-    background: #1e40af;
-    /* Azul oscuro */
-    color: white;
+.alerts-filter--active:hover {
+    background: var(--color-primary-hover);
+    color: var(--color-primary-contrast);
 }
 
-.badge-azul .badge-texto {
-    background: #3b82f6;
-    /* Azul brillante */
-    color: white;
-}
-
-/* Estilos Badge Rojo */
-.badge-rojo .badge-icono {
-    background: #991b1b;
-    /* Rojo oscuro */
-    color: white;
-}
-
-.badge-rojo .badge-texto {
-    background: #dc2626;
-    /* Rojo brillante */
-    color: white;
-}
-
-
-/* ===== HEADER GLOBAL ===== */
-/* ===== HEADER GLOBAL (Estilo Dashboard Unificado) ===== */
-.seccion-principal>header {
-    backdrop-filter: blur(10px);
+/* ===== 5. ALERTS SECTION ===== */
+.alerts-section {
+    background: var(--color-card-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-1);
-    margin-bottom: var(--space-6);
-    overflow: hidden;
-    padding: var(--space-6) var(--space-4);
-    position: relative;
-    text-align: center;
-    z-index: 10;
-}
-
-.seccion-principal>header::before {
-    background: linear-gradient(90deg,
-            var(--color-primary) 0%,
-            var(--color-accent) 25%,
-            var(--color-success) 50%,
-            var(--color-info) 75%,
-            var(--color-primary) 100%);
-    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
-    content: '';
-    height: 4px;
-    left: 0;
-    position: absolute;
-    right: 0;
-    top: 0;
-}
-
-.titulo-pagina {
-    align-items: center;
-    color: var(--color-fg);
-    display: flex;
-    font-size: var(--fs-700);
-    font-weight: var(--font-weight-bold);
-    gap: var(--space-3);
-    justify-content: center;
-    line-height: 1.2;
-    margin: 0;
-    text-align: center;
-}
-
-
-/* ===== ESTADOS DE CRISIS ===== */
-:root[data-crisis="medium"] .seccion-principal>header::before {
-    background: var(--color-warning);
-}
-
-:root[data-crisis="high"] .seccion-principal>header::before {
-    background: var(--color-danger);
-}
-
-/* ===== BOTÓN VOLVER (Layout solo) ===== */
-.navegacion-principal {
-    display: flex;
-    justify-content: center;
-    margin-top: var(--space-8);
-    padding-bottom: var(--space-6);
-    /* Posición normal al final del documento */
-    position: relative;
-    z-index: 1;
-}
-
-/* El estilo de .btn-volver se hereda globalmente de buttons.css */
-.btn-volver {
-    pointer-events: auto;
-}
-
-/* ===== MENSAJE VACÍO ===== */
-.mensaje-vacio {
-    text-align: center;
-    padding: var(--space-8);
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: var(--radius-card);
-    border: 2px dashed var(--color-border);
-}
-
-/* ===== ADAPTACIÓN A TEMA CLARO (LIGHT MODE) ===== */
-/* Forzamos estilos legibles si el usuario está en modo claro pero quiere mantener consistencia */
-:root[data-theme="light"] .card-alerta {
-    background: white;
-    border: 1px solid var(--color-border);
+    padding: var(--space-6);
     box-shadow: var(--shadow-2);
 }
 
-:root[data-theme="light"] .card-vencido {
-    background: #fef2f2;
-    /* Rojo muy suave */
-    border-color: #fecaca;
+.alerts-section__header-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
 }
 
-:root[data-theme="light"] .card-vencido::before {
-    background: #dc2626;
-    box-shadow: none;
+.alerts-section__title {
+    font-size: var(--fs-500);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-fg);
+    margin: 0;
 }
 
-:root[data-theme="light"] .valor-cliente {
-    color: var(--color-grey-900);
+.alerts-section__count {
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+    background: rgba(var(--color-primary-rgb), 0.1);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
 }
 
-:root[data-theme="light"] .icono-dato {
-    color: var(--color-grey-500);
+
+/* ===== 5. ALERTS TABLE ===== */
+.alerts-table__header {
+    display: none;
+    /* Mobile first */
+}
+
+@media (min-width: 768px) {
+    .alerts-table__header {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr 1fr;
+        gap: var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        background: var(--color-surface);
+        border-radius: var(--radius-lg);
+        margin-bottom: var(--space-2);
+        color: var(--color-muted);
+        font-size: var(--fs-200);
+        font-weight: var(--font-weight-bold);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .alerts-table__col--center {
+        text-align: center;
+    }
+}
+
+.alerts-table__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* Row Item */
+.alert-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    text-decoration: none;
+    color: inherit;
+    transition:
+        background var(--dur-fast) var(--ease-standard),
+        border-color var(--dur-fast) var(--ease-standard),
+        transform var(--dur-fast) var(--ease-standard);
+}
+
+.alert-item:hover {
+    background: var(--color-surface);
+    border-color: var(--color-primary);
+    transform: scale(1.005);
+}
+
+@media (min-width: 768px) {
+    .alert-item {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr 1fr;
+        align-items: center;
+        gap: var(--space-4);
+        padding: var(--space-4);
+    }
+}
+
+/* Avatar & Client Info */
+.alert-item__col--client {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+}
+
+.client-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    background: var(--gradient-primary);
+    color: white;
+    font-weight: var(--font-weight-bold);
+    border-radius: var(--radius-lg);
+    flex-shrink: 0;
+}
+
+.alert-item--vencido .client-avatar {
+    background: var(--color-danger);
+}
+
+.client-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.client-info__name {
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-fg);
+}
+
+.client-info__id {
+    font-size: var(--fs-200);
+    color: var(--color-muted);
+}
+
+/* Badges */
+.loan-badge {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-300);
+    color: var(--color-fg);
+    font-weight: var(--font-weight-semibold);
+}
+
+.loan-original {
+    display: block;
+    font-size: var(--fs-200);
+    color: var(--color-muted);
+    margin-top: var(--space-1);
+}
+
+/* Centered column content */
+.alert-item__col--center {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.alert-item__col--amount {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+}
+
+@media (max-width: 767px) {
+    .alert-item__col--center {
+        text-align: left;
+        align-items: flex-start;
+    }
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-bold);
+}
+
+.status-badge--danger {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+.status-badge--warning {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.status-badge__dot {
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 currentColor;
+    }
+
+    70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 6px transparent;
+    }
+
+    100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 transparent;
+    }
+}
+
+/* Amount & Arrow */
+.alert-item__col--amount {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+}
+
+.amount-arrow {
+    color: var(--color-muted);
+    transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.alert-item:hover .amount-arrow {
+    transform: translateX(4px);
+    color: var(--color-primary);
+}
+
+/* ===== 6. EMPTY STATE ===== */
+.alerts-empty {
+    padding: var(--space-16) var(--space-6);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.empty-circle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 96px;
+    background: var(--color-success-bg);
+    color: var(--color-success);
+    border-radius: var(--radius-full);
+    margin-bottom: var(--space-4);
+    box-shadow: 0 0 30px rgba(var(--color-success-rgb), 0.2);
+}
+
+.alerts-empty__title {
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin: 0;
+}
+
+.alerts-empty__text {
+    color: var(--color-muted);
+    max-width: 320px;
+}
+
+/* ===== 7. RESPONSIVE ADJUSTMENTS ===== */
+@media (max-width: 767px) {
+    .kpi-card {
+        padding: var(--space-4);
+    }
+
+    .alert-item {
+        position: relative;
+    }
+
+    .alert-item__col--amount {
+        border-top: 1px solid var(--color-border);
+        padding-top: var(--space-3);
+        margin-top: var(--space-1);
+    }
+}
+
+/* ===== 8. DARK MODE SPECIFICS ===== */
+:root[data-theme="dark"] .kpi-card {
+    background: rgba(var(--color-primary-rgb), 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .alerts-section {
+    background: #1a1b26;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .alert-item {
+    background: #1e1f2b;
+    border-color: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .alert-item:hover {
+    background: #25263a;
+    border-color: var(--color-primary);
+}
+
+:root[data-theme="dark"] .alerts-table__header {
+    background: #161722;
+}
+
+:root[data-theme="dark"] .alerts-filter {
+    color: rgba(255, 255, 255, 0.6);
+}
+
+:root[data-theme="dark"] .alerts-filter:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="dark"] .alerts-filter--active {
+    background: var(--color-primary);
+    color: #fff;
 }

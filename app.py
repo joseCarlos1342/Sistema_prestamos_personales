@@ -76,7 +76,7 @@ from db import (
     obtener_total_recuperado_mes, obtener_inversion_total, obtener_ganancias_totales,
     obtener_ganancias_extras, obtener_total_condonaciones,
     obtener_ganancias_mensuales, obtener_rotacion_cartera, obtener_comparativa_clientes,
-    obtener_alertas, obtener_alertas_vencidas, proyectar_cuotas, simular_prestamo,
+    obtener_alertas, obtener_alertas_vencidas, obtener_kpis_alertas, proyectar_cuotas, simular_prestamo,
     registrar_log, obtener_logs, obtener_estadisticas_logs, obtener_estadisticas_riesgo,
     obtener_intereses_totales_pendientes, obtener_intereses_totales_pendientes_corregido,
     condonar_interes_corriente, condonar_capital, esta_prestamo_completamente_saldado,
@@ -231,6 +231,14 @@ def safe_number_filter(value):
         return float(value) if value else 0.0
     except (ValueError, TypeError):
         return 0.0
+
+@app.template_filter('currency')
+def currency_filter(value):
+    """Formatea un valor como moneda."""
+    try:
+        return f"${float(value):,.2f}"
+    except (ValueError, TypeError):
+        return "$0.00"
 
 # Función helper para datetime timezone-aware
 def get_current_datetime():
@@ -2509,14 +2517,52 @@ def abonar():
 @login_required
 def alertas():
     """
-    Muestra alertas de pagos próximos y vencidos.
-    
-    Returns:
-        Plantilla renderizada con datos de alertas
+    Muestra alertas de pagos próximos y vencidos en una interfaz unificada.
     """
-    alertas_proximas = obtener_alertas()
-    vencidos = obtener_alertas_vencidas()
-    return render_template("alertas.html", alertas=alertas_proximas, vencidos=vencidos)
+    # 1. Obtener datos crudos
+    proximos = obtener_alertas()  # List[Tuple[id, cliente, fecha, dias, saldo]]
+    vencidos = obtener_alertas_vencidas() # List[Tuple[id, cliente, fecha, dias, saldo]]
+    
+    # 2. Unificar y procesar alertas
+    alertas_unificadas = []
+    
+    # Procesar próximos
+    for a in proximos:
+        alertas_unificadas.append({
+            'id': a[0],
+            'cliente': a[1],
+            'fecha': a[2],
+            'dias': a[3],
+            'saldo': a[4],
+            'vencido': False,
+            'urgencia': -a[3] # Urgencia: 0 para hoy, -1 para mañana...
+        })
+        
+    # Procesar vencidos
+    for v in vencidos:
+        alertas_unificadas.append({
+            'id': v[0],
+            'cliente': v[1],
+            'fecha': v[2],
+            'dias': v[3],
+            'saldo': v[4],
+            'vencido': True,
+            'urgencia': v[3] # Urgencia: 1 para ayer, 2 para anteayer...
+        })
+        
+    # 3. Ordenar por urgencia (más urgente primero)
+    # Los vencidos tienen urgencia > 0 (dias vencidos), ordenados de mayor a menor
+    # Los próximos tienen urgencia <= 0 (-dias restantes), ordenados de mayor a menor (0 es hoy, -1 es mañana)
+    alertas_unificadas.sort(key=lambda x: x['urgencia'], reverse=True)
+    
+    # 4. Obtener KPIs
+    estadisticas = obtener_kpis_alertas()
+    
+    return render_template(
+        "alertas.html", 
+        alertas_lista=alertas_unificadas, 
+        estadisticas=estadisticas
+    )
 
 
 @app.route("/historial/<int:prestamo_id>")
@@ -4515,7 +4561,8 @@ def _calcular_metricas_cartera() -> Dict[str, float]:
 
 def _calcular_cartera_vencida(vencidos: List) -> float:
     """Calcula el total de cartera vencida."""
-    return sum(obtener_saldo_pendiente(id) for id, _, _, _ in vencidos)
+    # vencidos ahora contiene (id, cliente, fecha, dias, saldo)
+    return sum(v[4] for v in vencidos)
 
 
 def _calcular_indicadores_dashboard(

@@ -1763,12 +1763,12 @@ def obtener_comparativa_clientes() -> List[Tuple[str, float]]:
 
 # ==================== ALERTAS Y VENCIMIENTOS ====================
 
-def obtener_alertas() -> List[Tuple[int, str, str, int]]:
+def obtener_alertas() -> List[Tuple[int, str, str, int, float]]:
     """
     Retorna préstamos con pagos próximos (0-3 días).
     
     Returns:
-        Lista de tuplas (id, cliente, fecha_pago, dias_restantes)
+        Lista de tuplas (id, cliente, fecha_pago, dias_restantes, monto_pendiente)
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
@@ -1800,18 +1800,20 @@ def obtener_alertas() -> List[Tuple[int, str, str, int]]:
             dias = (proximo - hoy).days
             
             # Si está en el rango de alerta (0-3 días) y tiene saldo pendiente
-            if 0 <= dias <= 3 and obtener_saldo_pendiente(pid) > 0:
-                alertas.append((pid, cliente, proximo.strftime("%Y-%m-%d"), dias))
+            if 0 <= dias <= 3:
+                saldo = obtener_saldo_pendiente(pid)
+                if saldo > 0:
+                    alertas.append((pid, cliente, proximo.strftime("%Y-%m-%d"), dias, saldo))
                 
     return alertas
 
 
-def obtener_alertas_vencidas() -> List[Tuple[int, str, str, int]]:
+def obtener_alertas_vencidas() -> List[Tuple[int, str, str, int, float]]:
     """
     Retorna préstamos con pagos vencidos (fecha pasada y saldo > 0).
     
     Returns:
-        Lista de tuplas (id, cliente, fecha_vencimiento, dias_vencidos)
+        Lista de tuplas (id, cliente, fecha_vencimiento, dias_vencidos, monto_pendiente)
     """
     with get_db_connection() as conn:
         cursor = conn.cursor()
@@ -1843,10 +1845,47 @@ def obtener_alertas_vencidas() -> List[Tuple[int, str, str, int]]:
             dias_vencido = (hoy - proximo).days
             
             # Si está vencido y tiene saldo pendiente
-            if dias_vencido > 0 and obtener_saldo_pendiente(pid) > 0:
-                vencidos.append((pid, cliente, proximo.strftime("%Y-%m-%d"), dias_vencido))
+            if dias_vencido > 0:
+                saldo = obtener_saldo_pendiente(pid)
+                if saldo > 0:
+                    vencidos.append((pid, cliente, proximo.strftime("%Y-%m-%d"), dias_vencido, saldo))
                 
     return vencidos
+
+
+def obtener_kpis_alertas() -> Dict[str, Any]:
+    """
+    Calcula las métricas KPI para el Centro de Alertas.
+    
+    Returns:
+        Dict con:
+        - cartera_mora: Suma total de saldos de préstamos vencidos
+        - proximos_vencimientos: Cantidad de alertas próximas (0-3 días)
+        - tasa_recuperacion: Porcentaje de capital recuperado vs prestado
+    """
+    alertas_loc = obtener_alertas()
+    vencidos_loc = obtener_alertas_vencidas()
+    
+    cartera_mora = sum(v[4] for v in vencidos_loc)
+    proximos_count = len(alertas_loc)
+    
+    # Tasa de recuperación global
+    total_prestado = obtener_inversion_total()
+    
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        # Sumar solo abonos a capital (o todos los abonos si queremos tasa sobre total recibido)
+        # Usualmente es (Capital Recuperado / Capital Prestado)
+        cursor.execute("SELECT SUM(monto) FROM abonos WHERE tipo IN ('capital', 'total', 'capital_interes')")
+        total_recuperado = cursor.fetchone()[0] or 0
+        
+    tasa_recuperacion = (total_recuperado / total_prestado * 100) if total_prestado > 0 else 0
+    
+    return {
+        "cartera_mora": round(cartera_mora, 2),
+        "proximos_vencimientos": proximos_count,
+        "tasa_recuperacion": round(tasa_recuperacion, 1)
+    }
 
 
 # ==================== REGISTRO DE LOGS ====================
