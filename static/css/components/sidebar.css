@@ -184,7 +184,29 @@
         flex: 1;
         margin-top: 32px;
         /* Added to clear the toggle button */
+        padding-bottom: 24px;
+        /* Ensure space before footer divider */
         /* Pushes footer down */
+    }
+
+    .sidebar-tools-section {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        /* Gap between tool links */
+        margin-top: 24px;
+        padding-top: 16px;
+        border-top: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .sidebar-section-header {
+        color: var(--color-fg-muted, #64748b);
+        padding: 0 16px;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 8px;
+        display: block;
     }
 
     .sidebar-link {

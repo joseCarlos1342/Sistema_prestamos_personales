@@ -4,14 +4,13 @@
 
 /* ===== LOCAL VARIABLES & OVERRIDES ===== */
 :root {
-    /* Login Specific Colors */
-    --login-brand-bg: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%);
-    /* Lighter Blue Gradient for Brand Card */
-    --login-bg-page: #F3F4F6;
-    --login-card-bg: #FFFFFF;
-    --login-input-bg: #F3F4F6;
-    --login-btn-green: #388E3C;
-    --login-btn-green-hover: #2E7D32;
+    /* Login Specific Colors - Purple Premium */
+    --login-brand-bg: linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%);
+    --login-bg-page: #0f172a;
+    --login-card-bg: rgba(30, 41, 59, 0.7);
+    --login-input-bg: rgba(15, 23, 42, 0.5);
+    --login-primary: #8b5cf6;
+    --login-primary-hover: #7c3aed;
 
     /* Dimensions */
     --card-radius: 24px;
@@ -24,7 +23,8 @@ body {
     min-height: 100vh;
 }
 
-header#navigation {
+header#navigation,
+.mobile-only-header {
     display: none !important;
 }
 
@@ -39,41 +39,45 @@ main.container {
 
 .login-layout {
     display: flex;
-    /* Flex row for floating cards */
-    flex-direction: column;
-    /* Default stack for mobile */
-    align-items: center;
+    flex-direction: row;
+    align-items: stretch;
     justify-content: center;
     width: 100%;
-    max-width: 1100px;
-    padding: 1rem;
-    gap: 1rem;
-    /* Gap between stacked cards */
+    max-width: 900px;
+    padding: 2rem;
+    gap: 1.5rem;
 }
 
 /* ============================================================================
    CARD 1: BRAND PANEL (FLOATING)
    ============================================================================ */
 .brand-panel {
-    display: none;
-    /* Hidden on mobile */
+    display: flex;
     background: var(--login-brand-bg);
     color: white;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     padding: 3rem;
+    border-radius: var(--card-radius);
+    box-shadow: 0 15px 40px -12px rgba(124, 58, 237, 0.4);
+    flex: 1;
+    /* Pure equal flex */
+    min-width: 0;
+    /* Allow shrinking */
     position: relative;
     overflow: hidden;
+}
 
-    /* Card Styles */
-    border-radius: var(--card-radius);
-    box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.4);
-    /* Blue colored shadow */
-    width: 100%;
-    max-width: 450px;
-    aspect-ratio: 1/1;
-    /* Roughly square as per mockup */
+.brand-panel::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 60%);
+    pointer-events: none;
 }
 
 .brand-content {
@@ -141,23 +145,26 @@ main.container {
    CARD 2: LOGIN FORM (FLOATING)
    ============================================================================ */
 .login-right-panel {
-    width: 100%;
-    max-width: 450px;
-    /* Match left panel width */
+    flex: 1;
+    /* Pure equal flex */
+    min-width: 0;
+    /* Allow shrinking */
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: stretch;
 }
 
 .login-container-card {
-    background-color: var(--login-card-bg);
-    padding: 2.5rem;
+    background: var(--login-card-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: 3rem 2.5rem;
     border-radius: var(--card-radius);
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
     width: 100%;
-    position: relative;
-
-    /* Make it squarer to match brand panel */
-    min-height: 450px;
+    height: 100%;
+    /* Fill container height */
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -166,24 +173,38 @@ main.container {
 /* Auth Header */
 .seccion-auth-header {
     text-align: center;
-    margin-bottom: 2rem;
-    display: flex;
+    margin-bottom: 2.5rem;
+    background: transparent !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.auth-header-wrapper {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    display: inline-flex;
     flex-direction: column;
     align-items: center;
+    padding-bottom: 1rem;
+    position: relative;
+}
 
-    /* Apply styles to the Main Container as requested ("sobre todo el titulo") */
-    background: #F3F4F6;
-    padding: 1.5rem 2rem;
-    border-radius: 24px;
-    /* Big rounded corners, not full pill (999px) to avoid football shape with multi-line */
-    width: fit-content;
-    margin-left: auto;
-    margin-right: auto;
+.auth-header-wrapper::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: 40px;
+    height: 3px;
+    background: var(--login-primary);
+    border-radius: 99px;
 }
 
 .auth-header-content {
-    background: transparent;
-    /* Remove from inner */
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
     padding: 0;
     border-radius: 0;
     display: inline-flex;
@@ -198,15 +219,17 @@ main.container {
 .lock-icon {
     width: 22px;
     height: 22px;
-    color: #4B5563;
+    color: var(--login-primary);
+    /* Use primary color */
     margin: 0;
     flex-shrink: 0;
 }
 
 .auth-title {
-    font-size: 1.15rem;
+    font-size: 1.4rem;
+    /* Slightly larger */
     font-weight: 700;
-    color: #1F2937;
+    color: white;
     margin: 0;
     line-height: 1.2;
 }
@@ -238,23 +261,22 @@ main.container {
 
 .form-group input {
     width: 100%;
-    padding: 0.875rem 1.25rem;
-    border-radius: 99px;
+    padding: 1rem 1.25rem;
+    border-radius: var(--radius-xl);
     background-color: var(--login-input-bg);
-    border: 1px solid transparent;
-    /* No border initially for cleaner look */
-    color: #1F2937;
-    font-size: 0.95rem;
-    transition: all 0.2s;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: white;
+    font-size: 1rem;
+    transition: all 0.3s ease;
     box-sizing: border-box;
-    border: 1px solid #E5E7EB;
 }
 
 .form-group input:focus {
     outline: none;
-    background-color: #FFFFFF;
-    border-color: #3B82F6;
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+    background-color: rgba(15, 23, 42, 0.8);
+    border-color: var(--login-primary);
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.2);
+    transform: translateY(-2px);
 }
 
 
@@ -286,6 +308,11 @@ main.container {
 }
 
 /* Hide form errors by default - Only show via JS when there's an error */
+.form-group {
+    position: relative;
+    /* Base for absolute error */
+}
+
 .form-error {
     display: none;
 }
@@ -294,8 +321,15 @@ main.container {
     display: block;
     color: #DC2626;
     font-size: 0.75rem;
-    margin-top: 0.25rem;
-    margin-left: 0.5rem;
+    position: absolute;
+    bottom: -18px;
+    right: 12px;
+    font-weight: 600;
+}
+
+.form-error::before {
+    content: none !important;
+    display: none !important;
 }
 
 /* Checkbox */
@@ -309,7 +343,7 @@ main.container {
 .remember-checkbox {
     width: 16px;
     height: 16px;
-    accent-color: #2563EB;
+    accent-color: var(--login-primary);
 }
 
 .remember-label {
@@ -321,21 +355,26 @@ main.container {
 /* Button */
 .btn-login {
     width: 100%;
-    padding: 0.875rem;
-    background-color: var(--login-btn-green);
-    color: white;
-    font-weight: 600;
+    padding: 1.125rem;
+    /* More presence */
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%) !important;
+    color: white !important;
+    font-weight: 700;
     font-size: 1rem;
-    border: none;
-    border-radius: 99px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border: none !important;
+    border-radius: 16px;
+    /* Match inputs */
     cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+    box-shadow: 0 10px 20px -5px rgba(124, 58, 237, 0.5);
 }
 
 .btn-login:hover {
-    background-color: var(--login-btn-green-hover);
-    transform: translateY(-1px);
+    transform: translateY(-3px);
+    box-shadow: 0 15px 30px -8px rgba(124, 58, 237, 0.6);
+    filter: brightness(1.1);
 }
 
 .auth-footer {
@@ -345,27 +384,85 @@ main.container {
 
 .auth-link {
     font-size: 0.875rem;
-    color: #2563EB;
+    color: var(--login-primary);
     text-decoration: none;
-    font-weight: 500;
+    font-weight: 600;
+    transition: color 0.2s;
+}
+
+.auth-link:hover {
+    color: white;
 }
 
 /* ============================================================================
-   DESKTOP (Flex Row of Floating Cards)
+   LIGHT MODE OVERRIDES
    ============================================================================ */
-@media (min-width: 1024px) {
-    .login-layout {
-        flex-direction: row;
-        align-items: center;
-        justify-content: center;
-        gap: 4rem;
-        /* Big gap between the two floating pills */
-    }
+:root:not([data-theme="dark"]) body {
+    background-color: #f1f5f9;
+}
 
-    .brand-panel {
-        display: flex;
-        /* It has its own constraints defined above */
-    }
+:root:not([data-theme="dark"]) .brand-panel {
+    background: linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%);
+    box-shadow: 0 20px 50px -15px rgba(124, 58, 237, 0.3);
+}
+
+:root:not([data-theme="dark"]) .login-container-card {
+    background-color: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.15);
+}
+
+:root:not([data-theme="dark"]) .seccion-auth-header {
+    background: transparent !important;
+}
+
+:root:not([data-theme="dark"]) .auth-title {
+    color: #1e293b !important;
+}
+
+:root:not([data-theme="dark"]) .lock-icon {
+    color: var(--login-primary);
+}
+
+:root:not([data-theme="dark"]) .form-group label {
+    color: #475569;
+}
+
+:root:not([data-theme="dark"]) .form-group input {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #1e293b;
+}
+
+:root:not([data-theme="dark"]) .form-group input:focus {
+    border-color: var(--login-primary);
+    background-color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.15);
+}
+
+:root:not([data-theme="dark"]) .form-group input::placeholder {
+    color: #94a3b8;
+}
+
+:root:not([data-theme="dark"]) .remember-label {
+    color: #475569;
+}
+
+:root:not([data-theme="dark"]) .auth-link {
+    color: var(--login-primary);
+}
+
+:root:not([data-theme="dark"]) .auth-link:hover {
+    color: var(--login-primary-hover);
+    text-decoration: underline;
+}
+
+:root:not([data-theme="dark"]) .auth-subtitle {
+    color: #64748b;
+}
+
+:root:not([data-theme="dark"]) .brand-features li {
+    color: rgba(255, 255, 255, 0.95);
 }
 
 /* ============================================================================
@@ -377,10 +474,8 @@ main.container {
 }
 
 :root[data-theme="dark"] .brand-panel {
-    background: #1E3A8A;
-    /* Deep Blue, flat or subtle gradient */
-    box-shadow: none;
-    /* Cleaner in dark mode */
+    background: linear-gradient(135deg, #1e1b4b 0%, #7c3aed 100%);
+    box-shadow: 0 0 40px rgba(124, 58, 237, 0.2);
 }
 
 
@@ -394,8 +489,7 @@ main.container {
 
 /* New Header Container Dark Mode */
 :root[data-theme="dark"] .seccion-auth-header {
-    background-color: #111827;
-    /* Darker than card */
+    background-color: transparent !important;
 }
 
 /* Remove obsolete .auth-header-content override, it's transparent now */
@@ -420,8 +514,9 @@ main.container {
 }
 
 :root[data-theme="dark"] .form-group input:focus {
-    border-color: #60A5FA;
+    border-color: var(--login-primary);
     background-color: #1F2937;
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.2);
 }
 
 :root[data-theme="dark"] .form-group label,
@@ -431,7 +526,7 @@ main.container {
 }
 
 :root[data-theme="dark"] .auth-link {
-    color: #60A5FA;
+    color: var(--login-primary);
 }
 
 /* ============================================================================

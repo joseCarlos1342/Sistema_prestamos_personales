@@ -1,740 +1,645 @@
 /* ============================================================================
-   SIMULADOR - ESTILOS ESPECÍFICOS
+   SIMULADOR - REDISEÑO PREMIUM
+   Siguiendo el patrón de nuevo.css con 2 columnas y summary widget
    ============================================================================ */
 
-/* ===== ERROR MESSAGE ===== */
-.error-message {
-    color: #dc2626;
-    font-weight: 600;
-    text-align: center;
-    padding: 20px;
+/* --- Page Specific Variables --- */
+:root {
+    /* Light Mode */
+    --sim-bg-surface: #ffffff;
+    --sim-bg-input: #f1f5f9;
+    --sim-border-input: #e2e8f0;
+    --sim-text-primary: #0f172a;
+    --sim-text-secondary: #64748b;
+    --sim-text-placeholder: #94a3b8;
+
+    --sim-accent: #7F13EC;
+    --sim-accent-hover: #6D11D0;
+    --sim-accent-dark: #5B21B6;
+    --sim-accent-light: rgba(127, 19, 236, 0.1);
+    --sim-accent-glow: 0 0 20px rgba(127, 19, 236, 0.35);
+
+    --sim-shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    --sim-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+
+    --sim-radius-field: 0.75rem;
+    --sim-radius-card: 1rem;
 }
 
-/* ===== PREVIEW MODE ===== */
+/* Dark Mode Overrides */
+:root[data-theme="dark"] {
+    --sim-bg-surface: #1e293b;
+    --sim-bg-input: #0f172a;
+    --sim-border-input: #334155;
+    --sim-text-primary: #f1f5f9;
+    --sim-text-secondary: #cbd5e1;
+    --sim-text-placeholder: #64748b;
+
+    --sim-accent-light: rgba(127, 19, 236, 0.2);
+    --sim-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 6px -1px rgba(0, 0, 0, 0.25);
+}
+
+/* --- Layout Structure --- */
+.simulator-container {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+    min-height: auto;
+}
+
+/* --- Header --- */
+.simulator-header {
+    margin-bottom: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+}
+
+.simulator-header h1 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--sim-text-primary);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    justify-content: flex-start;
+}
+
+.simulator-header h1 svg {
+    color: var(--sim-accent);
+    width: 32px;
+    height: 32px;
+}
+
+/* --- Main Grid --- */
+.simulator-main {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    align-items: start;
+}
+
+@media (min-width: 1024px) {
+    .simulator-main {
+        grid-template-columns: 7fr 5fr;
+    }
+}
+
+/* --- Calculator Form Card --- */
+.calculator-form {
+    background-color: var(--sim-bg-surface);
+    border-radius: var(--sim-radius-card);
+    padding: 2rem;
+    box-shadow: var(--sim-shadow-card);
+    border: 1px solid var(--sim-border-input);
+}
+
+.calculator-form::before {
+    display: none;
+}
+
+/* --- Calculator Screen (LCD Display) --- */
+.calculator-screen {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border: 1px solid #334155;
+    border-radius: var(--sim-radius-card);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3);
+    position: relative;
+    overflow: hidden;
+}
+
+.calculator-screen::before {
+    content: '';
+    position: absolute;
+    top: -2rem;
+    right: -2rem;
+    width: 6rem;
+    height: 6rem;
+    background: rgba(127, 19, 236, 0.15);
+    border-radius: 50%;
+    filter: blur(30px);
+    pointer-events: none;
+}
+
+.screen-title {
+    color: #94a3b8;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin: 0 0 0.75rem 0;
+    text-align: left;
+}
+
+.screen-display {
+    color: #10b981;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    font-size: 1.125rem;
+    font-weight: 600;
+    padding: 0;
+    background: transparent;
+    border: none;
+    text-align: left;
+    min-height: auto;
+    box-shadow: none;
+}
+
+/* --- Calculator Controls --- */
+.calculator-controls {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.calculator-controls fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 1.25rem;
+}
+
+/* --- Input Groups --- */
+.calc-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.calc-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--sim-text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.calc-label svg {
+    color: var(--sim-accent);
+    width: 18px;
+    height: 18px;
+}
+
+.calc-input,
+.calc-select {
+    width: 100%;
+    height: 3rem;
+    background-color: var(--sim-bg-input);
+    border: 1px solid var(--sim-border-input);
+    border-radius: var(--sim-radius-field);
+    padding: 0 1rem;
+    font-size: 1rem;
+    color: var(--sim-text-primary);
+    font-weight: 500;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    box-shadow: var(--sim-shadow-sm);
+}
+
+.calc-input:focus,
+.calc-select:focus {
+    outline: none;
+    border-color: var(--sim-accent);
+    box-shadow: 0 0 0 3px var(--sim-accent-light);
+    background-color: var(--sim-bg-surface);
+}
+
+.calc-input::placeholder {
+    color: var(--sim-text-placeholder);
+}
+
+.calc-help {
+    color: var(--sim-text-placeholder);
+    font-size: 0.75rem;
+    font-style: normal;
+    margin-top: 0.25rem;
+}
+
+/* --- Calculate Button --- */
+.calc-button {
+    width: 100%;
+    height: 3.25rem;
+    background: linear-gradient(135deg, var(--sim-accent) 0%, var(--sim-accent-dark) 100%);
+    color: white;
+    border: none;
+    border-radius: 9999px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--sim-accent-glow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    transition: all 0.2s ease;
+    margin-top: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.calc-button::before {
+    display: none;
+}
+
+.calc-button:hover {
+    background: linear-gradient(135deg, var(--sim-accent-hover) 0%, #4C1D95 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 0 30px rgba(127, 19, 236, 0.5);
+}
+
+.calc-button svg {
+    width: 20px;
+    height: 20px;
+}
+
+/* --- Results Panel --- */
+.results-display {
+    background-color: var(--sim-bg-surface);
+    border-radius: var(--sim-radius-card);
+    padding: 1.5rem;
+    box-shadow: var(--sim-shadow-card);
+    border: 1px solid var(--sim-border-input);
+    position: sticky;
+    top: 2rem;
+}
+
 .results-display.preview-mode {
     opacity: 0.6;
 }
 
-/* ===== DETALLE DE CUOTAS SECTION ===== */
+.results-header {
+    text-align: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--sim-border-input);
+}
+
+.results-header h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--sim-text-primary);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.results-header h2 svg {
+    color: var(--sim-accent);
+}
+
+/* --- Payment Highlight Box --- */
+.payment-highlight {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border-radius: var(--sim-radius-card);
+    padding: 1.5rem;
+    border: 1px solid #334155;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+
+.payment-highlight::before {
+    content: '';
+    position: absolute;
+    top: -2rem;
+    right: -2rem;
+    width: 6rem;
+    height: 6rem;
+    background: rgba(127, 19, 236, 0.2);
+    border-radius: 50%;
+    filter: blur(30px);
+    pointer-events: none;
+}
+
+.payment-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-bottom: 0.5rem;
+}
+
+.payment-amount {
+    font-size: 2rem;
+    font-weight: 900;
+    color: white;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.payment-amount .currency {
+    font-size: 1rem;
+    color: #64748b;
+    margin-right: 0.25rem;
+}
+
+/* --- Results Grid --- */
+.results-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.result-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--sim-border-input);
+    background: transparent;
+    border-radius: 0;
+    transition: none;
+    transform: none;
+}
+
+.result-item:last-child {
+    border-bottom: none;
+}
+
+.result-item:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--sim-border-input);
+}
+
+.result-item.highlight {
+    background: var(--sim-accent-light);
+    border-radius: var(--sim-radius-field);
+    padding: 1rem;
+    border: 1px solid rgba(127, 19, 236, 0.2);
+    margin-top: 0.5rem;
+    transform: none;
+}
+
+.result-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--sim-text-secondary);
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.result-value {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--sim-text-primary);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.result-item.highlight .result-value {
+    color: var(--sim-accent);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+/* --- PDF Button --- */
+.pdf-button {
+    width: 100%;
+    height: 3rem;
+    background: linear-gradient(135deg, var(--sim-accent) 0%, var(--sim-accent-dark) 100%);
+    color: white;
+    border: none;
+    border-radius: var(--sim-radius-field);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--sim-accent-glow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    transition: all 0.2s ease;
+    margin-top: 1rem;
+}
+
+.pdf-button:hover {
+    background: linear-gradient(135deg, var(--sim-accent-hover) 0%, #4C1D95 100%);
+    transform: translateY(-1px);
+}
+
+/* --- Navigation --- */
+.navegacion-principal {
+    display: none;
+}
+
+/* --- Error Message --- */
+.error-message {
+    color: #ef4444;
+    font-weight: 600;
+    text-align: center;
+    padding: 1.5rem;
+    background: rgba(239, 68, 68, 0.1);
+    border-radius: var(--sim-radius-field);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* ============================================================================
+   DETALLE DE CUOTAS
+   ============================================================================ */
+
 .detalle-section {
     max-width: 1200px;
-    margin: 32px auto 0;
-    padding: 0 16px;
+    margin: 2rem auto 0;
+    padding: 0;
 }
 
 .detalle-container {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%);
-    backdrop-filter: blur(20px);
-    border: 2px solid #e2e8f0;
-    border-radius: 20px;
-    padding: 32px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    background-color: var(--sim-bg-surface);
+    border-radius: var(--sim-radius-card);
+    padding: 2rem;
+    box-shadow: var(--sim-shadow-card);
+    border: 1px solid var(--sim-border-input);
     overflow-x: auto;
 }
 
 .detalle-title {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
     font-weight: 700;
-    color: #1e293b;
-    text-align: center;
-    margin: 0 0 24px 0;
+    color: var(--sim-text-primary);
+    margin: 0 0 1.5rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: left;
 }
 
-/* ===== TABLA DE DETALLE ===== */
+.detalle-title svg {
+    color: var(--sim-accent);
+}
+
+/* --- Table --- */
 .detalle-table {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.875rem;
-    min-width: 700px;
-}
-
-/* Wrapper para tabla responsive */
-.table-wrapper {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    border-radius: 12px;
+    min-width: 600px;
 }
 
 .table-header {
-    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    background: linear-gradient(135deg, var(--sim-accent) 0%, var(--sim-accent-dark) 100%);
 }
 
 .table-th {
     color: white;
-    padding: 16px 12px;
+    padding: 1rem 0.75rem;
     text-align: center;
-    font-weight: 700;
+    font-weight: 600;
     font-size: 0.75rem;
     text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 
 .table-row {
-    border-bottom: 1px solid #f1f5f9;
-    transition: all 150ms ease;
+    border-bottom: 1px solid var(--sim-border-input);
+    transition: background 0.15s ease;
 }
 
 .table-row:hover {
-    background: #f8fafc;
-}
-
-.table-row + .table-row {
-    margin-top: 2px;
-}
-
-.table-row.even {
-    background: #ffffff;
-}
-
-.table-row.odd {
-    background: #fefefe;
+    background: var(--sim-accent-light);
 }
 
 .table-td {
-    padding: 16px 12px;
+    padding: 1rem 0.75rem;
     text-align: center;
-    color: #374151;
-    font-family: 'Courier New', monospace;
-    border-bottom: 1px solid #f1f5f9;
+    color: var(--sim-text-primary);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.875rem;
+    border-bottom: 1px solid var(--sim-border-input);
 }
 
 .table-td.td-numero {
     font-weight: 600;
+    color: var(--sim-accent);
 }
 
 .table-td.td-total {
-    color: #1d4ed8;
+    color: var(--sim-accent);
     font-weight: 700;
-    background: rgba(59, 130, 246, 0.1);
+    background: var(--sim-accent-light);
 }
 
-/* ===== LAYOUT PRINCIPAL ===== */
-.simulator-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 32px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-    min-height: 100vh;
-}
+/* ============================================================================
+   RESPONSIVE
+   ============================================================================ */
 
-/* ===== HEADER PRINCIPAL ===== */
-.simulator-header {
-    background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%);
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(59, 130, 246, 0.15);
-    border-radius: 16px;
-    padding: 32px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-    box-shadow:
-        0 4px 6px -1px rgba(0, 0, 0, 0.1),
-        0 2px 4px -1px rgba(0, 0, 0, 0.06);
-}
-
-.simulator-header::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg,
-        #3b82f6 0%,
-        #10b981 50%,
-        #8b5cf6 100%);
-    border-radius: 16px 16px 0 0;
-}
-
-.simulator-header h1 {
-    font-size: 2.25rem;
-    font-weight: 800;
-    color: #1e293b;
-    margin: 0;
-    line-height: 1.2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-}
-
-/* ===== ÁREA PRINCIPAL ===== */
-.simulator-main {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 48px;
-    align-items: start;
-}
-
-/* ===== CALCULADORA (FORMULARIO) ===== */
-.calculator-form {
-    background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%);
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(59, 130, 246, 0.2);
-    border-radius: 20px;
-    padding: 32px 28px;
-    box-shadow:
-        0 4px 12px rgba(0, 0, 0, 0.1),
-        0 4px 6px -1px rgba(0, 0, 0, 0.06);
-    position: relative;
-    overflow: hidden;
-}
-
-.calculator-form::before {
-    content: '';
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 60px;
-    height: 4px;
-    background: linear-gradient(90deg, #3b82f6 0%, #10b981 100%);
-    border-radius: 2px;
-}
-
-
-.calculator-screen {
-    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-    border: 2px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 24px;
-    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
-    position: relative;
-}
-
-.calculator-screen::before {
-    content: '🧮';
-    position: absolute;
-    top: 8px;
-    right: 12px;
-    font-size: 1.2rem;
-    opacity: 0.7;
-}
-
-.screen-title {
-    color: #475569;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    margin: 0 0 8px 0;
-    text-align: center;
-}
-
-.screen-display {
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-    color: #10b981;
-    font-family: 'Courier New', monospace;
-    font-size: 1.25rem;
-    font-weight: 600;
-    padding: 12px 16px;
-    border-radius: 8px;
-    border: 1px solid #64748b;
-    text-align: center;
-    min-height: 40px;
-    align-items: center;
-    justify-content: flex-end;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-/* ===== CONTROLES DE CALCULADORA ===== */
-.calculator-controls {
-    display: grid;
-    gap: 16px;
-}
-
-.calc-input-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.calc-label {
-    color: #374151;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.calc-input, .calc-select {
-    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-    color: #1e293b;
-    border: 2px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 16px 18px;
-    font-size: 1.125rem;
-    font-weight: 600;
-    font-family: 'Courier New', monospace;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.1),
-        0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-.calc-input:focus, .calc-select:focus {
-    outline: none;
-    border-color: #3b82f6;
-    box-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.1),
-        0 0 0 3px rgba(59, 130, 246, 0.2),
-        0 4px 12px rgba(59, 130, 246, 0.15);
-    background: linear-gradient(135deg, #ffffff 0%, #fefeff 100%);
-}
-
-.calc-input::placeholder {
-    color: #9ca3af;
-    font-style: italic;
-}
-
-.calc-help {
-    color: #6b7280;
-    font-size: 0.75rem;
-    font-style: italic;
-    margin-top: 4px;
-}
-
-/* ===== BOTÓN CALCULAR ===== */
-.calc-button {
-    background: linear-gradient(135deg,
-        #3b82f6 0%,
-        #1d4ed8 100%);
-    color: white;
-    border: 1px solid transparent;
-    border-radius: 16px;
-    padding: 14px 24px;
-    font-size: 1rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    cursor: pointer;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow:
-        0 8px 25px -8px rgba(59, 130, 246, 0.3),
-        0 4px 6px -1px rgba(0, 0, 0, 0.1);
-    position: relative;
-    overflow: hidden;
-    margin-top: 24px;
-}
-
-.calc-button::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.2) 50%,
-        transparent 100%);
-    transition: left 600ms ease;
-}
-
-.calc-button:hover {
-    transform: translateY(-2px);
-    box-shadow:
-        0 12px 35px -8px rgba(59, 130, 246, 0.4),
-        0 8px 15px -3px rgba(0, 0, 0, 0.15);
-    background: linear-gradient(135deg,
-        #2563eb 0%,
-        #1e40af 100%);
-}
-
-.calc-button:hover::before {
-    left: 100%;
-}
-
-.calc-button:active {
-    transform: translateY(0);
-}
-
-/* ===== PANTALLA DE RESULTADOS ===== */
-.results-display {
-    background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.95) 0%,
-        rgba(248, 250, 252, 0.9) 100%);
-    backdrop-filter: blur(10px);
-    border: 2px solid #e2e8f0;
-    border-radius: 20px;
-    padding: 32px 28px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    position: sticky;
-    top: 32px;
-}
-
-.results-header {
-    text-align: center;
-    margin-bottom: 32px;
-    padding-bottom: 20px;
-    border-bottom: 2px solid #e2e8f0;
-}
-
-.results-header h2 {
-    font-size: 1.75rem;
-    font-weight: 800;
-    color: #1e293b;
-    margin: 0 0 8px 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-}
-
-.results-grid {
-    display: grid;
-    gap: 16px;
-}
-
-.result-item {
-    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-    border: 2px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.result-item:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px -5px rgba(0, 0, 0, 0.1);
-    border-color: #3b82f6;
-}
-
-.result-item.highlight {
-    background: linear-gradient(135deg,
-        rgba(59, 130, 246, 0.1) 0%,
-        rgba(16, 185, 129, 0.05) 100%);
-    border-color: #3b82f6;
-    transform: scale(1.02);
-}
-
-.result-label {
-    color: #475569;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-}
-
-.result-value {
-    color: #1e293b;
-    font-size: 1.25rem;
-    font-weight: 800;
-    font-family: 'Courier New', monospace;
-}
-
-.result-item.highlight .result-value {
-    color: #1d4ed8;
-    font-size: 1.5rem;
-}
-
-/* ===== BOTÓN PDF ===== */
-.pdf-button {
-    background: linear-gradient(135deg,
-        #dc2626 0%,
-        #b91c1c 100%);
-    color: white;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    padding: 16px 24px;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
-    margin-top: 24px;
-    width: 100%;
-}
-
-.pdf-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(220, 38, 38, 0.4);
-    background: linear-gradient(135deg,
-        #b91c1c 0%,
-        #991b1b 100%);
-}
-
-/* ===== BOTÓN VOLVER ===== */
-.back-button {
-    display: flex;
-    justify-content: center;
-    margin-top: 32px;
-}
-
-/* ===== RESPONSIVE DESIGN ===== */
-
-/* TABLET LANDSCAPE */
 @media (max-width: 1023px) {
     .simulator-main {
         grid-template-columns: 1fr;
-        gap: 32px;
     }
 
-    .simulator-container {
-        padding: 24px 12px;
-    }
-
-    .simulator-header h1 {
-        font-size: 2rem;
+    .results-display {
+        position: static;
     }
 }
 
-/* MOBILE */
 @media (max-width: 767px) {
     .simulator-container {
-        padding: 16px 8px;
-        gap: 24px;
-    }
-
-    .simulator-header {
-        padding: 24px 20px;
+        padding: 1rem;
     }
 
     .simulator-header h1 {
-        font-size: 1.75rem;
-        flex-direction: column;
-    }
-
-    .calc-button {
-        width: 100%;
-        max-width: 300px;
-        margin-left: auto;
-        margin-right: auto;
-        display: block;
-        gap: 8px;
+        font-size: 1.5rem;
     }
 
     .calculator-form,
-    .results-display {
-        padding: 24px 20px;
-    }
-
-    .calc-input, .calc-select {
-        padding: 14px 16px;
-        font-size: 1rem;
-    }
-
-    .screen-display {
-        font-size: 1rem;
-    }
-
-    /* Tabla de detalle responsive */
-    .detalle-section {
-        margin: 32px auto 0;
-        padding: 0 8px;
-    }
-
+    .results-display,
     .detalle-container {
-        padding: 24px 18px;
-        border-radius: 16px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
+        padding: 1.25rem;
     }
 
-    .detalle-title {
-        font-size: 1.25rem;
-        margin: 0 0 16px 0;
+    .calc-button {
+        height: 3rem;
     }
 
+    /* Ocultar tabla, mostrar cards */
     .detalle-table {
-        min-width: 100%;
-        font-size: 0.7rem;
-        table-layout: fixed;
-    }
-
-    .table-th {
-        padding: 8px 3px;
-        font-size: 0.6rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        line-height: 1.1;
-    }
-
-    .table-td {
-        padding: 8px 3px;
-        font-size: 0.7rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        line-height: 1.1;
-    }
-
-    /* Ocultar columnas menos importantes en móvil */
-    .detalle-table th:nth-child(2),
-    .detalle-table td:nth-child(2) { display: none; } /* Ocultar Saldo inicial */
-    .detalle-table th:nth-child(6),
-    .detalle-table td:nth-child(6) { display: none; } /* Ocultar Saldo final */
-
-    /* Redistribuir anchos para 4 columnas visibles */
-    .detalle-table th:nth-child(1),
-    .detalle-table td:nth-child(1) { width: 15%; } /* Cuota */
-    .detalle-table th:nth-child(3),
-    .detalle-table td:nth-child(3) { width: 28%; } /* Capital */
-    .detalle-table th:nth-child(4),
-    .detalle-table td:nth-child(4) { width: 28%; } /* Interés */
-    .detalle-table th:nth-child(5),
-    .detalle-table td:nth-child(5) { width: 29%; } /* Total cuota */
-
-    /* Alternativa móvil - cards */
-    .detalle-mobile-view {
         display: none;
     }
 
     .cuotas-mobile-container {
         display: block !important;
-        gap: 16px;
-        margin-top: 16px;
     }
 
     .cuota-card {
-        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 20px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        background: var(--sim-bg-surface);
+        border: 1px solid var(--sim-border-input);
+        border-radius: var(--sim-radius-field);
+        padding: 1rem;
+        margin-bottom: 1rem;
+        box-shadow: var(--sim-shadow-sm);
     }
 
     .cuota-card-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 12px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid #f1f5f9;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--sim-border-input);
     }
 
-    .cuota-numero {
+    .cuota-number {
         font-weight: 700;
-        font-size: 1.1rem;
-        color: #1d4ed8;
+        color: var(--sim-accent);
     }
 
     .cuota-total {
         font-weight: 700;
-        font-size: 1.1rem;
-        color: #1d4ed8;
-        font-family: 'Courier New', monospace;
+        color: var(--sim-text-primary);
+        font-family: 'JetBrains Mono', monospace;
     }
 
     .cuota-details {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        font-size: 0.875rem;
+        gap: 0.5rem;
     }
 
-    .cuota-detail-item {
+    .cuota-detail-row {
         display: flex;
         justify-content: space-between;
-        align-items: center;
-        padding: 4px 0;
+        padding: 0.25rem 0;
     }
 
     .cuota-detail-label {
-        color: #64748b;
-        font-weight: 500;
-    }
-
-    .cuota-detail-value {
-        color: #374151;
-        font-family: 'Courier New', monospace;
-        font-weight: 600;
-    }
-}
-
-/* ===== PANTALLAS EXTRA PEQUEÑAS ===== */
-@media (max-width: 480px) {
-    .detalle-section {
-        margin: 24px auto 0;
-        padding: 0 6px;
-    }
-
-    .detalle-container {
-        padding: 20px 16px;
-        border-radius: 12px;
-    }
-
-    .detalle-title {
-        font-size: 1.125rem;
-        margin: 0 0 12px 0;
-    }
-
-    .detalle-table {
-        min-width: 100%;
-        font-size: 0.65rem;
-        table-layout: fixed;
-    }
-
-    .table-th {
-        padding: 6px 2px;
-        font-size: 0.55rem;
-        line-height: 1.1;
-    }
-
-    .table-td {
-        padding: 6px 2px;
-        font-size: 0.65rem;
-        line-height: 1.1;
-    }
-
-    /* Ocultar más columnas en pantallas muy pequeñas - solo mostrar lo esencial */
-    .detalle-table th:nth-child(2),
-    .detalle-table td:nth-child(2) { display: none; } /* Ocultar Saldo inicial */
-    .detalle-table th:nth-child(3),
-    .detalle-table td:nth-child(3) { display: none; } /* Ocultar Capital */
-    .detalle-table th:nth-child(6),
-    .detalle-table td:nth-child(6) { display: none; } /* Ocultar Saldo final */
-
-    /* Solo mostrar 3 columnas esenciales */
-    .detalle-table th:nth-child(1),
-    .detalle-table td:nth-child(1) { width: 20%; } /* Cuota */
-    .detalle-table th:nth-child(4),
-    .detalle-table td:nth-child(4) { width: 40%; } /* Interés */
-    .detalle-table th:nth-child(5),
-    .detalle-table td:nth-child(5) { width: 40%; } /* Total cuota */
-
-    .cuota-card {
-        padding: 14px;
-        margin-bottom: 16px;
-        border-radius: 10px;
-    }
-
-    .cuota-details {
-        grid-template-columns: 1fr;
-        gap: 6px;
+        color: var(--sim-text-secondary);
         font-size: 0.8rem;
     }
 
-    .cuota-numero,
-    .cuota-total {
-        font-size: 1rem;
+    .cuota-detail-value {
+        color: var(--sim-text-primary);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        font-weight: 500;
     }
 }
 
-/* Ocultar vista móvil por defecto (desktop) */
+/* Ocultar vista móvil por defecto */
 .cuotas-mobile-container {
     display: none;
 }
 
-/* ===== ACCESSIBILITY ===== */
+/* ============================================================================
+   ACCESSIBILITY
+   ============================================================================ */
+
 @media (prefers-reduced-motion: reduce) {
     * {
         animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
 }
@@ -742,355 +647,6 @@
 input:focus-visible,
 button:focus-visible,
 select:focus-visible {
-    outline: 2px solid #3b82f6;
+    outline: 2px solid var(--sim-accent);
     outline-offset: 2px;
-}
-
-/* ===== DARK MODE ===== */
-
-/* Header y contenedores principales */
-:root[data-theme="dark"] .simulator-header {
-    background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%);
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(59, 130, 246, 0.3);
-    border-radius: var(--radius-lg);
-}
-
-:root[data-theme="dark"] .simulator-header h1 {
-    color: var(--text-heading);
-}
-
-:root[data-theme="dark"] .calculator-form,
-:root[data-theme="dark"] .results-panel {
-    background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%);
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(59, 130, 246, 0.3);
-    border-radius: var(--radius-lg);
-}
-
-/* Formularios y controles */
-:root[data-theme="dark"] .form-group label,
-:root[data-theme="dark"] .results-group h3 {
-    color: var(--text-body) !important;
-}
-
-:root[data-theme="dark"] .form-control,
-:root[data-theme="dark"] .form-select {
-    background: var(--color-surface) !important;
-    color: var(--text-body) !important;
-    border: 1px solid var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .form-control:focus,
-:root[data-theme="dark"] .form-select:focus {
-    background: var(--color-surface-elevated) !important;
-    border-color: var(--color-primary) !important;
-}
-
-
-:root[data-theme="dark"] .result-value {
-    color: var(--text-heading) !important;
-}
-
-:root[data-theme="dark"] .result-label {
-    color: var(--text-body) !important;
-}
-
-:root[data-theme="dark"] .payment-table {
-    background: var(--color-card-bg) !important;
-    border: 1px solid var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .payment-table th {
-    background: var(--color-surface-elevated) !important;
-    color: var(--text-heading) !important;
-    border-color: var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .payment-table td {
-    color: var(--text-body) !important;
-    border-color: var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .payment-table tbody tr:hover {
-    background: var(--color-surface-hover) !important;
-}
-
-/* Elementos específicos del simulador */
-:root[data-theme="dark"] .form-helper {
-    color: var(--text-subtle) !important;
-}
-
-:root[data-theme="dark"] .error-message {
-    background: var(--color-danger-bg) !important;
-    color: var(--color-danger-text) !important;
-    border-color: var(--color-danger-border) !important;
-}
-
-/* Correcciones específicas para elementos problemáticos */
-
-/* 1. Header "SIMULADOR FINANCIERO" - calculator-screen */
-:root[data-theme="dark"] .calculator-screen {
-    background: var(--color-surface-elevated) !important;
-    border: 1px solid var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .screen-title {
-    color: var(--text-heading) !important;
-}
-
-:root[data-theme="dark"] .screen-display {
-    color: var(--text-body) !important;
-    background: var(--color-surface) !important;
-}
-
-/* 2. Campos de entrada - calc-input */
-:root[data-theme="dark"] .calc-input,
-:root[data-theme="dark"] .calc-select {
-    background: var(--color-surface) !important;
-    color: var(--text-body) !important;
-    border: 1px solid var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .calc-input:focus,
-:root[data-theme="dark"] .calc-select:focus {
-    background: var(--color-surface-elevated) !important;
-    border-color: var(--color-primary) !important;
-    color: var(--text-body) !important;
-}
-
-:root[data-theme="dark"] .calc-input::placeholder {
-    color: var(--text-subtle) !important;
-}
-
-/* 3. Labels y helpers */
-:root[data-theme="dark"] .calc-label {
-    color: var(--text-body) !important;
-}
-
-:root[data-theme="dark"] .calc-help {
-    color: var(--text-subtle) !important;
-}
-
-/* 4. Panel de vista previa (lado derecho) - mismo estilo que simulador financiero */
-:root[data-theme="dark"] .results-display {
-    background: var(--color-surface-elevated) !important;
-    border: 1px solid var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .results-header {
-    background: var(--color-surface-elevated) !important;
-    border-bottom: 1px solid var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .results-header h2 {
-    color: var(--text-heading) !important;
-}
-
-:root[data-theme="dark"] .result-item {
-    background: var(--color-surface) !important;
-    border: 1px solid var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .result-label {
-    color: var(--text-body) !important;
-    font-weight: 600;
-}
-
-:root[data-theme="dark"] .result-value {
-    color: var(--text-heading) !important;
-    font-weight: 700;
-}
-
-:root[data-theme="dark"] .result-item.highlight {
-    background: var(--color-surface-elevated) !important;
-    border-color: var(--color-primary) !important;
-}
-
-:root[data-theme="dark"] .result-item.highlight .result-value {
-    color: var(--color-primary-light) !important;
-}
-
-/* 5. Botón Volver al inicio - navegación */
-:root[data-theme="dark"] a[href*="index"] {
-    background: var(--gradient-primary) !important;
-    color: var(--color-primary-contrast) !important;
-    padding: 12px 24px;
-    border-radius: 8px;
-    text-decoration: none;
-    font-weight: 600;
-    display: inline-block;
-    transition: all 0.2s ease;
-}
-
-:root[data-theme="dark"] a[href*="index"]:hover {
-    background: linear-gradient(135deg,
-        var(--color-primary-light) 0%,
-        var(--color-accent) 100%) !important;
-    transform: translateY(-1px);
-}
-
-/* 6. Tabla Detalle de Cuotas - styling completo */
-:root[data-theme="dark"] section div[style*="background: linear-gradient(135deg, rgba(255, 255, 255, 0.95)"] {
-    background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
-    border: 2px solid rgba(59, 130, 246, 0.3) !important;
-    border-radius: var(--radius-lg) !important;
-}
-
-:root[data-theme="dark"] h3[style*="color: #1e293b"] {
-    color: var(--text-heading) !important;
-}
-
-:root[data-theme="dark"] .table-row {
-    background: var(--color-surface) !important;
-}
-
-:root[data-theme="dark"] .table-row--even {
-    background: var(--color-surface) !important;
-}
-
-:root[data-theme="dark"] .table-row--odd {
-    background: var(--color-surface-elevated) !important;
-}
-
-:root[data-theme="dark"] .table-row:hover {
-    background: var(--color-surface-hover) !important;
-}
-
-:root[data-theme="dark"] .table-cell {
-    color: var(--text-body) !important;
-    border-color: var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .table-cell--bold {
-    color: var(--text-heading) !important;
-    font-weight: 700;
-}
-
-:root[data-theme="dark"] .table-cell--total {
-    color: var(--color-primary-light) !important;
-    font-weight: 700;
-}
-
-/* Override para estilos inline de la tabla */
-:root[data-theme="dark"] table {
-    background: var(--color-card-bg) !important;
-}
-
-:root[data-theme="dark"] thead tr {
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%) !important;
-}
-
-:root[data-theme="dark"] tbody tr {
-    background: var(--color-surface) !important;
-}
-
-:root[data-theme="dark"] tbody tr:nth-child(even) {
-    background: var(--color-surface-elevated) !important;
-}
-
-:root[data-theme="dark"] tbody tr:hover {
-    background: var(--color-surface-hover) !important;
-}
-
-:root[data-theme="dark"] td {
-    color: var(--text-body) !important;
-    border-color: var(--color-border) !important;
-}
-
-/* ===== DARK MODE PARA TABLA DE DETALLE DE CUOTAS ===== */
-:root[data-theme="dark"] .detalle-container {
-    background: linear-gradient(135deg,
-        rgba(30, 41, 59, 0.95) 0%,
-        rgba(51, 65, 85, 0.9) 100%) !important;
-    border: 2px solid var(--color-border) !important;
-    backdrop-filter: blur(20px) !important;
-}
-
-:root[data-theme="dark"] .detalle-title {
-    color: var(--color-fg) !important;
-}
-
-/* Tabla de detalle */
-:root[data-theme="dark"] .detalle-table {
-    background: transparent !important;
-}
-
-:root[data-theme="dark"] .table-header {
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%) !important;
-}
-
-:root[data-theme="dark"] .table-th {
-    color: white !important;
-}
-
-:root[data-theme="dark"] .table-row {
-    border-bottom-color: var(--color-border) !important;
-    background: var(--color-surface) !important;
-}
-
-:root[data-theme="dark"] .table-row:nth-child(even) {
-    background: var(--color-surface-elevated) !important;
-}
-
-:root[data-theme="dark"] .table-row:hover {
-    background: var(--color-surface-hover) !important;
-}
-
-:root[data-theme="dark"] .table-td {
-    color: var(--color-fg) !important;
-    border-bottom-color: var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .table-td.td-numero {
-    color: var(--color-fg) !important;
-    font-weight: 600;
-}
-
-:root[data-theme="dark"] .table-td.td-total {
-    color: var(--color-primary-light) !important;
-    background: rgba(59, 130, 246, 0.2) !important;
-}
-
-/* ===== DARK MODE PARA CUOTA CARDS EN MÓVIL ===== */
-:root[data-theme="dark"] .cuota-card {
-    background: linear-gradient(135deg,
-        rgba(30, 41, 59, 0.95) 0%,
-        rgba(51, 65, 85, 0.9) 100%) !important;
-    border: 1px solid var(--color-border) !important;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
-}
-
-:root[data-theme="dark"] .cuota-card-header {
-    border-bottom-color: var(--color-border) !important;
-}
-
-:root[data-theme="dark"] .cuota-numero {
-    color: var(--color-primary-light) !important;
-}
-
-:root[data-theme="dark"] .cuota-total {
-    color: var(--color-primary-light) !important;
-}
-
-:root[data-theme="dark"] .cuota-detail-label {
-    color: var(--color-fg-muted) !important;
-}
-
-:root[data-theme="dark"] .cuota-detail-value {
-    color: var(--color-fg) !important;
-}
-
-/* ===== NAVEGACIÓN ===== */
-.navegacion-principal {
-    display: flex;
-    justify-content: center;
-    padding: var(--space-6) 0;
-    margin-top: auto;
 }

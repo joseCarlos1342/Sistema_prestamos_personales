@@ -1,0 +1,294 @@
+/* ============================================================================
+   REFINANCIAMIENTO DETALLE - Estilos Específicos
+   Módulo: static/css/pages/refinanciamiento/detalle.css
+   Para: refinanciamiento_detalle.html
+   ============================================================================ */
+
+/* ===== COMPARISON SPLIT ===== */
+.comparison-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+    margin-bottom: var(--space-8);
+}
+
+/* ===== SIDE INDICATORS ===== */
+.side-indicator {
+    border-left: 6px solid;
+    padding-left: var(--space-6);
+}
+
+.side-indicator--original {
+    border-color: var(--refi-warning);
+}
+
+.side-indicator--new {
+    border-color: var(--refi-success);
+}
+
+/* ===== DETAILS GRID ===== */
+.refi-details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-4);
+}
+
+.detail-item-premium {
+    background: rgba(127, 19, 236, 0.05);
+    border-radius: 24px;
+    padding: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.detail-item-premium:hover {
+    background: white;
+    border-color: var(--refi-primary);
+    transform: scale(1.05);
+}
+
+.detail-item-premium__label {
+    font-size: 0.75rem;
+    color: var(--refi-muted);
+    font-weight: 700;
+}
+
+.detail-item-premium__value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--refi-fg);
+}
+
+/* Dark mode */
+[data-theme="dark"] .detail-item-premium {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .detail-item-premium:hover {
+    background: rgba(127, 19, 236, 0.1) !important;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+    .comparison-split {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ============================================================================
+   ESTILOS DE IMPRESIÓN - COMPROBANTE PROFESIONAL
+   ============================================================================ */
+@media print {
+
+    /* Reset page */
+    @page {
+        size: A4;
+        margin: 1.5cm;
+    }
+
+    /* Forzar colores exactos */
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* OCULTAR SIDEBAR Y SU BORDE (causa la línea negra) */
+    .sidebar,
+    .sidebar-wrapper,
+    aside,
+    nav.sidebar {
+        display: none !important;
+        visibility: hidden !important;
+        width: 0 !important;
+        border: none !important;
+        border-right: none !important;
+    }
+
+    /* Ocultar otros elementos no necesarios */
+    .topbar,
+    .btn-premium,
+    .btn-premium--ghost,
+    button,
+    nav,
+    header.topbar,
+    .refi-page::before,
+    .refi-page::after,
+    .flash-message {
+        display: none !important;
+    }
+
+    /* Fondo blanco limpio */
+    html,
+    body {
+        background: white !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body {
+        margin-left: 0 !important;
+        padding-left: 0 !important;
+    }
+
+    .refi-page,
+    .refi-container {
+        background: white !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    /* Cards con fondo blanco */
+    .premium-card,
+    .kpi-premium {
+        background: white !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+    }
+
+    /* Header del comprobante */
+    .refi-header {
+        border-bottom: 3px solid #7F13EC !important;
+        padding-bottom: 1rem !important;
+        margin-bottom: 1.5rem !important;
+    }
+
+    .refi-header__icon {
+        background: #7F13EC !important;
+        color: white !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .refi-header__title {
+        font-size: 1.8rem !important;
+        color: #1E293B !important;
+    }
+
+    .refi-header__subtitle {
+        color: #64748B !important;
+        font-size: 0.9rem !important;
+    }
+
+    /* Cards lado a lado */
+    .comparison-split {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 1.5rem !important;
+        margin-bottom: 1.5rem !important;
+    }
+
+    /* Premium cards estilo impresión */
+    .premium-card {
+        border: 2px solid #E2E8F0 !important;
+        border-radius: 12px !important;
+        padding: 1rem !important;
+        page-break-inside: avoid;
+    }
+
+    .premium-card__header {
+        border-bottom: 1px solid #E2E8F0 !important;
+        margin-bottom: 0.75rem !important;
+        padding-bottom: 0.5rem !important;
+    }
+
+    .premium-card__title {
+        font-size: 1rem !important;
+        color: #1E293B !important;
+    }
+
+    /* Side indicators para impresión */
+    .side-indicator--original {
+        border-left: 4px solid #F59E0B !important;
+    }
+
+    .side-indicator--new {
+        border-left: 4px solid #10B981 !important;
+    }
+
+    /* Detail items */
+    .detail-item-premium {
+        background: #F8FAFC !important;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 8px !important;
+        padding: 0.75rem !important;
+    }
+
+    .detail-item-premium__label {
+        font-size: 0.65rem !important;
+        color: #64748B !important;
+    }
+
+    .detail-item-premium__value {
+        font-size: 1rem !important;
+        color: #1E293B !important;
+    }
+
+    /* KPI grid para impresión */
+    .refi-stats-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 1rem !important;
+        margin-top: 1.5rem !important;
+        page-break-inside: avoid;
+    }
+
+    .kpi-premium {
+        border: 2px solid #E2E8F0 !important;
+        border-radius: 12px !important;
+        padding: 1rem !important;
+        text-align: center;
+    }
+
+    .kpi-premium::after {
+        display: none !important;
+    }
+
+    .kpi-premium__icon {
+        display: none !important;
+    }
+
+    .kpi-premium__label {
+        font-size: 0.7rem !important;
+        color: #64748B !important;
+    }
+
+    .kpi-premium__value {
+        font-size: 1.2rem !important;
+        color: #1E293B !important;
+    }
+
+    /* Colores de success/warning/info para impresión */
+    .kpi-premium--success {
+        border-color: #10B981 !important;
+        border-left: 4px solid #10B981 !important;
+    }
+
+    .kpi-premium--info {
+        border-color: #7F13EC !important;
+        border-left: 4px solid #7F13EC !important;
+    }
+
+    .kpi-premium--warning {
+        border-color: #F59E0B !important;
+        border-left: 4px solid #F59E0B !important;
+    }
+
+    /* Footer del comprobante */
+    .refi-container::after {
+        content: "Sistema de Préstamos Personales - Comprobante de Refinanciamiento";
+        display: block;
+        text-align: center;
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #E2E8F0;
+        font-size: 0.75rem;
+        color: #94A3B8;
+    }
+}

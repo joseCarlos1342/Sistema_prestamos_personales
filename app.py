@@ -1094,9 +1094,37 @@ def change_password():
 @app.route("/admin/security_logs")
 @login_required  
 def security_logs():
-    """Ver logs de seguridad."""
-    logs = get_auth_manager().get_security_logs(limit=100)
-    return render_template('security_logs.html', logs=logs)
+    """Ver logs de seguridad con paginación."""
+    # Parámetros de paginación
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 25, type=int)
+    
+    # Limitar per_page a valores razonables
+    per_page = min(max(per_page, 10), 100)
+    
+    # Obtener todos los logs (el método retorna lista)
+    all_logs = get_auth_manager().get_security_logs(limit=1000)
+    
+    # Calcular paginación
+    total_logs = len(all_logs)
+    total_pages = (total_logs + per_page - 1) // per_page  # Redondeo hacia arriba
+    
+    # Validar página actual
+    page = max(1, min(page, total_pages)) if total_pages > 0 else 1
+    
+    # Obtener logs para la página actual
+    start_idx = (page - 1) * per_page
+    end_idx = start_idx + per_page
+    logs = all_logs[start_idx:end_idx]
+    
+    return render_template('security_logs.html', 
+                         logs=logs,
+                         all_logs=all_logs,
+                         page=page,
+                         per_page=per_page,
+                         total_pages=total_pages,
+                         total_logs=total_logs)
+
 
 
 
@@ -4704,7 +4732,7 @@ def historial_acciones():
     filtros = _obtener_filtros_historial()
     
     # Configurar paginación
-    registros_por_pagina = 50
+    registros_por_pagina = 20
     offset = (filtros['pagina'] - 1) * registros_por_pagina
     
     try:
@@ -4871,12 +4899,27 @@ def panel_riesgo():
     Returns:
         Plantilla renderizada con datos de análisis de riesgo
     """
+    # Configuración de paginación
+    pagina = int(request.args.get("pagina", 1))
+    por_pagina = 10  # Cantidad por página
+    
     # Obtener estadísticas generales
     estadisticas = obtener_estadisticas_riesgo()
     
     # Obtener préstamos por nivel de riesgo
     nivel_filtro = request.args.get("nivel", None)
-    prestamos = obtener_prestamos_por_riesgo(nivel_filtro)
+    todos_los_prestamos = obtener_prestamos_por_riesgo(nivel_filtro)
+    
+    # Aplicar paginación manual (Python slicing)
+    total_prestamos = len(todos_los_prestamos)
+    total_paginas = (total_prestamos + por_pagina - 1) // por_pagina
+    
+    # Asegurar que la página esté en rango
+    pagina = max(1, min(pagina, total_paginas)) if total_paginas > 0 else 1
+    
+    inicio = (pagina - 1) * por_pagina
+    fin = inicio + por_pagina
+    prestamos_paginados = todos_los_prestamos[inicio:fin]
     
     # Preparar datos para gráficos existentes
     datos_graficos = _preparar_datos_graficos_riesgo(estadisticas)
@@ -4888,10 +4931,14 @@ def panel_riesgo():
     return render_template(
         "panel_riesgo.html",
         estadisticas=estadisticas,
-        prestamos=prestamos,
+        prestamos=prestamos_paginados,
         nivel_filtro=nivel_filtro,
         tendencia_mora=tendencia_mora,
         distribucion_antiguedad=distribucion_antiguedad,
+        pagina=pagina,
+        total_paginas=total_paginas,
+        por_pagina=por_pagina,
+        total_total_prestamos=total_prestamos,
         **datos_graficos
     )
 
@@ -6045,12 +6092,26 @@ def consolidacion_deshacer(consolidacion_id: int):
 @app.route("/refinanciamiento")
 @login_required
 def refinanciamiento_inicio():
-    """Página principal de refinanciamiento de préstamos."""
-    clientes_elegibles = _obtener_clientes_elegibles_refinanciamiento()
+    """Página principal de refinanciamiento de préstamos con paginación."""
+    page = request.args.get("page", 1, type=int)
+    per_page = 10
+    
+    todos_los_clientes = _obtener_clientes_elegibles_refinanciamiento()
+    
+    # Lógica de paginación manual
+    total_clientes = len(todos_los_clientes)
+    total_pages = (total_clientes + per_page - 1) // per_page
+    start_idx = (page - 1) * per_page
+    end_idx = start_idx + per_page
+    
+    clientes_paginados = todos_los_clientes[start_idx:end_idx]
 
     return render_template(
         "refinanciamiento_inicio.html",
-        clientes=clientes_elegibles
+        clientes=clientes_paginados,
+        page=page,
+        total_pages=total_pages,
+        total_items=total_clientes
     )
 
 
@@ -6169,19 +6230,33 @@ def refinanciamiento_ejecutar():
 @app.route("/refinanciamiento/historial")
 @login_required
 def refinanciamiento_historial():
-    """Muestra el historial completo de refinanciamientos realizados."""
+    """Muestra el historial completo de refinanciamientos realizados con paginación."""
+    page = request.args.get("page", 1, type=int)
+    per_page = 15
+    
     # Obtener filtro por cliente
     cliente_filtro = request.args.get("cliente", "").strip()
 
-    # Obtener datos
-    refinanciamientos = obtener_historial_refinanciamientos(cliente_filtro if cliente_filtro else None)
+    # Obtener todos los datos primero (para paginar manualmente o podríamos optimizar el query)
+    todos_refinanciamientos = obtener_historial_refinanciamientos(cliente_filtro if cliente_filtro else None)
+    
+    total_refinanciamientos = len(todos_refinanciamientos)
+    total_pages = (total_refinanciamientos + per_page - 1) // per_page
+    start_idx = (page - 1) * per_page
+    end_idx = start_idx + per_page
+    
+    refinanciamientos_paginados = todos_refinanciamientos[start_idx:end_idx]
+    
     clientes_con_refinanciamientos = _obtener_clientes_con_refinanciamientos()
 
     return render_template(
         "refinanciamiento_historial.html",
-        refinanciamientos=refinanciamientos,
+        refinanciamientos=refinanciamientos_paginados,
         clientes=clientes_con_refinanciamientos,
-        cliente_filtro=cliente_filtro
+        cliente_filtro=cliente_filtro,
+        page=page,
+        total_pages=total_pages,
+        total_items=total_refinanciamientos
     )
 
 
@@ -6905,28 +6980,58 @@ def flujo_caja_inicio():
 @login_required
 def flujo_caja_detallado():
     """
-    Vista detallada del flujo de caja día por día.
+    Vista detallada del flujo de caja día por día con paginación.
 
     Returns:
         Plantilla renderizada con flujo detallado
     """
     # Obtener parámetros
-    dias_proyeccion = int(request.args.get('dias', 90))
+    dias_proyeccion = int(request.args.get('dias', 60))
+    page = int(request.args.get('page', 1))
+    per_page = 30  # Días por página
 
     # Calcular flujo de caja
     flujo = calcular_flujo_caja_proyectado(dias_proyeccion)
 
-    # Obtener movimientos manuales (todos los registrados para que el usuario pueda gestionarlos)
+    # Obtener movimientos manuales
     movimientos_manuales = obtener_movimientos_proyectados(
-        None,  # Sin fecha de inicio para ver todos
+        None,
         flujo['fecha_fin']
     )
+
+    # Paginar flujo_diario
+    flujo_diario_completo = flujo.get('flujo_diario', [])
+    total_items = len(flujo_diario_completo)
+    total_pages = (total_items + per_page - 1) // per_page if total_items > 0 else 1
+    
+    # Asegurar que page esté en rango válido
+    page = max(1, min(page, total_pages))
+    
+    start_idx = (page - 1) * per_page
+    end_idx = start_idx + per_page
+    flujo_diario_paginado = flujo_diario_completo[start_idx:end_idx]
+    
+    # Reemplazar flujo_diario con la versión paginada
+    flujo['flujo_diario'] = flujo_diario_paginado
+    
+    # Crear objeto de paginación
+    pagination = {
+        'current_page': page,
+        'total_pages': total_pages,
+        'total_items': total_items,
+        'per_page': per_page,
+        'has_prev': page > 1,
+        'has_next': page < total_pages,
+        'start_index': start_idx + 1 if total_items > 0 else 0,
+        'end_index': min(end_idx, total_items)
+    }
 
     return render_template(
         "flujo_caja_detallado.html",
         flujo=flujo,
         movimientos_manuales=movimientos_manuales,
-        dias_proyeccion=dias_proyeccion
+        dias_proyeccion=dias_proyeccion,
+        pagination=pagination
     )
 
 
@@ -8061,24 +8166,31 @@ def rate_limit_error(error):
 
     Maneja requests que exceden los límites de rate limiting.
     """
+    from flask import g, make_response
+    retry_after = getattr(g, 'retry_after', 300)
+
     logger.warning(
         "429 Rate Limit Exceeded",
         extra={
             'url': request.url,
             'method': request.method,
             'ip': request.remote_addr,
-            'user': session.get('user_id', 'anonymous')
+            'user': session.get('user_id', 'anonymous'),
+            'retry_after': retry_after
         }
     )
 
     if request.path.startswith('/api/'):
         return jsonify({
             'error': 'Too Many Requests',
-            'message': 'Ha excedido el límite de solicitudes. Por favor, intente más tarde',
+            'message': f'Ha excedido el límite de solicitudes. Intente de nuevo en {retry_after} segundos',
+            'retry_after': retry_after,
             'status': 429
         }), 429
 
-    return render_template('errors/429.html', error=error), 429
+    response = make_response(render_template('errors/429.html', error=error, retry_after=retry_after), 429)
+    response.headers['Retry-After'] = str(retry_after)
+    return response
 
 
 @app.errorhandler(500)

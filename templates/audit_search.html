@@ -6,227 +6,246 @@
 {% endblock %}
 
 {% block content %}
-<div class="search-container">
-    <div class="search-header">
-        <h1>🔍 Búsqueda de Auditoría</h1>
-        <a href="{{ url_for('security_audit_dashboard') }}" class="btn--secondary">
-            ← Dashboard
-        </a>
-    </div>
-
+<div class="search-page">
+    <header class="search-page__header">
+        <h1 class="search-page__title">Búsqueda de Auditoría</h1>
+        <p class="search-page__subtitle">Investigación avanzada de eventos y trazabilidad del sistema</p>
+    </header>
 
     <!-- Formulario de Búsqueda -->
-    <div class="search-form">
-        <h3>🎯 Filtros de Búsqueda</h3>
-        <form method="GET" action="{{ url_for('audit_search') }}">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="level">Nivel de Auditoría:</label>
-                    <select name="level" id="level" class="form-select">
-                        <option value="">Todos los niveles</option>
-                        {% for level in audit_levels %}
-                            <option value="{{ level.value }}"
-                                    {% if search_params.level == level.value %}selected{% endif %}>
-                                {{ level.value.title() }}
-                            </option>
-                        {% endfor %}
-                    </select>
+    <section class="search-page__form-container">
+        <div class="card">
+            <div class="card__header compact">
+                <div class="card__header-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
                 </div>
-
-                <div class="form-group">
-                    <label for="category">Categoría:</label>
-                    <select name="category" id="category" class="form-select">
-                        <option value="">Todas las categorías</option>
-                        {% for category in action_categories %}
-                            <option value="{{ category.value }}"
-                                    {% if search_params.category == category.value %}selected{% endif %}>
-                                {{ category.value.replace('_', ' ').title() }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="user_id">Usuario:</label>
-                    <input type="text" name="user_id" id="user_id" class="form-control"
-                           value="{{ search_params.user_id or '' }}" placeholder="Nombre de usuario">
-                </div>
-
-                <div class="form-group">
-                    <label for="days">Período (días):</label>
-                    <select name="days" id="days" class="form-select">
-                        <option value="1" {% if search_params.days == 1 %}selected{% endif %}>Último día</option>
-                        <option value="7" {% if search_params.days == 7 %}selected{% endif %}>Última semana</option>
-                        <option value="30" {% if search_params.days == 30 %}selected{% endif %}>Último mes</option>
-                        <option value="90" {% if search_params.days == 90 %}selected{% endif %}>Últimos 3 meses</option>
-                        <option value="365" {% if search_params.days == 365 %}selected{% endif %}>Último año</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="limit">Límite de resultados:</label>
-                    <select name="limit" id="limit" class="form-select">
-                        <option value="50" {% if search_params.limit == 50 %}selected{% endif %}>50</option>
-                        <option value="100" {% if search_params.limit == 100 %}selected{% endif %}>100</option>
-                        <option value="250" {% if search_params.limit == 250 %}selected{% endif %}>250</option>
-                        <option value="500" {% if search_params.limit == 500 %}selected{% endif %}>500</option>
-                    </select>
-                </div>
+                <h2 class="card__title">Filtros de Búsqueda</h2>
             </div>
+            <div class="card__body">
+                <form method="GET" action="{{ url_for('audit_search') }}" class="search-form">
+                    <div class="search-form__grid">
+                        <div class="form-group">
+                            <label class="form-group__label" for="level">Nivel de Auditoría</label>
+                            <select name="level" id="level" class="form-group__select">
+                                <option value="">Todos los niveles</option>
+                                {% for level in audit_levels %}
+                                    <option value="{{ level.value }}"
+                                            {% if search_params.level == level.value %}selected{% endif %}>
+                                        {{ level.value.title() }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
 
-            <div style="margin-top: 1rem; display: flex; gap: 1rem;">
-                <button type="submit" class="btn--primary">🔍 Buscar</button>
-                <a href="{{ url_for('audit_search') }}" class="btn--secondary">🗑️ Limpiar Filtros</a>
+                        <div class="form-group">
+                            <label class="form-group__label" for="category">Categoría</label>
+                            <select name="category" id="category" class="form-group__select">
+                                <option value="">Todas las categorías</option>
+                                {% for category in action_categories %}
+                                    <option value="{{ category.value }}"
+                                            {% if search_params.category == category.value %}selected{% endif %}>
+                                        {{ category.value.replace('_', ' ').title() }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-group__label" for="user_id">Usuario</label>
+                            <input type="text" name="user_id" id="user_id" class="form-group__input"
+                                   value="{{ search_params.user_id or '' }}" placeholder="Nombre de usuario">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-group__label" for="days">Período (días)</label>
+                            <select name="days" id="days" class="form-group__select">
+                                <option value="1" {% if search_params.days == 1 %}selected{% endif %}>Último día</option>
+                                <option value="7" {% if search_params.days == 7 %}selected{% endif %}>Última semana</option>
+                                <option value="30" {% if search_params.days == 30 %}selected{% endif %}>Último mes</option>
+                                <option value="90" {% if search_params.days == 90 %}selected{% endif %}>Últimos 3 meses</option>
+                                <option value="365" {% if search_params.days == 365 %}selected{% endif %}>Último año</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-group__label" for="limit">Límite de resultados</label>
+                            <select name="limit" id="limit" class="form-group__select">
+                                <option value="50" {% if search_params.limit == 50 %}selected{% endif %}>50</option>
+                                <option value="100" {% if search_params.limit == 100 %}selected{% endif %}>100</option>
+                                <option value="250" {% if search_params.limit == 250 %}selected{% endif %}>250</option>
+                                <option value="500" {% if search_params.limit == 500 %}selected{% endif %}>500</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="search-form__actions">
+                        <button type="submit" class="btn-action btn-action--primary">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            Buscar Eventos
+                        </button>
+                        <a href="{{ url_for('audit_search') }}" class="btn-action btn-action--secondary">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            Limpiar Filtros
+                        </a>
+                    </div>
+                </form>
             </div>
-        </form>
-    </div>
+        </div>
+    </section>
 
     <!-- Información de Resultados -->
-    <div class="results-info">
-        <div class="results-count">
-            📊 {{ events|length }} eventos encontrados
+    <div class="results-metadata">
+        <div class="results-metadata__count">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"></path></svg>
+            <span><strong>{{ events|length }}</strong> eventos encontrados</span>
             {% if search_params.limit and events|length >= search_params.limit %}
-                (limitado a {{ search_params.limit }})
+                <span class="results-metadata__limit-tag">(limitado a {{ search_params.limit }})</span>
             {% endif %}
         </div>
-        <div class="export-controls">
-            <div class="export-dropdown">
-                <button onclick="toggleExportMenu()" class="btn--primary export-btn" id="exportBtn">
-                    📥 Exportar <span class="dropdown-arrow">▼</span>
+        
+        <div class="export-dropdown">
+            <button onclick="toggleExportMenu()" class="btn-action btn-action--primary export-dropdown__trigger" id="exportBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Exportar Resultados
+                <span class="export-dropdown__arrow">▼</span>
+            </button>
+            <div class="export-dropdown__menu" id="exportMenu">
+                <button onclick="exportResults('csv')" class="export-dropdown__item">
+                    📊 Excel / CSV
                 </button>
-                <div class="export-menu" id="exportMenu">
-                    <button onclick="exportResults('csv')" class="export-option">
-                        📊 Excel/CSV
-                    </button>
-                    <button onclick="exportResults('pdf')" class="export-option">
-                        📄 PDF Reporte
-                    </button>
-                    <button onclick="exportResults('txt')" class="export-option">
-                        📝 Texto Plano
-                    </button>
-                    <button onclick="exportResults('json')" class="export-option">
-                        💾 JSON Datos
-                    </button>
-                </div>
+                <button onclick="exportResults('pdf')" class="export-dropdown__item">
+                    📄 PDF Reporte
+                </button>
+                <button onclick="exportResults('txt')" class="export-dropdown__item">
+                    📝 Texto Plano
+                </button>
+                <button onclick="exportResults('json')" class="export-dropdown__item">
+                    💾 JSON Datos
+                </button>
             </div>
         </div>
     </div>
 
     <!-- Resultados -->
-    {% if events %}
-        {% for event in events %}
-            <div class="event-card">
-                <div class="event-header">
-                    <div class="event-title">
-                        <span>⚡</span>
-                        {{ event.action }}
-                    </div>
-                    <div class="event-meta">
-                        <span>{{ event.timestamp[:19].replace('T', ' ') }}</span>
-                        {% if event.fingerprint %}
-                            <code style="font-size: 0.75rem;">{{ event.fingerprint }}</code>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <div class="event-body">
-                    <div class="event-grid">
-                        <div class="event-field">
-                            <div class="field-label">Usuario</div>
-                            <div class="field-value">{{ event.user_id or 'Sistema' }}</div>
-                        </div>
-
-                        <div class="event-field">
-                            <div class="field-label">Dirección IP</div>
-                            <div class="field-value">{{ event.ip_address or 'N/A' }}</div>
-                        </div>
-
-                        <div class="event-field">
-                            <div class="field-label">Recurso</div>
-                            <div class="field-value">{{ event.resource or 'N/A' }}</div>
-                        </div>
-
-                        {% if event.duration_ms %}
-                        <div class="event-field">
-                            <div class="field-label">Duración</div>
-                            <div class="field-value">{{ event.duration_ms }}ms</div>
-                        </div>
-                        {% endif %}
-                    </div>
-
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
-                        <span class="level-badge level-{{ event.level }}">{{ event.level.upper() }}</span>
-                        <span class="category-badge category-{{ event.category.replace('_', '') }}">{{ event.category.replace('_', ' ').title() }}</span>
-                        <span class="result-badge result-{{ event.result }}">{{ event.result.title() }}</span>
-
-                        {% if event.risk_score %}
-                            <span class="risk-score
-                                {% if event.risk_score >= 80 %}risk-critical
-                                {% elif event.risk_score >= 60 %}risk-high
-                                {% elif event.risk_score >= 30 %}risk-medium
-                                {% else %}risk-low{% endif %}">
-                                Risk: {{ event.risk_score }}/100
-                            </span>
-                        {% endif %}
-                    </div>
-
-                    {% if event.details and event.details|length > 0 %}
-                        <div class="event-details">
-                            <div class="details-header">
-                                📋 Detalles del Evento
+    <main class="search-page__results">
+        {% if events %}
+            {% for event in events %}
+                <div class="audit-event-card audit-event-card--level-{{ event.level }}">
+                    <div class="audit-event-card__header">
+                        <div class="audit-event-card__title">
+                            <div class="audit-event-card__icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                             </div>
-                            <div class="details-content">{{ event.details|tojson(indent=2) }}</div>
+                            <span class="audit-event-card__action-text">{{ event.action }}</span>
                         </div>
-                    {% endif %}
+                        <div class="audit-event-card__meta">
+                            <span class="audit-event-card__time">{{ event.timestamp[:19].replace('T', ' ') }}</span>
+                            {% if event.fingerprint %}
+                                <code class="audit-event-card__fingerprint">{{ event.fingerprint }}</code>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="audit-event-card__body">
+                        <div class="audit-event-card__data-grid">
+                            <div class="audit-data-field">
+                                <label class="audit-data-field__label">Usuario</label>
+                                <span class="audit-data-field__value">{{ event.user_id or 'Sistema' }}</span>
+                            </div>
+
+                            <div class="audit-data-field">
+                                <label class="audit-data-field__label">IP Origen</label>
+                                <span class="audit-data-field__value">{{ event.ip_address or 'N/A' }}</span>
+                            </div>
+
+                            <div class="audit-data-field">
+                                <label class="audit-data-field__label">Recurso</label>
+                                <span class="audit-data-field__value">{{ event.resource or 'N/A' }}</span>
+                            </div>
+
+                            {% if event.duration_ms %}
+                            <div class="audit-data-field">
+                                <label class="audit-data-field__label">Latencia</label>
+                                <span class="audit-data-field__value">{{ event.duration_ms }}ms</span>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="audit-event-card__tags">
+                            <span class="level-badge level-badge--{{ event.level }}">{{ event.level.upper() }}</span>
+                            <span class="category-badge category-badge--{{ event.category.replace('_', '') }}">{{ event.category.replace('_', ' ').title() }}</span>
+                            <span class="result-badge result-badge--{{ event.result }}">{{ event.result.title() }}</span>
+
+                            {% if event.risk_score %}
+                                <div class="risk-indicator risk-indicator--score-{{ event.risk_score }}">
+                                    <div class="risk-indicator__bar">
+                                        <div class="risk-indicator__progress" style="width: {{ event.risk_score }}%"></div>
+                                    </div>
+                                    <span class="risk-indicator__text">Riesgo: {{ event.risk_score }}/100</span>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        {% if event.details and event.details|length > 0 %}
+                            <div class="audit-details-accordion">
+                                <button class="audit-details-accordion__trigger">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                                    Detalles Técnicos
+                                    <span class="audit-details-accordion__arrow">▼</span>
+                                </button>
+                                <div class="audit-details-accordion__content">
+                                    <pre class="audit-details-accordion__json">{{ event.details|tojson(indent=2) }}</pre>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
                 </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-results">
+                <div class="empty-results__icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </div>
+                <h3 class="empty-results__title">Sin Resultados</h3>
+                <p class="empty-results__text">No se encontraron eventos que coincidan con los filtros seleccionados.</p>
             </div>
-        {% endfor %}
-    {% else %}
-        <div class="no-results">
-            <h3>🔍 No se encontraron eventos</h3>
-            <p>Intente ajustar los filtros de búsqueda para obtener resultados.</p>
-        </div>
-    {% endif %}
+        {% endif %}
+    </main>
 </div>
 
 <script>
 function exportResults(format) {
-    // Obtener parámetros actuales de búsqueda
     const currentParams = new URLSearchParams(window.location.search);
-
-    // Construir URL de exportación con filtros actuales
     const exportParams = new URLSearchParams();
     exportParams.set('format', format);
 
-    // Copiar todos los filtros actuales
     for (const [key, value] of currentParams) {
-        if (key !== 'export') {  // Evitar conflictos
+        if (key !== 'export') {
             exportParams.set(key, value);
         }
     }
 
-    // Mostrar mensaje de progreso
-    showExportProgress(format);
+    if (window.Alerts) {
+        window.Alerts.info(`Generando reporte en formato ${format.toUpperCase()}...`, 2000);
+    }
 
-    // Crear enlace de descarga temporal
     const exportUrl = '{{ url_for("audit_export") }}?' + exportParams.toString();
     const link = document.createElement('a');
     link.href = exportUrl;
-    link.download = true; // Forzar descarga
+    link.download = true;
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
 
-    // Cerrar menú
     hideExportMenu();
 }
 
 function toggleExportMenu() {
     const menu = document.getElementById('exportMenu');
-    const btn = document.getElementById('exportBtn');
-
-    if (menu.style.display === 'block') {
+    const isVisible = menu.classList.contains('active');
+    
+    if (isVisible) {
         hideExportMenu();
     } else {
         showExportMenu();
@@ -235,22 +254,21 @@ function toggleExportMenu() {
 
 function showExportMenu() {
     const menu = document.getElementById('exportMenu');
-    const arrow = document.querySelector('.dropdown-arrow');
-
-    menu.style.display = 'block';
-    arrow.textContent = '▲';
-
-    // Cerrar al hacer clic fuera
-    document.addEventListener('click', handleOutsideClick);
+    const arrow = document.querySelector('.export-dropdown__arrow');
+    menu.classList.add('active');
+    arrow.style.transform = 'rotate(180deg)';
+    
+    // Defer adding the listener to avoid immediate trigger
+    setTimeout(() => {
+        document.addEventListener('click', handleOutsideClick);
+    }, 0);
 }
 
 function hideExportMenu() {
     const menu = document.getElementById('exportMenu');
-    const arrow = document.querySelector('.dropdown-arrow');
-
-    menu.style.display = 'none';
-    arrow.textContent = '▼';
-
+    const arrow = document.querySelector('.export-dropdown__arrow');
+    menu.classList.remove('active');
+    arrow.style.transform = 'rotate(0deg)';
     document.removeEventListener('click', handleOutsideClick);
 }
 
@@ -261,30 +279,26 @@ function handleOutsideClick(event) {
     }
 }
 
-function showExportProgress(format) {
-    const formatNames = {
-        'csv': 'Excel/CSV',
-        'pdf': 'PDF Reporte',
-        'txt': 'Texto Plano',
-        'json': 'JSON Datos'
-    };
-
-    // Usar el sistema de alertas global
-    if (window.Alerts) {
-        window.Alerts.info(`⏳ Generando ${formatNames[format]}...`, 2000);
-    }
-}
-
-// Mostrar/ocultar detalles al hacer clic en las tarjetas
-document.querySelectorAll('.event-card').forEach(card => {
-    card.addEventListener('click', function(e) {
-        const details = this.querySelector('.event-details');
-        if (details) {
-            const isHidden = details.style.display === 'none';
-            details.style.display = isHidden ? 'block' : 'none';
+// Accordion JS para los detalles
+document.querySelectorAll('.audit-details-accordion__trigger').forEach(trigger => {
+    trigger.addEventListener('click', function(e) {
+        e.stopPropagation(); // Evitar que el click se propague a la card si lo hubiéramos puesto ahí
+        const accordion = this.closest('.audit-details-accordion');
+        const content = accordion.querySelector('.audit-details-accordion__content');
+        const arrow = this.querySelector('.audit-details-accordion__arrow');
+        
+        const isOpen = accordion.classList.contains('active');
+        
+        if (isOpen) {
+            accordion.classList.remove('active');
+            content.style.maxHeight = null;
+            arrow.style.transform = 'rotate(0deg)';
+        } else {
+            accordion.classList.add('active');
+            content.style.maxHeight = content.scrollHeight + "px";
+            arrow.style.transform = 'rotate(180deg)';
         }
     });
 });
 </script>
-
 {% endblock %}

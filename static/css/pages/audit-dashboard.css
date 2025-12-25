@@ -1,549 +1,512 @@
 /* =============================================================================
-   Audit Dashboard - Sistema de Auditoría Avanzado
+   Audit Dashboard - Sistema de Auditoría Premium
+   Design System: BEM Methodology + CSS Tokens
    ============================================================================= */
 
-.audit-dashboard {
-    max-width: 1200px;
+.audit-page {
+    max-width: 1400px;
     margin: 0 auto;
     padding: var(--space-8);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
 }
 
-.audit-header {
-    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
-    color: white;
-    padding: var(--space-8);
-    border-radius: var(--radius-lg);
+/* --- Header --- */
+.audit-page__header {
     margin-bottom: var(--space-8);
-    text-align: center;
-    box-shadow: var(--shadow-2);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
 }
 
-.audit-header h1 {
-    margin: 0;
-    font-size: var(--fs-800);
-    font-weight: var(--font-weight-bold);
+/* --- Card Header Alignment --- */
+.card__header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: var(--space-3) !important;
+    padding-bottom: var(--space-4) !important;
 }
 
-.audit-subtitle {
-    opacity: 0.9;
-    margin-top: var(--space-2);
-    font-size: var(--fs-400);
+.card__title {
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: var(--space-3) !important;
+    flex: 1;
 }
 
-/* Botones en header oscuro - Override para mejor contraste */
-.audit-header .btn--secondary {
-    background: rgba(255, 255, 255, 0.2);
-    color: white;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    backdrop-filter: blur(10px);
+.card__title svg {
+    flex-shrink: 0 !important;
 }
 
-.audit-header .btn--secondary:hover {
-    background: rgba(255, 255, 255, 0.3);
-    color: white;
-    border-color: rgba(255, 255, 255, 0.5);
-    transform: translateY(-1px);
+.card__header .badge {
+    margin-left: auto;
 }
 
-/* =============================================================================
-   Statistics Overview
-   ============================================================================= */
-
-.stats-overview {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: var(--space-6);
-    margin-bottom: var(--space-8);
-}
-
-.stat-card {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    padding: var(--space-6);
-    text-align: center;
-    box-shadow: var(--shadow-1);
-    transition: transform var(--dur-base) var(--ease-standard),
-                box-shadow var(--dur-base) var(--ease-standard);
-}
-
-.stat-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-3);
-}
-
-.stat-number {
-    font-size: var(--fs-800);
-    font-weight: var(--font-weight-bold);
-    margin-bottom: var(--space-2);
+.audit-page__title {
+    font-size: 2.5rem;
+    font-weight: 900;
     color: var(--color-fg);
+    margin: 0;
+    letter-spacing: -0.02em;
 }
 
-.stat-label {
+.audit-page__subtitle {
     color: var(--color-muted);
-    font-size: var(--fs-400);
+    font-size: 1.1rem;
+    margin-top: var(--space-2);
+}
+
+/* --- KPI Grid --- */
+.audit-page__kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--space-6);
     margin-bottom: var(--space-4);
 }
 
-.stat-trend {
-    font-size: var(--fs-300);
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-full);
-    font-weight: var(--font-weight-semibold);
+/* --- Card Body Separation Fix (8.2) --- */
+.card__body {
+    padding: var(--space-2) var(--space-6) var(--space-6) var(--space-6) !important;
 }
 
-/* Clases semánticas para mejor UX */
-.trend-safe {
-    background: var(--color-success-bg);
-    color: var(--color-success);
-}
-
-.trend-warning {
-    background: var(--color-warning-bg);
-    color: var(--color-warning);
-}
-
-.trend-critical {
-    background: var(--color-danger-bg);
-    color: var(--color-danger);
-}
-
-.trend-stable {
-    background: var(--color-surface);
-    color: var(--color-muted);
-}
-
-/* Mantener clases originales para compatibilidad */
-.trend-up {
-    background: var(--color-success-bg);
-    color: var(--color-success);
-}
-
-.trend-down {
-    background: var(--color-danger-bg);
-    color: var(--color-danger);
-}
-
-/* =============================================================================
-   Events Grid
-   ============================================================================= */
-
-.events-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-8);
-    margin-bottom: var(--space-8);
-}
-
-.events-panel {
+/* KPI Card Pattern (Indicator + Content) */
+.kpi-card {
     background: var(--color-card-bg);
+    border-radius: 16px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    position: relative;
     overflow: hidden;
-    box-shadow: var(--shadow-1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: var(--shadow-sm);
 }
 
-.panel-header {
-    background: var(--color-surface);
-    padding: var(--space-4) var(--space-6);
-    border-bottom: 1px solid var(--color-border);
-    font-weight: var(--font-weight-semibold);
+.kpi-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--color-primary);
+}
+
+.kpi-card__indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+}
+
+.kpi-card--primary .kpi-card__indicator {
+    background: var(--color-primary);
+}
+
+.kpi-card--success .kpi-card__indicator {
+    background: var(--color-success);
+}
+
+.kpi-card--warning .kpi-card__indicator {
+    background: var(--color-warning);
+}
+
+.kpi-card--danger .kpi-card__indicator {
+    background: var(--color-danger);
+}
+
+.kpi-card__content {
+    padding: var(--space-6) var(--space-6) var(--space-6) calc(var(--space-6) + 6px);
+}
+
+.kpi-card__header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    color: var(--color-fg);
+    margin-bottom: var(--space-4);
 }
 
-.panel-header.critical {
-    background: linear-gradient(135deg, var(--color-danger), var(--color-danger-dark));
-    color: white;
+.kpi-card__label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 
-.panel-header.security {
-    background: linear-gradient(135deg, var(--color-success), var(--color-success-dark));
-    color: white;
-}
-
-.panel-body {
-    padding: var(--space-4);
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.event-item {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    padding: var(--space-4);
-    margin-bottom: var(--space-3);
-}
-
-.event-item:last-child {
-    margin-bottom: 0;
-}
-
-.event-header {
+.kpi-card__icon-box {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: var(--space-2);
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    align-items: center;
+    justify-content: center;
 }
 
-.event-title {
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-fg);
-    font-size: var(--fs-400);
+.kpi-card--primary .kpi-card__icon-box {
+    background: var(--color-primary-bg);
+    color: var(--color-primary);
 }
 
-.event-time {
-    font-size: var(--fs-200);
-    color: var(--color-muted);
-    white-space: nowrap;
-}
-
-.event-details {
-    font-size: var(--fs-300);
-    color: var(--color-muted);
-    line-height: var(--line-height-base);
-}
-
-.event-risk {
-    display: inline-block;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-semibold);
-    margin-top: var(--space-2);
-}
-
-.risk-low {
+.kpi-card--success .kpi-card__icon-box {
     background: var(--color-success-bg);
     color: var(--color-success);
 }
 
-.risk-medium {
+.kpi-card--warning .kpi-card__icon-box {
     background: var(--color-warning-bg);
     color: var(--color-warning);
 }
 
-.risk-high,
-.risk-critical {
+.kpi-card--danger .kpi-card__icon-box {
     background: var(--color-danger-bg);
     color: var(--color-danger);
 }
 
-.risk-critical {
-    border: 1px solid var(--color-danger);
+.kpi-card__value {
+    font-size: 2.25rem;
+    font-weight: 800;
+    color: var(--color-fg);
+    margin-bottom: var(--space-2);
+    line-height: 1;
 }
 
-/* =============================================================================
-   Level Badges
-   ============================================================================= */
+/* Trend tags */
+.trend-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
 
+.trend-tag--success {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.trend-tag--stable {
+    background: var(--color-surface);
+    color: var(--color-muted);
+}
+
+.trend-tag--warning {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.trend-tag--danger {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+/* --- Distribution section --- */
+.level-dist {
+    display: flex;
+    justify-content: space-around;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    padding: var(--space-4) 0;
+}
+
+.level-dist__item {
+    text-align: center;
+    min-width: 120px;
+}
+
+.level-dist__value {
+    font-size: 1.75rem;
+    font-weight: 800;
+    margin-bottom: var(--space-2);
+}
+
+.level-dist__value--critical {
+    color: var(--color-danger);
+}
+
+.level-dist__value--warning {
+    color: var(--color-warning);
+}
+
+.level-dist__value--security {
+    color: var(--color-success);
+}
+
+.level-dist__value--info {
+    color: var(--color-primary);
+}
+
+/* --- Admin Actions --- */
+.audit-page__actions {
+    display: flex;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-top: var(--space-4);
+}
+
+/* --- Aggressive Button Overrides (8.1) --- */
+.btn-action {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: var(--space-2) !important;
+    padding: var(--space-3) var(--space-6) !important;
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s !important;
+    border: 1px solid transparent !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 48px !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    text-decoration: none !important;
+}
+
+.btn-action--primary {
+    background: var(--color-primary) !important;
+    color: white !important;
+}
+
+.btn-action--primary:hover {
+    background: var(--color-primary-hover) !important;
+    color: white !important;
+    transform: translateY(-2px) scale(1.02) !important;
+    box-shadow: var(--shadow-md) !important;
+}
+
+.btn-action--secondary {
+    background: var(--color-surface) !important;
+    color: var(--color-muted) !important;
+    border-color: var(--color-border) !important;
+}
+
+.btn-action--secondary:hover {
+    background: var(--color-border) !important;
+    color: var(--color-primary) !important;
+    transform: translateY(-2px) !important;
+}
+
+.btn-action--danger {
+    background: var(--color-danger-bg) !important;
+    color: var(--color-danger) !important;
+}
+
+.btn-action--danger:hover {
+    background: var(--color-danger) !important;
+    color: white !important;
+    transform: translateY(-2px) !important;
+}
+
+/* Fix SVG deformation (8.4) */
+.btn-action svg {
+    flex-shrink: 0 !important;
+    width: 20px !important;
+    height: 20px !important;
+}
+
+/* --- Event Grid --- */
+.audit-page__event-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+}
+
+.audit-page__scroll-v {
+    max-height: 500px;
+    overflow-y: auto;
+    padding-right: var(--space-2);
+}
+
+/* Scrollbar styles */
+.audit-page__scroll-v::-webkit-scrollbar {
+    width: 6px;
+}
+
+.audit-page__scroll-v::-webkit-scrollbar-track {
+    background: var(--color-surface);
+    border-radius: 3px;
+}
+
+.audit-page__scroll-v::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 3px;
+}
+
+/* --- Audit Event Component --- */
+.audit-event {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+    transition: all 0.2s;
+}
+
+.audit-event:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.audit-event--critical {
+    border-left: 4px solid var(--color-danger);
+}
+
+.audit-event--security {
+    border-left: 4px solid var(--color-success);
+}
+
+.audit-event__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: var(--space-3);
+    gap: var(--space-2);
+}
+
+.audit-event__action {
+    font-weight: 700;
+    color: var(--color-fg);
+    font-size: 1rem;
+}
+
+.audit-event__time {
+    font-size: 0.75rem;
+    color: var(--color-muted);
+    font-family: monospace;
+}
+
+.audit-event__details {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    line-height: 1.6;
+}
+
+.audit-event__details p {
+    margin: 0;
+}
+
+.audit-event__status {
+    color: var(--color-fg);
+    font-weight: 500;
+}
+
+/* Badges */
 .level-badge {
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    margin-top: var(--space-2);
 }
 
-.level-info {
+.level-badge--info {
     background: var(--color-info-bg);
     color: var(--color-info);
 }
 
-.level-warning {
+.level-badge--warning {
     background: var(--color-warning-bg);
     color: var(--color-warning);
 }
 
-.level-critical {
+.level-badge--critical {
     background: var(--color-danger-bg);
     color: var(--color-danger);
 }
 
-.level-security {
+.level-badge--security {
     background: var(--color-success-bg);
     color: var(--color-success);
 }
 
-/* =============================================================================
-   Administrative Actions
-   ============================================================================= */
-
-.action-buttons {
-    display: flex;
-    gap: var(--space-4);
-    margin-bottom: var(--space-8);
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-}
-
-.action-buttons .btn--primary,
-.action-buttons .btn--secondary,
-.action-buttons .btn--danger {
-    min-width: 200px;
-    flex: 0 0 auto;
-    white-space: nowrap;
-    height: auto;
-    padding: var(--space-3) var(--space-4);
-    line-height: 1.4;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-/* Compensación visual para el botón secundario */
-.action-buttons .btn--secondary {
-    border-width: 2px;
-    font-weight: 500;
-}
-
-.admin-actions {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    padding: var(--space-6);
-    margin-bottom: var(--space-8);
-}
-
-.admin-actions h3 {
-    margin-bottom: var(--space-4);
-    color: var(--color-fg);
-    text-align: center;
-}
-
-.critical-action {
-    background: var(--color-warning-bg);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-sm);
-    padding: var(--space-4);
+/* --- Risk Bar Component --- */
+.risk-bar {
     margin-top: var(--space-4);
 }
 
-.critical-action h4 {
-    color: var(--color-warning);
-    margin-bottom: var(--space-2);
+.risk-bar__label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    margin-bottom: 4px;
 }
 
-/* =============================================================================
-   Dark Theme Support
-   ============================================================================= */
-
-/* Dark mode gradient styling for headers */
-:root[data-theme="dark"] .audit-header {
-    background: linear-gradient(135deg,
-        rgba(23, 24, 28, 0.95) 0%,
-        rgba(30, 41, 59, 0.9) 100%) !important;
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(59, 130, 246, 0.3);
+.risk-bar__outer {
+    height: 6px;
+    background: var(--color-surface-dark, #e2e8f0);
+    border-radius: 3px;
+    overflow: hidden;
 }
 
-:root[data-theme="dark"] .audit-header h1 {
-    color: var(--text-heading) !important;
+.risk-bar__inner {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-:root[data-theme="dark"] .stat-card,
-:root[data-theme="dark"] .events-panel,
-:root[data-theme="dark"] .admin-actions {
-    background: var(--color-card-bg);
-    border-color: var(--color-border);
+.risk-bar__inner--low {
+    background: var(--color-success);
 }
 
-:root[data-theme="dark"] .panel-header {
-    background: var(--color-surface);
-    border-color: var(--color-border);
+.risk-bar__inner--medium {
+    background: var(--color-warning);
 }
 
-:root[data-theme="dark"] .event-item {
-    background: var(--color-surface);
-    border-color: var(--color-border);
+.risk-bar__inner--high {
+    background: var(--color-danger);
 }
 
-/* Políticas de retención */
-.retention-policies-info {
-    margin: 1rem 0;
-    padding: 0.75rem;
-    background-color: #fff3cd;
-    border: 1px solid #ffeaa7;
-    border-radius: 4px;
-    text-align: center;
+.risk-bar__inner--critical {
+    background: var(--color-danger);
+    box-shadow: 0 0 8px var(--color-danger);
 }
 
-/* Políticas de retención en modo oscuro */
-:root[data-theme="dark"] .retention-policies-info {
-    background-color: var(--color-card-bg);
-    border-color: var(--color-border);
-    color: var(--color-fg);
-}
-
-/* Input de confirmación */
-.cleanup-confirm-input {
-    margin: 1rem 0;
-}
-
-.cleanup-confirm-input label {
-    display: block;
-    margin-bottom: 0.5rem;
-    text-align: center;
-}
-
-.cleanup-confirm-input input {
-    max-width: 200px;
-    margin: 0 auto;
-    display: block;
-    text-align: center;
-}
-
-/* Botones de acciones de limpieza */
-.cleanup-actions {
+/* Empty State */
+.empty-state {
     display: flex;
-    gap: 1rem;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    margin-top: 1rem;
+    padding: var(--space-10);
+    color: var(--color-muted);
+    text-align: center;
+    gap: var(--space-4);
 }
 
-/* Responsive para móvil */
-@media (max-width: 480px) {
-    .cleanup-actions {
-        flex-direction: column;
-        align-items: center;
-    }
-
-    .cleanup-actions button {
-        width: 100%;
-        max-width: 250px;
-    }
-
-    .cleanup-confirm-input input {
-        max-width: 100%;
-        width: 200px;
-        text-align: center;
+/* --- Responsive --- */
+@media (max-width: 1024px) {
+    .audit-page__event-grid {
+        grid-template-columns: 1fr;
     }
 }
 
-/* =============================================================================
-   Responsive Design
-   ============================================================================= */
-
-/* Mobile First - Base styles above are for mobile */
-
-/* Tablet */
-@media (min-width: 768px) {
-    .audit-dashboard {
-        padding: var(--space-10);
-    }
-
-    .stats-overview {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-/* Desktop */
-@media (min-width: 1024px) {
-    .stats-overview {
-        grid-template-columns: repeat(4, 1fr);
-    }
-
-    .events-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-}
-
-/* Mobile specific adjustments */
-@media (max-width: 767px) {
-    .audit-dashboard {
+@media (max-width: 768px) {
+    .audit-page {
         padding: var(--space-4);
     }
 
-    .events-grid {
-        grid-template-columns: 1fr;
-        gap: var(--space-4);
+    .audit-page__title {
+        font-size: 1.75rem;
     }
 
-    .stats-overview {
-        grid-template-columns: 1fr;
-        gap: var(--space-4);
-    }
-
-    .audit-header {
-        padding: var(--space-6);
-    }
-
-    .action-buttons {
-        flex-direction: column;
-        justify-content: center;
-    }
-
-    .action-buttons .btn--primary,
-    .action-buttons .btn--secondary,
-    .action-buttons .btn--danger,
-    .action-buttons .btn {
-        width: 100%;
-        min-width: auto;
-        justify-content: center;
-        padding: var(--space-3) var(--space-4);
-        line-height: 1.4;
-        height: auto;
-        display: inline-flex;
-        align-items: center;
-    }
-
-    .event-header {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .event-time {
-        margin-top: var(--space-1);
+    .kpi-card__value {
+        font-size: 1.75rem;
     }
 }
 
-/* High contrast support */
-@media (prefers-contrast: high) {
-    .stat-card,
-    .events-panel,
-    .admin-actions {
-        border-width: 2px;
-    }
-
-    .level-badge,
-    .stat-trend,
-    .event-risk {
-        border: 1px solid currentColor;
-    }
+/* Dark Mode Overrides */
+:root[data-theme="dark"] .risk-bar__outer {
+    background: rgba(255, 255, 255, 0.1);
 }
 
-/* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-    .stat-card {
-        transition: none;
-    }
-
-    .stat-card:hover {
-        transform: none;
-    }
+:root[data-theme="dark"] .audit-event {
+    background: rgba(255, 255, 255, 0.02);
 }
 
-/* Print styles */
-@media print {
-    .audit-dashboard {
-        max-width: none;
-        padding: 0;
-    }
-
-    .action-buttons,
-    .critical-action {
-        display: none;
-    }
-
-    .audit-header {
-        background: none !important;
-        color: black !important;
-        border: 2px solid black;
-    }
+:root[data-theme="dark"] .card {
+    background: var(--color-card-bg);
 }

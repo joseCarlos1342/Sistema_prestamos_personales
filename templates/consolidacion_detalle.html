@@ -8,8 +8,14 @@
 {% block content %}
 
 <main class="seccion-principal">
-    <header>
-        <h1 class="titulo-con-icono">🔍 Detalle de Consolidación #{{ consolidacion.id }}</h1>
+    <header class="header-transparent-detalle">
+        <div class="header-icon-detalle">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </div>
+        <div class="header-text-detalle">
+            <h1>Detalle de Consolidación</h1>
+            <p>Registro #<strong>{{ consolidacion.id }}</strong></p>
+        </div>
     </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
@@ -17,14 +23,17 @@
 
     <article class="detalle-consolidacion">
         <section aria-labelledby="info-general" class="panel-info">
-            <h2 id="info-general" class="subtitulo-seccion">📋 Información General</h2>
+            <h2 id="info-general" class="subtitulo-seccion">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                Información General
+            </h2>
             <dl class="info-grid">
                 <div class="info-item">
                     <dt class="info-label">Cliente:</dt>
                     <dd class="info-valor">{{ consolidacion.cliente }}</dd>
                 </div>
                 <div class="info-item">
-                    <dt class="info-label">Fecha:</dt>
+                    <dt class="info-label">Fecha de Registro:</dt>
                     <dd class="info-valor">
                         <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
                     </dd>
@@ -33,17 +42,32 @@
                     <dt class="info-label">Nuevo Préstamo ID:</dt>
                     <dd class="info-valor">
                         <a href="{{ url_for('historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}"
-                            aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
+                            aria-label="Ver historial #{{ consolidacion.prestamo_consolidado_id }}">
                             #{{ consolidacion.prestamo_consolidado_id }}
                         </a>
                     </dd>
+                </div>
+                <div class="info-item">
+                    <dt class="info-label">Deuda Original Tot.:</dt>
+                    <dd class="info-valor monto-negativo">${{ "{:,.2f}".format(consolidacion.saldo_original) }}</dd>
+                </div>
+                <div class="info-item">
+                    <dt class="info-label">Nuevo Cap. Consolidado:</dt>
+                    <dd class="info-valor monto-destacado">${{ "{:,.2f}".format(consolidacion.nuevo_capital) }}</dd>
+                </div>
+                <div class="info-item">
+                    <dt class="info-label">Frecuencia de Pago:</dt>
+                    <dd class="info-valor">{{ (consolidacion.frecuencia or 'Mensual')|title }}</dd>
                 </div>
             </dl>
         </section>
 
         <section aria-labelledby="beneficios" class="panel-beneficios">
-            <h2 id="beneficios" class="subtitulo-seccion">💰 Beneficios de la Consolidación</h2>
-            <dl class="beneficios-grid">
+            <h2 id="beneficios" class="subtitulo-seccion">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                Impacto y Beneficios
+            </h2>
+            <div class="beneficios-grid">
                 <div class="beneficio-item">
                     <dt class="beneficio-label">Ahorro Estimado:</dt>
                     <dd class="beneficio-valor monto-positivo">
@@ -51,7 +75,7 @@
                     </dd>
                 </div>
                 <div class="beneficio-item">
-                    <dt class="beneficio-label">Reducción de Cuota:</dt>
+                    <dt class="beneficio-label">Reducción Cuota:</dt>
                     <dd class="beneficio-valor">
                         {% if consolidacion.reduccion_cuota > 0 %}
                             <span class="monto-positivo">${{ "{:,.2f}".format(consolidacion.reduccion_cuota) }}</span>
@@ -60,11 +84,53 @@
                         {% endif %}
                     </dd>
                 </div>
-            </dl>
+                <!-- Mejora de Tasa -->
+                <div class="beneficio-item">
+                    <dt class="beneficio-label">Mejora de Tasa:</dt>
+                    <dd class="beneficio-valor">
+                        <span style="font-size: 0.8em; color: var(--color-muted);">{{ (consolidacion.tasa_promedio_anterior * 100)|round(1) }}%</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 4px; opacity: 0.6;"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+                        <span class="monto-positivo">{{ (consolidacion.nueva_tasa * 100)|round(1) }}%</span>
+                    </dd>
+                </div>
+                <!-- % Mejora -->
+                <div class="beneficio-item">
+                    <dt class="beneficio-label">% Optimización:</dt>
+                    <dd class="beneficio-valor">
+                        {% set mejora_pct = ((consolidacion.tasa_promedio_anterior - consolidacion.nueva_tasa) / consolidacion.tasa_promedio_anterior * 100) if consolidacion.tasa_promedio_anterior > 0 else 0 %}
+                        <span class="{% if mejora_pct > 0 %}monto-positivo{% else %}monto-neutro{% endif %}">
+                            {{ mejora_pct|round(1) }}%
+                        </span>
+                    </dd>
+                </div>
+                <!-- Plazo -->
+                <div class="beneficio-item">
+                    <dt class="beneficio-label">Nuevo Plazo:</dt>
+                    <dd class="beneficio-valor">
+                        {{ consolidacion.cuotas }}
+                        {% if consolidacion.frecuencia == 'mensual' %} Meses
+                        {% elif consolidacion.frecuencia == 'quincenal' %} Quincenas
+                        {% else %} {{ (consolidacion.frecuencia or 'Mes')|title }}s
+                        {% endif %}
+                    </dd>
+                </div>
+                <!-- Estado -->
+                 <div class="beneficio-item">
+                    <dt class="beneficio-label">Estado de Préstamos:</dt>
+                    <dd class="beneficio-valor">
+                        <span class="badge-success" style="font-size: 0.7em; padding: 4px 8px; border-radius: 10px; background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2);">
+                            CONSOLIDADOS
+                        </span>
+                    </dd>
+                </div>
+            </div>
         </section>
 
         <section aria-labelledby="prestamos-originales" class="panel-prestamos-originales">
-            <h2 id="prestamos-originales" class="subtitulo-seccion">📜 Préstamos Consolidados</h2>
+            <h2 id="prestamos-originales" class="subtitulo-seccion">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                Préstamos Consolidados
+            </h2>
             <div class="tabla-contenedor">
                 <table class="tabla-prestamos-originales" 
                         aria-label="Lista de préstamos que fueron consolidados">
@@ -86,7 +152,11 @@
                                 <td class="monto-destacado">${{ "{:,.2f}".format(prestamo_original[1]) }}</td>
                                 <td>{{ (prestamo_original[2] * 100)|round(2) }}%</td>
                                 <td>
-                                    <time datetime="{{ prestamo_original[3] }}">{{ prestamo_original[3] }}</time>
+                                    {% if prestamo_original[3] and prestamo_original[3] != 'None' %}
+                                        <time>{{ prestamo_original[3] }}</time>
+                                    {% else %}
+                                        <span class="monto-neutro" style="opacity: 0.5;">No reg.</span>
+                                    {% endif %}
                                 </td>
                             </tr>
                         {% endfor %}
@@ -97,15 +167,20 @@
 
         {% if consolidacion.observaciones %}
         <section aria-labelledby="observaciones" class="panel-observaciones">
-            <h2 id="observaciones" class="subtitulo-seccion">📝 Observaciones</h2>
+            <h2 id="observaciones" class="subtitulo-seccion">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                Observaciones
+            </h2>
             <p>{{ consolidacion.observaciones }}</p>
         </section>
         {% endif %}
     </article>
 
-    <nav class="navegacion">
-        <a href="{{ url_for('consolidacion_historial') }}" class="btn-volver">🔙 Volver al Historial</a>
-        <a href="{{ url_for('perfil_cliente', nombre=consolidacion.cliente|lower) }}" class="btn-perfil">👤 Ver Perfil del Cliente</a>
+    <nav class="navegacion-detalle">
+        <a href="{{ url_for('perfil_cliente', nombre=consolidacion.cliente|lower) }}" class="btn-detalle-secondary">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            Ver Perfil del Cliente
+        </a>
     </nav>
 </main>
 

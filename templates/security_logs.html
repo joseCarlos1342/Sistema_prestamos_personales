@@ -8,25 +8,29 @@
 {% block content %}
 <div class="security-logs-container">
     <div class="security-logs-header">
-        <h1>🔍 Logs de Seguridad</h1>
-        <p class="subtitle">Registro detallado de eventos de seguridad y acceso al sistema</p>
-        <a href="{{ url_for('admin_panel') }}" class="btn-volver">← Volver al Panel</a>
+        <div class="security-logs-header__icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        </div>
+        <div class="security-logs-header__content">
+            <h1>Logs de Seguridad</h1>
+            <p class="subtitle">Registro detallado de eventos de seguridad y acceso al sistema</p>
+        </div>
     </div>
     
     <div class="logs-stats">
         <div class="stat-card">
-            <span class="stat-number">{{ logs|length }}</span>
+            <span class="stat-number">{{ total_logs }}</span>
             <span class="stat-label">Eventos Registrados</span>
         </div>
         <div class="stat-card">
             <span class="stat-number">
-                {{ logs|selectattr('5', 'equalto', True)|list|length }}
+                {{ all_logs|selectattr('5', 'equalto', True)|list|length }}
             </span>
             <span class="stat-label">Eventos Exitosos</span>
         </div>
         <div class="stat-card warning">
             <span class="stat-number">
-                {{ logs|selectattr('5', 'equalto', False)|list|length }}
+                {{ all_logs|selectattr('5', 'equalto', False)|list|length }}
             </span>
             <span class="stat-label">Eventos Fallidos</span>
         </div>
@@ -45,14 +49,15 @@
                 </colgroup>
                 <thead>
                     <tr>
-                        <th>⏰ Fecha/Hora</th>
-                        <th>👤 Usuario</th>
-                        <th>🎯 Acción</th>
-                        <th>🌐 IP</th>
-                        <th>✅ Estado</th>
-                        <th>📝 Detalles</th>
+                        <th><span class="th-content"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Fecha/Hora</span></th>
+                        <th><span class="th-content"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Usuario</span></th>
+                        <th><span class="th-content"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="1"></circle></svg>Acción</span></th>
+                        <th><span class="th-content"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>IP</span></th>
+                        <th><span class="th-content"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>Estado</span></th>
+                        <th><span class="th-content"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>Detalles</span></th>
                     </tr>
                 </thead>
+
                 <tbody>
                     {% for log in logs %}
                         <tr class="log-row {{ 'success' if log[5] else 'error' }}">
@@ -74,9 +79,15 @@
                             </td>
                             <td class="status">
                                 {% if log[5] %}
-                                    <span class="status-success">✅ Exitoso</span>
+                                    <span class="status-success">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                        Exitoso
+                                    </span>
                                 {% else %}
-                                    <span class="status-error">❌ Fallido</span>
+                                    <span class="status-error">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                        Fallido
+                                    </span>
                                 {% endif %}
                             </td>
                             <td class="details">
@@ -91,10 +102,56 @@
             </table>
         {% else %}
             <div class="no-logs">
-                <div class="no-logs-icon">📋</div>
+                <div class="no-logs-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                </div>
                 <h3>No hay logs de seguridad</h3>
                 <p>Aún no se han registrado eventos de seguridad en el sistema.</p>
             </div>
+        {% endif %}
+        
+        <!-- PAGINACIÓN -->
+        {% if total_pages > 1 %}
+        <div class="pagination">
+            <div class="pagination__info">
+                Mostrando {{ ((page - 1) * per_page) + 1 }}-{{ [page * per_page, total_logs]|min }} de {{ total_logs }} eventos
+            </div>
+            <div class="pagination__controls">
+                {% if page > 1 %}
+                <a href="{{ url_for('security_logs', page=1, per_page=per_page) }}" class="pagination__btn" title="Primera página">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                </a>
+                <a href="{{ url_for('security_logs', page=page-1, per_page=per_page) }}" class="pagination__btn" title="Anterior">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </a>
+                {% else %}
+                <span class="pagination__btn pagination__btn--disabled">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                </span>
+                <span class="pagination__btn pagination__btn--disabled">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </span>
+                {% endif %}
+                
+                <span class="pagination__current">{{ page }} / {{ total_pages }}</span>
+                
+                {% if page < total_pages %}
+                <a href="{{ url_for('security_logs', page=page+1, per_page=per_page) }}" class="pagination__btn" title="Siguiente">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </a>
+                <a href="{{ url_for('security_logs', page=total_pages, per_page=per_page) }}" class="pagination__btn" title="Última página">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline></svg>
+                </a>
+                {% else %}
+                <span class="pagination__btn pagination__btn--disabled">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </span>
+                <span class="pagination__btn pagination__btn--disabled">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline></svg>
+                </span>
+                {% endif %}
+            </div>
+        </div>
         {% endif %}
     </div>
 </div>

@@ -6,216 +6,195 @@
 {% endblock %}
 
 {% block content %}
-
-
-<main class="seccion-principal">
-    <header>
-        <h1 class="titulo-con-icono"><span class="title-icon" aria-hidden="true">🕓</span> <span class="title-text">Historial de Acciones / Auditoría</span></h1>
+<main class="audit-page">
+    <header class="audit-page__header">
+        <h1 class="audit-page__title">
+            <svg class="audit-page__title-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Historial de Acciones / Auditoría
+        </h1>
     </header>
 
     {% if estadisticas is defined %}
-    <h2 id="estadisticas-auditoria" class="sr-only">Estadísticas de auditoría</h2>
-    <section aria-labelledby="estadisticas-auditoria" class="panel-estadisticas-logs">
-        
-        <article class="stat-card">
-            <div class="stat-value">{{ estadisticas.total }}</div>
-            <div class="stat-label">Total de registros</div>
+    <section class="audit-page__stats" aria-label="Estadísticas de auditoría">
+        <article class="audit-page__stat-card audit-page__stat-card--total">
+            <div class="audit-page__stat-indicator"></div>
+            <div class="audit-page__stat-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            </div>
+            <div class="audit-page__stat-content">
+                <span class="audit-page__stat-value">{{ estadisticas.total }}</span>
+                <span class="audit-page__stat-label">Total de registros</span>
+            </div>
         </article>
         
-        <article class="stat-card">
-            <div class="stat-value">{{ estadisticas.ultimo_dia }}</div>
-            <div class="stat-label">Acciones en las últimas 24h</div>
+        <article class="audit-page__stat-card audit-page__stat-card--recent">
+            <div class="audit-page__stat-indicator"></div>
+            <div class="audit-page__stat-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            </div>
+            <div class="audit-page__stat-content">
+                <span class="audit-page__stat-value">{{ estadisticas.ultimo_dia }}</span>
+                <span class="audit-page__stat-label">Acciones últimas 24h</span>
+            </div>
         </article>
         
         {% for accion, cantidad in estadisticas.por_accion[:3] %}
-            <article class="stat-card">
-                <div class="stat-value">{{ cantidad }}</div>
-                <div class="stat-label">{{ accion }}</div>
+            <article class="audit-page__stat-card audit-page__stat-card--action">
+                <div class="audit-page__stat-indicator"></div>
+                <div class="audit-page__stat-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                </div>
+                <div class="audit-page__stat-content">
+                    <span class="audit-page__stat-value">{{ cantidad }}</span>
+                    <span class="audit-page__stat-label">{{ accion }}</span>
+                </div>
             </article>
         {% endfor %}
     </section>
     {% endif %}
 
     {% if tipos_acciones is defined %}
-    <section aria-labelledby="filtros-auditoria" class="controles-clientes">
-        <h2 id="filtros-auditoria" class="sr-only">Filtros de búsqueda</h2>
+    <section class="audit-page__filters" aria-label="Filtros de búsqueda">
+        <button type="button" class="audit-page__filters-toggle" aria-expanded="false">
+            <svg class="audit-page__btn-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span>Filtros</span>
+            <svg class="audit-page__toggle-chevron" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
         
-        <div class="filtro-container">
-            <!-- Botón toggle solo visible en móvil - FUERA del form -->
-            <button type="button" class="filtros-toggle" aria-label="Mostrar/ocultar filtros" aria-expanded="false">
-                🔍 Filtros <span class="toggle-icon">▼</span>
-            </button>
-            
-            <form method="get" class="filtro-form">
-                <fieldset>
-                    <legend class="sr-only">Filtrar registros de auditoría</legend>
-                    
-                    <div class="filtro-grid">
-                        <div class="filtro-item">
-                            <label for="accion" class="filtro-label">Tipo de Acción:</label>
-                            <select name="accion" 
-                                    id="accion" 
-                                    class="filtro-control"
-                                    aria-describedby="accion-help">
-                                <option value="">Todas las acciones</option>
-                                {% for tipo in tipos_acciones %}
-                                    <option value="{{ tipo }}" 
-                                            {% if filtros.accion == tipo %}selected{% endif %}>
-                                        {{ tipo }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                            <small id="accion-help" class="sr-only">
-                                Filtrar por tipo específico de acción realizada
-                            </small>
-                        </div>
-                        
-                        <div class="filtro-item">
-                            <label for="fecha_inicio" class="filtro-label">Desde:</label>
-                            <input type="date" 
-                                    name="fecha_inicio" 
-                                    id="fecha_inicio" 
-                                    class="filtro-control" 
-                                    value="{{ filtros.fecha_inicio }}"
-                                    aria-describedby="fecha-inicio-help">
-                            <small id="fecha-inicio-help" class="sr-only">
-                                Fecha de inicio del período a consultar
-                            </small>
-                        </div>
-                        
-                        <div class="filtro-item">
-                            <label for="fecha_fin" class="filtro-label">Hasta:</label>
-                            <input type="date" 
-                                    name="fecha_fin" 
-                                    id="fecha_fin" 
-                                    class="filtro-control" 
-                                    value="{{ filtros.fecha_fin }}"
-                                    aria-describedby="fecha-fin-help">
-                            <small id="fecha-fin-help" class="sr-only">
-                                Fecha de fin del período a consultar
-                            </small>
-                        </div>
-                        
-                        <div class="filtro-item filtro-acciones">
-                            <div class="filtro-botones">
-                                <button type="submit" class="btn-filtro btn-filtro-buscar">🔍 Filtrar</button>
-                                <a href="{{ url_for('historial_acciones') }}" class="btn-filtro btn-filtro-limpiar">✖ Limpiar</a>
-                            </div>
-                        </div>
-                    </div>
-                </fieldset>
-            </form>
-        </div>
+        <form method="get" class="audit-page__filter-form">
+            <div class="audit-page__filter-grid">
+                <div class="audit-page__filter-item">
+                    <label for="accion" class="audit-page__filter-label">Tipo de Acción</label>
+                    <select name="accion" id="accion" class="audit-page__filter-control">
+                        <option value="">Todas las acciones</option>
+                        {% for tipo in tipos_acciones %}
+                            <option value="{{ tipo }}" {% if filtros.accion == tipo %}selected{% endif %}>{{ tipo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="audit-page__filter-item">
+                    <label for="fecha_inicio" class="audit-page__filter-label">Desde</label>
+                    <input type="date" name="fecha_inicio" id="fecha_inicio" class="audit-page__filter-control" value="{{ filtros.fecha_inicio }}">
+                </div>
+                
+                <div class="audit-page__filter-item">
+                    <label for="fecha_fin" class="audit-page__filter-label">Hasta</label>
+                    <input type="date" name="fecha_fin" id="fecha_fin" class="audit-page__filter-control" value="{{ filtros.fecha_fin }}">
+                </div>
+                
+                <div class="audit-page__filter-actions">
+                    <button type="submit" class="audit-page__btn audit-page__btn--primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        Filtrar
+                    </button>
+                    <a href="{{ url_for('historial_acciones') }}" class="audit-page__btn audit-page__btn--ghost">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        Limpiar
+                    </a>
+                </div>
+            </div>
+        </form>
     </section>
     {% endif %}
 
-    <section aria-labelledby="tabla-auditoria" class="tabla-contenedor">
-        <h2 id="tabla-auditoria" class="sr-only">Registro de acciones</h2>
-        
-        <table aria-label="Registro de acciones en el sistema" class="tabla-logs">
-            <caption class="sr-only">
-                Historial de todas las acciones realizadas en el sistema
-                {% if filtros.accion %}filtradas por acción: {{ filtros.accion }}{% endif %}
-                {% if filtros.fecha_inicio and filtros.fecha_fin %}
-                    del {{ filtros.fecha_inicio }} al {{ filtros.fecha_fin }}
-                {% endif %}
-            </caption>
-            <thead>
-                <tr>
-                    <th scope="col">ID</th>
-                    <th scope="col">Fecha y hora</th>
-                    <th scope="col">Acción</th>
-                    <th scope="col">Detalle</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for log in logs %}
+    <section class="audit-page__content">
+        <div class="audit-page__table-wrapper">
+            <table class="audit-page__table">
+                <thead>
                     <tr>
-                        <td>{{ log[0] }}</td>
-                        <td>
-                            <time datetime="{{ log[1] }}">{{ log[1] }}</time>
-                        </td>
-                        <td>
-                            <span class="badge badge-{{ log[2]|lower|replace(' ', '-') }}"
-                                    title="{{ log[2] }}">
-                                {{ log[2] }}
-                            </span>
-                        </td>
-                        <td>{{ log[3] }}</td>
+                        <th scope="col" class="audit-page__table-th--id">ID</th>
+                        <th scope="col" class="audit-page__table-th--date">Fecha y hora</th>
+                        <th scope="col" class="audit-page__table-th--action">Acción</th>
+                        <th scope="col" class="audit-page__table-th--detail">Detalle</th>
                     </tr>
-                {% else %}
-                    <tr>
-                        <td colspan="4" class="texto-centro texto-suave">
-                            No hay acciones registradas para estos filtros.
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                        <tr class="audit-page__table-row">
+                            <td class="audit-page__table-td--id">{{ log[0] }}</td>
+                            <td class="audit-page__table-td--date">
+                                <time datetime="{{ log[1] }}">{{ log[1] }}</time>
+                            </td>
+                            <td class="audit-page__table-td--action">
+                                <span class="audit-page__badge audit-page__badge--{{ log[2]|lower|replace(' ', '-') }}">
+                                    {{ log[2] }}
+                                </span>
+                            </td>
+                            <td class="audit-page__table-td--detail">{{ log[3] }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="4">
+                                <div class="audit-page__empty-state">
+                                    <svg class="audit-page__empty-icon" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/><path d="M9 14h6"/><path d="M9 18h6"/><path d="m11 11-2 2 2 2"/></svg>
+                                    <p class="audit-page__empty-text">No hay acciones registradas para estos filtros.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </section>
 
     {% if filtros is defined %}
-    <nav aria-label="Paginación del historial" class="paginacion">
-        {% if filtros.pagina > 1 %}
-            <a href="{{ url_for('historial_acciones', pagina=filtros.pagina-1, accion=filtros.accion, fecha_inicio=filtros.fecha_inicio, fecha_fin=filtros.fecha_fin) }}" 
-                class="pag-btn"
-                aria-label="Ir a página anterior">
-                &laquo; Anterior
-            </a>
-        {% endif %}
+    <nav class="audit-page__pagination" aria-label="Paginación del historial">
+        <div class="audit-page__pagination-info">
+            Página <strong>{{ filtros.pagina }}</strong> de auditoría
+        </div>
         
-        <span class="pag-info" 
-                aria-current="page"
-                aria-label="Página actual {{ filtros.pagina }}">
-            Página {{ filtros.pagina }}
-        </span>
-        
-        {% if logs|length == 50 %}
-            <a href="{{ url_for('historial_acciones', pagina=filtros.pagina+1, accion=filtros.accion, fecha_inicio=filtros.fecha_inicio, fecha_fin=filtros.fecha_fin) }}" 
-                class="pag-btn"
-                aria-label="Ir a página siguiente">
-                Siguiente &raquo;
-            </a>
-        {% endif %}
+        <div class="audit-page__pagination-controls">
+            {# Botón Anterior #}
+            {% if filtros.pagina > 1 %}
+                <a href="{{ url_for('historial_acciones', pagina=filtros.pagina-1, accion=filtros.accion, fecha_inicio=filtros.fecha_inicio, fecha_fin=filtros.fecha_fin) }}" 
+                    class="audit-page__pagination-link audit-page__pagination-link--prev-next" aria-label="Anterior">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+            {% else %}
+                <span class="audit-page__pagination-link audit-page__pagination-link--disabled">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </span>
+            {% endif %}
+
+            {# Número de Página Actual #}
+            <span class="audit-page__pagination-link audit-page__pagination-link--active">
+                {{ filtros.pagina }}
+            </span>
+
+            {# Botón Siguiente #}
+            {% if logs|length == 20 %}
+                <a href="{{ url_for('historial_acciones', pagina=filtros.pagina+1, accion=filtros.accion, fecha_inicio=filtros.fecha_inicio, fecha_fin=filtros.fecha_fin) }}" 
+                    class="audit-page__pagination-link audit-page__pagination-link--prev-next" aria-label="Siguiente">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </a>
+            {% else %}
+                <span class="audit-page__pagination-link audit-page__pagination-link--disabled">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+            {% endif %}
+        </div>
     </nav>
     {% endif %}
-
-    <nav class="navegacion-principal">
-        <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
-    </nav>
 </main>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    const accionSelect = document.getElementById('accion');
-    if (accionSelect && window.matchMedia("(min-width: 769px)").matches) {
-        // Enfocar automáticamente solo en escritorio para evitar saltos en móvil
-        setTimeout(() => {
-            accionSelect.focus({ preventScroll: true });
-        }, 100);
-    }
+    const filtersToggle = document.querySelector('.audit-page__filters-toggle');
+    const filterForm = document.querySelector('.audit-page__filter-form');
     
-    // Mobile filter toggle functionality
-    const filtrosToggle = document.querySelector('.filtros-toggle');
-    const filtroForm = document.querySelector('.filtro-form');
-    const toggleIcon = document.querySelector('.toggle-icon');
-    
-    if (filtrosToggle && filtroForm) {
-        filtrosToggle.addEventListener('click', function() {
-            const isActive = filtroForm.classList.contains('active');
-            
-            if (isActive) {
-                filtroForm.classList.remove('active');
-                toggleIcon.textContent = '▼';
-                filtrosToggle.setAttribute('aria-expanded', 'false');
-            } else {
-                filtroForm.classList.add('active');
-                toggleIcon.textContent = '▲';
-                filtrosToggle.setAttribute('aria-expanded', 'true');
-            }
+    if (filtersToggle && filterForm) {
+        filtersToggle.addEventListener('click', function() {
+            const isExpanded = filtersToggle.getAttribute('aria-expanded') === 'true';
+            filtersToggle.setAttribute('aria-expanded', !isExpanded);
+            filterForm.classList.toggle('audit-page__filter-form--active');
         });
+    }
+
+    const accionSelect = document.getElementById('accion');
+    if (accionSelect && window.innerWidth > 1024) {
+        setTimeout(() => accionSelect.focus({ preventScroll: true }), 100);
     }
 });
 </script>
-
 {% endblock %}

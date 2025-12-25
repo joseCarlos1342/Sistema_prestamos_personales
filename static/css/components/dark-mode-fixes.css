@@ -85,11 +85,18 @@
 /* ===== TABLAS ===== */
 
 :root[data-theme="dark"] .table,
-:root[data-theme="dark"] table {
+:root[data-theme="dark"] table:not(.backup-table) {
   background-color: var(--color-card-bg);
   color: var(--text-body);
   border: 1px solid var(--color-border);
 }
+
+/* Excepción: backup-table debe ser transparente en móvil para mostrar separación entre cards */
+:root[data-theme="dark"] .backup-table {
+  background: transparent !important;
+  border: none !important;
+}
+
 
 :root[data-theme="dark"] .table th,
 :root[data-theme="dark"] table th {

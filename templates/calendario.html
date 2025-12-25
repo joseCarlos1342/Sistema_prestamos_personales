@@ -9,8 +9,9 @@
 
 
 <main class="seccion-principal">
-    <header>
+    <header class="header-transparente">
         <h1 class="titulo-con-icono">Calendario de Pagos Avanzado</h1>
+        <p class="descripcion-seccion">Gestiona y visualiza los próximos vencimientos, abonos programados y el estado de tu cartera de préstamos.</p>
     </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
@@ -254,9 +255,6 @@
     </section>
 
     <nav class="navegacion-calendario">
-        <div class="flex-center">
-            <a href="{{ url_for('index') }}" class="btn-volver">🔙 Volver al inicio</a>
-        </div>
         <div class="flex-center">
             <a href="{{ url_for('calendario') }}?export=pdf" class="btn-exportar-pdf">📄 Exportar PDF</a>
         </div>

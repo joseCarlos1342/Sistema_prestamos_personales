@@ -8,161 +8,273 @@
    ============================================================================= */
 
 :root {
-    /* Colores de riesgo */
+    /* Semantic Risk Colors (Purple Premium adjusted) */
     --riesgo-alto: #ef4444;
     --riesgo-alto-bg: rgba(239, 68, 68, 0.1);
-    --riesgo-alto-border: rgba(239, 68, 68, 0.3);
+    --riesgo-alto-border: rgba(239, 68, 68, 0.2);
 
-    --riesgo-medio: #eab308;
-    --riesgo-medio-bg: rgba(234, 179, 8, 0.1);
-    --riesgo-medio-border: rgba(234, 179, 8, 0.3);
+    --riesgo-medio: #f59e0b;
+    --riesgo-medio-bg: rgba(245, 158, 11, 0.1);
+    --riesgo-medio-border: rgba(245, 158, 11, 0.2);
 
-    --riesgo-bajo: #22c55e;
-    --riesgo-bajo-bg: rgba(34, 197, 94, 0.1);
-    --riesgo-bajo-border: rgba(34, 197, 94, 0.3);
+    --riesgo-bajo: #10b981;
+    --riesgo-bajo-bg: rgba(16, 185, 129, 0.1);
+    --riesgo-bajo-border: rgba(16, 185, 129, 0.2);
 
-    /* Colores de distribución */
-    --dist-menos30: #22c55e;
-    --dist-30-60: #eab308;
+    /* Distribution Colors */
+    --dist-menos30: var(--color-success);
+    --dist-30-60: var(--color-warning);
     --dist-60-90: #f97316;
-    --dist-mas90: #ef4444;
-
-    /* Espaciado */
-    --panel-spacing: 1.5rem;
-    --card-radius: 12px;
-    --btn-radius: 8px;
-
-    /* Sombras */
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    --dist-mas90: var(--color-danger);
 }
 
 /* =============================================================================
-   LAYOUT PRINCIPAL
+   RISK PAGE - SIMPLE HEADER (Match New Requirements)
    ============================================================================= */
 
-.seccion-principal {
-    padding: var(--panel-spacing);
-    max-width: 1400px;
-    margin: 0 auto;
-}
-
-/* =============================================================================
-   HEADER DEL PANEL - TITULO CENTRADO CON BORDE (copiado de dashboard_unificado)
-   ============================================================================= */
-
-.seccion-principal header {
-    background: linear-gradient(135deg,
-            rgba(255, 255, 255, 0.9) 0%,
-            rgba(255, 255, 255, 0.95) 100%);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-2xl, 16px);
-    box-shadow: var(--shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1));
-    margin-bottom: var(--space-8, 2rem);
-    overflow: hidden;
-    padding: var(--space-6, 1.5rem) var(--space-4, 1rem);
-    position: relative;
-    text-align: center;
-    z-index: 1;
-}
-
-.seccion-principal header::before {
-    background: linear-gradient(90deg,
-            var(--color-primary, #3b82f6) 0%,
-            var(--color-accent, #8b5cf6) 25%,
-            var(--color-success, #22c55e) 50%,
-            var(--color-info, #06b6d4) 75%,
-            var(--color-primary, #3b82f6) 100%);
-    border-radius: var(--radius-2xl, 16px) var(--radius-2xl, 16px) 0 0;
-    content: '';
-    height: 4px;
-    left: 0;
-    position: absolute;
-    right: 0;
-    top: 0;
-}
-
-.titulo-con-icono {
-    align-items: center;
-    color: var(--color-fg, #1f2937);
+.header-riesgo-limpio,
+header.header-riesgo-limpio {
     display: flex;
-    font-size: var(--fs-700, 1.5rem);
-    font-weight: var(--font-weight-bold, 700);
-    gap: var(--space-3, 0.75rem);
-    justify-content: center;
-    line-height: 1.2;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-10);
+    padding: var(--space-4) 0;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+.risk-page__header-icon {
+    color: var(--color-accent);
+}
+
+.risk-page__header-title {
+    font-size: var(--fs-700);
+    font-weight: 800;
+    color: var(--color-text-main);
     margin: 0;
-    text-align: center;
+    letter-spacing: -0.02em;
 }
 
-/* Dark mode para header */
-:root[data-theme="dark"] .seccion-principal header {
-    background: linear-gradient(135deg,
-            rgba(23, 24, 28, 0.95) 0%,
-            rgba(30, 41, 59, 0.9) 100%);
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(59, 130, 246, 0.3);
-    border-radius: var(--radius-lg, 12px);
+.risk-page__section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--fs-500);
+    font-weight: 700;
+    color: var(--color-text-main);
+    margin: var(--space-10) 0 var(--space-6);
 }
 
-:root[data-theme="dark"] .seccion-principal header h1 {
-    color: var(--text-heading, #f3f4f6);
+.risk-page__section-title svg {
+    color: var(--color-accent);
 }
 
 /* =============================================================================
-   TARJETAS DE RIESGO
+   TARJETAS DE RIESGO - REFINED (Match Screenshot)
    ============================================================================= */
 
 .riesgo-cards-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 1.5rem;
-    margin-bottom: 2.5rem;
+    gap: var(--space-6);
+    margin-bottom: var(--space-10);
 }
 
 .riesgo-card {
-    background: var(--color-card-bg, #ffffff);
-    border-radius: var(--card-radius);
-    padding: 1.5rem;
+    background: var(--color-surface);
+    border-radius: 40px !important;
+    /* Extremely rounded as requested */
+    padding: var(--space-6);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--color-border);
+    border-top: 4px solid transparent;
+    display: flex;
+    flex-direction: column;
+    transition: all 0.3s var(--ease-standard);
+    position: relative;
+    overflow: hidden;
+    /* Important for rounding */
+}
+
+.riesgo-card--alto {
+    border-top-color: var(--riesgo-alto);
+}
+
+.riesgo-card--medio {
+    border-top-color: var(--riesgo-medio);
+}
+
+.riesgo-card--bajo {
+    border-top-color: var(--riesgo-bajo);
+}
+
+.riesgo-card:hover {
+    transform: translateY(-4px);
     box-shadow: var(--shadow-md);
+}
+
+.riesgo-card__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-4);
+}
+
+.riesgo-card__icon-wrapper {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.riesgo-card--alto .riesgo-card__icon-wrapper {
+    color: #ef4444;
+}
+
+.riesgo-card--medio .riesgo-card__icon-wrapper {
+    color: #f59e0b;
+}
+
+.riesgo-card--bajo .riesgo-card__icon-wrapper {
+    color: #10b981;
+}
+
+.riesgo-card__title {
+    font-size: var(--fs-200);
+    font-weight: 600;
+    color: var(--color-text-main);
+    margin: 0;
+}
+
+.riesgo-card__body {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: var(--space-4);
+}
+
+.riesgo-card__main-stat {
+    display: flex;
+    flex-direction: column;
+}
+
+.riesgo-card__value {
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: var(--color-text-main);
+    line-height: 1;
+}
+
+.riesgo-card__label {
+    font-size: var(--fs-200);
+    color: var(--color-text-muted);
+    font-weight: 500;
+}
+
+.riesgo-card__percentage-badge {
+    font-size: var(--fs-300);
+    font-weight: 700;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-md);
+    margin-top: 0.5rem;
+}
+
+.riesgo-card--alto .riesgo-card__percentage-badge {
+    background: var(--riesgo-alto-bg);
+    color: var(--riesgo-alto);
+}
+
+.riesgo-card--medio .riesgo-card__percentage-badge {
+    background: var(--riesgo-medio-bg);
+    color: var(--riesgo-medio);
+}
+
+.riesgo-card--bajo .riesgo-card__percentage-badge {
+    background: var(--riesgo-bajo-bg);
+    color: var(--riesgo-bajo);
+}
+
+.riesgo-card__sparkline {
+    height: 30px;
+    margin-bottom: var(--space-4);
+}
+
+.riesgo-card--alto .riesgo-card__sparkline {
+    color: var(--riesgo-alto);
+}
+
+.riesgo-card--medio .riesgo-card__sparkline {
+    color: var(--riesgo-medio);
+}
+
+.riesgo-card--bajo .riesgo-card__sparkline {
+    color: var(--riesgo-bajo);
+}
+
+.riesgo-card__btn {
+    width: 100%;
+    padding: var(--space-2);
+    text-align: center;
+    font-size: var(--fs-200);
+    font-weight: 600;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.riesgo-card--alto .riesgo-card__btn {
+    background: var(--riesgo-alto-bg);
+    color: var(--riesgo-alto);
+}
+
+.riesgo-card--medio .riesgo-card__btn {
+    background: var(--riesgo-medio-bg);
+    color: var(--riesgo-medio);
+}
+
+.riesgo-card--bajo .riesgo-card__btn {
+    background: var(--riesgo-bajo-bg);
+    color: var(--riesgo-bajo);
+}
+
+.riesgo-card__btn:hover {
+    filter: brightness(0.95);
+}
+
+.riesgo-card {
+    background: var(--color-surface);
+    border-radius: var(--radius-card);
+    padding: var(--space-6);
+    box-shadow: var(--shadow-card);
+    border: 1px solid var(--color-border);
     border-left: 4px solid transparent;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: all 0.3s var(--ease-standard);
     position: relative;
     overflow: hidden;
 }
 
 .riesgo-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-hover);
+    border-color: var(--color-accent);
 }
 
 .riesgo-card.activo {
-    box-shadow: var(--shadow-lg), 0 0 0 2px var(--riesgo-alto);
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-hover);
 }
 
 .riesgo-card--alto {
     border-left-color: var(--riesgo-alto);
 }
 
-.riesgo-card--alto.activo {
-    box-shadow: var(--shadow-lg), 0 0 0 2px var(--riesgo-alto);
-}
-
 .riesgo-card--medio {
     border-left-color: var(--riesgo-medio);
 }
 
-.riesgo-card--medio.activo {
-    box-shadow: var(--shadow-lg), 0 0 0 2px var(--riesgo-medio);
-}
-
 .riesgo-card--bajo {
     border-left-color: var(--riesgo-bajo);
-}
-
-.riesgo-card--bajo.activo {
-    box-shadow: var(--shadow-lg), 0 0 0 2px var(--riesgo-bajo);
 }
 
 /* Header de tarjeta */
@@ -326,18 +438,9 @@
    SECCIÓN DE ANÁLISIS DE MOROSIDAD
    ============================================================================= */
 
+/* Analysis Section overrides */
 .analisis-morosidad {
-    margin-bottom: 2.5rem;
-}
-
-.seccion-titulo {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--text-heading, #1f2937);
-    margin-bottom: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    margin-bottom: var(--space-10);
 }
 
 .graficos-grid {
@@ -348,7 +451,7 @@
 
 .grafico-contenedor {
     background: var(--color-card-bg, #ffffff);
-    border-radius: var(--card-radius);
+    border-radius: 40px;
     padding: 1.5rem;
     box-shadow: var(--shadow-md);
 }
@@ -436,13 +539,8 @@
 }
 
 .tabla-titulo {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--text-heading, #1f2937);
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
     margin: 0;
+    /* Handled by .risk-page__section-title */
 }
 
 .filtro-activo-badge {
@@ -484,7 +582,8 @@
 
 .tabla-contenedor {
     background: var(--color-card-bg, #ffffff);
-    border-radius: var(--card-radius);
+    border-radius: 40px 40px 0 0;
+    /* Join with pagination */
     box-shadow: var(--shadow-md);
     overflow: hidden;
 }
@@ -500,7 +599,8 @@
 
 .tabla-mora th {
     padding: 1rem;
-    text-align: left;
+    text-align: center;
+    /* Centered */
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
@@ -511,6 +611,9 @@
 
 .tabla-mora td {
     padding: 1rem;
+    text-align: center;
+    /* Centered */
+    vertical-align: middle;
     font-size: 0.875rem;
     color: var(--text-body, #374151);
     border-bottom: 1px solid var(--color-border, #e5e7eb);
@@ -563,44 +666,43 @@
     color: var(--riesgo-bajo);
 }
 
-/* Días mora */
 .dias-mora {
-    color: var(--riesgo-alto);
-    font-weight: 500;
+    color: #ef4444;
+    /* Red color for delays */
+    font-weight: 600;
 }
 
 .dias-ok {
-    color: var(--riesgo-bajo);
-    font-weight: 500;
-}
-
-.sin-pago {
-    color: var(--text-muted, #6b7280);
-    font-style: italic;
+    color: #10b981;
+    /* Green color for up-to-date */
+    font-weight: 600;
 }
 
 /* Grupo de acciones */
 .acciones-grupo {
     display: flex;
     gap: 0.5rem;
+    justify-content: center;
+    /* Centered in table cell */
 }
 
 .accion-btn {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    text-decoration: none;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
     transition: all 0.2s ease;
-    color: var(--text-muted, #6b7280);
-    background: var(--color-surface, #f3f4f6);
 }
 
 .accion-btn:hover {
-    color: var(--text-heading, #1f2937);
-    background: var(--color-border, #e5e7eb);
+    background: var(--color-border);
+    color: var(--color-text-main);
+    transform: translateY(-1px);
 }
 
 .accion-btn--historial:hover {
@@ -631,61 +733,120 @@
     margin-bottom: 1.5rem;
 }
 
-/* =============================================================================
-   NAVEGACIÓN - Usa estilos de buttons.css para .btn-volver
-   ============================================================================= */
-
-.navegacion-principal {
-    margin-top: 2rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--color-border, #e5e7eb);
+/* Pagination Controls */
+.pagination-container {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-4) var(--space-6);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    /* Subtle seamless separator */
+    border-bottom-left-radius: 40px !important;
+    border-bottom-right-radius: 40px !important;
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+    margin-top: -1px;
+    /* Fuse with table */
+    box-shadow: var(--shadow-md);
 }
 
-/* btn-volver usa estilos de static/css/components/buttons.css */
+.pagination-info {
+    font-size: var(--fs-300);
+    color: var(--color-text-muted);
+}
+
+.pagination-info span {
+    font-weight: 600;
+    color: var(--color-text-main);
+}
+
+.pagination-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.pagination-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-main);
+    font-size: var(--fs-300);
+    font-weight: 500;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.pagination-btn:hover:not(.disabled) {
+    background: var(--color-border);
+    border-color: var(--color-text-muted);
+}
+
+.pagination-btn.active {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: white;
+}
+
+.pagination-btn.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.pagination-ellipsis {
+    color: var(--color-text-muted);
+    padding: 0 var(--space-1);
+}
+
+/* btn-volver-new aesthetics */
+.btn-volver-new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-3) var(--space-8);
+    background: #2563eb;
+    color: white !important;
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    margin: var(--space-8) auto;
+}
+
+.btn-volver-new:hover {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+}
 
 /* =============================================================================
    TEMA OSCURO
    ============================================================================= */
 
-:root[data-theme="dark"] {
-    --riesgo-alto-bg: rgba(239, 68, 68, 0.15);
-    --riesgo-alto-border: rgba(239, 68, 68, 0.4);
-
-    --riesgo-medio-bg: rgba(234, 179, 8, 0.15);
-    --riesgo-medio-border: rgba(234, 179, 8, 0.4);
-
-    --riesgo-bajo-bg: rgba(34, 197, 94, 0.15);
-    --riesgo-bajo-border: rgba(34, 197, 94, 0.4);
+:root[data-theme="dark"] .header-riesgo-limpio {
+    background: none !important;
+    border: none !important;
 }
 
-:root[data-theme="dark"] .riesgo-card {
-    background: var(--color-card-bg, #1f2937);
+:root[data-theme="dark"] .riesgo-card,
+:root[data-theme="dark"] .grafico-contenedor,
+:root[data-theme="dark"] .tabla-contenedor,
+:root[data-theme="dark"] .pagination-container {
+    background: #17181c;
+    border-color: #2d2e34;
 }
 
-:root[data-theme="dark"] .grafico-contenedor {
-    background: var(--color-card-bg, #1f2937);
-}
-
-:root[data-theme="dark"] .tabla-contenedor {
-    background: var(--color-card-bg, #1f2937);
-}
-
-:root[data-theme="dark"] .tabla-mora thead {
-    background: rgba(255, 255, 255, 0.05);
-}
-
-:root[data-theme="dark"] .tabla-mora__row:hover {
-    background: rgba(255, 255, 255, 0.05);
-}
-
-:root[data-theme="dark"] .accion-btn {
-    background: rgba(255, 255, 255, 0.1);
-}
-
-:root[data-theme="dark"] .accion-btn:hover {
-    background: rgba(255, 255, 255, 0.15);
+:root[data-theme="dark"] .pagination-btn {
+    background: #212226;
+    border-color: #2d2e34;
 }
 
 /* btn-volver y btn-limpiar-filtros usan estilos de buttons.css */

@@ -4960,7 +4960,8 @@ def obtener_historial_consolidaciones(nombre_cliente: Optional[str] = None) -> L
             SELECT c.id, c.prestamo_consolidado_id, c.fecha_consolidacion,
                    p.nombre_cliente, c.total_prestamos_originales,
                    c.total_saldo_original, c.nuevo_capital, c.nueva_tasa_interes,
-                   c.ahorro_interes_estimado, c.reduccion_cuota_mensual, c.observaciones
+                   c.ahorro_interes_estimado, c.reduccion_cuota_mensual, c.observaciones,
+                   c.promedio_interes_original, c.nuevas_cuotas, c.nueva_frecuencia
             FROM consolidaciones c
             JOIN prestamos p ON c.prestamo_consolidado_id = p.id
         """
@@ -4979,7 +4980,7 @@ def obtener_historial_consolidaciones(nombre_cliente: Optional[str] = None) -> L
         for c in consolidaciones_raw:
             # Obtener préstamos originales consolidados
             cursor.execute("""
-                SELECT cp.prestamo_original_id, cp.saldo_al_consolidar, cp.interes_original
+                SELECT cp.prestamo_original_id, cp.saldo_al_consolidar, cp.interes_original, cp.fecha_original
                 FROM consolidacion_prestamos cp
                 WHERE cp.consolidacion_id = ?
             """, (c[0],))
@@ -4997,6 +4998,9 @@ def obtener_historial_consolidaciones(nombre_cliente: Optional[str] = None) -> L
                 "ahorro_estimado": c[8],
                 "reduccion_cuota": c[9],
                 "observaciones": c[10],
+                "tasa_promedio_anterior": c[11],
+                "cuotas": c[12],
+                "frecuencia": c[13],
                 "prestamos_originales": prestamos_originales
             })
         
@@ -5911,10 +5915,10 @@ def _guardar_alertas_flujo(alertas: List[Dict[str, Any]]) -> None:
         cursor = conn.cursor()
         
         for alerta in alertas:
-            # Verificar si ya existe una alerta similar para la misma fecha
+            # Verificar si ya existe una alerta similar para la misma fecha (incluyendo leídas)
             cursor.execute("""
                 SELECT id FROM alertas_flujo 
-                WHERE fecha_alerta = ? AND tipo_alerta = ? AND estado = 'ACTIVA'
+                WHERE fecha_alerta = ? AND tipo_alerta = ? AND estado IN ('ACTIVA', 'LEIDA')
             """, (alerta['fecha_alerta'], alerta['tipo_alerta']))
             
             if not cursor.fetchone():  # No existe, crear nueva

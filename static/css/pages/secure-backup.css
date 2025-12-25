@@ -13,16 +13,16 @@
     gap: var(--space-5);
 }
 
-/* ===== HEADER ===== */
+/* ===== HEADER (ADN - TRANSPARENTE) ===== */
 .backup-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 20px;
-    padding: var(--space-5) var(--space-6);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: var(--space-4) 0;
+    margin-bottom: var(--space-4);
 }
 
 .header-left {
@@ -32,14 +32,15 @@
 }
 
 .header-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    background: #1F2937;
-    color: white;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: rgba(127, 19, 236, 0.1);
+    color: var(--color-primary, #7F13EC);
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 0 20px rgba(127, 19, 236, 0.15);
 }
 
 .header-icon svg {
@@ -49,9 +50,16 @@
 
 .header-text h1 {
     margin: 0;
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: #1F2937;
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--color-fg, #1E293B);
+    letter-spacing: -0.5px;
+}
+
+.header-text p {
+    margin: 4px 0 0 0;
+    font-size: 1rem;
+    color: var(--color-muted, #64748B);
 }
 
 .header-text p {
@@ -60,24 +68,9 @@
     color: #6B7280;
 }
 
+/* OCULTAR BTN VOLVER (ADN) */
 .btn-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0.625rem 1.25rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: #374151;
-    background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 999px;
-    text-decoration: none;
-    transition: all 0.2s ease;
-}
-
-.btn-back:hover {
-    background: #F3F4F6;
-    border-color: #D1D5DB;
+    display: none !important;
 }
 
 /* ===== MAIN GRID ===== */
@@ -316,7 +309,7 @@
     color: #6B7280;
 }
 
-/* Create button */
+/* Create button - PURPLE GRADIENT */
 .btn-create {
     display: flex;
     align-items: center;
@@ -325,20 +318,22 @@
     width: 100%;
     padding: 0.875rem 1.5rem;
     font-size: 0.9rem;
-    font-weight: 600;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
     color: white;
-    background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
+    background: linear-gradient(135deg, var(--color-primary, #7F13EC) 0%, #4C1D95 100%);
     border: none;
-    border-radius: 12px;
+    border-radius: 14px;
     cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 12px rgba(127, 19, 236, 0.3);
 }
 
 .btn-create:hover {
-    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(127, 19, 236, 0.4);
+    filter: brightness(1.1);
 }
 
 .btn-create svg {
@@ -469,8 +464,20 @@
 }
 
 .file-icon {
-    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: rgba(127, 19, 236, 0.1);
+    color: var(--color-primary, #7F13EC);
+    border-radius: 8px;
     flex-shrink: 0;
+}
+
+.file-icon svg {
+    width: 18px;
+    height: 18px;
 }
 
 .file-cell code {
@@ -499,7 +506,14 @@
 }
 
 .meta-icon {
-    font-size: 0.75rem;
+    display: flex;
+    align-items: center;
+    color: var(--color-muted, #64748B);
+}
+
+.meta-icon svg {
+    width: 14px;
+    height: 14px;
 }
 
 .no-metadata {
@@ -554,9 +568,21 @@
 }
 
 .empty-icon {
-    font-size: 3rem;
-    display: block;
-    margin-bottom: var(--space-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto var(--space-4);
+    width: 80px;
+    height: 80px;
+    background: rgba(127, 19, 236, 0.08);
+    color: var(--color-primary, #7F13EC);
+    border-radius: 24px;
+    opacity: 0.7;
+}
+
+.empty-icon svg {
+    width: 48px;
+    height: 48px;
 }
 
 .empty-state p {
@@ -751,16 +777,36 @@
         padding: var(--space-4) var(--space-3);
     }
 
+    /* HEADER ALINEADO A LA IZQUIERDA EN MÓVIL */
     .backup-header {
-        flex-direction: column;
-        gap: var(--space-4);
-        text-align: center;
-        padding: var(--space-4);
+        flex-direction: row;
+        gap: var(--space-3);
+        text-align: left;
+        padding: var(--space-3) 0;
         position: static;
     }
 
     .header-left {
-        flex-direction: column;
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .header-icon {
+        width: 44px;
+        height: 44px;
+    }
+
+    .header-icon svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    .header-text h1 {
+        font-size: 1.25rem;
+    }
+
+    .header-text p {
+        font-size: 0.85rem;
     }
 
     .stats-column {
@@ -776,7 +822,7 @@
         font-size: 1.5rem;
     }
 
-    /* Mobile table as cards */
+    /* Mobile table as cards - SEPARACIÓN VISIBLE */
     .backup-table {
         table-layout: auto;
     }
@@ -791,11 +837,12 @@
     }
 
     .backup-table tr {
-        background: #FFFFFF;
-        border: 1px solid #E5E7EB;
-        border-radius: 12px;
-        margin-bottom: var(--space-3);
+        background: var(--color-card-bg, #FFFFFF);
+        border: 1px solid var(--color-border, #E2E8F0);
+        border-radius: 16px;
+        margin-bottom: var(--space-4);
         padding: var(--space-4);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     }
 
     .backup-table td {
@@ -805,13 +852,14 @@
         padding: var(--space-2) 0;
         border: none;
         width: 100% !important;
+        background: transparent !important;
     }
 
     .backup-table td::before {
         content: attr(data-label);
         font-size: 0.7rem;
         font-weight: 600;
-        color: #6B7280;
+        color: var(--color-muted, #64748B);
         text-transform: uppercase;
     }
 
@@ -829,6 +877,7 @@
         padding-top: var(--space-3);
     }
 
+
     .modal-content {
         width: 95%;
         margin: 0;
@@ -841,8 +890,13 @@
 
 /* ===== DARK MODE ===== */
 :root[data-theme="dark"] .backup-header {
-    background: #1F2937;
-    border-color: #374151;
+    background: transparent !important;
+    border: none !important;
+}
+
+:root[data-theme="dark"] .header-icon {
+    background: rgba(127, 19, 236, 0.15);
+    color: #A855F7;
 }
 
 :root[data-theme="dark"] .header-text h1 {
@@ -853,17 +907,8 @@
     color: #9CA3AF;
 }
 
-:root[data-theme="dark"] .btn-back {
-    background: #374151;
-    border-color: #4B5563;
-    color: #D1D5DB;
-}
-
-:root[data-theme="dark"] .btn-back:hover {
-    background: #4B5563;
-}
-
 :root[data-theme="dark"] .stat-card {
+
     border-color: #374151;
 }
 
@@ -1045,7 +1090,12 @@
 /* Mobile dark mode table */
 @media (max-width: 767px) {
     :root[data-theme="dark"] .backup-table tr {
-        background: #1F2937;
-        border-color: #374151;
+        background: var(--color-card-bg, #1D1923);
+        border: 1px solid rgba(127, 19, 236, 0.2);
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    :root[data-theme="dark"] .backup-table td {
+        background: transparent !important;
     }
 }

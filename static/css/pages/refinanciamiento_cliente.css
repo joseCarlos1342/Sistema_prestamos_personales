@@ -1,0 +1,153 @@
+/* ============================================================================
+   REFINANCIAMIENTO CLIENTE - Estilos Específicos
+   Módulo: static/css/pages/refinanciamiento/cliente.css
+   Para: refinanciamiento_cliente.html
+   ============================================================================ */
+
+/* ===== CALCULATOR GRID ===== */
+.calculator-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    gap: var(--space-4);
+    align-items: end;
+}
+
+/* ===== PREMIUM INPUT GROUP (Calculator Inputs) ===== */
+.premium-input-group {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    padding: var(--space-4) var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: all 0.3s ease;
+}
+
+.premium-input-group:focus-within {
+    border-color: var(--refi-primary);
+    box-shadow: 0 0 0 4px rgba(127, 19, 236, 0.1);
+}
+
+.premium-input-group label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--refi-muted);
+    margin-bottom: 4px;
+    padding: 0 12px;
+}
+
+.premium-input-group input,
+.premium-input-group select,
+.premium-input-group textarea {
+    background: transparent;
+    border: none !important;
+    padding: 8px 12px !important;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--refi-fg);
+    width: 100%;
+}
+
+.premium-input-group input:focus {
+    outline: none;
+}
+
+/* ===== SIMULATION RESULTS ===== */
+.simulation-results {
+    margin-top: var(--space-6);
+    background: var(--color-bg);
+    border-radius: 24px;
+    padding: var(--space-6);
+    border: 1px dashed var(--refi-primary);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-4);
+    text-align: center;
+}
+
+.simulation-results__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.simulation-results__label {
+    font-weight: 700;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--refi-muted);
+}
+
+.simulation-results__value {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 900;
+    color: var(--refi-primary);
+    font-size: 1.4rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ===== LOAN SELECTION TABLE (6 Columns) ===== */
+.table-col--6 thead tr,
+.table-col--6 tbody tr {
+    display: grid !important;
+    grid-template-columns: 100px 80px 1.5fr 1fr 1fr 120px;
+    align-items: center;
+    width: 100%;
+}
+
+.table-col--6 thead th,
+.table-col--6 tbody td {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 52px;
+}
+
+/* ===== LOAN ROW SELECTION ===== */
+.loan-row {
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.loan-row:hover {
+    background: rgba(127, 19, 236, 0.05);
+}
+
+.loan-row.selected {
+    background: rgba(127, 19, 236, 0.1);
+    border-left: 4px solid var(--refi-primary);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 992px) {
+    .calculator-grid {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
+    }
+
+    .simulation-results {
+        grid-template-columns: 1fr;
+        gap: var(--space-6);
+        padding: var(--space-8) var(--space-4);
+    }
+
+    .simulation-results__value {
+        font-size: 1.8rem;
+    }
+
+    .table-col--6 thead tr,
+    .table-col--6 tbody tr {
+        display: block !important;
+    }
+}
+
+@media (max-width: 1024px) {
+    .premium-card>div {
+        grid-template-columns: 1fr !important;
+    }
+}

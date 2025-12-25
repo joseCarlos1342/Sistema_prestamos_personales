@@ -1,0 +1,117 @@
+/* ============================================================================
+   REFINANCIAMIENTO HISTORIAL - Estilos Específicos
+   Módulo: static/css/pages/refinanciamiento/historial.css
+   Para: refinanciamiento_historial.html
+   ============================================================================ */
+
+/* ===== FILTER FORM (Index.css Style) ===== */
+.refi-filter-form {
+    display: grid;
+    grid-template-columns: 2fr 1fr 160px;
+    gap: var(--space-4);
+    align-items: flex-end;
+}
+
+.refi-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.refi-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--refi-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding-left: 4px;
+}
+
+.refi-input-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.refi-input-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--refi-muted);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    z-index: 2;
+}
+
+.refi-control {
+    width: 100%;
+    height: 52px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    padding: 0 1rem 0 3.8rem !important;
+    color: var(--refi-fg);
+    font-size: 0.95rem;
+    transition: all 0.2s ease;
+}
+
+.refi-control:focus {
+    outline: none;
+    border-color: var(--refi-primary);
+    background: rgba(127, 19, 236, 0.05);
+    box-shadow: 0 0 0 4px rgba(127, 19, 236, 0.1);
+}
+
+.refi-control--select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 1rem center;
+    background-repeat: no-repeat;
+    background-size: 1.2em 1.2em;
+    padding-right: 2.5rem;
+}
+
+/* ===== HISTORY TABLE (7 Columns) ===== */
+.table-col--7 thead tr,
+.table-col--7 tbody tr {
+    display: grid !important;
+    /* Fecha | Cliente | ID Orig/Nuevo | Capital | Tasa | Ahorro | Acciones */
+    grid-template-columns: 95px 1fr 130px 1.2fr 65px 110px 85px;
+    align-items: center;
+    width: 100%;
+}
+
+.table-col--7 thead th,
+.table-col--7 tbody td {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 52px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 992px) {
+
+    .table-col--7 thead tr,
+    .table-col--7 tbody tr {
+        display: block !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .refi-filter-form {
+        grid-template-columns: 1fr !important;
+        gap: var(--space-4);
+    }
+
+    .refi-filter-form .refi-input-group,
+    .refi-filter-form .btn-premium {
+        height: auto !important;
+        min-height: 60px;
+        width: 100% !important;
+    }
+}

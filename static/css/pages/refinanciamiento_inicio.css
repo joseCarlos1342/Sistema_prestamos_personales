@@ -1,0 +1,125 @@
+/* ============================================================================
+   REFINANCIAMIENTO INICIO - Estilos Específicos
+   Módulo: static/css/pages/refinanciamiento/inicio.css
+   Para: refinanciamiento_inicio.html
+   ============================================================================ */
+
+/* ===== COMPARISON CARDS ===== */
+.refi-comparison {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: var(--space-8);
+}
+
+.comparison-card {
+    border-radius: 32px;
+    padding: var(--space-8);
+    position: relative;
+    overflow: hidden;
+    color: white;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.comparison-card:hover {
+    transform: scale(1.02);
+}
+
+.comparison-card--consolidation {
+    background: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.comparison-card--offering {
+    background: linear-gradient(135deg, #7F13EC 0%, #4C1D95 100%);
+    box-shadow: 0 15px 35px -10px rgba(127, 19, 236, 0.4);
+}
+
+.comparison-card__badge {
+    background: rgba(255, 255, 255, 0.2);
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: var(--space-4);
+    display: inline-block;
+}
+
+.comparison-card h3 {
+    font-size: 1.5rem;
+    margin-bottom: var(--space-6);
+    font-weight: 800;
+}
+
+.comparison-card ul {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.comparison-card li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.95rem;
+    opacity: 0.9;
+}
+
+.comparison-card li::before {
+    content: '→';
+    font-weight: bold;
+}
+
+/* ===== DETAILS GRID ===== */
+.refi-details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-4);
+}
+
+.detail-item-premium {
+    background: rgba(127, 19, 236, 0.05);
+    border-radius: 24px;
+    padding: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.detail-item-premium:hover {
+    background: white;
+    border-color: var(--refi-primary);
+    transform: scale(1.05);
+}
+
+.detail-item-premium__label {
+    font-size: 0.75rem;
+    color: var(--refi-muted);
+    font-weight: 700;
+}
+
+.detail-item-premium__value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--refi-fg);
+}
+
+/* Dark mode */
+[data-theme="dark"] .detail-item-premium {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .detail-item-premium:hover {
+    background: rgba(127, 19, 236, 0.1) !important;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+    .refi-comparison {
+        grid-template-columns: 1fr;
+    }
+}

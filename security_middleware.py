@@ -101,9 +101,13 @@ class SecurityMiddleware:
                     if req_time > cutoff
                 ]
                 
-                # Rate limiting moderado: 20 intentos por hora (más razonable)
-                if len(self.rate_limiter[ip]) >= 20:
-                    from flask import abort
+                # Rate limiting moderado: 60 intentos cada 5 minutos (estándar para navegación general)
+                if len(self.rate_limiter[ip]) >= 60:
+                    from flask import abort, g
+                    # Calcular tiempo restante aproximado
+                    oldest_req = min(self.rate_limiter[ip])
+                    time_remaining = (oldest_req + timedelta(minutes=5) - now).total_seconds()
+                    g.retry_after = max(int(time_remaining), 30)
                     abort(429)  # Too Many Requests
                 
                 # Registrar este request
@@ -178,7 +182,14 @@ def rate_limit(max_requests=30, window_minutes=15, per_user=False):
             
             # Verificar límite
             if len(requests) >= max_requests:
-                from flask import abort
+                from flask import abort, g
+                # Calcular tiempo hasta que expire el primer request (el más viejo en la ventana)
+                if requests:
+                    oldest_request = min(requests)
+                    time_remaining = (oldest_request + timedelta(minutes=window_minutes) - now).total_seconds()
+                    g.retry_after = max(int(time_remaining), 10) # Al menos 10 segundos para evitar loops instantáneos
+                else:
+                    g.retry_after = 60
                 abort(429)
             
             # Registrar este request
@@ -272,18 +283,18 @@ def _obtener_ip_segura(request) -> str:
 # DECORADORES ESPECÍFICOS DE RATE LIMITING
 # =============================================================================
 
-def rate_limit_auth(max_requests=5, window_minutes=15):
+def rate_limit_auth(max_requests=5, window_minutes=5):
     """Rate limiting estricto para endpoints de autenticación."""
     return rate_limit(max_requests, window_minutes, per_user=False)
 
-def rate_limit_api(max_requests=100, window_minutes=60):
+def rate_limit_api(max_requests=100, window_minutes=15):
     """Rate limiting para endpoints de API."""
     return rate_limit(max_requests, window_minutes, per_user=True)
 
-def rate_limit_forms(max_requests=20, window_minutes=10):
+def rate_limit_forms(max_requests=30, window_minutes=10):
     """Rate limiting para formularios críticos."""
     return rate_limit(max_requests, window_minutes, per_user=True)
 
-def rate_limit_admin(max_requests=50, window_minutes=30):
+def rate_limit_admin(max_requests=50, window_minutes=15):
     """Rate limiting para funciones administrativas."""
     return rate_limit(max_requests, window_minutes, per_user=True)

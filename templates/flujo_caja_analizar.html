@@ -7,58 +7,60 @@
 
 {% block content %}
 
-<main class="cashflow-analyze-container seccion-principal">
-    <header class="cashflow-analyze-header">
-        <h1>🔍 Analizar Capacidad de Préstamo</h1>
+<main class="analyze-page">
+    <header class="analyze-page__header">
+        <h1 class="analyze-page__title">Analizar Capacidad de Préstamo</h1>
+        <p class="analyze-page__subtitle">Evalúa la viabilidad antes de entregar un préstamo</p>
     </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
 
-    <section aria-labelledby="form-analisis">
-        <h2 id="form-analisis" class="sr-only">Formulario de análisis de capacidad</h2>
-        
-        <form method="post" autocomplete="off" class="formulario-analisis" novalidate>
+    <section class="analyze-form-section">
+        <form method="post" autocomplete="off" class="analyze-form" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-            <fieldset>
-                <legend class="sr-only">Datos del préstamo a analizar</legend>
-                
-                <div class="form-grupo">
-                    <label for="monto_solicitado">Monto del préstamo solicitado:</label>
+            
+            <div class="analyze-form__group">
+                <label for="monto_solicitado" class="analyze-form__label">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    Monto del préstamo solicitado
+                </label>
+                <div class="analyze-form__input-wrapper">
+                    <span class="analyze-form__prefix">$</span>
                     <input type="number" 
                             id="monto_solicitado" 
                             name="monto_solicitado" 
+                            class="analyze-form__input"
                             step="0.01" 
                             min="1" 
                             required 
                             placeholder="Ej: 1000000"
-                            value="{{ request.form.monto_solicitado if request.form.monto_solicitado is defined else '' }}"
-                            aria-label="Monto del préstamo solicitado"
-                            aria-describedby="monto-help">
-                    <small id="monto-help" class="ayuda-texto">
-                        Ingrese el monto que el cliente está solicitando
-                    </small>
+                            value="{{ request.form.monto_solicitado if request.form.monto_solicitado is defined else '' }}">
                 </div>
+                <small class="analyze-form__help">💡 Ingrese el monto que el cliente está solicitando</small>
+            </div>
 
-                <div class="form-grupo">
-                    <label for="fecha_entrega">Fecha propuesta de entrega:</label>
-                    <input type="date" 
-                            id="fecha_entrega" 
-                            name="fecha_entrega" 
-                            required 
-                            value="{{ request.form.fecha_entrega if request.form.fecha_entrega is defined else '' }}"
-                            min="{{ fecha_minima }}"
-                            aria-label="Fecha propuesta de entrega"
-                            aria-describedby="fecha-help">
-                    <small id="fecha-help" class="ayuda-texto">
-                        Fecha en la que planea entregar el préstamo al cliente
-                    </small>
-                </div>
+            <div class="analyze-form__group">
+                <label for="fecha_entrega" class="analyze-form__label">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    Fecha propuesta de entrega
+                </label>
+                <input type="date" 
+                        id="fecha_entrega" 
+                        name="fecha_entrega" 
+                        class="analyze-form__input analyze-form__input--date"
+                        required 
+                        value="{{ request.form.fecha_entrega if request.form.fecha_entrega is defined else '' }}"
+                        min="{{ fecha_minima }}">
+                <small class="analyze-form__help">📅 Fecha en la que planea entregar el préstamo al cliente</small>
+            </div>
 
-                <div class="flex-center">
-                    <button type="submit" class="btn-registrar">🔍 Analizar Viabilidad</button>
-                </div>
-            </fieldset>
+            <div class="analyze-form__actions">
+                <button type="submit" class="analyze-form__submit">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    Analizar Viabilidad
+                </button>
+            </div>
         </form>
     </section>
 
@@ -226,42 +228,60 @@
         </section>
     {% endif %}
 
-    <aside aria-labelledby="info-analisis" class="info-analisis">
-        <h3 id="info-analisis" class="titulo-info">📋 ¿Cómo funciona este análisis?</h3>
+    <section class="analyze-info">
+        <header class="analyze-info__header">
+            <h2 class="analyze-info__title">¿Cómo funciona este análisis?</h2>
+            <div class="analyze-info__separator"></div>
+        </header>
         
-        <div class="info-contenido">
-            <article class="info-seccion">
-                <h4>🔍 Evaluación de Liquidez</h4>
-                <ul role="list">
-                    <li>El sistema analiza tu liquidez proyectada para la fecha específica, considerando ingresos esperados de clientes existentes</li>
+        <div class="analyze-info__grid">
+            <article class="analyze-info-card analyze-info-card--blue">
+                <div class="analyze-info-card__indicator"></div>
+                <header class="analyze-info-card__header">
+                    <div class="analyze-info-card__icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </div>
+                    <h3 class="analyze-info-card__title">Evaluación de Liquidez</h3>
+                </header>
+                <ul class="analyze-info-card__list" role="list">
+                    <li class="analyze-info-card__item">El sistema analiza tu liquidez proyectada para la fecha específica, considerando ingresos esperados de clientes existentes.</li>
                 </ul>
             </article>
             
-            <article class="info-seccion">
-                <h4>⚖️ Niveles de Riesgo</h4>
-                <ul role="list">
-                    <li><strong>Bajo:</strong> Liquidez positiva con buen margen</li>
-                    <li><strong>Medio:</strong> Liquidez justa, requiere monitoreo</li>
-                    <li><strong>Alto:</strong> Tensión de liquidez, cobros críticos</li>
-                    <li><strong>Crítico:</strong> Déficit excesivo, no recomendado</li>
+            <article class="analyze-info-card analyze-info-card--orange">
+                <div class="analyze-info-card__indicator"></div>
+                <header class="analyze-info-card__header">
+                    <div class="analyze-info-card__icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16c0-2.209-1.791-4-4-4s-4 1.791-4 4"></path><path d="M20 16c0-4.418-3.582-8-8-8s-8 3.582-8 8"></path><line x1="12" y1="8" x2="12" y2="3"></line><line x1="8" y1="3" x2="16" y2="3"></line><rect x="2" y="16" width="20" height="4" rx="2"></rect></svg>
+                    </div>
+                    <h3 class="analyze-info-card__title">Niveles de Riesgo</h3>
+                </header>
+                <ul class="analyze-info-card__list" role="list">
+                    <li class="analyze-info-card__item"><strong class="text-success">Bajo:</strong> Liquidez positiva con buen margen.</li>
+                    <li class="analyze-info-card__item"><strong class="text-warning">Medio:</strong> Liquidez justa, requiere monitoreo.</li>
+                    <li class="analyze-info-card__item"><strong class="text-danger">Alto:</strong> Tensión de liquidez, cobros críticos.</li>
+                    <li class="analyze-info-card__item"><strong class="text-critico">Crítico:</strong> Déficit excesivo, no recomendado.</li>
                 </ul>
             </article>
             
-            <article class="info-seccion">
-                <h4>💰 Factores Considerados</h4>
-                <ul role="list">
-                    <li>Saldo real actual (inversiones vs recuperaciones)</li>
-                    <li>Abonos esperados de préstamos existentes</li>
-                    <li>Movimientos proyectados registrados</li>
-                    <li>Límite operativo de déficit configurado</li>
+            <article class="analyze-info-card analyze-info-card--green">
+                <div class="analyze-info-card__indicator"></div>
+                <header class="analyze-info-card__header">
+                    <div class="analyze-info-card__icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    </div>
+                    <h3 class="analyze-info-card__title">Factores Considerados</h3>
+                </header>
+                <ul class="analyze-info-card__list" role="list">
+                    <li class="analyze-info-card__item">Saldo real actual (inversiones vs recuperaciones).</li>
+                    <li class="analyze-info-card__item">Abonos esperados de préstamos existentes.</li>
+                    <li class="analyze-info-card__item">Movimientos proyectados registrados.</li>
+                    <li class="analyze-info-card__item">Límite operativo de déficit configurado.</li>
                 </ul>
             </article>
         </div>
-    </aside>
+    </section>
 
-    <nav class="navegacion-principal">
-        <a href="{{ url_for('flujo_caja_inicio') }}" class="btn-volver">🔙 Volver a Flujo de Caja</a>
-    </nav>
 </main>
 
 <script>
