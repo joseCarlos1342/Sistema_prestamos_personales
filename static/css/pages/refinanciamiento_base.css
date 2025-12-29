@@ -24,8 +24,7 @@
 /* ===== PAGE LAYOUT ===== */
 .refi-page {
     position: relative;
-    overflow-x: hidden;
-    min-height: 100vh;
+    /* overflow-x: hidden;  Ya lo maneja el body */
     background: transparent;
 }
 
@@ -36,7 +35,6 @@
     padding: var(--space-8);
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
 }
 
 @media (max-width: 768px) {
@@ -469,6 +467,10 @@
         justify-content: center !important;
     }
 
+    .modern-table td:last-child::before {
+        display: none !important;
+    }
+
     .modern-table td::before {
         content: attr(data-label);
         font-weight: 800;
@@ -512,4 +514,113 @@
 .btn-volver,
 .btn-back {
     display: none !important;
+}
+
+/* ============================================================================
+   ESTILOS DE IMPRESIÓN GLOBALES (REFINANCIAMIENTO)
+   ============================================================================ */
+@media print {
+    @page {
+        size: A4;
+        margin: 1cm;
+    }
+
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Ocultar elementos de UI */
+    .sidebar,
+    .topbar,
+    .no-print,
+    .btn-premium,
+    .refi-pagination,
+    .flash-message,
+    .refi-page::before,
+    .refi-page::after {
+        display: none !important;
+    }
+
+    /* Ajustar contenedores */
+    body {
+        background: white !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .refi-container {
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .refi-header {
+        display: none !important;
+    }
+
+    .print-report-header {
+        display: block !important;
+    }
+
+    .premium-card {
+        border-radius: 0 !important;
+        border: none !important;
+        border-bottom: 2px solid #e2e8f0 !important;
+        padding: 1rem 0 !important;
+        background: white !important;
+        box-shadow: none !important;
+    }
+
+    .refi-filter-form {
+        display: none !important;
+    }
+
+    /* Optimizar tablas para impresión */
+    .modern-table-wrapper {
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    .modern-table thead th {
+        background: #f1f5f9 !important;
+        color: #1e293b !important;
+        border-bottom: 2px solid #cbd5e1 !important;
+        font-size: 8pt !important;
+        padding: 8px !important;
+    }
+
+    .modern-table td {
+        border-bottom: 1px solid #e2e8f0 !important;
+        font-size: 9pt !important;
+        padding: 8px !important;
+        background: white !important;
+    }
+
+    /* Evitar saltos de página dentro de las filas */
+    .modern-table tr {
+        page-break-inside: avoid !important;
+    }
+
+    /* Badges en impresión */
+    .badge-refi {
+        border: 1px solid currentColor !important;
+        background: transparent !important;
+        padding: 2px 8px !important;
+        font-size: 8pt !important;
+    }
+
+    /* Footer de página */
+    .refi-container::after {
+        content: "Sistema de Gestión de Préstamos - Reporte Generado el " attr(data-date);
+        display: block;
+        text-align: center;
+        font-size: 8pt;
+        color: #64748b;
+        margin-top: 2rem;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 1rem;
+    }
 }

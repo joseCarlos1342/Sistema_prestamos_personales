@@ -87,12 +87,26 @@
 .dash-header {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 1rem;
     margin-bottom: 0.5rem;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     padding: 0;
+}
+
+@media (min-width: 768px) {
+    .dash-header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-end;
+    }
+}
+
+.dash-header-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
 }
 
 .dash-title {
@@ -623,6 +637,38 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+}
+
+.dash-btn-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background: var(--dash-bg-surface);
+    border: 1px solid var(--dash-border);
+    border-radius: 0.5rem;
+    color: var(--dash-text-main);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: var(--dash-shadow-soft);
+}
+
+.dash-btn-export:hover {
+    background: var(--dash-bg-page);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+:root[data-theme="dark"] .dash-btn-export {
+    background: var(--dash-bg-surface-alt);
+    color: #ffffff;
+}
+
+:root[data-theme="dark"] .dash-btn-export:hover {
+    background: var(--dash-bg-surface);
 }
 
 @media (max-width: 767px) {

@@ -475,6 +475,12 @@
     color: #fb923c;
 }
 
+.status-badge--partial {
+    background: rgba(234, 179, 8, 0.1);
+    color: #facc15;
+    border: 1px solid rgba(234, 179, 8, 0.2);
+}
+
 .status-badge .material-symbols-outlined {
     font-size: 14px;
 }

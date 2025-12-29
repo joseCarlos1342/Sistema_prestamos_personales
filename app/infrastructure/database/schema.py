@@ -1,0 +1,286 @@
+# -*- coding: utf-8 -*-
+"""
+Esquema de Base de Datos
+========================
+
+Definición centralizada de tablas, índices y migraciones automáticas.
+Este módulo asegura que la base de datos esté siempre en la última versión.
+
+Autor: Sistema de Gestión de Préstamos
+Versión: 2.0.0
+"""
+
+import sqlite3
+import logging
+from typing import List, Dict, Any
+from app.infrastructure.database.connection import get_connection, get_transaction
+
+logger = logging.getLogger(__name__)
+
+# =============================================================================
+# DEFINICIÓN DE TABLAS (DDL)
+# =============================================================================
+
+TABLES = {
+    'prestamos': """
+        CREATE TABLE IF NOT EXISTS prestamos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre_cliente TEXT NOT NULL,
+            monto REAL NOT NULL,
+            interes REAL,
+            fecha TEXT NOT NULL,
+            observaciones TEXT,
+            cuotas INTEGER DEFAULT 1,
+            frecuencia_pago TEXT DEFAULT 'mensual',
+            estado TEXT DEFAULT 'activo',
+            fecha_vencimiento TEXT DEFAULT NULL,
+            interes_mora_condonado REAL DEFAULT 0,
+            interes_corriente_condonado REAL DEFAULT 0,
+            capital_condonado REAL DEFAULT 0
+        )
+    """,
+    'abonos': """
+        CREATE TABLE IF NOT EXISTS abonos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            prestamo_id INTEGER NOT NULL,
+            monto REAL NOT NULL,
+            fecha TEXT NOT NULL,
+            observaciones TEXT,
+            tipo TEXT DEFAULT 'total',
+            monto_capital REAL DEFAULT 0,
+            monto_interes REAL DEFAULT 0,
+            monto_interes_mora REAL DEFAULT 0,
+            monto_interes_extra REAL DEFAULT 0,
+            FOREIGN KEY (prestamo_id) REFERENCES prestamos(id) ON DELETE CASCADE
+        )
+    """,
+    'logs': """
+        CREATE TABLE IF NOT EXISTS logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fecha TEXT NOT NULL,
+            accion TEXT NOT NULL,
+            detalle TEXT,
+            datos_json TEXT
+        )
+    """,
+    'usuarios': """
+        CREATE TABLE IF NOT EXISTS usuarios (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash BLOB NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            last_login TIMESTAMP NULL,
+            is_active BOOLEAN DEFAULT 1,
+            failed_attempts INTEGER DEFAULT 0,
+            locked_until TIMESTAMP NULL
+        )
+    """,
+    'security_questions': """
+        CREATE TABLE IF NOT EXISTS security_questions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            question TEXT NOT NULL,
+            answer_hash BLOB NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES usuarios (id) ON DELETE CASCADE
+        )
+    """,
+    'security_sessions': """
+        CREATE TABLE IF NOT EXISTS security_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            action TEXT NOT NULL,
+            token TEXT UNIQUE NOT NULL,
+            expires_at TIMESTAMP NOT NULL,
+            used BOOLEAN DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES usuarios (id) ON DELETE CASCADE
+        )
+    """,
+    'security_logs': """
+        CREATE TABLE IF NOT EXISTS security_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NULL,
+            action TEXT NOT NULL,
+            ip_address TEXT,
+            user_agent TEXT,
+            success BOOLEAN NOT NULL,
+            details TEXT,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES usuarios (id) ON DELETE SET NULL
+        )
+    """,
+    'active_sessions': """
+        CREATE TABLE IF NOT EXISTS active_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            session_token TEXT NOT NULL UNIQUE,
+            ip_address TEXT,
+            user_agent TEXT,
+            created_at TEXT NOT NULL,
+            last_seen TEXT NOT NULL,
+            is_active INTEGER DEFAULT 1,
+            remember_me INTEGER DEFAULT 0
+        )
+    """,
+    'prestamos_riesgo': """
+        CREATE TABLE IF NOT EXISTS prestamos_riesgo (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            prestamo_id INTEGER NOT NULL,
+            nivel_riesgo TEXT NOT NULL,
+            dias_atraso INTEGER,
+            probabilidad_impago REAL,
+            fecha_clasificacion TEXT NOT NULL,
+            razon_clasificacion TEXT,
+            FOREIGN KEY (prestamo_id) REFERENCES prestamos(id) ON DELETE CASCADE
+        )
+    """,
+    'clientes': """
+        CREATE TABLE IF NOT EXISTS clientes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL UNIQUE,
+            fecha_registro TEXT NOT NULL,
+            puntaje_crediticio INTEGER DEFAULT 500,
+            categoria_riesgo TEXT DEFAULT 'MEDIO',
+            total_prestamos_historicos INTEGER DEFAULT 0,
+            total_abonado_historico REAL DEFAULT 0,
+            promedio_dias_pago REAL DEFAULT 0,
+            prestamos_finalizados INTEGER DEFAULT 0,
+            prestamos_activos INTEGER DEFAULT 0,
+            ultimo_prestamo TEXT,
+            observaciones_cliente TEXT,
+            fecha_ultima_actualizacion TEXT
+        )
+    """,
+    'historial_puntajes': """
+        CREATE TABLE IF NOT EXISTS historial_puntajes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cliente_id INTEGER NOT NULL,
+            puntaje INTEGER NOT NULL,
+            fecha TEXT NOT NULL,
+            razon TEXT,
+            FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+        )
+    """,
+    'movimientos_flujo_caja': """
+        CREATE TABLE IF NOT EXISTS movimientos_flujo_caja (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fecha_movimiento TEXT NOT NULL,
+            tipo_movimiento TEXT NOT NULL, -- INGRESO, EGRESO
+            concepto TEXT NOT NULL,
+            monto REAL NOT NULL,
+            cliente_nombre TEXT,
+            observaciones TEXT,
+            es_automatico INTEGER DEFAULT 0,
+            esta_obsoleto INTEGER DEFAULT 0
+        )
+    """,
+    'alertas_flujo_caja': """
+        CREATE TABLE IF NOT EXISTS alertas_flujo_caja (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tipo TEXT NOT NULL,
+            mensaje TEXT NOT NULL,
+            fecha TEXT NOT NULL,
+            leida INTEGER DEFAULT 0
+        )
+    """,
+    'configuracion': """
+        CREATE TABLE IF NOT EXISTS configuracion (
+            clave TEXT PRIMARY KEY,
+            valor TEXT NOT NULL
+        )
+    """
+}
+
+# =============================================================================
+# ÍNDICES PARA OPTIMIZACIÓN
+# =============================================================================
+
+INDEXES = [
+    "CREATE INDEX IF NOT EXISTS idx_prestamos_estado ON prestamos(estado)",
+    "CREATE INDEX IF NOT EXISTS idx_abonos_prestamo_id ON abonos(prestamo_id)",
+    "CREATE INDEX IF NOT EXISTS idx_logs_fecha ON logs(fecha)",
+    "CREATE INDEX IF NOT EXISTS idx_active_sessions_token ON active_sessions(session_token)",
+    "CREATE INDEX IF NOT EXISTS idx_clientes_nombre ON clientes(nombre)"
+]
+
+# =============================================================================
+# LÓGICA DE INICIALIZACIÓN Y MIGRACIÓN
+# =============================================================================
+
+def init_database():
+    """
+    Inicializa la base de datos, creando tablas e índices si no existen.
+    También maneja migraciones automáticas de columnas.
+    """
+    logger.info("Iniciando verificación de esquema de base de datos...")
+    
+    with get_transaction() as conn:
+        cursor = conn.cursor()
+        
+        # 1. Crear Tablas
+        for table_name, ddl in TABLES.items():
+            cursor.execute(ddl)
+            
+        # 2. Crear Índices
+        for idx_sql in INDEXES:
+            cursor.execute(idx_sql)
+            
+        # 3. Verificar y agregar columnas faltantes (Migraciones Automáticas)
+        _run_auto_migrations(cursor)
+        
+    logger.info("Base de datos inicializada y esquema verificado exitosamente.")
+
+def _run_auto_migrations(cursor):
+    """Verifica si faltan columnas en tablas existentes y las agrega."""
+    
+    # Mapeo de columnas críticas que podrían faltar en bases de datos antiguas
+    critical_columns = {
+        'prestamos': [
+            ('frecuencia_pago', "TEXT DEFAULT 'mensual'"),
+            ('estado', "TEXT DEFAULT 'activo'"),
+            ('fecha_vencimiento', "TEXT DEFAULT NULL"),
+            ('interes_mora_condonado', "REAL DEFAULT 0"),
+            ('interes_corriente_condonado', "REAL DEFAULT 0"),
+            ('capital_condonado', "REAL DEFAULT 0")
+        ],
+        'abonos': [
+            ('tipo', "TEXT DEFAULT 'total'"),
+            ('monto_capital', "REAL DEFAULT 0"),
+            ('monto_interes', "REAL DEFAULT 0"),
+            ('monto_interes_mora', "REAL DEFAULT 0"),
+            ('monto_interes_extra', "REAL DEFAULT 0")
+        ],
+        'logs': [
+            ('datos_json', "TEXT")
+        ],
+        'active_sessions': [
+            ('remember_me', "INTEGER DEFAULT 0")
+        ]
+    }
+    
+    for table, columns in critical_columns.items():
+        # Obtener columnas actuales
+        cursor.execute(f"PRAGMA table_info({table})")
+        existing_cols = [row[1] for row in cursor.fetchall()]
+        
+        if not existing_cols:
+            continue # Tabla nueva, ya tiene todo según el CREATE TABLE
+            
+        for col_name, col_def in columns:
+            if col_name not in existing_cols:
+                logger.warning(f"Migración: Agregando columna '{col_name}' a tabla '{table}'")
+                try:
+                    cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+                except sqlite3.OperationalError as e:
+                    logger.error(f"Error agregando columna {col_name} a {table}: {e}")
+
+if __name__ == "__main__":
+    # Permite ejecutar directamente para inicializar la BD
+    import sys
+    import os
+    # Añadir el directorio raíz al path para poder importar app
+    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../")))
+    
+    logging.basicConfig(level=logging.INFO)
+    init_database()

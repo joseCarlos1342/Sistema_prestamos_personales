@@ -1124,7 +1124,24 @@ a[href*="export=pdf"]:hover {
 }
 
 :root[data-theme="dark"] .calendario-dia.hoy {
-    background: rgba(127, 19, 236, 0.15);
+    background: rgba(127, 19, 236, 0.2) !important;
+    border-color: var(--cal-primary);
+}
+
+:root[data-theme="dark"] .calendario-dia.tiene-vencidos {
+    background: rgba(239, 68, 68, 0.15) !important;
+}
+
+:root[data-theme="dark"] .calendario-dia.tiene-proximos {
+    background: rgba(245, 158, 11, 0.15) !important;
+}
+
+:root[data-theme="dark"] .calendario-dia.tiene-eventos {
+    background: rgba(16, 185, 129, 0.15) !important;
+}
+
+:root[data-theme="dark"] .calendario-dia.vacio {
+    background: rgba(255, 255, 255, 0.02) !important;
 }
 
 :root[data-theme="dark"] .semana-card::before {

@@ -1,0 +1,339 @@
+{% extends 'base.html' %}
+{% block title %}Flujo de Caja Proyectado{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/flujo_caja_inicio.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<main class="cashflow-page">
+    <!-- Header sin fondo -->
+    <div class="cashflow-page__header">
+        <h1 class="cashflow-page__title">Flujo de Caja Proyectado</h1>
+        <p class="cashflow-page__subtitle">Análisis y proyección financiera en tiempo real</p>
+    </div>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <!-- Panel de Salud Financiera -->
+    <section class="health-panel health-panel--{{ resumen.salud_financiera|lower }}">
+        <div class="health-panel__indicator"></div>
+        <div class="health-panel__icon" aria-hidden="true">
+            {% if resumen.salud_financiera == 'SALUDABLE' %}
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            {% elif resumen.salud_financiera == 'PRECAUCION' %}
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            {% else %}
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            {% endif %}
+        </div>
+        <div class="health-panel__content">
+            <h3 class="health-panel__title">Estado: {{ resumen.salud_financiera|title }}</h3>
+            <p class="health-panel__description">
+                {% if resumen.salud_financiera == 'SALUDABLE' %}
+                Su flujo de caja está en excelente estado
+                {% elif resumen.salud_financiera == 'PRECAUCION' %}
+                Tendencia descendente detectada
+                {% elif resumen.salud_financiera == 'RIESGO' %}
+                Liquidez por debajo del umbral recomendado
+                {% else %}
+                Se proyectan déficits en el período analizado
+                {% endif %}
+            </p>
+        </div>
+    </section>
+
+    <!-- KPI Cards Principales -->
+    <div class="cashflow-kpis">
+        <article class="cashflow-kpi cashflow-kpi--success">
+            <div class="cashflow-kpi__indicator"></div>
+            <div class="cashflow-kpi__content">
+                <span class="cashflow-kpi__label">Intereses próximos 30 días</span>
+                <span class="cashflow-kpi__value">${{ "{:,.2f}".format(resumen.intereses_30d) }}</span>
+            </div>
+            <div class="cashflow-kpi__icon" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </div>
+        </article>
+
+        <article class="cashflow-kpi cashflow-kpi--primary">
+            <div class="cashflow-kpi__indicator"></div>
+            <div class="cashflow-kpi__content">
+                <span class="cashflow-kpi__label">Intereses totales proyectados</span>
+                <span class="cashflow-kpi__value">${{ "{:,.2f}".format(resumen.intereses_totales) }}</span>
+            </div>
+            <div class="cashflow-kpi__icon" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </div>
+        </article>
+
+        <article class="cashflow-kpi cashflow-kpi--info">
+            <div class="cashflow-kpi__indicator"></div>
+            <div class="cashflow-kpi__content">
+                <span class="cashflow-kpi__label">Saldo Inicial</span>
+                <span class="cashflow-kpi__value">${{ "{:,.2f}".format(resumen.saldo_inicial) }}</span>
+            </div>
+            <div class="cashflow-kpi__icon" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+        </article>
+
+        <article class="cashflow-kpi cashflow-kpi--warning">
+            <div class="cashflow-kpi__indicator"></div>
+            <div class="cashflow-kpi__content">
+                <span class="cashflow-kpi__label">Saldo estimado ({{ resumen.dias_proyeccion }} días)</span>
+                <span class="cashflow-kpi__value">${{ "{:,.2f}".format(resumen.saldo_final_proyectado) }}</span>
+            </div>
+            <div class="cashflow-kpi__icon" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+        </article>
+    </div>
+
+    <!-- Métricas Secundarias -->
+    <section class="metrics-section">
+        <div class="metrics-section__header">
+            <h2 class="metrics-section__title">Resumen Financiero</h2>
+            <span class="metrics-section__count">{{ resumen.dias_proyeccion }} días proyectados</span>
+        </div>
+
+        <div class="metrics-grid">
+            <div class="metric-item">
+                <div class="metric-item__icon metric-item__icon--success">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/></svg>
+                </div>
+                <div class="metric-item__content">
+                    <span class="metric-item__label">Efectivo esperado</span>
+                    <span class="metric-item__value">${{ "{:,.2f}".format(resumen.total_ingresos) }}</span>
+                </div>
+            </div>
+
+            <div class="metric-item">
+                <div class="metric-item__icon metric-item__icon--danger">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/></svg>
+                </div>
+                <div class="metric-item__content">
+                    <span class="metric-item__label">Egresos Proyectados</span>
+                    <span class="metric-item__value">${{ "{:,.2f}".format(resumen.total_egresos) }}</span>
+                </div>
+            </div>
+
+            <div class="metric-item">
+                <div class="metric-item__icon metric-item__icon--warning">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                </div>
+                <div class="metric-item__content">
+                    <span class="metric-item__label">Saldo Mínimo</span>
+                    <span class="metric-item__value">${{ "{:,.2f}".format(resumen.saldo_minimo) }}</span>
+                </div>
+            </div>
+
+            <div class="metric-item">
+                <div class="metric-item__icon metric-item__icon--{{ 'danger' if resumen.alertas_criticas > 0 else 'info' }}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </div>
+                <div class="metric-item__content">
+                    <span class="metric-item__label">Alertas Activas</span>
+                    <span class="metric-item__value">{{ resumen.alertas_activas }}</span>
+                    {% if resumen.alertas_criticas > 0 %}
+                    <span class="metric-item__secondary">{{ resumen.alertas_criticas }} críticas</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </section>
+
+
+
+    {% if alertas %}
+    <!-- Alertas Recientes -->
+    <section class="alerts-section">
+        <div class="alerts-section__header">
+            <h2 class="alerts-section__title">Alertas Recientes</h2>
+            <span class="alerts-section__count">{{ alertas|length }} alertas</span>
+        </div>
+
+        <div class="alerts-grid">
+            {% for alerta in alertas[:3] %}
+            <div class="alert-item alert-item--{{ alerta.tipo_alerta|lower }}">
+                <div class="alert-item__header">
+                    <span class="alert-item__priority alert-item__priority--{{ alerta.prioridad }}">
+                        {% if alerta.prioridad == 3 %}
+                        <span class="priority-dot priority-dot--danger"></span>
+                        {% elif alerta.prioridad == 2 %}
+                        <span class="priority-dot priority-dot--warning"></span>
+                        {% else %}
+                        <span class="priority-dot priority-dot--success"></span>
+                        {% endif %}
+                    </span>
+                    <time class="alert-item__date" datetime="{{ alerta.fecha_alerta }}">{{ alerta.fecha_alerta }}</time>
+                </div>
+                <h3 class="alert-item__title">{{ alerta.titulo }}</h3>
+                <p class="alert-item__message">{{ alerta.mensaje[:100] }}{% if alerta.mensaje|length > 100 %}...{% endif %}</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if alertas|length > 3 %}
+        <div class="alerts-section__footer">
+            <a href="{{ url_for('cashflow.flujo_caja_alertas') }}" class="btn-view-all">
+                Ver todas las alertas ({{ alertas|length }})
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- Gráfico Semanal -->
+    <section class="chart-section">
+        <div class="chart-section__header">
+            <h2 class="chart-section__title">Flujo de Caja Semanal</h2>
+        </div>
+        <div class="chart-container">
+            <canvas id="graficoFlujoSemanal" aria-label="Gráfico de línea mostrando el flujo de caja semanal proyectado"></canvas>
+        </div>
+    </section>
+
+    <!-- Acciones Rápidas -->
+    <section class="actions-section">
+        <div class="actions-section__header">
+            <h2 class="actions-section__title">Acciones Rápidas</h2>
+        </div>
+
+        <div class="actions-grid">
+            <a class="action-card" href="{{ url_for('cashflow.flujo_caja_detallado') }}">
+                <div class="action-card__icon action-card__icon--primary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                </div>
+                <div class="action-card__content">
+                    <h3 class="action-card__title">Ver detalle diario</h3>
+                    <p class="action-card__desc">Flujo de caja día por día</p>
+                </div>
+                <span class="action-card__arrow">→</span>
+            </a>
+
+            <a class="action-card" href="{{ url_for('cashflow.flujo_caja_movimiento') }}">
+                <div class="action-card__icon action-card__icon--success">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </div>
+                <div class="action-card__content">
+                    <h3 class="action-card__title">Registrar movimiento</h3>
+                    <p class="action-card__desc">Agregar ingreso o egreso proyectado</p>
+                </div>
+                <span class="action-card__arrow">→</span>
+            </a>
+
+            <a class="action-card" href="{{ url_for('cashflow.flujo_caja_analizar_prestamo') }}">
+                <div class="action-card__icon action-card__icon--info">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </div>
+                <div class="action-card__content">
+                    <h3 class="action-card__title">Analizar préstamo</h3>
+                    <p class="action-card__desc">Evaluar viabilidad de nuevo préstamo</p>
+                </div>
+                <span class="action-card__arrow">→</span>
+            </a>
+
+            <a class="action-card" href="{{ url_for('cashflow.flujo_caja_configuracion') }}">
+                <div class="action-card__icon action-card__icon--warning">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </div>
+                <div class="action-card__content">
+                    <h3 class="action-card__title">Configuración</h3>
+                    <p class="action-card__desc">Ajustar parámetros del sistema</p>
+                </div>
+                <span class="action-card__arrow">→</span>
+            </a>
+
+            <a class="action-card" href="{{ url_for('cashflow.flujo_caja_alertas') }}">
+                <div class="action-card__icon action-card__icon--danger">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <div class="action-card__content">
+                    <h3 class="action-card__title">Alertas de Flujo</h3>
+                    <p class="action-card__desc">Ver todas las alertas activas</p>
+                </div>
+                <span class="action-card__arrow">→</span>
+            </a>
+        </div>
+    </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Preparar datos para gráfico semanal
+    const flujoSemanal = {{ flujo_semanal|tojson|safe }};
+
+    if (!Array.isArray(flujoSemanal) || flujoSemanal.length === 0) return;
+
+    const labels   = flujoSemanal.map(s => `Semana ${s.semana}`);
+    const saldos   = flujoSemanal.map(s => s.saldo_final);
+    const ingresos = flujoSemanal.map(s => s.ingresos);
+    const egresos  = flujoSemanal.map(s => s.egresos);
+
+    const ctx = document.getElementById('graficoFlujoSemanal');
+    if (!ctx) return;
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'Saldo',
+                    data: saldos,
+                    borderColor: '#7f13ec',
+                    backgroundColor: 'rgba(127, 19, 236, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4
+                },
+                {
+                    label: 'Ingresos',
+                    data: ingresos,
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    borderWidth: 2,
+                    fill: false
+                },
+                {
+                    label: 'Egresos',
+                    data: egresos,
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    borderWidth: 2,
+                    fill: false
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    ticks: {
+                        callback: (value) => '$' + Number(value).toLocaleString()
+                    }
+                }
+            },
+            plugins: {
+                legend: { position: 'top' },
+                tooltip: {
+                    callbacks: {
+                        label: (context) =>
+                            `${context.dataset.label}: $${context.parsed.y.toLocaleString()}`
+                    }
+                }
+            }
+        }
+    });
+});
+</script>
+
+
+{% endblock %}

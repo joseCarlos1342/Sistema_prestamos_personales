@@ -117,21 +117,31 @@
 /* ===== SUMMARY CARDS GRID ===== */
 .grid-summary {
     display: grid;
-    grid-template-columns: repeat(1, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: var(--space-4);
+    margin-bottom: var(--space-2);
+}
+
+@media (min-width: 1024px) {
+    .grid-summary {
+        grid-template-columns: repeat(3, 1fr);
+    }
 }
 
 .summary-card {
     background: var(--color-bg-white);
     border: 1px solid var(--color-border-light);
     border-radius: var(--radius-card);
-    padding: var(--space-4);
+    padding: var(--space-5);
+    /* Slightly more padding */
     box-shadow: var(--shadow-card);
-    transition: box-shadow 0.2s, transform 0.2s;
+    transition: all 0.2s ease;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-height: 100px;
+    min-height: 120px;
+    position: relative;
+    overflow: hidden;
 }
 
 .summary-card:hover {
@@ -153,22 +163,24 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1.5rem;
-    /* Added gap to separate value and icon */
+    gap: 0.75rem;
+    /* Reduced from 1.5rem to give more space to value */
 }
 
 .card-value {
-    font-size: 1.5rem;
-    /* 24px */
+    font-size: 1.375rem;
+    /* Slightly reduced from 1.5rem for better fit with large amounts */
     font-weight: 700;
     color: var(--color-text-main);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .card-icon {
-    padding: 0.5rem;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    /* Prevent squashing by long numbers */
+    background-color: #faf5ff;
     border-radius: 0.5rem;
     display: flex;
     align-items: center;
@@ -587,7 +599,7 @@
     max-width: 250px;
     white-space: normal;
     /* Allow text wrapping for long notes */
-    text-align: left;
+    text-align: center;
     font-size: 0.8125rem;
     line-height: 1.4;
 }
@@ -819,9 +831,19 @@
 }
 
 /* ===== BREAKPOINTS ===== */
-@media (min-width: 640px) {
+
+/* Mobile: Stack cards vertically */
+@media (max-width: 767px) {
     .grid-summary {
-        grid-template-columns: repeat(2, 1fr);
+        flex-direction: column;
+        flex-wrap: nowrap;
+        overflow-x: visible;
+    }
+
+    .summary-card {
+        flex: 1 1 auto;
+        min-width: 100%;
+        max-width: 100%;
     }
 }
 
@@ -863,8 +885,10 @@
 }
 
 @media (min-width: 1280px) {
-    .grid-summary {
-        grid-template-columns: repeat(6, 1fr);
+    .summary-card {
+        /* On large screens, aim for 6 cards per row */
+        flex: 1 1 calc(16.666% - var(--space-4));
+        min-width: 160px;
     }
 }
 

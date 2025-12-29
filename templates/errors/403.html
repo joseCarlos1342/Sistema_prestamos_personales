@@ -40,7 +40,7 @@ endblock %} {% block content %}
     </div>
 
     <div class="special-error-actions">
-      <a href="{{ url_for('index') }}" class="btn btn-primary">
+      <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="20"
@@ -58,7 +58,7 @@ endblock %} {% block content %}
         Volver al Inicio
       </a>
       {% if not session.get('user_id') %}
-      <a href="{{ url_for('login') }}" class="btn btn-secondary">
+      <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="20"

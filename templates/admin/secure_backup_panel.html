@@ -1,0 +1,387 @@
+{% extends "base.html" %}
+{% block title %}Backup Seguro Cifrado - Gestión de Préstamos{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/secure-backup.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="backup-page">
+    <!-- Header -->
+    <header class="backup-header">
+        <div class="header-left">
+            <div class="header-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+            </div>
+            <div class="header-text">
+                <h1>Backup Seguro Cifrado</h1>
+                <p>Gestión avanzada de copias de seguridad encriptadas.</p>
+            </div>
+        </div>
+        <a href="{{ url_for('admin.admin_panel') }}" class="btn-back">
+            ← Panel Admin
+        </a>
+    </header>
+
+    <!-- Main Content Grid -->
+    <div class="backup-grid">
+        <!-- Left Column: Stats -->
+        <div class="stats-column">
+            <!-- Stat Card 1: Backups Seguros -->
+            <div class="stat-card blue">
+                <div class="stat-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                    </svg>
+                </div>
+                <span class="stat-label">Backups Seguros</span>
+                <span class="stat-number">{{ stats.total_backups if stats else 0 }}</span>
+            </div>
+            
+            <!-- Stat Card 2: Espacio Total -->
+            <div class="stat-card teal">
+                <div class="stat-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    </svg>
+                </div>
+                <span class="stat-label">Espacio Total</span>
+                <span class="stat-number">{{ "%.1f"|format(stats.total_size_mb) if stats else 0 }}<small>MB</small></span>
+            </div>
+            
+            <!-- Stat Card 3: Tamaño Promedio -->
+            <div class="stat-card pink">
+                <div class="stat-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                </div>
+                <span class="stat-label">Tamaño Promedio</span>
+                <span class="stat-number">{{ "%.1f"|format(stats.average_size_mb) if stats else 0 }}<small>MB</small></span>
+            </div>
+            
+            <!-- Stat Card 4: Cifrado Estándar -->
+            <div class="stat-card green">
+                <div class="stat-icon check">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </div>
+                <span class="stat-label">Cifrado Estándar</span>
+                <span class="stat-number mono">AES-256</span>
+            </div>
+        </div>
+        
+        <!-- Right Column: Create Backup Form -->
+        <div class="create-backup-card">
+            <div class="card-header">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <h2>Crear Nuevo Backup</h2>
+            </div>
+            <div class="card-content">
+                <form method="POST" action="{{ url_for('admin.security_create_backup') }}" class="backup-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    
+                    <div class="form-group">
+                        <label for="compression_level">Nivel de Compresión</label>
+                        <select name="compression_level" id="compression_level" class="form-select">
+                            <option value="1">1 - Más Rápido</option>
+                            <option value="3">3 - Balanceado</option>
+                            <option value="6" selected>6 - Óptimo (Recomendado)</option>
+                            <option value="9">9 - Máxima Compresión</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group checkbox-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="include_metadata" checked>
+                            <span class="checkmark"></span>
+                            <span class="checkbox-text">
+                                <strong>Incluir Metadatos Detallados</strong>
+                                <small>Información sobre tablas, registros y esquema.</small>
+                            </span>
+                        </label>
+                    </div>
+                    
+                    <button type="submit" class="btn-create">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        Crear Backup Cifrado
+                    </button>
+                    
+                    <div class="security-note">
+                        <div class="security-note-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            </svg>
+                        </div>
+                        <div class="security-note-text">
+                            <strong>Seguridad:</strong> El backup se cifra usando AES-256 con clave derivada de su SECRET_KEY mediante PBKDF2 (100,000 iteraciones).
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Backups List -->
+    <div class="backups-list-card">
+        <div class="card-header">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+            <h2>Backups Disponibles</h2>
+        </div>
+        <div class="card-content">
+            {% if backups %}
+            <div class="table-wrapper">
+                <table class="backup-table">
+                    <thead>
+                        <tr>
+                            <th>ARCHIVO</th>
+                            <th>CREADO</th>
+                            <th>TAMAÑO</th>
+                            <th>METADATOS</th>
+                            <th>ACCIONES</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for backup in backups %}
+                        <tr>
+                            <td data-label="Archivo">
+                                <div class="file-cell">
+                                    <span class="file-icon">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                                    </span>
+                                    <code>{{ backup.filename }}</code>
+                                </div>
+                            </td>
+                            <td data-label="Creado">{{ backup.created_at[:19].replace('T', ' ') }}</td>
+                            <td data-label="Tamaño">
+                                {% set size_mb = backup.size_bytes / (1024*1024) %}
+                                {% if size_mb < 1 %}
+                                    {{ "%.1f"|format(backup.size_bytes / 1024) }} KB
+                                {% else %}
+                                    {{ "%.1f"|format(size_mb) }} MB
+                                {% endif %}
+                            </td>
+                            <td data-label="Metadatos">
+                                {% if backup.metadata %}
+                                <div class="metadata-cell">
+                                    <span class="metadata-item">
+                                        <span class="meta-icon">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                                        </span>
+                                        {{ backup.metadata.table_count }} tablas, {{ backup.metadata.record_count }} registros
+                                    </span>
+                                    {% if backup.metadata.compression_level %}
+                                    <span class="metadata-item">
+                                        <span class="meta-icon">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M12 12h.01"></path><path d="M17 12h.01"></path><path d="M7 12h.01"></path></svg>
+                                        </span>
+                                        Compresión: {{ backup.metadata.compression_level }}
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                {% else %}
+                                <span class="no-metadata">Sin metadatos</span>
+                                {% endif %}
+                            </td>
+                            <td data-label="Acciones">
+                                <div class="actions-cell">
+                                    <button type="button" class="btn-action restore" onclick="showRestoreModal('{{ backup.filename }}')" title="Restaurar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                                    </button>
+                                    <button type="button" class="btn-action delete" onclick="showDeleteModal('{{ backup.filename }}')" title="Eliminar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span class="empty-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                </span>
+                <p>No hay backups cifrados disponibles</p>
+                <small>Cree su primer backup seguro usando el formulario anterior</small>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Restaurar -->
+<div id="restoreModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--color-warning, #F59E0B); vertical-align: middle; margin-right: 8px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                Restaurar Backup Cifrado
+            </h3>
+            <button class="modal-close" onclick="hideModals()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="critical-warning">
+                <p><strong>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    ACCIÓN CRÍTICA:
+                </strong> Esta operación reemplazará completamente la base de datos actual.</p>
+                <p><strong>Backup a restaurar:</strong> <code id="restoreFilename"></code></p>
+            </div>
+
+            <form method="POST" action="{{ url_for('admin.restore_secure_backup') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="backup_filename" id="restoreBackupFilename">
+
+                <div class="form-group checkbox-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="verify_integrity" checked>
+                        <span class="checkmark"></span>
+                        <span class="checkbox-text">Verificar integridad después de restaurar</span>
+                    </label>
+                </div>
+
+                <div class="confirm-field">
+                    <label for="confirmRestore">Para confirmar, escriba <strong>RESTAURAR</strong>:</label>
+                    <input type="text" name="confirm_restore" id="confirmRestore" class="form-input" placeholder="RESTAURAR" required>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="hideModals()">Cancelar</button>
+                    <button type="submit" class="btn-danger">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                        Restaurar Base de Datos
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Eliminar -->
+<div id="deleteModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--color-danger, #EF4444); vertical-align: middle; margin-right: 8px;"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                Eliminar Backup Cifrado
+            </h3>
+            <button class="modal-close" onclick="hideModals()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p>¿Está seguro de que desea eliminar el backup cifrado?</p>
+            <p><strong>Archivo:</strong> <code id="deleteFilename"></code></p>
+
+            <form method="POST" action="{{ url_for('admin.delete_secure_backup') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="backup_filename" id="deleteBackupFilename">
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="hideModals()">Cancelar</button>
+                    <button type="submit" class="btn-danger">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                        Eliminar Backup
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function showRestoreModal(filename) {
+    console.log('Opening restore modal for:', filename);
+    const modal = document.getElementById('restoreModal');
+
+    document.getElementById('restoreFilename').textContent = filename;
+    document.getElementById('restoreBackupFilename').value = filename;
+    modal.classList.add('modal--active');
+
+    // Force display with inline styles to override any CSS conflicts
+    modal.style.display = 'block';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '1';
+    modal.style.position = 'fixed';
+    modal.style.zIndex = '999999';
+
+    setTimeout(() => {
+        document.getElementById('confirmRestore').focus();
+    }, 100);
+}
+
+function showDeleteModal(filename) {
+    console.log('Opening delete modal for:', filename);
+    const modal = document.getElementById('deleteModal');
+
+    document.getElementById('deleteFilename').textContent = filename;
+    document.getElementById('deleteBackupFilename').value = filename;
+    modal.classList.add('modal--active');
+
+    // Force display with inline styles to override any CSS conflicts
+    modal.style.display = 'block';
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '1';
+    modal.style.position = 'fixed';
+    modal.style.zIndex = '999999';
+}
+
+function hideModals() {
+    console.log('Hiding modals');
+    const restoreModal = document.getElementById('restoreModal');
+    const deleteModal = document.getElementById('deleteModal');
+
+    restoreModal.classList.remove('modal--active');
+    deleteModal.classList.remove('modal--active');
+
+    restoreModal.style.display = 'none';
+    deleteModal.style.display = 'none';
+
+    document.getElementById('confirmRestore').value = '';
+}
+
+// Cerrar modal al hacer clic fuera
+window.onclick = function(event) {
+    const restoreModal = document.getElementById('restoreModal');
+    const deleteModal = document.getElementById('deleteModal');
+    if (event.target === restoreModal || event.target === deleteModal) {
+        hideModals();
+    }
+}
+
+// Cerrar modal con tecla ESC
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        hideModals();
+    }
+});
+
+// Verificar que los elementos existan al cargar
+document.addEventListener('DOMContentLoaded', function() {
+    const elements = ['restoreModal', 'deleteModal', 'restoreFilename', 'deleteFilename'];
+    elements.forEach(id => {
+        if (!document.getElementById(id)) {
+            console.error('Missing modal element:', id);
+        }
+    });
+    console.log('Secure backup modals initialized');
+});
+</script>
+{% endblock %}

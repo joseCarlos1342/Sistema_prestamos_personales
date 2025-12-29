@@ -72,33 +72,85 @@
     padding-right: 2.5rem;
 }
 
-/* ===== HISTORY TABLE (7 Columns) ===== */
-.table-col--7 thead tr,
-.table-col--7 tbody tr {
-    display: grid !important;
-    /* Fecha | Cliente | ID Orig/Nuevo | Capital | Tasa | Ahorro | Acciones */
-    grid-template-columns: 95px 1fr 130px 1.2fr 65px 110px 85px;
-    align-items: center;
-    width: 100%;
+/* ===== HISTORY TABLE REFINEMENTS ===== */
+.modern-table-wrapper {
+    background: var(--refi-card-bg);
+    border-radius: 40px !important;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+    margin-top: var(--space-6);
 }
 
-.table-col--7 thead th,
-.table-col--7 tbody td {
+/* Forzar que las celdas de acciones no se estiren */
+.modern-table td:last-child {
+    width: 120px;
+    min-width: 120px;
+}
+
+/* Estilos para los botones de acciones en la tabla */
+.modern-table .btn-premium {
+    padding: 8px 12px;
+    min-height: 36px;
+    border-radius: 12px;
+}
+
+.modern-table .btn-premium svg {
+    stroke: #ffffff !important;
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+/* Alineación de cliente a la izquierda para mejor lectura */
+.modern-table td[data-label="Cliente"] {
+    text-align: left;
+    padding-left: var(--space-6);
+}
+
+.modern-table th:nth-child(2) {
+    text-align: left;
+    padding-left: var(--space-6);
+}
+
+/* Asegurar que el ID no se vea apretado */
+.id-arrow-group {
     display: flex;
-    justify-content: center;
     align-items: center;
-    min-height: 52px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    justify-content: center;
+    gap: 8px;
+}
+
+.id-label-old {
+    color: var(--refi-muted);
+    font-size: 0.8rem;
+}
+
+.id-label-new {
+    font-weight: 800;
+    color: var(--refi-primary);
 }
 
 /* ===== RESPONSIVE ===== */
 @media (max-width: 992px) {
 
-    .table-col--7 thead tr,
-    .table-col--7 tbody tr {
-        display: block !important;
+    /* Permitir que la tabla sea scrollable en tablets antes de romperse en cards */
+    .modern-table-wrapper {
+        overflow-x: auto;
+    }
+
+    .modern-table {
+        min-width: 800px;
+    }
+}
+
+@media (max-width: 768px) {
+    .modern-table-wrapper {
+        overflow-x: visible;
+    }
+
+    .modern-table {
+        min-width: 100%;
     }
 }
 
@@ -114,4 +166,20 @@
         min-height: 60px;
         width: 100% !important;
     }
+}
+
+.btn-premium--danger {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+}
+
+.btn-premium--danger:hover {
+    background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+    box-shadow: 0 6px 16px rgba(239, 68, 68, 0.3);
+    transform: translateY(-2px);
+}
+
+.btn-premium--danger svg {
+    color: white !important;
 }

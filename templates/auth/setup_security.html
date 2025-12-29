@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Configurar Seguridad - Gestión de Préstamos{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block wrapper_class %}no-sidebar{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/setup_security.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="setup-container">
+    <header>
+        <h1 class="titulo-con-icono">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            Configuración de Seguridad
+        </h1>
+    </header>
+    <h2 id="busqueda-clientes" class="sr-only">Configure preguntas de seguridad para recuperar su contraseña</h2>
+        
+        <div class="setup-form">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <div class="security-tips-card">
+                <div class="security-tips-header">
+                    <span class="security-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    </span>
+                    <h3>Consejos de Seguridad</h3>
+                </div>
+                <div class="security-tips-grid">
+                    <div class="security-tip-item">
+                        <span class="tip-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </span>
+                        <div class="tip-content">
+                            <strong>Mínimo 8 caracteres</strong>
+                            <p>Use respuestas largas y únicas</p>
+                        </div>
+                    </div>
+                    <div class="security-tip-item">
+                        <span class="tip-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </span>
+                        <div class="tip-content">
+                            <strong>Evite respuestas obvias</strong>
+                            <p>No use "Max", "Lima" o "San José"</p>
+                        </div>
+                    </div>
+                    <div class="security-tip-item">
+                        <span class="tip-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </span>
+                        <div class="tip-content">
+                            <strong>Agregue contexto</strong>
+                            <p>"Mi perro Max en el año 2010"</p>
+                        </div>
+                    </div>
+                    <div class="security-tip-item">
+                        <span class="tip-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </span>
+                        <div class="tip-content">
+                            <strong>Privacidad primero</strong>
+                            <p>No use info de redes sociales</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="security-note">
+                    <span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                    </span>
+                    Las respuestas no distinguen mayúsculas/minúsculas
+                </div>
+            </div>
+            
+            <form method="POST" action="{{ url_for('auth.setup_security') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <div class="question-group">
+                    <div class="question-number">1</div>
+                    <div class="form-group">
+                        <label for="question1">Primera Pregunta de Seguridad</label>
+                        <select id="question1" name="question1" required>
+                            <option value="">Seleccione una pregunta...</option>
+                            <option value="¿Cuál es el nombre de su primera mascota?">¿Cuál es el nombre de su primera mascota?</option>
+                            <option value="¿En qué ciudad nació?">¿En qué ciudad nació?</option>
+                            <option value="¿Cuál es el nombre de soltera de su madre?">¿Cuál es el nombre de soltera de su madre?</option>
+                            <option value="¿Cuál es el nombre de su escuela primaria?">¿Cuál es el nombre de su escuela primaria?</option>
+                            <option value="¿Cuál es su comida favorita?">¿Cuál es su comida favorita?</option>
+                            <option value="¿Cuál es el nombre de su mejor amigo de la infancia?">¿Cuál es el nombre de su mejor amigo de la infancia?</option>
+                            <option value="custom1">Pregunta personalizada...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="custom1_group" style="display: none;">
+                        <label for="custom1_text">Escriba su pregunta personalizada:</label>
+                        <input type="text" id="custom1_text" name="custom1_text" placeholder="Ej: ¿Cuál es su película favorita?">
+                    </div>
+                    <div class="form-group">
+                        <label for="answer1">Respuesta</label>
+                        <input type="text" id="answer1" name="answer1" required minlength="8" placeholder="Mínimo 8 caracteres (Ej: Mi perro Max en 2010)">
+                        <small class="form-help">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                            Use respuestas largas y únicas. Evite respuestas cortas como "Max" o "Lima".
+                        </small>
+                    </div>
+                </div>
+                
+                <div class="question-group">
+                    <div class="question-number">2</div>
+                    <div class="form-group">
+                        <label for="question2">Segunda Pregunta de Seguridad</label>
+                        <select id="question2" name="question2" required>
+                            <option value="">Seleccione una pregunta...</option>
+                            <option value="¿Cuál es el nombre de su primera mascota?">¿Cuál es el nombre de su primera mascota?</option>
+                            <option value="¿En qué ciudad nació?">¿En qué ciudad nació?</option>
+                            <option value="¿Cuál es el nombre de soltera de su madre?">¿Cuál es el nombre de soltera de su madre?</option>
+                            <option value="¿Cuál es el nombre de su escuela primaria?">¿Cuál es el nombre de su escuela primaria?</option>
+                            <option value="¿Cuál es su comida favorita?">¿Cuál es su comida favorita?</option>
+                            <option value="¿Cuál es el nombre de su mejor amigo de la infancia?">¿Cuál es el nombre de su mejor amigo de la infancia?</option>
+                            <option value="custom2">Pregunta personalizada...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="custom2_group" style="display: none;">
+                        <label for="custom2_text">Escriba su pregunta personalizada:</label>
+                        <input type="text" id="custom2_text" name="custom2_text" placeholder="Ej: ¿Cuál es su libro favorito?">
+                    </div>
+                    <div class="form-group">
+                        <label for="answer2">Respuesta</label>
+                        <input type="text" id="answer2" name="answer2" required minlength="8" placeholder="Mínimo 8 caracteres (Ej: Mi perro Max en 2010)">
+                        <small class="form-help">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                            Use respuestas largas y únicas. Evite respuestas cortas como "Max" o "Lima".
+                        </small>
+                    </div>
+                </div>
+                
+                <div class="question-group">
+                    <div class="question-number">3</div>
+                    <div class="form-group">
+                        <label for="question3">Tercera Pregunta de Seguridad</label>
+                        <select id="question3" name="question3" required>
+                            <option value="">Seleccione una pregunta...</option>
+                            <option value="¿Cuál es el nombre de su primera mascota?">¿Cuál es el nombre de su primera mascota?</option>
+                            <option value="¿En qué ciudad nació?">¿En qué ciudad nació?</option>
+                            <option value="¿Cuál es el nombre de soltera de su madre?">¿Cuál es el nombre de soltera de su madre?</option>
+                            <option value="¿Cuál es el nombre de su escuela primaria?">¿Cuál es el nombre de su escuela primaria?</option>
+                            <option value="¿Cuál es su comida favorita?">¿Cuál es su comida favorita?</option>
+                            <option value="¿Cuál es el nombre de su mejor amigo de la infancia?">¿Cuál es el nombre de su mejor amigo de la infancia?</option>
+                            <option value="custom3">Pregunta personalizada...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="custom3_group" style="display: none;">
+                        <label for="custom3_text">Escriba su pregunta personalizada:</label>
+                        <input type="text" id="custom3_text" name="custom3_text" placeholder="Ej: ¿Cuál es su color favorito?">
+                    </div>
+                    <div class="form-group">
+                        <label for="answer3">Respuesta</label>
+                        <input type="text" id="answer3" name="answer3" required minlength="8" placeholder="Mínimo 8 caracteres (Ej: Mi perro Max en 2010)">
+                        <small class="form-help">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                            Use respuestas largas y únicas. Evite respuestas cortas como "Max" o "Lima".
+                        </small>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn--primary btn--full btn--blue">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        Guardar Configuración de Seguridad
+                    </button>
+                    
+                    <div class="skip-option">
+                        <div class="skip-warning">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px; color: #F59E0B;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                            <strong>Atención:</strong> Saltar esta configuración reduce significativamente la seguridad de su cuenta
+                        </div>
+                        <a href="{{ url_for('dashboard.index') }}" class="skip-link">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            Configurar más tarde
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const selects = [
+                document.getElementById('question1'),
+                document.getElementById('question2'),
+                document.getElementById('question3')
+            ];
+            
+            // Función para actualizar las opciones deshabilitadas
+            function updateDisabledOptions() {
+                // Obtener valores seleccionados actualmente
+                const selectedValues = selects.map(select => select.value).filter(val => val && val !== '');
+                
+                // Para cada select, deshabilitar las opciones que están seleccionadas en otros selects
+                selects.forEach((select, selectIndex) => {
+                    const currentValue = select.value;
+                    Array.from(select.options).forEach(option => {
+                        // No deshabilitar la opción vacía ni las personalizadas
+                        if (option.value === '' || option.value.startsWith('custom')) {
+                            option.disabled = false;
+                            return;
+                        }
+                        
+                        // Deshabilitar si está seleccionada en otro select
+                        const isSelectedElsewhere = selectedValues.includes(option.value) && option.value !== currentValue;
+                        option.disabled = isSelectedElsewhere;
+                    });
+                });
+            }
+            
+            // Mostrar/ocultar campos de pregunta personalizada
+            for (let i = 1; i <= 3; i++) {
+                const select = document.getElementById(`question${i}`);
+                const customGroup = document.getElementById(`custom${i}_group`);
+                const customInput = document.getElementById(`custom${i}_text`);
+                
+                select.addEventListener('change', function() {
+                    // Actualizar opciones deshabilitadas
+                    updateDisabledOptions();
+                    
+                    // Mostrar/ocultar campo personalizado
+                    if (this.value === `custom${i}`) {
+                        customGroup.style.display = 'block';
+                        customInput.required = true;
+                    } else {
+                        customGroup.style.display = 'none';
+                        customInput.required = false;
+                        customInput.value = '';
+                    }
+                });
+            }
+            
+            // Inicializar el estado de opciones deshabilitadas
+            updateDisabledOptions();
+            
+            // Validación al enviar (como respaldo, aunque ya no debería ser necesario)
+            const form = document.querySelector('form');
+            form.addEventListener('submit', function(e) {
+                const questions = [];
+                for (let i = 1; i <= 3; i++) {
+                    const select = document.getElementById(`question${i}`);
+                    const customInput = document.getElementById(`custom${i}_text`);
+                    const question = select.value === `custom${i}` ? customInput.value : select.value;
+                    
+                    if (questions.includes(question) && question !== '') {
+                        e.preventDefault();
+                        alert('No puede usar la misma pregunta más de una vez. Por favor, elija preguntas diferentes.');
+                        return;
+                    }
+                    questions.push(question);
+                }
+            });
+        });
+    </script>
+{% endblock %}

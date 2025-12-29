@@ -344,6 +344,7 @@
     font-weight: var(--font-weight-bold);
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    text-align: center;
 }
 
 .nav-lite-link:hover {
@@ -351,6 +352,23 @@
     color: var(--color-primary);
     border-color: var(--color-primary-light);
     transform: translateY(-2px);
+}
+
+/* Responsive adjustments for the grid */
+@media (max-width: 480px) {
+    .admin-navigation-grid {
+        grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+        gap: var(--space-2);
+    }
+
+    .nav-lite-link {
+        padding: var(--space-2) var(--space-1);
+    }
+
+    .nav-lite-link span {
+        font-size: 8px;
+        /* Slightly smaller to fit long text */
+    }
 }
 
 /* ALERTS LIST */

@@ -30,7 +30,7 @@
     <meta name="application-name" content="Sistema de Préstamos" />
 
     <!-- PWA Manifest -->
-    <link rel="manifest" href="{{ url_for('serve_manifest') }}" />
+    <link rel="manifest" href="{{ url_for('pwa.serve_manifest') }}" />
 
     <!-- Iconos para diferentes dispositivos -->
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
@@ -227,7 +227,7 @@
         <div class="nav-row-primary">
           <!-- MOBILE HEADER: Back Button -->
           <div class="mobile-header-left">
-            {% if request.endpoint != 'index' %}
+            {% if request.endpoint != 'dashboard.index' %}
             <button class="nav-back-btn" aria-label="Volver" onclick="history.back()">
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
             </button>
@@ -237,14 +237,14 @@
                 <span class="brand-text">Préstamos</span>
              </div>
             {% endif %}
-             {% if request.endpoint != 'index' %}
+             {% if request.endpoint != 'dashboard.index' %}
                 <span class="mobile-page-title"><!-- JS can populate this or leave dynamic --></span>
              {% endif %}
           </div>
 
           <!-- DESKTOP Logo/Brand (Hidden on Mobile if not index, or handled via CSS) -->
           <div class="nav-brand desktop-brand">
-            <a href="{{ url_for('index') }}" class="brand-link">
+            <a href="{{ url_for('dashboard.index') }}" class="brand-link">
               <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" class="brand-logo-img" width="36" height="36">
               <span>Préstamos</span>
             </a>
@@ -252,12 +252,12 @@
 
           <!-- Enlaces principales visibles (primera fila) - Solo desktop -->
           <div class="nav-links-primary">
-            <a href="{{ url_for('index') }}" class="nav-link">📊 Inicio</a>
-            <a href="{{ url_for('nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
-            <a href="{{ url_for('abonar') }}" class="nav-link">💵 Abono</a>
-            <a href="{{ url_for('dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
-            <a href="{{ url_for('lista_clientes') }}" class="nav-link">👥 Clientes</a>
-            <a href="{{ url_for('alertas') }}" class="nav-link">
+            <a href="{{ url_for('dashboard.index') }}" class="nav-link">📊 Inicio</a>
+            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
+            <a href="{{ url_for('payments.abonar') }}" class="nav-link">💵 Abono</a>
+            <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
+            <a href="{{ url_for('clients.lista_clientes') }}" class="nav-link">👥 Clientes</a>
+            <a href="{{ url_for('dashboard.alertas') }}" class="nav-link">
               🔔 Alertas {% if cantidad_alertas > 0 %}
               <span class="alerta-notificacion"></span>
               {% endif %}
@@ -272,7 +272,7 @@
             </button>
             
             <!-- Alerts Icon -->
-            <a href="{{ url_for('alertas') }}" class="header-icon-btn" aria-label="Alertas">
+            <a href="{{ url_for('dashboard.alertas') }}" class="header-icon-btn" aria-label="Alertas">
                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                {% if cantidad_alertas > 0 %}
                <span class="alerta-dot"></span>
@@ -280,7 +280,7 @@
             </a>
 
             <!-- Profile/Admin Icon -->
-            <a href="{{ url_for('admin_panel') }}" class="header-icon-btn profile-icon" aria-label="Perfil">
+            <a href="{{ url_for('admin.admin_panel') }}" class="header-icon-btn profile-icon" aria-label="Perfil">
                <!-- User Profile Photo -->
                <div class="profile-avatar">
                   <img src="{{ url_for('static', filename='images/profile.jpg') }}" alt="Perfil">
@@ -307,36 +307,33 @@
 
         <!-- Enlaces expandidos (segunda fila) - Solo desktop -->
         <div class="nav-links-expanded">
-          <a href="{{ url_for('simulador') }}" class="nav-link">🧮 Simulador</a>
-          <a href="{{ url_for('flujo_caja_inicio') }}" class="nav-link"
+          <a href="{{ url_for('loans.simulador') }}" class="nav-link">🧮 Simulador</a>
+          <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="nav-link"
             >🌊 Flujo de Caja</a
           >
-          <a href="{{ url_for('consolidacion_inicio') }}" class="nav-link"
+          <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="nav-link"
             >🔗 Consolidación</a
           >
-          <a href="{{ url_for('refinanciamiento_inicio') }}" class="nav-link"
+          <a href="{{ url_for('refinancing.refinanciamiento_inicio') }}" class="nav-link"
             >💰 Refinanciamiento</a
           >
-          <a href="{{ url_for('panel_riesgo') }}" class="nav-link"
+          <a href="{{ url_for('dashboard.panel_riesgo') }}" class="nav-link"
             >🛡️ Panel de Riesgo</a
           >
-          <a href="{{ url_for('calendario') }}" class="nav-link"
+          <a href="{{ url_for('dashboard.calendario') }}" class="nav-link"
             >🗓️ Calendario</a
-          >
-          <a href="{{ url_for('historial_acciones') }}" class="nav-link"
-            >📜 Historial</a
           >
 
           <!-- Enlaces de usuario -->
           {% if session.username %}
           <a
-            href="{{ url_for('admin_panel') }}"
+            href="{{ url_for('admin.admin_panel') }}"
             class="nav-link admin-link"
             title="Administración"
             >⚙️ Admin</a
           >
           <a
-            href="{{ url_for('logout') }}"
+            href="{{ url_for('auth.logout') }}"
             class="nav-link logout-link"
             title="Cerrar sesión"
             >🚪 Salir</a
@@ -359,34 +356,34 @@
          </div>
          
          <nav class="sidebar-menu">
-            <a href="{{ url_for('index') }}" class="sidebar-link {% if request.endpoint == 'index' %}active{% endif %}">
+            <a href="{{ url_for('dashboard.index') }}" class="sidebar-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
                 <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
                 <span>Inicio</span>
             </a>
             
-            {% if request.endpoint != 'index' and request.endpoint != 'main.index' %}
-            <a href="{{ url_for('nuevo_prestamo') }}" class="sidebar-link {% if request.endpoint == 'nuevo_prestamo' %}active{% endif %}">
+            {% if request.endpoint != 'dashboard.index' and request.endpoint != 'main.index' %}
+            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="sidebar-link {% if request.endpoint == 'loans.nuevo_prestamo' %}active{% endif %}">
                 <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 <span>Nuevo Préstamo</span>
             </a>
 
-            <a href="{{ url_for('abonar') }}" class="sidebar-link {% if request.endpoint == 'abonar' %}active{% endif %}">
+            <a href="{{ url_for('payments.abonar') }}" class="sidebar-link {% if request.endpoint == 'payments.abonar' %}active{% endif %}">
                 <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                 <span>Abono</span>
             </a>
             {% endif %}
 
-            <a href="{{ url_for('dashboard_unificado') }}" class="sidebar-link {% if request.endpoint == 'dashboard_unificado' %}active{% endif %}">
+            <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="sidebar-link {% if request.endpoint == 'dashboard.dashboard_unificado' %}active{% endif %}">
                  <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                  <span>Dashboard</span>
             </a>
 
-            <a href="{{ url_for('lista_clientes') }}" class="sidebar-link {% if request.endpoint == 'lista_clientes' %}active{% endif %}">
+            <a href="{{ url_for('clients.lista_clientes') }}" class="sidebar-link {% if request.endpoint == 'clients.lista_clientes' %}active{% endif %}">
                 <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                 <span>Clientes</span>
             </a>
 
-            <a href="{{ url_for('alertas') }}" class="sidebar-link {% if request.endpoint == 'alertas' %}active{% endif %}">
+            <a href="{{ url_for('dashboard.alertas') }}" class="sidebar-link {% if request.endpoint == 'dashboard.alertas' %}active{% endif %}">
                 <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 <span>Alertas</span>
                 {% if cantidad_alertas > 0 %}
@@ -397,39 +394,34 @@
             <div class="sidebar-tools-section">
                 <small class="sidebar-section-header">Herramientas</small>
                 
-                <a href="{{ url_for('simulador') }}" class="sidebar-link {% if request.endpoint == 'simulador' %}active{% endif %}">
-                    <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                <a href="{{ url_for('loans.simulador') }}" class="sidebar-link {% if request.endpoint == 'loans.simulador' %}active{% endif %}">
+                    <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><path d="M16 10h.01"></path><path d="M12 10h.01"></path><path d="M8 10h.01"></path><path d="M12 14h.01"></path><path d="M8 14h.01"></path><path d="M12 18h.01"></path><path d="M8 18h.01"></path></svg>
                     <span>Simulador</span>
                 </a>
                 
-                <a href="{{ url_for('flujo_caja_inicio') }}" class="sidebar-link {% if request.endpoint and 'flujo_caja' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="sidebar-link {% if request.endpoint and 'flujo_caja' in request.endpoint %}active{% endif %}">
                      <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                     <span>Flujo de Caja</span>
                 </a>
                 
-                <a href="{{ url_for('consolidacion_inicio') }}" class="sidebar-link {% if request.endpoint and 'consolidacion' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="sidebar-link {% if request.endpoint and 'consolidacion' in request.endpoint %}active{% endif %}">
                     <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
                     <span>Consolidación</span>
                 </a>
                 
-                <a href="{{ url_for('refinanciamiento_inicio') }}" class="sidebar-link {% if request.endpoint and 'refinanciamiento' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('refinancing.refinanciamiento_inicio') }}" class="sidebar-link {% if request.endpoint and 'refinanciamiento' in request.endpoint %}active{% endif %}">
                     <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h10"></path><path d="M9 16.5l3.5-3.5L9 9.5"></path><path d="M16 12h6"></path><path d="M19 16.5l3.5-3.5L19 9.5"></path></svg>
                     <span>Refinanciar</span>
                 </a>
 
-                <a href="{{ url_for('panel_riesgo') }}" class="sidebar-link {% if request.endpoint == 'panel_riesgo' %}active{% endif %}">
+                <a href="{{ url_for('dashboard.panel_riesgo') }}" class="sidebar-link {% if request.endpoint == 'dashboard.panel_riesgo' %}active{% endif %}">
                     <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                     <span>Panel de Riesgo</span>
                 </a>
 
-                <a href="{{ url_for('calendario') }}" class="sidebar-link {% if request.endpoint == 'calendario' %}active{% endif %}">
+                <a href="{{ url_for('dashboard.calendario') }}" class="sidebar-link {% if request.endpoint == 'dashboard.calendario' %}active{% endif %}">
                     <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                     <span>Calendario</span>
-                </a>
-
-                <a href="{{ url_for('historial_acciones') }}" class="sidebar-link {% if request.endpoint == 'historial_acciones' %}active{% endif %}">
-                    <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"></path><circle cx="12" cy="12" r="10"></circle></svg>
-                    <span>Historial</span>
                 </a>
             </div>
          </nav>
@@ -442,14 +434,14 @@
              </button>
 
              {% if session.username %}
-             <a href="{{ url_for('admin_panel') }}" class="user-profile" style="text-decoration: none; color: inherit;">
+             <a href="{{ url_for('admin.admin_panel') }}" class="user-profile" style="text-decoration: none; color: inherit;">
                  <img src="{{ url_for('static', filename='images/profile.jpg') }}" alt="User" class="user-avatar">
                  <div class="user-info">
                      <span class="user-name">{{ session.username }}</span>
                      <span class="user-role">Administrador</span>
                  </div>
              </a>
-             <a href="{{ url_for('logout') }}" class="sidebar-link logout-link">
+             <a href="{{ url_for('auth.logout') }}" class="sidebar-link logout-link">
                  <svg class="sidebar-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg> 
                  <span>Salir</span>
              </a>
@@ -460,13 +452,15 @@
              <div class="content-wrapper" style="width: 100%; max-width: 100%; overflow-x: hidden;">
        <!-- MAIN CONTENT WRAPPER -->
       <main id="main-content" class="container" role="main">
+      {% from "_mensajes_flash.html" import mostrar_mensajes %}
+      {{ mostrar_mensajes() }}
       {% block content %} {% endblock %}
     </main>
     </div> <!-- Close content-wrapper -->
     </div> <!-- Close app-wrapper -->
 
     <!-- CSRF Helper (cargar antes que otros scripts) -->
-    <script src="{{ url_for('static', filename='js/csrf-helper.js') }}?v={{ static_version }}"></script>
+    <script src="{{ url_for('static', filename='js/core/csrf-helper.js') }}?v={{ static_version }}"></script>
 
     {% block scripts %} {% endblock %}
 
@@ -1424,37 +1418,37 @@
     <link rel="stylesheet" href="/static/css/loading.css" />
 
     <script
-      src="/static/js/alerts.js?v=20250915001"
+      src="/static/js/components/alerts.js?v=20250915001"
       defer
       id="script-alerts"
     ></script>
     <script
-      src="/static/js/loading-manager.js?v=20250915001"
+      src="/static/js/performance/loading-manager.js?v=20250915001"
       defer
       id="script-loading"
     ></script>
     <script
-      src="/static/js/real-time-validation.js?v=20250915001"
+      src="/static/js/components/real-time-validation.js?v=20250915001"
       defer
       id="script-validation"
     ></script>
     <script
-      src="/static/js/keyboard-shortcuts.js?v=20251106001"
+      src="/static/js/components/keyboard-shortcuts.js?v=20251106001"
       defer
       id="script-shortcuts"
     ></script>
     <script
-      src="/static/js/search-system.js?v=20251106001"
+      src="/static/js/features/search-system.js?v=20251106001"
       defer
       id="script-search"
     ></script>
     <script
-      src="/static/js/lazy-loading.js?v=20251106001"
+      src="/static/js/performance/lazy-loading.js?v=20251106001"
       defer
       id="script-lazy"
     ></script>
     <script
-      src="/static/js/performance-optimizer.js?v=20250915003-QUIETER"
+      src="/static/js/performance/performance-optimizer.js?v=20250915003-QUIETER"
       defer
       id="script-optimizer"
     ></script>
@@ -1604,17 +1598,17 @@
           <!-- Profile Section Removed as requested -->
 
           <div class="mobile-menu-section">
-             <a href="{{ url_for('dashboard_unificado') }}" class="mobile-menu-item">
+             <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="mobile-menu-item">
                <span class="menu-icon">📊</span>
                <span class="menu-text">Dashboard</span>
                <span class="menu-chevron">›</span>
              </a>
-             <a href="{{ url_for('lista_clientes') }}" class="mobile-menu-item">
+             <a href="{{ url_for('clients.lista_clientes') }}" class="mobile-menu-item">
                <span class="menu-icon">👥</span>
                <span class="menu-text">Clientes</span>
                <span class="menu-chevron">›</span>
              </a>
-             <a href="{{ url_for('simulador') }}" class="mobile-menu-item">
+             <a href="{{ url_for('loans.simulador') }}" class="mobile-menu-item">
                <span class="menu-icon">🧮</span>
                <span class="menu-text">Simulador</span>
                <span class="menu-chevron">›</span>
@@ -1622,27 +1616,27 @@
           </div>
 
           <div class="mobile-menu-section">
-             <a href="{{ url_for('consolidacion_inicio') }}" class="mobile-menu-item">
+             <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="mobile-menu-item">
                <span class="menu-icon">🔗</span>
                <span class="menu-text">Consolidación</span>
                <span class="menu-chevron">›</span>
              </a>
-             <a href="{{ url_for('refinanciamiento_inicio') }}" class="mobile-menu-item">
+             <a href="{{ url_for('refinancing.refinanciamiento_inicio') }}" class="mobile-menu-item">
                <span class="menu-icon">💰</span>
                <span class="menu-text">Refinanciamiento</span>
                <span class="menu-chevron">›</span>
              </a>
-             <a href="{{ url_for('panel_riesgo') }}" class="mobile-menu-item">
+             <a href="{{ url_for('dashboard.alertas') }}" class="mobile-menu-item">
                <span class="menu-icon">🛡️</span>
                <span class="menu-text">Riesgo</span>
                <span class="menu-chevron">›</span>
              </a>
-             <a href="{{ url_for('calendario') }}" class="mobile-menu-item">
+             <a href="{{ url_for('dashboard.calendario') }}" class="mobile-menu-item">
                <span class="menu-icon">🗓️</span>
                <span class="menu-text">Calendario</span>
                <span class="menu-chevron">›</span>
              </a>
-             <a href="{{ url_for('historial_acciones') }}" class="mobile-menu-item">
+             <a href="{{ url_for('admin.security_audit_dashboard') }}" class="mobile-menu-item">
                <span class="menu-icon">📜</span>
                <span class="menu-text">Historial</span>
                <span class="menu-chevron">›</span>
@@ -1664,7 +1658,7 @@
           <!-- Logout Section -->
           {% if session.username %}
           <div class="mobile-menu-section">
-              <a href="{{ url_for('logout') }}" class="mobile-menu-item logout-item">
+              <a href="{{ url_for('auth.logout') }}" class="mobile-menu-item logout-item">
                   <span class="menu-icon">🚪</span>
                   <span class="menu-text">Cerrar Sesión</span>
                   <span class="menu-chevron">›</span>
@@ -1678,7 +1672,7 @@
     {% if session.username %}
     <nav class="bottom-nav">
        <!-- 1. INICIO -->
-       <a href="{{ url_for('index') }}" class="bottom-nav-item {% if request.endpoint == 'index' %}active{% endif %}" title="Inicio">
+       <a href="{{ url_for('dashboard.index') }}" class="bottom-nav-item {% if request.endpoint == 'dashboard.index' %}active{% endif %}" title="Inicio">
           <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
              <polyline points="9 22 9 12 15 12 15 22"></polyline>
@@ -1687,7 +1681,7 @@
        </a>
 
        <!-- 2. NUEVO -->
-       <a href="{{ url_for('nuevo_prestamo') }}" class="bottom-nav-item {% if request.endpoint == 'nuevo_prestamo' %}active{% endif %}" title="Nuevo">
+       <a href="{{ url_for('loans.nuevo_prestamo') }}" class="bottom-nav-item {% if request.endpoint == 'loans.nuevo_prestamo' %}active{% endif %}" title="Nuevo">
           <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
              <circle cx="12" cy="12" r="10"></circle>
              <line x1="12" y1="8" x2="12" y2="16"></line>
@@ -1697,7 +1691,7 @@
        </a>
 
        <!-- 3. ABONAR -->
-       <a href="{{ url_for('abonar') }}" class="bottom-nav-item {% if request.endpoint == 'abonar' %}active{% endif %}" title="Abonar">
+       <a href="{{ url_for('payments.abonar') }}" class="bottom-nav-item {% if request.endpoint == 'payments.abonar' %}active{% endif %}" title="Abonar">
           <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
              <line x1="2" y1="10" x2="22" y2="10"></line>
@@ -1706,7 +1700,7 @@
        </a>
 
        <!-- 4. FLUJO -->
-       <a href="{{ url_for('flujo_caja_inicio') }}" class="bottom-nav-item {% if request.endpoint and 'flujo' in request.endpoint %}active{% endif %}" title="Flujo">
+       <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="bottom-nav-item {% if request.endpoint and 'flujo' in request.endpoint %}active{% endif %}" title="Flujo">
           <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
           </svg>

@@ -1,0 +1,537 @@
+﻿{% extends 'base.html' %}
+{% block title %}Simulador de Préstamos{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/simulador.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block head %}
+<!-- Deshabilitar validacion.js completamente para el simulador -->
+<script>
+    // Marca especial para que validacion.js no se ejecute
+    window.SIMULATOR_PAGE = true;
+</script>
+{% endblock %}
+
+{% block content %}
+
+
+<main class="simulator-container">
+    <div class="simulator-header">
+        <h1>
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><path d="M16 10h.01"></path><path d="M12 10h.01"></path><path d="M8 10h.01"></path><path d="M12 14h.01"></path><path d="M8 14h.01"></path><path d="M12 18h.01"></path><path d="M8 18h.01"></path></svg>
+            Simulador de Préstamos
+        </h1>
+    </div>
+    
+    <div class="simulator-main">
+        <div class="calculator-form">
+        <div class="calculator-screen">
+            <div class="screen-title">Simulador Financiero</div>
+            <div class="screen-display" id="calculator-display">
+                Ingrese los datos del préstamo
+            </div>
+        </div>
+        
+        <form method="post" id="form-simulador" class="calculator-controls" novalidate>
+            <fieldset>
+                <legend class="sr-only">Parámetros para la simulación del préstamo</legend>
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <div class="calc-input-group">
+                    <label for="nombre_cliente" class="calc-label">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        Nombre del cliente:
+                    </label>
+                    <input type="text" 
+                            name="nombre_cliente" 
+                            id="nombre_cliente" 
+                            class="calc-input"
+                            data-validate="nombre"
+                            aria-label="Nombre del cliente (opcional)" 
+                            placeholder="Opcional - Para personalizar el PDF"
+                            aria-describedby="nombre-cliente-help">
+                    <small id="nombre-cliente-help" class="calc-help">
+                        Este nombre aparecerá en el reporte PDF de la simulación
+                    </small>
+                </div>
+                
+                <div class="calc-input-group">
+                    <label for="monto" class="calc-label">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                        Monto:
+                    </label>
+                    <input type="text" 
+                            name="monto" 
+                            id="monto" 
+                            class="calc-input"
+                            required 
+                            step="0.01" 
+                            min="1" 
+                            data-validate="monto"
+                            aria-label="Monto del préstamo a simular" 
+                            placeholder="Ej: 500000"
+                            aria-describedby="monto-help">
+                    <small id="monto-help" class="calc-help">
+                        Cantidad de dinero que se prestará
+                    </small>
+                </div>
+                
+                <div class="calc-input-group">
+                    <label for="interes" class="calc-label">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>
+                        Interés (% mensual):
+                    </label>
+                    <input type="text" 
+                            name="interes" 
+                            id="interes" 
+                            class="calc-input"
+                            required
+                            data-validate="interes" 
+                            step="0.01" 
+                            min="0" 
+                            aria-label="Tasa de interés mensual" 
+                            placeholder="Ej: 10"
+                            aria-describedby="interes-help">
+                    <small id="interes-help" class="calc-help">
+                        Porcentaje de interés que se aplicará cada mes
+                    </small>
+                </div>
+                
+                <div class="calc-input-group">
+                    <label for="cuotas" class="calc-label">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                        Cuotas:
+                    </label>
+                    <input type="number" 
+                            name="cuotas" 
+                            id="cuotas" 
+                            class="calc-input"
+                            required 
+                            min="1"
+                            data-validate="cuotas" 
+                            aria-label="Número de cuotas" 
+                            placeholder="Ej: 12"
+                            aria-describedby="cuotas-help">
+                    <small id="cuotas-help" class="calc-help">
+                        En cuántas cuotas se dividirá el pago del préstamo
+                    </small>
+                </div>
+                
+                <div class="calc-input-group">
+                    <label for="frecuencia" class="calc-label">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        Frecuencia:
+                    </label>
+                    <select name="frecuencia" 
+                            id="frecuencia" 
+                            class="calc-select"
+                            required 
+                            aria-label="Frecuencia de pago"
+                            aria-describedby="frecuencia-help">
+                        <option value="mensual">Mensual</option>
+                        <option value="quincenal">Quincenal</option>
+                        <option value="20dias">Cada 20 días</option>
+                    </select>
+                    <small id="frecuencia-help" class="calc-help">
+                        Con qué periodicidad se realizarán los pagos
+                    </small>
+                </div>
+                
+                <button type="submit" class="calc-button">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    Calcular Préstamo
+                </button>
+            </fieldset>
+        </form>
+        </div>
+    
+        {% if resultado %}
+        {% if resultado.error %}
+            <div class="results-display">
+                <div class="results-header">
+                    <h2>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px; color: #EF4444;"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                        Error en el cálculo
+                    </h2>
+                </div>
+                <div class="error-message">
+                    {{ resultado.error }}
+                </div>
+            </div>
+        {% else %}
+            <div class="results-display">
+                <div class="results-header">
+                    <h2>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                        Resultados
+                    </h2>
+                </div>
+                
+                <!-- Payment Highlight Box -->
+                <div class="payment-highlight">
+                    <div class="payment-label">Cuota Aproximada</div>
+                    <div class="payment-amount">
+                        <span class="currency">$</span>{{ "{:,.0f}".format(resultado.cuota_aprox) }}
+                    </div>
+                </div>
+                
+                <div class="results-grid">
+                    <div class="result-item">
+                        <span class="result-label">Monto prestado</span>
+                        <span class="result-value">${{ "{:,.2f}".format(resultado.monto) }}</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Interés mensual</span>
+                        <span class="result-value">{{ resultado.interes_mensual }}%</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Número de cuotas</span>
+                        <span class="result-value">{{ resultado.cuotas }}</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Frecuencia de pago</span>
+                        <span class="result-value">{{ resultado.frecuencia_texto }}</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Total interés</span>
+                        <span class="result-value">${{ "{:,.2f}".format(resultado.total_interes) }}</span>
+                    </div>
+                    <div class="result-item highlight">
+                        <span class="result-label">Total a pagar</span>
+                        <span class="result-value">${{ "{:,.2f}".format(resultado.total_pagar) }}</span>
+                    </div>
+                </div>
+                
+                <form action="{{ url_for('loans.exportar_simulacion_pdf') }}" method="post" id="form-pdf">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="monto" value="{{ resultado.monto }}">
+                    <input type="hidden" name="interes" value="{{ request.form.interes }}">
+                    <input type="hidden" name="cuotas" value="{{ resultado.cuotas }}">
+                    <input type="hidden" name="frecuencia" value="{{ request.form.frecuencia }}">
+                    <input type="hidden" name="nombre_cliente" value="{{ request.form.nombre_cliente }}">
+                    <button type="submit" class="pdf-button">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 12 15 15"></polyline></svg>
+                        Exportar a PDF
+                    </button>
+                </form>
+            </div>
+        {% endif %}
+        {% else %}
+        <!-- Vista Previa (cuando no hay resultados) -->
+        <div class="results-display preview-mode">
+            <div class="results-header">
+                <h2>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                    Vista Previa
+                </h2>
+            </div>
+            
+            <!-- Payment Highlight Box (Preview) -->
+            <div class="payment-highlight">
+                <div class="payment-label">Cuota Aproximada</div>
+                <div class="payment-amount">
+                    <span class="currency">$</span>0
+                </div>
+            </div>
+            
+            <div class="results-grid">
+                <div class="result-item">
+                    <span class="result-label">Monto prestado</span>
+                    <span class="result-value">$0</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Interés mensual</span>
+                    <span class="result-value">0%</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Número de cuotas</span>
+                    <span class="result-value">0</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Frecuencia de pago</span>
+                    <span class="result-value">-</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Total interés</span>
+                    <span class="result-value">$0</span>
+                </div>
+                <div class="result-item highlight">
+                    <span class="result-label">Total a pagar</span>
+                    <span class="result-value">$0</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <nav class="navegacion-principal">
+        <a href="{{ url_for('dashboard.index') }}" class="btn-volver">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 6px;"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            Volver al inicio
+        </a>
+    </nav>
+    
+{% if resultado and not resultado.error and detalle %}
+<section class="detalle-section">
+    <div class="detalle-container">
+        <h3 class="detalle-title">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+            Detalle de Cuotas
+        </h3>
+        
+        <table class="detalle-table">
+            <caption class="sr-only">
+                Plan de pagos detallado para préstamo de ${{ "{:,.2f}".format(resultado.monto) }} 
+                en {{ resultado.cuotas }} cuotas {{ request.form.frecuencia }}es
+            </caption>
+            <thead>
+                <tr class="table-header">
+                    <th class="table-th">Cuota</th>
+                    <th class="table-th">Saldo inicial</th>
+                    <th class="table-th">Capital</th>
+                    <th class="table-th">Interés</th>
+                    <th class="table-th">Total cuota</th>
+                    <th class="table-th">Saldo final</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for c in detalle %}
+                <tr class="table-row {{ 'even' if loop.index0 % 2 == 0 else 'odd' }}">
+                    <td class="table-td td-numero">{{ c.nro }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.saldo_inicial) }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.capital) }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.interes) }}</td>
+                    <td class="table-td td-total">${{ "{:,.2f}".format(c.total) }}</td>
+                    <td class="table-td">${{ "{:,.2f}".format(c.saldo_final) }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        
+        <!-- Mobile Card Layout -->
+        <div class="cuotas-mobile-container">
+            {% for c in detalle %}
+            <div class="cuota-card">
+                <div class="cuota-card-header">
+                    <span class="cuota-number">Cuota #{{ c.nro }}</span>
+                    <span class="cuota-total">${{ "{:,.2f}".format(c.total) }}</span>
+                </div>
+                <div class="cuota-details">
+                    <div class="cuota-detail-row">
+                        <span class="cuota-detail-label">Saldo inicial</span>
+                        <span class="cuota-detail-value">${{ "{:,.2f}".format(c.saldo_inicial) }}</span>
+                    </div>
+                    <div class="cuota-detail-row">
+                        <span class="cuota-detail-label">Capital</span>
+                        <span class="cuota-detail-value">${{ "{:,.2f}".format(c.capital) }}</span>
+                    </div>
+                    <div class="cuota-detail-row">
+                        <span class="cuota-detail-label">Interés</span>
+                        <span class="cuota-detail-value">${{ "{:,.2f}".format(c.interes) }}</span>
+                    </div>
+                    <div class="cuota-detail-row">
+                        <span class="cuota-detail-label">Saldo final</span>
+                        <span class="cuota-detail-value">${{ "{:,.2f}".format(c.saldo_final) }}</span>
+                    </div>
+                </div>
+
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+</main>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const formSimulador = document.getElementById('form-simulador');
+        const nombreClienteInput = document.getElementById('nombre_cliente');
+        const display = document.getElementById('calculator-display');
+        
+        // Función para formatear con separadores de miles
+        function formatearConMiles(numero) {
+            // Convertir a número y formatear
+            const num = parseFloat(numero);
+            if (isNaN(num)) return '';
+            
+            // Separar parte entera y decimal
+            const partes = num.toString().split('.');
+            
+            // Formatear parte entera con puntos como separadores de miles
+            partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            
+            // Unir con coma si hay decimales
+            return partes.join(',');
+        }
+        
+        // Función para limpiar formato y dejar solo números
+        function limpiarFormato(valor) {
+            if (!valor) return '';
+            // Quitar todos los puntos (separadores de miles) y reemplazar coma por punto
+            return valor.toString()
+                .replace(/\./g, '')
+                .replace(',', '.');
+        }
+        
+        function normalizeDecimal(val) {
+            if (typeof val !== 'string') return '';
+            // Solo limpiar sin formatear
+            return limpiarFormato(val);
+        }
+        
+        function updateDisplay() {
+            const monto = normalizeDecimal(document.getElementById('monto').value);
+            const interes = normalizeDecimal(document.getElementById('interes').value);
+            const cuotas = document.getElementById('cuotas').value;
+            
+            if (monto && interes && cuotas) {
+                const montoNum = parseFloat(monto || '0');
+                const interesNum = (parseFloat(interes || '0') || 0) / 100;
+                const cuotasNum = parseInt(cuotas);
+                
+                if (montoNum > 0 && interesNum >= 0 && cuotasNum > 0) {
+                    // Cálculo simple de cuota
+                    const totalInteres = montoNum * interesNum * cuotasNum;
+                    const totalPagar = montoNum + totalInteres;
+                    const cuotaAprox = totalPagar / cuotasNum;
+                    
+                    display.textContent = `Cuota ≈ $${cuotaAprox.toLocaleString('es-CO', {maximumFractionDigits: 0})} | Total ≈ $${totalPagar.toLocaleString('es-CO', {maximumFractionDigits: 0})}`;
+                } else {
+                    display.textContent = 'Valores inválidos - verifique los datos';
+                }
+            } else {
+                display.textContent = 'Ingrese los datos del préstamo';
+            }
+        }
+        
+        // Manejar input de monto e interés
+        const montoInput = document.getElementById('monto');
+        const interesInput = document.getElementById('interes');
+        
+        // Para el campo de monto - NO formatear mientras escribe
+        montoInput.addEventListener('input', function(e) {
+            // Solo permitir números, punto y coma
+            let valor = e.target.value;
+            
+            // Remover caracteres no válidos excepto números, punto y coma
+            valor = valor.replace(/[^0-9.,]/g, '');
+            
+            // Si hay múltiples puntos o comas, mantener solo el último
+            const puntos = (valor.match(/\./g) || []).length;
+            const comas = (valor.match(/,/g) || []).length;
+            
+            if (puntos > 1) {
+                // Mantener solo el último punto
+                const partes = valor.split('.');
+                valor = partes.slice(0, -1).join('') + '.' + partes[partes.length - 1];
+            }
+            
+            if (comas > 1) {
+                // Mantener solo la última coma
+                const partes = valor.split(',');
+                valor = partes.slice(0, -1).join('') + ',' + partes[partes.length - 1];
+            }
+            
+            e.target.value = valor;
+            updateDisplay();
+        });
+        
+        // Formatear con miles SOLO cuando el campo pierde el foco
+        montoInput.addEventListener('blur', function(e) {
+            const valorLimpio = limpiarFormato(e.target.value);
+            if (valorLimpio) {
+                const numero = parseFloat(valorLimpio);
+                if (!isNaN(numero)) {
+                    // Formatear con separadores de miles
+                    e.target.value = formatearConMiles(numero);
+                }
+            }
+            updateDisplay();
+        });
+        
+        // Al hacer foco, quitar formato para edición fácil
+        montoInput.addEventListener('focus', function(e) {
+            const valorLimpio = limpiarFormato(e.target.value);
+            if (valorLimpio) {
+                e.target.value = valorLimpio;
+            }
+        });
+        
+        // Para el campo de interés (más simple, sin formato de miles)
+        interesInput.addEventListener('input', function(e) {
+            let valor = e.target.value;
+            // Solo permitir números, punto y coma
+            valor = valor.replace(/[^0-9.,]/g, '');
+            
+            // Limitar a un solo separador decimal
+            const puntos = (valor.match(/\./g) || []).length;
+            const comas = (valor.match(/,/g) || []).length;
+            
+            if (puntos + comas > 1) {
+                // Mantener solo el primer separador
+                if (puntos > 0 && comas > 0) {
+                    // Si hay ambos, mantener el que apareció primero
+                    const posPunto = valor.indexOf('.');
+                    const posComa = valor.indexOf(',');
+                    if (posPunto < posComa) {
+                        valor = valor.replace(/,/g, '');
+                    } else {
+                        valor = valor.replace(/\./g, '');
+                    }
+                } else if (puntos > 1) {
+                    const partes = valor.split('.');
+                    valor = partes[0] + '.' + partes.slice(1).join('');
+                } else if (comas > 1) {
+                    const partes = valor.split(',');
+                    valor = partes[0] + ',' + partes.slice(1).join('');
+                }
+            }
+            
+            e.target.value = valor;
+            updateDisplay();
+        });
+        
+        // Otros campos
+        document.getElementById('cuotas').addEventListener('input', updateDisplay);
+        document.getElementById('frecuencia').addEventListener('change', updateDisplay);
+        
+        // Antes de enviar el formulario, limpiar formato
+        formSimulador.addEventListener('submit', function(e) {
+            // Limpiar formato del monto antes de enviar
+            montoInput.value = limpiarFormato(montoInput.value);
+            interesInput.value = limpiarFormato(interesInput.value);
+            
+            // Guardar nombre si existe
+            if (nombreClienteInput.value) {
+                localStorage.setItem('simulador_nombre_cliente', nombreClienteInput.value);
+            }
+        });
+        
+        // Recuperar nombre guardado
+        const nombreGuardado = localStorage.getItem('simulador_nombre_cliente');
+        if (nombreGuardado && !nombreClienteInput.value) {
+            nombreClienteInput.value = nombreGuardado;
+        }
+        
+        // Efectos visuales
+        const allInputs = document.querySelectorAll('.calc-input, .calc-select');
+        allInputs.forEach(input => {
+            input.addEventListener('focus', function() {
+                this.style.transform = 'scale(1.02)';
+            });
+            
+            input.addEventListener('blur', function() {
+                this.style.transform = 'scale(1)';
+            });
+        });
+    });
+</script>
+
+{% endblock %}
+
+
+

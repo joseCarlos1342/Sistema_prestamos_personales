@@ -45,7 +45,7 @@ venv/
 env/
 ENV/
 .venv/
-.env/
+.venv_new/
 
 # =============================================================================
 # ARCHIVOS DE DESARROLLO
@@ -121,8 +121,6 @@ pip-log.txt
 pip-delete-this-directory.txt
 
 # Unit test / coverage reports
-.coverage
-.pytest_cache/
 nosetests.xml
 coverage.xml
 *.cover
@@ -173,21 +171,32 @@ backup_*.json
 *_backup_*.sqlite
 *_backup_*.db
 *_backup_*.json
+backup_root_files_*/
 
 # =============================================================================
-# ARCHIVOS DE CLAUDE CODE (DESARROLLO LOCAL)
+# DATOS DE SEGURIDAD Y AUDITORÍA (Generados en Runtime)
 # =============================================================================
 
-# Configuración de Claude Code
-.claude/
-CLAUDE.md
-
-# Archivos de estado del sistema (generados en runtime)
+# Archivos de estado del sistema
 login_counter.json
 security_logs.json
 
-# Datos de seguridad generados
+# Datos de seguridad y auditoría
 security_data/
 audit_data/
 secure_backups/
-test_suite_completo.py
+app/services/audit_data/
+app/infrastructure/backup/secure_backups/
+
+# Rate limiting temporal
+app/infrastructure/security/temp/
+
+# =============================================================================
+# ARCHIVOS DE IA/DESARROLLO LOCAL
+# =============================================================================
+
+# Configuración de Claude Code / Cursor / AI assistants
+.claude/
+.gemini/
+CLAUDE.md
+

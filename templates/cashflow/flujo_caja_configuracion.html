@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Configuración de Flujo de Caja{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/flujo_caja_configuracion.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<main class="config-page">
+    <!-- Header Transparente -->
+    <header class="config-page__header">
+        <h1 class="config-page__title">Configuración de Flujo de Caja</h1>
+        <p class="config-page__subtitle">Ajusta los parámetros para optimizar tus proyecciones y alertas.</p>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+
+    <div class="config-layout">
+        <div class="config-main">
+            <section class="config-card">
+                <form method="post" autocomplete="off" class="config-form" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    
+                    <!-- Sección: Configuración Base -->
+                    <fieldset class="config-form__section">
+                        <legend class="config-form__legend">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+                            Configuración Base
+                        </legend>
+                        
+                        <div class="config-form__group">
+                            <label for="saldo_inicial" class="config-form__label">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                                Saldo inicial para cálculos
+                            </label>
+                            <div class="config-form__input-wrapper">
+                                <span class="config-form__prefix">$</span>
+                                <input type="number" 
+                                        id="saldo_inicial" 
+                                        name="saldo_inicial" 
+                                        class="config-form__input config-form__input--with-prefix"
+                                        step="0.01" 
+                                        min="0" 
+                                        required 
+                                        value="{{ configuracion.saldo_inicial }}"
+                                        placeholder="0.00">
+                            </div>
+                            <p class="config-form__help">
+                                💡 Tip: Usar $0 permite que el sistema calcule automáticamente.
+                            </p>
+                        </div>
+
+                        <div class="config-form__group">
+                            <label for="dias_proyeccion" class="config-form__label">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                                Días de proyección por defecto
+                            </label>
+                            <select id="dias_proyeccion" 
+                                    name="dias_proyeccion" 
+                                    class="config-form__input config-form__input--select"
+                                    required>
+                                <option value="30" {% if configuracion.dias_proyeccion == '30' %}selected{% endif %}>30 días (Mensual)</option>
+                                <option value="60" {% if configuracion.dias_proyeccion == '60' %}selected{% endif %}>60 días (Bimestral)</option>
+                                <option value="90" {% if configuracion.dias_proyeccion == '90' %}selected{% endif %}>90 días (Trimestral)</option>
+                                <option value="180" {% if configuracion.dias_proyeccion == '180' %}selected{% endif %}>180 días (Semestral)</option>
+                                <option value="365" {% if configuracion.dias_proyeccion == '365' %}selected{% endif %}>365 días (Anual)</option>
+                            </select>
+                        </div>
+                    </fieldset>
+
+                    <!-- Sección: Configuración de Alertas -->
+                    <fieldset class="config-form__section">
+                        <legend class="config-form__legend">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                            Gestión de Riesgos y Alertas
+                        </legend>
+                        
+                        <div class="config-form__group">
+                            <label for="umbral_deficit" class="config-form__label">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                                Umbral de déficit operativo
+                            </label>
+                            <div class="config-form__input-wrapper">
+                                <span class="config-form__prefix">$</span>
+                                <input type="number" 
+                                        id="umbral_deficit" 
+                                        name="umbral_deficit" 
+                                        class="config-form__input config-form__input--with-prefix"
+                                        step="0.01" 
+                                        min="1" 
+                                        required 
+                                        value="{{ configuracion.umbral_deficit }}">
+                            </div>
+                            <p class="config-form__help">
+                                🚨 Máximo déficit tolerable antes de activar estados de alerta.
+                            </p>
+                        </div>
+
+                        <div class="config-form__group">
+                            <label for="umbral_liquidez" class="config-form__label">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                Umbral de liquidez recomendada
+                            </label>
+                            <div class="config-form__input-wrapper">
+                                <span class="config-form__prefix">$</span>
+                                <input type="number" 
+                                        id="umbral_liquidez" 
+                                        name="umbral_liquidez" 
+                                        class="config-form__input config-form__input--with-prefix"
+                                        step="0.01" 
+                                        min="1" 
+                                        required 
+                                        value="{{ configuracion.umbral_liquidez }}">
+                            </div>
+                            <p class="config-form__help">
+                                💚 Nivel óptimo para desembolsos de nuevos préstamos.
+                            </p>
+                        </div>
+                    </fieldset>
+
+                    <div class="config-form__actions">
+                        <button type="submit" class="config-form__submit">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                            Guardar Configuración
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <aside class="config-sidebar">
+            <header class="sidebar-header">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <h2>Guía de Configuración</h2>
+            </header>
+
+            <div class="sidebar-card sidebar-card--warning">
+                <div class="sidebar-card__indicator"></div>
+                <h3 class="sidebar-card__title">Saldo Inicial</h3>
+                <p>Define el punto de partida real de tu capital antes de las proyecciones automatizadas.</p>
+                <ul class="sidebar-card__list">
+                    <li>Ingresos de capital real</li>
+                    <li>Reservas operativas</li>
+                </ul>
+            </div>
+
+            <div class="sidebar-card sidebar-card--info">
+                <div class="sidebar-card__indicator"></div>
+                <h3 class="sidebar-card__title">Visión Proyectada</h3>
+                <p>Ajusta el horizonte de tiempo para tus informes de flujo de caja detallado.</p>
+                <ul class="sidebar-card__list">
+                    <li>Tactico: 30-60 días</li>
+                    <li>Estratégico: 90+ días</li>
+                </ul>
+            </div>
+
+            <div class="sidebar-card sidebar-card--danger">
+                <div class="sidebar-card__indicator"></div>
+                <h3 class="sidebar-card__title">Umbral de Resiliencia</h3>
+                <p>Establece los límites financieros que activarán las alertas de salud del negocio.</p>
+            </div>
+        </aside>
+    </div>
+</main>
+{% endblock %}

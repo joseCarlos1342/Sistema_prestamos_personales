@@ -79,7 +79,7 @@ header.header-riesgo-limpio {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--space-6);
-    margin-bottom: var(--space-10);
+    margin-bottom: var(--space-6);
 }
 
 .riesgo-card {
@@ -440,7 +440,7 @@ header.header-riesgo-limpio {
 
 /* Analysis Section overrides */
 .analisis-morosidad {
-    margin-bottom: var(--space-10);
+    margin-bottom: var(--space-6);
 }
 
 .graficos-grid {
@@ -528,7 +528,7 @@ header.header-riesgo-limpio {
    ============================================================================= */
 
 .tabla-seccion {
-    margin-bottom: 2rem;
+    margin-bottom: var(--space-6);
 }
 
 .tabla-header {
@@ -978,4 +978,85 @@ header.header-riesgo-limpio {
 .grafico-contenedor,
 .tabla-contenedor {
     animation: fadeIn 0.3s ease-out;
+}
+
+/* =============================================================================
+   SCORE INDICATOR - INTEGRACIÓN PREMIUM
+   ============================================================================= */
+.score-indicator {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 80px;
+    margin: 0 auto;
+}
+
+.score-value {
+    font-size: 0.9rem;
+    font-weight: 850;
+    color: var(--color-text-main);
+    font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
+    letter-spacing: -0.5px;
+}
+
+.score-bar-bg {
+    width: 100%;
+    height: 6px;
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="dark"] .score-bar-bg {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.score-bar-fill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.score-bar--bajo {
+    background: linear-gradient(90deg, #10b981, #34d399);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+}
+
+.score-bar--medio {
+    background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.3);
+}
+
+.score-bar--alto {
+    background: linear-gradient(90deg, #ef4444, #f87171);
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.3);
+}
+
+/* =============================================================================
+   AVERAGE SCORE IN CARDS
+   ============================================================================= */
+.riesgo-card__score-avg {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    margin-top: 0.5rem;
+}
+
+.score-avg-value {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--color-text-main);
+    line-height: 1;
+}
+
+.score-avg-label {
+    font-size: 0.65rem;
+    color: var(--color-text-muted);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }

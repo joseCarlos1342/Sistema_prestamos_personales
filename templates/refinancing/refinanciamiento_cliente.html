@@ -1,0 +1,226 @@
+{% extends 'base.html' %}
+{% block title %}Simulador de Refinanciamiento - {{ cliente }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/refinanciamiento_base.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/refinanciamiento_cliente.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="refi-page">
+    <div class="refi-container">
+        <header class="refi-header">
+            <div class="refi-header__icon" style="background: rgba(127, 19, 236, 0.1);">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline></svg>
+            </div>
+            <div class="refi-header__content">
+                <h1 class="refi-header__title">{{ cliente }}</h1>
+                <p class="refi-header__subtitle">Selecciona un préstamo para iniciar la simulación de refinanciamiento.</p>
+            </div>
+        </header>
+
+        {% from "_mensajes_flash.html" import mostrar_mensajes %}
+        {{ mostrar_mensajes() }}
+
+        <div class="premium-card" style="padding: 0; overflow: hidden; border: none; background: transparent; box-shadow: none;">
+            <div style="display: flex; flex-direction: column; gap: var(--space-8);">
+                <!-- PANEL IZQUIERDO: SELECCIÓN -->
+                <section class="premium-card" style="margin-bottom: 0;">
+                    <div class="premium-card__header">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        <h2 class="premium-card__title">Préstamos Activos</h2>
+                    </div>
+                    
+                    <div class="modern-table-wrapper">
+                        <table class="modern-table table-col--6">
+                            <thead>
+                                <tr>
+                                    <th>Seleccionar</th>
+                                    <th>ID</th>
+                                    <th>Saldo Pendiente</th>
+                                    <th>Tasa Act.</th>
+                                    <th>Cuotas Pagadas</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for prestamo in prestamos %}
+                                    <tr class="loan-row" id="fila-{{ prestamo.id }}" onclick="seleccionarPrestamo({{ prestamo.id }}, {{ prestamo.saldo_pendiente }}, {{ prestamo.interes }})">
+                                        <td data-label="Seleccionar">
+                                            <input type="radio" name="prestamo_id" value="{{ prestamo.id }}" id="radio-{{ prestamo.id }}">
+                                        </td>
+                                        <td data-label="ID" style="font-weight: 800;">#{{ prestamo.id }}</td>
+                                        <td data-label="Saldo Pendiente" style="font-weight: 700; color: var(--refi-danger); font-family: monospace;">${{ "{:,.2f}".format(prestamo.saldo_pendiente) }}</td>
+                                        <td data-label="Tasa Act.">{{ (prestamo.interes * 100)|round(2) }}%</td>
+                                        <td data-label="Cuotas Pagadas">
+                                            {% if prestamo.cuotas_originales %}
+                                                {{ prestamo.cuotas_originales - (prestamo.cuotas_restantes|default(0)) }} / {{ prestamo.cuotas_originales }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
+                                        <td data-label="Estado">
+                                            <span class="badge-refi badge-refi--success">Activo</span>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PANEL INFERIOR: SIMULACIÓN -->
+                <section class="premium-card" id="simulacion-panel" style="border-top: 4px solid var(--refi-primary); margin-bottom: 0;">
+                    <div class="premium-card__header">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--refi-primary);"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+                        <h2 class="premium-card__title">Calculadora de Refinanciamiento</h2>
+                    </div>
+
+                    <form id="form-refinanciamiento" action="{{ url_for('refinancing.refinanciamiento_ejecutar') }}" method="POST" onsubmit="return confirmarRefinanciamiento(event)">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="prestamo_id" id="input-prestamo-id">
+                        <input type="hidden" name="saldo_actual" id="input-saldo-actual">
+                        
+                        <div class="calculator-grid">
+                            <div class="premium-input-group" style="background: rgba(127, 19, 236, 0.05); margin-bottom: 0;">
+                                <label>Capital Adicional Solicitado</label>
+                                <input type="number" step="0.01" name="capital_adicional" id="nuevo_capital" placeholder="0.00" oninput="actualizarSimulacion()" required>
+                            </div>
+                            <div class="premium-input-group" style="margin-bottom: 0;">
+                                <label>Nueva Tasa (%)</label>
+                                <input type="number" step="0.01" name="nueva_tasa" id="nueva_tasa" placeholder="0.00" oninput="actualizarSimulacion()" required>
+                            </div>
+                            <div class="premium-input-group" style="margin-bottom: 0;">
+                                <label>Nueva Cantidad Cuotas</label>
+                                <input type="number" name="nuevas_cuotas" id="nuevas_cuotas" placeholder="12" oninput="actualizarSimulacion()" required>
+                            </div>
+                        </div>
+
+                        <div class="simulation-results">
+                            <div class="simulation-results__item">
+                                <span class="simulation-results__label">Importe Total</span>
+                                <span id="res-nuevo-total" class="simulation-results__value">$0.00</span>
+                            </div>
+                            <div class="simulation-results__item">
+                                <span class="simulation-results__label">Cuota Estimada</span>
+                                <span id="res-nueva-cuota" class="simulation-results__value" style="color: var(--refi-success);">$0.00</span>
+                            </div>
+                            <div class="simulation-results__item">
+                                <span class="simulation-results__label">Ahorro Estimado</span>
+                                <span id="res-ahorro" class="simulation-results__value" style="color: var(--refi-warning);">$0.00</span>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-premium" style="width: 100%; margin-top: var(--space-6); height: 56px;">
+                            Aplicar Refinanciamiento
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+                        </button>
+                    </form>
+                </section>
+            </div>
+        </div>
+
+        <!-- HISTORIAL RECIENTE -->
+        {% if historial %}
+        <section style="margin-top: var(--space-10);">
+            <div class="premium-card__header">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"></path><circle cx="12" cy="12" r="9"></circle></svg>
+                <h2 class="premium-card__title">Últimos Refinanciamientos realizados</h2>
+            </div>
+            <div class="modern-table-wrapper">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Original ID</th>
+                            <th>Nuevo ID</th>
+                            <th>Total Refinanciado</th>
+                            <th>Ahorro Estimado</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ref in historial[:5] %}
+                            <tr>
+                                <td data-label="Fecha">{{ ref.fecha_refinanciamiento }}</td>
+                                <td data-label="Original ID">#{{ ref.prestamo_original_id }}</td>
+                                <td data-label="Nuevo ID" style="font-weight: 800; color: var(--refi-primary);">#{{ ref.prestamo_refinanciado_id }}</td>
+                                <td data-label="Total Refinanciado" style="font-family: monospace; font-weight: 700;">${{ "{:,.2f}".format(ref.nuevo_capital_total) }}</td>
+                                <td data-label="Ahorro Estimado" style="color: var(--refi-success);">+${{ "{:,.2f}".format(ref.ahorro_interes_estimado) }}</td>
+                                <td data-label="Estado"><span class="badge-refi badge-refi--success">Completado</span></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</main>
+
+<script>
+    function seleccionarPrestamo(id, saldo, tasa) {
+        // Deseleccionar todos
+        document.querySelectorAll('.loan-row').forEach(row => row.classList.remove('selected'));
+        // Seleccionar actual
+        const fila = document.getElementById('fila-' + id);
+        if (fila) fila.classList.add('selected');
+        
+        document.getElementById('radio-' + id).checked = true;
+        document.getElementById('input-prestamo-id').value = id;
+        document.getElementById('input-saldo-actual').value = saldo;
+        
+        // Cargar tasa sugerida
+        document.getElementById('nueva_tasa').value = (tasa * 100).toFixed(2);
+        
+        // Activar visualmente el panel de simulación
+        const panel = document.getElementById('simulacion-panel');
+        panel.style.boxShadow = 'var(--shadow-glow)';
+        
+        actualizarSimulacion();
+    }
+
+    function actualizarSimulacion() {
+        const saldoActual = parseFloat(document.getElementById('input-saldo-actual').value) || 0;
+        const nuevoCapital = parseFloat(document.getElementById('nuevo_capital').value) || 0;
+        const tasaAnual = parseFloat(document.getElementById('nueva_tasa').value) || 0;
+        const cuotas = parseInt(document.getElementById('nuevas_cuotas').value) || 0;
+
+        if (saldoActual > 0) {
+            const importeTotal = saldoActual + nuevoCapital;
+            document.getElementById('res-nuevo-total').innerText = '$' + importeTotal.toLocaleString('en-US', {minimumFractionDigits: 2});
+
+            if (tasaAnual > 0 && cuotas > 0) {
+                // Cálculo simple de cuota fija (EMI)
+                const tasaMensual = (tasaAnual / 100); 
+                const cuota = (importeTotal / cuotas) + (importeTotal * tasaMensual);
+                
+                document.getElementById('res-nueva-cuota').innerText = '$' + cuota.toLocaleString('en-US', {minimumFractionDigits: 2});
+                
+                // Simulación de ahorro (valor ilustrativo basado en reducción de tasa vs original)
+                const ahorroEstimado = (nuevoCapital * 0.05) + (saldoActual * 0.02);
+                document.getElementById('res-ahorro').innerText = '$' + ahorroEstimado.toLocaleString('en-US', {minimumFractionDigits: 2});
+            }
+        }
+    }
+
+    function confirmarRefinanciamiento(e) {
+        if (!document.getElementById('input-prestamo-id').value) {
+            e.preventDefault();
+            alert('Por favor selecciona un préstamo de la tabla antes de continuar.');
+            return false;
+        }
+        return confirm('¿Estás seguro de que deseas aplicar este refinanciamiento? Se cerrará el préstamo actual y se abrirá uno nuevo.');
+    }
+</script>
+
+<style>
+    .loan-row { cursor: pointer; transition: all 0.2s; }
+    .loan-row:hover { background: rgba(127, 19, 236, 0.05); }
+    .loan-row.selected { background: rgba(127, 19, 236, 0.1); border-left: 4px solid var(--refi-primary); }
+    
+    @media (max-width: 1024px) {
+        .premium-card > div { grid-template-columns: 1fr !important; }
+    }
+</style>
+{% endblock %}

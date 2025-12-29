@@ -95,7 +95,24 @@
         display: flex !important;
         flex-direction: column;
         gap: var(--space-6);
+        /* Un solo contenedor limpio */
+        background: var(--color-card-bg) !important;
+        border: 1px solid var(--color-border) !important;
+        border-radius: var(--radius-2xl) !important;
+        padding: var(--space-5) !important;
+        margin-bottom: 0 !important;
+        box-shadow: var(--shadow-card) !important;
     }
+}
+
+/* Eliminar todo fondo del contenedor padre */
+.filtro-container {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    margin-bottom: 0 !important;
 }
 
 .filtro-grid {
@@ -377,9 +394,15 @@
 
 /* ===== DARK MODE OVERRIDES ===== */
 :root[data-theme="dark"] .card-info-historial,
-:root[data-theme="dark"] .filtro-container,
 :root[data-theme="dark"] .tabla-section {
     background: var(--color-card-bg);
+}
+
+/* Forzar fondo sólido en filtro-form, sin gradientes */
+:root[data-theme="dark"] .filtro-form {
+    background: var(--color-card-bg) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: var(--shadow-card) !important;
 }
 
 :root[data-theme="dark"] .card-info-icono-historial {

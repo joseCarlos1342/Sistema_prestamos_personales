@@ -1,0 +1,334 @@
+{% extends 'base.html' %}
+{% block title %}Flujo de Caja Detallado{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/flujo_caja_detallado.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<main class="detailed-page">
+    <!-- Header Transparente -->
+    <header class="detailed-page__header">
+        <h1 class="detailed-page__title">Flujo de Caja Detallado</h1>
+        <p class="detailed-page__subtitle">Proyección día por día de tu flujo de efectivo.</p>
+    </header>
+
+    {% from "_mensajes_flash.html" import mostrar_mensajes %}
+    {{ mostrar_mensajes() }}
+    
+    <!-- KPI Cards -->
+    <section class="detailed-kpis">
+        <article class="kpi-card kpi-card--info">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+            </div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Período</span>
+                <span class="kpi-card__value">{{ flujo.fecha_inicio }} → {{ flujo.fecha_fin }}</span>
+            </div>
+        </article>
+
+        <article class="kpi-card kpi-card--primary">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+            </div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Saldo Inicial</span>
+                <span class="kpi-card__value">${{ "{:,.2f}".format(flujo.saldo_inicial) }}</span>
+            </div>
+        </article>
+
+        <article class="kpi-card kpi-card--success">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Ingresos Proyectados</span>
+                <span class="kpi-card__value text-success">${{ "{:,.2f}".format(flujo.total_ingresos_proyectados) }}</span>
+            </div>
+        </article>
+
+        <article class="kpi-card kpi-card--danger">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V8"/><path d="m5 12-2 2 2 2"/><path d="m19 12 2 2-2 2"/><path d="M5 14h14"/></svg>
+            </div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Egresos Proyectados</span>
+                <span class="kpi-card__value text-danger">${{ "{:,.2f}".format(flujo.total_egresos_proyectados) }}</span>
+            </div>
+        </article>
+
+        <article class="kpi-card kpi-card--warning">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Saldo Final Estimado</span>
+                <span class="kpi-card__value">${{ "{:,.2f}".format(flujo.saldo_final_proyectado) }}</span>
+            </div>
+        </article>
+
+        <!-- Filtro de Días (como 6ta tarjeta) -->
+        <article class="kpi-card kpi-card--filter">
+            <div class="kpi-card__indicator"></div>
+            <form method="get" class="kpi-filter-form">
+                <label for="dias" class="kpi-card__label">Días a proyectar</label>
+                <select name="dias" id="dias" class="kpi-filter-select" onchange="this.form.submit()">
+                    <option value="30" {% if dias_proyeccion == 30 %}selected{% endif %}>30 días</option>
+                    <option value="60" {% if dias_proyeccion == 60 %}selected{% endif %}>60 días</option>
+                    <option value="90" {% if dias_proyeccion == 90 %}selected{% endif %}>90 días</option>
+                    <option value="120" {% if dias_proyeccion == 120 %}selected{% endif %}>120 días</option>
+                    <option value="180" {% if dias_proyeccion == 180 %}selected{% endif %}>180 días</option>
+                </select>
+            </form>
+        </article>
+    </section>
+
+    <!-- Gráfico de Evolución -->
+    <section class="detailed-chart">
+        <header class="detailed-chart__header">
+            <h2 class="detailed-chart__title">Evolución Diaria del Saldo</h2>
+        </header>
+        <div class="detailed-chart__container">
+            <canvas id="graficoEvolucionDiaria" aria-label="Gráfico de evolución diaria"></canvas>
+        </div>
+    </section>
+
+    <!-- Tabla de Detalle Diario -->
+    <section class="detailed-table-section">
+        <header class="detailed-table-section__header">
+            <h2 class="detailed-table-section__title">Detalle Día por Día</h2>
+        </header>
+        
+        <div class="table-responsive">
+            <table class="detailed-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Saldo Inicial</th>
+                        <th>Ingresos</th>
+                        <th>Egresos</th>
+                        <th>Saldo Final</th>
+                        <th>Movimientos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dia in flujo.flujo_diario %}
+                        <tr class="{% if dia.saldo_final < 0 %}row-deficit{% elif dia.ingresos > 0 or dia.egresos > 0 %}row-active{% endif %}">
+                            <td class="col-fecha">
+                                <time datetime="{{ dia.fecha }}">{{ dia.fecha }}</time>
+                            </td>
+                            <td class="col-monto">${{ "{:,.2f}".format(dia.saldo_inicial) }}</td>
+                            <td class="col-monto {% if dia.ingresos > 0 %}text-success{% endif %}">
+                                {% if dia.ingresos > 0 %}+${{ "{:,.2f}".format(dia.ingresos) }}{% else %}—{% endif %}
+                            </td>
+                            <td class="col-monto {% if dia.egresos > 0 %}text-danger{% endif %}">
+                                {% if dia.egresos > 0 %}-${{ "{:,.2f}".format(dia.egresos) }}{% else %}—{% endif %}
+                            </td>
+                            <td class="col-monto col-saldo-final {% if dia.saldo_final < 0 %}text-danger{% endif %}">
+                                ${{ "{:,.2f}".format(dia.saldo_final) }}
+                            </td>
+                            <td class="col-movimientos">
+                                {% if dia.movimientos %}
+                                    <div class="movimientos-list">
+                                        {% for mov in dia.movimientos[:2] %}
+                                            <span class="movimiento-badge movimiento-badge--{{ mov.tipo|lower }}" title="{{ mov.concepto }}">
+                                                {{ mov.concepto[:20] }}{% if mov.concepto|length > 20 %}...{% endif %}
+                                            </span>
+                                        {% endfor %}
+                                        {% if dia.movimientos|length > 2 %}
+                                            <span class="movimiento-badge movimiento-badge--more">+{{ dia.movimientos|length - 2 }} más</span>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="no-movimientos">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="empty-state">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/></svg>
+                                <p>No hay datos de flujo para mostrar.</p>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Paginación -->
+        {% if pagination and pagination.total_pages > 1 %}
+        <div class="pagination-container">
+            <div class="pagination-info">
+                Mostrando <strong>{{ pagination.start_index }} - {{ pagination.end_index }}</strong> de <strong>{{ pagination.total_items }}</strong> días
+            </div>
+            
+            <div class="pagination-controls">
+                {% if pagination.has_prev %}
+                    <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page - 1) }}" class="page-link prev-next">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </a>
+                {% else %}
+                    <span class="page-link prev-next disabled">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </span>
+                {% endif %}
+
+                {% for p in range(1, pagination.total_pages + 1) %}
+                    {% if p == 1 or p == pagination.total_pages or (p >= pagination.current_page - 1 and p <= pagination.current_page + 1) %}
+                        <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=p) }}" class="page-link {% if p == pagination.current_page %}active{% endif %}">
+                            {{ p }}
+                        </a>
+                    {% elif p == pagination.current_page - 2 or p == pagination.current_page + 2 %}
+                        <span class="page-ellipsis">...</span>
+                    {% endif %}
+                {% endfor %}
+
+                {% if pagination.has_next %}
+                    <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page + 1) }}" class="page-link prev-next">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                {% else %}
+                    <span class="page-link prev-next disabled">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+        {% elif pagination and pagination.total_pages <= 1 %}
+        <div class="pagination-info-single">
+            Mostrando <strong>{{ pagination.total_items }}</strong> días
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Movimientos Manuales (si existen) -->
+    {% if movimientos_manuales %}
+    <section class="detailed-movimientos">
+        <header class="detailed-movimientos__header">
+            <h2 class="detailed-movimientos__title">Movimientos Manuales Registrados</h2>
+        </header>
+        
+        <div class="table-responsive">
+            <table class="detailed-table detailed-table--movimientos">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th>Concepto</th>
+                        <th>Monto</th>
+                        <th>Cliente</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mov in movimientos_manuales %}
+                        <tr>
+                            <td><time datetime="{{ mov.fecha }}">{{ mov.fecha }}</time></td>
+                            <td>
+                                <span class="tipo-badge tipo-badge--{{ mov.tipo|lower }}">{{ mov.tipo }}</span>
+                            </td>
+                            <td>{{ mov.concepto }}</td>
+                            <td class="col-monto">${{ "{:,.2f}".format(mov.monto) }}</td>
+                            <td>{{ mov.cliente or '—' }}</td>
+                            <td>
+                                <span class="estado-badge estado-badge--{{ mov.estado|lower }}">{{ mov.estado }}</span>
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ url_for('cashflow.eliminar_movimiento_manual', movimiento_id=mov.id) }}" style="display: inline;" onsubmit="return confirm('¿Eliminar este movimiento?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <button type="submit" class="btn-delete-mov" title="Eliminar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Acción Nueva -->
+    <div class="detailed-actions">
+        <a href="{{ url_for('cashflow.flujo_caja_movimiento') }}" class="detailed-actions__btn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            Nuevo Movimiento
+        </a>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const flujo = {{ flujo|tojson|safe }};
+    
+    if (flujo && flujo.flujo_diario && flujo.flujo_diario.length > 0) {
+        const fechas = flujo.flujo_diario.map(d => d.fecha);
+        const saldos = flujo.flujo_diario.map(d => d.saldo_final);
+        
+        const ctx = document.getElementById('graficoEvolucionDiaria');
+        if (ctx) {
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: fechas,
+                    datasets: [{
+                        label: 'Saldo Diario',
+                        data: saldos,
+                        borderColor: '#7f13ec',
+                        backgroundColor: 'rgba(127, 19, 236, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#7f13ec'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { display: false },
+                            ticks: { maxTicksLimit: 10 }
+                        },
+                        y: {
+                            display: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return 'Saldo: $' + context.parsed.y.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+});
+</script>
+{% endblock %}
