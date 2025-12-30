@@ -121,14 +121,15 @@ class ProductionConfig(Config):
         SECRET_KEY = Config._DEV_SECRET_KEY
 
     # Configuraciones de seguridad adicionales para producción
-    SESSION_COOKIE_SECURE = True  # Solo HTTPS
+    # Se usa 'Lax' en lugar de 'Strict' para mejor compatibilidad con PWA y redirecciones
+    SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', 'True').lower() == 'true'
     SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Strict'  # Más seguro en producción
+    SESSION_COOKIE_SAMESITE = 'Lax' 
 
     # Configuraciones adicionales de cookies seguras
-    WTF_CSRF_COOKIE_SECURE = True
+    WTF_CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
     WTF_CSRF_COOKIE_HTTPONLY = True
-    WTF_CSRF_COOKIE_SAMESITE = 'Strict'
+    WTF_CSRF_COOKIE_SAMESITE = 'Lax'
     
     # Validaciones de seguridad para producción
     @classmethod

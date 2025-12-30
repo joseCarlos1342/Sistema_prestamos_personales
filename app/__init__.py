@@ -40,6 +40,13 @@ def create_app(config_name=None):
     config_obj = get_config()
     app.config.from_object(config_obj)
     
+    # 1.1 Configurar persistencia de sesiones (Flask Standard)
+    from datetime import timedelta
+    # Usar el valor configurado en segundos para la duración de la sesión persistente
+    duration_seconds = app.config.get('SESSION_DURATION_REMEMBER', 2592000)
+    app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(seconds=duration_seconds)
+    app.config['SESSION_REFRESH_EACH_REQUEST'] = True
+    
     # 2. Inicializar extensiones
     csrf = CSRFProtect(app)
     init_auth(app)
