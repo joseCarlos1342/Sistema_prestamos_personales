@@ -86,8 +86,8 @@
 @media (min-width: 1024px) {
     .profile-sidebar {
         order: 2;
-        margin-top: 5rem;
-        /* Align with filter tabs area */
+        margin-top: 0;
+        /* Align with section title */
     }
 }
 
@@ -371,7 +371,7 @@
 }
 
 .payment-schedule th {
-    padding: var(--space-3) var(--space-3);
+    padding: var(--space-3) var(--space-2);
     font-size: 0.75rem;
     font-weight: var(--font-weight-semibold);
     color: var(--profile-text-muted);
@@ -389,7 +389,7 @@
 }
 
 .payment-schedule td {
-    padding: var(--space-3) var(--space-3);
+    padding: var(--space-3) var(--space-2);
     font-size: var(--fs-300);
     color: #d1d5db;
     text-align: center;
