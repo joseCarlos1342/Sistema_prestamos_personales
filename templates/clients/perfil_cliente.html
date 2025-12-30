@@ -101,44 +101,46 @@
                     {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
                     <div class="loan-card__schedule" id="schedule-{{ p.id }}">
                         <h4 class="schedule-title">Cronograma de Pagos</h4>
-                        <table class="payment-schedule">
-                            <thead>
-                                <tr>
-                                    <th>Cuota</th>
-                                    <th>Fecha</th>
-                                    <th>Capital</th>
-                                    <th>Interés</th>
-                                    <th>Total</th>
-                                    <th class="payment-schedule__estado">Estado</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for cuota in p.cuotas_proyectadas %}
-                                <tr>
-                                    <td class="payment-schedule__cuota">{{ cuota.nro }}/{{ p.cuotas_proyectadas|length }}</td>
-                                    <td>{{ cuota.fecha }}</td>
-                                    <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.capital) }}</td>
-                                    <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.interes) }}</td>
-                                    <td class="payment-schedule__total">${{ "{:,.2f}".format(cuota.total) }}</td>
-                                    <td class="payment-schedule__estado">
-                                        {% if cuota.estado == 'Pagada' %}
-                                        <span class="status-badge status-badge--paid">
-                                            <span class="material-symbols-outlined">check</span> Pagada
-                                        </span>
-                                        {% elif cuota.estado == 'Parcial' %}
-                                        <span class="status-badge status-badge--partial">
-                                            <span class="material-symbols-outlined">analytics</span> Parcial
-                                        </span>
-                                        {% else %}
-                                        <span class="status-badge status-badge--pending">
-                                            <span class="material-symbols-outlined">schedule</span> Pendiente
-                                        </span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
+                        <div class="table-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px;">
+                            <table class="payment-schedule" style="min-width: 600px;"> <!-- Min-width asegura que no se comprima demasiado -->
+                                <thead>
+                                    <tr>
+                                        <th>Cuota</th>
+                                        <th>Fecha</th>
+                                        <th>Capital</th>
+                                        <th>Interés</th>
+                                        <th>Total</th>
+                                        <th class="payment-schedule__estado">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for cuota in p.cuotas_proyectadas %}
+                                    <tr>
+                                        <td class="payment-schedule__cuota">{{ cuota.nro }}/{{ p.cuotas_proyectadas|length }}</td>
+                                        <td>{{ cuota.fecha }}</td>
+                                        <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.capital) }}</td>
+                                        <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.interes) }}</td>
+                                        <td class="payment-schedule__total">${{ "{:,.2f}".format(cuota.total) }}</td>
+                                        <td class="payment-schedule__estado">
+                                            {% if cuota.estado == 'Pagada' %}
+                                            <span class="status-badge status-badge--paid">
+                                                <span class="material-symbols-outlined">check</span> Pagada
+                                            </span>
+                                            {% elif cuota.estado == 'Parcial' %}
+                                            <span class="status-badge status-badge--partial">
+                                                <span class="material-symbols-outlined">analytics</span> Parcial
+                                            </span>
+                                            {% else %}
+                                            <span class="status-badge status-badge--pending">
+                                                <span class="material-symbols-outlined">schedule</span> Pendiente
+                                            </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                     {% endif %}
                 </article>
