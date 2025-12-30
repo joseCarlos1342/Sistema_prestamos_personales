@@ -296,11 +296,17 @@ def alertas():
     kpis = stats_svc.obtener_kpis_alertas()
     
     alertas_lista = []
+    UMBRAL_SALDO_MINIMO = 100.0  # Filtrar saldos residuales (ej. 0.01)
+
     for v in vencidos_raw:
+        if float(v[4] or 0) < UMBRAL_SALDO_MINIMO:
+            continue
         alertas_lista.append({
             'id': v[0], 'cliente': v[1], 'fecha': v[2], 'dias': v[3], 'saldo': v[4], 'vencido': True
         })
     for p in proximos_raw:
+        if float(p[4] or 0) < UMBRAL_SALDO_MINIMO:
+            continue
         alertas_lista.append({
             'id': p[0], 'cliente': p[1], 'fecha': p[2], 'dias': p[3], 'saldo': p[4], 'vencido': False
         })
