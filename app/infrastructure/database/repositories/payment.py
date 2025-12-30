@@ -260,13 +260,15 @@ class PaymentRepository(BaseRepository[Abono]):
     def get_total_recovered_this_month(self) -> Decimal:
         """
         Obtiene el total recuperado este mes.
+        Excluye condonaciones para reflejar flujo de caja real.
         
         Returns:
-            Suma de abonos del mes actual
+            Suma de abonos reales del mes actual
         """
         query = """
             SELECT COALESCE(SUM(monto), 0) FROM abonos 
             WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', 'now')
+            AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
         """
         row = execute_query(query, one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
@@ -304,6 +306,7 @@ class PaymentRepository(BaseRepository[Abono]):
                     COALESCE(monto_interes_extra, 0) +
                     CASE WHEN tipo = 'interes' THEN monto ELSE 0 END) as ganancias
             FROM abonos
+            WHERE tipo NOT IN ('condonacion_capital', 'condonacion_interes')
             GROUP BY strftime('%Y-%m', fecha)
             ORDER BY mes DESC
             LIMIT ?
