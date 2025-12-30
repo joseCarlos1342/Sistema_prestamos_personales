@@ -342,25 +342,57 @@ class RealTimeValidator {
     updateCalculationPreview(calculation) {
         const previewDiv = document.getElementById('loan-preview');
         if (previewDiv) {
-            previewDiv.innerHTML = `
-                <div class="calculation-preview">
-                    <h6>Vista Previa del Préstamo</h6>
-                    <div class="row">
-                        <div class="col-4">
-                            <small>Cuota Fija:</small>
-                            <div class="h6 text-primary">${this.formatCurrency(calculation.cuotaFija)}</div>
-                        </div>
-                        <div class="col-4">
-                            <small>Total a Pagar:</small>
-                            <div class="h6 text-info">${this.formatCurrency(calculation.totalPagar)}</div>
-                        </div>
-                        <div class="col-4">
-                            <small>Total Interés:</small>
-                            <div class="h6 text-warning">${this.formatCurrency(calculation.totalInteres)}</div>
-                        </div>
-                    </div>
-                </div>
-            `;
+            // Construcción segura del DOM sin innerHTML
+            previewDiv.innerHTML = ''; // Limpiar
+
+            const container = document.createElement('div');
+            container.className = 'calculation-preview';
+
+            const title = document.createElement('h6');
+            title.textContent = 'Vista Previa del Préstamo';
+            container.appendChild(title);
+
+            const row = document.createElement('div');
+            row.className = 'row';
+
+            // Cuota Fija
+            const col1 = document.createElement('div');
+            col1.className = 'col-4';
+            const label1 = document.createElement('small');
+            label1.textContent = 'Cuota Fija:';
+            const value1 = document.createElement('div');
+            value1.className = 'h6 text-primary';
+            value1.textContent = this.formatCurrency(calculation.cuotaFija);
+            col1.appendChild(label1);
+            col1.appendChild(value1);
+            row.appendChild(col1);
+
+            // Total a Pagar
+            const col2 = document.createElement('div');
+            col2.className = 'col-4';
+            const label2 = document.createElement('small');
+            label2.textContent = 'Total a Pagar:';
+            const value2 = document.createElement('div');
+            value2.className = 'h6 text-info';
+            value2.textContent = this.formatCurrency(calculation.totalPagar);
+            col2.appendChild(label2);
+            col2.appendChild(value2);
+            row.appendChild(col2);
+
+            // Total Interés
+            const col3 = document.createElement('div');
+            col3.className = 'col-4';
+            const label3 = document.createElement('small');
+            label3.textContent = 'Total Interés:';
+            const value3 = document.createElement('div');
+            value3.className = 'h6 text-warning';
+            value3.textContent = this.formatCurrency(calculation.totalInteres);
+            col3.appendChild(label3);
+            col3.appendChild(value3);
+            row.appendChild(col3);
+
+            container.appendChild(row);
+            previewDiv.appendChild(container);
             previewDiv.classList.add('fade-in');
         }
     }
@@ -392,55 +424,5 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// CSS adicional para animaciones de validación
-const validationStyles = `
-<style>
-.shake {
-    animation: shake 0.5s ease-in-out;
-}
-
-@keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px); }
-    75% { transform: translateX(5px); }
-}
-
-.is-valid {
-    border-color: var(--color-exito) !important;
-    box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
-}
-
-.is-invalid {
-    border-color: var(--color-error) !important;
-    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
-}
-
-.invalid-feedback {
-    color: var(--color-error);
-    font-size: 0.875rem;
-    margin-top: 0.25rem;
-    animation: slideDown 0.3s ease;
-}
-
-@keyframes slideDown {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.calculation-preview {
-    background: var(--color-gris-muy-claro);
-    border-radius: var(--radio-md);
-    padding: 1rem;
-    margin-top: 1rem;
-    border-left: 4px solid var(--color-primario);
-}
-</style>
-`;
-
-document.head.insertAdjacentHTML('beforeend', validationStyles);
+// NOTA: Los estilos de validación se han movido a static/css/components/forms.css
+// (clases: .shake, .is-valid, .is-invalid, .invalid-feedback, .calculation-preview)

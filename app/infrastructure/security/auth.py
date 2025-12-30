@@ -131,7 +131,7 @@ class AuthManager:
         try:
             success, _ = self.authenticate('admin', '55118189')
             return success
-        except:
+        except Exception:
             return False
     
     def create_user(self, username: str, password: str) -> bool:
@@ -445,7 +445,7 @@ class AuthManager:
             try:
                 with open('error_logs.txt', 'a', encoding='utf-8') as f:
                     f.write(f"{datetime.now()}: Error en security log: {e}\n")
-            except:
+            except Exception:
                 pass  # Si falla todo, evitar crash de la aplicacion
     
     def _save_security_log_to_file(self, user_id: int, action: str, ip_address: str, user_agent: str, success: bool, details: str):
@@ -476,7 +476,7 @@ class AuthManager:
                 try:
                     with open(logs_file, 'r') as f:
                         logs = json.load(f)
-                except:
+                except Exception:
                     logs = []
             
             # Agregar nuevo log al inicio
@@ -495,7 +495,7 @@ class AuthManager:
             try:
                 with open('security_logs_backup.txt', 'a', encoding='utf-8') as f:
                     f.write(f"{datetime.now()}: Error guardando security log: {e}\n")
-            except:
+            except Exception:
                 pass  # Evitar crash si todo falla
     
     def _get_username_by_id(self, user_id: int):
@@ -509,7 +509,7 @@ class AuthManager:
             result = cursor.fetchone()
             conn.close()
             return result[0] if result else None
-        except:
+        except Exception:
             return None
     
     def _increment_login_counter(self):
@@ -528,7 +528,7 @@ class AuthManager:
                 try:
                     with open(counter_file, 'r') as f:
                         counter_data = json.load(f)
-                except:
+                except Exception:
                     counter_data = {}
             
             # Incrementar contador del día actual
@@ -560,7 +560,7 @@ class AuthManager:
             try:
                 with open('login_counter_backup.txt', 'a', encoding='utf-8') as f:
                     f.write(f"{datetime.now()}: Error actualizando contador: {e}\n")
-            except:
+            except Exception:
                 pass  # Ultimo recurso
     
     def get_login_attempts_today(self):

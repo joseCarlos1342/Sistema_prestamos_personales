@@ -24,11 +24,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Function to update table content via AJAX
     async function updateTable(url) {
+        // AbortController para timeout de 15 segundos
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+
         try {
             // Show loading state
             if (tableSection) tableSection.style.opacity = '0.5';
 
-            const response = await fetch(url);
+            const response = await fetch(url, { signal: controller.signal });
+            clearTimeout(timeoutId);
+
             if (!response.ok) throw new Error('Network response was not ok');
 
             const html = await response.text();
@@ -55,8 +61,13 @@ document.addEventListener("DOMContentLoaded", function () {
             attachPaginationListeners();
 
         } catch (error) {
-            console.error('Error fetching data:', error);
-            // Fallback: Reload page if AJAX fails
+            clearTimeout(timeoutId);
+            if (error.name === 'AbortError') {
+                console.warn('Request timeout - redirecting to page');
+            } else {
+                console.error('Error fetching data:', error);
+            }
+            // Fallback: Reload page if AJAX fails or times out
             window.location.href = url;
         } finally {
             // Restore opacity

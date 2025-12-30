@@ -80,7 +80,7 @@ def _get_last_login():
                     # Formato amigable en español
                     meses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
                     return f"{dt.day} de {meses[dt.month-1]}, {dt.strftime('%I:%M %p')}"
-                except:
+                except Exception:
                     return fecha_raw[:19] # Fallback a formato corto si falla el parseo
         return None
     except Exception:
@@ -459,7 +459,7 @@ def security_sessions():
             try:
                 created_dt = datetime.strptime(created_raw, '%Y-%m-%d %H:%M:%S')
                 created_friendly = created_dt.strftime('%d %b %Y, %H:%M')
-            except:
+            except Exception:
                 created_friendly = str(created_raw)
             
         sessions_processed.append({

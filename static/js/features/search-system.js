@@ -278,6 +278,7 @@ class AdvancedSearchSystem {
     showResults(searchId, results, query) {
         const instance = this.searchInstances.get(searchId);
         const container = instance.resultsContainer;
+        const highlightEnabled = instance.config.highlightResults;
 
         if (results.length === 0) {
             container.innerHTML = `
@@ -293,7 +294,7 @@ class AdvancedSearchSystem {
                         ${this.getResultIcon(result.type)}
                     </div>
                     <div class="result-content">
-                        <div class="result-title">${this.highlightQuery(result.title, query)}</div>
+                        <div class="result-title">${this.highlightQuery(result.title, query, highlightEnabled)}</div>
                         <div class="result-subtitle">${result.subtitle}</div>
                     </div>
                 </div>
@@ -384,10 +385,19 @@ class AdvancedSearchSystem {
         }
     }
 
-    highlightQuery(text, query) {
-        if (!query || !instance.config.highlightResults) return text;
+    /**
+     * Resalta la query en el texto
+     * @param {string} text - Texto donde buscar
+     * @param {string} query - Query a resaltar
+     * @param {boolean} highlightEnabled - Si el resaltado está habilitado
+     * @returns {string} Texto con resaltado HTML
+     */
+    highlightQuery(text, query, highlightEnabled = true) {
+        if (!query || !highlightEnabled) return text;
 
-        const regex = new RegExp(`(${query})`, 'gi');
+        // Escapar caracteres especiales de regex para evitar errores
+        const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(${escapedQuery})`, 'gi');
         return text.replace(regex, '<mark>$1</mark>');
     }
 

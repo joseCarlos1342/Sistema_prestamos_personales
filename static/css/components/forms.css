@@ -147,7 +147,7 @@
     flex-direction: column;
     align-items: stretch;
   }
-  
+
   .form--inline .form-group {
     min-width: auto;
   }
@@ -204,7 +204,7 @@
   .form-actions {
     flex-direction: column;
   }
-  
+
   .form-actions .btn {
     width: 100%;
   }
@@ -301,21 +301,21 @@
     margin-bottom: var(--space-4);
     transition: all var(--dur-base) var(--ease-standard);
   }
-  
+
   .filtro-form.expanded {
     max-height: 1000px;
     opacity: 1;
     padding: var(--space-4);
   }
-  
+
   .filtro-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .filtro-botones {
     justify-content: stretch;
   }
-  
+
   .filtro-botones .btn {
     flex: 1;
   }
@@ -462,4 +462,86 @@ legend {
 
 :root[data-theme="dark"] .form-group--warning .form-label {
   color: var(--color-warning-text);
+}
+
+/* ===== INFO TEMP (Mensajes temporales de validación) ===== */
+.info-temp {
+  font-size: 0.875rem;
+  color: #059669;
+  margin-top: 0.25rem;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.info-temp-visible {
+  opacity: 1;
+}
+
+:root[data-theme="dark"] .info-temp {
+  color: #34d399;
+}
+
+/* ===== REAL-TIME VALIDATION STYLES ===== */
+/* Anteriormente inyectados via JavaScript, ahora centralizados aquí */
+
+.shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-5px);
+  }
+
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.is-valid {
+  border-color: var(--color-exito, #28a745) !important;
+  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
+}
+
+.is-invalid {
+  border-color: var(--color-error, #dc3545) !important;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+}
+
+.invalid-feedback {
+  color: var(--color-error, #dc3545);
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.calculation-preview {
+  background: var(--color-gris-muy-claro, #f8f9fa);
+  border-radius: var(--radio-md, 8px);
+  padding: 1rem;
+  margin-top: 1rem;
+  border-left: 4px solid var(--color-primario, #3b82f6);
+}
+
+:root[data-theme="dark"] .calculation-preview {
+  background: var(--color-surface, #1e293b);
+  border-left-color: var(--color-primary, #60a5fa);
 }

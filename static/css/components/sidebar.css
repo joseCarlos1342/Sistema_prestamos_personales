@@ -345,4 +345,12 @@
         font-size: 0.75rem;
         color: var(--color-fg-muted, #64748b);
     }
+
+    /* Interactive nav links - reemplaza inline styles de JS */
+    .nav-link-interactive {
+        cursor: pointer;
+        pointer-events: auto;
+        z-index: 100;
+        position: relative;
+    }
 }

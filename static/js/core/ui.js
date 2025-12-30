@@ -5,9 +5,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const wrapper = document.querySelector('.app-wrapper');
 
     if (toggleBtn && sidebar && wrapper) {
+        // Restaurar estado guardado del sidebar
         const isCollapsed = localStorage.getItem('sidebar-collapsed') === 'true';
 
-        if (localStorage.getItem('sidebar-collapsed') === 'false') {
+        if (isCollapsed) {
+            sidebar.classList.add('collapsed');
+            wrapper.classList.add('sidebar-collapsed');
+        } else {
             sidebar.classList.remove('collapsed');
             wrapper.classList.remove('sidebar-collapsed');
         }
@@ -87,9 +91,8 @@ document.addEventListener("DOMContentLoaded", function () {
             link.setAttribute("aria-current", "page");
             link.classList.add("active");
         }
-        link.style.cursor = "pointer";
-        link.style.pointerEvents = "auto";
-        link.style.zIndex = "100";
+        // Usar clase CSS en lugar de inline styles
+        link.classList.add("nav-link-interactive");
         link.addEventListener("click", function (e) {
             if (link.href && link.href !== "#") window.location.href = link.href;
         });
@@ -102,9 +105,8 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     if (navExpandBtn && navLinksExpanded) {
-        navExpandBtn.style.cursor = "pointer";
-        navExpandBtn.style.pointerEvents = "auto";
-        navExpandBtn.style.zIndex = "100";
+        // Usar clase CSS en lugar de inline styles
+        navExpandBtn.classList.add("nav-link-interactive");
 
         navExpandBtn.addEventListener("click", function (e) {
             e.preventDefault();
@@ -152,7 +154,10 @@ document.addEventListener("DOMContentLoaded", function () {
                     delete document.body.dataset.scrollY;
                     window.scrollTo(0, scrollY);
                 }
-            } catch (err) { }
+            } catch (err) {
+                // Error tolerado, pero loggeado para debugging
+                console.warn('[UI] setBodyScrollLock error:', err.message);
+            }
         }
 
         navToggle.addEventListener("click", function (e) {
@@ -324,10 +329,21 @@ if (toggleBtnFilter) {
         if (filtroGrid) filtroGrid.classList.toggle("expanded");
         if (filtroForm) filtroForm.classList.toggle("expanded");
 
+        // Actualizar texto del botón de forma segura (sin innerHTML)
+        const toggleIcon = toggleBtnFilter.querySelector('.toggle-icon');
         if (!isExpanded) {
-            toggleBtnFilter.innerHTML = '🔍 Ocultar filtros <span class="toggle-icon">▲</span>';
+            if (toggleIcon) toggleIcon.textContent = '▲';
+            // Actualizar texto sin el icono
+            const textNode = toggleBtnFilter.firstChild;
+            if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+                textNode.textContent = '🔍 Ocultar filtros ';
+            }
         } else {
-            toggleBtnFilter.innerHTML = '🔍 Filtros <span class="toggle-icon">▼</span>';
+            if (toggleIcon) toggleIcon.textContent = '▼';
+            const textNode = toggleBtnFilter.firstChild;
+            if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+                textNode.textContent = '🔍 Filtros ';
+            }
         }
     });
 }
