@@ -514,6 +514,14 @@ def require_permission(resource: str, action: str):
     return decorator
 
 # Uso del decorador
+#### 4. Sistema de Claves de Recuperación
+El sistema incluye una capa de redundancia para la recuperación de acceso en caso de pérdida de credenciales o bloqueo de cuenta:
+
+- **Claves Maestras Offline**: Los usuarios pueden generar una clave de 32 caracteres criptográficamente segura.
+- **Almacenamiento Seguro**: Las claves se almacenan utilizando hashes irreversibles. El sistema solo muestra la clave una vez al momento de la generación.
+- **Acciones Críticas**: El uso de la clave de recuperación permite resetear preguntas de seguridad y restablecer contraseñas sin intervención manual del administrador.
+- **Audit Logging**: Cada generación y uso de clave de recuperación se registra con metadatos completos (IP, User-Agent, Timestamp).
+
 @app.route('/admin/users')
 @require_permission('users', 'admin')
 def manage_users():

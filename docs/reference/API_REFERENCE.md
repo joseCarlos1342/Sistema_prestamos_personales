@@ -476,6 +476,38 @@ Generar PDF del cronograma de simulación.
 **Parámetros POST:**
 - Datos de la simulación (JSON)
 
+## 🔄 Endpoints de Refinanciamiento
+
+### GET /refinanciamiento
+Página principal para gestión de refinanciamiento. Muestra clientes elegibles.
+
+### GET /refinanciamiento/cliente/{nombre}
+Ver deudas refinanciables de un cliente y su historial de refinanciamientos.
+
+### POST /refinanciamiento/simular
+Simular refinanciamiento para un préstamo específico.
+
+**Request Body (JSON):**
+- `prestamo_id` (int, required): ID del préstamo a refinanciar.
+- `capital_adicional` (float, optional): Monto extra a desembolsar.
+- `nueva_tasa` (float, required): Nueva tasa porcentual (ej: 18.5).
+- `nuevas_cuotas` (int, optional): Nuevo número de cuotas.
+
+### POST /refinanciamiento/ejecutar
+Aplicar el refinanciamiento y crear el nuevo préstamo.
+
+**Parámetros POST:**
+- `prestamo_id`, `capital_adicional`, `nueva_tasa`, `nuevas_cuotas`, `nueva_frecuencia`, `observaciones`.
+
+### GET /refinanciamiento/historial
+Historial completo de operaciones de refinanciamiento.
+
+### GET /refinanciamiento/detalle/{id}
+Detalle técnico de una operación de refinanciamiento histórica.
+
+### POST /refinanciamiento/deshacer/{id}
+Revertir un refinanciamiento (solo si el nuevo préstamo no tiene abonos).
+
 ## 🔍 Endpoints de Análisis
 
 ### GET /panel_riesgo
@@ -595,6 +627,15 @@ Gestión de sesiones activas.
 - Lista de sesiones activas
 - Información de cada sesión
 - Capacidad de cerrar sesiones
+
+### GET /admin/security/recovery-key
+Muestra el estado de la clave de recuperación del usuario.
+
+### POST /admin/security/recovery-key/generate
+Genera y guarda una nueva clave maestra de recuperación de 32 caracteres. Requiere contraseña actual.
+
+### GET,POST /admin/security/reset-questions
+Permite invalidar las preguntas de seguridad actuales para forzar su re-configuración. Requiere contraseña actual.
 
 ### POST /admin/logout_session/{session_token}
 Cerrar sesión específica.

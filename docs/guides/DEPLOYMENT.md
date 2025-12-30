@@ -119,8 +119,9 @@ DIAS_ALERTA=3
 #### 4. Inicialización de Base de Datos
 
 ```bash
-# Inicializar base de datos con todas las tablas
-python -c "from db import crear_base_datos; crear_base_datos()"
+# Inicializar base de datos (se hace automáticamente al iniciar la app)
+# O manualmente:
+python -c "from app.infrastructure.database.schema import init_database; init_database()"
 # ✅ Base de datos inicializada correctamente
 
 # Verificar tablas creadas
@@ -262,7 +263,7 @@ heroku ps
 heroku restart
 
 # Ejecutar comandos en Heroku
-heroku run python -c "from db import crear_base_datos; crear_base_datos()"
+heroku run python -c "from app.infrastructure.database.schema import init_database; init_database()"
 
 # Acceder a shell
 heroku run bash
@@ -294,7 +295,7 @@ FROM python:3.11-slim
 # Metadatos
 LABEL maintainer="Sistema Prestamos <admin@prestamos.com>"
 LABEL description="Sistema de Gestión de Préstamos PWA"
-LABEL version="2.0.0"
+LABEL version="2.5.0"
 
 # Variables de entorno
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -411,7 +412,7 @@ docker-compose up -d
 docker-compose logs -f prestamos-app
 
 # Ejecutar comandos dentro del container
-docker exec -it prestamos-container python -c "from db import crear_base_datos; crear_base_datos()"
+docker exec -it prestamos-container python -c "from app.infrastructure.database.schema import init_database; init_database()"
 
 # Backup de datos
 docker exec prestamos-container tar czf - /app/data | cat > backup.tar.gz
@@ -525,7 +526,7 @@ DIAS_ALERTA=3
 mkdir -p /home/prestamos/{data,backups,logs}
 
 # Inicializar base de datos
-python -c "from db import crear_base_datos; crear_base_datos()"
+python -c "from app.infrastructure.database.schema import init_database; init_database()"
 
 # Test de la aplicación
 python app.py &

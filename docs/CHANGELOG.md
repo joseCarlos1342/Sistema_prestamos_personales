@@ -29,6 +29,40 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 
 ---
 
+## [2.5.0] - 2025-12-30
+
+### 🔐 Seguridad
+- **Sistema de Claves de Recuperación**: Implementación de llaves maestras para recuperación de cuenta sin intervención de soporte.
+- **Auditoría de Seguridad Deep Scan**: Limpieza exhaustiva de vulnerabilidades frontend (XSS), mitigación de redirecciones abiertas y endurecimiento de la lógica de negocio.
+- **Gestión de Sesiones Proactiva**: Mejora en la persistencia de sesiones ("Remember Me") y control granular de sesiones activas.
+- **Refactorización de Excepciones**: Migración de `except:` bare a `except Exception:` en todo el core para evitar fallos silenciosos y mejorar la resiliencia del sistema.
+
+### 🎨 Frontend & UX
+- **Design System ITCSS/BEM**: Reestructuración completa del CSS siguiendo estándares profesionales de escalabilidad.
+- **Validación Multicapa**: Implementación de validación asincrónica en tiempo real en formularios complejos para mejorar la tasa de éxito de los usuarios.
+- **Dark Mode Optimizado**: Refinamiento total del tema oscuro con corrección de contraste y variables dinámicas.
+- **Mejoras de Accesibilidad**: Cumplimiento de estándares WCAG 2.2 en componentes clave como el simulador y el calendario.
+
+### ⚡ Performance
+- **Estrategias de Cache Avanzadas**: Optimización del Service Worker para carga ultra-rápida de assets críticos.
+- **Lazy Loading Robusto**: Implementación de timeouts y reintentos automáticos en la carga diferida de datos pesados del dashboard.
+
+---
+
+## [2.0.0] - 2025-12-15
+
+### 🚀 Nueva Arquitectura Modular
+- **Migración a Blueprints**: El sistema monolítico se ha dividido en 12 Blueprints independientes (Admin, Loans, Cashflow, Auth, etc.).
+- **Patrón Repository**: Implementación de una capa de infraestructura para desacoplar la lógica de negocio de la base de datos.
+- **Domain Services**: Centralización de cálculos financieros y análisis de riesgo en servicios especializados.
+
+### ✨ Funcionalidades Mayores
+- **Sistema de Refinanciamiento**: Nuevo flujo para modificar condiciones de préstamos existentes.
+- **Consolidación Masiva**: Herramienta para unificar múltiples deudas en una sola obligación optimizada.
+- **Flujo de Caja Proyectado**: Panel de visualización a 12 meses con detección automática de brechas de liquidez.
+
+---
+
 ## [1.2.1] - 2025-12-04
 
 ### 🐛 Corregido
@@ -595,5 +629,5 @@ Este proyecto está licenciado bajo la **MIT License** - ver el archivo [LICENSE
 **Nota**: Este changelog se mantiene manualmente y se actualiza con cada release.
 Para ver todos los commits, usa: `git log --oneline`
 
-**Última actualización**: 2024-01-01
-**Versión actual**: 1.1.0
+**Última actualización**: 2025-12-30
+**Versión actual**: 2.5.0

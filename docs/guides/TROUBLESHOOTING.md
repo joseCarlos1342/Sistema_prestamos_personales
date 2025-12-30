@@ -116,8 +116,8 @@ sqlite3.OperationalError: unable to open database file "database.sqlite"
 
 **Solución:**
 ```bash
-# Crear base de datos inicial
-python -c "from db import crear_base_datos; crear_base_datos()"
+# Inicializar base de datos (Nueva Arquitectura)
+python -c "from app.infrastructure.database.schema import init_database; init_database()"
 
 # Verificar permisos del archivo
 ls -la database.sqlite
@@ -181,7 +181,7 @@ sqlite3 database.sqlite ".recover" > recovery.sql
 
 # 3. Crear nueva base de datos
 mv database.sqlite database_old.sqlite
-python -c "from db import crear_base_datos; crear_base_datos()"
+python -c "from app.infrastructure.database.schema import init_database; init_database()"
 
 # 4. Importar datos recuperados
 sqlite3 database.sqlite < recovery.sql
@@ -288,22 +288,8 @@ sqlite3 database.sqlite "ANALYZE;"
 
 **Solución:**
 ```python
-# Verificar usuario admin en BD
-sqlite3 database.sqlite "SELECT * FROM usuarios WHERE username = 'admin';"
-
-# Si no existe, crear usuario admin
-python -c "
-from db import obtener_conexion_db
-from auth import hash_password
-with obtener_conexion_db() as conn:
-    cursor = conn.cursor()
-    cursor.execute('''
-        INSERT INTO usuarios (username, password_hash, activo, es_admin)
-        VALUES (?, ?, 1, 1)
-    ''', ('admin', hash_password('55118189')))
-    conn.commit()
-    print('Usuario admin creado')
-"
+# Si no existe, crear usuario admin mediante el script de setup inicial
+python initial_setup.py
 ```
 
 ### Error: `bcrypt._exceptions.InvalidHashError`
@@ -619,6 +605,21 @@ if (!window.isSecureContext) {
 ```
 
 ## 🛡️ Problemas de Seguridad
+
+### Olvidé mi contraseña y mis preguntas de seguridad
+
+**Síntomas:** No puedo acceder y no recuerdo las respuestas de seguridad.
+
+**Solución:**
+Usa tu **Clave de Recuperación Maestra** (si la generaste previamente):
+1. Ve a `/forgot_password`.
+2. Introduce tu nombre de usuario.
+3. Si el sistema detecta que tienes una clave generada, te permitirá introducirla.
+5. Sigue las instrucciones para establecer una nueva contraseña.
+
+**Prevención:**
+- Genera siempre tu clave de recuperación en **Panel Admin > Seguridad > Clave de Recuperación**.
+- Guarda la clave en un gestor de contraseñas u offline.
 
 ### Error: `Rate limit exceeded`
 

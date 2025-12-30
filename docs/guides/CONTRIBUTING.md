@@ -94,9 +94,12 @@ cp .env.example .env
 # Edita .env con tus configuraciones
 
 # 6. Inicializa la base de datos
-python -c "from db import crear_base_datos; crear_base_datos()"
+python -c "from app.infrastructure.database.schema import init_database; init_database()"
 
-# 7. Verifica la instalación
+# 7. Ejecuta el setup inicial (Crea usuario admin)
+python initial_setup.py
+
+# 8. Verifica la instalación
 python app.py
 # La aplicación debe iniciarse en http://localhost:5000
 ```
@@ -118,28 +121,29 @@ pre-commit run --all-files
 
 ```
 Sistema_prestamos_personales/
-├── 📁 docs/                    # Documentación técnica
-├── 📁 static/                  # Recursos frontend
-│   ├── 📁 css/                 # Estilos CSS (ITCSS + BEM)
-│   ├── 📁 js/                  # JavaScript modules
-│   └── 📁 icons/               # Iconos PWA
-├── 📁 templates/               # Plantillas HTML
-├── 📄 app.py                   # Aplicación principal Flask
-├── 📄 db.py                    # Capa de acceso a datos
-├── 📄 auth.py                  # Sistema de autenticación
-├── 📄 config.py                # Configuraciones
-└── 📄 requirements.txt         # Dependencias Python
+├── 📁 app/                     # Núcleo de la aplicación (v2.5.0)
+│   ├── 📁 blueprints/          # 12 Módulos de rutas y controladores
+│   ├── 📁 domain/              # Entidades y servicios de negocio
+│   ├── 📁 infrastructure/      # Repositorios, DB, Seguridad, Logging
+│   ├── 📁 services/            # Servicios de aplicación
+│   └── 📁 core/                # Configuración global
+├── 📁 docs/                    # Documentación técnica exhaustiva
+├── 📁 static/                  # Recursos frontend (Design System)
+├── 📁 templates/               # Plantillas Jinja2
+├── 📄 app.py                   # Entry point (Pattern Factory)
+└── 📄 initial_setup.py         # Script de configuración inicial
 ```
 
 ### Módulos Principales
 
-| Módulo | Responsabilidad | Líneas de Código |
-|--------|----------------|------------------|
-| `app.py` | Rutas y lógica de negocio | ~2,500 |
-| `db.py` | Acceso a base de datos | ~1,800 |
-| `auth.py` | Autenticación y sesiones | ~800 |
-| `utils.py` | Utilidades y cálculos | ~600 |
-| `security_middleware.py` | Seguridad y validaciones | ~500 |
+| Módulo | Responsabilidad |
+|--------|----------------|
+| `app/__init__.py` | Application Factory |
+| `app/blueprints/` | 12 módulos de rutas (controladores HTTP) |
+| `app/domain/services/` | Lógica de negocio (cálculos financieros, riesgo) |
+| `app/infrastructure/database/` | Repositorios y conexión a BD |
+| `app/infrastructure/security/` | Autenticación, middleware, permisos |
+| `app/services/` | Servicios de aplicación (auditoría, reportes, cache) |
 
 ### Base de Datos (18 Tablas)
 
@@ -866,18 +870,20 @@ python -c "from utils import calcular_cuota_mensual; print(calcular_cuota_mensua
 import sqlite3
 import tempfile
 import os
-from app import app
-from db import crear_base_datos
+from app import create_app
+from app.infrastructure.database.schema import init_database
 
 class TestIntegration:
     def setUp(self):
         """Configurar entorno de prueba"""
-        self.db_fd, app.config['DATABASE'] = tempfile.mkstemp()
-        app.config['TESTING'] = True
-        self.app = app.test_client()
+        self.db_fd, db_path = tempfile.mkstemp()
+        self.app = create_app()
+        self.app.config['DATABASE_PATH'] = db_path
+        self.app.config['TESTING'] = True
+        self.client = self.app.test_client()
 
-        with app.app_context():
-            crear_base_datos()
+        with self.app.app_context():
+            init_database()
 
     def tearDown(self):
         """Limpiar después de pruebas"""
