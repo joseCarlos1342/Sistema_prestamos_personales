@@ -221,3 +221,7 @@ def _check_initial_setup(app):
             print("[WARNING] SETUP INICIAL REQUERIDO. Ejecute: python initial_setup.py")
     except Exception:
         pass
+
+# Exponer instancia global para WSGI containers (PythonAnywhere)
+# que esperan 'from app import app'
+app = create_app()
