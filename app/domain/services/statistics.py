@@ -441,54 +441,41 @@ class StatisticsService:
     
     def obtener_kpis_alertas(self) -> Dict[str, Any]:
         """
-        Calcula KPIs para el centro de alertas.
+        Calcula KPIs para el centro de alertas basándose en cálculos reales de saldo.
         
         Returns:
             Diccionario con métricas de alertas
         """
-        # Préstamos vencidos (con fecha_vencimiento pasada)
-        query_vencidos = """
-            SELECT COUNT(*), COALESCE(SUM(monto), 0)
-            FROM prestamos
-            WHERE estado = 'activo'
-            AND fecha_vencimiento IS NOT NULL
-            AND fecha_vencimiento < date('now')
-        """
-        row = execute_query(query_vencidos, one=True)
-        prestamos_vencidos = row[0] or 0
-        cartera_mora = Decimal(str(row[1] or 0))
+        # Reutilizamos la lógica de alertas que ya calcula saldos pendientes correctamente
+        # Esto evita sumar el monto original del préstamo com "mora"
+        vencidos_data = self.obtener_alertas_sistema(solo_proximas=False)
+        proximos_data = self.obtener_alertas_sistema(solo_proximas=True)
         
-        # Próximos vencimientos (3 días)
-        query_proximos = """
-            SELECT COUNT(*)
-            FROM prestamos
-            WHERE estado = 'activo'
-            AND fecha_vencimiento IS NOT NULL
-            AND fecha_vencimiento BETWEEN date('now') AND date('now', '+3 days')
-        """
-        row = execute_query(query_proximos, one=True)
-        proximos_vencimientos = row[0] or 0
+        # 1. Cartera en Mora (Suma de saldos pendientes de préstamos vencidos)
+        prestamos_vencidos = len(vencidos_data)
+        cartera_mora = sum(Decimal(str(item[4])) for item in vencidos_data if item[4])
         
-        # Tasa de recuperación
-        query_recuperacion = """
-            SELECT 
-                COALESCE(SUM(monto), 0) as total_prestado
-            FROM prestamos 
-            WHERE estado IN ('activo', 'pagado')
-        """
-        row = execute_query(query_recuperacion, one=True)
-        total_prestado = Decimal(str(row[1] if len(row) > 1 else row[0] or 0))
+        # 2. Próximos Vencimientos (Conteo)
+        proximos_vencimientos = len(proximos_data)
         
-        total_abonado = self.payment_repo.get_total_interest_collected()
+        # 3. Tasa de Recuperación Global 
+        # (Total Capital Abonado / Total Capital Prestado en créditos cerrados o activos)
+        query_prestado = "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE estado != 'anulado'"
+        total_prestado = Decimal(str(execute_query(query_prestado, one=True)[0] or 0))
+        
+        query_abonado = """
+            SELECT COALESCE(SUM(
+                CASE 
+                    WHEN tipo IN ('capital', 'abono_capital') THEN monto
+                    WHEN tipo IN ('total', 'cuota') THEN monto_capital
+                    ELSE 0
+                END
+            ), 0) FROM abonos
+        """
+        total_capital_abonado = Decimal(str(execute_query(query_abonado, one=True)[0] or 0))
+        
         if total_prestado > 0:
-            # Aproximación de tasa de recuperación
-            total_capital_abonado = execute_query("""
-                SELECT COALESCE(SUM(monto_capital), 0) + 
-                       COALESCE(SUM(CASE WHEN tipo = 'capital' THEN monto ELSE 0 END), 0)
-                FROM abonos
-            """, one=True)[0] or 0
-            
-            tasa = (Decimal(str(total_capital_abonado)) / total_prestado * 100)
+            tasa = (total_capital_abonado / total_prestado * 100)
         else:
             tasa = Decimal("0")
         
