@@ -200,3 +200,6 @@ app/infrastructure/security/temp/
 .gemini/
 CLAUDE.md
 
+# Herramientas de desarrollo y mantenimiento
+scripts/
+
