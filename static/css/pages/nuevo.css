@@ -59,9 +59,6 @@
 
 .loan-header {
     margin-bottom: 2rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
 }
 
 .loan-title {

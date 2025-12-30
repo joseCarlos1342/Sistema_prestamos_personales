@@ -8,9 +8,14 @@
 {% block content %}
 <main class="cashflow-page">
     <!-- Header sin fondo -->
-    <div class="cashflow-page__header">
-        <h1 class="cashflow-page__title">Flujo de Caja Proyectado</h1>
-        <p class="cashflow-page__subtitle">Análisis y proyección financiera en tiempo real</p>
+    <div class="cashflow-page__header premium-header-layout">
+        <div class="premium-header-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        </div>
+        <div>
+            <h1 class="cashflow-page__title" style="margin-bottom: 0;">Flujo de Caja Proyectado</h1>
+            <p class="cashflow-page__subtitle">Análisis y proyección financiera en tiempo real</p>
+        </div>
     </div>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
@@ -261,11 +266,17 @@
     </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+<script type="application/json" id="flujo-semanal-data">
+    {{ flujo_semanal|tojson|safe }}
+</script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     // Preparar datos para gráfico semanal
-    const flujoSemanal = {{ flujo_semanal|tojson|safe }};
+    const flujoSemanalDataElement = document.getElementById('flujo-semanal-data');
+    if (!flujoSemanalDataElement) return;
+    
+    const flujoSemanal = JSON.parse(flujoSemanalDataElement.textContent);
 
     if (!Array.isArray(flujoSemanal) || flujoSemanal.length === 0) return;
 

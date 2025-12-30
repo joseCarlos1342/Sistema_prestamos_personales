@@ -15,10 +15,15 @@
     {{ mostrar_mensajes() }}
 
     <!-- Header -->
-    <header class="dash-header">
-        <div class="dash-header-info">
-            <h1 class="dash-title">Dashboard Principal</h1>
-            <p class="dash-subtitle">Vista General del Negocio</p>
+    <header class="dash-header premium-header-layout" style="justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 16px;">
+            <div class="premium-header-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            </div>
+            <div class="dash-header-info">
+                <h1 class="dash-title" style="margin-bottom: 0;">Dashboard Principal</h1>
+                <p class="dash-subtitle">Vista General del Negocio</p>
+            </div>
         </div>
         <a href="{{ url_for('dashboard.exportar_informe_negocio') }}" class="dash-btn-export">
             <span class="material-symbols-outlined">download</span>
@@ -295,7 +300,7 @@
 </main>
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 <script>
 (function() {
     'use strict';

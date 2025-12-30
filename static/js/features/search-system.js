@@ -19,7 +19,7 @@ class AdvancedSearchSystem {
         // Configurar búsquedas automáticas para inputs comunes
         const searchSelectors = [
             '[data-search="clients"]',
-            '[data-search="loans"]', 
+            '[data-search="loans"]',
             '[data-search="payments"]',
             '.search-input',
             'input[placeholder*="buscar" i]',
@@ -46,7 +46,7 @@ class AdvancedSearchSystem {
         };
 
         const searchId = input.id || `search_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        
+
         this.searchInstances.set(searchId, {
             input,
             config,
@@ -166,15 +166,26 @@ class AdvancedSearchSystem {
             return localResults;
         }
 
-        // Búsqueda en servidor
+        // Búsqueda en servidor con timeout
         try {
-            const response = await fetch(`/api/search/clients?q=${encodeURIComponent(query)}`);
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+
+            const response = await fetch(`/api/search/clients?q=${encodeURIComponent(query)}`, {
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+
             if (response.ok) {
                 const data = await response.json();
                 return data.results || [];
             }
         } catch (error) {
-            console.error('Error buscando clientes:', error);
+            if (error.name === 'AbortError') {
+                console.error('Búsqueda de clientes: timeout excedido');
+            } else {
+                console.error('Error buscando clientes:', error);
+            }
         }
 
         return [];
@@ -183,7 +194,7 @@ class AdvancedSearchSystem {
     searchLocalClients(query) {
         const results = [];
         const rows = document.querySelectorAll('[data-client-id]');
-        
+
         rows.forEach(row => {
             const clientData = {
                 id: row.dataset.clientId,
@@ -210,7 +221,7 @@ class AdvancedSearchSystem {
     async searchLoans(query) {
         // Implementar búsqueda de préstamos
         const results = [];
-        
+
         // Búsqueda local en tabla de préstamos
         const loanRows = document.querySelectorAll('[data-loan-id]');
         loanRows.forEach(row => {
@@ -245,7 +256,7 @@ class AdvancedSearchSystem {
         // Búsqueda general que combina todos los tipos
         const clientResults = await this.searchClients(query);
         const loanResults = await this.searchLoans(query);
-        
+
         return [...clientResults, ...loanResults];
     }
 
@@ -256,11 +267,11 @@ class AdvancedSearchSystem {
         const container = document.createElement('div');
         container.className = 'search-results-dropdown';
         container.id = `search-results-${searchId}`;
-        
+
         // Posicionar relativamente al input
         input.parentNode.style.position = 'relative';
         input.parentNode.appendChild(container);
-        
+
         instance.resultsContainer = container;
     }
 
@@ -375,7 +386,7 @@ class AdvancedSearchSystem {
 
     highlightQuery(text, query) {
         if (!query || !instance.config.highlightResults) return text;
-        
+
         const regex = new RegExp(`(${query})`, 'gi');
         return text.replace(regex, '<mark>$1</mark>');
     }
@@ -393,7 +404,7 @@ class AdvancedSearchSystem {
     handleKeyboardNavigation(searchId, event) {
         const instance = this.searchInstances.get(searchId);
         const container = instance.resultsContainer;
-        
+
         if (!container || container.style.display === 'none') return;
 
         const items = container.querySelectorAll('.search-result-item:not(.no-results):not(.loading):not(.error)');
@@ -437,7 +448,7 @@ class AdvancedSearchSystem {
 
     addToHistory(query, type) {
         // Evitar duplicados recientes
-        this.searchHistory = this.searchHistory.filter(item => 
+        this.searchHistory = this.searchHistory.filter(item =>
             item.query !== query || item.type !== type
         );
 

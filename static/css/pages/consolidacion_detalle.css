@@ -52,8 +52,8 @@ header::before {
 .header-icon-detalle {
     width: 64px;
     height: 64px;
-    background: var(--color-primary);
-    color: white;
+    background: rgba(127, 19, 236, 0.1);
+    color: var(--color-primary);
     border-radius: var(--radius-xl);
     display: flex;
     align-items: center;

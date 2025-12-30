@@ -49,11 +49,9 @@
 }
 
 /* --- Header --- */
+/* --- Header --- */
 .simulator-header {
     margin-bottom: 2rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
     background: transparent;
     border: none;
     padding: 0;
@@ -66,16 +64,13 @@
     letter-spacing: -0.025em;
     color: var(--sim-text-primary);
     margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    justify-content: flex-start;
 }
 
-.simulator-header h1 svg {
-    color: var(--sim-accent);
-    width: 32px;
-    height: 32px;
+.simulator-subtitle {
+    color: var(--sim-text-secondary);
+    font-weight: 500;
+    font-size: 1rem;
+    margin: 0;
 }
 
 /* --- Main Grid --- */

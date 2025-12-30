@@ -1,0 +1,126 @@
+<header id="navigation" class="mobile-only-header" role="banner">
+  <nav
+    class="nav-principal"
+    role="navigation"
+    aria-label="Navegación principal"
+  >
+    <!-- Primera fila: Brand + Enlaces principales + Botón expandir -->
+    <div class="nav-row-primary">
+      <!-- MOBILE HEADER: Back Button -->
+      <div class="mobile-header-left">
+        {% if request.endpoint != 'dashboard.index' %}
+        <button class="nav-back-btn" aria-label="Volver" onclick="history.back()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        </button>
+        {% else %}
+         <div class="nav-brand mobile-brand">
+            <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" class="brand-logo-img" width="32" height="32">
+            <span class="brand-text">Préstamos</span>
+         </div>
+        {% endif %}
+         {% if request.endpoint != 'dashboard.index' %}
+            <span class="mobile-page-title"><!-- JS can populate this or leave dynamic --></span>
+         {% endif %}
+      </div>
+
+      <!-- DESKTOP Logo/Brand (Hidden on Mobile if not index, or handled via CSS) -->
+      <div class="nav-brand desktop-brand">
+        <a href="{{ url_for('dashboard.index') }}" class="brand-link">
+          <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" class="brand-logo-img" width="36" height="36">
+          <span>Préstamos</span>
+        </a>
+      </div>
+
+      <!-- Enlaces principales visibles (primera fila) - Solo desktop -->
+      <div class="nav-links-primary">
+        <a href="{{ url_for('dashboard.index') }}" class="nav-link">📊 Inicio</a>
+        <a href="{{ url_for('loans.nuevo_prestamo') }}" class="nav-link">➕ Nuevo Préstamo</a>
+        <a href="{{ url_for('payments.abonar') }}" class="nav-link">💵 Abono</a>
+        <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="nav-link">📊 Dashboard</a>
+        <a href="{{ url_for('clients.lista_clientes') }}" class="nav-link">👥 Clientes</a>
+        <a href="{{ url_for('dashboard.alertas') }}" class="nav-link">
+          🔔 Alertas {% if cantidad_alertas > 0 %}
+          <span class="alerta-notificacion"></span>
+          {% endif %}
+        </a>
+      </div>
+
+      <!-- MOBILE ACTIONS: Search, Alerts, Profile -->
+      <div class="mobile-header-actions">
+        <!-- Search Icon -->
+        <button id="header-search-btn" class="header-icon-btn search-trigger" aria-label="Buscar">
+           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+        
+        <!-- Alerts Icon -->
+        <a href="{{ url_for('dashboard.alertas') }}" class="header-icon-btn" aria-label="Alertas">
+           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+           {% if cantidad_alertas > 0 %}
+           <span class="alerta-dot"></span>
+           {% endif %}
+        </a>
+
+        <!-- Profile/Admin Icon -->
+        <a href="{{ url_for('admin.admin_panel') }}" class="header-icon-btn profile-icon" aria-label="Perfil">
+           <!-- User Profile Photo -->
+           <div class="profile-avatar">
+              <img src="{{ url_for('static', filename='images/profile.jpg') }}" alt="Perfil">
+           </div>
+        </a>
+      </div>
+
+      <!-- Botón de expansión para desktop -->
+      <button
+        class="nav-expand-btn"
+        aria-label="Mostrar más opciones"
+        aria-expanded="false"
+      >
+        <span class="expand-icon">⋯</span>
+        <span class="expand-text">Más</span>
+        <span class="expand-arrow">▼</span>
+      </button>
+
+      <!-- Botón hamburguesa - eliminado, reemplazado por barra inferior -->
+      <!--
+      <button class="nav-toggle" ...> ... </button>
+      -->
+    </div>
+
+    <!-- Enlaces expandidos (segunda fila) - Solo desktop -->
+    <div class="nav-links-expanded">
+      <a href="{{ url_for('loans.simulador') }}" class="nav-link">🧮 Simulador</a>
+      <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="nav-link"
+        >🌊 Flujo de Caja</a
+      >
+      <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="nav-link"
+        >🔗 Consolidación</a
+      >
+      <a href="{{ url_for('refinancing.refinanciamiento_inicio') }}" class="nav-link"
+        >💰 Refinanciamiento</a
+      >
+      <a href="{{ url_for('dashboard.panel_riesgo') }}" class="nav-link"
+        >🛡️ Panel de Riesgo</a
+      >
+      <a href="{{ url_for('dashboard.calendario') }}" class="nav-link"
+        >🗓️ Calendario</a
+      >
+
+      <!-- Enlaces de usuario -->
+      {% if session.username %}
+      <a
+        href="{{ url_for('admin.admin_panel') }}"
+        class="nav-link admin-link"
+        title="Administración"
+        >⚙️ Admin</a
+      >
+      <a
+        href="{{ url_for('auth.logout') }}"
+        class="nav-link logout-link"
+        title="Cerrar sesión"
+        >🚪 Salir</a
+      >
+      {% endif %}
+    </div>
+  </nav>
+  </nav>
+</header>

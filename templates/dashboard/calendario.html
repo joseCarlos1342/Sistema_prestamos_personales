@@ -9,9 +9,14 @@
 
 
 <main class="seccion-principal">
-    <header class="header-transparente">
-        <h1 class="titulo-con-icono">Calendario de Pagos Avanzado</h1>
-        <p class="descripcion-seccion">Gestiona y visualiza los próximos vencimientos, abonos programados y el estado de tu cartera de préstamos.</p>
+    <header class="header-transparente premium-header-layout">
+        <div class="premium-header-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        </div>
+        <div>
+            <h1 class="titulo-con-icono" style="margin-bottom: 0;">Calendario de Pagos Avanzado</h1>
+            <p class="descripcion-seccion">Visualiza y gestiona los vencimientos de tu cartera.</p>
+        </div>
     </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}

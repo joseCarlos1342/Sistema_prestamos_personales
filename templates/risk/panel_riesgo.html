@@ -8,9 +8,15 @@
 
 <main class="seccion-principal">
     <!-- Título principal con diseño -->
-    <header class="header-riesgo-limpio">
-        <svg class="risk-page__header-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
-        <h1 class="risk-page__header-title">Panel de Riesgo</h1>
+    <!-- Título principal con diseño -->
+    <header class="header-riesgo-limpio premium-header-layout">
+        <div class="premium-header-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <div>
+            <h1 class="risk-page__header-title">Panel de Riesgo</h1>
+            <p class="risk-page__header-subtitle" style="color: var(--color-muted); margin-top: var(--space-1);">Monitorización y análisis de riesgos financieros de la cartera.</p>
+        </div>
     </header>
     
     <!-- Tarjetas de resumen de riesgo -->
@@ -310,7 +316,7 @@
 </main>
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Datos de tendencia de mora desde el backend

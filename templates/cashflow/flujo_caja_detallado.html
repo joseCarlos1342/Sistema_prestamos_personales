@@ -8,9 +8,14 @@
 {% block content %}
 <main class="detailed-page">
     <!-- Header Transparente -->
-    <header class="detailed-page__header">
-        <h1 class="detailed-page__title">Flujo de Caja Detallado</h1>
-        <p class="detailed-page__subtitle">Proyección día por día de tu flujo de efectivo.</p>
+    <header class="detailed-page__header premium-header-layout">
+        <div class="premium-header-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+        </div>
+        <div>
+            <h1 class="detailed-page__title" style="margin-bottom: 0;">Flujo de Caja Detallado</h1>
+            <p class="detailed-page__subtitle">Proyección día por día de tu flujo de efectivo.</p>
+        </div>
     </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
@@ -266,7 +271,7 @@
     </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const flujo = {{ flujo|tojson|safe }};

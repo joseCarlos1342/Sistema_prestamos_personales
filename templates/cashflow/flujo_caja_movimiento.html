@@ -8,9 +8,14 @@
 {% block content %}
 <main class="movement-page">
     <!-- Header Transparente -->
-    <header class="movement-page__header">
-        <h1 class="movement-page__title">Registrar Movimiento Proyectado</h1>
-        <p class="movement-page__subtitle">Añade ingresos o egresos futuros para una proyección más precisa.</p>
+    <header class="movement-page__header premium-header-layout">
+        <div class="premium-header-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        </div>
+        <div>
+            <h1 class="movement-page__title" style="margin-bottom: 0;">Registrar Movimiento Proyectado</h1>
+            <p class="movement-page__subtitle">Añade ingresos o egresos futuros para una proyección más precisa.</p>
+        </div>
     </header>
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}

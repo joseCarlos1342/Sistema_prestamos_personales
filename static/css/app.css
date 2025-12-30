@@ -60,6 +60,32 @@
 /* ===== MOTION ===== */
 @import "core/_motion.css";
 
+/* ===== PREMIUM HEADER ICON ===== */
+.premium-header-layout {
+  display: flex;
+  /* Ensure flexbox layout */
+  align-items: center;
+  /* Vertically center icon and text */
+  gap: 16px;
+  /* Space between icon and text */
+  margin-bottom: 8px;
+  /* Bottom margin for spacing */
+}
+
+.premium-header-icon {
+  width: 56px;
+  height: 56px;
+  background: var(--cp-primary-light, rgba(124, 58, 237, 0.1));
+  color: var(--color-primary);
+  border-radius: var(--radius-xl, 16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 15px rgba(124, 58, 237, 0.15);
+  /* Soft glow */
+}
+
 /* ============================================================================
    APPLICATION STYLES
    ============================================================================ */
@@ -513,5 +539,5 @@ table {
 }
 
 /* ===== PAGE-SPECIFIC STYLES ===== */
-@import "pages/index/index.css";
-@import "pages/nuevo/nuevo.css";
+@import "pages/index.css";
+@import "pages/nuevo.css";

@@ -307,3 +307,103 @@ Se ha realizado una revisión exhaustiva de la capa de presentación (`templates
 
 ### Conclusión Frontend
 El frontend es visualmente moderno y responsivo, pero técnicamente **monolítico y poco optimizado**. La extracción de JavaScript y la modularización de templates son tareas prioritarias para mejorar la mantenibilidad y el rendimiento de carga (FCP/LCP).
+
+### ✅ Correcciones Frontend Realizadas (2025-12-29)
+
+Se han ejecutado las siguientes acciones de refactorización sin alterar la apariencia visual:
+
+| # | Hallazgo | Estado | Detalle Técnico |
+|---|----------|--------|-----------------|
+| F1 | `base.html` Monolítico | ✅ CORREGIDO | Se extrajeron `templates/components/navbar.html` y `templates/components/sidebar.html`. El archivo base se redujo significativamente y ahora es más legible. |
+| F2 | JS Inline (`login.html`) | ✅ CORREGIDO | Se movieron ~350 líneas de JavaScript a `static/js/pages/login.js`, mejorando la seguridad y cacheabilidad. |
+| F2 | JS Inline (`base.html`) | ✅ CORREGIDO | Se unificó toda la lógica UI (sidebar, theme, scroll, nav) en `static/js/core/ui.js`, eliminando múltiples bloques `<script>` dispersos. |
+| F4 | AJAX Dashboard | ✅ CORREGIDO | La lógica de filtrado y actualización de tablas se encapsuló en `static/js/pages/dashboard.js`. |
+| F5 | Lógica Navegación | ✅ UNIFICADO | La lógica JavaScript de navegación móvil y de escritorio se centralizó en `ui.js`. |
+
+**Nota:** La corrección F3 (CSS `@import`) se ha pospuesto deliberadamente para evitar introducir riesgos visuales o dependencias de build tools complejas en este sprint, ya que requiere un pipeline de assets.
+
+---
+
+### 🔒 Auditoría de Seguridad Frontend (2025-12-29 21:09)
+
+Se realizó una auditoría técnica enfocada en seguridad, bugs, malas prácticas y optimización del frontend.
+
+#### Resumen de Hallazgos
+
+| Categoría | Crítico | Alto | Medio | Bajo |
+|-----------|:-------:|:----:|:-----:|:----:|
+| Seguridad | 0 | 0 | 2 | 1 |
+| Rendimiento | 0 | 1 | 2 | 2 |
+| Malas Prácticas | 0 | 1 | 2 | 3 |
+
+#### ✅ Verificación de Seguridad Positiva
+
+| Item | Estado |
+|------|--------|
+| CSRF Tokens en POST forms | ✅ Todos protegidos |
+| eval()/document.write | ✅ No encontrados |
+| Credenciales hardcodeadas | ✅ Limpias |
+| Enlaces HTTP inseguros | ✅ Solo HTTPS |
+| Imágenes sin alt | ✅ Todas tienen alt |
+
+#### ✅ Correcciones Aplicadas
+
+| # | Hallazgo | Estado | Detalle Técnico |
+|---|----------|--------|-----------------|
+| S1 | **Console.log en producción** (50+ en keyboard-shortcuts.js) | ✅ CORREGIDO | Implementado flag `KEYBOARD_SHORTCUTS_DEBUG = false` con funciones `_log()` y `_warn()` condicionales. |
+| S2 | **Chart.js CDN sin SRI** (5 archivos) | ✅ CORREGIDO | Agregado `integrity="sha384-..."` y `crossorigin="anonymous"` en: `dashboard_unificado.html`, `flujo_caja_detallado.html`, `flujo_caja_inicio.html`, `panel_riesgo.html`, `cliente_detalle_avanzado.html`. Version pinned a `@4.4.1`. |
+
+#### ⚠️ Hallazgos Pendientes (Bajo Riesgo)
+
+| # | Hallazgo | Severidad | Notas |
+|---|----------|-----------|-------|
+| P1 | innerHTML con datos dinámicos (26 usos) | 🟡 Medio | Datos vienen del backend, no de input de usuario. Sin riesgo XSS directo. |
+| P2 | CSS con exceso de `!important` (1378+) | 🟡 Medio | Problema de mantenibilidad, no de seguridad. Refactorización a largo plazo. |
+| P3 | LocalStorage para username | 🔵 Bajo | Solo almacena nombre de usuario para "recordarme", sin datos sensibles. |
+
+---
+
+### 🔎 Auditoría Profunda Frontend (2025-12-29 21:25)
+
+Se realizó un análisis profundo de seguridad JavaScript, patrones de memoria, headers, y API endpoints.
+
+#### ✅ Seguridad Backend Verificada
+
+| Header/Configuración | Estado |
+|---------------------|--------|
+| Content-Security-Policy | ✅ Configurado (default-src 'self') |
+| X-Frame-Options: DENY | ✅ |
+| X-XSS-Protection: 1; mode=block | ✅ |
+| X-Content-Type-Options: nosniff | ✅ |
+| HSTS (producción) | ✅ max-age=31536000; includeSubDomains; preload |
+| SESSION_COOKIE_HTTPONLY | ✅ |
+| SESSION_COOKIE_SAMESITE | ✅ Strict |
+| SESSION_COOKIE_SECURE | ✅ |
+
+#### ✅ Correcciones Aplicadas (Auditoría Profunda)
+
+| # | Hallazgo | Estado | Detalle Técnico |
+|---|----------|--------|-----------------|
+| D1 | **Console.log en login.js** (4 logs) | ✅ CORREGIDO | Removidos logs de debug que exponían info del sistema. |
+| D2 | **Fetch sin timeout** (search-system.js) | ✅ CORREGIDO | Agregado `AbortController` con timeout de 10s para prevenir cuelgues. |
+
+#### ⚠️ Análisis de Memory Leaks
+
+**Hallazgo:** 77+ `addEventListener` vs 0 `removeEventListener` en archivos JS.
+
+**Análisis:** Los event listeners están en `ui.js` y `login.js`, que son scripts de inicialización que se ejecutan una vez por carga de página. Dado que **no es una SPA** y cada navegación es una recarga completa de página, **no hay memory leaks reales** porque:
+1. Los elementos del DOM persisten durante toda la vida de la página
+2. La navegación recarga completamente la página (no hay componentes dinámicos)
+3. El garbage collector limpia todo al navegar
+
+**Conclusión:** No se requiere cleanup de event listeners en la arquitectura actual (MPA tradicional).
+
+#### ✅ Verificaciones Positivas Adicionales
+
+| Check | Resultado |
+|-------|-----------|
+| `eval()` / `new Function()` | ✅ No encontrados |
+| `__proto__` / prototype pollution | ✅ No encontrados |
+| `document.cookie` acceso directo | ✅ No encontrado |
+| CORS headers | ✅ No configurados (API solo interna) |
+| Open redirects | ✅ No encontrados |

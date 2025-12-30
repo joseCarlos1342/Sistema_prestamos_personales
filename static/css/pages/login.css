@@ -565,7 +565,7 @@ main.container {
 
     /* Hide subtitle on mobile as requested */
     .auth-subtitle {
-        display: none;
+        /* display: none; */
     }
 
     .auth-header-content {

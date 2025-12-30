@@ -8,9 +8,14 @@
 {% block content %}
 <main class="historial-page">
     <!-- Header sin fondo -->
-    <div class="historial-page__header">
-        <h1 class="historial-page__title">Historial de Abonos</h1>
-        <p class="historial-page__subtitle">Préstamo #{{ prestamo_id }} {% if cliente %} - {{ cliente }}{% endif %}</p>
+    <div class="historial-page__header premium-header-layout">
+        <div class="premium-header-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div>
+            <h1 class="historial-page__title" style="margin-bottom: 0;">Historial de Abonos</h1>
+            <p class="historial-page__subtitle">Préstamo #{{ prestamo_id }} {% if cliente %} - {{ cliente }}{% endif %}</p>
+        </div>
     </div>
 
     <!-- KPI Cards - Info del Préstamo -->
