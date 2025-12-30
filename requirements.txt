@@ -36,6 +36,8 @@ cachelib==0.13.0          # Backend de caché para Flask-Session
 
 # Generación de Documentos PDF
 reportlab==4.4.3          # Generación profesional de PDFs
+Flask-WeasyPrint==1.0.0   # Integración de WeasyPrint con Flask
+WeasyPrint==63.1          # Motor de renderizado HTML a PDF (Requiere libpango/libcairo)
 six==1.17.0               # Utilidades de compatibilidad Python 2/3
 
 # Manejo de Fechas y Tiempo
