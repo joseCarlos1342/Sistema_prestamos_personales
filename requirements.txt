@@ -17,7 +17,7 @@
 
 # Framework Web Principal
 Flask==2.3.3              # Framework web Python ligero y flexible
-Werkzeug==3.1.3           # Librería WSGI para Flask
+Werkzeug==3.0.6           # Librería WSGI para Flask (Pinned <3.1 for Dash compatibility)
 Jinja2==3.1.6             # Motor de plantillas HTML
 MarkupSafe==3.0.2         # Escape seguro de HTML para Jinja2
 itsdangerous==2.2.0       # Tokens seguros y serialización
@@ -25,7 +25,7 @@ click==8.2.1              # Framework CLI para Flask commands
 
 # Autenticación y Seguridad
 bcrypt==4.3.0             # Hashing seguro de passwords con salt
-cryptography==43.0.1      # Primitivas criptográficas de bajo nivel
+cryptography==43.0.3      # Primitivas criptográficas de bajo nivel (>=43.0.3 for pyhanko)
 Flask-WTF==1.2.1          # Integración WTForms con protección CSRF
 WTForms==3.2.1            # Validación y renderizado de formularios
 bleach==6.2.0             # Sanitización segura de HTML (prevención XSS)
@@ -44,7 +44,7 @@ six==1.17.0               # Utilidades de compatibilidad Python 2/3
 python-dateutil==2.9.0.post0  # Extensiones para datetime estándar
 
 # Procesamiento de Imágenes
-pillow==11.3.0            # Librería de imágenes Python (PIL fork)
+pillow==10.4.0            # Librería de imágenes Python (Pinned <11.0 for moviepy)
 
 # Monitoreo del Sistema
 psutil==7.0.0             # Información del sistema y procesos
