@@ -131,7 +131,6 @@
                                 <select id="frecuencia" name="frecuencia" class="loan-input has-icon-right" style="appearance: none; cursor: pointer;" required>
                                     <option value="mensual" {% if (request.form.frecuencia == 'mensual') or (prestamo[7] == 'mensual' and not request.form.frecuencia) %}selected{% endif %}>Mensual</option>
                                     <option value="quincenal" {% if (request.form.frecuencia == 'quincenal') or (prestamo[7] == 'quincenal' and not request.form.frecuencia) %}selected{% endif %}>Quincenal</option>
-                                    <option value="20dias" {% if (request.form.frecuencia == '20dias') or (prestamo[7] == '20dias' and not request.form.frecuencia) %}selected{% endif %}>Cada 20 días</option>
                                 </select>
                             </div>
                         </div>
@@ -260,8 +259,7 @@
 
             if (cuotas > 0) {
                 let periodosPorMes = 1;
-                if (inputs.frecuencia.value === 'quincenal') periodosPorMes = 2;
-                if (inputs.frecuencia.value === '20dias') periodosPorMes = 1.5; 
+                if (inputs.frecuencia.value === 'quincenal') periodosPorMes = 2; 
 
                 let r = (tasaMensual / 100) / periodosPorMes; 
                 let n = cuotas;

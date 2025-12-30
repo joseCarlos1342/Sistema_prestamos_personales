@@ -49,7 +49,6 @@ class RiskService:
     DIAS_POR_FRECUENCIA = {
         'mensual': 30,
         'quincenal': 15,
-        '20dias': 20,
     }
     
     def __init__(self):

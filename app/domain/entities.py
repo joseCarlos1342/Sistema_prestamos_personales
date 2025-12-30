@@ -29,7 +29,6 @@ class FrecuenciaPago(Enum):
     """Frecuencias de pago disponibles."""
     MENSUAL = "mensual"
     QUINCENAL = "quincenal"
-    VEINTE_DIAS = "20dias"
 
 
 class TipoAbono(Enum):

@@ -11,8 +11,7 @@ class FrequencyCalculator:
     
     FREQUENCIES = {
         'mensual': {'days': 30, 'rate_multiplier': 1.0, 'name': 'Mensual'},
-        'quincenal': {'days': 15, 'rate_multiplier': 15/30, 'name': 'Quincenal'},
-        '20dias': {'days': 20, 'rate_multiplier': 20/30, 'name': 'Cada 20 días'}
+        'quincenal': {'days': 15, 'rate_multiplier': 15/30, 'name': 'Quincenal'}
     }
     
     @classmethod

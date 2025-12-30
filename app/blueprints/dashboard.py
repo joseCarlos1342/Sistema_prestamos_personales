@@ -787,8 +787,6 @@ def _calcular_distribucion_plazos_v2(prestamos):
         # Calcular meses aproximados
         if 'quincenal' in frecuencia:
             meses = cuotas / 2
-        elif '20dias' in frecuencia:
-            meses = cuotas * 20 / 30
         else:
             meses = cuotas
             

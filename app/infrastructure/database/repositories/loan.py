@@ -510,18 +510,27 @@ class LoanRepository(BaseRepository[Prestamo]):
             # Tablas relacionadas a limpiar (orden importa)
             related_tables = [
                 ("abonos", "prestamo_id"),
-                ("clasificacion_riesgo", "prestamo_id"),
-                ("movimientos_flujo_caja", "prestamo_id"),
+                ("prestamos_riesgo", "prestamo_id"),
+                ("consolidaciones", "prestamo_consolidado_id"),
+                ("consolidacion_prestamos", "prestamo_original_id"),
+                ("movimientos_proyectados", "prestamo_id"),
+                ("refinanciamientos", "prestamo_original_id"),
+                ("refinanciamientos", "prestamo_refinanciado_id"),
             ]
             
             for table, column in related_tables:
                 try:
-                    cursor.execute(
-                        f"DELETE FROM {table} WHERE {column} = ?",
-                        (loan_id,)
-                    )
+                    # Verificar si la tabla existe antes de intentar borrar
+                    check_query = "SELECT name FROM sqlite_master WHERE type='table' AND name=?"
+                    table_exists = cursor.execute(check_query, (table,)).fetchone()
+                    
+                    if table_exists:
+                        cursor.execute(
+                            f"DELETE FROM {table} WHERE {column} = ?",
+                            (loan_id,)
+                        )
                 except Exception as e:
-                    logger.warning(f"Tabla {table} no existe o error: {e}")
+                    logger.warning(f"Error al limpiar tabla relacionada {table}: {e}")
             
             # Eliminar el préstamo
             cursor.execute("DELETE FROM prestamos WHERE id = ?", (loan_id,))

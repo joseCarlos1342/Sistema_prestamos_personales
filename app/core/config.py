@@ -74,11 +74,6 @@ class Config:
             'nombre': 'Quincenal',
             'dias': 15,
             'ajuste_tasa': 0.5
-        },
-        '20dias': {
-            'nombre': 'Cada 20 días',
-            'dias': 20,
-            'ajuste_tasa': 20/30
         }
     }
     

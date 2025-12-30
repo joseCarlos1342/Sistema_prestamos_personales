@@ -165,8 +165,7 @@ def simulador():
                 
                 frecuencia_texto = {
                     "mensual": "Mensual",
-                    "quincenal": "Quincenal", 
-                    "20dias": "Cada 20 días"
+                    "quincenal": "Quincenal"
                 }.get(frecuencia, frecuencia)
                 
                 resultado = {
@@ -247,8 +246,7 @@ def exportar_simulacion_pdf():
         
         frecuencias_texto = {
             'mensual': 'Mensual',
-            'quincenal': 'Quincenal',
-            '20dias': 'Cada 20 días'
+            'quincenal': 'Quincenal'
         }
         
         # Preparar detalle para el template

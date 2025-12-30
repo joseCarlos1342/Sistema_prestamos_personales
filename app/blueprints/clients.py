@@ -260,23 +260,25 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
                 frecuencia=p.frecuencia_pago
             )
             
-            # Usar el capital pagado real para determinar el estado de las cuotas
-            capital_pagado_acumulado = float(sum(a.monto_capital for a in abonos_entities))
-            temp_capital = capital_pagado_acumulado
+            # Usar TOTAL pagado (no solo capital) para determinar estado de cuotas
+            # Esto corrige el problema donde pagos exactos mostraban "Parcial"
+            total_pagado_acumulado = float(sum(a.monto for a in abonos_entities))
+            temp_total_pagado = total_pagado_acumulado
 
             for fila in tabla:
-                # Determinar estado basado en si el capital de esta cuota fue cubierto
-                cap_cuota = fila['capital']
+                cuota_total = fila['cuota']  # Total esperado (capital + interés)
+                # Tolerancia del 1% para diferencias menores de redondeo
+                tolerance = cuota_total * 0.01
                 
-                if temp_capital >= cap_cuota - 0.05:
+                if temp_total_pagado >= cuota_total - tolerance:
                     estado_cuota = "Pagada"
-                    temp_capital -= cap_cuota
-                elif temp_capital > 0.05:
+                    temp_total_pagado -= cuota_total
+                elif temp_total_pagado > tolerance:
                     estado_cuota = "Parcial"
-                    temp_capital = 0
+                    temp_total_pagado = 0
                 else:
                     estado_cuota = "Pendiente"
-                    temp_capital = 0
+                    temp_total_pagado = 0
 
                 cuotas_proyectadas.append({
                     "nro": fila['numero'],

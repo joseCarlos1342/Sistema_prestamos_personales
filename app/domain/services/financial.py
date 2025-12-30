@@ -43,10 +43,8 @@ class FinancialService:
     DIAS_POR_FRECUENCIA = {
         FrecuenciaPago.MENSUAL: 30,
         FrecuenciaPago.QUINCENAL: 15,
-        FrecuenciaPago.VEINTE_DIAS: 20,
         'mensual': 30,
         'quincenal': 15,
-        '20dias': 20,
     }
     
     def __init__(self):

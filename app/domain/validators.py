@@ -72,7 +72,7 @@ class InputValidator:
         'username': re.compile(r'^[a-zA-Z0-9_]{3,30}$'),
         # Minimum 8 characters
         'password': re.compile(r'^.{8,128}$'),
-        'frecuencia': re.compile(r'^(mensual|quincenal|20dias)$'),
+        'frecuencia': re.compile(r'^(mensual|quincenal)$'),
     }
 
     @staticmethod

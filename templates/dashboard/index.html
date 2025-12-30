@@ -132,7 +132,6 @@
                         <option value="">Todas</option>
                         <option value="mensual" {% if request.args.get('frecuencia') == 'mensual' %}selected{% endif %}>Mensual</option>
                         <option value="quincenal" {% if request.args.get('frecuencia') == 'quincenal' %}selected{% endif %}>Quincenal</option>
-                        <option value="20dias" {% if request.args.get('frecuencia') == '20dias' %}selected{% endif %}>Cada 20 días</option>
                     </select>
                 </div>
 

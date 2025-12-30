@@ -35,8 +35,6 @@ def calcular_proxima_fecha_pago(ultima_fecha: date, frecuencia: str) -> date:
         return ultima_fecha + relativedelta(months=1)
     elif frecuencia == "quincenal":
         return ultima_fecha + timedelta(days=15)
-    elif frecuencia == "20dias":
-        return ultima_fecha + timedelta(days=20)
     else:
         # Por defecto, mensual
         return ultima_fecha + relativedelta(months=1)

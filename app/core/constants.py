@@ -27,7 +27,6 @@ class PaymentConstants:
     # Payment frequencies
     MONTHLY = 'mensual'
     BIWEEKLY = 'quincenal'
-    TWENTY_DAYS = '20dias'
 
     # Payment types
     TOTAL = 'total'
