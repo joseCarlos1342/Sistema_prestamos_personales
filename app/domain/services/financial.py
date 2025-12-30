@@ -229,9 +229,10 @@ class FinancialService:
             # Calcular capital pendiente
             capital_pagado = Decimal("0")
             for a in abonos:
-                if a['tipo'] == 'capital':
+                tipo_str = str(a['tipo']).lower()
+                if tipo_str == 'capital':
                     capital_pagado += a['monto']
-                elif a['tipo'] in ('total', 'mixto', 'capital_interes'):
+                elif tipo_str in ('total', 'mixto', 'capital_interes'):
                     capital_pagado += a['monto_capital']
             
             capital_pendiente = max(Decimal("0"), p['monto'] - capital_pagado - p['capital_condonado'])
@@ -249,11 +250,12 @@ class FinancialService:
                     dias = (fecha_abono - fecha_inicio).days
                     interes_total_generado += capital_actual * tasa_diaria * Decimal(str(dias))
                 
-                if a['tipo'] == 'capital':
+                tipo_str = str(a['tipo']).lower()
+                if tipo_str == 'capital':
                     capital_actual -= a['monto']
-                elif a['tipo'] == 'interes':
+                elif tipo_str == 'interes':
                     interes_total_pagado += a['monto']
-                elif a['tipo'] in ('total', 'mixto', 'capital_interes'):
+                elif tipo_str in ('total', 'mixto', 'capital_interes'):
                     capital_actual -= a['monto_capital']
                     interes_total_pagado += a['monto_interes']
                 
@@ -293,8 +295,8 @@ class FinancialService:
         query = """
             SELECT 
                 COALESCE(SUM(CASE 
-                    WHEN tipo = 'capital' THEN monto
-                    WHEN tipo IN ('total', 'mixto', 'capital_interes') THEN COALESCE(monto_capital, 0)
+                    WHEN LOWER(tipo) = 'capital' THEN monto
+                    WHEN LOWER(tipo) IN ('total', 'mixto', 'capital_interes') THEN COALESCE(monto_capital, 0)
                     ELSE 0
                 END), 0) as capital_pagado
             FROM abonos
@@ -355,7 +357,7 @@ class FinancialService:
                 interes_total_generado += interes_periodo
             
             # Actualizar capital y contabilizar interés pagado según el tipo de abono
-            tipo = abono[1]
+            tipo = str(abono[1]).lower()
             monto_abono = Decimal(str(abono[2] or 0))
             
             if tipo == 'capital':
