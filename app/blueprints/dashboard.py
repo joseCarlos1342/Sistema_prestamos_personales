@@ -64,10 +64,16 @@ def index():
     include_all = filtro in ('todos', 'consolidados', 'refinanciados')
     prestamos_entities = loan_repo.get_all(include_all_states=include_all)
     
+    # OPTIMIZACIÓN: Calcular saldos en lote (2 queries en lugar de N queries)
+    prestamo_ids = [p.id for p in prestamos_entities]
+    saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
+    
     # Procesar con saldo y filtrar
     prestamos_con_saldo = []
     for p in prestamos_entities:
-        saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+        saldo_info = saldos_lote.get(p.id)
+        if not saldo_info:
+            continue
         
         # Obtener estado real del préstamo
         estado_db = p.estado.value if hasattr(p.estado, 'value') else p.estado

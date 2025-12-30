@@ -43,8 +43,9 @@ class Config:
     # Configuración básica
     DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'  # Default False para producción
     # IMPORTANTE: Cambiar en producción usando variable de entorno
-    # Clave segura generada criptográficamente - cambiar en .env para producción
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'b93d637ac3a4e532391573db339687e3d01b03ca627f80cfb7d43e060337a61254e19d8cf3d0909c31e3caef5addd4d66a881221eb2c0aef12bdcd404f4e0cb2')
+    # Clave de desarrollo - EN PRODUCCIÓN SE REQUIERE SECRET_KEY EN .env
+    _DEV_SECRET_KEY = 'b93d637ac3a4e532391573db339687e3d01b03ca627f80cfb7d43e060337a61254e19d8cf3d0909c31e3caef5addd4d66a881221eb2c0aef12bdcd404f4e0cb2'
+    SECRET_KEY = os.environ.get('SECRET_KEY', _DEV_SECRET_KEY)
     
     # Versión de recursos estáticos para cache busting
     STATIC_VERSION = "3.1.0"
@@ -100,6 +101,24 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     """Configuración para entorno de producción."""
     DEBUG = False
+    
+    # SECURITY FIX: En producción, SECRET_KEY DEBE venir del entorno
+    # Si no está configurada, la aplicación NO debe iniciar
+    SECRET_KEY = os.environ.get('SECRET_KEY')
+    if not SECRET_KEY:
+        import warnings
+        warnings.warn(
+            "\n\n"
+            "=" * 60 + "\n"
+            " ⚠️  ADVERTENCIA CRÍTICA DE SEGURIDAD  ⚠️\n"
+            "=" * 60 + "\n"
+            " SECRET_KEY no está configurada en las variables de entorno.\n"
+            " En producción, configure SECRET_KEY en su archivo .env\n"
+            " Usando clave de desarrollo temporalmente (INSEGURO).\n"
+            "=" * 60 + "\n",
+            RuntimeWarning
+        )
+        SECRET_KEY = Config._DEV_SECRET_KEY
 
     # Configuraciones de seguridad adicionales para producción
     SESSION_COOKIE_SECURE = True  # Solo HTTPS

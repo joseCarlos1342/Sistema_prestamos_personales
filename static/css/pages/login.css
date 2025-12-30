@@ -18,9 +18,11 @@
 
 /* ===== LAYOUT ESSENTIALS ===== */
 body {
-    background-color: var(--login-bg-page);
+    background-color: var(--login-bg-page) !important;
     margin: 0;
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
 
 header#navigation,
@@ -35,6 +37,7 @@ main.container {
     display: flex;
     align-items: center;
     justify-content: center;
+    background: var(--login-bg-page) !important;
 }
 
 .login-layout {
@@ -564,9 +567,6 @@ main.container {
     }
 
     /* Hide subtitle on mobile as requested */
-    .auth-subtitle {
-        /* display: none; */
-    }
 
     .auth-header-content {
         /* Keep transparency for inner content if needed, but outer header has style */

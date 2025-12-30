@@ -149,15 +149,135 @@ class FinancialService:
         """
         Calcula saldos para múltiples préstamos eficientemente.
         
+        OPTIMIZACIÓN: Reduce de 3N consultas a 2 consultas totales.
+        
         Args:
             prestamo_ids: Lista de IDs de préstamos
             
         Returns:
             Diccionario con ID -> SaldoPendiente
         """
+        if not prestamo_ids:
+            return {}
+        
         resultado = {}
+        fecha_hasta = date.today()
+        
+        # Query 1: Obtener todos los préstamos en una sola consulta
+        placeholders = ','.join(['?' for _ in prestamo_ids])
+        query_prestamos = f"""
+            SELECT id, nombre_cliente, monto, interes, fecha, observaciones,
+                   cuotas, frecuencia_pago, fecha_vencimiento, estado,
+                   capital_condonado, interes_corriente_condonado
+            FROM prestamos 
+            WHERE id IN ({placeholders})
+        """
+        prestamos_raw = execute_query(query_prestamos, tuple(prestamo_ids))
+        
+        # Crear mapa de préstamos
+        prestamos_map = {}
+        for row in prestamos_raw:
+            prestamos_map[row[0]] = {
+                'id': row[0],
+                'monto': Decimal(str(row[2] or 0)),
+                'interes': float(row[3] or 0),
+                'fecha': datetime.strptime(row[4], '%Y-%m-%d').date() if isinstance(row[4], str) else row[4],
+                'frecuencia': row[7] or 'mensual',
+                'fecha_vencimiento': datetime.strptime(row[8], '%Y-%m-%d').date() if row[8] and isinstance(row[8], str) else row[8],
+                'estado': row[9] or 'activo',
+                'capital_condonado': Decimal(str(row[10] or 0)),
+                'interes_condonado': Decimal(str(row[11] or 0))
+            }
+        
+        # Query 2: Obtener todos los abonos agrupados por préstamo
+        query_abonos = f"""
+            SELECT prestamo_id, tipo, fecha, monto, monto_capital, monto_interes
+            FROM abonos
+            WHERE prestamo_id IN ({placeholders})
+            ORDER BY prestamo_id, fecha, id
+        """
+        abonos_raw = execute_query(query_abonos, tuple(prestamo_ids))
+        
+        # Agrupar abonos por préstamo
+        abonos_map: Dict[int, List] = {pid: [] for pid in prestamo_ids}
+        for row in abonos_raw:
+            pid = row[0]
+            if pid in abonos_map:
+                abonos_map[pid].append({
+                    'tipo': row[1],
+                    'fecha': datetime.strptime(row[2], '%Y-%m-%d').date() if isinstance(row[2], str) else row[2],
+                    'monto': Decimal(str(row[3] or 0)),
+                    'monto_capital': Decimal(str(row[4] or 0)),
+                    'monto_interes': Decimal(str(row[5] or 0))
+                })
+        
+        # Calcular saldos para cada préstamo usando datos ya cargados
         for pid in prestamo_ids:
-            resultado[pid] = self.calcular_saldo_pendiente(pid)
+            if pid not in prestamos_map:
+                resultado[pid] = SaldoPendiente(capital_pendiente=Decimal("0"), interes_corriente=Decimal("0"))
+                continue
+                
+            p = prestamos_map[pid]
+            
+            # Si está pagado, refinanciado o consolidado, saldo es 0
+            if p['estado'] in ['pagado', 'refinanciado', 'consolidado']:
+                resultado[pid] = SaldoPendiente(capital_pendiente=Decimal("0"), interes_corriente=Decimal("0"))
+                continue
+            
+            abonos = abonos_map.get(pid, [])
+            
+            # Calcular capital pendiente
+            capital_pagado = Decimal("0")
+            for a in abonos:
+                if a['tipo'] == 'capital':
+                    capital_pagado += a['monto']
+                elif a['tipo'] in ('total', 'mixto', 'capital_interes'):
+                    capital_pagado += a['monto_capital']
+            
+            capital_pendiente = max(Decimal("0"), p['monto'] - capital_pagado - p['capital_condonado'])
+            
+            # Calcular interés corriente
+            interes_total_generado = Decimal("0")
+            interes_total_pagado = Decimal("0")
+            fecha_inicio = p['fecha']
+            capital_actual = p['monto']
+            tasa_diaria = Decimal(str(p['interes'])) / Decimal("30")
+            
+            for a in abonos:
+                fecha_abono = a['fecha']
+                if fecha_abono > fecha_inicio and capital_actual > 0:
+                    dias = (fecha_abono - fecha_inicio).days
+                    interes_total_generado += capital_actual * tasa_diaria * Decimal(str(dias))
+                
+                if a['tipo'] == 'capital':
+                    capital_actual -= a['monto']
+                elif a['tipo'] == 'interes':
+                    interes_total_pagado += a['monto']
+                elif a['tipo'] in ('total', 'mixto', 'capital_interes'):
+                    capital_actual -= a['monto_capital']
+                    interes_total_pagado += a['monto_interes']
+                
+                fecha_inicio = fecha_abono
+            
+            # Interés del último período
+            if fecha_hasta > fecha_inicio and capital_actual > 0:
+                dias = (fecha_hasta - fecha_inicio).days
+                interes_total_generado += capital_actual * tasa_diaria * Decimal(str(dias))
+            
+            interes_pendiente = max(Decimal("0"), interes_total_generado - interes_total_pagado - p['interes_condonado'])
+            
+            # Días de atraso
+            dias_atraso = 0
+            if p['fecha_vencimiento']:
+                dias = (fecha_hasta - p['fecha_vencimiento']).days
+                dias_atraso = max(0, dias)
+            
+            resultado[pid] = SaldoPendiente(
+                capital_pendiente=capital_pendiente,
+                interes_corriente=interes_pendiente.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                dias_atraso=dias_atraso
+            )
+        
         return resultado
     
     def _calcular_capital_pendiente(

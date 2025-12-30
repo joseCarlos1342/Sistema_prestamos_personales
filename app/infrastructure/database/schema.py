@@ -257,6 +257,11 @@ def _run_auto_migrations(cursor):
         ],
         'active_sessions': [
             ('remember_me', "INTEGER DEFAULT 0")
+        ],
+        'usuarios': [
+            # Sistema de Claves de Recuperación
+            ('recovery_key_hash', "BLOB DEFAULT NULL"),
+            ('recovery_key_created_at', "TIMESTAMP DEFAULT NULL")
         ]
     }
     

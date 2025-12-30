@@ -243,19 +243,60 @@ def forgot_password():
         if step == 'verify_questions':
             questions = get_auth_manager().get_security_questions(username)
             if not questions:
-                flash('Usuario sin preguntas de seguridad', 'danger')
+                flash('Si la cuenta existe y tiene preguntas de seguridad, podrá continuar.', 'info')
                 return redirect(url_for('auth.login'))
             
             answers = [request.form.get(f'answer_{i}', '').strip() for i in range(len(questions))]
             if get_auth_manager().verify_security_answers(username, answers):
+                session['reset_verified_user'] = username
+                session['reset_verified_at'] = datetime.now().isoformat()
+                session['reset_via_recovery_key'] = False
                 return render_template('auth/forgot_password.html', username=username, questions=questions, verified=True)
             else:
                 flash('Respuestas incorrectas', 'danger')
                 return render_template('auth/forgot_password.html', username=username, questions=questions, verified=False)
         
+        elif step == 'verify_recovery_key':
+            from app.infrastructure.security.recovery_keys import verify_and_use_recovery_key
+            recovery_key = request.form.get('recovery_key', '').strip()
+            
+            success, message = verify_and_use_recovery_key(username, recovery_key)
+            if success:
+                session['reset_verified_user'] = username
+                session['reset_verified_at'] = datetime.now().isoformat()
+                session['reset_via_recovery_key'] = True
+                flash('Clave de recuperación verificada. Ya puede cambiar su contraseña.', 'success')
+                return render_template('auth/forgot_password.html', username=username, verified=True)
+            else:
+                flash(message, 'danger')
+                return render_template('auth/forgot_password.html', username=username, method='recovery_key')
+        
         elif step == 'change_password':
             new_password = request.form.get('new_password', '')
             confirm_password = request.form.get('confirm_password', '')
+            
+            # SECURITY FIX: Verificar que el usuario pasó por la verificación de preguntas
+            verified_user = session.get('reset_verified_user')
+            verified_at_str = session.get('reset_verified_at')
+            
+            # Validar: 1) Token existe, 2) Coincide con username, 3) No expiró (15 min máximo)
+            is_valid_reset = False
+            if verified_user and verified_user == username and verified_at_str:
+                try:
+                    verified_at = datetime.fromisoformat(verified_at_str)
+                    if (datetime.now() - verified_at).total_seconds() < 900:  # 15 minutos
+                        is_valid_reset = True
+                except (ValueError, TypeError):
+                    pass
+            
+            if not is_valid_reset:
+                logger.log_security_event('password_reset_bypass_attempt', user=username, 
+                                         ip=request.environ.get('HTTP_X_REAL_IP', request.remote_addr))
+                flash('Sesión de recuperación inválida o expirada. Inicie el proceso nuevamente.', 'danger')
+                session.pop('reset_verified_user', None)
+                session.pop('reset_verified_at', None)
+                session.pop('reset_via_recovery_key', None)
+                return redirect(url_for('auth.forgot_password'))
             
             if new_password != confirm_password:
                 flash('Las contraseñas no coinciden', 'danger')
@@ -268,6 +309,20 @@ def forgot_password():
                     UPDATE usuarios SET password_hash = ?, failed_attempts = 0, locked_until = NULL
                     WHERE username = ?
                 """, (password_hash, username))
+                
+                # Si se recuperó por CLAVE, obligar a reconfigurar preguntas
+                if session.get('reset_via_recovery_key'):
+                    from app.infrastructure.security.recovery_keys import clear_security_questions, get_user_recovery_info
+                    recovery_info = get_user_recovery_info(username)
+                    if recovery_info:
+                        clear_security_questions(recovery_info['user_id'])
+                        flash('Sus preguntas de seguridad han sido reseteadas por seguridad. Configure nuevas al entrar.', 'info')
+
+                # Limpiar tokens de sesión después del cambio exitoso
+                session.pop('reset_verified_user', None)
+                session.pop('reset_verified_at', None)
+                session.pop('reset_via_recovery_key', None)
+                
                 flash('Contraseña cambiada correctamente', 'success')
                 return redirect(url_for('auth.login'))
             except Exception:
@@ -278,12 +333,35 @@ def forgot_password():
                 flash('Ingrese su usuario', 'danger')
                 return render_template('auth/forgot_password.html')
             
-            questions = get_auth_manager().get_security_questions(username)
-            if not questions:
-                flash('Usuario no encontrado o sin preguntas', 'danger')
-                return render_template('auth/forgot_password.html')
+            from app.infrastructure.security.recovery_keys import get_user_recovery_info
             
-            return render_template('auth/forgot_password.html', username=username, questions=questions, verified=False)
+            # Obtener métodos disponibles
+            method = request.form.get('method') # Si el usuario ya eligió uno
+            questions = get_auth_manager().get_security_questions(username)
+            recovery_info = get_user_recovery_info(username)
+            has_key = recovery_info and recovery_info.get('has_recovery_key')
+            
+            # Si no ha elegido método y tiene ambos, mostrar selección
+            if not method and questions and has_key:
+                return render_template('auth/forgot_password.html', 
+                                     username=username, 
+                                     show_methods=True)
+            
+            # Si eligió Clave o solo tiene Clave
+            if method == 'recovery_key' or (not questions and has_key):
+                return render_template('auth/forgot_password.html', 
+                                     username=username, 
+                                     method='recovery_key')
+            
+            # Por defecto o si solo tiene preguntas
+            if questions:
+                return render_template('auth/forgot_password.html', 
+                                     username=username, 
+                                     questions=questions, 
+                                     verified=False)
+            
+            flash('No se encontraron métodos de recuperación configurados para este usuario.', 'warning')
+            return render_template('auth/forgot_password.html')
     
     return render_template('auth/forgot_password.html')
 

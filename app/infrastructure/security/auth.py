@@ -255,6 +255,74 @@ class AuthManager:
         finally:
             conn.close()
     
+    def verify_password(self, username: str, password: str) -> bool:
+        """
+        Verifica la contraseña de un usuario sin efectos secundarios.
+        
+        A diferencia de authenticate(), este método:
+        - No registra intentos fallidos
+        - No bloquea la cuenta
+        - No registra logs de seguridad
+        
+        Uso: Para verificar identidad antes de operaciones sensibles.
+        
+        Args:
+            username: Nombre de usuario
+            password: Contraseña a verificar
+            
+        Returns:
+            True si la contraseña es correcta
+        """
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT password_hash, is_active
+                FROM usuarios 
+                WHERE username = ?
+            """, (username,))
+            
+            user = cursor.fetchone()
+            
+            if not user:
+                return False
+            
+            password_hash, is_active = user
+            
+            if not is_active:
+                return False
+            
+            return bcrypt.checkpw(password.encode('utf-8'), password_hash)
+        finally:
+            conn.close()
+    
+    def listar_usuarios(self) -> list:
+        """
+        Lista todos los usuarios del sistema.
+        
+        Returns:
+            Lista de diccionarios con info básica de usuarios
+        """
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT id, username, created_at, last_login, is_active, failed_attempts
+                FROM usuarios
+                ORDER BY id
+            """)
+            
+            return [{
+                'id': row[0],
+                'username': row[1],
+                'created_at': row[2],
+                'last_login': row[3],
+                'is_active': row[4],
+                'failed_attempts': row[5]
+            } for row in cursor.fetchall()]
+        finally:
+            conn.close()
+    
     def set_security_questions(self, username: str, questions_answers: list) -> bool:
         """Establece preguntas de seguridad para un usuario."""
         conn = self._get_connection()

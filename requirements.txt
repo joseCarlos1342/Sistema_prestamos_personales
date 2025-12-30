@@ -28,6 +28,7 @@ bcrypt==4.3.0             # Hashing seguro de passwords con salt
 cryptography==43.0.1      # Primitivas criptográficas de bajo nivel
 Flask-WTF==1.2.1          # Integración WTForms con protección CSRF
 WTForms==3.2.1            # Validación y renderizado de formularios
+bleach==6.2.0             # Sanitización segura de HTML (prevención XSS)
 
 # Gestión de Sesiones
 Flask-Session==0.5.0      # Sesiones del lado del servidor para Flask

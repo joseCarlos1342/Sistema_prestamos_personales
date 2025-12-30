@@ -16,7 +16,8 @@
   border: 1px solid var(--color-input-border);
   border-radius: var(--radius);
   transition: all var(--dur-fast) var(--ease-standard);
-  min-height: 44px; /* Touch target */
+  min-height: 44px;
+  /* Touch target */
 }
 
 .input:focus {
@@ -87,7 +88,8 @@ input[type="datetime-local"] {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  min-height: 48px; /* consistente con inputs del sistema */
+  min-height: 48px;
+  /* consistente con inputs del sistema */
   font-family: var(--font-sans);
   font-size: var(--fs-400);
   color: var(--color-fg);
@@ -261,7 +263,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   justify-content: center;
   width: 20px;
   height: 20px;
-  margin-top: 2px; /* Align with first line of text */
+  margin-top: 2px;
+  /* Align with first line of text */
   background-color: var(--color-input-bg);
   border: 2px solid var(--color-input-border);
   transition: all var(--dur-fast) var(--ease-standard);
@@ -276,20 +279,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: 50%;
 }
 
-.checkbox input:checked + .checkbox-indicator,
-.radio input:checked + .radio-indicator {
+.checkbox input:checked+.checkbox-indicator,
+.radio input:checked+.radio-indicator {
   background-color: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-primary-contrast);
 }
 
-.checkbox input:checked + .checkbox-indicator::after {
+.checkbox input:checked+.checkbox-indicator::after {
   content: '✓';
   font-size: 12px;
   font-weight: bold;
 }
 
-.radio input:checked + .radio-indicator::after {
+.radio input:checked+.radio-indicator::after {
   content: '';
   width: 8px;
   height: 8px;
@@ -297,13 +300,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: 50%;
 }
 
-.checkbox input:focus + .checkbox-indicator,
-.radio input:focus + .radio-indicator {
+.checkbox input:focus+.checkbox-indicator,
+.radio input:focus+.radio-indicator {
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
-.checkbox input:disabled + .checkbox-indicator,
-.radio input:disabled + .radio-indicator {
+.checkbox input:disabled+.checkbox-indicator,
+.radio input:disabled+.radio-indicator {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -345,15 +348,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   transition: all var(--dur-base) var(--ease-standard);
 }
 
-.switch input:checked + .switch-slider {
+.switch input:checked+.switch-slider {
   background-color: var(--color-accent);
 }
 
-.switch input:checked + .switch-slider::after {
+.switch input:checked+.switch-slider::after {
   transform: translateX(20px);
 }
 
-.switch input:focus + .switch-slider {
+.switch input:focus+.switch-slider {
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
@@ -456,8 +459,22 @@ select:focus {
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
+/* Ocultar iconos nativos de los navegadores para password */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none !important;
+}
+
+input::-webkit-contacts-auto-fill-button,
+input::-webkit-credentials-auto-fill-button {
+  visibility: hidden;
+  display: none !important;
+  pointer-events: none;
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 480px) {
+
   .input,
   .textarea,
   .select select,
@@ -465,27 +482,27 @@ select:focus {
     font-size: var(--fs-300);
     padding: var(--space-3);
   }
-  
+
   .input-group {
     flex-direction: column;
   }
-  
+
   .input-group .input:not(:first-child) {
     border-radius: var(--radius);
     border-left: 1px solid var(--color-input-border);
     margin-top: -1px;
   }
-  
+
   .input-group .input:not(:last-child) {
     border-radius: var(--radius);
   }
-  
+
   .input-addon:first-child {
     border-radius: var(--radius) var(--radius) 0 0;
     border-right: 1px solid var(--color-input-border);
     border-bottom: 0;
   }
-  
+
   .input-addon:last-child {
     border-radius: 0 0 var(--radius) var(--radius);
     border-left: 1px solid var(--color-input-border);
@@ -508,7 +525,7 @@ select:focus {
 
 :root[data-theme="dark"] .input:focus {
   border-color: var(--color-input-border-focus);
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(96, 165, 250, 0.2),
     var(--shadow-1);
   background-color: var(--color-surface-elevated);
@@ -527,7 +544,7 @@ select:focus {
 
 :root[data-theme="dark"] .input--error:focus {
   border-color: var(--color-danger);
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(239, 68, 68, 0.2),
     var(--shadow-1);
 }
@@ -539,7 +556,7 @@ select:focus {
 
 :root[data-theme="dark"] .input--success:focus {
   border-color: var(--color-success);
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(16, 185, 129, 0.2),
     var(--shadow-1);
 }
@@ -551,7 +568,7 @@ select:focus {
 
 :root[data-theme="dark"] .input--warning:focus {
   border-color: var(--color-warning);
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(245, 158, 11, 0.2),
     var(--shadow-1);
 }
@@ -573,7 +590,7 @@ select:focus {
 
 :root[data-theme="dark"] .select:focus {
   border-color: var(--color-input-border-focus);
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(96, 165, 250, 0.2),
     var(--shadow-1);
 }
@@ -587,7 +604,7 @@ select:focus {
 
 :root[data-theme="dark"] .textarea:focus {
   border-color: var(--color-input-border-focus);
-  box-shadow: 
+  box-shadow:
     0 0 0 3px rgba(96, 165, 250, 0.2),
     var(--shadow-1);
 }

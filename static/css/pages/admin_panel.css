@@ -322,6 +322,17 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--space-3);
+    justify-items: center;
+    /* Centra los items si no llenan la fila */
+}
+
+/* Modificador para cuando solo hay 2 elementos para que no se vean vacíos */
+.admin-navigation-grid--2-items {
+    grid-template-columns: repeat(2, 1fr);
+    max-width: 400px;
+    /* Evita que crezcan infinito */
+    margin-left: auto;
+    margin-right: auto;
 }
 
 .nav-lite-link {
@@ -337,6 +348,9 @@
     text-decoration: none;
     color: var(--color-muted);
     transition: all 0.2s ease;
+    width: 100%;
+    /* Ocupa el espacio asignado por el grid */
+    min-height: 80px;
 }
 
 .nav-lite-link span {
@@ -357,8 +371,13 @@
 /* Responsive adjustments for the grid */
 @media (max-width: 480px) {
     .admin-navigation-grid {
-        grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
         gap: var(--space-2);
+    }
+
+    .admin-navigation-grid--2-items {
+        grid-template-columns: repeat(2, 1fr);
+        max-width: 100%;
     }
 
     .nav-lite-link {

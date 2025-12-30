@@ -150,6 +150,89 @@ class LoanRepository(BaseRepository[Prestamo]):
             """
         rows = execute_query(query, (limit, offset))
         return [self._row_to_entity(row) for row in rows]
+    
+    def get_paginated_with_count(
+        self,
+        page: int = 1,
+        per_page: int = 10,
+        include_all_states: bool = False,
+        search: str = "",
+        frecuencia: str = "",
+        estado_filtro: str = "todos"
+    ) -> tuple:
+        """
+        Obtiene préstamos paginados con conteo total.
+        
+        OPTIMIZACIÓN: Usa LIMIT/OFFSET a nivel SQL para evitar cargar
+        toda la base de datos en memoria.
+        
+        Args:
+            page: Número de página (1-indexed)
+            per_page: Resultados por página
+            include_all_states: Si incluir consolidados y refinanciados
+            search: Búsqueda por nombre de cliente
+            frecuencia: Filtro por frecuencia de pago
+            estado_filtro: Filtro por estado ('todos', 'activos', 'pagados', etc.)
+            
+        Returns:
+            Tupla (lista_prestamos, total_count, total_pages)
+        """
+        # Construir condiciones WHERE dinámicamente
+        conditions = []
+        params = []
+        
+        # Filtro de estados especiales
+        if not include_all_states and estado_filtro not in ('consolidados', 'refinanciados'):
+            conditions.append("COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')")
+        
+        # Filtro por estado específico
+        if estado_filtro == 'activos':
+            conditions.append("estado = 'activo'")
+        elif estado_filtro == 'pagados':
+            conditions.append("estado = 'pagado'")
+        elif estado_filtro == 'consolidados':
+            conditions.append("estado = 'consolidado'")
+        elif estado_filtro == 'refinanciados':
+            conditions.append("estado = 'refinanciado'")
+        
+        # Búsqueda por nombre
+        if search:
+            conditions.append("LOWER(nombre_cliente) LIKE ?")
+            params.append(f"%{search.lower()}%")
+        
+        # Filtro por frecuencia
+        if frecuencia:
+            conditions.append("frecuencia_pago = ?")
+            params.append(frecuencia)
+        
+        # Construir WHERE clause
+        where_clause = ""
+        if conditions:
+            where_clause = "WHERE " + " AND ".join(conditions)
+        
+        # Query para contar total
+        count_query = f"SELECT COUNT(*) FROM {self.table_name} {where_clause}"
+        count_result = execute_query(count_query, tuple(params), one=True)
+        total_count = count_result[0] if count_result else 0
+        
+        # Calcular paginación
+        total_pages = (total_count + per_page - 1) // per_page if total_count > 0 else 1
+        page = max(1, min(page, total_pages))
+        offset = (page - 1) * per_page
+        
+        # Query para obtener datos paginados
+        data_query = f"""
+            SELECT * FROM {self.table_name} 
+            {where_clause}
+            ORDER BY id DESC 
+            LIMIT ? OFFSET ?
+        """
+        data_params = tuple(params) + (per_page, offset)
+        rows = execute_query(data_query, data_params)
+        
+        prestamos = [self._row_to_entity(row) for row in rows]
+        
+        return prestamos, total_count, total_pages
 
     def get_active_loans(self) -> List[Prestamo]:
         """

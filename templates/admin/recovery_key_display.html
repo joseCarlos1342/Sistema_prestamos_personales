@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Su Clave de Recuperación - Panel de Administración{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/recovery_keys.css') }}?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="recovery-container">
+    <!-- Header -->
+    <header class="recovery-header">
+        <div class="recovery-header__icon bg-success color-success">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+        </div>
+        <div class="recovery-header__info">
+            <h1 class="recovery-header__title">¡Clave Generada!</h1>
+            <p class="recovery-header__subtitle">Guárdela en un lugar seguro</p>
+        </div>
+    </header>
+
+    <!-- Danger Alert -->
+    <div class="recovery-alert recovery-alert--danger">
+        <svg class="recovery-alert__icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <div class="recovery-alert__content">
+            <p class="recovery-alert__title">ATENCIÓN: Solo se muestra UNA VEZ</p>
+            <p class="recovery-alert__text">No cierre esta página sin copiar la clave.</p>
+        </div>
+    </div>
+
+    <!-- Key Display -->
+    <div class="recovery-key-display">
+        <p class="recovery-key-display__label">Recuperación:</p>
+        <code id="recovery-key" class="recovery-key-display__value">{{ recovery_key }}</code>
+    </div>
+
+    <!-- Copy Button -->
+    <button type="button" class="recovery-btn recovery-btn--outline mb-8" onclick="copyToClipboard()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        Copiar al Portapapeles
+    </button>
+
+    <!-- Instructions Card -->
+    <div class="recovery-card">
+        <div class="recovery-card__header">
+            <div class="recovery-card__header-icon bg-warning color-warning">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+            </div>
+            <h2 class="recovery-card__title">Siguientes Pasos</h2>
+        </div>
+        
+        <div class="recovery-card__body">
+            <ul class="recovery-instructions">
+                <li>Guarde esta clave en un lugar físico o gestor seguro.</li>
+                <li>Úsela solo si olvida sus preguntas de seguridad.</li>
+                <li>Cada clave es de un solo uso.</li>
+            </ul>
+            
+            <div class="recovery-actions mt-6">
+                <a href="{{ url_for('admin.admin_panel') }}" class="recovery-btn recovery-btn--success">
+                    He guardado mi clave - Continuar
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyToClipboard() {
+    const key = document.getElementById('recovery-key').textContent.trim();
+    navigator.clipboard.writeText(key).then(() => {
+        if (window.AlertSystem) window.AlertSystem.success('¡Copiada!');
+        else alert('¡Copiada!');
+    }).catch(err => {
+        const textArea = document.createElement('textarea');
+        textArea.value = key;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        if (window.AlertSystem) window.AlertSystem.success('¡Copiada!');
+        else alert('¡Copiada!');
+    });
+}
+</script>
+{% endblock %}

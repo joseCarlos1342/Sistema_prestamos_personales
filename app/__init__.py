@@ -2,7 +2,19 @@
 """
 Sistema de Préstamos Personales - Application Factory
 ====================================================
-Implementación del patrón Factory para la creación y configuración de la app Flask.
+
+Este módulo implementa el patrón Application Factory para inicializar
+y configurar la aplicación Flask. Centraliza la carga de:
+- Configuración (Environment variables)
+- Extensiones (CSRF, Auth)
+- Servicios del dominio (Audit, Backup)
+- Middlewares de seguridad
+- Blueprints (Rutas)
+- Manejo de errores global
+
+Best Practice:
+    El uso de factory permite crear múltiples instancias de la app
+    con diferentes configuraciones, ideal para testing y diferentes entornos.
 """
 
 import os
@@ -48,6 +60,15 @@ def create_app(config_name=None):
     except (ImportError, Exception):
         pass
     
+    # 3.5. Inicializar Pool de Conexiones a BD
+    try:
+        from app.infrastructure.database.pool import initialize_db_pool
+        db_path = app.config.get('DATABASE_PATH', 'database.sqlite')
+        initialize_db_pool(db_path, max_connections=10)
+        app.logger.info("Pool de conexiones de BD inicializado")
+    except Exception as e:
+        app.logger.warning(f"Pool de conexiones no disponible: {e}")
+    
     # 4. Middleware de Seguridad
     SecurityMiddleware(app, app.config.get('DATABASE_PATH', 'database.sqlite'))
     
@@ -78,19 +99,34 @@ def create_app(config_name=None):
 def register_context_processors(app):
     """Registra procesadores de contexto para inyectar variables en plantillas."""
     
+    # Cache simple para alertas (evita consulta a BD en cada request)
+    _alertas_cache = {'cantidad': 0, 'expires': 0}
+    
     @app.context_processor
     def inyectar_alertas():
-        """Inyecta el conteo de alertas y versión estática en todas las plantillas."""
-        from app.domain.services import get_statistics_service
-        try:
-            stats_svc = get_statistics_service()
-            alertas = stats_svc.obtener_alertas_sistema(solo_proximas=True)
-            cantidad = len(alertas)
-        except Exception:
-            cantidad = 0
+        """
+        Inyecta el conteo de alertas y versión estática en todas las plantillas.
+        
+        OPTIMIZACIÓN: Cache con TTL de 5 minutos para evitar consulta a BD
+        en cada request.
+        """
+        import time
+        now = time.time()
+        
+        # Verificar si el cache expiró (5 minutos = 300 segundos)
+        if now > _alertas_cache['expires']:
+            from app.domain.services import get_statistics_service
+            try:
+                stats_svc = get_statistics_service()
+                alertas = stats_svc.obtener_alertas_sistema(solo_proximas=True)
+                _alertas_cache['cantidad'] = len(alertas)
+                _alertas_cache['expires'] = now + 300  # 5 minutos
+            except Exception:
+                _alertas_cache['cantidad'] = 0
+                _alertas_cache['expires'] = now + 60  # Retry en 1 minuto si hay error
             
         return {
-            'cantidad_alertas': cantidad,
+            'cantidad_alertas': _alertas_cache['cantidad'],
             'static_version': app.config.get('STATIC_VERSION', '1.0.0')
         }
 
@@ -117,15 +153,26 @@ def register_template_filters(app):
 
     @app.template_filter('safe_html')
     def safe_html_filter(text):
-        """Filtro para HTML seguro, solo permite tags básicos."""
+        """
+        Filtro para HTML seguro usando bleach.
+        
+        Sanitiza HTML permitiendo solo un subconjunto seguro de tags
+        para prevenir ataques XSS (Cross-Site Scripting).
+        
+        Args:
+            text: Texto HTML potencialmente peligroso
+            
+        Returns:
+            HTML sanitizado con solo tags permitidos
+        """
         if not text:
             return ""
-        import re
-        # Permitir solo tags básicos seguros
-        allowed_tags = r'<(b|strong|i|em|u|br|p|span)(\s[^>]*)?>'
-        # Remover scripts y tags peligrosos
-        text = re.sub(r'<script[^>]*>.*?</script>', '', text, flags=re.IGNORECASE | re.DOTALL)
-        return text
+        import bleach
+        # Tags seguros permitidos (formato, estructura básica)
+        allowed_tags = ['b', 'strong', 'i', 'em', 'u', 'br', 'p', 'span']
+        # Atributos permitidos por tag (ninguno por defecto para máxima seguridad)
+        allowed_attrs = {}
+        return bleach.clean(text, tags=allowed_tags, attributes=allowed_attrs, strip=True)
 
 def register_error_handlers(app):
     """Registra los manejadores de errores globales."""

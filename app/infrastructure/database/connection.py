@@ -155,6 +155,9 @@ def execute_query(query: str, params: tuple = (), one: bool = False, dict_format
     """
     Ejecuta una consulta SELECT de forma segura.
     
+    OPTIMIZACIÓN: Usa Connection Pool cuando está disponible para
+    reutilizar conexiones y reducir overhead de I/O.
+    
     Args:
         query: Consulta SQL con placeholders (?)
         params: Parámetros para la consulta
@@ -164,6 +167,28 @@ def execute_query(query: str, params: tuple = (), one: bool = False, dict_format
     Returns:
         Lista de resultados o resultado único (si one=True)
     """
+    # Intentar usar el pool si está disponible
+    try:
+        from app.infrastructure.database.pool import get_db_pool
+        pool = get_db_pool()
+        with pool.get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
+            
+            if dict_format:
+                if one:
+                    return dict(results[0]) if results else None
+                return [dict(row) for row in results]
+                
+            if one:
+                return results[0] if results else None
+            return results
+    except Exception:
+        # Fallback a conexión directa si el pool no está disponible
+        pass
+    
+    # Implementación original sin pool
     with get_connection(readonly=True) as conn:
         cursor = conn.cursor()
         cursor.execute(query, params)

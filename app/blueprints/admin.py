@@ -65,13 +65,23 @@ def _get_login_attempts_today():
         return 0
 
 def _get_last_login():
-    """Obtiene la fecha del último login exitoso."""
+    """Obtiene la fecha del último login exitoso de forma legible."""
     try:
         from app.infrastructure.security.auth import get_auth_manager
         logs = get_auth_manager().get_security_logs(limit=50)
         for log in logs:
             if log[2] == 'login_success' and log[1] == session.get('username'):
-                return log[0]
+                fecha_raw = log[0]
+                # Intentar formatear la fecha si es un string ISO
+                try:
+                    # El formato es usualmente YYYY-MM-DD HH:MM:SS.mmmmmm
+                    dt = datetime.fromisoformat(fecha_raw.replace(' ', 'T'))
+                    
+                    # Formato amigable en español
+                    meses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+                    return f"{dt.day} de {meses[dt.month-1]}, {dt.strftime('%I:%M %p')}"
+                except:
+                    return fecha_raw[:19] # Fallback a formato corto si falla el parseo
         return None
     except Exception:
         return None
@@ -565,3 +575,102 @@ def info_sistema():
                          system=system_data, 
                          app=app_data, 
                          database=db_info)
+
+
+# =============================================================================
+# SISTEMA DE CLAVES DE RECUPERACIÓN
+# =============================================================================
+
+@bp.route("/security/recovery-key", methods=["GET"])
+@login_required
+def recovery_key_status():
+    """Muestra el estado de la clave de recuperación del usuario actual."""
+    from app.infrastructure.security.recovery_keys import get_user_recovery_info
+    
+    username = session.get('username')
+    recovery_info = get_user_recovery_info(username)
+    
+    return render_template('admin/recovery_key.html',
+                         recovery_info=recovery_info,
+                         username=username)
+
+
+@bp.route("/security/recovery-key/generate", methods=["POST"])
+@login_required
+@validate_csrf_token
+def generate_recovery_key():
+    """Genera una nueva clave de recuperación."""
+    from app.infrastructure.security.recovery_keys import (
+        generate_and_save_recovery_key,
+        get_user_recovery_info
+    )
+    from app.infrastructure.security.auth import get_auth_manager
+    
+    username = session.get('username')
+    password = request.form.get('password', '')
+    
+    # Verificar contraseña antes de generar clave
+    auth = get_auth_manager()
+    if not auth.verify_password(username, password):
+        flash('Contraseña incorrecta', 'danger')
+        return redirect(url_for('admin.recovery_key_status'))
+    
+    # Obtener user_id
+    recovery_info = get_user_recovery_info(username)
+    if not recovery_info:
+        flash('Usuario no encontrado', 'danger')
+        return redirect(url_for('admin.admin_panel'))
+    
+    # Generar nueva clave
+    new_key = generate_and_save_recovery_key(recovery_info['user_id'])
+    
+    if new_key:
+        # Registrar en log
+        log_repo = get_log_repository()
+        log_repo.registrar('RECOVERY_KEY_GENERATED', f'Clave de recuperación generada para {username}')
+        
+        # Mostrar la clave al usuario (una sola vez)
+        return render_template('admin/recovery_key_display.html',
+                             recovery_key=new_key,
+                             username=username)
+    else:
+        flash('Error generando clave de recuperación', 'danger')
+        return redirect(url_for('admin.recovery_key_status'))
+
+
+@bp.route("/security/reset-questions", methods=["GET", "POST"])
+@login_required
+def reset_security_questions():
+    """Permite resetear las preguntas de seguridad con la contraseña actual."""
+    from app.infrastructure.security.auth import get_auth_manager
+    from app.infrastructure.security.recovery_keys import clear_security_questions, get_user_recovery_info
+    
+    username = session.get('username')
+    
+    if request.method == "POST":
+        password = request.form.get('password', '')
+        
+        # Verificar contraseña
+        auth = get_auth_manager()
+        if not auth.verify_password(username, password):
+            flash('Contraseña incorrecta', 'danger')
+            return redirect(url_for('admin.reset_security_questions'))
+        
+        # Obtener user_id
+        recovery_info = get_user_recovery_info(username)
+        if not recovery_info:
+            flash('Usuario no encontrado', 'danger')
+            return redirect(url_for('admin.admin_panel'))
+        
+        # Eliminar preguntas actuales
+        if clear_security_questions(recovery_info['user_id']):
+            log_repo = get_log_repository()
+            log_repo.registrar('SECURITY_QUESTIONS_RESET', f'Preguntas de seguridad reseteadas para {username}')
+            
+            flash('Preguntas de seguridad eliminadas. Configure nuevas preguntas en su próximo inicio de sesión.', 'success')
+            return redirect(url_for('admin.admin_panel'))
+        else:
+            flash('Error eliminando preguntas de seguridad', 'danger')
+    
+    return render_template('admin/reset_security_questions.html', username=username)
+

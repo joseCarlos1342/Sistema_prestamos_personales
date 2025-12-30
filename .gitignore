@@ -10,6 +10,8 @@
 
 # Base de datos con información real
 database.sqlite
+database.sqlite-shm
+database.sqlite-wal
 database_test.sqlite
 *.db
 *.sqlite3
@@ -204,4 +206,7 @@ CLAUDE.md
 scripts/build_css.py
 scripts/frontend_audit.py
 scripts/__pycache__/
+
+# Planes de desarrollo internos
+backend_improvement_plan.md
 
