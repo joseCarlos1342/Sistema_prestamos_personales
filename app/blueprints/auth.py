@@ -301,11 +301,13 @@ def cambiar_password():
         
         auth_mgr = get_auth_manager()
         
-        if not auth_mgr.verify_password(username, current_password):
+        # Verificar contraseña actual usando authenticate (verify_password no existe)
+        success, _ = auth_mgr.authenticate(username, current_password)
+        if not success:
             flash("Contraseña actual incorrecta", "danger")
         elif new_password != confirm_password:
             flash("Contraseñas nuevas no coinciden", "danger")
-        elif auth_mgr.change_password(username, new_password):
+        elif auth_mgr.change_password(username, current_password, new_password):
             flash("Contraseña actualizada correctamente", "success")
             return redirect(url_for('dashboard.index'))
         else:

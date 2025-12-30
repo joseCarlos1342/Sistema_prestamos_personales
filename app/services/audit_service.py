@@ -88,16 +88,17 @@ class AuditSystem:
         }
 
     def _derive_encryption_key(self) -> str:
-        """Deriva una clave de cifrado desde la configuración de la app."""
+        """Deriva una clave de cifrado DETERMINISTA desde la configuración de la app."""
+        import base64
         try:
             from flask import current_app
             app_secret = current_app.config.get('SECRET_KEY', 'default-audit-key')
         except:
             app_secret = os.environ.get('SECRET_KEY', 'default-audit-key')
 
-        # Usar hash para crear clave consistente
+        # Usar hash para crear clave consistente (CORREGIDO: ahora se usa la derivada)
         key_material = hashlib.sha256(f"{app_secret}_audit_2024".encode()).digest()
-        return Fernet.generate_key().decode()
+        return base64.urlsafe_b64encode(key_material).decode()
 
     def _init_audit_database(self):
         """Inicializa la base de datos de auditoría."""

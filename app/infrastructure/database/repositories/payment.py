@@ -336,6 +336,7 @@ class PaymentRepository(BaseRepository[Abono]):
             ID del abono creado
         """
         query = """
+            INSERT INTO abonos 
             (prestamo_id, monto, fecha, tipo, observaciones,
              monto_capital, monto_interes, monto_interes_extra)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)

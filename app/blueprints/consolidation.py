@@ -20,6 +20,7 @@ from app.infrastructure.database.repositories import (
     get_log_repository
 )
 from app.domain.services import get_consolidation_service, get_financial_service
+from app.infrastructure.security.auth import login_required
 
 # Crear blueprint con prefijo /consolidacion
 bp = Blueprint('consolidation', __name__)
@@ -173,6 +174,7 @@ def _obtener_clientes_con_consolidaciones() -> List[str]:
 # =============================================================================
 
 @bp.route("/")
+@login_required
 def consolidacion_inicio():
     """Página principal de consolidación de préstamos."""
     clientes_elegibles = _obtener_clientes_elegibles_consolidacion()
@@ -184,6 +186,7 @@ def consolidacion_inicio():
 
 
 @bp.route("/cliente/<nombre_cliente>")
+@login_required
 def consolidacion_cliente(nombre_cliente: str):
     """Muestra los préstamos consolidables de un cliente específico."""
     consolidation_svc = get_consolidation_service()
@@ -207,6 +210,7 @@ def consolidacion_cliente(nombre_cliente: str):
 
 
 @bp.route("/simular", methods=["POST"])
+@login_required
 def consolidacion_simular():
     """Simula una consolidación."""
     consolidation_svc = get_consolidation_service()
@@ -235,6 +239,7 @@ def consolidacion_simular():
 
 
 @bp.route("/ejecutar", methods=["POST"])
+@login_required
 def consolidacion_ejecutar():
     """Ejecuta la consolidación de préstamos."""
     consolidation_svc = get_consolidation_service()
@@ -275,6 +280,7 @@ def consolidacion_ejecutar():
 
 
 @bp.route("/historial")
+@login_required
 def consolidacion_historial():
     """Muestra el historial completo de consolidaciones."""
     cliente_filtro = request.args.get("cliente", "").strip()
@@ -292,6 +298,7 @@ def consolidacion_historial():
 
 
 @bp.route("/detalle/<int:consolidacion_id>")
+@login_required
 def consolidacion_detalle(consolidacion_id: int):
     """Muestra detalles específicos de una consolidación."""
     svc = get_consolidation_service()
@@ -308,6 +315,7 @@ def consolidacion_detalle(consolidacion_id: int):
 
 
 @bp.route("/deshacer/<int:consolidacion_id>", methods=["POST"])
+@login_required
 def consolidacion_deshacer(consolidacion_id: int):
     """Deshace una consolidación."""
     svc = get_consolidation_service()

@@ -14,7 +14,7 @@ from typing import Dict, List, Any, Optional
 # Importar utilidades, validadores y seguridad
 from app.infrastructure.security.auth import login_required
 from app.infrastructure.security.middleware import rate_limit_forms, validate_csrf_token
-from app.domain.validators import validate_form, LoanValidator, PaymentValidator, safe_int_conversion
+from app.domain.validators import validate_form, LoanValidator, PaymentValidator, safe_int_conversion, InputValidator
 from app.infrastructure.logging.logger import logger
 from app.utils.safe_math import SafeMath
 
@@ -78,15 +78,15 @@ def nuevo_prestamo(validated_data=None):
             fecha_vencimiento = request.form.get("fecha_vencimiento")
             if fecha_vencimiento and not fecha_vencimiento.strip(): fecha_vencimiento = None
             
-            # NUEVO: Usar repositorio
+            # NUEVO: Usar repositorio con datos validados y sanitizados
             prestamo_id = loan_repo.create_loan(
-                nombre_cliente=request.form["nombre"].strip(),
+                nombre_cliente=validated_data["nombre"],
                 monto=float(monto),
                 interes=float(interes),
-                fecha=request.form["fecha"],
-                observaciones=request.form.get("observaciones", ""),
+                fecha=validated_data["fecha"],
+                observaciones=request.form.get("observaciones", "").strip(), # Observaciones sanitizadas manualmente si no están en validador
                 cuotas=cuotas,
-                frecuencia_pago=request.form.get("frecuencia", "mensual"),
+                frecuencia_pago=validated_data["frecuencia"],
                 fecha_vencimiento=fecha_vencimiento
             )
 
@@ -328,11 +328,11 @@ def editar_prestamo(prestamo_id: int):
     
     if request.method == "POST":
         try:
-            nombre = request.form.get("nombre", "").strip()
+            nombre = InputValidator.sanitize_string(request.form.get("nombre", ""), 100)
             monto = float(request.form.get("monto", 0))
             interes = float(request.form.get("interes", 0)) / 100
             fecha = request.form.get("fecha")
-            observaciones = request.form.get("observaciones", "")
+            observaciones = InputValidator.sanitize_string(request.form.get("observaciones", ""), 500)
             cuotas_raw = request.form.get("cuotas", "")
             cuotas = int(cuotas_raw) if cuotas_raw and cuotas_raw.strip() else None
             frecuencia = request.form.get("frecuencia", "mensual")

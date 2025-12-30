@@ -225,6 +225,7 @@ def flujo_caja_inicio():
 
 
 @bp.route("/detallado")
+@login_required
 def flujo_caja_detallado():
     """Vista detallada del flujo de caja día por día con paginación."""
     cashflow_svc = get_cashflow_service()
@@ -267,6 +268,7 @@ def flujo_caja_detallado():
 
 
 @bp.route("/movimiento", methods=["GET", "POST"])
+@login_required
 def flujo_caja_movimiento():
     """Gestiona el registro de movimientos manuales proyectados."""
     cashflow_svc = get_cashflow_service()
@@ -278,7 +280,17 @@ def flujo_caja_movimiento():
                 flash(datos['error'], "danger")
                 return redirect(request.url)
             
-            mov_id = cashflow_svc.registrar_movimiento(**datos['datos'])
+            # Filtrar argumentos que el servicio no acepta (recurrencia no implementada en backend aún)
+            datos_servicio = {
+                'fecha': datos['datos']['fecha'],
+                'tipo': datos['datos']['tipo'],
+                'concepto': datos['datos']['concepto'],
+                'monto': datos['datos']['monto'],
+                'cliente': datos['datos']['cliente'],
+                'observaciones': datos['datos']['observaciones']
+            }
+            
+            mov_id = cashflow_svc.registrar_movimiento(**datos_servicio)
             _registrar_log_movimiento(mov_id, datos['datos'])
             
             flash(
@@ -295,6 +307,7 @@ def flujo_caja_movimiento():
 
 
 @bp.route("/movimiento/<int:movimiento_id>/eliminar", methods=["POST"])
+@login_required
 def eliminar_movimiento_manual(movimiento_id: int):
     """Elimina un movimiento manual de flujo de caja."""
     cashflow_svc = get_cashflow_service()
@@ -309,6 +322,7 @@ def eliminar_movimiento_manual(movimiento_id: int):
 
 
 @bp.route("/analizar_prestamo", methods=["GET", "POST"])
+@login_required
 def flujo_caja_analizar_prestamo():
     """Analiza la viabilidad de un nuevo préstamo basado en flujo de caja."""
     analisis = None
@@ -357,6 +371,7 @@ def flujo_caja_analizar_prestamo():
 
 
 @bp.route("/configuracion", methods=["GET", "POST"])
+@login_required
 def flujo_caja_configuracion():
     """Gestiona la configuración del sistema de flujo de caja."""
     cashflow_svc = get_cashflow_service()
@@ -382,6 +397,7 @@ def flujo_caja_configuracion():
 
 
 @bp.route("/alertas")
+@login_required
 def flujo_caja_alertas():
     """Muestra las alertas de flujo de caja."""
     cashflow_svc = get_cashflow_service()
@@ -389,6 +405,7 @@ def flujo_caja_alertas():
 
 
 @bp.route("/alerta/<int:alerta_id>/marcar_leida", methods=["POST"])
+@login_required
 def flujo_caja_marcar_alerta_leida(alerta_id: int):
     """Marca una alerta como leída."""
     cashflow_svc = get_cashflow_service()

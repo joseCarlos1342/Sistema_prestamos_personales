@@ -75,17 +75,18 @@ def search_loans_api():
         if len(query) < 2:
             return jsonify({'results': []})
         
-        # Búsqueda por ID o nombre cliente
+        # Búsqueda por ID o nombre cliente (CORREGIDO: nombre_cliente no cliente_nombre)
         loans = loan_repo.get_all()
-        filtered = [l for l in loans if query.lower() in str(l.id) or query.lower() in l.cliente_nombre.lower()]
+        filtered = [l for l in loans if query.lower() in str(l.id) or query.lower() in l.nombre_cliente.lower()]
         
         results = []
         for l in filtered[:10]:
             monto_formateado = f"${l.monto:,.0f}" if l.monto else "N/A"
+            fecha_str = l.fecha.isoformat() if l.fecha else "N/A"
             results.append({
                 'id': l.id,
                 'title': f"Préstamo #{l.id}",
-                'subtitle': f"{l.cliente_nombre} • {monto_formateado} • {l.fecha[:10]}",
+                'subtitle': f"{l.nombre_cliente} • {monto_formateado} • {fecha_str[:10]}",
                 'type': 'loan', 
                 'url': f'/prestamo/{l.id}'
             })

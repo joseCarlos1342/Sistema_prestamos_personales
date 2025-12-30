@@ -19,6 +19,7 @@ from app.infrastructure.database.repositories import (
     get_log_repository
 )
 from app.domain.services import get_consolidation_service, get_financial_service
+from app.infrastructure.security.auth import login_required
 
 # Crear blueprint con prefijo /refinanciamiento
 bp = Blueprint('refinancing', __name__)
@@ -132,6 +133,7 @@ def _registrar_log_refinanciamiento(resultado: Dict, datos: Dict) -> None:
 # =============================================================================
 
 @bp.route("/")
+@login_required
 def refinanciamiento_inicio():
     """Página principal de refinanciamiento de préstamos."""
     page = request.args.get("page", 1, type=int)
@@ -154,6 +156,7 @@ def refinanciamiento_inicio():
 
 
 @bp.route("/cliente/<nombre_cliente>")
+@login_required
 def refinanciamiento_cliente(nombre_cliente: str):
     """Muestra los préstamos refinanciables de un cliente específico."""
     svc = get_consolidation_service()
@@ -174,6 +177,7 @@ def refinanciamiento_cliente(nombre_cliente: str):
 
 
 @bp.route("/simular", methods=["POST"])
+@login_required
 def refinanciamiento_simular():
     """Simula un refinanciamiento."""
     svc = get_consolidation_service()
@@ -202,6 +206,7 @@ def refinanciamiento_simular():
 
 
 @bp.route("/ejecutar", methods=["POST"])
+@login_required
 def refinanciamiento_ejecutar():
     """Ejecuta el refinanciamiento de un préstamo."""
     svc = get_consolidation_service()
@@ -232,6 +237,7 @@ def refinanciamiento_ejecutar():
 
 
 @bp.route("/historial")
+@login_required
 def refinanciamiento_historial():
     """Muestra el historial completo de refinanciamientos."""
     page = request.args.get("page", 1, type=int)
@@ -261,6 +267,7 @@ def refinanciamiento_historial():
 
 
 @bp.route("/detalle/<int:refinanciamiento_id>")
+@login_required
 def refinanciamiento_detalle(refinanciamiento_id: int):
     """Muestra detalles específicos de un refinanciamiento."""
     svc = get_consolidation_service()
@@ -274,6 +281,7 @@ def refinanciamiento_detalle(refinanciamiento_id: int):
 
 
 @bp.route("/detalle/<int:refinanciamiento_id>/exportar")
+@login_required
 def exportar_comprobante_refinanciamiento(refinanciamiento_id: int):
     """Genera y descarga comprobante de refinanciamiento como PDF."""
     from flask_weasyprint import HTML, render_pdf
@@ -302,6 +310,7 @@ def exportar_comprobante_refinanciamiento(refinanciamiento_id: int):
     # Retornar PDF
     return render_pdf(HTML(string=html_content), download_filename=filename)
 @bp.route("/deshacer/<int:refinanciamiento_id>", methods=["POST"])
+@login_required
 def refinanciamiento_deshacer(refinanciamiento_id: int):
     """Deshace un refinanciamiento."""
     svc = get_consolidation_service()

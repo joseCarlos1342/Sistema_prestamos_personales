@@ -327,7 +327,9 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
 @login_required
 def lista_clientes():
     """Muestra la lista de clientes con sus puntajes y estadísticas."""
-    actualizar_puntajes_todos_clientes()
+    # Solo sincronizar clientes desde préstamos (NO recalcular puntajes en cada carga)
+    # La actualización masiva ahora se hace manualmente desde /clientes/actualizar_todos
+    _sincronizar_clientes_desde_prestamos()
     
     filtros = _obtener_filtros_clientes()
     clientes = _obtener_clientes_filtrados(filtros)
@@ -339,6 +341,23 @@ def lista_clientes():
         estadisticas=estadisticas,
         **filtros
     )
+
+
+def _sincronizar_clientes_desde_prestamos():
+    """Sincroniza clientes nuevos desde préstamos sin recalcular puntajes (operación liviana)."""
+    from app.infrastructure.database.connection import execute_query
+    client_repo = get_client_repository()
+    
+    # Solo descubrir nombres que aún no existen en la tabla clientes
+    query_nuevos = """
+        SELECT DISTINCT p.nombre_cliente 
+        FROM prestamos p 
+        WHERE NOT EXISTS (SELECT 1 FROM clientes c WHERE c.nombre = p.nombre_cliente)
+    """
+    nuevos = [row[0] for row in execute_query(query_nuevos)]
+    
+    for nombre in nuevos:
+        client_repo.get_or_create(nombre)
 
 
 @bp.route("/<nombre>")

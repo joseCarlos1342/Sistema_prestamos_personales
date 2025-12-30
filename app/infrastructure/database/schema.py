@@ -198,6 +198,7 @@ TABLES = {
 
 INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_prestamos_estado ON prestamos(estado)",
+    "CREATE INDEX IF NOT EXISTS idx_prestamos_cliente ON prestamos(nombre_cliente)",  # Optimiza búsquedas por cliente
     "CREATE INDEX IF NOT EXISTS idx_abonos_prestamo_id ON abonos(prestamo_id)",
     "CREATE INDEX IF NOT EXISTS idx_logs_fecha ON logs(fecha)",
     "CREATE INDEX IF NOT EXISTS idx_active_sessions_token ON active_sessions(session_token)",

@@ -278,8 +278,6 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
         'cantidad_rotacion': [m['cantidad'] for m in rotacion][::-1]
     }
 
-    return render_template("dashboard/dashboard_unificado.html", **context)
-
 
 @bp.route("/alertas")
 @login_required
