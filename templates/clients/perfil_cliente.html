@@ -118,9 +118,9 @@
                                     <tr>
                                         <td class="payment-schedule__cuota">{{ cuota.nro }}/{{ p.cuotas_proyectadas|length }}</td>
                                         <td>{{ cuota.fecha }}</td>
-                                        <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.capital) }}</td>
-                                        <td class="payment-schedule__monto">${{ "{:,.2f}".format(cuota.interes) }}</td>
-                                        <td class="payment-schedule__total">${{ "{:,.2f}".format(cuota.total) }}</td>
+                                        <td class="payment-schedule__monto">${{ "{:,.0f}".format(cuota.capital) }}</td>
+                                        <td class="payment-schedule__monto">${{ "{:,.0f}".format(cuota.interes) }}</td>
+                                        <td class="payment-schedule__total">${{ "{:,.0f}".format(cuota.total) }}</td>
                                         <td class="payment-schedule__estado">
                                             {% if cuota.estado == 'Pagada' %}
                                             <span class="status-badge status-badge--paid">
