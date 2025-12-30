@@ -9,7 +9,15 @@ El ClientRepository proporciona acceso a datos de clientes.
 """
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file, current_app
-from flask_weasyprint import HTML, render_pdf
+try:
+    from flask_weasyprint import HTML, render_pdf
+    WEASYPRINT_AVAILABLE = True
+except (ImportError, OSError):
+    # OSError puede ocurrir si faltan librerías del sistema como libpango
+    WEASYPRINT_AVAILABLE = False
+    HTML = None
+    render_pdf = None
+
 from app.infrastructure.security.auth import login_required
 from datetime import date, datetime
 from typing import Dict, List, Any, Optional, Tuple
@@ -437,6 +445,10 @@ def cliente_detalle_avanzado(nombre: str):
 @login_required
 def exportar_reporte_cliente_v2(nombre: str):
     """Genera y descarga reporte premium detallado del cliente usando WeasyPrint (HTML)."""
+    if not WEASYPRINT_AVAILABLE:
+        flash("El módulo de reportes PDF no está disponible. Contacte al administrador. (Falta WeasyPrint/Pango)", "warning")
+        return redirect(url_for("clients.cliente_detalle_avanzado", nombre=nombre))
+
     try:
         risk_svc = get_risk_service()
         client_repo = get_client_repository()
