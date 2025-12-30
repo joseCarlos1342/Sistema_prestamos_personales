@@ -46,26 +46,40 @@
 
 @media (min-width: 1024px) {
     .profile-grid {
-        grid-template-columns: 2fr 1fr;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        /* Lista flexible, Perfil fijo */
+        grid-template-rows: auto 1fr;
+        /* Row 1: Header, Row 2: Content */
+        align-items: start;
     }
 }
 
-/* ===== MAIN CONTENT AREA (Left column) ===== */
-.profile-main {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
+/* .profile-main REMOVED - Elements are now direct grid children */
+
+/* ===== GRID AREAS ASSIGNMENT ===== */
+.section-header {
+    /* Mobile: Default order */
     order: 2;
-    overflow-x: hidden;
-    /* Contain table overflow */
-    min-width: 0;
-    /* Allow shrinking in grid */
+}
+
+.loans-list {
+    /* Mobile: Default order */
+    order: 3;
 }
 
 @media (min-width: 1024px) {
-    .profile-main {
-        order: 1;
-        /* Desktop: left side */
+
+    /* Desktop: Positioning */
+    .section-header {
+        grid-column: 1 / 2;
+        grid-row: 1;
+        margin-bottom: 0;
+        /* Let grid gap handle spacing */
+    }
+
+    .loans-list {
+        grid-column: 1 / 2;
+        grid-row: 2;
     }
 }
 
@@ -74,34 +88,36 @@
     display: flex;
     flex-direction: column;
     gap: 0;
-    /* Cards are visually connected */
+    /* Mobile: First */
     order: 1;
-    /* Mobile: on top */
     align-self: start;
-    /* CRITICAL: Top alignment with filter tabs */
     position: sticky;
     top: var(--space-10);
 }
 
 @media (min-width: 1024px) {
     .profile-sidebar {
-        order: 2;
+        /* Desktop: Right column, starting at Row 2 (aligned with Table) */
+        grid-column: 2 / 3;
+        grid-row: 2;
         margin-top: 0;
-        /* Align with section title */
+        order: unset;
     }
 }
 
 /* ===== SECTION HEADER ===== */
 .section-header {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
     gap: var(--space-4);
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     padding: 0;
+    margin-bottom: var(--space-6);
+    /* Espacio extra antes de la tabla */
 }
 
 .section-header__content {
@@ -691,7 +707,7 @@
 }
 
 .stat-mini {
-    padding: var(--space-3);
+    padding: var(--space-2);
     border-radius: var(--radius-lg);
     background: rgba(0, 0, 0, 0.2);
 }
@@ -702,10 +718,11 @@
 }
 
 .stat-mini__label {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: var(--font-weight-medium);
     color: var(--profile-text-muted);
     margin-bottom: var(--space-1);
+    white-space: nowrap;
 }
 
 .stat-mini--warning .stat-mini__label {
@@ -713,10 +730,13 @@
 }
 
 .stat-mini__value {
-    font-size: var(--fs-500);
+    font-size: 0.95rem;
+    /* Reducido */
     font-family: var(--font-mono);
     font-weight: var(--font-weight-bold);
     color: #d1d5db;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .stat-mini--warning .stat-mini__value {
@@ -767,8 +787,38 @@
     }
 
     /* Grid Layout - Single Column */
+    /* Grid Layout - Single Column Reset for Mobile */
     .profile-grid {
+        display: flex;
+        /* Usar Flex en móvil para control total */
+        flex-direction: column;
+        grid-template-columns: none;
+        /* Desactivar grid columns */
+        grid-template-rows: none;
         gap: var(--space-5);
+    }
+
+    /* Reset Grid Items for Mobile Flex Layout */
+    .section-header,
+    .loans-list,
+    .profile-sidebar {
+        grid-column: auto !important;
+        grid-row: auto !important;
+        width: 100%;
+    }
+
+    /* Asegurar orden correcto en móvil */
+    .profile-sidebar {
+        order: 1;
+        position: static;
+    }
+
+    .section-header {
+        order: 2;
+    }
+
+    .loans-list {
+        order: 3;
     }
 
     /* Section Header */
