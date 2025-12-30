@@ -266,7 +266,8 @@ class PaymentRepository(BaseRepository[Abono]):
             Suma de abonos reales del mes actual
         """
         query = """
-            SELECT COALESCE(SUM(monto), 0) FROM abonos 
+            SELECT COALESCE(SUM(COALESCE(monto_capital, 0) + COALESCE(monto_interes, 0)), 0) 
+            FROM abonos 
             WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', 'now')
             AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
         """
