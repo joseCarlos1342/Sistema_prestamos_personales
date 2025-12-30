@@ -200,6 +200,8 @@ app/infrastructure/security/temp/
 .gemini/
 CLAUDE.md
 
-# Herramientas de desarrollo y mantenimiento
-scripts/
+# Herramientas de desarrollo (locales)
+scripts/build_css.py
+scripts/frontend_audit.py
+scripts/__pycache__/
 
