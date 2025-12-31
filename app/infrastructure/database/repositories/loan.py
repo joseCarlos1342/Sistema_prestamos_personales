@@ -49,6 +49,10 @@ class LoanRepository(BaseRepository[Prestamo]):
             if val is None:
                 return Decimal("0")
             return Decimal(str(val))
+        
+        # Convertir cuotas 0 a None (para préstamos creados offline)
+        cuotas_raw = row['cuotas'] if hasattr(row, 'keys') else (row[6] if len(row) > 6 else None)
+        cuotas = None if cuotas_raw is None or cuotas_raw <= 0 else cuotas_raw
 
         return Prestamo(
             id=row['id'] if hasattr(row, 'keys') else row[0],
@@ -57,7 +61,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             interes=to_decimal(row['interes'] if hasattr(row, 'keys') else row[3]),
             fecha=self._parse_date(row['fecha'] if hasattr(row, 'keys') else row[4]),
             observaciones=row['observaciones'] if hasattr(row, 'keys') else row[5] or "",
-            cuotas=row['cuotas'] if hasattr(row, 'keys') else (row[6] if len(row) > 6 else None),
+            cuotas=cuotas,
             frecuencia_pago=self._parse_frecuencia(
                 row['frecuencia_pago'] if hasattr(row, 'keys') else (row[7] if len(row) > 7 else None)
             ),

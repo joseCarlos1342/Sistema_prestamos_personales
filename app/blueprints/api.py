@@ -393,14 +393,17 @@ def sync_offline_loan():
             logging.warning(f"[Offline Sync] {error_msg}")
             return jsonify({'success': False, 'error': error_msg}), 400
         
-        # Crear el préstamo
+        # Crear el préstamo (convertir cuotas 0 a None)
+        cuotas_value = int(data.get('cuotas', 0))
+        cuotas_final = None if cuotas_value <= 0 else cuotas_value
+        
         prestamo_id = loan_repo.create_loan(
             nombre_cliente=data['nombre_cliente'],
             monto=float(data['monto']),
             interes=float(data['interes']) / 100 if float(data['interes']) > 1 else float(data['interes']),
             fecha=data['fecha'],
             observaciones=data.get('observaciones', ''),
-            cuotas=int(data.get('cuotas', 0)),
+            cuotas=cuotas_final,
             frecuencia_pago=data.get('frecuencia_pago', 'mensual'),
             fecha_vencimiento=data.get('fecha_vencimiento')
         )
