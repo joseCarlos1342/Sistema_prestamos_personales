@@ -363,7 +363,7 @@
         // Función REAL para verificar conexión (hace un fetch)
         async function checkRealConnection() {
             try {
-                const response = await fetch('/api/offline/sync-status', {
+                const response = await fetch('/api/ping', {
                     method: 'GET',
                     cache: 'no-store',
                     headers: { 'Cache-Control': 'no-cache' }

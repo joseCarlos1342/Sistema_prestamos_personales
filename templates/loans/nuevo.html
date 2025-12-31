@@ -325,7 +325,7 @@
         async function checkRealConnection() {
             try {
                 // Intentar fetch a un endpoint ligero del servidor
-                const response = await fetch('/api/offline/sync-status', {
+                const response = await fetch('/api/ping', {
                     method: 'GET',
                     cache: 'no-store',
                     headers: { 'Cache-Control': 'no-cache' }

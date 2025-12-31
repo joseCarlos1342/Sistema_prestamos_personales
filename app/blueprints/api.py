@@ -32,6 +32,15 @@ def handle_api_error(e, endpoint="unknown"):
     return jsonify({'error': 'Error interno del servidor'}), 500
 
 # =============================================================================
+# PING / HEALTH CHECK
+# =============================================================================
+
+@bp.route("/ping")
+def api_ping():
+    """Endpoint simple para verificar conexión (no requiere login)."""
+    return jsonify({'pong': True, 'online': True})
+
+# =============================================================================
 # RUTAS DE BÚSQUEDA
 # =============================================================================
 
