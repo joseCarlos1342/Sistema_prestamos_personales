@@ -82,6 +82,14 @@ def create_app(config_name=None):
     # 5. Registrar Blueprints
     register_blueprints(app)
     
+    # Exentar vistas de la API marcadas como exentas de CSRF
+    try:
+        from app.blueprints.api import get_csrf_exempt_views
+        for view in get_csrf_exempt_views():
+            csrf.exempt(view)
+    except Exception as e:
+        app.logger.warning(f"Error registrando exenciones CSRF: {e}")
+    
     # 6. Inicializar Base de Datos (Esquema y Migraciones)
     try:
         from app.infrastructure.database.schema import init_database

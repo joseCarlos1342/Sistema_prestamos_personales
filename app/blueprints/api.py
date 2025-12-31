@@ -6,6 +6,7 @@ Endpoints para búsqueda, lazy loading y estadísticas del dashboard.
 """
 
 from flask import Blueprint, request, jsonify
+from flask_wtf.csrf import CSRFProtect
 from functools import wraps
 
 # =============================================================================
@@ -25,6 +26,18 @@ from app.infrastructure.security.auth import login_required
 # Crear blueprint con prefijo /api
 bp = Blueprint('api', __name__)
 
+# Lista de vistas exentas de CSRF (se registran después)
+_csrf_exempt_views = []
+
+def csrf_exempt_api(f):
+    """Marca una vista como exenta de verificación CSRF."""
+    _csrf_exempt_views.append(f)
+    return f
+
+def get_csrf_exempt_views():
+    """Retorna las vistas que deben ser exentas de CSRF."""
+    return _csrf_exempt_views
+
 def handle_api_error(e, endpoint="unknown"):
     """Maneja errores de API de forma segura."""
     import logging
@@ -36,6 +49,7 @@ def handle_api_error(e, endpoint="unknown"):
 # =============================================================================
 
 @bp.route("/ping")
+@csrf_exempt_api
 def api_ping():
     """Endpoint simple para verificar conexión (no requiere login)."""
     return jsonify({'pong': True, 'online': True})
@@ -281,7 +295,7 @@ def get_offline_loans():
                 'interes': float(loan.interes) if loan.interes else 0,
                 'fecha': loan.fecha.isoformat() if loan.fecha else None,
                 'fecha_vencimiento': loan.fecha_vencimiento.isoformat() if loan.fecha_vencimiento else None,
-                'frecuencia_pago': loan.frecuencia_pago or 'mensual',
+                'frecuencia_pago': loan.frecuencia_pago.value if hasattr(loan.frecuencia_pago, 'value') else (loan.frecuencia_pago or 'mensual'),
                 'cuotas': loan.cuotas or 0,
                 'saldo_pendiente': saldo_pendiente,
                 'estado': 'activo' if saldo_pendiente > 0 else 'pagado',
@@ -309,26 +323,18 @@ def get_offline_clients():
     client_repo = get_client_repository()
     
     try:
-        clients = client_repo.get_all()
+        # Usar el método que ya calcula estadísticas en tiempo real
+        clients_data = client_repo.get_all_with_stats()
         
-        clients_data = []
-        for client in clients:
-            # Solo incluir clientes con préstamos activos
-            if client.prestamos_activos and client.prestamos_activos > 0:
-                clients_data.append({
-                    'nombre': client.nombre,
-                    'puntaje_crediticio': client.puntaje_crediticio or 0,
-                    'categoria_riesgo': client.categoria_riesgo or 'medio',
-                    'prestamos_activos': client.prestamos_activos,
-                    'total_prestado': float(client.total_prestado) if client.total_prestado else 0
-                })
+        # Filtrar solo clientes con préstamos activos (como antes)
+        filtered_clients = [c for c in clients_data if c.get('prestamos_activos', 0) > 0]
         
         from datetime import datetime
         return jsonify({
             'success': True,
             'version': datetime.utcnow().isoformat() + 'Z',
-            'clients': clients_data,
-            'count': len(clients_data)
+            'clients': filtered_clients,
+            'count': len(filtered_clients)
         })
         
     except Exception as e:
@@ -362,6 +368,7 @@ def get_sync_status():
 
 
 @bp.route("/offline/sync/loan", methods=['POST'])
+@csrf_exempt_api
 @login_required
 def sync_offline_loan():
     """
@@ -437,6 +444,7 @@ def sync_offline_loan():
 
 
 @bp.route("/offline/sync/payment", methods=['POST'])
+@csrf_exempt_api
 @login_required
 def sync_offline_payment():
     """
