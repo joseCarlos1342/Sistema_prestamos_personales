@@ -86,10 +86,15 @@ document.addEventListener("DOMContentLoaded", function () {
     const currentPath = window.location.pathname;
 
     document.querySelectorAll(".nav-link").forEach((link, index) => {
-        const linkPath = new URL(link.href).pathname;
-        if (linkPath === currentPath) {
-            link.setAttribute("aria-current", "page");
-            link.classList.add("active");
+        try {
+            if (!link.href || link.href === '#' || link.href === '') return;
+            const linkPath = new URL(link.href).pathname;
+            if (linkPath === currentPath) {
+                link.setAttribute("aria-current", "page");
+                link.classList.add("active");
+            }
+        } catch (e) {
+            console.warn('[UI] Error parsing nav link href:', e.message);
         }
         // Usar clase CSS en lugar de inline styles
         link.classList.add("nav-link-interactive");
