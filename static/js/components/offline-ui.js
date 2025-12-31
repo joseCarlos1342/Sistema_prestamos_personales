@@ -195,6 +195,7 @@ const OfflineUI = (function () {
             pendingPanel.style.left = newX + 'px';
             pendingPanel.style.top = newY + 'px';
             pendingPanel.style.right = 'auto';
+            pendingPanel.style.bottom = 'auto';
         };
 
         const endDrag = () => {
@@ -221,20 +222,19 @@ const OfflineUI = (function () {
         // Cambios de conexión
         window.addEventListener('online', () => {
             updateConnectionStatus(true);
-            showToast('Conexión restaurada', 'success');
-            // Intentar sincronizar automáticamente
+            // Silencioso: Intentar sincronizar automáticamente sin molestar
             setTimeout(triggerSync, 1000);
         });
 
         window.addEventListener('offline', () => {
             updateConnectionStatus(false);
-            showToast('Sin conexión - Modo offline activado', 'warning');
+            // Silencioso: El indicador visual es suficiente
         });
 
         // Eventos del OfflineStore
         window.addEventListener('offlineOperationQueued', async (e) => {
             await updatePendingCount();
-            showToast('Operación guardada para sincronizar', 'info');
+            if (window.Alerts) window.Alerts.info('Operación guardada para sincronizar');
         });
 
         window.addEventListener('offlineOperationSynced', async (e) => {
@@ -243,14 +243,14 @@ const OfflineUI = (function () {
         });
 
         window.addEventListener('offlineOperationFailed', async (e) => {
-            showToast(`Error al sincronizar: ${e.detail.error}`, 'error');
+            if (window.Alerts) window.Alerts.error(`Error al sincronizar: ${e.detail.error}`);
         });
 
         // Mensajes del Service Worker
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.addEventListener('message', (event) => {
                 if (event.data.type === 'SYNC_SUCCESS') {
-                    showToast('Datos sincronizados correctamente', 'success');
+                    if (window.Alerts) window.Alerts.success('Datos sincronizados correctamente');
                     updatePendingCount();
                 }
                 if (event.data.type === 'SYNC_COMPLETE') {
@@ -448,7 +448,7 @@ const OfflineUI = (function () {
      */
     async function triggerSync() {
         if (!navigator.onLine) {
-            showToast('Sin conexión - No se puede sincronizar', 'warning');
+            if (window.Alerts) window.Alerts.warning('Sin conexión - No se puede sincronizar');
             return;
         }
 
@@ -472,16 +472,20 @@ const OfflineUI = (function () {
             }
 
             // También sincronizar operaciones del OfflineStore
-            await syncPendingOperations();
+            const syncedCount = await syncPendingOperations();
 
-            showToast('Sincronización completada', 'success');
+            if (syncedCount > 0 && window.Alerts) {
+                window.Alerts.success(`Sincronización completada: ${syncedCount} operaciones subidas`);
+            }
+
             await updatePendingCount();
             await refreshPendingList();
             await updateLastSyncTime();
 
         } catch (e) {
             console.error('[OfflineUI] Error en sincronización:', e);
-            showToast('Error durante la sincronización', 'error');
+            // Solo mostrar error si fue una acción manual (click en botón) o el error es crítico
+            if (btn && window.Alerts) window.Alerts.error('Error durante la sincronización');
         } finally {
             if (btn) {
                 btn.disabled = false;
@@ -511,16 +515,16 @@ const OfflineUI = (function () {
 
         if (pending.length === 0) {
             console.log('[OfflineUI] No hay operaciones pendientes');
-            return;
+            return 0;
         }
 
+        let successCount = 0;
         // Obtener token CSRF una sola vez
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
         if (!csrfToken) {
             console.error('[OfflineUI] Token CSRF no encontrado - sincronización abortada');
-            showToast('Error de seguridad: Token CSRF no disponible', 'error');
-            return;
+            return 0;
         }
 
         console.log('[OfflineUI] Token CSRF obtenido correctamente');
@@ -565,7 +569,8 @@ const OfflineUI = (function () {
                     const result = await response.json();
                     console.log('[OfflineUI] Sincronización exitosa:', result);
                     await OfflineStore.markOperationSynced(op.id, result);
-                    showToast(`${op.type === 'CREATE_LOAN' ? 'Préstamo' : 'Abono'} sincronizado`, 'success');
+                    successCount++;
+                    // No mostramos toast individual para no saturar si son muchos
                 } else {
                     const errorText = await response.text();
                     console.error(`[OfflineUI] Error del servidor: ${response.status}`, errorText);
@@ -575,47 +580,13 @@ const OfflineUI = (function () {
             } catch (e) {
                 console.error(`[OfflineUI] Error sincronizando operación ${op.id}:`, e);
                 await OfflineStore.markOperationFailed(op.id, e.message);
-                showToast(`Error sincronizando: ${e.message}`, 'error');
             }
         }
+
+        return successCount;
     }
 
-    /**
-     * Muestra una notificación toast
-     */
-    function showToast(message, type = 'info') {
-        // Remover toast anterior si existe
-        const existing = document.querySelector('.offline-toast');
-        if (existing) existing.remove();
 
-        const toast = document.createElement('div');
-        toast.className = `offline-toast offline-toast-${type}`;
-
-        const icons = {
-            success: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
-            error: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
-            warning: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><circle cx="12" cy="17" r="1"/></svg>',
-            info: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><circle cx="12" cy="8" r="0.5" fill="currentColor"/></svg>'
-        };
-
-        toast.innerHTML = `
-            ${icons[type] || icons.info}
-            <span>${message}</span>
-        `;
-
-        document.body.appendChild(toast);
-
-        // Animar entrada
-        requestAnimationFrame(() => {
-            toast.classList.add('visible');
-        });
-
-        // Auto-remover después de 4 segundos
-        setTimeout(() => {
-            toast.classList.remove('visible');
-            setTimeout(() => toast.remove(), 300);
-        }, 4000);
-    }
 
     /**
      * Actualiza toda la UI
@@ -633,7 +604,6 @@ const OfflineUI = (function () {
     return {
         init,
         updateUI,
-        showToast,
         triggerSync,
         updatePendingCount,
         refreshPendingList

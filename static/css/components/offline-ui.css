@@ -178,10 +178,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem 1.25rem;
+    padding: 1.25rem 1.5rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(124, 58, 237, 0.05));
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(124, 58, 237, 0.1));
     cursor: grab;
+    backdrop-filter: blur(5px);
 }
 
 .offline-panel-header h3 {
@@ -372,55 +373,7 @@
     color: var(--text-tertiary, #6b7280);
 }
 
-/* =============================================================================
-   TOAST NOTIFICATIONS
-   ============================================================================= */
 
-.offline-toast {
-    position: fixed;
-    bottom: 6rem;
-    left: 50%;
-    transform: translateX(-50%) translateY(20px);
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.875rem 1.25rem;
-    border-radius: 12px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-    z-index: 10000;
-    opacity: 0;
-    transition: all 0.3s ease;
-    max-width: calc(100% - 2rem);
-}
-
-.offline-toast.visible {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-}
-
-.offline-toast-success {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.9));
-    color: white;
-}
-
-.offline-toast-error {
-    background: linear-gradient(135deg, rgba(239, 68, 68, 0.9), rgba(220, 38, 38, 0.9));
-    color: white;
-}
-
-.offline-toast-warning {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.9), rgba(217, 119, 6, 0.9));
-    color: white;
-}
-
-.offline-toast-info {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.9), rgba(37, 99, 235, 0.9));
-    color: white;
-}
 
 /* =============================================================================
    OFFLINE FORM STATES
@@ -517,11 +470,21 @@
     .offline-pending-panel {
         top: auto;
         bottom: 8.5rem;
-        /* Subir panel para estar encima del indicador */
         right: 0.5rem;
         left: 0.5rem;
-        width: auto;
+        width: calc(100% - 1rem);
+        /* Full width minus margins */
+        max-width: 340px;
+        /* Keep it consistent with desktop */
         max-height: 50vh;
+        margin: 0 auto;
+    }
+
+    .offline-pending-panel.dragging {
+        margin: 0;
+        width: 340px;
+        /* Restore width when dragging */
+        max-width: 90vw;
     }
 
     .offline-toast {
@@ -543,27 +506,67 @@
 [data-theme="light"] .offline-pending-panel,
 .light-mode .offline-pending-panel {
     background: #ffffff;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
 }
 
 [data-theme="light"] .offline-panel-header,
 .light-mode .offline-panel-header {
-    border-bottom-color: rgba(0, 0, 0, 0.05);
+    background: linear-gradient(135deg, #f5f3ff, #ede9fe);
+    border-bottom: 1px solid #e5e7eb;
+}
+
+[data-theme="light"] .offline-panel-header h3,
+.light-mode .offline-panel-header h3 {
+    color: #5b21b6;
+    /* Violet darker */
+}
+
+[data-theme="light"] .offline-panel-close,
+.light-mode .offline-panel-close {
+    color: #6b7280;
+}
+
+[data-theme="light"] .offline-panel-close:hover,
+.light-mode .offline-panel-close:hover {
+    background: rgba(124, 58, 237, 0.1);
+    color: #4c1d95;
+}
+
+[data-theme="light"] .offline-empty-state,
+.light-mode .offline-empty-state {
+    color: #4b5563;
+}
+
+[data-theme="light"] .offline-empty-state p,
+.light-mode .offline-empty-state p {
+    color: #6b7280;
+    font-weight: 500;
 }
 
 [data-theme="light"] .offline-operation-item,
 .light-mode .offline-operation-item {
-    background: rgba(0, 0, 0, 0.02);
-    border-color: rgba(0, 0, 0, 0.05);
+    background: #f9fafb;
+    border-color: #f3f4f6;
 }
 
 [data-theme="light"] .offline-operation-item:hover,
 .light-mode .offline-operation-item:hover {
-    background: rgba(0, 0, 0, 0.04);
+    background: #f3f4f6;
+    border-color: #8b5cf6;
+}
+
+[data-theme="light"] .offline-operation-type,
+.light-mode .offline-operation-type {
+    color: #111827;
 }
 
 [data-theme="light"] .offline-panel-footer,
 .light-mode .offline-panel-footer {
-    background: rgba(0, 0, 0, 0.02);
-    border-top-color: rgba(0, 0, 0, 0.05);
+    background: #f9fafb;
+    border-top: 1px solid #e5e7eb;
+}
+
+[data-theme="light"] .offline-last-sync,
+.light-mode .offline-last-sync {
+    color: #6b7280;
 }
