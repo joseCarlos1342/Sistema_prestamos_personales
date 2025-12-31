@@ -52,7 +52,15 @@ class LoanRepository(BaseRepository[Prestamo]):
         
         # Convertir cuotas 0 a None (para préstamos creados offline)
         cuotas_raw = row['cuotas'] if hasattr(row, 'keys') else (row[6] if len(row) > 6 else None)
-        cuotas = None if cuotas_raw is None or cuotas_raw <= 0 else cuotas_raw
+        # Manejar casos: None, string vacío, "0", 0, etc.
+        if cuotas_raw is None or cuotas_raw == '' or cuotas_raw == 'None':
+            cuotas = None
+        else:
+            try:
+                cuotas_int = int(cuotas_raw)
+                cuotas = None if cuotas_int <= 0 else cuotas_int
+            except (ValueError, TypeError):
+                cuotas = None
 
         return Prestamo(
             id=row['id'] if hasattr(row, 'keys') else row[0],
