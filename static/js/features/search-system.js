@@ -36,6 +36,11 @@ class AdvancedSearchSystem {
     }
 
     setupSearchInput(input, options = {}) {
+        if (input.dataset.search === 'disabled') {
+            console.log('[Search] System disabled for input:', input.id || 'anonymous');
+            return;
+        }
+
         const config = {
             debounceDelay: 300,
             minLength: 2,
@@ -521,7 +526,7 @@ class AdvancedSearchSystem {
                     if (node.nodeType === Node.ELEMENT_NODE) {
                         const searchInputs = node.querySelectorAll('[data-search], .search-input');
                         searchInputs.forEach(input => {
-                            if (!this.hasSearchSetup(input)) {
+                            if (input.dataset.search !== 'disabled' && !this.hasSearchSetup(input)) {
                                 this.setupSearchInput(input);
                             }
                         });
