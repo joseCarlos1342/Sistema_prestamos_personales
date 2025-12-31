@@ -29,6 +29,7 @@ class AdvancedSearchSystem {
         searchSelectors.forEach(selector => {
             const inputs = document.querySelectorAll(selector);
             inputs.forEach(input => {
+                if (input.dataset.search === 'disabled') return;
                 this.setupSearchInput(input);
             });
         });
@@ -173,11 +174,11 @@ class AdvancedSearchSystem {
                 const filtered = offlineClients.filter(c =>
                     c.nombre.toLowerCase().includes(query.toLowerCase())
                 ).map(c => ({
-                    id: c.nombre, // Usamos nombre como ID si no hay uno numérico claro para búsqueda
+                    id: c.nombre,
                     title: c.nombre,
                     subtitle: `Riesgo: ${c.categoria_riesgo} | Préstamos: ${c.prestamos_activos}`,
                     type: 'client',
-                    url: `/cliente_detalle_avanzado?nombre=${encodeURIComponent(c.nombre)}`
+                    url: `/clientes/${encodeURIComponent(c.nombre)}/detalle`
                 }));
 
                 if (filtered.length > 0) return filtered;
@@ -223,7 +224,7 @@ class AdvancedSearchSystem {
                     title: name.trim(),
                     subtitle: 'Resultado local',
                     type: 'client',
-                    url: id ? `/cliente/${id}` : '#'
+                    url: id ? `/clientes/${encodeURIComponent(name.trim())}/detalle` : '#'
                 });
             }
         });
@@ -247,7 +248,7 @@ class AdvancedSearchSystem {
                     title: `Préstamo #${id}`,
                     subtitle: `${client} - ${amount}`,
                     type: 'loan',
-                    url: `/prestamo/${id}`
+                    url: `/prestamos/historial/${id}`
                 });
             }
         });
@@ -266,7 +267,7 @@ class AdvancedSearchSystem {
                     title: `Préstamo #${l.id} (${l.nombre_cliente})`,
                     subtitle: `Saldo: $${l.saldo_pendiente.toLocaleString()}`,
                     type: 'loan',
-                    url: `/prestamo/${l.id}`
+                    url: `/prestamos/historial/${l.id}`
                 }));
 
                 if (filtered.length > 0) return filtered;
