@@ -3,24 +3,68 @@
    ============================================================================ */
 
 /* ===== VARIABLES LOCALES ===== */
+/* CSS Variables from Index_movil/modo_black.html */
 :root {
-    --color-primary-new: #7f13ec;
-    --color-primary-dark-new: #6910c2;
-    --color-bg-light: #f7f6f8;
+    /* Base colors (will use Light mode values by default, but updated to match intent if needed) */
+    --color-primary-new: #7c3bed;
+    --color-accent-green: #10B981;
+    --color-accent-orange: #F59E0B;
+    --color-bg-light: #F8FAFC;
+    --color-text-main: #1E293B;
+    --color-text-muted: #64748B;
+    --color-border-light: #E2E8F0;
+
+    /* Common Layout Tokens */
+    --radius-card: 0.75rem;
+    /* rounded-xl (12px) for less square look */
+    --radius-input: 0.75rem;
+    /* rounded-xl approx */
+    --radius-btn: 0.75rem;
+
+    /* Light Mode Specifics */
     --color-bg-white: #ffffff;
-    --color-text-main: #141118;
-    --color-text-muted: #64748b;
-    --color-border-light: #e2e8f0;
-
-    --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-    --shadow-card-hover: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-
-    --radius-card: 1rem;
-    /* 16px */
-    --radius-input: 0.5rem;
-    /* 8px */
-    --radius-btn: 0.5rem;
 }
+
+.no-scroll {
+    overflow: hidden !important;
+}
+
+:root[data-theme="dark"] {
+    /* Exact Dark Mode Colors from modo_black.html */
+    --color-primary-new: #7c3bed;
+    /* primary */
+    --color-bg-light: #171118;
+    /* background-dark */
+    --color-bg-white: #251F2E;
+    /* surface-dark */
+    --color-text-main: #FFFFFF;
+    /* text-white */
+    --color-text-muted: #a79db9;
+    /* text-secondary */
+    --color-border-light: rgba(255, 255, 255, 0.05);
+    /* border-white/5 */
+
+    /* Accents */
+    --color-accent-green: #10B981;
+    --color-accent-orange: #F59E0B;
+}
+
+
+/* Visibility helpers */
+.mobile-only-view {
+    display: none !important;
+}
+
+@media (max-width: 1023px) {
+    .desktop-only-view {
+        display: none !important;
+    }
+
+    .mobile-only-view {
+        display: block !important;
+    }
+}
+
 
 /* ===== LAYOUT PRINCIPAL ===== */
 .main-container {
@@ -30,6 +74,49 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+}
+
+@media (max-width: 1023px) {
+    .main-container {
+        padding: 0;
+        /* Let children handle padding for full bleed control if needed, matches structure better */
+        gap: 0;
+    }
+
+    /* Simulate the 'main' structure from modo_black.html */
+
+    /* Header Section */
+    .page-header {
+        padding: 24px 20px 16px 20px !important;
+        /* pt-6 px-5 pb-4 */
+        margin-bottom: 0 !important;
+    }
+
+    /* Summary Grid Container */
+    .grid-summary {
+        margin: 0 12px 24px 12px !important;
+        /* Reduced from 20px to make cards wider */
+        gap: 8px !important;
+        /* Reduced from 12px to maximize card width */
+    }
+
+    /* Search Container */
+    .mobile-search-container {
+        margin: 0 12px 24px 12px !important;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    /* Loan List Container (implied from .mobile-loans-list added previously) */
+    .mobile-loans-list {
+        padding: 0 12px 32px 12px !important;
+        /* Aligned with summary cards */
+        /* px-5 pb-8 */
+        display: flex;
+        flex-direction: column;
+        gap: 20px !important;
+        /* gap-5 */
+    }
 }
 
 /* ===== HEADER ===== */
@@ -66,6 +153,31 @@
     /* Hidden by default on mobile */
     flex-wrap: wrap;
     gap: var(--space-3);
+}
+
+.mobile-greeting {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    font-weight: 500;
+    margin-bottom: -0.5rem;
+}
+
+@media (max-width: 1023px) {
+    .header-content h1.page-title {
+        font-size: 1.5rem;
+    }
+
+    .header-content p.page-subtitle {
+        font-size: 0.875rem;
+    }
+
+    .premium-header-icon {
+        display: none !important;
+    }
+
+    .premium-header-layout {
+        gap: 0;
+    }
 }
 
 @media (min-width: 1024px) {
@@ -133,16 +245,61 @@
     border: 1px solid var(--color-border-light);
     border-radius: var(--radius-card);
     padding: var(--space-5);
-    /* Slightly more padding */
     box-shadow: var(--shadow-card);
     transition: all 0.2s ease;
+    display: flex;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     min-height: 120px;
     position: relative;
     overflow: hidden;
+    height: auto;
 }
+
+@media (max-width: 767px) {
+    .grid-summary {
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--space-3);
+    }
+
+    .summary-card {
+        padding: 14px 10px !important;
+        /* Tighter padding for lower height */
+        min-height: 90px !important;
+        /* Reduced 15% for a more compact, sleek look */
+        border-radius: 0.875rem !important;
+        height: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+    }
+
+    .summary-card .card-value {
+        font-size: 1.15rem;
+        /* Reduced slightly to prevent clipping of large numbers */
+        line-height: 1.2;
+    }
+
+    .summary-card .card-label {
+        font-size: 0.7rem;
+        margin-bottom: 4px;
+        /* More space between label and value */
+    }
+
+    .summary-card .card-icon {
+        width: 28px;
+        height: 28px;
+        top: 0.75rem;
+        right: 0.75rem;
+    }
+
+    .summary-card .card-icon svg {
+        width: 16px;
+        height: 16px;
+    }
+}
+
 
 .summary-card:hover {
     box-shadow: var(--shadow-card-hover);
@@ -150,56 +307,282 @@
 }
 
 .card-label {
-    color: var(--color-text-muted);
     font-size: 0.75rem;
-    /* 12px */
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0 0 var(--space-2) 0;
-}
-
-.card-body {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    /* Reduced from 1.5rem to give more space to value */
+    font-weight: 500;
+    color: var(--color-text-muted);
+    margin: 0 0 0.25rem 0;
+    text-transform: none;
+    letter-spacing: normal;
 }
 
 .card-value {
-    font-size: 1.375rem;
-    /* Slightly reduced from 1.5rem for better fit with large amounts */
-    font-weight: 700;
+    font-size: 1.5rem;
+    font-weight: 800;
     color: var(--color-text-main);
+    line-height: 1;
     white-space: nowrap;
 }
 
 .card-icon {
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
-    /* Prevent squashing by long numbers */
-    background-color: #faf5ff;
-    border-radius: 0.5rem;
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    width: 32px;
+    height: 32px;
     display: flex;
     align-items: center;
     justify-content: center;
-}
-
-.icon-purple {
-    background-color: #faf5ff;
-    /* Purple 50 */
+    background: rgba(127, 19, 236, 0.05);
+    border-radius: 0.5rem;
     color: var(--color-primary-new);
+    opacity: 0.6;
+    transition: all 0.2s;
 }
 
-/* ===== FILTERS SECTION ===== */
-.filters-section {
+.summary-card:hover .card-icon {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+/* Dark mode tweaks for icon */
+:root[data-theme="dark"] .card-icon {
+    background: rgba(127, 19, 236, 0.15);
+    color: #d8b4fe;
+    opacity: 0.8;
+}
+
+.card-body {
+    display: contents;
+    /* Let children be direct children of the flex column if needed, but since we removed the div in HTML, this class is now unused or can be removed */
+}
+
+
+/* ===== MOBILE SEARCH & FILTER (Redesign) ===== */
+.mobile-search-container {
+    display: flex !important;
+    /* Override .mobile-only-view which sets block !important */
+    align-items: center;
+    gap: 12px;
+    margin-bottom: var(--space-4);
+    position: relative;
+    z-index: 20;
+}
+
+@media (min-width: 1024px) {
+    .mobile-search-container {
+        display: none !important;
+    }
+}
+
+.mobile-search-wrapper {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.mobile-search-icon {
+    position: absolute;
+    left: 16px;
+    color: var(--color-text-muted);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.mobile-search-input {
+    width: 100%;
+    height: 48px;
     background: var(--color-bg-white);
     border: 1px solid var(--color-border-light);
-    border-radius: var(--radius-card);
-    padding: var(--space-4);
-    box-shadow: var(--shadow-card);
+    border-radius: 12px;
+    padding: 0 16px 0 56px !important;
+    /* Force increased padding-left to clear icon properly */
+    font-size: 0.9375rem;
+    color: var(--color-text-main);
+    transition: all 0.2s;
+    appearance: none;
+    outline: none;
+}
+
+/* Global Filters Section Cleanup */
+.filters-section {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    /* Let children manage padding if needed */
+}
+
+
+/* Dark Mode Input */
+:root[data-theme="dark"] .mobile-search-input {
+    background: #251F2E;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.mobile-search-input:focus {
+    border-color: var(--color-primary-new);
+    box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.1);
+}
+
+.mobile-filter-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: rgba(124, 58, 237, 0.1);
+    /* Light purple tint default */
+    border: 1px solid transparent;
+    color: var(--color-primary-new);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+}
+
+:root[data-theme="dark"] .mobile-filter-btn {
+    background: rgba(124, 58, 237, 0.15);
+    border-color: rgba(255, 255, 255, 0.05);
+}
+
+.mobile-filter-btn:active {
+    transform: scale(0.96);
+}
+
+/* Drawer Styles (Redefined as Full-Screen Flex Overlay) */
+.mobile-filters-drawer {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    display: none;
+    /* Controlled by JS as 'flex' or 'none' */
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
+}
+
+.drawer-container {
+    background: var(--color-bg-white);
+    width: 100%;
+    max-width: 360px;
+    border-radius: 28px;
+    padding: 24px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--color-border-light);
+    animation: modalPopUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes modalPopUp {
+    0% {
+        opacity: 0;
+        transform: translateY(20px) scale(0.95);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Ensure drawer header text is dark in light mode */
+.drawer-header h3 {
+    color: var(--color-text-main);
+    /* Should be dark slate in light mode */
+}
+
+.drawer-close {
+    color: var(--color-text-muted);
+}
+
+:root[data-theme="dark"] .mobile-filters-drawer {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* Backdrop for drawer */
+.mobile-filters-drawer::before {
+    content: '';
+    position: fixed;
+    inset: -100vmax;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: -1;
+    backdrop-filter: blur(4px);
+}
+
+/* Ensure drawer is hidden on desktop always */
+@media (min-width: 1024px) {
+    .mobile-filters-drawer {
+        display: none !important;
+    }
+}
+
+.drawer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.drawer-header h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-text-main);
+}
+
+.drawer-close {
+    background: transparent;
+    border: none;
+    color: var(--color-text-muted);
+    padding: 8px;
+    cursor: pointer;
+}
+
+.drawer-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.mobile-control {
+    width: 100%;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--color-border-light);
+    background: var(--color-bg-light);
+    padding: 0 12px;
+    font-size: 0.9375rem;
+    color: var(--color-text-main);
+}
+
+:root[data-theme="dark"] .mobile-control {
+    background: #0f172a;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.date-inputs.vertical {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.btn-clear-all {
+    width: 100%;
+    padding: 12px;
+    margin-top: 8px;
+    background: transparent;
+    border: 1px dashed var(--color-border-light);
+    color: var(--color-text-muted);
+    border-radius: 12px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
 }
 
 .filters-grid {
@@ -227,39 +610,38 @@
 }
 
 @media (max-width: 1023px) {
-    .filtros-toggle {
-        display: flex;
-        /* Show on mobile/tablet */
-        color: var(--color-text-main);
-        background-color: var(--color-bg-white);
-        border-color: var(--color-border-light);
-    }
 
-    /* Override global 'blue' states from app.css */
-    .filtros-toggle:hover,
-    .filtros-toggle:active,
-    .filtros-toggle:focus,
-    .filtros-toggle[aria-expanded="true"] {
-        background-color: var(--color-bg-white) !important;
-        color: var(--color-text-main) !important;
-        border-color: var(--color-border-light) !important;
-        box-shadow: none !important;
-    }
-
-    .filtro-form {
-        display: none;
-        /* Hide form by default on mobile */
-        margin-top: var(--space-4);
-        border-top: 1px solid var(--color-border-light);
-        padding-top: var(--space-4);
-    }
-
-    .filtro-form.expanded {
-        display: block;
-        /* Show when toggled */
-        animation: slideDown 0.3s ease-out;
+    /* Hide desktop version of toggle explicitly */
+    button.filtros-toggle.desktop-only-view {
+        display: none !important;
     }
 }
+
+/* Override global 'blue' states from app.css */
+.filtros-toggle:hover,
+.filtros-toggle:active,
+.filtros-toggle:focus,
+.filtros-toggle[aria-expanded="true"] {
+    background-color: var(--color-bg-white) !important;
+    color: var(--color-text-main) !important;
+    border-color: var(--color-border-light) !important;
+    box-shadow: none !important;
+}
+
+.filtro-form {
+    display: none;
+    /* Hide form by default on mobile */
+    margin-top: var(--space-4);
+    border-top: 1px solid var(--color-border-light);
+    padding-top: var(--space-4);
+}
+
+.filtro-form.expanded {
+    display: block;
+    /* Show when toggled */
+    animation: slideDown 0.3s ease-out;
+}
+
 
 @keyframes slideDown {
     from {
@@ -904,7 +1286,6 @@
 }
 
 :root[data-theme="dark"] .summary-card,
-:root[data-theme="dark"] .filters-section,
 :root[data-theme="dark"] .table-section,
 :root[data-theme="dark"] .table-footer {
     background-color: var(--color-bg-white);
@@ -1684,109 +2065,261 @@
     margin: 0;
 }
 
-/* ===== RESPONSIVE DESIGN ===== */
-
-/* ===== MOBILE (hasta 768px) ===== */
-@media (max-width: 767px) {
-    .filtro-form {
-        max-height: 0;
-        overflow: hidden;
-        opacity: 0;
+/* ===== MOBILE DESIGN GUIDE ADAPTATION (New Cards) ===== */
+@media (max-width: 1023px) {
+    .mobile-loans-list {
         padding: 0;
-        margin-bottom: var(--space-4);
-        transition: all var(--dur-base) var(--ease-standard);
+        margin-top: var(--space-2);
     }
 
-    .filtro-form.expanded {
-        max-height: 1000px;
-        opacity: 1;
-        padding: var(--space-4);
-    }
-
-    .filtro-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .filtro-botones {
-        justify-content: stretch;
-    }
-
-    .filtro-botones .btn-filtro {
-        flex: 1;
-    }
-
-    .card-info {
-        padding: var(--space-4);
-        gap: var(--space-2);
-        min-height: 120px;
-    }
-
-    .card-info-icono {
-        font-size: var(--fs-500);
-    }
-
-    .card-valor {
-        font-size: var(--fs-600);
-        word-break: normal;
-    }
-
-    .card-info-contenido h2 {
-        font-size: var(--fs-200);
-    }
-
-    .card-info-contenido h2::after {
-        width: 70%;
-        min-width: 60px;
-        max-width: 120px;
-        height: 1.5px;
-    }
-
-    .titulo-con-icono {
-        padding: var(--space-4) var(--space-3);
-        font-size: var(--fs-600);
+    .mobile-loans-container {
+        display: flex;
         flex-direction: column;
-        gap: var(--space-2);
+        gap: var(--space-4);
+        padding-bottom: var(--space-8);
     }
 
-    .tabla-contenedor {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
+    .loan-mobile-card {
+        background: var(--color-bg-white);
+        border: 1px solid var(--color-border-light);
+        border-radius: 1.25rem;
+        overflow: hidden;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.2s ease;
     }
 
-    .tabla-prestamos {
+    .loan-mobile-card:active {
+        transform: scale(0.98);
+    }
+
+    .loan-mobile-card-header {
+        padding: var(--space-4) var(--space-4) var(--space-3);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .loan-mobile-client {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+    }
+
+    .client-initials-avatar {
+        width: 36px;
+        height: 36px;
+        background: linear-gradient(135deg, var(--color-primary-new), #3b82f6);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        box-shadow: 0 2px 4px rgba(127, 19, 236, 0.2);
+    }
+
+    .loan-mobile-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--color-text-main);
+        margin: 0;
+    }
+
+    .loan-mobile-more-btn {
+        background: transparent;
+        border: none;
+        color: var(--color-text-muted);
+        cursor: pointer;
+        padding: var(--space-1);
+    }
+
+    .loan-mobile-card-body {
+        padding: 16px;
+        /* p-4 */
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 16px;
+        /* gap-y-3 gap-x-4 */
+    }
+
+    .loan-detail-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .detail-label {
+        font-size: 11px;
+        color: var(--color-text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+    }
+
+    .detail-value {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--color-text-main);
+    }
+
+    .loan-mobile-card-footer {
+        background-color: #F59E0B;
+        /* accent-orange */
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom-left-radius: 1.25rem;
+        border-bottom-right-radius: 1.25rem;
+    }
+
+    .footer-label {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+    }
+
+    .footer-value {
+        color: white;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+    }
+
+    /* Status-specific overrides if needed, but guide shows yellow for all pending? */
+    /* If the user wants status colors, keep them, but default to orange as per guide image */
+
+    .loan-status-pagado .loan-mobile-card-footer {
+        background-color: #10B981;
+        /* Green */
+    }
+
+    .loan-status-vencido .loan-mobile-card-footer,
+    .loan-status-mora .loan-mobile-card-footer {
+        background-color: #EF4444;
+        /* Red */
+    }
+
+    /* Actions Menu */
+    .loan-mobile-actions {
+        position: relative;
+    }
+
+    .loan-mobile-actions-menu {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        background: var(--color-bg-white);
+        border: 1px solid var(--color-border-light);
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        z-index: 50;
+        display: none;
+        min-width: 140px;
+        overflow: hidden;
+    }
+
+    .loan-mobile-actions-menu.show {
+        display: block;
+        animation: fadeInScale 0.2s ease-out;
+    }
+
+    .loan-mobile-actions-menu a,
+    .loan-mobile-actions-menu button {
+        display: block;
         width: 100%;
-        min-width: 1200px;
+        padding: 10px 16px;
+        text-align: left;
+        font-size: 13px;
+        color: var(--color-text-main);
+        text-decoration: none;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        cursor: pointer;
     }
 
-    .tabla-prestamos th,
-    .tabla-prestamos td {
-        padding: var(--space-3) var(--space-2);
-        font-size: var(--fs-300);
+    .loan-mobile-actions-menu a:hover,
+    .loan-mobile-actions-menu button:hover {
+        background-color: #F8FAFC;
     }
 
-
-    .tabla-prestamos th:first-child,
-    .tabla-prestamos td:first-child {
-        padding-left: var(--space-4);
+    .loan-mobile-actions-menu .text-danger {
+        color: #EF4444;
     }
 
-    .tabla-prestamos th:last-child,
-    .tabla-prestamos td:last-child {
-        padding-right: var(--space-4);
+    /* Mobile Pagination */
+    .mobile-pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: var(--space-4);
+        padding: var(--space-4) 0;
+        margin-top: var(--space-2);
     }
 
-    .acciones {
-        gap: var(--space-1);
-        min-height: 36px;
-        padding: var(--space-1) 0;
+    .mobile-page-btn {
+        background: var(--color-bg-white);
+        border: 1px solid var(--color-border-light);
+        padding: 8px 16px;
+        border-radius: 9999px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--color-primary-new);
+        text-decoration: none;
     }
 
-    .accion-btn {
-        width: 28px;
-        height: 28px;
-        font-size: var(--fs-300);
+    .mobile-page-info {
+        font-size: 13px;
+        color: var(--color-text-muted);
     }
 }
+
+@keyframes fadeInScale {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Dark Mode Extensions for Mobile */
+:root[data-theme="dark"] .loan-mobile-card {
+    background: #1e293b;
+    border-color: #334155;
+}
+
+:root[data-theme="dark"] .loan-mobile-actions-menu {
+    background: #1e293b;
+    border-color: #334155;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .loan-mobile-actions-menu a,
+:root[data-theme="dark"] .loan-mobile-actions-menu button {
+    border-bottom-color: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .loan-mobile-actions-menu a:hover,
+:root[data-theme="dark"] .loan-mobile-actions-menu button:hover {
+    background-color: #334155;
+}
+
+:root[data-theme="dark"] .mobile-page-btn {
+    background: #1e293b;
+    border-color: #334155;
+    color: #c084fc;
+}
+
 
 /* ===== MOBILE PEQUEÑO (hasta 320px) ===== */
 @media (max-width: 320px) {
@@ -2067,6 +2600,12 @@
     text-decoration: none;
     transition: all 0.2s;
     font-weight: 500;
+}
+
+/* Dark Mode Page Background */
+:root[data-theme="dark"] body {
+    background-color: var(--color-bg-light) !important;
+    color: var(--color-text-main);
 }
 
 .page-link:hover:not(.disabled):not(.active) {

@@ -34,75 +34,118 @@
     <!-- Summary Cards Section -->
     <section class="grid-summary" aria-labelledby="resumen-operativo">
         <article class="summary-card">
-            <p class="card-label">PRÉSTAMOS ACTIVOS</p>
-            <div class="card-body">
-                <span class="card-value">{{ resumen.prestamos_activos }}</span>
-                <div class="card-icon icon-purple">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12m18 0l-4 4H7l-4-4m18 0h-4a2 2 0 0 0-2 2v2H7a2 2 0 0 1-2-2v-2"></path></svg>
-                </div>
+            <div class="card-icon icon-purple">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12m18 0l-4 4H7l-4-4m18 0h-4a2 2 0 0 0-2 2v2H7a2 2 0 0 1-2-2v-2"></path></svg>
             </div>
+            <p class="card-label">Préstamos Activos</p>
+            <span class="card-value">{{ resumen.prestamos_activos }}</span>
         </article>
 
         <article class="summary-card">
-            <p class="card-label">CAPITAL PENDIENTE ACTIVO</p>
-            <div class="card-body">
-                <span class="card-value" title="${{ '{:,.2f}'.format(resumen.capital_total) }}">${{ "{:,.0f}".format(resumen.capital_total) }}</span>
-                <div class="card-icon icon-purple">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                </div>
+            <div class="card-icon icon-purple">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
+            <p class="card-label">Capital Pendiente</p>
+            <span class="card-value text-accent-green" title="${{ '{:,.2f}'.format(resumen.capital_total) }}">${{ "{:,.0f}".format(resumen.capital_total) }}</span>
         </article>
 
         <article class="summary-card">
-            <p class="card-label">INTERÉS CORRIENTE PENDIENTE</p>
-            <div class="card-body">
-                <span class="card-value" title="${{ '{:,.2f}'.format(resumen.interes_estimado) }}">${{ "{:,.0f}".format(resumen.interes_estimado) }}</span>
-                <div class="card-icon icon-purple">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>
-                </div>
+            <div class="card-icon icon-purple">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>
             </div>
+            <p class="card-label">Interés Pendiente</p>
+            <span class="card-value" title="${{ '{:,.2f}'.format(resumen.interes_estimado) }}">${{ "{:,.0f}".format(resumen.interes_estimado) }}</span>
         </article>
 
         <article class="summary-card">
-            <p class="card-label">ABONOS REGISTRADOS</p>
-            <div class="card-body">
-                <span class="card-value">{{ resumen.total_abonos }}</span>
-                <div class="card-icon icon-purple">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-                </div>
+            <div class="card-icon icon-purple">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
             </div>
+            <p class="card-label">Abonos Registrados</p>
+            <span class="card-value">{{ resumen.total_abonos }}</span>
         </article>
 
         <article class="summary-card">
-            <p class="card-label">ENTREGADOS ESTE MES</p>
-            <div class="card-body">
-                <span class="card-value">{{ resumen.entregados_mes }}</span>
-                <div class="card-icon icon-purple">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                </div>
+            <div class="card-icon icon-purple">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
             </div>
+            <p class="card-label">Entregados Mes</p>
+            <span class="card-value">{{ resumen.entregados_mes }}</span>
         </article>
 
         <article class="summary-card">
-            <p class="card-label">RECUPERADO ESTE MES</p>
-            <div class="card-body">
-                <span class="card-value">${{ "{:,.0f}".format(resumen.recuperado_mes) }}</span>
-                <div class="card-icon icon-purple">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
-                </div>
+            <div class="card-icon icon-purple">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
             </div>
+            <p class="card-label">Recuperado Mes</p>
+            <span class="card-value truncate">${{ "{:,.0f}".format(resumen.recuperado_mes) }}</span>
         </article>
     </section>
 
     <!-- Filters Section -->
     <section class="filters-section">
-        <button class="filtros-toggle" type="button" aria-expanded="false" aria-controls="filtros-form">
+        <!-- New Mobile Search + Filter Layout -->
+        <!-- Mobile Search & Filter Bar (Persistent) -->
+        <div class="mobile-search-container mobile-only-view">
+            <div class="mobile-search-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" class="mobile-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="text" id="mobile-search-input" class="mobile-search-input" placeholder="Buscar cliente..." value="{{ request.args.get('buscar','') }}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-search="disabled">
+            </div>
+            <button id="mobile-filter-toggle" class="mobile-filter-btn" type="button" aria-label="Toggle Filters">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+            </button>
+        </div>
+
+        <!-- Mobile Filters Drawer (Hidden by default) -->
+        <!-- Mobile Filters Drawer (Hidden by default) -->
+        <div id="mobile-filters-drawer" class="mobile-filters-drawer" style="display: none;">
+            <div class="drawer-container">
+                <div class="drawer-header">
+                    <h3>Filtros</h3>
+                    <button type="button" class="drawer-close" aria-label="Cerrar filtros">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <div class="drawer-content">
+                    <div class="filter-group">
+                        <label for="mobile-filtro" class="filter-label">Estado</label>
+                        <select id="mobile-filtro" class="mobile-control">
+                            <option value="todos">Todos</option>
+                            <option value="activos">Activos</option>
+                            <option value="pagados">Pagados</option>
+                            <option value="vencidos">Vencidos</option>
+                            <option value="mora">En Mora</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="mobile-frecuencia" class="filter-label">Frecuencia</label>
+                        <select id="mobile-frecuencia" class="mobile-control">
+                            <option value="">Todas</option>
+                            <option value="diario">Diario</option>
+                            <option value="semanal">Semanal</option>
+                            <option value="quincenal">Quincenal</option>
+                            <option value="mensual">Mensual</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Rango de fechas</label>
+                        <div class="date-inputs vertical">
+                            <input type="date" id="mobile-fecha-inicio" class="mobile-control" placeholder="Desde">
+                            <input type="date" id="mobile-fecha-fin" class="mobile-control" placeholder="Hasta">
+                        </div>
+                    </div>
+                    <button type="button" id="mobile-clear-filters" class="btn-clear-all">Limpiar todo</button>
+                </div>
+            </div>
+        </div>
+
+        <button class="filtros-toggle desktop-only-view" type="button" aria-expanded="false" aria-controls="filtros-form">
            🔍 Filtros <span class="toggle-icon">▼</span>
         </button>
 
-        <form method="get" class="filtro-form" id="filtros-form" autocomplete="off" data-no-loading="true">
+        <form method="get" class="filtro-form desktop-only-view" id="filtros-form" autocomplete="off" data-no-loading="true">
             <div class="filters-grid">
-                <div class="filter-group search-group">
+                <div class="filter-group search-group desktop-only-view">
                     <label for="buscar" class="filter-label">Buscar</label>
                     <div class="input-wrapper">
                         <svg xmlns="http://www.w3.org/2000/svg" class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -160,8 +203,8 @@
         </form>
     </section>
 
-    <!-- Table Section -->
-    <section class="table-section">
+    <!-- Table Section (Desktop) -->
+    <section class="table-section desktop-only-view">
         <div class="table-responsive">
             <table class="modern-table">
                 <thead>
@@ -223,22 +266,12 @@
                                 </div>
                             </td>
                         </tr>
-                    {% else %}
-                        <tr>
-                            <td colspan="9" class="text-center py-5">
-                                <div class="empty-state">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
-                                    <p>No se encontraron préstamos con los filtros actuales.</p>
-                                </div>
-                            </td>
-                        </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         
-        <!-- Pagination placeholder if needed, currently reusing existing logic or static footer -->
-        <!-- Pagination Controls -->
+        <!-- Pagination Controls (Legacy) -->
         {% if pagination and pagination.total_pages > 1 %}
         <div class="pagination-container">
             <div class="pagination-info">
@@ -259,7 +292,6 @@
 
                 {# Page Numbers #}
                 {% for p in range(1, pagination.total_pages + 1) %}
-                    {# Show first, last, current, and surrounding pages #}
                     {% if p == 1 or p == pagination.total_pages or (p >= pagination.current_page - 1 and p <= pagination.current_page + 1) %}
                         <a href="{{ url_for('dashboard.index', page=p, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}" class="page-link {% if p == pagination.current_page %}active{% endif %}">
                             {{ p }}
@@ -281,7 +313,7 @@
                 {% endif %}
             </div>
         </div>
-        {% elif pagination and pagination.total_pages <= 1 %}
+        {% elif pagination and pagination.total_items > 0 %}
              <div class="table-footer">
                 <p class="text-muted text-sm">
                     Mostrando <span class="font-medium">{{ pagination.total_items }}</span> resultados
@@ -289,6 +321,81 @@
              </div>
         {% endif %}
     </section>
+
+    <!-- Mobile Loan Cards List (New Mobile Design) -->
+    <section class="mobile-only-view mobile-loans-list">
+        <div class="mobile-loans-container">
+            {% for p in prestamos %}
+                <article class="loan-mobile-card {% if p.estado == 'Pagado' or p.saldo <= 0 %}loan-status-paid{% elif p.estado == 'Vencido' %}loan-status-late{% endif %}">
+                    <div class="loan-mobile-card-header">
+                        <div class="loan-mobile-client">
+                            <div class="client-initials-avatar">
+                                {{ p.cliente[:2]|upper }}
+                            </div>
+                            <h3 class="loan-mobile-title">#{{ p.id }} {{ p.cliente }}</h3>
+                        </div>
+                        <div class="loan-mobile-actions">
+                            <button class="loan-mobile-more-btn" onclick="toggleLoanActions('{{ p.id }}')">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+                            </button>
+                            <!-- Hidden actions menu for mobile -->
+                            <div id="actions-{{ p.id }}" class="loan-mobile-actions-menu">
+                                <a href="{{ url_for('loans.editar_prestamo', prestamo_id=p.id) }}">✏️ Editar</a>
+                                <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">👤 Ver Perfil</a>
+                                <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}">🕒 Historial</a>
+                                <form action="{{ url_for('loans.eliminar_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Eliminar?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="text-danger">🗑️ Eliminar</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="loan-mobile-card-body">
+                        <div class="loan-detail-item">
+                            <span class="detail-label">Monto</span>
+                            <span class="detail-value font-semibold">${{ "{:,.2f}".format(p.monto) }}</span>
+                        </div>
+                        <div class="loan-detail-item">
+                            <span class="detail-label">Cuotas</span>
+                            <span class="detail-value">{{ p.cuotas }} ({{ p.frecuencia|default('N/A') }})</span>
+                        </div>
+                        <div class="loan-detail-item">
+                            <span class="detail-label">Fecha</span>
+                            <span class="detail-value">{{ p.fecha }}</span>
+                        </div>
+                        <div class="loan-detail-item">
+                            <span class="detail-label">Interés</span>
+                            <span class="detail-value">{{ (p.interes * 100)|round(1) }}%</span>
+                        </div>
+                    </div>
+                    
+                    <div class="loan-mobile-card-footer">
+                        <span class="footer-label">SALDO PENDIENTE</span>
+                        <span class="footer-value">${{ "{:,.2f}".format(p.saldo) }}</span>
+                    </div>
+                </article>
+            {% else %}
+                <div class="empty-state-mobile">
+                    <p>No se encontraron préstamos.</p>
+                </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Mobile Pagination -->
+        {% if pagination and pagination.total_pages > 1 %}
+        <div class="mobile-pagination">
+             {% if pagination.has_prev %}
+                <a href="{{ url_for('dashboard.index', page=pagination.current_page - 1, filtro=filtro) }}" class="mobile-page-btn">Anterior</a>
+             {% endif %}
+             <span class="mobile-page-info">Pág. {{ pagination.current_page }} de {{ pagination.total_pages }}</span>
+             {% if pagination.has_next %}
+                <a href="{{ url_for('dashboard.index', page=pagination.current_page + 1, filtro=filtro) }}" class="mobile-page-btn">Siguiente</a>
+             {% endif %}
+        </div>
+        {% endif %}
+    </section>
+
 
 
 

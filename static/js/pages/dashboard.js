@@ -21,6 +21,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // --- AJAX FILTERING ---
     const filterForm = document.getElementById('filtros-form');
     const tableSection = document.querySelector('.table-section');
+    const mobileSection = document.querySelector('.mobile-loans-list');
 
     // Function to update table content via AJAX
     async function updateTable(url) {
@@ -31,6 +32,7 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
             // Show loading state
             if (tableSection) tableSection.style.opacity = '0.5';
+            if (mobileSection) mobileSection.style.opacity = '0.5';
 
             const response = await fetch(url, { signal: controller.signal });
             clearTimeout(timeoutId);
@@ -41,13 +43,19 @@ document.addEventListener("DOMContentLoaded", function () {
             const parser = new DOMParser();
             const doc = parser.parseFromString(html, 'text/html');
 
-            // 1. Replace Table Content
+            // 1. Replace Table Content (Desktop)
             const newTableSection = doc.querySelector('.table-section');
             if (tableSection && newTableSection) {
                 tableSection.innerHTML = newTableSection.innerHTML;
             }
 
-            // 2. Replace Filter Actions (to show/hide Clear button)
+            // 2. Replace Mobile List Content
+            const newMobileSection = doc.querySelector('.mobile-loans-list');
+            if (mobileSection && newMobileSection) {
+                mobileSection.innerHTML = newMobileSection.innerHTML;
+            }
+
+            // 3. Replace Filter Actions (to show/hide Clear button)
             const currentActions = document.querySelector('.filter-actions-container');
             const newActions = doc.querySelector('.filter-actions-container');
             if (currentActions && newActions) {
@@ -57,7 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
             // Update URL without reload
             window.history.pushState({}, '', url);
 
-            // Re-attach event listeners to new pagination links if they exist
+            // Re-attach event listeners
             attachPaginationListeners();
 
         } catch (error) {
@@ -72,6 +80,7 @@ document.addEventListener("DOMContentLoaded", function () {
         } finally {
             // Restore opacity
             if (tableSection) tableSection.style.opacity = '1';
+            if (mobileSection) mobileSection.style.opacity = '1';
         }
     }
 
@@ -93,17 +102,142 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // Handle Pagination Clicks (Delegation not needed if we re-attach, but delegation is safer)
+    // --- SEARCH SYNC & REAL-TIME ---
+    // --- SEARCH & FILTER SYNC (Redesigned) ---
+    const mobileSearchInput = document.getElementById('mobile-search-input');
+    const desktopSearchInput = document.getElementById('buscar');
+
+    // 1. Mobile Search Debounce
+    let debounceTimer;
+    if (mobileSearchInput) {
+        mobileSearchInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            // Sync to desktop hidden form
+            if (desktopSearchInput) desktopSearchInput.value = val;
+
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                triggerFilterUpdate();
+            }, 400);
+        });
+    }
+
+    // 2. Mobile Drawer Controls (Auto-Filter)
+    const mobileControls = {
+        'mobile-filtro': 'filtro',
+        'mobile-frecuencia': 'frecuencia',
+        'mobile-fecha-inicio': 'fecha_inicio', // These correspond to name attributes in desktop form usually
+        'mobile-fecha-fin': 'fecha_fin'
+    };
+
+    Object.keys(mobileControls).forEach(mobileId => {
+        const mobileEl = document.getElementById(mobileId);
+        if (mobileEl) {
+            mobileEl.addEventListener('change', () => {
+                const targetName = mobileControls[mobileId];
+                // Find desktop input by name
+                const desktopEl = filterForm.querySelector(`[name="${targetName}"]`);
+                if (desktopEl) {
+                    desktopEl.value = mobileEl.value;
+                    triggerFilterUpdate();
+                }
+            });
+        }
+    });
+
+    // Helper to submit the desktop form via AJAX
+    function triggerFilterUpdate() {
+        const formData = new FormData(filterForm);
+        const params = new URLSearchParams(formData);
+        const cleanParams = new URLSearchParams();
+        for (const [key, value] of params.entries()) {
+            if (value) cleanParams.append(key, value);
+        }
+        const url = `${window.location.pathname}?${cleanParams.toString()}`;
+        updateTable(url);
+    }
+
+    // 3. Drawer Toggle Logic
+    const drawerToggle = document.getElementById('mobile-filter-toggle');
+    const drawer = document.getElementById('mobile-filters-drawer');
+    const drawerCloseBtn = document.querySelector('.drawer-close'); // Select close button if it exists
+
+    // Move drawer to body to ensure fixed positioning works correctly (avoids transform contexts)
+    if (drawer && drawer.parentNode !== document.body) {
+        document.body.appendChild(drawer);
+    }
+
+    function closeDrawer() {
+        if (drawer) {
+            drawer.style.display = 'none';
+            document.body.classList.remove('no-scroll');
+        }
+    }
+
+    function openDrawer() {
+        if (drawer) {
+            drawer.style.display = 'flex'; // Use flex for centering overlay
+            document.body.classList.add('no-scroll');
+        }
+    }
+
+    if (drawerToggle && drawer) {
+        drawerToggle.addEventListener('click', openDrawer);
+
+        // Close on backdrop click
+        drawer.addEventListener('click', (e) => {
+            if (e.target === drawer) {
+                closeDrawer();
+            }
+        });
+
+        // Close button listener
+        if (drawerCloseBtn) {
+            drawerCloseBtn.onclick = closeDrawer; // Override existing onclick attribute
+        }
+    }
+
+    // 4. Clear Filters
+    const clearBtn = document.getElementById('mobile-clear-filters');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            // Reset mobile inputs
+            document.querySelectorAll('.mobile-control').forEach(el => el.value = '');
+            if (mobileSearchInput) mobileSearchInput.value = '';
+
+            // Reset desktop inputs
+            if (filterForm) filterForm.reset();
+
+            // Create default URL (no params)
+            const url = window.location.pathname;
+            updateTable(url);
+
+            closeDrawer();
+        });
+    }
+
+    // Desktop Toggle (Legacy support if needed)
+    const toggleBtns = document.querySelectorAll('.filtros-toggle.desktop-only-view');
+    toggleBtns.forEach(btn => {
+        btn.addEventListener('click', function () {
+            const isExpanded = this.getAttribute('aria-expanded') === 'true';
+            this.setAttribute('aria-expanded', !isExpanded);
+            filterForm.classList.toggle('expanded');
+        });
+    });
+
+    // Handle Pagination Clicks
     function attachPaginationListeners() {
-        const paginationLinks = document.querySelectorAll('.pagination-container a');
+        const paginationLinks = document.querySelectorAll('.pagination-container a, .mobile-pagination a');
         paginationLinks.forEach(link => {
             link.addEventListener('click', function (e) {
                 e.preventDefault();
                 const url = this.getAttribute('href');
                 updateTable(url);
-                // Scroll to top of table on mobile for better UX
-                if (window.innerWidth < 1024 && tableSection) {
-                    tableSection.scrollIntoView({ behavior: 'smooth' });
+                // Scroll to top of results on mobile
+                if (window.innerWidth < 1024) {
+                    const scrollTarget = filterForm || tableSection;
+                    if (scrollTarget) scrollTarget.scrollIntoView({ behavior: 'smooth' });
                 }
             });
         });
@@ -114,7 +248,34 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Handle Browser Back/Forward
     window.addEventListener('popstate', function () {
-        // When user goes back, just reload to ensure correct state (simplest approach)
         window.location.reload();
     });
 });
+
+// Mobile Action Menu Toggles (Global)
+function toggleLoanActions(loanId) {
+    const actionsMenu = document.getElementById(`actions-${loanId}`);
+    if (!actionsMenu) return;
+
+    // Close all other menus
+    document.querySelectorAll('.loan-mobile-actions-menu').forEach(menu => {
+        if (menu.id !== `actions-${loanId}`) {
+            menu.classList.remove('show');
+        }
+    });
+
+    const isShowing = actionsMenu.classList.contains('show');
+    actionsMenu.classList.toggle('show');
+
+    // Close menu on click outside
+    if (!isShowing) {
+        const closeMenu = (e) => {
+            if (!actionsMenu.contains(e.target) && !e.target.closest('.loan-mobile-more-btn')) {
+                actionsMenu.classList.remove('show');
+                document.removeEventListener('click', closeMenu);
+            }
+        };
+        setTimeout(() => document.addEventListener('click', closeMenu), 10);
+    }
+}
+
