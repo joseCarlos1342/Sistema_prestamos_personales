@@ -71,11 +71,17 @@ const OfflineUI = (function () {
             </button>
         `;
 
-        // Insertar en el header o body (SOLO ESCRITORIO VISIBLE POR CSS)
-        const header = document.querySelector('.header-container') || document.body;
-        // Ajuste para que no rompa el layout
-        // document.body.appendChild(statusIndicator);
-        document.body.insertBefore(statusIndicator, document.body.firstChild);
+        // Verificar si existe el contenedor del sidebar
+        const sidebarContainer = document.getElementById('sidebar-offline-status-container');
+
+        // Insertar en el sidebar si existe el contenedor
+        if (sidebarContainer) {
+            statusIndicator.classList.add('sidebar-mode');
+            sidebarContainer.appendChild(statusIndicator);
+        } else {
+            // Fallback: Insertar en el body como flotante
+            document.body.insertBefore(statusIndicator, document.body.firstChild);
+        }
 
         // Event listener para abrir panel
         document.getElementById('offlinePendingBtn').addEventListener('click', togglePendingPanel);
