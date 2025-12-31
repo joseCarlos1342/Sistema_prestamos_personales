@@ -26,12 +26,12 @@ const OfflineUI = (function () {
 
         // Intentar sincronizar inmediatamente si hay conexión al abrir la app
         if (navigator.onLine) {
-            console.log('[OfflineUI] Iniciando sincronización al arranque...');
+            if (window.__DEBUG__) console.log('[OfflineUI] Iniciando sincronización al arranque...');
             setTimeout(triggerSync, 1000); // Pequeño delay para asegurar que todo cargó
         }
 
         initialized = true;
-        console.log('[OfflineUI] Componentes inicializados');
+        if (window.__DEBUG__) console.log('[OfflineUI] Componentes inicializados');
     }
 
     /**
@@ -511,10 +511,10 @@ const OfflineUI = (function () {
         }
 
         const pending = await OfflineStore.getPendingOperations();
-        console.log(`[OfflineUI] Operaciones pendientes a sincronizar: ${pending.length}`);
+        if (window.__DEBUG__) console.log(`[OfflineUI] Operaciones pendientes a sincronizar: ${pending.length}`);
 
         if (pending.length === 0) {
-            console.log('[OfflineUI] No hay operaciones pendientes');
+            if (window.__DEBUG__) console.log('[OfflineUI] No hay operaciones pendientes');
             return 0;
         }
 
@@ -527,11 +527,11 @@ const OfflineUI = (function () {
             return 0;
         }
 
-        console.log('[OfflineUI] Token CSRF obtenido correctamente');
+        if (window.__DEBUG__) console.log('[OfflineUI] Token CSRF obtenido correctamente');
 
         for (const op of pending) {
             try {
-                console.log(`[OfflineUI] Sincronizando operación: ${op.id} (${op.type})`);
+                if (window.__DEBUG__) console.log(`[OfflineUI] Sincronizando operación: ${op.id} (${op.type})`);
                 await OfflineStore.updateOperationStatus(op.id, 'syncing');
 
                 let endpoint;
@@ -551,7 +551,7 @@ const OfflineUI = (function () {
                         continue;
                 }
 
-                console.log(`[OfflineUI] Enviando a ${endpoint}:`, body);
+                if (window.__DEBUG__) console.log(`[OfflineUI] Enviando a ${endpoint}:`, body);
 
                 const response = await fetch(endpoint, {
                     method: 'POST',
@@ -563,11 +563,11 @@ const OfflineUI = (function () {
                     credentials: 'same-origin'
                 });
 
-                console.log(`[OfflineUI] Respuesta del servidor: ${response.status}`);
+                if (window.__DEBUG__) console.log(`[OfflineUI] Respuesta del servidor: ${response.status}`);
 
                 if (response.ok) {
                     const result = await response.json();
-                    console.log('[OfflineUI] Sincronización exitosa:', result);
+                    if (window.__DEBUG__) console.log('[OfflineUI] Sincronización exitosa:', result);
                     await OfflineStore.markOperationSynced(op.id, result);
                     successCount++;
                     // No mostramos toast individual para no saturar si son muchos

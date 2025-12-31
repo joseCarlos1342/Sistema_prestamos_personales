@@ -85,7 +85,7 @@ const OfflineStore = (function () {
 
             request.onupgradeneeded = (event) => {
                 const db = event.target.result;
-                console.log('[OfflineStore] Actualizando esquema de DB a versión', DB_VERSION);
+                if (window.__DEBUG__) console.log('[OfflineStore] Actualizando esquema de DB a versión', DB_VERSION);
 
                 // Crear stores si no existen
                 Object.entries(STORES_CONFIG).forEach(([storeName, config]) => {
@@ -93,7 +93,7 @@ const OfflineStore = (function () {
 
                     if (!db.objectStoreNames.contains(storeName)) {
                         store = db.createObjectStore(storeName, { keyPath: config.keyPath });
-                        console.log(`[OfflineStore] Store creado: ${storeName}`);
+                        if (window.__DEBUG__) console.log(`[OfflineStore] Store creado: ${storeName}`);
                     } else {
                         store = event.target.transaction.objectStore(storeName);
                     }
@@ -111,7 +111,7 @@ const OfflineStore = (function () {
 
             request.onsuccess = () => {
                 dbInstance = request.result;
-                console.log('[OfflineStore] DB inicializada correctamente');
+                if (window.__DEBUG__) console.log('[OfflineStore] DB inicializada correctamente');
                 resolve(dbInstance);
             };
         });
@@ -249,7 +249,7 @@ const OfflineStore = (function () {
      * Guarda préstamos para consulta offline
      */
     async function saveLoans(loans) {
-        console.log(`[OfflineStore] Guardando ${loans.length} préstamos offline`);
+        if (window.__DEBUG__) console.log(`[OfflineStore] Guardando ${loans.length} préstamos offline`);
         await putMany('loans', loans);
         await put('syncMeta', { key: 'loans_last_sync', value: new Date().toISOString() });
     }
@@ -276,7 +276,7 @@ const OfflineStore = (function () {
      * Guarda clientes para consulta offline  
      */
     async function saveClients(clients) {
-        console.log(`[OfflineStore] Guardando ${clients.length} clientes offline`);
+        if (window.__DEBUG__) console.log(`[OfflineStore] Guardando ${clients.length} clientes offline`);
         await putMany('clients', clients);
         await put('syncMeta', { key: 'clients_last_sync', value: new Date().toISOString() });
     }
@@ -315,7 +315,7 @@ const OfflineStore = (function () {
         };
 
         await put('pendingOperations', operation);
-        console.log(`[OfflineStore] Operación encolada: ${type}`, operation.id);
+        if (window.__DEBUG__) console.log(`[OfflineStore] Operación encolada: ${type}`, operation.id);
 
         // Disparar evento para actualizar UI
         window.dispatchEvent(new CustomEvent('offlineOperationQueued', {
@@ -366,7 +366,7 @@ const OfflineStore = (function () {
             // Si la operación creó un préstamo, actualizar el ID temporal con el real
             if (operation.type === OPERATION_TYPES.CREATE_LOAN && serverResponse?.loan_id) {
                 // El préstamo ahora tiene un ID real del servidor
-                console.log(`[OfflineStore] Préstamo sincronizado con ID real: ${serverResponse.loan_id}`);
+                if (window.__DEBUG__) console.log(`[OfflineStore] Préstamo sincronizado con ID real: ${serverResponse.loan_id}`);
             }
 
             await remove('pendingOperations', operationId);
