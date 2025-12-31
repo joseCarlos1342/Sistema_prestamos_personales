@@ -236,6 +236,33 @@
     <!-- CSRF Helper (cargar antes que otros scripts) -->
     <script src="{{ url_for('static', filename='js/core/csrf-helper.js') }}?v={{ static_version }}"></script>
 
+    <!-- Sistema de Logs Inteligente (Debug vs Prod) -->
+    <script>
+      (function() {
+        window.__DEBUG__ = {{ 'true' if debug_mode else 'false' }};
+        
+        if (!window.__DEBUG__) {
+          // Si NO estamos en modo debug, silenciamos log, info y debug
+          const noop = () => {};
+          // Guardamos las originales por si son necesarias en emergencia
+          window._console = {
+            log: console.log,
+            info: console.log,
+            debug: console.debug
+          };
+          
+          console.log = noop;
+          console.info = noop;
+          console.debug = noop;
+          
+          // Mantener advertencias y errores visibles en producción
+          // console.warn y console.error se quedan como están
+        } else {
+          console.info("🛠️ Modo DEBUG activo - Los logs son visibles.");
+        }
+      })();
+    </script>
+
     {% block scripts %} {% endblock %}
 
     <!-- Sidebar Toggle Script -->
