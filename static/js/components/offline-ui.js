@@ -144,6 +144,74 @@ const OfflineUI = (function () {
         });
 
         document.getElementById('manualSyncBtn').addEventListener('click', triggerSync);
+
+        // Drag functionality
+        setupPanelDrag();
+    }
+
+    /**
+     * Configura el arrastre del panel
+     */
+    function setupPanelDrag() {
+        const header = document.querySelector('.offline-panel-header');
+        if (!header || !pendingPanel) return;
+
+        let isDragging = false;
+        let startX, startY, initialX, initialY;
+
+        const startDrag = (e) => {
+            // No iniciar drag si se clickea el botón de cerrar
+            if (e.target.closest('.offline-panel-close')) return;
+
+            isDragging = true;
+            pendingPanel.classList.add('dragging');
+
+            const touch = e.touches ? e.touches[0] : e;
+            startX = touch.clientX;
+            startY = touch.clientY;
+
+            const rect = pendingPanel.getBoundingClientRect();
+            initialX = rect.left;
+            initialY = rect.top;
+        };
+
+        const doDrag = (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+
+            const touch = e.touches ? e.touches[0] : e;
+            const deltaX = touch.clientX - startX;
+            const deltaY = touch.clientY - startY;
+
+            let newX = initialX + deltaX;
+            let newY = initialY + deltaY;
+
+            // Limitar dentro de la ventana
+            const maxX = window.innerWidth - pendingPanel.offsetWidth;
+            const maxY = window.innerHeight - pendingPanel.offsetHeight;
+            newX = Math.max(0, Math.min(newX, maxX));
+            newY = Math.max(0, Math.min(newY, maxY));
+
+            pendingPanel.style.left = newX + 'px';
+            pendingPanel.style.top = newY + 'px';
+            pendingPanel.style.right = 'auto';
+        };
+
+        const endDrag = () => {
+            if (!isDragging) return;
+            isDragging = false;
+            pendingPanel.classList.remove('dragging');
+        };
+
+        // Mouse events
+        header.addEventListener('mousedown', startDrag);
+        document.addEventListener('mousemove', doDrag);
+        document.addEventListener('mouseup', endDrag);
+
+        // Touch events
+        header.addEventListener('touchstart', startDrag, { passive: true });
+        document.addEventListener('touchmove', doDrag, { passive: false });
+        document.addEventListener('touchend', endDrag);
     }
 
     /**
@@ -436,15 +504,35 @@ const OfflineUI = (function () {
      * Sincroniza operaciones pendientes con el servidor
      */
     async function syncPendingOperations() {
-        if (typeof OfflineStore === 'undefined') return;
+        if (typeof OfflineStore === 'undefined') {
+            console.error('[OfflineUI] OfflineStore no está disponible');
+            return;
+        }
 
         const pending = await OfflineStore.getPendingOperations();
+        console.log(`[OfflineUI] Operaciones pendientes a sincronizar: ${pending.length}`);
+
+        if (pending.length === 0) {
+            console.log('[OfflineUI] No hay operaciones pendientes');
+            return;
+        }
+
+        // Obtener token CSRF una sola vez
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+        if (!csrfToken) {
+            console.error('[OfflineUI] Token CSRF no encontrado - sincronización abortada');
+            showToast('Error de seguridad: Token CSRF no disponible', 'error');
+            return;
+        }
+
+        console.log('[OfflineUI] Token CSRF obtenido correctamente');
 
         for (const op of pending) {
             try {
+                console.log(`[OfflineUI] Sincronizando operación: ${op.id} (${op.type})`);
                 await OfflineStore.updateOperationStatus(op.id, 'syncing');
 
-                let response;
                 let endpoint;
                 let body;
 
@@ -458,13 +546,13 @@ const OfflineUI = (function () {
                         body = op.data;
                         break;
                     default:
+                        console.warn(`[OfflineUI] Tipo de operación no soportado: ${op.type}`);
                         continue;
                 }
 
-                // Obtener token CSRF
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                console.log(`[OfflineUI] Enviando a ${endpoint}:`, body);
 
-                response = await fetch(endpoint, {
+                const response = await fetch(endpoint, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -474,16 +562,23 @@ const OfflineUI = (function () {
                     credentials: 'same-origin'
                 });
 
+                console.log(`[OfflineUI] Respuesta del servidor: ${response.status}`);
+
                 if (response.ok) {
                     const result = await response.json();
+                    console.log('[OfflineUI] Sincronización exitosa:', result);
                     await OfflineStore.markOperationSynced(op.id, result);
+                    showToast(`${op.type === 'CREATE_LOAN' ? 'Préstamo' : 'Abono'} sincronizado`, 'success');
                 } else {
-                    throw new Error(`HTTP ${response.status}`);
+                    const errorText = await response.text();
+                    console.error(`[OfflineUI] Error del servidor: ${response.status}`, errorText);
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
                 }
 
             } catch (e) {
                 console.error(`[OfflineUI] Error sincronizando operación ${op.id}:`, e);
                 await OfflineStore.markOperationFailed(op.id, e.message);
+                showToast(`Error sincronizando: ${e.message}`, 'error');
             }
         }
     }

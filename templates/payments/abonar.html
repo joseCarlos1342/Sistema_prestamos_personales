@@ -376,9 +376,14 @@
         });
         window.addEventListener('offline', checkConnection);
         
-        // Verificación inicial
-        checkConnection();
-        setTimeout(checkConnection, 1000);
+        // Limpiar inmediatamente cualquier rastro de modo offline al cargar
+        hideOfflineNotice();
+        if(paymentForm) paymentForm.classList.remove('form-offline-mode');
+        
+        // Verificación inicial después de un breve momento
+        setTimeout(checkConnection, 100);
+        // Re-verificar más tarde por si acaso
+        setTimeout(checkConnection, 1500);
         
         // Interceptar envío del formulario cuando está offline
         paymentForm.addEventListener('submit', async function(e) {
