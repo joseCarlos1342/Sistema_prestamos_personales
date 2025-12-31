@@ -1,5 +1,6 @@
-// Service Worker para PWA del Sistema de Préstamos
-// Versión 3.0 - Modo Offline Mejorado + Background Sync
+const sw_log = (...args) => SW_DEBUG && console.log(...args);
+const sw_error = (...args) => console.error(...args);
+const sw_warn = (...args) => console.warn(...args);
 
 const SW_VERSION = '3.0.0';
 const CACHE_NAMES = {
@@ -54,25 +55,25 @@ const PWA_ASSETS = [
 // ============================================================================
 
 self.addEventListener('install', event => {
-    console.log(`[SW] Instalando Service Worker v${SW_VERSION}`);
+    sw_log(`[SW] Instalando Service Worker v${SW_VERSION}`);
 
     event.waitUntil(
         Promise.all([
             // Cache App Shell
             caches.open(CACHE_NAMES.APP_SHELL).then(cache => {
-                console.log('[SW] Cacheando App Shell');
+                sw_log('[SW] Cacheando App Shell');
                 return cache.addAll(APP_SHELL_FILES);
             }),
 
             // Cache Assets del sistema de diseño
             caches.open(CACHE_NAMES.ASSETS).then(cache => {
-                console.log('[SW] Cacheando assets del sistema de diseño');
+                sw_log('[SW] Cacheando assets del sistema de diseño');
                 return cache.addAll([...DESIGN_SYSTEM_ASSETS, ...PWA_ASSETS]);
             }),
 
             // Cache páginas críticas
             caches.open(CACHE_NAMES.API).then(cache => {
-                console.log('[SW] Pre-cacheando páginas críticas');
+                sw_log('[SW] Pre-cacheando páginas críticas');
                 // Solo cachear las páginas más importantes
                 return Promise.allSettled(
                     CRITICAL_PAGES.slice(0, 3).map(url =>
@@ -81,14 +82,14 @@ self.addEventListener('install', event => {
                                 return cache.put(url, response);
                             }
                         }).catch(() => {
-                            console.log(`[SW] No se pudo pre-cachear: ${url}`);
+                            sw_log(`[SW] No se pudo pre-cachear: ${url}`);
                         })
                     )
                 );
             })
         ])
             .then(() => {
-                console.log('[SW] Instalación completada exitosamente');
+                sw_log('[SW] Instalación completada exitosamente');
                 return self.skipWaiting(); // Activar inmediatamente
             })
             .catch(error => {
@@ -102,7 +103,7 @@ self.addEventListener('install', event => {
 // ============================================================================
 
 self.addEventListener('activate', event => {
-    console.log(`[SW] Activando Service Worker v${SW_VERSION}`);
+    sw_log(`[SW] Activando Service Worker v${SW_VERSION}`);
 
     const currentCacheNames = Object.values(CACHE_NAMES);
 
@@ -113,14 +114,14 @@ self.addEventListener('activate', event => {
                 return Promise.all(
                     cacheNames.map(cacheName => {
                         if (!currentCacheNames.includes(cacheName)) {
-                            console.log('[SW] Eliminando cache obsoleto:', cacheName);
+                            sw_log('[SW] Eliminando cache obsoleto:', cacheName);
                             return caches.delete(cacheName);
                         }
                     })
                 );
             })
             .then(() => {
-                console.log('[SW] Service Worker activado y controlando todas las páginas');
+                sw_log('[SW] Service Worker activado y controlando todas las páginas');
                 return self.clients.claim(); // Controlar todas las páginas inmediatamente
             })
             .then(() => {
@@ -152,7 +153,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             fetch(request)
                 .then(response => {
-                    console.log('[SW] CSS actualizado desde red:', request.url);
+                    sw_log('[SW] CSS actualizado desde red:', request.url);
                     // Cachear la nueva versión
                     if (response.status === 200 && response.type === 'basic') {
                         const responseClone = response.clone();
@@ -164,7 +165,7 @@ self.addEventListener('fetch', event => {
                     return response;
                 })
                 .catch(() => {
-                    console.log('[SW] Red falló, intentando desde cache para CSS:', request.url);
+                    sw_log('[SW] Red falló, intentando desde cache para CSS:', request.url);
                     return caches.match(request);
                 })
         );
@@ -180,7 +181,7 @@ self.addEventListener('fetch', event => {
             caches.match(request)
                 .then(response => {
                     if (response) {
-                        console.log('[SW] Sirviendo desde cache:', request.url);
+                        sw_log('[SW] Sirviendo desde cache:', request.url);
                         return response;
                     }
 
@@ -200,7 +201,7 @@ self.addEventListener('fetch', event => {
                         });
                 })
                 .catch(() => {
-                    console.log('[SW] Error al cargar recurso estático:', request.url);
+                    sw_log('[SW] Error al cargar recurso estático:', request.url);
                 })
         );
         return;
@@ -222,7 +223,7 @@ self.addEventListener('fetch', event => {
                     return response;
                 })
                 .catch(() => {
-                    console.log('[SW] Sin conexión, sirviendo desde cache:', request.url);
+                    sw_log('[SW] Sin conexión, sirviendo desde cache:', request.url);
 
                     // Intentar servir desde cache
                     return caches.match(request)
@@ -247,7 +248,7 @@ self.addEventListener('fetch', event => {
                     return response;
                 })
                 .catch(() => {
-                    console.log('[SW] POST falló, guardando para sincronizar después');
+                    sw_log('[SW] POST falló, guardando para sincronizar después');
 
                     // Guardar en IndexedDB para sincronizar después
                     return saveForLaterSync(request)
@@ -272,7 +273,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(
         fetch(request)
             .catch(() => {
-                console.log('[SW] Petición falló y no hay fallback:', request.url);
+                sw_log('[SW] Petición falló y no hay fallback:', request.url);
                 return new Response('Sin conexión', { status: 503 });
             })
     );
@@ -308,7 +309,7 @@ async function saveForLaterSync(request) {
 // Función auxiliar para IndexedDB
 function saveToIndexedDB(storeName, data) {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('prestamos-offline-db', 1);
+        const request = indexedDB.open('prestamos-offline-db', 2);
 
         request.onerror = () => reject(request.error);
 
@@ -333,7 +334,7 @@ function saveToIndexedDB(storeName, data) {
             const addRequest = store.add(data);
 
             addRequest.onsuccess = () => {
-                console.log('[SW] Datos guardados en IndexedDB para sincronizar');
+                sw_log('[SW] Datos guardados en IndexedDB para sincronizar');
                 resolve();
             };
 
@@ -361,7 +362,7 @@ async function syncPendingRequests() {
                 });
 
                 if (response.ok) {
-                    console.log('[SW] Petición sincronizada exitosamente:', pendingRequest.id);
+                    sw_log('[SW] Petición sincronizada exitosamente:', pendingRequest.id);
                     await removePendingRequest(pendingRequest.id);
 
                     // Notificar a la aplicación
@@ -388,7 +389,7 @@ async function syncPendingRequests() {
 // Obtener peticiones pendientes de IndexedDB
 function getPendingRequests() {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('prestamos-offline-db', 1);
+        const request = indexedDB.open('prestamos-offline-db', 2);
 
         request.onsuccess = () => {
             const db = request.result;
@@ -410,7 +411,7 @@ function getPendingRequests() {
 // Eliminar petición pendiente de IndexedDB
 function removePendingRequest(requestId) {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('prestamos-offline-db', 1);
+        const request = indexedDB.open('prestamos-offline-db', 2);
 
         request.onsuccess = () => {
             const db = request.result;
@@ -464,7 +465,7 @@ function _esSegurosCache(response) {
 }
 
 // Log de estado
-console.log('[SW] Service Worker del Sistema de Préstamos cargado exitosamente');
+sw_log('[SW] Service Worker del Sistema de Préstamos cargado exitosamente');
 
 // ============================================================================
 // BACKGROUND SYNC API
@@ -472,7 +473,7 @@ console.log('[SW] Service Worker del Sistema de Préstamos cargado exitosamente'
 
 // Registrar para background sync
 self.addEventListener('sync', event => {
-    console.log('[SW] Background Sync activado:', event.tag);
+    sw_log('[SW] Background Sync activado:', event.tag);
 
     if (event.tag === 'sync-pending-operations') {
         event.waitUntil(syncPendingOperations());
@@ -485,7 +486,7 @@ self.addEventListener('sync', event => {
 
 // Sincronizar operaciones pendientes del OfflineStore
 async function syncPendingOperations() {
-    console.log('[SW] Sincronizando operaciones pendientes...');
+    sw_log('[SW] Sincronizando operaciones pendientes...');
 
     try {
         const db = await openDB();
@@ -506,7 +507,7 @@ async function syncPendingOperations() {
                         endpoint = '/api/offline/sync/payment';
                         break;
                     default:
-                        console.log('[SW] Tipo de operación no soportado:', op.type);
+                        sw_log('[SW] Tipo de operación no soportado:', op.type);
                         continue;
                 }
 
@@ -521,7 +522,7 @@ async function syncPendingOperations() {
 
                 if (response.ok) {
                     const result = await response.json();
-                    console.log('[SW] Operación sincronizada:', op.id, result);
+                    sw_log('[SW] Operación sincronizada:', op.id, result);
 
                     // Eliminar de pendientes
                     await deleteFromStore(db, 'pendingOperations', op.id);
@@ -553,7 +554,7 @@ async function syncPendingOperations() {
 
 // Actualizar datos offline (préstamos y clientes)
 async function refreshOfflineData() {
-    console.log('[SW] Actualizando datos offline...');
+    sw_log('[SW] Actualizando datos offline...');
 
     try {
         const db = await openDB();
@@ -581,7 +582,7 @@ async function refreshOfflineData() {
                         value: loansData.version
                     });
 
-                    console.log(`[SW] ${loansData.loans.length} préstamos actualizados`);
+                    sw_log(`[SW] ${loansData.loans.length} préstamos actualizados`);
                 }
             }
         } catch (e) {
@@ -609,7 +610,7 @@ async function refreshOfflineData() {
                         value: clientsData.version
                     });
 
-                    console.log(`[SW] ${clientsData.clients.length} clientes actualizados`);
+                    sw_log(`[SW] ${clientsData.clients.length} clientes actualizados`);
                 }
             }
         } catch (e) {
@@ -748,23 +749,23 @@ function notifyClients(type, data) {
 // Escuchar cuando el navegador vuelve a estar online (delegado desde clientes)
 self.addEventListener('message', event => {
     if (event.data && event.data.type === 'SYNC_PENDING_REQUESTS') {
-        console.log('[SW] Solicitada sincronización de peticiones pendientes');
+        sw_log('[SW] Solicitada sincronización de peticiones pendientes');
         syncPendingRequests();
         syncPendingOperations();
     }
 
     if (event.data && event.data.type === 'CHECK_UPDATE') {
-        console.log('[SW] Verificando actualizaciones...');
+        sw_log('[SW] Verificando actualizaciones...');
         self.registration.update();
     }
 
     if (event.data && event.data.type === 'REFRESH_OFFLINE_DATA') {
-        console.log('[SW] Solicitada actualización de datos offline');
+        sw_log('[SW] Solicitada actualización de datos offline');
         refreshOfflineData();
     }
 
     if (event.data && event.data.type === 'ONLINE_RESTORED') {
-        console.log('[SW] Conexión restaurada - iniciando sincronización');
+        sw_log('[SW] Conexión restaurada - iniciando sincronización');
         syncPendingOperations().then(() => refreshOfflineData());
     }
 });
