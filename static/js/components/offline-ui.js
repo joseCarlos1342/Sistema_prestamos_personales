@@ -15,17 +15,20 @@ const OfflineUI = (function () {
     /**
      * Inicializa los componentes de UI offline
      */
-    /**
-     * Inicializa los componentes de UI offline
-     */
     function init() {
         if (initialized) return;
 
         createStatusIndicator();
         createPendingPanel();
         setupEventListeners();
-        setupMobileMenuListeners(); // Nuevo listener para móvil
+        setupMobileMenuListeners();
         updateUI();
+
+        // Intentar sincronizar inmediatamente si hay conexión al abrir la app
+        if (navigator.onLine) {
+            console.log('[OfflineUI] Iniciando sincronización al arranque...');
+            setTimeout(triggerSync, 1000); // Pequeño delay para asegurar que todo cargó
+        }
 
         initialized = true;
         console.log('[OfflineUI] Componentes inicializados');
@@ -458,10 +461,14 @@ const OfflineUI = (function () {
                         continue;
                 }
 
+                // Obtener token CSRF
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
                 response = await fetch(endpoint, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
                     },
                     body: JSON.stringify(body),
                     credentials: 'same-origin'

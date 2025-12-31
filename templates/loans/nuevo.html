@@ -318,8 +318,20 @@
         
         const loanForm = document.getElementById('loanForm');
         
+        // Función robusta para verificar conexión
+        function checkConnection() {
+            if (navigator.onLine) {
+                hideOfflineNotice();
+                if(loanForm) loanForm.classList.remove('form-offline-mode');
+            } else {
+                showOfflineNotice();
+                if(loanForm) loanForm.classList.add('form-offline-mode');
+            }
+        }
+
         // Función para mostrar aviso de modo offline
         function showOfflineNotice() {
+            // Evitar duplicados
             if (document.querySelector('.offline-notice')) return;
             
             const notice = document.createElement('div');
@@ -344,25 +356,19 @@
         }
         
         function hideOfflineNotice() {
-            const notice = document.querySelector('.offline-notice');
-            if (notice) notice.remove();
+            // Eliminar TODOS los avisos existentes por si acaso
+            const notices = document.querySelectorAll('.offline-notice');
+            notices.forEach(n => n.remove());
         }
         
-        // Mostrar/ocultar aviso según estado de conexión
-        if (!navigator.onLine) {
-            showOfflineNotice();
-            loanForm.classList.add('form-offline-mode');
-        }
+        // Listeners de conexión
+        window.addEventListener('online', checkConnection);
+        window.addEventListener('offline', checkConnection);
         
-        window.addEventListener('online', () => {
-            hideOfflineNotice();
-            loanForm.classList.remove('form-offline-mode');
-        });
-        
-        window.addEventListener('offline', () => {
-            showOfflineNotice();
-            loanForm.classList.add('form-offline-mode');
-        });
+        // Verificación inicial
+        checkConnection();
+        // Re-verificar porsiaca un poco después de la carga
+        setTimeout(checkConnection, 1000);
         
         // Interceptar envío del formulario cuando está offline
         loanForm.addEventListener('submit', async function(e) {

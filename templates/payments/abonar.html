@@ -304,8 +304,8 @@
         }
         
         function hideOfflineNotice() {
-            const notice = document.querySelector('.offline-notice');
-            if (notice) notice.remove();
+            const notices = document.querySelectorAll('.offline-notice');
+            notices.forEach(n => n.remove());
         }
         
         // Cargar préstamos desde IndexedDB cuando está offline
@@ -357,25 +357,28 @@
             }
         }
         
-        // Mostrar/ocultar aviso y cargar datos según estado de conexión
-        if (!navigator.onLine) {
-            showOfflineNotice();
-            paymentForm.classList.add('form-offline-mode');
-            loadOfflineLoans();
+        // Función robusta para verificar conexión
+        function checkConnection() {
+            if (navigator.onLine) {
+                hideOfflineNotice();
+                if(paymentForm) paymentForm.classList.remove('form-offline-mode');
+            } else {
+                showOfflineNotice();
+                if(paymentForm) paymentForm.classList.add('form-offline-mode');
+                loadOfflineLoans();
+            }
         }
-        
+
+        // Listeners
         window.addEventListener('online', () => {
-            hideOfflineNotice();
-            paymentForm.classList.remove('form-offline-mode');
-            // Recargar la página para obtener datos frescos
-            window.location.reload();
+             checkConnection();
+             window.location.reload(); // Recargar al volver online
         });
+        window.addEventListener('offline', checkConnection);
         
-        window.addEventListener('offline', () => {
-            showOfflineNotice();
-            paymentForm.classList.add('form-offline-mode');
-            loadOfflineLoans();
-        });
+        // Verificación inicial
+        checkConnection();
+        setTimeout(checkConnection, 1000);
         
         // Interceptar envío del formulario cuando está offline
         paymentForm.addEventListener('submit', async function(e) {
