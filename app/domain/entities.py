@@ -98,20 +98,22 @@ class Prestamo:
                 self.fecha_vencimiento, "%Y-%m-%d"
             ).date()
         
-        # Convertir cuotas de string a int si es necesario
+        # Convertir cuotas de string a int si es necesario, y 0 a None
         if isinstance(self.cuotas, str):
             try:
                 self.cuotas = int(self.cuotas)
             except (ValueError, TypeError):
                 self.cuotas = None
+        
+        # Convertir 0 cuotas a None (0 = sin cuotas definidas)
+        if self.cuotas is not None and self.cuotas <= 0:
+            self.cuotas = None
             
         # Validaciones de negocio
         if self.monto <= 0:
             raise ValueError("El monto del préstamo debe ser positivo")
         if self.interes < 0 or self.interes > 1:
             raise ValueError("La tasa de interés debe estar entre 0 y 1")
-        if self.cuotas is not None and self.cuotas <= 0:
-            raise ValueError("El número de cuotas debe ser positivo")
     
     @property
     def tasa_diaria(self) -> Decimal:

@@ -357,37 +357,49 @@
             }
         }
         
-        // Función robusta para verificar conexión
-        function checkConnection() {
-            console.log('[Offline Form] checkConnection called, navigator.onLine:', navigator.onLine);
-            if (navigator.onLine) {
-                console.log('[Offline Form] Online - limpiando modo offline');
-                hideOfflineNotice();
-                if(paymentForm) paymentForm.classList.remove('form-offline-mode');
-            } else {
-                console.log('[Offline Form] Offline - activando modo offline');
+        // Variable para controlar estado offline verificado
+        let isVerifiedOffline = false;
+        
+        // Función REAL para verificar conexión (hace un fetch)
+        async function checkRealConnection() {
+            try {
+                const response = await fetch('/api/offline/sync-status', {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: { 'Cache-Control': 'no-cache' }
+                });
+                
+                if (response.ok) {
+                    console.log('[Offline Form] Conexión REAL verificada');
+                    isVerifiedOffline = false;
+                    hideOfflineNotice();
+                    if(paymentForm) paymentForm.classList.remove('form-offline-mode');
+                    return true;
+                }
+            } catch (e) {
+                console.log('[Offline Form] Sin conexión REAL:', e.message);
+                isVerifiedOffline = true;
                 showOfflineNotice();
                 if(paymentForm) paymentForm.classList.add('form-offline-mode');
                 loadOfflineLoans();
+                return false;
             }
+            return false;
         }
 
-        // Listeners
-        window.addEventListener('online', () => {
-             checkConnection();
-             window.location.reload(); // Recargar al volver online
+        // Listeners de conexión - re-verificar cuando cambie
+        window.addEventListener('online', () => setTimeout(checkRealConnection, 500));
+        window.addEventListener('offline', () => {
+            isVerifiedOffline = true;
+            showOfflineNotice();
+            if(paymentForm) paymentForm.classList.add('form-offline-mode');
+            loadOfflineLoans();
         });
-        window.addEventListener('offline', checkConnection);
         
-        // LIMPIEZA AGRESIVA: Forzar limpieza inmediata
-        console.log('[Offline Form] Ejecutando limpieza inicial, onLine:', navigator.onLine);
+        // Limpiar cualquier barra residual y verificar conexión real
         hideOfflineNotice();
         if(paymentForm) paymentForm.classList.remove('form-offline-mode');
-        
-        // Verificar después de cargar
-        checkConnection();
-        setTimeout(checkConnection, 500);
-        setTimeout(checkConnection, 2000);
+        checkRealConnection();
         
         // Interceptar envío del formulario cuando está offline
         paymentForm.addEventListener('submit', async function(e) {
