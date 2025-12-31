@@ -654,9 +654,9 @@ class PerformanceOptimizer {
                         const duration = entry.duration;
                         const name = entry.name;
 
-                        // Track slow resources
-                        if (duration > 1000) {
-                            console.warn(`[PerformanceOptimizer] Slow resource: ${name} (${duration.toFixed(2)}ms)`);
+                        // Track slow resources (muted for user comfort, available as debug)
+                        if (duration > 2000) { // Increased threshold to 2s
+                            console.debug(`[PerformanceOptimizer] Slow resource: ${name} (${duration.toFixed(2)}ms)`);
                         }
 
                         this.metrics.resourceLoadTime.set(name, duration);
@@ -680,9 +680,9 @@ class PerformanceOptimizer {
 
                     const observer = new PerformanceObserver((list) => {
                         list.getEntries().forEach(entry => {
-                            // Solo reportar tareas realmente problemáticas (>250ms)
-                            if (entry.duration > 250) {
-                                console.warn(`[PerformanceOptimizer] Blocking task detected: ${entry.duration.toFixed(2)}ms`);
+                            // Solo reportar tareas realmente problemáticas (>500ms)
+                            if (entry.duration > 500) {
+                                console.debug(`[PerformanceOptimizer] Blocking task detected: ${entry.duration.toFixed(2)}ms`);
                             }
 
                             // Track in metrics (pero solo las problemáticas)

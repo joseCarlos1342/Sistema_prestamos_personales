@@ -97,7 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (value) cleanParams.append(key, value);
             }
 
-            const url = `${window.location.pathname}?${cleanParams.toString()}`;
+            const url = `${window.location.origin}${window.location.pathname}?${cleanParams.toString()}`;
             updateTable(url);
         });
     }
@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", function () {
         for (const [key, value] of params.entries()) {
             if (value) cleanParams.append(key, value);
         }
-        const url = `${window.location.pathname}?${cleanParams.toString()}`;
+        const url = `${window.location.origin}${window.location.pathname}?${cleanParams.toString()}`;
         updateTable(url);
     }
 
