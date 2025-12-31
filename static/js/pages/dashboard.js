@@ -160,14 +160,18 @@ document.addEventListener("DOMContentLoaded", function () {
     // 3. Drawer Toggle Logic
     const drawerToggle = document.getElementById('mobile-filter-toggle');
     const drawer = document.getElementById('mobile-filters-drawer');
-    const drawerCloseBtn = document.querySelector('.drawer-close'); // Select close button if it exists
+    const drawerCloseBtn = document.querySelector('.drawer-close');
+
+    console.log('Mobile Drawer Debug:', { drawerToggle, drawer, drawerCloseBtn });
 
     // Move drawer to body to ensure fixed positioning works correctly (avoids transform contexts)
     if (drawer && drawer.parentNode !== document.body) {
+        console.log('Moving drawer to body root...');
         document.body.appendChild(drawer);
     }
 
     function closeDrawer() {
+        console.log('Closing Drawer...');
         if (drawer) {
             drawer.style.display = 'none';
             document.body.classList.remove('no-scroll');
@@ -175,6 +179,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function openDrawer() {
+        console.log('Opening Drawer...');
         if (drawer) {
             drawer.style.display = 'flex'; // Use flex for centering overlay
             document.body.classList.add('no-scroll');

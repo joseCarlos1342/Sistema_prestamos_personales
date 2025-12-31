@@ -142,7 +142,7 @@ def register_context_processors(app):
             
         return {
             'cantidad_alertas': _alertas_cache['cantidad'],
-            'static_version': app.config.get('STATIC_VERSION', '1.0.0')
+            'static_version': f"{app.config.get('STATIC_VERSION', '1.0.0')}_{int(time.time() // 3600)}" # Refresh daily/hourly salt
         }
 
 def register_template_filters(app):

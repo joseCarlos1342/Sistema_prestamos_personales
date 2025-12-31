@@ -2,7 +2,7 @@
 {% block title %}Lista de Préstamos{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/index.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/index.css') }}?v={{ static_version }}_{{ range(1, 1000) | random }}">
 {% endblock %}
 
 {% block content %}
@@ -150,7 +150,7 @@
                     <div class="input-wrapper">
                         <svg xmlns="http://www.w3.org/2000/svg" class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                         <input type="text" name="buscar" id="buscar" class="filter-input" 
-                               placeholder="Cliente..." value="{{ request.args.get('buscar','') }}">
+                               placeholder="Cliente..." value="{{ request.args.get('buscar','') }}" data-search="disabled">
                     </div>
                 </div>
 
@@ -404,5 +404,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/pages/dashboard.js') }}?v={{ static_version }}"></script>
+<script src="{{ url_for('static', filename='js/pages/dashboard.js') }}?v={{ static_version }}_{{ range(1, 1000) | random }}"></script>
 {% endblock %}
