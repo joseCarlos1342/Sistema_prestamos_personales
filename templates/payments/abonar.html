@@ -271,6 +271,234 @@
         if (selectElement.options.length > 0) {
             updateSummary();
         }
+        
+        // ==================================================================
+        // OFFLINE FUNCTIONALITY
+        // ==================================================================
+        
+        const paymentForm = document.getElementById('paymentForm');
+        
+        // Función para mostrar aviso de modo offline
+        function showOfflineNotice() {
+            if (document.querySelector('.offline-notice')) return;
+            
+            const notice = document.createElement('div');
+            notice.className = 'offline-notice';
+            notice.innerHTML = `
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                    <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
+                    <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
+                    <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
+                    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
+                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+                    <circle cx="12" cy="20" r="1"/>
+                </svg>
+                <span><strong>Modo Offline:</strong> El abono se guardará localmente y se sincronizará cuando vuelva la conexión.</span>
+            `;
+            
+            const header = document.querySelector('.pay-header');
+            if (header) {
+                header.after(notice);
+            }
+        }
+        
+        function hideOfflineNotice() {
+            const notice = document.querySelector('.offline-notice');
+            if (notice) notice.remove();
+        }
+        
+        // Cargar préstamos desde IndexedDB cuando está offline
+        async function loadOfflineLoans() {
+            if (typeof OfflineStore === 'undefined') {
+                console.warn('[Offline] OfflineStore no disponible');
+                return;
+            }
+            
+            try {
+                const loans = await OfflineStore.getLoans();
+                
+                if (loans.length === 0) {
+                    console.log('[Offline] No hay préstamos en cache local');
+                    return;
+                }
+                
+                console.log(`[Offline] Cargando ${loans.length} préstamos desde cache`);
+                
+                // Limpiar select y repoblar con datos offline
+                selectElement.innerHTML = '';
+                allOptions.length = 0;
+                
+                loans.forEach(loan => {
+                    if (loan.saldo_pendiente > 0) {
+                        const option = document.createElement('option');
+                        option.value = loan.id;
+                        option.setAttribute('data-balance', loan.saldo_pendiente);
+                        option.setAttribute('data-client', loan.nombre_cliente);
+                        option.textContent = `${loan.nombre_cliente} - Saldo: $${loan.saldo_pendiente.toLocaleString()} (ID: ${loan.id})`;
+                        selectElement.appendChild(option);
+                        
+                        allOptions.push({
+                            value: loan.id,
+                            text: option.textContent,
+                            balance: loan.saldo_pendiente,
+                            client: loan.nombre_cliente,
+                            element: option
+                        });
+                    }
+                });
+                
+                if (selectElement.options.length > 0) {
+                    updateSummary();
+                }
+                
+            } catch (error) {
+                console.error('[Offline] Error cargando préstamos:', error);
+            }
+        }
+        
+        // Mostrar/ocultar aviso y cargar datos según estado de conexión
+        if (!navigator.onLine) {
+            showOfflineNotice();
+            paymentForm.classList.add('form-offline-mode');
+            loadOfflineLoans();
+        }
+        
+        window.addEventListener('online', () => {
+            hideOfflineNotice();
+            paymentForm.classList.remove('form-offline-mode');
+            // Recargar la página para obtener datos frescos
+            window.location.reload();
+        });
+        
+        window.addEventListener('offline', () => {
+            showOfflineNotice();
+            paymentForm.classList.add('form-offline-mode');
+            loadOfflineLoans();
+        });
+        
+        // Interceptar envío del formulario cuando está offline
+        paymentForm.addEventListener('submit', async function(e) {
+            // Si está online, dejar que el formulario se envíe normalmente
+            if (navigator.onLine) {
+                return true;
+            }
+            
+            // Prevenir envío normal
+            e.preventDefault();
+            
+            // Verificar que OfflineStore esté disponible
+            if (typeof OfflineStore === 'undefined') {
+                alert('Error: Sistema offline no disponible. Intente recargar la página.');
+                return false;
+            }
+            
+            const selectedOption = selectElement.options[selectElement.selectedIndex];
+            if (!selectedOption) {
+                if (typeof OfflineUI !== 'undefined') {
+                    OfflineUI.showToast('Por favor seleccione un préstamo', 'error');
+                } else {
+                    alert('Por favor seleccione un préstamo');
+                }
+                return false;
+            }
+            
+            // Recoger datos del formulario
+            const formData = {
+                prestamo_id: parseInt(selectedOption.value),
+                nombre_cliente: selectedOption.getAttribute('data-client') || '',
+                monto: parseFloat(document.getElementById('monto').value) || 0,
+                fecha: document.getElementById('fecha').value,
+                tipo: document.getElementById('tipo').value,
+                observaciones: document.getElementById('observaciones').value.trim()
+            };
+            
+            // Validar monto
+            if (formData.monto <= 0) {
+                if (typeof OfflineUI !== 'undefined') {
+                    OfflineUI.showToast('Por favor ingrese un monto válido', 'error');
+                } else {
+                    alert('Por favor ingrese un monto válido');
+                }
+                document.getElementById('monto').focus();
+                return false;
+            }
+            
+            if (!formData.fecha) {
+                if (typeof OfflineUI !== 'undefined') {
+                    OfflineUI.showToast('Por favor seleccione la fecha del abono', 'error');
+                } else {
+                    alert('Por favor seleccione la fecha del abono');
+                }
+                document.getElementById('fecha').focus();
+                return false;
+            }
+            
+            try {
+                // Encolar la operación para sincronización
+                const operation = await OfflineStore.queueOperation(
+                    OfflineStore.OPERATION_TYPES.CREATE_PAYMENT,
+                    formData,
+                    { formUrl: window.location.pathname }
+                );
+                
+                console.log('[Offline] Abono encolado para sincronización:', operation);
+                
+                // Mostrar confirmación
+                showOfflineSavedConfirmation(formData);
+                
+            } catch (error) {
+                console.error('[Offline] Error guardando abono:', error);
+                if (typeof OfflineUI !== 'undefined') {
+                    OfflineUI.showToast('Error guardando el abono offline', 'error');
+                } else {
+                    alert('Error guardando el abono. Por favor intente de nuevo.');
+                }
+            }
+            
+            return false;
+        });
+        
+        // Mostrar confirmación de guardado offline
+        function showOfflineSavedConfirmation(data) {
+            const container = document.querySelector('.pay-container');
+            if (!container) return;
+            
+            // Ocultar el formulario
+            const formCard = document.querySelector('.pay-form-card');
+            const summaryCard = document.querySelector('.pay-summary-column');
+            if (formCard) formCard.style.display = 'none';
+            if (summaryCard) summaryCard.style.display = 'none';
+            
+            // Crear confirmación
+            const confirmation = document.createElement('div');
+            confirmation.className = 'offline-saved-notice';
+            confirmation.style.maxWidth = '500px';
+            confirmation.style.margin = '2rem auto';
+            confirmation.innerHTML = `
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                <h4>Abono Guardado para Sincronizar</h4>
+                <p>El abono de <strong>$${data.monto.toLocaleString()}</strong> para <strong>${data.nombre_cliente}</strong> ha sido guardado localmente.</p>
+                <p style="font-size: 0.8rem; opacity: 0.7; margin-top: 0.5rem;">
+                    Se sincronizará automáticamente cuando se restablezca la conexión a internet.
+                </p>
+                <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                    <a href="${window.location.pathname}" class="btn-cancel" style="flex: 1; text-align: center;">Registrar Otro</a>
+                    <a href="/" class="btn-submit" style="flex: 1; text-align: center; text-decoration: none;">
+                        <span class="material-symbols-outlined" style="vertical-align: middle;">home</span>
+                        Ir al Inicio
+                    </a>
+                </div>
+            `;
+            
+            container.appendChild(confirmation);
+            
+            // Scroll a la confirmación
+            confirmation.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     });
 </script>
 

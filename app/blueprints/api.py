@@ -237,3 +237,246 @@ def api_cliente_tendencias(nombre: str):
         
     except Exception as e:
         return handle_api_error(e, 'cliente_tendencias')
+
+# =============================================================================
+# SINCRONIZACIÓN OFFLINE PWA
+# =============================================================================
+
+@bp.route("/offline/loans")
+@login_required
+def get_offline_loans():
+    """
+    Retorna préstamos activos para almacenamiento offline.
+    Incluye información necesaria para operar sin conexión.
+    """
+    loan_repo = get_loan_repository()
+    financial_svc = get_financial_service()
+    
+    try:
+        # Obtener préstamos activos
+        loans = loan_repo.get_active_loans()
+        
+        loans_data = []
+        for loan in loans:
+            # Calcular saldo pendiente
+            try:
+                saldo_info = financial_svc.calcular_saldo_pendiente(loan.id)
+                saldo_pendiente = float(saldo_info.total) if saldo_info else 0
+            except Exception:
+                saldo_pendiente = 0
+            
+            loans_data.append({
+                'id': loan.id,
+                'nombre_cliente': loan.nombre_cliente,
+                'monto': float(loan.monto) if loan.monto else 0,
+                'interes': float(loan.interes) if loan.interes else 0,
+                'fecha': loan.fecha.isoformat() if loan.fecha else None,
+                'fecha_vencimiento': loan.fecha_vencimiento.isoformat() if loan.fecha_vencimiento else None,
+                'frecuencia_pago': loan.frecuencia_pago or 'mensual',
+                'cuotas': loan.cuotas or 0,
+                'saldo_pendiente': saldo_pendiente,
+                'estado': 'activo' if saldo_pendiente > 0 else 'pagado',
+                'observaciones': loan.observaciones or ''
+            })
+        
+        from datetime import datetime
+        return jsonify({
+            'success': True,
+            'version': datetime.utcnow().isoformat() + 'Z',
+            'loans': loans_data,
+            'count': len(loans_data)
+        })
+        
+    except Exception as e:
+        return handle_api_error(e, 'offline_loans')
+
+
+@bp.route("/offline/clients")
+@login_required
+def get_offline_clients():
+    """
+    Retorna clientes con préstamos activos para consulta offline.
+    """
+    client_repo = get_client_repository()
+    
+    try:
+        clients = client_repo.get_all()
+        
+        clients_data = []
+        for client in clients:
+            # Solo incluir clientes con préstamos activos
+            if client.prestamos_activos and client.prestamos_activos > 0:
+                clients_data.append({
+                    'nombre': client.nombre,
+                    'puntaje_crediticio': client.puntaje_crediticio or 0,
+                    'categoria_riesgo': client.categoria_riesgo or 'medio',
+                    'prestamos_activos': client.prestamos_activos,
+                    'total_prestado': float(client.total_prestado) if client.total_prestado else 0
+                })
+        
+        from datetime import datetime
+        return jsonify({
+            'success': True,
+            'version': datetime.utcnow().isoformat() + 'Z',
+            'clients': clients_data,
+            'count': len(clients_data)
+        })
+        
+    except Exception as e:
+        return handle_api_error(e, 'offline_clients')
+
+
+@bp.route("/offline/sync-status")
+@login_required
+def get_sync_status():
+    """Estado de sincronización y versión de datos."""
+    from datetime import datetime
+    
+    try:
+        loan_repo = get_loan_repository()
+        client_repo = get_client_repository()
+        
+        loans_count = len(loan_repo.get_active_loans())
+        clients_count = len(client_repo.get_all())
+        
+        return jsonify({
+            'success': True,
+            'server_time': datetime.utcnow().isoformat() + 'Z',
+            'data_counts': {
+                'loans': loans_count,
+                'clients': clients_count
+            }
+        })
+        
+    except Exception as e:
+        return handle_api_error(e, 'sync_status')
+
+
+@bp.route("/offline/sync/loan", methods=['POST'])
+@login_required
+def sync_offline_loan():
+    """
+    Sincroniza un préstamo creado offline.
+    Recibe los datos del préstamo y lo crea en el servidor.
+    """
+    loan_repo = get_loan_repository()
+    
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'success': False, 'error': 'Datos requeridos'}), 400
+        
+        # Validar campos requeridos
+        required = ['nombre_cliente', 'monto', 'interes', 'fecha']
+        for field in required:
+            if field not in data or not data[field]:
+                return jsonify({'success': False, 'error': f'Campo requerido: {field}'}), 400
+        
+        # Crear el préstamo
+        prestamo_id = loan_repo.create_loan(
+            nombre_cliente=data['nombre_cliente'],
+            monto=float(data['monto']),
+            interes=float(data['interes']) / 100 if float(data['interes']) > 1 else float(data['interes']),
+            fecha=data['fecha'],
+            observaciones=data.get('observaciones', ''),
+            cuotas=int(data.get('cuotas', 0)),
+            frecuencia_pago=data.get('frecuencia_pago', 'mensual'),
+            fecha_vencimiento=data.get('fecha_vencimiento')
+        )
+        
+        # Audit log
+        from app.services.audit_manager import LogManager
+        from app.infrastructure.logging.logger import logger
+        
+        LogManager.log_prestamo(prestamo_id, data, data.get('cuotas', 0))
+        logger.log_business_event('prestamo_creado_offline', 'prestamo', 
+                                  entity_id=prestamo_id, 
+                                  cliente=data['nombre_cliente'], 
+                                  monto=data['monto'])
+        
+        # Invalidar cache
+        from app.services.cache_service import invalidate_dashboard_cache, invalidate_loan_cache
+        invalidate_dashboard_cache()
+        invalidate_loan_cache(prestamo_id)
+        
+        return jsonify({
+            'success': True,
+            'loan_id': prestamo_id,
+            'message': 'Préstamo sincronizado correctamente',
+            'offline_id': data.get('offline_id')  # Para mapeo en cliente
+        })
+        
+    except ValueError as e:
+        return jsonify({'success': False, 'error': f'Error de validación: {str(e)}'}), 400
+    except Exception as e:
+        return handle_api_error(e, 'sync_loan')
+
+
+@bp.route("/offline/sync/payment", methods=['POST'])
+@login_required
+def sync_offline_payment():
+    """
+    Sincroniza un abono creado offline.
+    """
+    financial_svc = get_financial_service()
+    
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'success': False, 'error': 'Datos requeridos'}), 400
+        
+        # Validar campos requeridos
+        if not data.get('prestamo_id') or not data.get('monto'):
+            return jsonify({'success': False, 'error': 'prestamo_id y monto son requeridos'}), 400
+        
+        from decimal import Decimal
+        from datetime import date, datetime
+        
+        # Parsear fecha
+        fecha = date.today()
+        if data.get('fecha'):
+            try:
+                fecha = datetime.strptime(data['fecha'], '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        
+        # Registrar abono
+        abono_id = financial_svc.registrar_abono(
+            prestamo_id=int(data['prestamo_id']),
+            monto=Decimal(str(data['monto'])),
+            fecha=fecha,
+            observaciones=data.get('observaciones', 'Sincronizado desde modo offline'),
+            tipo=data.get('tipo', 'capital')
+        )
+        
+        # Audit log
+        from app.services.audit_manager import LogManager
+        from app.infrastructure.logging.logger import logger
+        
+        LogManager.log_abono(abono_id, data['prestamo_id'], 
+                           data.get('nombre_cliente', ''), 
+                           float(data['monto']), data)
+        
+        logger.log_business_event('abono_registrado_offline', 'abono', 
+                                  entity_id=abono_id, 
+                                  prestamo_id=data['prestamo_id'], 
+                                  monto=float(data['monto']))
+        
+        # Invalidar cache
+        from app.services.cache_service import invalidate_dashboard_cache, invalidate_loan_cache
+        invalidate_dashboard_cache()
+        invalidate_loan_cache(data['prestamo_id'])
+        
+        return jsonify({
+            'success': True,
+            'payment_id': abono_id,
+            'message': 'Abono sincronizado correctamente',
+            'offline_id': data.get('offline_id')
+        })
+        
+    except ValueError as e:
+        return jsonify({'success': False, 'error': f'Error de validación: {str(e)}'}), 400
+    except Exception as e:
+        return handle_api_error(e, 'sync_payment')

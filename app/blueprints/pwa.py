@@ -5,7 +5,8 @@ PWA Blueprint - Progressive Web App Support
 Servicio de manifest, service worker y recursos offline.
 """
 
-from flask import Blueprint, send_file, jsonify
+from flask import Blueprint, send_file, jsonify, current_app
+import os
 from app.services.audit_manager import LogManager
 
 bp = Blueprint('pwa', __name__)
@@ -13,15 +14,19 @@ bp = Blueprint('pwa', __name__)
 @bp.route('/manifest.json')
 def serve_manifest():
     try:
-        return send_file('static/manifest.json', mimetype='application/json')
+        manifest_path = os.path.join(current_app.static_folder, 'manifest.json')
+        return send_file(manifest_path, mimetype='application/json')
     except Exception as e:
+        print(f"Error sirviendo manifest: {e}")
         return jsonify({"error": "Manifest no disponible"}), 404
 
 @bp.route('/sw.js')
 def serve_service_worker():
     try:
-        return send_file('static/sw.js', mimetype='application/javascript')
+        sw_path = os.path.join(current_app.static_folder, 'sw.js')
+        return send_file(sw_path, mimetype='application/javascript')
     except Exception as e:
+        print(f"Error sirviendo SW: {e}")
         return "console.error('Service Worker no disponible');", 404, {'Content-Type': 'application/javascript'}
 
 @bp.route('/offline')

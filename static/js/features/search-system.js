@@ -160,31 +160,49 @@ class AdvancedSearchSystem {
     }
 
     async searchClients(query) {
-        // Búsqueda local primero (si hay datos en la página)
+        // 1. Búsqueda local primero (DOM)
         const localResults = this.searchLocalClients(query);
         if (localResults.length > 0) {
             return localResults;
         }
 
-        // Búsqueda en servidor con timeout
-        try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+        // 2. Si estamos offline o la búsqueda local falló, usar IndexedDB
+        if (!navigator.onLine || (typeof OfflineStore !== 'undefined')) {
+            try {
+                const offlineClients = await OfflineStore.getClients();
+                const filtered = offlineClients.filter(c =>
+                    c.nombre.toLowerCase().includes(query.toLowerCase())
+                ).map(c => ({
+                    id: c.nombre, // Usamos nombre como ID si no hay uno numérico claro para búsqueda
+                    title: c.nombre,
+                    subtitle: `Riesgo: ${c.categoria_riesgo} | Préstamos: ${c.prestamos_activos}`,
+                    type: 'client',
+                    url: `/cliente_detalle_avanzado?nombre=${encodeURIComponent(c.nombre)}`
+                }));
 
-            const response = await fetch(`/api/search/clients?q=${encodeURIComponent(query)}`, {
-                signal: controller.signal
-            });
-            clearTimeout(timeoutId);
-
-            if (response.ok) {
-                const data = await response.json();
-                return data.results || [];
+                if (filtered.length > 0) return filtered;
+            } catch (e) {
+                console.warn('[Search] Error en búsqueda offline de clientes:', e);
             }
-        } catch (error) {
-            if (error.name === 'AbortError') {
-                console.error('Búsqueda de clientes: timeout excedido');
-            } else {
-                console.error('Error buscando clientes:', error);
+        }
+
+        // 3. Búsqueda en servidor (solo si hay conexión)
+        if (navigator.onLine) {
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+                const response = await fetch(`/api/search/clients?q=${encodeURIComponent(query)}`, {
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    return data.results || [];
+                }
+            } catch (error) {
+                console.error('Error buscando clientes en servidor:', error);
             }
         }
 
@@ -193,24 +211,19 @@ class AdvancedSearchSystem {
 
     searchLocalClients(query) {
         const results = [];
-        const rows = document.querySelectorAll('[data-client-id]');
+        const rows = document.querySelectorAll('[data-client-id], .client-row');
 
         rows.forEach(row => {
-            const clientData = {
-                id: row.dataset.clientId,
-                name: row.querySelector('.client-name')?.textContent || '',
-                cedula: row.querySelector('.client-cedula')?.textContent || '',
-                phone: row.querySelector('.client-phone')?.textContent || ''
-            };
+            const name = row.querySelector('.client-name')?.textContent || row.textContent || '';
+            const id = row.dataset.clientId || '';
 
-            const searchText = `${clientData.name} ${clientData.cedula} ${clientData.phone}`.toLowerCase();
-            if (searchText.includes(query.toLowerCase())) {
+            if (name.toLowerCase().includes(query.toLowerCase())) {
                 results.push({
-                    id: clientData.id,
-                    title: clientData.name,
-                    subtitle: `Cédula: ${clientData.cedula}`,
+                    id: id,
+                    title: name.trim(),
+                    subtitle: 'Resultado local',
                     type: 'client',
-                    url: `/cliente/${clientData.id}`
+                    url: id ? `/cliente/${id}` : '#'
                 });
             }
         });
@@ -219,36 +232,54 @@ class AdvancedSearchSystem {
     }
 
     async searchLoans(query) {
-        // Implementar búsqueda de préstamos
         const results = [];
 
-        // Búsqueda local en tabla de préstamos
+        // 1. Búsqueda local (DOM)
         const loanRows = document.querySelectorAll('[data-loan-id]');
         loanRows.forEach(row => {
-            const loanData = {
-                id: row.dataset.loanId,
-                client: row.querySelector('.loan-client')?.textContent || '',
-                amount: row.querySelector('.loan-amount')?.textContent || '',
-                date: row.querySelector('.loan-date')?.textContent || ''
-            };
+            const client = row.querySelector('.loan-client')?.textContent || '';
+            const id = row.dataset.loanId;
+            const amount = row.querySelector('.loan-amount')?.textContent || '';
 
-            const searchText = `${loanData.client} ${loanData.amount} ${loanData.id}`.toLowerCase();
-            if (searchText.includes(query.toLowerCase())) {
+            if (client.toLowerCase().includes(query.toLowerCase()) || id?.includes(query)) {
                 results.push({
-                    id: loanData.id,
-                    title: `Préstamo #${loanData.id}`,
-                    subtitle: `${loanData.client} - ${loanData.amount}`,
+                    id: id,
+                    title: `Préstamo #${id}`,
+                    subtitle: `${client} - ${amount}`,
                     type: 'loan',
-                    url: `/prestamo/${loanData.id}`
+                    url: `/prestamo/${id}`
                 });
             }
         });
 
-        return results;
+        if (results.length > 0) return results;
+
+        // 2. Búsqueda en IndexedDB (Offline fallback)
+        if (!navigator.onLine || (typeof OfflineStore !== 'undefined')) {
+            try {
+                const offlineLoans = await OfflineStore.getLoans();
+                const filtered = offlineLoans.filter(l =>
+                    l.nombre_cliente.toLowerCase().includes(query.toLowerCase()) ||
+                    String(l.id).includes(query)
+                ).map(l => ({
+                    id: l.id,
+                    title: `Préstamo #${l.id} (${l.nombre_cliente})`,
+                    subtitle: `Saldo: $${l.saldo_pendiente.toLocaleString()}`,
+                    type: 'loan',
+                    url: `/prestamo/${l.id}`
+                }));
+
+                if (filtered.length > 0) return filtered;
+            } catch (e) {
+                console.warn('[Search] Error en búsqueda offline de préstamos:', e);
+            }
+        }
+
+        return [];
     }
 
     async searchPayments(query) {
-        // Implementar búsqueda de abonos
+        // Implementar búsqueda de abonos (opcional)
         return [];
     }
 

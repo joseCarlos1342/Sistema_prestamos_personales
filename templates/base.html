@@ -163,6 +163,8 @@
     <!-- Sistema de estilos ITCSS + BEM -->
     <!-- <link rel="stylesheet" href="{{ url_for('static', filename='css/app.bundle.css') }}?v={{ static_version }}"> -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}">
+    <!-- Offline UI Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}">
 
     <!-- Precargar recursos críticos -->
     <link
@@ -245,8 +247,8 @@
       // PWA SERVICE WORKER REGISTRATION
       // ============================================================================
 
-      // Registrar Service Worker - TEMPORALMENTE DESACTIVADO
-      if (false && "serviceWorker" in navigator) {
+      // Registrar Service Worker - ACTIVADO para PWA Offline
+      if ("serviceWorker" in navigator) {
         window.addEventListener("load", function () {
           navigator.serviceWorker
             .register("/sw.js")
@@ -276,6 +278,13 @@
               console.log("❌ Error registrando Service Worker:", error);
             });
         });
+      } else {
+         // Advertencia discreta en consola para desarrollo
+         if (window.location.protocol === 'http:' && 
+             window.location.hostname !== 'localhost' && 
+             window.location.hostname !== '127.0.0.1') {
+             console.warn("⚠️ PWA Offline deshabilitado: Requiere HTTPS o localhost.");
+         }
       }
 
       // Escuchar mensajes del Service Worker
@@ -556,10 +565,18 @@
         console.log("🌐 Conexión restaurada");
         mostrarMensajeSync("Conexión restaurada - Sincronizando...");
 
-        // Intentar sincronizar datos pendientes
+        // Intentar sincronizar datos pendientes y actualizar datos offline
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.ready.then((registration) => {
-            registration.active.postMessage({ type: "SYNC_PENDING_REQUESTS" });
+            // Sincronizar peticiones pendientes
+            registration.active.postMessage({ type: "ONLINE_RESTORED" });
+            
+            // Intentar registrar Background Sync si está disponible
+            if ('sync' in registration) {
+              registration.sync.register('sync-pending-operations').catch(() => {
+                console.log('[PWA] Background Sync no disponible, usando fallback');
+              });
+            }
           });
         }
       });
@@ -675,6 +692,18 @@
       src="/static/js/performance/performance-optimizer.js?v=20250915003-QUIETER"
       defer
       id="script-optimizer"
+    ></script>
+
+    <!-- Offline Store y UI Components -->
+    <script
+      src="/static/js/core/offline-store.js?v={{ static_version }}"
+      defer
+      id="script-offline-store"
+    ></script>
+    <script
+      src="/static/js/components/offline-ui.js?v={{ static_version }}"
+      defer
+      id="script-offline-ui"
     ></script>
 
     <style id="nav-mobile-overrides">
@@ -819,6 +848,18 @@
       </div>
 
       <div class="mobile-menu-container">
+          <!-- Offline Status Section (Mobile Only) -->
+          <div class="mobile-menu-section offline-menu-section">
+             <div class="mobile-menu-item offline-status-item" id="mobile-offline-status" style="cursor: pointer;">
+                 <span class="menu-icon material-symbols-outlined" id="mobile-status-icon" style="color: var(--text-tertiary);">wifi_find</span>
+                 <div class="menu-content-wrapper" style="flex: 1;">
+                     <span class="menu-text" id="mobile-status-text">Estado de Conexión</span>
+                     <span class="menu-subtext" id="mobile-status-subtext" style="font-size: 0.75rem; color: var(--text-tertiary); display: block;">Sincronización automática</span>
+                 </div>
+                 <span class="badge" id="mobile-pending-badge" style="display: none; background: var(--color-warning); color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.7rem;">0</span>
+             </div>
+          </div>
+
           <!-- Profile Section Removed as requested -->
 
           <div class="mobile-menu-section">
