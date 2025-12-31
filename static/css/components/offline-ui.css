@@ -378,7 +378,7 @@
 
 .offline-toast {
     position: fixed;
-    bottom: 2rem;
+    bottom: 6rem;
     left: 50%;
     transform: translateX(-50%) translateY(20px);
     display: flex;
@@ -394,6 +394,7 @@
     z-index: 10000;
     opacity: 0;
     transition: all 0.3s ease;
+    max-width: calc(100% - 2rem);
 }
 
 .offline-toast.visible {

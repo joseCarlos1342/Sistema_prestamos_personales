@@ -359,19 +359,30 @@ def sync_offline_loan():
     Sincroniza un préstamo creado offline.
     Recibe los datos del préstamo y lo crea en el servidor.
     """
+    import logging
     loan_repo = get_loan_repository()
     
     try:
         data = request.get_json()
+        logging.info(f"[Offline Sync] Recibido datos: {data}")
         
         if not data:
+            logging.warning("[Offline Sync] No se recibieron datos JSON")
             return jsonify({'success': False, 'error': 'Datos requeridos'}), 400
         
-        # Validar campos requeridos
+        # Validar campos requeridos con logging detallado
         required = ['nombre_cliente', 'monto', 'interes', 'fecha']
+        missing_fields = []
         for field in required:
-            if field not in data or not data[field]:
-                return jsonify({'success': False, 'error': f'Campo requerido: {field}'}), 400
+            if field not in data:
+                missing_fields.append(f"{field} (no existe)")
+            elif not data[field] and data[field] != 0:
+                missing_fields.append(f"{field} (vacío)")
+        
+        if missing_fields:
+            error_msg = f"Campos faltantes: {', '.join(missing_fields)}"
+            logging.warning(f"[Offline Sync] {error_msg}")
+            return jsonify({'success': False, 'error': error_msg}), 400
         
         # Crear el préstamo
         prestamo_id = loan_repo.create_loan(

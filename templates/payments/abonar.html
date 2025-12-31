@@ -359,10 +359,13 @@
         
         // Función robusta para verificar conexión
         function checkConnection() {
+            console.log('[Offline Form] checkConnection called, navigator.onLine:', navigator.onLine);
             if (navigator.onLine) {
+                console.log('[Offline Form] Online - limpiando modo offline');
                 hideOfflineNotice();
                 if(paymentForm) paymentForm.classList.remove('form-offline-mode');
             } else {
+                console.log('[Offline Form] Offline - activando modo offline');
                 showOfflineNotice();
                 if(paymentForm) paymentForm.classList.add('form-offline-mode');
                 loadOfflineLoans();
@@ -376,14 +379,15 @@
         });
         window.addEventListener('offline', checkConnection);
         
-        // Limpiar inmediatamente cualquier rastro de modo offline al cargar
+        // LIMPIEZA AGRESIVA: Forzar limpieza inmediata
+        console.log('[Offline Form] Ejecutando limpieza inicial, onLine:', navigator.onLine);
         hideOfflineNotice();
         if(paymentForm) paymentForm.classList.remove('form-offline-mode');
         
-        // Verificación inicial después de un breve momento
-        setTimeout(checkConnection, 100);
-        // Re-verificar más tarde por si acaso
-        setTimeout(checkConnection, 1500);
+        // Verificar después de cargar
+        checkConnection();
+        setTimeout(checkConnection, 500);
+        setTimeout(checkConnection, 2000);
         
         // Interceptar envío del formulario cuando está offline
         paymentForm.addEventListener('submit', async function(e) {
