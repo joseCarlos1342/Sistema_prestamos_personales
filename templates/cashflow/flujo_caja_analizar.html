@@ -6,15 +6,15 @@
 {% endblock %}
 
 {% block content %}
-
 <main class="analyze-page">
-    <header class="analyze-page__header premium-header-layout">
+    <!-- HEADER UNIFICADO -->
+    <header class="premium-header-layout">
         <div class="premium-header-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </div>
-        <div>
-            <h1 class="analyze-page__title" style="margin-bottom: 0;">Analizar Capacidad de Préstamo</h1>
-            <p class="analyze-page__subtitle">Evalúa la viabilidad antes de entregar un préstamo</p>
+        <div class="premium-header-content">
+            <h1 class="page-title">Análisis de Capacidad</h1>
+            <p class="page-subtitle">Simulación de viabilidad financiera para nuevos préstamos.</p>
         </div>
     </header>
 
@@ -23,88 +23,76 @@
 
     <div class="analyze-layout">
         <div class="analyze-main">
+            <!-- FORMULARIO DE SIMULACIÓN -->
             <section class="analyze-card">
-                <form method="post" autocomplete="off" class="analyze-form" novalidate>
+                <form id="analyzeForm" method="post" autocomplete="off" class="analyze-form" novalidate>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     
                     <fieldset class="analyze-form__section">
                         <legend class="analyze-form__legend">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                            Datos de Simulación
+                            Parámetros de Simulación
                         </legend>
 
                         <div class="analyze-form__group">
                             <label for="monto_solicitado" class="analyze-form__label">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                                Monto del préstamo solicitado
+                                Monto Solicitado
                             </label>
                             <div class="analyze-form__input-wrapper">
                                 <span class="analyze-form__prefix">$</span>
-                                <input type="number" 
-                                        id="monto_solicitado" 
-                                        name="monto_solicitado" 
-                                        class="analyze-form__input analyze-form__input--with-prefix"
-                                        step="0.01" 
-                                        min="1" 
-                                        required 
-                                        placeholder="Ej: 1000000"
-                                        value="{{ request.form.monto_solicitado if request.form.monto_solicitado is defined else '' }}">
+                                <input type="number" id="monto_solicitado" name="monto_solicitado" class="analyze-form__input analyze-form__input--with-prefix"
+                                       step="0.01" min="1" required placeholder="Ej: 1000000"
+                                       value="{{ request.form.monto_solicitado if request.form.monto_solicitado is defined else '' }}">
                             </div>
-                            <small class="analyze-form__help">Monto que el cliente planea solicitar</small>
                         </div>
 
                         <div class="analyze-form__group">
                             <label for="fecha_entrega" class="analyze-form__label">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                Fecha propuesta de entrega <span class="optional-label">(opcional)</span>
+                                Fecha de Entrega <span class="optional-label">opcional</span>
                             </label>
-                            <input type="date" 
-                                    id="fecha_entrega" 
-                                    name="fecha_entrega" 
-                                    class="analyze-form__input analyze-form__input--date"
-                                    value="{{ request.form.fecha_entrega if request.form.fecha_entrega is defined else '' }}"
-                                    min="{{ fecha_minima }}">
-                            <small class="analyze-form__help">
-                                Si no ingresas fecha, el sistema calculará cuándo tendrás ese monto disponible.
-                            </small>
+                            <input type="date" id="fecha_entrega" name="fecha_entrega" class="analyze-form__input"
+                                   value="{{ request.form.fecha_entrega if request.form.fecha_entrega is defined else '' }}">
+                            <p class="analyze-form__help">Si se omite, calcularemos la fecha más cercana posible.</p>
                         </div>
 
                         <div class="analyze-form__group">
                             <label class="analyze-form__label">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
-                                Tipo de análisis
+                                Capital a Evaluar
                             </label>
                             <div class="analyze-form__options">
                                 <label class="analyze-form__option">
                                     <input type="radio" name="tipo_analisis" value="liquidez" 
                                            {{ 'checked' if not request.form.tipo_analisis or request.form.tipo_analisis == 'liquidez' else '' }}>
                                     <span class="analyze-form__option-label">
-                                        <strong>Liquidez total</strong>
-                                        <small>Capital + intereses proyectados</small>
+                                        <strong>Liquidez Total</strong>
+                                        <small>Capital + Intereses</small>
                                     </span>
                                 </label>
                                 <label class="analyze-form__option">
                                     <input type="radio" name="tipo_analisis" value="interes"
                                            {{ 'checked' if request.form.tipo_analisis == 'interes' else '' }}>
                                     <span class="analyze-form__option-label">
-                                        <strong>Solo intereses</strong>
-                                        <small>Prestar solo con ganancias</small>
+                                        <strong>Solo Intereses</strong>
+                                        <small>Garantía de capital</small>
                                     </span>
                                 </label>
                             </div>
-                            <small class="analyze-form__help">Selecciona cómo quieres financiar este préstamo</small>
                         </div>
                     </fieldset>
 
-                    <div class="analyze-form__actions">
-                        <button type="submit" class="analyze-form__submit">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                            Analizar Viabilidad
+                    <div class="analyze-form__actions-container">
+                        <button type="submit" form="analyzeForm" class="analyze-form__submit">
+                            <span>Calcular Viabilidad</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                         </button>
                     </div>
                 </form>
             </section>
 
+            <!-- RESULTADOS DEL ANÁLISIS -->
             {% if analisis %}
                 <section class="resultado-analisis">
                     <div class="analisis-header-card viabilidad-{{ 'viable' if analisis.es_viable else 'no-viable' }}">
@@ -113,50 +101,43 @@
                                 {% if analisis.es_viable %}✅{% else %}❌{% endif %}
                             </div>
                             <div class="viabilidad-info">
-                                {% if analisis.get('modo_calculo_fecha') %}
-                                    <h3>{% if analisis.es_viable %}¡Meta Alcanzable!{% else %}Meta No Alcanzable{% endif %}</h3>
-                                {% else %}
-                                    <h3>{% if analisis.es_viable %}Préstamo Viable{% else %}Préstamo No Viable{% endif %}</h3>
-                                {% endif %}
-                                <div class="nivel-riesgo-badge riesgo-{{ analisis.nivel_riesgo|lower }}">
-                                    RIESGO {{ analisis.nivel_riesgo }}
-                                </div>
+                                <h3>
+                                    {% if analisis.get('modo_calculo_fecha') %}
+                                        {% if analisis.es_viable %}Meta Alcanzable{% else %}Meta no Alcanzable{% endif %}
+                                    {% else %}
+                                        {% if analisis.es_viable %}Préstamo Viable{% else %}Inviabilidad Financiera{% endif %}
+                                    {% endif %}
+                                </h3>
+                                <span class="nivel-riesgo-badge riesgo-{{ analisis.nivel_riesgo|lower }}">
+                                    Riesgo {{ analisis.nivel_riesgo }}
+                                </span>
                             </div>
                         </div>
                     </div>
 
                     <div class="metricas-grid">
                         <article class="metrica-card">
-                            <span class="metrica-card__label">Monto solicitado</span>
+                            <span class="metrica-card__label">Monto Solicitado</span>
                             <span class="metrica-card__value">${{ "{:,.2f}".format(analisis.monto_solicitado) }}</span>
                         </article>
-                        <article class="metrica-card">
-                            <span class="metrica-card__label">Tipo de análisis</span>
-                            <span class="metrica-card__value" style="font-size: var(--fs-400);">
-                                {% if analisis.solo_intereses %}🎯 Solo intereses{% else %}💰 Liquidez total{% endif %}
-                            </span>
-                        </article>
+                        
                         {% if analisis.get('modo_calculo_fecha') %}
-                            <article class="metrica-card metrica-card--highlight" style="grid-column: span 2;">
-                                <span class="metrica-card__label">📅 Fecha en que tendrás ese monto</span>
-                                <span class="metrica-card__value {% if analisis.fecha_objetivo %}monto-positivo{% else %}monto-negativo{% endif %}">
-                                    {% if analisis.fecha_objetivo %}
-                                        {{ analisis.fecha_objetivo }}
-                                    {% else %}
-                                        No alcanzable en el horizonte
-                                    {% endif %}
+                            <article class="metrica-card metrica-card--highlight">
+                                <span class="metrica-card__label">📅 Fecha de Disponibilidad</span>
+                                <span class="metrica-card__value {{ 'monto-positivo' if analisis.fecha_objetivo else 'monto-negativo' }}">
+                                    {{ analisis.fecha_objetivo or '—' }}
                                 </span>
                             </article>
                         {% else %}
                             <article class="metrica-card">
-                                <span class="metrica-card__label">{% if analisis.solo_intereses %}Intereses proyectados{% else %}Liquidez proyectada{% endif %}</span>
-                                <span class="metrica-card__value {% if (analisis.solo_intereses and analisis.intereses_hasta_fecha < analisis.monto_solicitado) or (not analisis.solo_intereses and analisis.liquidez_proyectada_fecha < 0) %}monto-negativo{% else %}monto-positivo{% endif %}">
+                                <span class="metrica-card__label">Fondo de Análisis</span>
+                                <span class="metrica-card__value {{ 'monto-positivo' if (analisis.solo_intereses and analisis.intereses_hasta_fecha >= analisis.monto_solicitado) or (not analisis.solo_intereses and analisis.liquidez_proyectada_fecha >= analisis.monto_solicitado) else 'monto-negativo' }}">
                                     ${{ "{:,.2f}".format(analisis.intereses_hasta_fecha if analisis.solo_intereses else analisis.liquidez_proyectada_fecha) }}
                                 </span>
                             </article>
                             <article class="metrica-card metrica-card--highlight">
-                                <span class="metrica-card__label">Saldo después del préstamo</span>
-                                <span class="metrica-card__value {% if analisis.liquidez_despues_prestamo < 0 %}monto-negativo{% else %}monto-positivo{% endif %}">
+                                <span class="metrica-card__label">Saldo Remanente</span>
+                                <span class="metrica-card__value {{ 'monto-positivo' if analisis.liquidez_despues_prestamo >= 0 else 'monto-negativo' }}">
                                     ${{ "{:,.2f}".format(analisis.liquidez_despues_prestamo) }}
                                 </span>
                             </article>
@@ -166,10 +147,10 @@
                     <div class="analisis-details">
                         {% if analisis.recomendaciones %}
                         <div class="analisis-panel analisis-panel--info">
-                            <h4 class="analisis-panel__title">💡 Recomendaciones</h4>
+                            <h4 class="analisis-panel__title">💡 Recomendaciones Operativas</h4>
                             <ul class="analisis-panel__list">
-                                {% for recomendacion in analisis.recomendaciones %}
-                                    <li>{{ recomendacion }}</li>
+                                {% for item in analisis.recomendaciones %}
+                                    <li>{{ item }}</li>
                                 {% endfor %}
                             </ul>
                         </div>
@@ -177,10 +158,10 @@
 
                         {% if analisis.alternativas %}
                         <div class="analisis-panel analisis-panel--warning">
-                            <h4 class="analisis-panel__title">🔄 Alternativas Sugeridas</h4>
+                            <h4 class="analisis-panel__title">🔄 Escenarios Alternativos</h4>
                             <ul class="analisis-panel__list">
-                                {% for alternativa in analisis.alternativas %}
-                                    <li>{{ alternativa }}</li>
+                                {% for item in analisis.alternativas %}
+                                    <li>{{ item }}</li>
                                 {% endfor %}
                             </ul>
                         </div>
@@ -188,91 +169,81 @@
                     </div>
 
                     <section class="riesgo-visual">
-                        <h4 class="riesgo-visual__title">Escala de Riesgo Operativo</h4>
+                        <h4 class="riesgo-visual__title">Escala de Riesgo</h4>
                         <div class="riesgo-escala">
-                            <div class="riesgo-escala__item riesgo-escala__item--bajo {% if analisis.nivel_riesgo == 'BAJO' %}activo{% endif %}">
-                                <span>Bajo</span>
-                            </div>
-                            <div class="riesgo-escala__item riesgo-escala__item--medio {% if analisis.nivel_riesgo == 'MEDIO' %}activo{% endif %}">
-                                <span>Medio</span>
-                            </div>
-                            <div class="riesgo-escala__item riesgo-escala__item--alto {% if analisis.nivel_riesgo == 'ALTO' %}activo{% endif %}">
-                                <span>Alto</span>
-                            </div>
-                            <div class="riesgo-escala__item riesgo-escala__item--critico {% if analisis.nivel_riesgo == 'CRITICO' %}activo{% endif %}">
-                                <span>Crítico</span>
-                            </div>
+                            <div class="riesgo-escala__item riesgo-escala__item--bajo {{ 'activo' if analisis.nivel_riesgo == 'BAJO' }}">Bajo</div>
+                            <div class="riesgo-escala__item riesgo-escala__item--medio {{ 'activo' if analisis.nivel_riesgo == 'MEDIO' }}">Medio</div>
+                            <div class="riesgo-escala__item riesgo-escala__item--alto {{ 'activo' if analisis.nivel_riesgo == 'ALTO' }}">Alto</div>
+                            <div class="riesgo-escala__item riesgo-escala__item--critico {{ 'activo' if analisis.nivel_riesgo == 'CRITICO' }}">Crítico</div>
                         </div>
                     </section>
 
                     <nav class="analisis-actions">
                         {% if analisis.es_viable %}
-                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn-primary">
-                                📝 Registrar Préstamo
-                            </a>
+                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn-primary">Registrar Préstamo</a>
                         {% endif %}
-                        <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-secondary">
-                            📅 Ver Flujo Detallado
-                        </a>
+                        <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-secondary">Revisar Flujo</a>
                     </nav>
                 </section>
             {% endif %}
         </div>
 
         <aside class="analyze-sidebar">
-            <header class="sidebar-header">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                <h2>Guía de Análisis</h2>
-            </header>
+            <details id="sidebarAccordion" class="analyze-help__accordion">
+                <summary class="sidebar-header">
+                    <div class="sidebar-header__content">
+                        <div class="help-icon-circle">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        </div>
+                        <h2 class="sidebar-header__title">Criterios de Evaluación</h2>
+                    </div>
+                    <span class="sidebar-help__arrow">▼</span>
+                </summary>
 
-            <div class="sidebar-card sidebar-card--info">
-                <div class="sidebar-card__indicator"></div>
-                <h3 class="sidebar-card__title">Evaluación de Liquidez</h3>
-                <p>Analizamos tu liquidez proyectada considerando:</p>
-                <ul class="sidebar-card__list">
-                    <li>Saldo real actual</li>
-                    <li>Abonos esperados</li>
-                    <li>Gastos programados</li>
-                </ul>
-            </div>
+                <div class="sidebar-content">
+                    <div class="sidebar-card sidebar-card--info">
+                        <div class="sidebar-card__indicator"></div>
+                        <h3 class="sidebar-card__title">Liquidez Proyectada</h3>
+                        <p>Evaluamos si el capital disponible en la fecha de entrega es suficiente para cubrir el préstamo sin comprometer pagos operativos.</p>
+                    </div>
 
-            <div class="sidebar-card sidebar-card--warning">
-                <div class="sidebar-card__indicator"></div>
-                <h3 class="sidebar-card__title">Niveles de Riesgo</h3>
-                <ul class="sidebar-card__list">
-                    <li><strong>Bajo:</strong> Margen de seguridad amplio.</li>
-                    <li><strong>Medio:</strong> Liquidez ajustada pero manejable.</li>
-                    <li><strong>Alto:</strong> Requiere cobros inmediatos.</li>
-                    <li><strong>Crítico:</strong> Riesgo de insolvencia operativa.</li>
-                </ul>
-            </div>
+                    <div class="sidebar-card sidebar-card--warning">
+                        <div class="sidebar-card__indicator"></div>
+                        <h3 class="sidebar-card__title">Gestión de Riesgo</h3>
+                        <p>Los niveles se calculan basados en el margen de seguridad que queda tras el desembolso.</p>
+                    </div>
 
-            <div class="sidebar-card sidebar-card--success">
-                <div class="sidebar-card__indicator"></div>
-                <h3 class="sidebar-card__title">Umbral Operativo</h3>
-                <p>El sistema protege un fondo de reserva para tu operación diaria antes de sugerir nuevos desembolsos.</p>
-            </div>
+                    <div class="sidebar-card sidebar-card--success">
+                        <div class="sidebar-card__indicator"></div>
+                        <h3 class="sidebar-card__title">Simulación Dinámica</h3>
+                        <p>Si no ingresas una fecha, el sistema buscará el primer día en que se cumpla tu meta de capital.</p>
+                    </div>
+                </div>
+            </details>
         </aside>
     </div>
-
 </main>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Establecer fecha mínima como mañana
     const fechaInput = document.getElementById('fecha_entrega');
     const hoy = new Date();
     const manana = new Date(hoy);
     manana.setDate(hoy.getDate() + 1);
+    fechaInput.min = manana.toISOString().split('T')[0];
     
-    const fechaMinima = manana.toISOString().split('T')[0];
-    fechaInput.min = fechaMinima;
-    
-    // Limitar fecha máxima a 6 meses
     const maxFecha = new Date(hoy);
     maxFecha.setMonth(hoy.getMonth() + 6);
     fechaInput.max = maxFecha.toISOString().split('T')[0];
+
+    const sidebarAccordion = document.getElementById('sidebarAccordion');
+    function handleSidebarResponsive() {
+        if (sidebarAccordion && window.innerWidth > 1024) {
+            sidebarAccordion.open = true;
+        }
+    }
+    handleSidebarResponsive();
+    window.addEventListener('resize', handleSidebarResponsive);
 });
 </script>
-
 {% endblock %}

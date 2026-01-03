@@ -59,9 +59,9 @@
 }
 
 .simulator-header h1 {
-    font-size: 1.875rem;
-    font-weight: 800;
-    letter-spacing: -0.025em;
+    font-size: var(--fs-h1-premium);
+    font-weight: var(--fw-h1-premium);
+    letter-spacing: var(--ls-h1-premium);
     color: var(--sim-text-primary);
     margin: 0;
 }
@@ -544,6 +544,10 @@
 @media (max-width: 767px) {
     .simulator-container {
         padding: 1rem;
+    }
+
+    .simulator-header .premium-header-icon {
+        display: none;
     }
 
     .simulator-header h1 {

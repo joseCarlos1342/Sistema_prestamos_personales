@@ -23,67 +23,39 @@
     
     <!-- KPI Cards -->
     <section class="detailed-kpis">
-        <article class="kpi-card kpi-card--info">
+        <article class="kpi-card kpi-card--period">
             <div class="kpi-card__indicator"></div>
             <div class="kpi-card__icon">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
             </div>
             <div class="kpi-card__content">
-                <span class="kpi-card__label">Período</span>
-                <span class="kpi-card__value">{{ flujo.fecha_inicio }} → {{ flujo.fecha_fin }}</span>
+                <span class="kpi-card__label">PERÍODO DE ANÁLISIS</span>
+                <span class="kpi-card__value kpi-card__value--period">{{ flujo.fecha_inicio }} → {{ flujo.fecha_fin }}</span>
             </div>
         </article>
 
-        <article class="kpi-card kpi-card--primary">
+        <article class="kpi-card kpi-card--initial">
             <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
-            </div>
             <div class="kpi-card__content">
                 <span class="kpi-card__label">Saldo Inicial</span>
-                <span class="kpi-card__value">${{ "{:,.2f}".format(flujo.saldo_inicial) }}</span>
+                <span class="kpi-card__value kpi-card__value--blue">${{ "{:,.2f}".format(flujo.saldo_inicial) }}</span>
             </div>
         </article>
-
-        <article class="kpi-card kpi-card--success">
-            <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-            </div>
-            <div class="kpi-card__content">
-                <span class="kpi-card__label">Ingresos Proyectados</span>
-                <span class="kpi-card__value text-success">${{ "{:,.2f}".format(flujo.total_ingresos_proyectados) }}</span>
-            </div>
-        </article>
-
-        <article class="kpi-card kpi-card--danger">
-            <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V8"/><path d="m5 12-2 2 2 2"/><path d="m19 12 2 2-2 2"/><path d="M5 14h14"/></svg>
-            </div>
-            <div class="kpi-card__content">
-                <span class="kpi-card__label">Egresos Proyectados</span>
-                <span class="kpi-card__value text-danger">${{ "{:,.2f}".format(flujo.total_egresos_proyectados) }}</span>
-            </div>
-        </article>
-
-        <article class="kpi-card kpi-card--warning">
-            <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-            </div>
-            <div class="kpi-card__content">
-                <span class="kpi-card__label">Saldo Final Estimado</span>
-                <span class="kpi-card__value">${{ "{:,.2f}".format(flujo.saldo_final_proyectado) }}</span>
-            </div>
-        </article>
-
-        <!-- Filtro de Días (como 6ta tarjeta) -->
+        
         <article class="kpi-card kpi-card--filter">
             <div class="kpi-card__indicator"></div>
             <form method="get" class="kpi-filter-form">
-                <label for="dias" class="kpi-card__label">Días a proyectar</label>
-                <select name="dias" id="dias" class="kpi-filter-select" onchange="this.form.submit()">
+                <div class="kpi-filter-group">
+                    <label for="dias" class="kpi-card__label">Días a proyectar</label>
+                    <div class="kpi-filter-value-container">
+                        <span class="kpi-card__value">{{ dias_proyeccion }}</span>
+                        <span class="kpi-badge-days">Días</span>
+                        <div class="kpi-card__icon-small">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h8"/><path d="M8 18h5"/></svg>
+                        </div>
+                    </div>
+                </div>
+                <select name="dias" id="dias" class="kpi-filter-select-hidden" onchange="this.form.submit()">
                     <option value="30" {% if dias_proyeccion == 30 %}selected{% endif %}>30 días</option>
                     <option value="60" {% if dias_proyeccion == 60 %}selected{% endif %}>60 días</option>
                     <option value="90" {% if dias_proyeccion == 90 %}selected{% endif %}>90 días</option>
@@ -91,6 +63,35 @@
                     <option value="180" {% if dias_proyeccion == 180 %}selected{% endif %}>180 días</option>
                 </select>
             </form>
+        </article>
+
+        <article class="kpi-card kpi-card--income">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Ingresos Proy.</span>
+                <span class="kpi-card__value kpi-card__value--green">+${{ "{:,.2f}".format(flujo.total_ingresos_proyectados) }}</span>
+            </div>
+        </article>
+
+        <article class="kpi-card kpi-card--expense">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Egresos Proy.</span>
+                <span class="kpi-card__value kpi-card__value--red">-${{ "{:,.2f}".format(flujo.total_egresos_proyectados) }}</span>
+            </div>
+        </article>
+
+        <article class="kpi-card kpi-card--final">
+            <div class="kpi-card__indicator"></div>
+            <div class="kpi-card__content">
+                <span class="kpi-card__label">Saldo Final Estimado</span>
+                <span class="kpi-card__value kpi-card__value--yellow">${{ "{:,.2f}".format(flujo.saldo_final_proyectado) }}</span>
+            </div>
+            <div class="kpi-card__icon-final">
+                <div class="piggy-icon-circle">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 18.5a3 3 0 0 1 3 3H2a3 3 0 0 1 3-3h14Z"/><path d="M7 12h10"/><path d="M9 16V8a3 3 0 0 1 6 0v8"/></svg>
+                </div>
+            </div>
         </article>
     </section>
 
@@ -104,8 +105,8 @@
         </div>
     </section>
 
-    <!-- Tabla de Detalle Diario -->
-    <section class="detailed-table-section">
+    <!-- Tabla de Detalle Diario (Desktop) -->
+    <section class="detailed-table-section desktop-only-view">
         <header class="detailed-table-section__header">
             <h2 class="detailed-table-section__title">Detalle Día por Día</h2>
         </header>
@@ -124,37 +125,39 @@
                 </thead>
                 <tbody>
                     {% for dia in flujo.flujo_diario %}
-                        <tr class="{% if dia.saldo_final < 0 %}row-deficit{% elif dia.ingresos > 0 or dia.egresos > 0 %}row-active{% endif %}">
-                            <td class="col-fecha">
-                                <time datetime="{{ dia.fecha }}">{{ dia.fecha }}</time>
-                            </td>
-                            <td class="col-monto">${{ "{:,.2f}".format(dia.saldo_inicial) }}</td>
-                            <td class="col-monto {% if dia.ingresos > 0 %}text-success{% endif %}">
-                                {% if dia.ingresos > 0 %}+${{ "{:,.2f}".format(dia.ingresos) }}{% else %}—{% endif %}
-                            </td>
-                            <td class="col-monto {% if dia.egresos > 0 %}text-danger{% endif %}">
-                                {% if dia.egresos > 0 %}-${{ "{:,.2f}".format(dia.egresos) }}{% else %}—{% endif %}
-                            </td>
-                            <td class="col-monto col-saldo-final {% if dia.saldo_final < 0 %}text-danger{% endif %}">
-                                ${{ "{:,.2f}".format(dia.saldo_final) }}
-                            </td>
-                            <td class="col-movimientos">
-                                {% if dia.movimientos %}
-                                    <div class="movimientos-list">
-                                        {% for mov in dia.movimientos[:2] %}
-                                            <span class="movimiento-badge movimiento-badge--{{ mov.tipo|lower }}" title="{{ mov.concepto }}">
-                                                {{ mov.concepto[:20] }}{% if mov.concepto|length > 20 %}...{% endif %}
-                                            </span>
-                                        {% endfor %}
-                                        {% if dia.movimientos|length > 2 %}
-                                            <span class="movimiento-badge movimiento-badge--more">+{{ dia.movimientos|length - 2 }} más</span>
-                                        {% endif %}
-                                    </div>
-                                {% else %}
-                                    <span class="no-movimientos">—</span>
-                                {% endif %}
-                            </td>
-                        </tr>
+                        {% if dia.ingresos > 0 or dia.egresos > 0 %}
+                            <tr class="{% if dia.saldo_final < 0 %}row-deficit{% else %}row-active{% endif %}">
+                                <td class="col-fecha">
+                                    <time datetime="{{ dia.fecha }}">{{ dia.fecha }}</time>
+                                </td>
+                                <td class="col-monto">${{ "{:,.2f}".format(dia.saldo_inicial) }}</td>
+                                <td class="col-monto {% if dia.ingresos > 0 %}text-success{% endif %}">
+                                    {% if dia.ingresos > 0 %}+${{ "{:,.2f}".format(dia.ingresos) }}{% else %}—{% endif %}
+                                </td>
+                                <td class="col-monto {% if dia.egresos > 0 %}text-danger{% endif %}">
+                                    {% if dia.egresos > 0 %}-${{ "{:,.2f}".format(dia.egresos) }}{% else %}—{% endif %}
+                                </td>
+                                <td class="col-monto col-saldo-final {% if dia.saldo_final < 0 %}text-danger{% endif %}">
+                                    ${{ "{:,.2f}".format(dia.saldo_final) }}
+                                </td>
+                                <td class="col-movimientos">
+                                    {% if dia.movimientos %}
+                                        <div class="movimientos-list">
+                                            {% for mov in dia.movimientos[:2] %}
+                                                <span class="movimiento-badge movimiento-badge--{{ mov.tipo|lower }}" title="{{ mov.concepto }}">
+                                                    {{ mov.concepto[:20] }}{% if mov.concepto|length > 20 %}...{% endif %}
+                                                </span>
+                                            {% endfor %}
+                                            {% if dia.movimientos|length > 2 %}
+                                                <span class="movimiento-badge movimiento-badge--more">+{{ dia.movimientos|length - 2 }} más</span>
+                                            {% endif %}
+                                        </div>
+                                    {% else %}
+                                        <span class="no-movimientos">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endif %}
                     {% else %}
                         <tr>
                             <td colspan="6" class="empty-state">
@@ -167,7 +170,7 @@
             </table>
         </div>
 
-        <!-- Paginación -->
+        <!-- Paginación Desktop -->
         {% if pagination and pagination.total_pages > 1 %}
         <div class="pagination-container">
             <div class="pagination-info">
@@ -213,6 +216,87 @@
         {% endif %}
     </section>
 
+    <!-- Detalle Diario (Mobile Cards) -->
+    <section class="mobile-only-view mobile-cashflow-list">
+        <div class="mobile-cashflow-container">
+            {% for dia in flujo.flujo_diario %}
+                {% if dia.ingresos > 0 or dia.egresos > 0 %}
+                    <article class="cashflow-mobile-card {% if dia.saldo_final < 0 %}card-status-late{% endif %}">
+                        <div class="cashflow-mobile-card-header">
+                            <div class="card-header-date">
+                                <div class="date-icon-circle">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                                </div>
+                                <time datetime="{{ dia.fecha }}">{{ dia.fecha }}</time>
+                            </div>
+                            <div class="card-status">
+                                {% if dia.saldo_final < 0 %}
+                                    <span class="card-status-pill card-status-pill--deficit">Déficit</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="cashflow-mobile-card-body">
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Saldo Inicial</span>
+                                <span class="detail-value">${{ "{:,.2f}".format(dia.saldo_inicial) }}</span>
+                            </div>
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Ingresos</span>
+                                <span class="detail-value detail-value--income">
+                                    {% if dia.ingresos > 0 %}+${{ "{:,.2f}".format(dia.ingresos) }}{% else %}$0.00{% endif %}
+                                </span>
+                            </div>
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Egresos</span>
+                                <span class="detail-value detail-value--expense">
+                                    {% if dia.egresos > 0 %}-${{ "{:,.2f}".format(dia.egresos) }}{% else %}$0.00{% endif %}
+                                </span>
+                            </div>
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Detalle Mov.</span>
+                                <div class="mobile-movimientos-mini-list">
+                                    {% if dia.movimientos %}
+                                        {% for mov in dia.movimientos[:3] %}
+                                            <span class="mini-mov-pill mini-mov-pill--{{ mov.tipo|lower }}">{{ mov.concepto[:10] }}..</span>
+                                        {% endfor %}
+                                        {% if dia.movimientos|length > 3 %}
+                                            <span class="mini-mov-pill">+{{ dia.movimientos|length - 3 }}</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="detail-value">—</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="cashflow-mobile-card-footer">
+                            <span class="footer-label">SALDO FINAL ESTIMADO</span>
+                            <span class="footer-value {% if dia.saldo_final < 0 %}text-danger{% endif %}">${{ "{:,.2f}".format(dia.saldo_final) }}</span>
+                        </div>
+                    </article>
+                {% endif %}
+            {% else %}
+                <div class="empty-state">
+                    <p>No hay datos disponibles.</p>
+                </div>
+            {% endfor %}
+        </div>
+
+        <!-- Mobile Pagination -->
+        {% if pagination and pagination.total_pages > 1 %}
+        <div class="mobile-pagination">
+             {% if pagination.has_prev %}
+                <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page - 1) }}" class="mobile-page-btn">Anterior</a>
+             {% endif %}
+             <span class="mobile-page-info">{{ pagination.current_page }} / {{ pagination.total_pages }}</span>
+             {% if pagination.has_next %}
+                <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page + 1) }}" class="mobile-page-btn">Siguiente</a>
+             {% endif %}
+        </div>
+        {% endif %}
+    </section>
+
     <!-- Movimientos Manuales (si existen) -->
     {% if movimientos_manuales %}
     <section class="detailed-movimientos">
@@ -220,7 +304,7 @@
             <h2 class="detailed-movimientos__title">Movimientos Manuales Registrados</h2>
         </header>
         
-        <div class="table-responsive">
+        <div class="table-responsive desktop-only-view">
             <table class="detailed-table detailed-table--movimientos">
                 <thead>
                     <tr>
@@ -258,6 +342,57 @@
                     {% endfor %}
                 </tbody>
             </table>
+        </div>
+
+        <!-- Mobile Manual Movements Cards -->
+        <div class="mobile-only-view mobile-manual-movs">
+            <div class="mobile-cashflow-container" style="padding-bottom: var(--space-4);">
+                {% for mov in movimientos_manuales %}
+                    <article class="cashflow-mobile-card">
+                        <div class="cashflow-mobile-card-header">
+                            <div class="card-header-date">
+                                <div class="client-initials-avatar">
+                                    {{ (mov.cliente or mov.tipo)[:2]|upper }}
+                                </div>
+                                <h3 class="loan-mobile-title">{{ mov.concepto }}</h3>
+                            </div>
+                            <div class="loan-mobile-actions">
+                                <button class="loan-mobile-more-btn" onclick="toggleMovActions('{{ mov.id }}')">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+                                </button>
+                                <div id="actions-mov-{{ mov.id }}" class="loan-mobile-actions-menu">
+                                    <form action="{{ url_for('cashflow.eliminar_movimiento_manual', movimiento_id=mov.id) }}" method="post" onsubmit="return confirm('¿Eliminar?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="text-danger">🗑️ Eliminar</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="cashflow-mobile-card-body">
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Fecha</span>
+                                <span class="detail-value">{{ mov.fecha }}</span>
+                            </div>
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Tipo</span>
+                                <span class="tipo-badge tipo-badge--{{ mov.tipo|lower }}" style="font-size: 10px; padding: 2px 6px;">{{ mov.tipo }}</span>
+                            </div>
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Cliente</span>
+                                <span class="detail-value">{{ mov.cliente or '—' }}</span>
+                            </div>
+                            <div class="cashflow-detail-item">
+                                <span class="detail-label">Estado</span>
+                                <span class="estado-badge estado-badge--{{ mov.estado|lower }}" style="font-size: 10px; padding: 2px 6px;">{{ mov.estado }}</span>
+                            </div>
+                        </div>
+                        <div class="cashflow-mobile-card-footer" style="background-color: {% if mov.tipo == 'Ingreso' %}var(--color-success){% else %}var(--color-danger){% endif %};">
+                            <span class="footer-label">MONTO</span>
+                            <span class="footer-value">${{ "{:,.2f}".format(mov.monto) }}</span>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
         </div>
     </section>
     {% endif %}
@@ -334,6 +469,25 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     }
+
+    // Mobile Actions Menu Toggle
+    window.toggleMovActions = function(movId) {
+        const menu = document.getElementById('actions-mov-' + movId);
+        if (menu) {
+            // Close all other menus first
+            document.querySelectorAll('.loan-mobile-actions-menu').forEach(m => {
+                if (m.id !== 'actions-mov-' + movId) m.classList.remove('show');
+            });
+            menu.classList.toggle('show');
+        }
+    };
+
+    // Close menus on click outside
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.loan-mobile-actions')) {
+            document.querySelectorAll('.loan-mobile-actions-menu').forEach(m => m.classList.remove('show'));
+        }
+    });
 });
 </script>
 {% endblock %}

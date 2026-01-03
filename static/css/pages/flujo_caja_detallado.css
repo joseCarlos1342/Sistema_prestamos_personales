@@ -37,10 +37,10 @@
 }
 
 .detailed-page__title {
-    font-size: var(--fs-800);
-    font-weight: var(--font-weight-bold);
+    font-size: 1.875rem;
+    font-weight: 800;
     color: var(--color-fg);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     margin: 0;
 }
 
@@ -48,6 +48,21 @@
     font-size: var(--fs-400);
     color: var(--color-muted);
     margin-top: var(--space-2);
+}
+
+/* Visibility helpers */
+.mobile-only-view {
+    display: none !important;
+}
+
+@media (max-width: 1023px) {
+    .desktop-only-view {
+        display: none !important;
+    }
+
+    .mobile-only-view {
+        display: block !important;
+    }
 }
 
 /* ===== CONTROLES ===== */
@@ -115,6 +130,12 @@
     }
 }
 
+@media (max-width: 767px) {
+    .detailed-page__header .premium-header-icon {
+        display: none;
+    }
+}
+
 
 .kpi-card {
     position: relative;
@@ -165,6 +186,26 @@
 
 .kpi-card--warning .kpi-card__indicator {
     background: var(--color-warning);
+}
+
+.kpi-card--period .kpi-card__indicator {
+    background: var(--color-info);
+}
+
+.kpi-card--initial .kpi-card__indicator {
+    background: #60a5fa;
+}
+
+.kpi-card--income .kpi-card__indicator {
+    background: var(--color-success);
+}
+
+.kpi-card--expense .kpi-card__indicator {
+    background: var(--color-danger);
+}
+
+.kpi-card--final .kpi-card__indicator {
+    background: #fbbf24;
 }
 
 .kpi-card__icon {
@@ -232,6 +273,72 @@
 .kpi-card--success .kpi-card__icon {
     background: rgba(var(--color-success-rgb), 0.1);
     color: var(--color-success);
+}
+
+.kpi-card__value--blue {
+    color: #60a5fa !important;
+}
+
+.kpi-card__value--green {
+    color: var(--color-success) !important;
+}
+
+.kpi-card__value--red {
+    color: var(--color-danger) !important;
+}
+
+.kpi-card__value--yellow {
+    color: #fbbf24 !important;
+}
+
+/* Filter improvements */
+.kpi-filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.kpi-filter-value-container {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.kpi-badge-days {
+    background: rgba(var(--color-primary-rgb), 0.1);
+    color: var(--color-primary);
+    font-size: 0.625rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    text-transform: uppercase;
+}
+
+.kpi-filter-select-hidden {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+}
+
+.kpi-card__icon-final {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.piggy-icon-circle {
+    width: 44px;
+    height: 44px;
+    background: rgba(251, 191, 36, 0.1);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fbbf24;
 }
 
 .kpi-card--danger .kpi-card__icon {
@@ -631,9 +738,128 @@
 }
 
 /* ===== RESPONSIVE ===== */
-@media (max-width: 768px) {
+@media (max-width: 1023px) {
     .detailed-kpis {
-        grid-template-columns: 1fr;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+            "periodo periodo"
+            "initial days"
+            "income expense"
+            "final final";
+        gap: 12px;
+        grid-template-rows: auto;
+    }
+
+    .kpi-card--period {
+        grid-area: periodo;
+    }
+
+    .kpi-card--initial {
+        grid-area: initial;
+    }
+
+    .kpi-card--filter {
+        grid-area: days;
+    }
+
+    .kpi-card--income {
+        grid-area: income;
+    }
+
+    .kpi-card--expense {
+        grid-area: expense;
+    }
+
+    .kpi-card--final {
+        grid-area: final;
+    }
+
+    .kpi-card {
+        padding: 16px !important;
+        border-radius: 20px !important;
+        min-height: auto !important;
+        background: var(--color-bg-white) !important;
+        border: 1px solid var(--color-border) !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        position: relative;
+        overflow: hidden;
+    }
+
+    :root[data-theme="dark"] .kpi-card {
+        background: #1e293b !important;
+        border-color: rgba(255, 255, 255, 0.05) !important;
+    }
+
+    .kpi-card--period {
+        grid-area: periodo;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 12px !important;
+        background: var(--color-surface) !important;
+    }
+
+    .kpi-card--period .kpi-card__icon {
+        margin-bottom: 0 !important;
+    }
+
+    .kpi-card--period .kpi-card__content {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    :root[data-theme="dark"] .kpi-card--period {
+        background: rgba(30, 41, 59, 0.5) !important;
+    }
+
+    .kpi-card__label {
+        font-size: 11px !important;
+        color: var(--color-muted) !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.05em !important;
+        margin-bottom: 6px !important;
+        font-weight: 600 !important;
+    }
+
+    .kpi-card__value {
+        font-size: 1.125rem !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+    }
+
+    .kpi-card__value--period {
+        font-size: 1.125rem !important;
+        color: var(--color-fg) !important;
+    }
+
+    .kpi-card__value--yellow {
+        font-size: 1.5rem !important;
+    }
+
+    .kpi-card__icon {
+        width: 32px;
+        height: 32px;
+        margin-bottom: 12px;
+    }
+
+    .kpi-card--final {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+    }
+
+    .kpi-filter-form {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+    }
+
+    .kpi-card__icon-small {
+        margin-left: auto;
+        color: var(--color-muted);
+        opacity: 0.5;
     }
 
     .detailed-controls {
@@ -665,6 +891,333 @@
     .detailed-table td {
         border-left: none !important;
         border-right: none !important;
+    }
+
+    /* ===== MOBILE CARDS DESIGN ===== */
+    .mobile-cashflow-list {
+        padding: 0;
+        margin-top: var(--space-4);
+    }
+
+    .mobile-cashflow-container {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        padding-bottom: var(--space-8);
+    }
+
+    .cashflow-mobile-card {
+        background: var(--color-card-bg);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-xl);
+        overflow: hidden;
+        box-shadow: var(--shadow-sm);
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.2s ease;
+    }
+
+    .card-status-late {
+        background-color: rgba(var(--color-danger-rgb), 0.05) !important;
+        border-color: rgba(var(--color-danger-rgb), 0.2) !important;
+    }
+
+    .cashflow-mobile-card:active {
+        transform: scale(0.98);
+    }
+
+    .cashflow-mobile-card-header {
+        padding: var(--space-4);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface);
+    }
+
+    .card-header-date {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+    }
+
+    .date-icon-circle {
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, var(--color-primary), #6b10c6);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+    }
+
+    .card-header-date time {
+        font-weight: var(--font-weight-bold);
+        color: var(--color-fg);
+        font-size: 0.9375rem;
+    }
+
+    .card-status-pill {
+        font-size: 0.625rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 4px 8px;
+        border-radius: var(--radius-full);
+        letter-spacing: 0.05em;
+    }
+
+    .card-status-pill--deficit {
+        background: rgba(var(--color-danger-rgb), 0.1);
+        color: var(--color-danger);
+        border: 1px solid rgba(var(--color-danger-rgb), 0.2);
+    }
+
+    .card-status-pill--active {
+        background: rgba(var(--color-success-rgb), 0.1);
+        color: var(--color-success);
+        border: 1px solid rgba(var(--color-success-rgb), 0.2);
+    }
+
+    .cashflow-mobile-card-body {
+        padding: var(--space-4);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+
+    .cashflow-detail-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .detail-label {
+        font-size: 0.6875rem;
+        color: var(--color-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 600;
+    }
+
+    .detail-value {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--color-fg);
+        font-family: var(--font-mono);
+    }
+
+    .detail-value--income {
+        color: var(--color-success);
+    }
+
+    .detail-value--expense {
+        color: var(--color-danger);
+    }
+
+    .detail-value--total {
+        font-weight: 800;
+        color: var(--color-primary);
+    }
+
+    .mobile-movimientos-mini-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .mini-mov-pill {
+        font-size: 9px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        color: var(--color-muted);
+    }
+
+    .mini-mov-pill--ingreso {
+        color: var(--color-success);
+        border-color: rgba(var(--color-success-rgb), 0.2);
+    }
+
+    .mini-mov-pill--egreso {
+        color: var(--color-danger);
+        border-color: rgba(var(--color-danger-rgb), 0.2);
+    }
+
+    .cashflow-mobile-card-footer {
+        background-color: var(--color-primary);
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: none;
+    }
+
+    /* Dark Mode footer color ensure contrast */
+    :root[data-theme="dark"] .cashflow-mobile-card-footer {
+        background-color: var(--color-primary-dark, #5a0eb0);
+    }
+
+    .footer-label {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+    }
+
+    .footer-value {
+        color: white;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+    }
+
+    .card-status-late .cashflow-mobile-card-footer {
+        background-color: var(--color-danger) !important;
+    }
+
+    .mobile-manual-movs {
+        margin-top: var(--space-4);
+    }
+
+    .client-initials-avatar {
+        width: 36px;
+        height: 36px;
+        background: linear-gradient(135deg, var(--color-primary), #6b10c6);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        box-shadow: 0 2px 4px rgba(127, 19, 236, 0.2);
+    }
+
+    .loan-mobile-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--color-fg);
+        margin: 0;
+    }
+
+    .loan-mobile-actions {
+        position: relative;
+    }
+
+    .loan-mobile-more-btn {
+        background: transparent;
+        border: none;
+        color: var(--color-muted);
+        cursor: pointer;
+        padding: var(--space-1);
+    }
+
+    .loan-mobile-actions-menu {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        background: var(--color-card-bg);
+        border: 1px solid var(--color-border);
+        border-radius: 0.75rem;
+        box-shadow: var(--shadow-2);
+        z-index: 50;
+        display: none;
+        min-width: 140px;
+        overflow: hidden;
+    }
+
+    .loan-mobile-actions-menu.show {
+        display: block;
+        animation: fadeInScale 0.2s ease-out;
+    }
+
+    .loan-mobile-actions-menu button {
+        display: block;
+        width: 100%;
+        padding: 10px 16px;
+        text-align: left;
+        font-size: 13px;
+        color: var(--color-fg);
+        background: transparent;
+        border: none;
+        cursor: pointer;
+    }
+
+    .loan-mobile-actions-menu button:hover {
+        background-color: var(--color-surface);
+    }
+
+    @keyframes fadeInScale {
+        from {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    .mobile-movimientos-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .mobile-mov-badge {
+        font-size: 0.625rem;
+        padding: 3px 8px;
+        border-radius: var(--radius-sm);
+        white-space: nowrap;
+        background: var(--color-card-bg);
+        border: 1px solid var(--color-border);
+        color: var(--color-muted);
+    }
+
+    .mobile-mov-badge--ingreso {
+        border-color: rgba(var(--color-success-rgb), 0.2);
+        color: var(--color-success);
+    }
+
+    .mobile-mov-badge--egreso {
+        border-color: rgba(var(--color-danger-rgb), 0.2);
+        color: var(--color-danger);
+    }
+
+    .mobile-pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: var(--space-4);
+        padding: var(--space-6) 0;
+    }
+
+    .mobile-page-btn {
+        background: var(--color-card-bg);
+        border: 1px solid var(--color-border);
+        padding: 8px 20px;
+        border-radius: var(--radius-full);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: var(--color-primary);
+        text-decoration: none;
+        transition: all 0.2s;
+    }
+
+    .mobile-page-btn:active {
+        background: var(--color-surface);
+        transform: scale(0.95);
+    }
+
+    .mobile-page-info {
+        font-size: 0.8125rem;
+        color: var(--color-muted);
+        font-weight: 600;
     }
 }
 

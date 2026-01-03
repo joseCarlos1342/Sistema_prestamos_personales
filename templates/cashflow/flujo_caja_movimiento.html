@@ -1,20 +1,20 @@
 {% extends 'base.html' %}
 {% block title %}Registrar Movimiento Proyectado{% endblock %}
 
-{% block extra_head %}
+{% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/flujo_caja_movimiento.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block content %}
 <main class="movement-page">
-    <!-- Header Transparente -->
-    <header class="movement-page__header premium-header-layout">
+    <!-- HEADER UNIFICADO -->
+    <header class="premium-header-layout">
         <div class="premium-header-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
         </div>
-        <div>
-            <h1 class="movement-page__title" style="margin-bottom: 0;">Registrar Movimiento Proyectado</h1>
-            <p class="movement-page__subtitle">Añade ingresos o egresos futuros para una proyección más precisa.</p>
+        <div class="premium-header-content">
+            <h1 class="page-title">Registrar Movimiento</h1>
+            <p class="page-subtitle">Añade ingresos o egresos futuros para una proyección más precisa.</p>
         </div>
     </header>
 
@@ -22,43 +22,35 @@
     {{ mostrar_mensajes() }}
 
     <div class="movement-layout">
-        <!-- Formulario Principal -->
+        <!-- FORMULARIO PRINCIPAL -->
         <section class="movement-form-card">
-            <form method="post" autocomplete="off" class="movement-form" novalidate>
+            <form id="movementForm" method="post" autocomplete="off" class="movement-form" novalidate>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 
-                <!-- Sección: Datos Básicos -->
                 <fieldset class="movement-form__section">
                     <legend class="movement-form__legend">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
-                        Datos del Movimiento
+                        Detalles del Registro
                     </legend>
 
                     <div class="movement-form__group">
                         <label for="fecha_movimiento" class="movement-form__label">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-                            Fecha del movimiento
+                            Fecha Estimada
                         </label>
-                        <input type="date" 
-                               id="fecha_movimiento" 
-                               name="fecha_movimiento" 
-                               class="movement-form__input"
-                               required 
+                        <input type="date" id="fecha_movimiento" name="fecha_movimiento" class="movement-form__input" required 
                                value="{{ request.form.fecha_movimiento if request.form.fecha_movimiento is defined else '' }}"
                                min="{{ fecha_minima }}">
-                        <small class="movement-form__help">Fecha en la que se espera que ocurra este movimiento</small>
+                        <p class="movement-form__help">¿Cuándo ocurrirá este movimiento?</p>
                     </div>
 
                     <div class="movement-form__row">
                         <div class="movement-form__group">
                             <label for="tipo_movimiento" class="movement-form__label">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                                Tipo de movimiento
+                                Tipo
                             </label>
-                            <select id="tipo_movimiento" 
-                                    name="tipo_movimiento" 
-                                    class="movement-form__select"
-                                    required>
+                            <select id="tipo_movimiento" name="tipo_movimiento" class="movement-form__select" required>
                                 <option value="">Seleccione el tipo</option>
                                 <option value="INGRESO" {% if request.form.tipo_movimiento == 'INGRESO' %}selected{% endif %}>💰 Ingreso</option>
                                 <option value="EGRESO" {% if request.form.tipo_movimiento == 'EGRESO' %}selected{% endif %}>💸 Egreso</option>
@@ -72,14 +64,8 @@
                             </label>
                             <div class="movement-form__input-wrapper">
                                 <span class="movement-form__prefix">$</span>
-                                <input type="number" 
-                                       id="monto" 
-                                       name="monto" 
-                                       class="movement-form__input movement-form__input--with-prefix"
-                                       step="0.01" 
-                                       min="1" 
-                                       required 
-                                       placeholder="0.00"
+                                <input type="number" id="monto" name="monto" class="movement-form__input movement-form__input--with-prefix"
+                                       step="0.01" min="1" required placeholder="0.00"
                                        value="{{ request.form.monto if request.form.monto is defined else '' }}">
                             </div>
                         </div>
@@ -88,47 +74,41 @@
                     <div class="movement-form__group">
                         <label for="concepto" class="movement-form__label">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" x2="17" y1="10" y2="4"/><line x1="7" x2="7" y1="20" y2="14"/><circle cx="17" cy="14" r="3"/><circle cx="7" cy="10" r="3"/></svg>
-                            Concepto
+                            Concepto / Motivo
                         </label>
-                        <input type="text" 
-                               id="concepto" 
-                               name="concepto" 
-                               class="movement-form__input"
-                               required 
-                               placeholder="Ej: Pago de servicios, Ingreso extraordinario"
+                        <input type="text" id="concepto" name="concepto" class="movement-form__input" required 
+                               placeholder="Ej: Pago de servicios, Alquiler, etc."
                                value="{{ request.form.concepto if request.form.concepto is defined else '' }}">
                     </div>
 
                     <div class="movement-form__group">
                         <label for="cliente_nombre" class="movement-form__label">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            Cliente relacionado <span class="movement-form__optional">(opcional)</span>
+                            Asociar a Cliente <span class="movement-form__optional">(opcional)</span>
                         </label>
-                        <input type="text" 
-                               id="cliente_nombre" 
-                               name="cliente_nombre" 
-                               class="movement-form__input"
-                               placeholder="Nombre del cliente"
+                        <input type="text" id="cliente_nombre" name="cliente_nombre" class="movement-form__input"
+                               placeholder="Nombre del cliente relacionado"
                                value="{{ request.form.cliente_nombre if request.form.cliente_nombre is defined else '' }}">
                     </div>
                 </fieldset>
 
-                <!-- Sección: Recurrencia -->
+                <!-- RECURRENCIA -->
                 <fieldset class="movement-form__section movement-form__section--recurrence">
                     <legend class="movement-form__legend">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
-                        Configuración de Recurrencia
+                        ¿Es un pago recurrente?
                     </legend>
 
-                    <div class="movement-form__group">
-                        <label class="movement-form__checkbox">
-                            <input type="checkbox" 
-                                   id="es_recurrente" 
-                                   name="es_recurrente" 
+                    <div class="movement-form__toggle-card">
+                        <div class="toggle-card__info">
+                            <span class="toggle-card__title">Activar Recurrencia</span>
+                            <span class="toggle-card__description">Se repetirá según el periodo elegido</span>
+                        </div>
+                        <label class="movement-form__toggle">
+                            <input type="checkbox" id="es_recurrente" name="es_recurrente" 
                                    {% if request.form.es_recurrente %}checked{% endif %}
                                    onchange="toggleRecurrencia()">
-                            <span class="movement-form__checkbox-mark"></span>
-                            <span class="movement-form__checkbox-label">Este movimiento se repite periódicamente</span>
+                            <span class="movement-form__toggle-switch"></span>
                         </label>
                     </div>
 
@@ -136,9 +116,7 @@
                         <div class="movement-form__row">
                             <div class="movement-form__group">
                                 <label for="frecuencia_recurrencia" class="movement-form__label">Frecuencia</label>
-                                <select id="frecuencia_recurrencia" 
-                                        name="frecuencia_recurrencia" 
-                                        class="movement-form__select">
+                                <select id="frecuencia_recurrencia" name="frecuencia_recurrencia" class="movement-form__select">
                                     <option value="">Seleccione</option>
                                     <option value="semanal" {% if request.form.frecuencia_recurrencia == 'semanal' %}selected{% endif %}>Semanal</option>
                                     <option value="quincenal" {% if request.form.frecuencia_recurrencia == 'quincenal' %}selected{% endif %}>Quincenal</option>
@@ -147,76 +125,82 @@
                             </div>
 
                             <div class="movement-form__group">
-                                <label for="fecha_fin_recurrencia" class="movement-form__label">Fecha fin</label>
-                                <input type="date" 
-                                       id="fecha_fin_recurrencia" 
-                                       name="fecha_fin_recurrencia"
-                                       class="movement-form__input"
+                                <label for="fecha_fin_recurrencia" class="movement-form__label">Fecha Límite</label>
+                                <input type="date" id="fecha_fin_recurrencia" name="fecha_fin_recurrencia" class="movement-form__input"
                                        value="{{ request.form.fecha_fin_recurrencia if request.form.fecha_fin_recurrencia is defined else '' }}">
                             </div>
                         </div>
                     </div>
                 </fieldset>
 
-                <!-- Observaciones -->
+                <!-- OBSERVACIONES -->
                 <div class="movement-form__group">
                     <label for="observaciones" class="movement-form__label">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                        Observaciones <span class="movement-form__optional">(opcional)</span>
+                        Notas Adicionales <span class="movement-form__optional">(opcional)</span>
                     </label>
-                    <textarea id="observaciones" 
-                              name="observaciones" 
-                              class="movement-form__textarea"
-                              placeholder="Detalles adicionales sobre el movimiento...">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
-                </div>
-
-                <!-- Submit -->
-                <div class="movement-form__actions">
-                    <button type="submit" class="movement-form__submit">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                        Registrar Movimiento
-                    </button>
+                    <textarea id="observaciones" name="observaciones" class="movement-form__textarea"
+                              placeholder="Detalles que ayuden a identificar este movimiento...">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
                 </div>
             </form>
         </section>
 
-        <!-- Panel de Ayuda -->
+        <!-- PANEL DE AYUDA / CONSEJOS -->
         <aside class="movement-help">
-            <header class="movement-help__header">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-                <h2 class="movement-help__title">Guía de Uso</h2>
-            </header>
+            <details id="helpAccordion" class="movement-help__accordion">
+                <summary class="movement-help__header">
+                    <div class="movement-help__header-content">
+                        <div class="help-icon-circle">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                        </div>
+                        <h2 class="movement-help__title">Guía de Segmentación</h2>
+                    </div>
+                    <span class="movement-help__arrow">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                </summary>
 
-            <article class="movement-help__card movement-help__card--success">
-                <div class="movement-help__card-indicator"></div>
-                <h3 class="movement-help__card-title">📈 Ingresos</h3>
-                <ul class="movement-help__list">
-                    <li>Pagos extraordinarios esperados</li>
-                    <li>Ingresos por inversiones</li>
-                    <li>Cobros pendientes confirmados</li>
-                </ul>
-            </article>
+                <div class="movement-help__content">
+                    <article class="movement-help__card movement-help__card--success">
+                        <div class="movement-help__card-indicator"></div>
+                        <h3 class="movement-help__card-title">📈 Ingresos</h3>
+                        <ul class="movement-help__list">
+                            <li>Cobros extraordinarios</li>
+                            <li>Aportes de capital</li>
+                            <li>Retornos confirmados</li>
+                        </ul>
+                    </article>
 
-            <article class="movement-help__card movement-help__card--danger">
-                <div class="movement-help__card-indicator"></div>
-                <h3 class="movement-help__card-title">📉 Egresos</h3>
-                <ul class="movement-help__list">
-                    <li>Pago de servicios operativos</li>
-                    <li>Inversiones planificadas</li>
-                    <li>Gastos extraordinarios</li>
-                </ul>
-            </article>
+                    <article class="movement-help__card movement-help__card--danger">
+                        <div class="movement-help__card-indicator"></div>
+                        <h3 class="movement-help__card-title">📉 Egresos</h3>
+                        <ul class="movement-help__list">
+                            <li>Pago de proveedores</li>
+                            <li>Alquileres y nómina</li>
+                            <li>Gastos no previstos</li>
+                        </ul>
+                    </article>
 
-            <article class="movement-help__card movement-help__card--info">
-                <div class="movement-help__card-indicator"></div>
-                <h3 class="movement-help__card-title">🔄 Recurrentes</h3>
-                <ul class="movement-help__list">
-                    <li>Pagos de servicios mensuales</li>
-                    <li>Ingresos por rentas</li>
-                    <li>Gastos periódicos fijos</li>
-                </ul>
-            </article>
+                    <article class="movement-help__card movement-help__card--info">
+                        <div class="movement-help__card-indicator"></div>
+                        <h3 class="movement-help__card-title">🔄 Recurrencia</h3>
+                        <ul class="movement-help__list">
+                            <li>Servicios fijos mensuales</li>
+                            <li>Mantenimiento periódico</li>
+                            <li>Suscripciones operativas</li>
+                        </ul>
+                    </article>
+                </div>
+            </details>
         </aside>
+    </div>
+
+    <!-- ACCIÓN FINAL -->
+    <div class="movement-form__actions-container">
+        <button type="submit" form="movementForm" class="movement-form__submit">
+            <span>Registrar Movimiento</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
     </div>
 </main>
 
@@ -240,25 +224,28 @@ function toggleRecurrencia() {
 
 document.addEventListener('DOMContentLoaded', function() {
     const checkbox = document.getElementById('es_recurrente');
-    if (checkbox.checked) {
-        toggleRecurrencia();
-    }
+    if (checkbox.checked) toggleRecurrencia();
     
     const fechaInput = document.getElementById('fecha_movimiento');
     const fechaFinInput = document.getElementById('fecha_fin_recurrencia');
-    const hoy = new Date();
-    const manana = new Date(hoy);
-    manana.setDate(hoy.getDate() + 1);
-    
-    const fechaMinima = manana.toISOString().split('T')[0];
-    fechaInput.min = fechaMinima;
     
     fechaInput.addEventListener('change', function() {
-        const fechaSeleccionada = new Date(this.value);
-        fechaSeleccionada.setDate(fechaSeleccionada.getDate() + 7);
-        fechaFinInput.min = fechaSeleccionada.toISOString().split('T')[0];
+        if (this.value) {
+            const fechaSeleccionada = new Date(this.value);
+            fechaSeleccionada.setDate(fechaSeleccionada.getDate() + 7);
+            fechaFinInput.min = fechaSeleccionada.toISOString().split('T')[0];
+        }
     });
+
+    const helpAccordion = document.getElementById('helpAccordion');
+    function handleAccordionResponsive() {
+        if (helpAccordion && window.innerWidth > 991) {
+            helpAccordion.open = true;
+        }
+    }
+
+    handleAccordionResponsive();
+    window.addEventListener('resize', handleAccordionResponsive);
 });
 </script>
-
 {% endblock %}

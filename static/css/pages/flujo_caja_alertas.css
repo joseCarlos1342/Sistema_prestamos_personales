@@ -37,10 +37,10 @@
 }
 
 .alerts-page__title {
-    font-size: var(--fs-800);
-    font-weight: var(--font-weight-bold);
+    font-size: 1.875rem;
+    font-weight: 800;
     color: var(--color-fg);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     margin: 0;
 }
 
@@ -487,6 +487,11 @@
     .alerts-page {
         padding: var(--space-4);
         gap: var(--space-6);
+    }
+
+    /* Header compacto */
+    .alerts-page__header .premium-header-icon {
+        display: none;
     }
 
     .alerts-page__title {

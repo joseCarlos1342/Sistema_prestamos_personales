@@ -467,6 +467,7 @@
 
 /* MOBILE */
 @media (max-width: 480px) {
+
   .table th,
   .table td {
     padding: var(--space-3) var(--space-2);

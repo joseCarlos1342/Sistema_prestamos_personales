@@ -24,7 +24,7 @@
     <div class="config-layout">
         <div class="config-main">
             <section class="config-card">
-                <form method="post" autocomplete="off" class="config-form" novalidate>
+                <form id="configForm" method="post" autocomplete="off" class="config-form" novalidate>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     
                     <!-- Sección: Configuración Base -->
@@ -124,48 +124,82 @@
                         </div>
                     </fieldset>
 
-                    <div class="config-form__actions">
-                        <button type="submit" class="config-form__submit">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                            Guardar Configuración
-                        </button>
-                    </div>
+                    <!-- Espaciador para móvil -->
+                    <div class="config-form__actions-spacer"></div>
                 </form>
             </section>
         </div>
 
         <aside class="config-sidebar">
-            <header class="sidebar-header">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                <h2>Guía de Configuración</h2>
-            </header>
+            <details id="sidebarAccordion" class="config-help__accordion">
+                <summary class="sidebar-header">
+                    <div class="sidebar-header__content">
+                        <div class="help-icon-circle">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        </div>
+                        <h2>Guía de Configuración</h2>
+                    </div>
+                    <span class="sidebar-help__arrow">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                </summary>
 
-            <div class="sidebar-card sidebar-card--warning">
-                <div class="sidebar-card__indicator"></div>
-                <h3 class="sidebar-card__title">Saldo Inicial</h3>
-                <p>Define el punto de partida real de tu capital antes de las proyecciones automatizadas.</p>
-                <ul class="sidebar-card__list">
-                    <li>Ingresos de capital real</li>
-                    <li>Reservas operativas</li>
-                </ul>
-            </div>
+                <div class="sidebar-content">
+                    <div class="sidebar-card sidebar-card--warning">
+                        <div class="sidebar-card__indicator"></div>
+                        <h3 class="sidebar-card__title">Saldo Inicial</h3>
+                        <p>Define el punto de partida real de tu capital antes de las proyecciones automatizadas.</p>
+                        <ul class="sidebar-card__list">
+                            <li>Ingresos de capital real</li>
+                            <li>Reservas operativas</li>
+                        </ul>
+                    </div>
 
-            <div class="sidebar-card sidebar-card--info">
-                <div class="sidebar-card__indicator"></div>
-                <h3 class="sidebar-card__title">Visión Proyectada</h3>
-                <p>Ajusta el horizonte de tiempo para tus informes de flujo de caja detallado.</p>
-                <ul class="sidebar-card__list">
-                    <li>Tactico: 30-60 días</li>
-                    <li>Estratégico: 90+ días</li>
-                </ul>
-            </div>
+                    <div class="sidebar-card sidebar-card--info">
+                        <div class="sidebar-card__indicator"></div>
+                        <h3 class="sidebar-card__title">Visión Proyectada</h3>
+                        <p>Ajusta el horizonte de tiempo para tus informes de flujo de caja detallado.</p>
+                        <ul class="sidebar-card__list">
+                            <li>Tactico: 30-60 días</li>
+                            <li>Estratégico: 90+ días</li>
+                        </ul>
+                    </div>
 
-            <div class="sidebar-card sidebar-card--danger">
-                <div class="sidebar-card__indicator"></div>
-                <h3 class="sidebar-card__title">Umbral de Resiliencia</h3>
-                <p>Establece los límites financieros que activarán las alertas de salud del negocio.</p>
-            </div>
+                    <div class="sidebar-card sidebar-card--danger">
+                        <div class="sidebar-card__indicator"></div>
+                        <h3 class="sidebar-card__title">Umbral de Resiliencia</h3>
+                        <p>Establece los límites financieros que activarán las alertas de salud del negocio.</p>
+                    </div>
+                </div>
+            </details>
         </aside>
     </div>
+
+    <!-- Botón de Acción Móvil -->
+    <div class="config-form__actions-container">
+        <div class="config-form__actions">
+            <button type="submit" form="configForm" class="config-form__submit">
+                <span>Guardar Configuración</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            </button>
+        </div>
+    </div>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const sidebarAccordion = document.getElementById('sidebarAccordion');
+    
+    function handleSidebarResponsive() {
+        if (sidebarAccordion) {
+            if (window.innerWidth > 900) {
+                sidebarAccordion.open = true;
+            }
+        }
+    }
+
+    handleSidebarResponsive();
+    window.addEventListener('resize', handleSidebarResponsive);
+});
+</script>
 {% endblock %}

@@ -62,10 +62,9 @@
 }
 
 .loan-title {
-    font-size: 1.875rem;
-    /* 3xl */
-    font-weight: 800;
-    letter-spacing: -0.025em;
+    font-size: var(--fs-h1-premium);
+    font-weight: var(--fw-h1-premium);
+    letter-spacing: var(--ls-h1-premium);
     color: var(--loan-text-primary);
     margin: 0;
 }

@@ -232,7 +232,7 @@ def flujo_caja_detallado():
     
     dias_proyeccion = int(request.args.get('dias', 60))
     page = int(request.args.get('page', 1))
-    per_page = 30
+    per_page = 10
 
     flujo = cashflow_svc.calcular_flujo_proyectado(dias_proyeccion)
     

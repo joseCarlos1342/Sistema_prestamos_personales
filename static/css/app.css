@@ -86,6 +86,26 @@
   /* Soft glow */
 }
 
+/* --- Unificación de Títulos de Página (H1) --- */
+.premium-header-layout h1,
+.loan-title,
+.dash-title,
+.page-title,
+.analyze-page__title,
+.config-page__title,
+.cashflow-page__title,
+.detailed-page__title,
+.alerts-page__title,
+.movement-page__title,
+.simulator-header h1,
+.titulo-con-icono h1 {
+  font-size: var(--fs-h1-premium) !important;
+  font-weight: var(--fw-h1-premium) !important;
+  letter-spacing: var(--ls-h1-premium) !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
 /* ============================================================================
    APPLICATION STYLES
    ============================================================================ */
@@ -276,6 +296,11 @@ main.container {
     color: white;
     border-color: var(--color-primary);
     transform: translateY(1px);
+  }
+
+  /* Ocultar iconos de header en móvil para consistencia */
+  .premium-header-icon {
+    display: none !important;
   }
 }
 

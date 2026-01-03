@@ -92,6 +92,10 @@
         margin-bottom: 0 !important;
     }
 
+    .page-header .premium-header-icon {
+        display: none;
+    }
+
     /* Summary Grid Container */
     .grid-summary {
         margin: 0 12px 24px 12px !important;
@@ -133,12 +137,11 @@
 }
 
 .header-content h1.page-title {
-    font-size: 2.25rem;
-    /* 36px */
-    font-weight: 900;
+    font-size: 1.875rem;
+    font-weight: 800;
     color: var(--color-text-main);
     letter-spacing: -0.025em;
-    margin: 0 0 0.5rem 0;
+    margin: 0;
 }
 
 .header-content p.page-subtitle {
@@ -169,14 +172,6 @@
 
     .header-content p.page-subtitle {
         font-size: 0.875rem;
-    }
-
-    .premium-header-icon {
-        display: none !important;
-    }
-
-    .premium-header-layout {
-        gap: 0;
     }
 }
 

@@ -103,6 +103,12 @@
     }
 }
 
+@media (max-width: 767px) {
+    .dash-header .premium-header-icon {
+        display: none;
+    }
+}
+
 .dash-header-info {
     display: flex;
     flex-direction: column;
@@ -111,9 +117,7 @@
 
 .dash-title {
     font-size: 1.875rem;
-    /* 30px */
-    font-weight: 900;
-    /* font-black */
+    font-weight: 800;
     letter-spacing: -0.025em;
     color: var(--dash-text-main);
     margin: 0;
