@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Historial Consolidaciones</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#259df4",
+                        "slate-850": "#151f2e", // Custom deep slate
+                        "slate-900": "#0f172a",
+                        "slate-950": "#020617",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    backgroundImage: {
+                        'glass-gradient': 'linear-gradient(145deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.03) 100%)',
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        /* Custom scrollbar for webkit */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+        
+        /* Glassmorphism utilities */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        
+        .glass-input {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-button-soft {
+             background: rgba(255, 255, 255, 0.08);
+             border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-slate-950 text-white font-display selection:bg-primary/30 selection:text-primary">
+<div class="relative min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-slate-900 to-slate-950 pb-28">
+<!-- Header Section -->
+<header class="flex flex-col gap-1 p-6 pt-8">
+<h1 class="text-2xl font-bold tracking-tight text-white">Historial de Consolidaciones</h1>
+<p class="text-sm font-normal text-slate-400">Registro y optimización de cartera</p>
+</header>
+<!-- Toolbar Section -->
+<section class="px-6 pb-6 sticky top-0 z-20 backdrop-blur-md bg-slate-900/80 pt-2 transition-all duration-300">
+<div class="flex gap-3 items-center">
+<!-- Search Bar -->
+<div class="flex-1 glass-input rounded-xl h-12 flex items-center px-3 focus-within:border-primary/50 focus-within:bg-white/10 transition-colors group">
+<span class="material-symbols-outlined text-slate-400 group-focus-within:text-primary transition-colors">search</span>
+<input class="w-full bg-transparent border-none text-white placeholder-slate-400 focus:ring-0 text-sm h-full ml-2" placeholder="Buscar cliente..." type="text"/>
+</div>
+<!-- Filter Button -->
+<button class="glass-input h-12 w-12 rounded-xl flex items-center justify-center active:scale-95 transition-transform hover:bg-white/10">
+<span class="material-symbols-outlined text-slate-300">tune</span>
+</button>
+</div>
+</section>
+<!-- KPI Grid Section -->
+<section class="px-6 pb-8">
+<div class="grid grid-cols-2 gap-3">
+<!-- KPI 1: Consolidaciones -->
+<div class="glass-card rounded-2xl p-4 flex flex-col gap-1 relative overflow-hidden group">
+<div class="absolute top-4 right-4 text-slate-600 opacity-50 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">folder_copy</span>
+</div>
+<span class="text-xs text-slate-400 font-medium z-10">Consolidaciones</span>
+<span class="text-2xl font-bold text-white z-10">1</span>
+</div>
+<!-- KPI 2: Préstamos -->
+<div class="glass-card rounded-2xl p-4 flex flex-col gap-1 relative overflow-hidden group">
+<div class="absolute top-4 right-4 text-slate-600 opacity-50 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">request_quote</span>
+</div>
+<span class="text-xs text-slate-400 font-medium z-10">Préstamos</span>
+<span class="text-2xl font-bold text-white z-10">2</span>
+</div>
+<!-- KPI 3: Ahorro Final (Highlighted) -->
+<div class="glass-card rounded-2xl p-4 flex flex-col gap-1 relative overflow-hidden col-span-1 group border-emerald-500/20 bg-emerald-900/10">
+<div class="absolute top-4 right-4 text-emerald-500/50 group-hover:text-emerald-500 transition-colors">
+<span class="material-symbols-outlined text-[20px]">savings</span>
+</div>
+<span class="text-xs text-emerald-400/80 font-medium z-10">Ahorro Final</span>
+<span class="text-[1.35rem] font-bold text-white z-10 leading-tight tracking-tight">$1,921,186</span>
+</div>
+<!-- KPI 4: Ahorro Mensual -->
+<div class="glass-card rounded-2xl p-4 flex flex-col gap-1 relative overflow-hidden group">
+<div class="absolute top-4 right-4 text-slate-600 opacity-50 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">calendar_month</span>
+</div>
+<span class="text-xs text-slate-400 font-medium z-10">Ahorro Mensual</span>
+<span class="text-[1.35rem] font-bold text-white z-10 leading-tight tracking-tight">$450,000</span>
+</div>
+<!-- KPI 5: Cartera Total -->
+<div class="glass-card rounded-2xl p-4 flex flex-col gap-1 relative overflow-hidden group">
+<div class="absolute top-4 right-4 text-slate-600 opacity-50 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+</div>
+<span class="text-xs text-slate-400 font-medium z-10">Cartera Total</span>
+<span class="text-lg font-bold text-white z-10 tracking-tight">$5,200,000</span>
+</div>
+<!-- KPI 6: Deuda Original -->
+<div class="glass-card rounded-2xl p-4 flex flex-col gap-1 relative overflow-hidden group">
+<div class="absolute top-4 right-4 text-slate-600 opacity-50 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">history</span>
+</div>
+<span class="text-xs text-slate-400 font-medium z-10">Deuda Original</span>
+<span class="text-lg font-bold text-white z-10 tracking-tight">$7,121,186</span>
+</div>
+</div>
+</section>
+<!-- Recent Records Section -->
+<section>
+<h3 class="px-6 pb-4 text-lg font-bold text-white tracking-tight">Registros Recientes</h3>
+<div class="flex flex-col gap-4 px-6">
+<!-- Card Item 1 -->
+<div class="glass-card rounded-2xl p-5 hover:bg-white/[0.04] transition-colors">
+<!-- Card Header -->
+<div class="flex justify-between items-center mb-4 border-b border-white/5 pb-3">
+<div class="flex items-center gap-3">
+<div class="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-sm font-bold shadow-lg shadow-indigo-500/20">
+                                MR
+                            </div>
+<div>
+<h4 class="text-white font-semibold text-base">Maria Ruiz</h4>
+<p class="text-slate-500 text-xs mt-0.5">Cliente Premium</p>
+</div>
+</div>
+<span class="text-slate-500 text-xs font-medium bg-slate-800/50 px-2 py-1 rounded-md">2026-01-04</span>
+</div>
+<!-- Card Body: Stats -->
+<div class="grid grid-cols-2 gap-6 mb-4">
+<div class="flex flex-col gap-1">
+<span class="text-slate-400 text-xs">Nuevo Capital</span>
+<span class="text-white font-bold text-sm tracking-wide">$3,201,977</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="text-slate-400 text-xs">Ahorro Total</span>
+<span class="text-emerald-400 font-bold text-sm tracking-wide flex items-center gap-1">
+                                $1,921,186
+                            </span>
+</div>
+</div>
+<!-- Card Footer: Actions -->
+<div class="flex justify-between items-center pt-1">
+<div class="bg-white/5 text-slate-400 text-[10px] font-bold px-2.5 py-1 rounded-md border border-white/5 uppercase tracking-wider">
+                            ID #90
+                        </div>
+<div class="flex gap-2">
+<button class="h-9 w-9 glass-button-soft rounded-full flex items-center justify-center text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+</button>
+<button class="h-9 w-9 glass-button-soft rounded-full flex items-center justify-center text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[18px]">person</span>
+</button>
+<button class="h-9 w-9 glass-button-soft rounded-full flex items-center justify-center text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[18px]">history</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Card Item 2 -->
+<div class="glass-card rounded-2xl p-5 hover:bg-white/[0.04] transition-colors">
+<!-- Card Header -->
+<div class="flex justify-between items-center mb-4 border-b border-white/5 pb-3">
+<div class="flex items-center gap-3">
+<div class="h-10 w-10 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-sm font-bold shadow-lg shadow-pink-500/20">
+                                CG
+                            </div>
+<div>
+<h4 class="text-white font-semibold text-base">Carlos Gomez</h4>
+<p class="text-slate-500 text-xs mt-0.5">Cliente Recurrente</p>
+</div>
+</div>
+<span class="text-slate-500 text-xs font-medium bg-slate-800/50 px-2 py-1 rounded-md">2026-01-02</span>
+</div>
+<!-- Card Body: Stats -->
+<div class="grid grid-cols-2 gap-6 mb-4">
+<div class="flex flex-col gap-1">
+<span class="text-slate-400 text-xs">Nuevo Capital</span>
+<span class="text-white font-bold text-sm tracking-wide">$1,500,000</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="text-slate-400 text-xs">Ahorro Total</span>
+<span class="text-emerald-400 font-bold text-sm tracking-wide flex items-center gap-1">
+                                $850,200
+                            </span>
+</div>
+</div>
+<!-- Card Footer: Actions -->
+<div class="flex justify-between items-center pt-1">
+<div class="bg-white/5 text-slate-400 text-[10px] font-bold px-2.5 py-1 rounded-md border border-white/5 uppercase tracking-wider">
+                            ID #89
+                        </div>
+<div class="flex gap-2">
+<button class="h-9 w-9 glass-button-soft rounded-full flex items-center justify-center text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+</button>
+<button class="h-9 w-9 glass-button-soft rounded-full flex items-center justify-center text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[18px]">person</span>
+</button>
+<button class="h-9 w-9 glass-button-soft rounded-full flex items-center justify-center text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[18px]">history</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Floating Action Button -->
+<div class="fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent pointer-events-none z-30">
+<button class="w-full h-14 bg-gradient-to-r from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/25 active:scale-[0.98] transition-all pointer-events-auto">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-white font-bold">add</span>
+<span class="text-white font-bold text-base tracking-wide">Nueva Consolidación</span>
+</div>
+</button>
+</div>
+</div>
+</body></html>

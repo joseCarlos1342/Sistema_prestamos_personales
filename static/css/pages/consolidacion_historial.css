@@ -62,28 +62,56 @@
 }
 
 /* ===== SECCIÓN DE FILTROS (Limpia e integrada) ===== */
-.filtro-container {
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    box-shadow: none;
-    margin-bottom: 0;
+.seccion-principal .filtro-container {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    margin-bottom: var(--space-4);
 }
 
 .filtros-toggle {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     width: 100%;
-    padding: var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    color: var(--color-fg);
+    padding: var(--space-4) var(--space-6);
+    background: var(--color-primary);
+    border: none;
+    border-radius: var(--radius-xl);
+    color: white;
     font-weight: 700;
     cursor: pointer;
     margin-bottom: var(--space-4);
+    transition: all 0.3s ease;
+    box-shadow: var(--shadow-glow);
+}
+
+.toggle-icon {
+    margin-left: auto;
+}
+
+.filtros-toggle:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.filtro-form {
+    display: none;
+    /* Oculto por defecto en móvil */
+    flex-direction: column;
+    gap: var(--space-6);
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    padding: var(--space-6);
+    margin-bottom: var(--space-4);
+    box-shadow: var(--shadow-card);
+}
+
+.filtro-form.expanded {
+    display: flex;
 }
 
 @media (min-width: 768px) {
@@ -93,27 +121,15 @@
 
     .filtro-form {
         display: flex !important;
-        flex-direction: column;
-        gap: var(--space-6);
-        /* Un solo contenedor limpio */
-        background: var(--color-card-bg) !important;
-        border: 1px solid var(--color-border) !important;
-        border-radius: var(--radius-2xl) !important;
-        padding: var(--space-5) !important;
-        margin-bottom: 0 !important;
-        box-shadow: var(--shadow-card) !important;
+        /* Siempre visible en escritorio */
+        margin-bottom: 0px;
+    }
+
+    .seccion-principal .filtro-container {
+        margin-bottom: 0;
     }
 }
 
-/* Eliminar todo fondo del contenedor padre */
-.filtro-container {
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    margin-bottom: 0 !important;
-}
 
 .filtro-grid {
     display: grid;
@@ -430,8 +446,7 @@
     }
 
     .header-icon-historial {
-        width: 48px;
-        height: 48px;
+        display: none;
     }
 
     .header-text-historial h1 {
@@ -442,17 +457,61 @@
         font-size: 0.9rem;
     }
 
+    .resumen-general {
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-3);
+    }
+
+    .card-info-historial {
+        padding: var(--space-4);
+        flex-direction: column;
+        text-align: center;
+        gap: var(--space-3);
+        border-radius: var(--radius-xl);
+    }
+
+    .card-info-icono-historial {
+        width: 42px;
+        height: 42px;
+    }
+
+    .card-info-icono-historial svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .card-info-contenido-historial h3 {
+        font-size: 0.65rem;
+    }
+
+    .card-valor-historial {
+        font-size: 1.15rem;
+        word-break: break-all;
+    }
+
     .filtro-grid {
         grid-template-columns: 1fr;
     }
 
     .filtro-item-actions {
-        display: grid;
-        grid-template-columns: 1fr 42px;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        width: 100%;
+        margin-top: var(--space-2);
     }
 
     .btn-filtro-buscar {
         width: 100%;
+        height: 48px;
+        /* Altura más cómoda para móvil */
+        border-radius: var(--radius-xl);
+    }
+
+    .btn-filtro-limpiar {
+        width: 100%;
+        height: 42px;
+        border-radius: var(--radius-xl);
     }
 
     .page-actions {

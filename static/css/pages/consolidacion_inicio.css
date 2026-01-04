@@ -44,6 +44,7 @@
     margin: 0;
     letter-spacing: -0.05em;
     line-height: 1.1;
+    white-space: nowrap;
 }
 
 .header-text p {
@@ -74,25 +75,12 @@
     margin-bottom: var(--space-4);
 }
 
-.info-panel h2 svg {
-    color: var(--color-primary);
-}
-
 .info-panel p {
     color: var(--color-muted);
     font-size: 1.1rem;
     line-height: 1.6;
     max-width: 800px;
     margin-bottom: var(--space-6);
-}
-
-.info-panel h3 {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--color-fg);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    margin-bottom: var(--space-4);
 }
 
 .benefits-list {
@@ -126,28 +114,60 @@
     color: var(--color-success);
 }
 
-/* ===== SECCIÓN DE CLIENTES ===== */
-.clients-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+.label-mobile {
+    display: none;
 }
 
-.section-title {
+.client-profile {
     display: flex;
     align-items: center;
     gap: var(--space-3);
+}
+
+.client-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 800;
+    font-size: 0.875rem;
+    flex-shrink: 0;
+}
+
+.client-info {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+}
+
+.client-info .name {
+    font-weight: 800;
+    color: var(--color-fg);
+    font-size: 1.1rem;
+    line-height: 1.2;
+}
+
+.client-info .id-mask {
+    font-size: 0.75rem;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+}
+
+.mobile-loans-badge {
+    display: none;
+}
+
+.section-title {
     font-size: 1.5rem;
     font-weight: 800;
     color: var(--color-fg);
-    margin: 0;
+    margin-bottom: var(--space-6);
 }
 
-.section-title svg {
-    color: var(--color-primary);
-}
-
-/* ===== TABLA MODERNA ===== */
+/* ===== TABLA MODERNA (Escritorio) ===== */
 .table-container {
     background: var(--color-card-bg);
     border: 1px solid var(--color-border);
@@ -159,7 +179,7 @@
 .clients-table {
     width: 100%;
     border-collapse: collapse;
-    text-align: left;
+    text-align: center;
 }
 
 .clients-table th {
@@ -171,22 +191,18 @@
     letter-spacing: 0.1em;
     color: var(--color-muted);
     border-bottom: 2px solid var(--color-border);
+    text-align: center;
 }
 
 .clients-table td {
     padding: var(--space-5) var(--space-6);
     border-bottom: 1px solid var(--color-border);
     vertical-align: middle;
+    text-align: center;
 }
 
 .clients-table tr:hover {
     background: rgba(127, 19, 236, 0.02);
-}
-
-.client-name {
-    font-weight: 800;
-    color: var(--color-fg);
-    font-size: 1.1rem;
 }
 
 .loans-badge {
@@ -210,7 +226,7 @@
     color: var(--color-primary);
 }
 
-/* BOTÓN ACCIÓN TABLA */
+/* BOTÓN ACCIÓN TABLA (Escritorio) */
 .action-button-cons {
     display: inline-flex;
     align-items: center;
@@ -230,47 +246,6 @@
     transform: translateY(-2px);
     box-shadow: 0 6px 12px rgba(127, 19, 236, 0.3);
     background-color: var(--color-primary-hover, #6d10c9);
-}
-
-/* ===== EMPTY STATE ===== */
-.empty-state-cons {
-    background: var(--color-card-bg);
-    border: 2px dashed var(--color-border);
-    border-radius: var(--radius-2xl);
-    padding: var(--space-10);
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-}
-
-.empty-icon-cons {
-    margin-bottom: var(--space-2);
-}
-
-.empty-state-cons h3 {
-    margin: 0;
-    font-size: 1.5rem;
-    font-weight: 800;
-}
-
-.empty-state-cons p {
-    margin: 0;
-    color: var(--color-muted);
-    font-size: 1.1rem;
-}
-
-.empty-state-cons small {
-    color: var(--color-muted);
-    opacity: 0.7;
-}
-
-/* ===== ACCIONES DE NAVEGACIÓN ===== */
-.nav-actions-cons {
-    display: flex;
-    justify-content: center;
-    margin-top: var(--space-4);
 }
 
 .btn-cons-secondary {
@@ -295,34 +270,321 @@
     transform: translateY(-2px);
 }
 
+.nav-actions-cons {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin-top: var(--space-4);
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
+    :root {
+        --glass-bg: rgba(255, 255, 255, 0.05);
+        --glass-border: rgba(255, 255, 255, 0.1);
+        --glass-blur: blur(12px);
+        --gradient-text: linear-gradient(to right, #259df4, #06b6d4);
+        --btn-glow: 0 0 15px rgba(37, 157, 244, 0.3);
+    }
+
+    .consolidation-container {
+        padding: var(--space-4);
+        padding-top: var(--space-12);
+        gap: var(--space-6);
+    }
+
     .consolidation-header-transparent {
-        flex-direction: row;
-        align-items: center;
-        text-align: left;
-        gap: var(--space-4);
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-2);
+        padding-bottom: 0;
     }
 
     .header-icon-main {
-        width: 48px;
-        height: 48px;
+        display: none;
     }
 
     .header-text h1 {
-        font-size: 1.5rem;
+        font-size: 2.25rem;
+        line-height: 1.1;
+        letter-spacing: -0.04em;
     }
 
-    .table-container {
-        overflow-x: auto;
+    .text-gradient {
+        background: var(--gradient-text);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
     }
 
-    .clients-table {
-        min-width: 800px;
+    .header-text p {
+        font-size: 1rem;
+        opacity: 0.6;
+        font-weight: 400;
+        max-width: 90%;
     }
 
     .info-panel {
-        padding: var(--space-6) var(--space-4);
+        background: var(--glass-bg);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border: 1px solid var(--glass-border);
+        border-radius: 2rem;
+        padding: 20px;
+    }
+
+    .info-panel h2 {
+        font-size: 1.125rem;
+        margin-bottom: 8px;
+    }
+
+    .info-panel p {
+        font-size: 0.875rem;
+        opacity: 0.7;
+        margin-bottom: 16px;
+        line-height: 1.5;
+    }
+
+    .benefits-list {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .benefit-item {
+        background: rgba(30, 41, 59, 0.4);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 12px;
+        padding: 12px 10px;
+        gap: 8px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .benefit-icon-wrapper {
+        width: 20px;
+        height: 20px;
+        background: rgba(16, 185, 129, 0.2);
+        color: #34d399;
+        border-radius: var(--radius-full);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .section-title {
+        font-size: 1.25rem;
+        padding-left: 4px;
+    }
+
+    /* GRID A TARJETAS */
+    .clients-section .table-container,
+    .table-container {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        overflow: visible;
+        padding: 0 !important;
+    }
+
+    .clients-table,
+    .clients-table tbody,
+    .clients-table tr {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        background: transparent !important;
+        border: none !important;
+    }
+
+    .clients-table thead {
+        display: none;
+    }
+
+    .clients-table tr {
+        background: var(--glass-bg);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border: 1px solid var(--glass-border) !important;
+        border-radius: 2rem;
+        margin-bottom: 24px;
+        padding: 24px;
+        gap: 0;
+        transition: border-color 0.3s ease;
+        display: grid !important;
+        grid-template-areas:
+            "profile profile"
+            "capital balance"
+            "tasa footer";
+        grid-template-columns: 1fr 1fr;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+
+    .clients-table tr:hover {
+        border-color: rgba(37, 157, 244, 0.4) !important;
+        background: rgba(255, 255, 255, 0.07);
+    }
+
+    .client-name-cell {
+        grid-area: profile;
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        padding: 0 0 32px 0 !important;
+        border: none !important;
+    }
+
+    .mobile-loans-badge {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(37, 157, 244, 0.15);
+        border: 1px solid rgba(37, 157, 244, 0.25);
+        color: #7dd3fc;
+        padding: 6px 14px;
+        border-radius: var(--radius-full);
+        font-size: 0.7rem;
+        font-weight: 700;
+    }
+
+    .loans-desktop-cell {
+        display: none !important;
+    }
+
+    /* Datos en Grid 2 columnas */
+    .clients-table td.amount-value {
+        display: grid !important;
+        grid-template-columns: 1fr;
+        padding: 0 !important;
+        border: none !important;
+        text-align: left !important;
+    }
+
+    .capital-cell {
+        grid-area: capital;
+        padding: 40px 0 24px 0 !important;
+        display: flex !important;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .balance-cell {
+        grid-area: balance;
+        padding: 40px 0 24px 0 !important;
+        display: flex !important;
+        flex-direction: column;
+        gap: 16px;
+        text-align: right !important;
+    }
+
+    .rate-value {
+        grid-area: tasa;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        border: none !important;
+        padding: 36px 0 12px 0 !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+        text-align: left !important;
+    }
+
+    .actions-cell {
+        grid-area: footer;
+        display: flex !important;
+        justify-content: flex-end !important;
+        align-items: center !important;
+        padding: 36px 0 12px 0 !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+
+    /* Re-estilizar labels móviles */
+    .label-mobile {
+        display: block;
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.5);
+    }
+
+    .capital-cell .label-mobile {
+        color: rgba(255, 255, 255, 0.5);
+    }
+
+    .balance-cell .label-mobile {
+        color: #259df4;
+    }
+
+    .rate-value .label-mobile {
+        color: rgba(255, 255, 255, 0.4);
+        margin-bottom: 4px;
+    }
+
+    .capital-cell .value {
+        font-size: 1.25rem;
+        color: white;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    .balance-cell .value {
+        font-size: 1.25rem;
+        color: #06b6d4;
+        /* Color cyan intenso */
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    .rate-value .value {
+        font-size: 1rem;
+        color: white;
+        font-weight: 700;
+    }
+
+    /* BOTÓN CONSOLIDAR MÓVIL */
+    .action-button-cons {
+        background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+        color: white !important;
+        height: 44px;
+        padding: 0 24px;
+        border-radius: var(--radius-full);
+        font-size: 0.85rem;
+        font-weight: 800;
+        box-shadow: 0 4px 15px rgba(6, 182, 212, 0.3);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: none;
+        width: auto;
+        flex-shrink: 0;
+        transition: all 0.3s ease;
+    }
+
+    .action-button-cons:active {
+        transform: scale(0.95);
+        box-shadow: 0 2px 8px rgba(6, 182, 212, 0.2);
+    }
+
+    /* Estilos para el botón inferior */
+    .nav-actions-cons {
+        padding: 0;
+        margin: 0 0 32px 0;
+    }
+
+    .btn-cons-secondary {
+        width: 100%;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: rgba(255, 255, 255, 0.7);
+        padding: 18px;
+        border-radius: 1.5rem;
+        font-size: 0.95rem;
+        gap: 12px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        box-shadow: none;
+        backdrop-filter: blur(8px);
     }
 }
 
@@ -332,5 +594,6 @@
 }
 
 :root[data-theme="dark"] .clients-table tr:hover {
+    border-color: rgba(37, 157, 244, 0.3) !important;
     background: rgba(255, 255, 255, 0.02);
 }

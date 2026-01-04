@@ -17,7 +17,8 @@ from datetime import date
 # =============================================================================
 from app.infrastructure.database.repositories import (
     get_loan_repository,
-    get_log_repository
+    get_log_repository,
+    get_client_repository
 )
 from app.domain.services import get_consolidation_service, get_financial_service
 from app.infrastructure.security.auth import login_required
@@ -33,6 +34,7 @@ bp = Blueprint('consolidation', __name__)
 def _obtener_clientes_elegibles_consolidacion() -> List[Dict]:
     """Obtiene clientes elegibles para consolidación usando repositorios."""
     loan_repo = get_loan_repository()
+    client_repo = get_client_repository()
     consolidation_svc = get_consolidation_service()
     
     # Obtener nombres de clientes únicos con préstamos activos
@@ -54,7 +56,12 @@ def _obtener_clientes_elegibles_consolidacion() -> List[Dict]:
             # Promedio de interés (aprox)
             promedio_int = sum(p['interes'] for p in prestamos_activos) / len(prestamos_activos)
 
+            # Obtener ID real del cliente
+            cliente_db = client_repo.get_by_name(nombre)
+            id_cliente = cliente_db.id if cliente_db else None
+
             clientes_elegibles.append({
+                "id": id_cliente,
                 "nombre": nombre,
                 "total_prestamos": len(prestamos_activos),
                 "capital_total": sum(p['monto'] for p in prestamos_activos),

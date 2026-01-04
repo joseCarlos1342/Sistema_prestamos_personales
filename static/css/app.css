@@ -557,12 +557,6 @@ table {
 
 /* ===== DARK MODE SUPPORT ===== */
 
-:root[data-theme="dark"] .filtro-container {
-  background: var(--color-card-bg) !important;
-  border-color: var(--color-border);
-  backdrop-filter: none;
-}
-
 /* ===== PAGE-SPECIFIC STYLES ===== */
 @import "pages/index.css";
 @import "pages/nuevo.css";
