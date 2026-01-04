@@ -368,10 +368,12 @@
 
 /* ===== NAVEGACIÓN INFERIOR ===== */
 .page-actions {
-    display: flex;
+    display: flex !important;
     justify-content: center;
+    align-items: center;
+    width: 100%;
     gap: var(--space-4);
-    margin-top: var(--space-6);
+    margin: var(--space-8) auto;
 }
 
 .btn-primary-premium {
@@ -437,12 +439,31 @@
 
 /* RESPONSIVE */
 @media (max-width: 768px) {
+
+    /* Utility Classes */
+    .desktop-only-view {
+        display: none !important;
+    }
+
+    .mobile-only-view {
+        display: block;
+    }
+
+    /* Layout */
+    .seccion-principal {
+        padding-top: var(--space-8);
+        padding-bottom: 120px;
+        /* Space for FAB */
+        gap: var(--space-4);
+    }
+
+    /* Header Mobile */
     .header-transparent-historial {
-        flex-direction: row;
-        /* Mantener horizontal */
+        flex-direction: column;
         text-align: left;
-        align-items: center;
-        width: 100%;
+        align-items: flex-start;
+        gap: var(--space-1);
+        padding-bottom: var(--space-2);
     }
 
     .header-icon-historial {
@@ -451,76 +472,610 @@
 
     .header-text-historial h1 {
         font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
     }
 
     .header-text-historial p {
-        font-size: 0.9rem;
+        font-size: 0.875rem;
+        color: rgba(148, 163, 184, 0.8);
     }
 
+    /* Mobile Search Container */
+    .mobile-search-container {
+        display: flex !important;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: var(--space-4);
+        position: relative;
+        z-index: 20;
+    }
+
+    .mobile-search-form {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        width: 100%;
+    }
+
+    .mobile-search-wrapper {
+        flex: 1;
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .mobile-search-icon {
+        position: absolute;
+        left: 16px;
+        color: rgba(148, 163, 184, 0.6);
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    .mobile-search-input {
+        width: 100%;
+        height: 48px;
+        background: var(--color-bg);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-xl);
+        padding: 0 16px 0 48px !important;
+        font-size: 0.9375rem;
+        color: var(--color-fg);
+        transition: all 0.2s ease;
+        outline: none;
+        appearance: none;
+    }
+
+    .mobile-search-input:focus {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+    }
+
+    .mobile-search-input:focus+.mobile-search-icon {
+        color: var(--color-primary);
+    }
+
+    .mobile-search-input::placeholder {
+        color: rgba(148, 163, 184, 0.6);
+    }
+
+    .mobile-filter-btn {
+        width: 48px;
+        height: 48px;
+        background: var(--color-bg);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-xl);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--color-muted);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .mobile-filter-btn:active {
+        transform: scale(0.95);
+        background: var(--color-surface);
+    }
+
+    /* Mobile Filters Drawer - Match index.css behavior */
+    .mobile-filters-drawer {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(8px);
+        display: none;
+        /* Controlled by JS as flex */
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        padding: 20px;
+    }
+
+    .drawer-container {
+        background: #1e293b;
+        /* Dark background per index.css dark mode */
+        width: 100%;
+        max-width: 360px;
+        border-radius: 28px;
+        padding: 24px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        max-height: 90vh;
+        overflow-y: auto;
+        animation: modalPopUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes modalPopUp {
+        0% {
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .drawer-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+
+    .drawer-header h3 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: white;
+    }
+
+    .drawer-close {
+        width: 36px;
+        height: 36px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--radius-full);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--color-muted);
+        cursor: pointer;
+    }
+
+    .drawer-content {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .filter-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .filter-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--color-muted);
+    }
+
+    .mobile-control {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--radius-lg);
+        padding: 14px 16px;
+        color: var(--color-fg);
+        font-size: 0.95rem;
+    }
+
+    .btn-apply-filters {
+        background: var(--color-primary);
+        color: white;
+        border: none;
+        border-radius: var(--radius-xl);
+        padding: 16px;
+        font-weight: 700;
+        font-size: 1rem;
+        cursor: pointer;
+        margin-top: 8px;
+    }
+
+    .btn-clear-filters {
+        background: transparent;
+        color: var(--color-muted);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--radius-xl);
+        padding: 14px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        text-align: center;
+        text-decoration: none;
+    }
+
+    /* KPI Cards Mobile - Glassmorphism 2x3 Grid */
     .resumen-general {
         grid-template-columns: 1fr 1fr;
-        gap: var(--space-3);
+        gap: 12px;
     }
 
     .card-info-historial {
-        padding: var(--space-4);
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 1rem;
+        padding: 16px;
+        display: flex;
         flex-direction: column;
-        text-align: center;
-        gap: var(--space-3);
-        border-radius: var(--radius-xl);
+        justify-content: flex-end;
+        /* Push content to bottom */
+        min-height: 90px;
+        position: relative;
+        overflow: hidden;
     }
 
     .card-info-icono-historial {
-        width: 42px;
-        height: 42px;
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        flex-shrink: 0;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        opacity: 0.25;
+        /* Subtle background icon */
     }
 
     .card-info-icono-historial svg {
-        width: 20px;
-        height: 20px;
+        width: 18px;
+        height: 18px;
+    }
+
+    .card-info-contenido-historial {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: 100%;
+        position: relative;
+        z-index: 1;
     }
 
     .card-info-contenido-historial h3 {
-        font-size: 0.65rem;
+        font-size: 0.625rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: rgba(148, 163, 184, 0.7);
+        letter-spacing: 0.05em;
+        margin: 0;
     }
 
     .card-valor-historial {
-        font-size: 1.15rem;
-        word-break: break-all;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--color-fg);
+        line-height: 1.2;
     }
 
-    .filtro-grid {
-        grid-template-columns: 1fr;
+    /* KPI Specific Accent Colors */
+    .card-info-historial:nth-child(1) .card-info-icono-historial {
+        color: #818cf8;
     }
 
-    .filtro-item-actions {
+    .card-info-historial:nth-child(2) .card-info-icono-historial {
+        color: #34d399;
+    }
+
+    .card-info-historial:nth-child(3) .card-info-icono-historial {
+        color: #38bdf8;
+    }
+
+    .card-info-historial:nth-child(4) .card-info-icono-historial {
+        color: #fbbf24;
+    }
+
+    .card-info-historial:nth-child(5) .card-info-icono-historial {
+        color: #f472b6;
+    }
+
+    .card-info-historial:nth-child(6) .card-info-icono-historial {
+        color: #a78bfa;
+    }
+
+    /* Highlight Ahorro Final card */
+    .card-info-historial:nth-child(3) {
+        border-color: rgba(56, 189, 248, 0.2);
+        background: rgba(56, 189, 248, 0.05);
+    }
+
+    .card-info-historial:nth-child(3) .card-info-contenido-historial h3 {
+        color: rgba(56, 189, 248, 0.9);
+    }
+
+    .card-info-historial:nth-child(3) .card-info-icono-historial {
+        color: rgba(56, 189, 248, 0.8);
+        opacity: 0.6;
+    }
+
+    /* Mobile Records Section */
+    .mobile-records-section {
+        margin-top: var(--space-4);
+    }
+
+    .mobile-section-title {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: var(--color-fg);
+        margin-bottom: 16px;
+        letter-spacing: -0.01em;
+    }
+
+    .mobile-records-list {
         display: flex;
         flex-direction: column;
-        gap: var(--space-3);
-        width: 100%;
-        margin-top: var(--space-2);
+        gap: 16px;
+        margin-bottom: 30px;
+        /* Reduced further to eliminate white space */
     }
 
-    .btn-filtro-buscar {
-        width: 100%;
-        height: 48px;
-        /* Altura más cómoda para móvil */
-        border-radius: var(--radius-xl);
+    /* Record Cards - Glassmorphism */
+    .record-card {
+        background: var(--color-card-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--color-border);
+        border-radius: 1.25rem;
+        padding: 24px;
+        transition: all 0.2s ease;
+        box-shadow: var(--shadow-sm);
     }
 
-    .btn-filtro-limpiar {
-        width: 100%;
-        height: 42px;
-        border-radius: var(--radius-xl);
+    .record-card:active {
+        background: rgba(255, 255, 255, 0.05);
     }
 
-    .page-actions {
-        flex-direction: column;
-        width: 100%;
+    .record-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 16px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     }
 
-    .btn-primary-premium,
-    .btn-secondary-premium {
+    .record-client {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .record-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-full);
+        display: flex;
+        align-items: center;
         justify-content: center;
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: white;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+    }
+
+    .record-client-info {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .record-client-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--color-fg);
+        margin: 0;
+    }
+
+    .record-client-type {
+        font-size: 0.75rem;
+        color: rgba(100, 116, 139, 0.9);
+        margin: 0;
+    }
+
+    .record-date {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--color-muted);
+        background: var(--color-bg);
+        padding: 4px 8px;
+        border-radius: 6px;
+    }
+
+    .record-card-body {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-bottom: 16px;
+    }
+
+    .record-stat {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .stat-label {
+        font-size: 0.6875rem;
+        color: rgba(148, 163, 184, 0.7);
+    }
+
+    .stat-value {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--color-fg);
+        letter-spacing: 0.02em;
+    }
+
+    .stat-value--success {
+        color: white;
+        /* Neutral for $0 */
+    }
+
+    /* Target positive ahorro specifically if we want green */
+    .record-stat .stat-value[data-positive="true"] {
+        color: #34d399;
+    }
+
+    .record-card-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 4px;
+    }
+
+    .record-id-badge {
+        font-size: 0.625rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: rgba(148, 163, 184, 0.6);
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        padding: 4px 10px;
+        border-radius: 6px;
+    }
+
+    .record-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .record-action-btn {
+        width: 36px;
+        height: 36px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: var(--radius-full);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(148, 163, 184, 0.7);
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+
+    .record-action-btn:active {
+        background: rgba(37, 157, 244, 0.15);
+        color: #259df4;
+    }
+
+    /* Mobile Floating Action Button - Integrated version */
+    .mobile-fab-container {
+        position: fixed;
+        bottom: 75px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 100%;
+        max-width: 1200px;
+        padding: 0 32px;
+        /* Match combined .container + .seccion-principal padding */
+        background: transparent;
+        z-index: 100;
+        pointer-events: none;
+        display: flex;
+        justify-content: center;
+    }
+
+    .mobile-fab-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        max-width: 100%;
+        /* Full width within the padded container */
+        height: 52px;
+        background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+        border-radius: 14px;
+        color: white;
+        font-size: 0.95rem;
+        font-weight: 700;
+        text-decoration: none;
+        box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.5);
+        pointer-events: auto;
+        transition: all 0.2s ease;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .mobile-fab-btn:active {
+        transform: scale(0.98);
+        box-shadow: 0 4px 12px rgba(6, 182, 212, 0.2);
+    }
+
+    /* Empty State Mobile */
+    .empty-state-mobile {
+        text-align: center;
+        padding: 48px 24px;
+        color: var(--color-muted);
+    }
+
+    /* Light Mode Overrides for Mobile History */
+    :root[data-theme="light"] .drawer-container {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.1);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    :root[data-theme="light"] .drawer-header h3 {
+        color: var(--color-fg);
+    }
+
+    :root[data-theme="light"] .mobile-control {
+        background: #f8fafc;
+        border-color: #e2e8f0;
+        color: var(--color-fg);
+    }
+
+    :root[data-theme="light"] .btn-clear-filters {
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+        color: var(--color-muted);
+    }
+
+    :root[data-theme="light"] .card-info-historial {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.05);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+    }
+
+    :root[data-theme="light"] .record-card {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.06);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    :root[data-theme="light"] .record-card-header {
+        border-bottom-color: rgba(0, 0, 0, 0.04);
+    }
+
+    :root[data-theme="light"] .record-id-badge {
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+    }
+
+    :root[data-theme="light"] .record-action-btn {
+        background: #f8fafc;
+        border-color: #e2e8f0;
+    }
+}
+
+/* Desktop visibility utilities */
+@media (min-width: 769px) {
+    .mobile-only-view {
+        display: none !important;
+    }
+
+    .desktop-only-view {
+        display: block;
+    }
+
+    .filtro-form {
+        display: flex !important;
     }
 }

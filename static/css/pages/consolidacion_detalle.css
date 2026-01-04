@@ -22,22 +22,21 @@
 }
 
 /* ===== HEADER ABSOLUTAMENTE TRANSPARENTE ===== */
-.seccion-principal>header,
-.header-transparent-detalle,
-header[class*="header-transparent"] {
+.detalle-header-unique-layout {
     display: flex !important;
+    flex-direction: row !important;
     align-items: center !important;
-    gap: var(--space-6) !important;
-    padding: 0 0 var(--space-2) 0 !important;
+    gap: 20px !important;
+    padding: 0 0 16px 0 !important;
     background: transparent !important;
-    background-color: transparent !important;
-    background-image: none !important;
     border: none !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    margin-bottom: var(--space-6) !important;
-    position: relative !important;
+    margin-bottom: 24px !important;
     width: 100% !important;
+    transition: transform 0.3s ease;
+}
+
+.detalle-header-unique-layout:hover {
+    transform: translateX(4px);
 }
 
 .seccion-principal>header::before,
@@ -110,32 +109,25 @@ header::before {
 }
 
 /* Layout optimizado para escritorio - Distribución Inteligente */
-@media (min-width: 1024px) {
+@media (min-width: 992px) {
     .detalle-consolidacion {
-        grid-template-columns: 1fr 1fr;
-        gap: var(--space-8);
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: var(--space-6) !important;
+        align-items: start !important;
     }
 
-    /* Paneles superiores en 2 columnas */
     .panel-info {
-        grid-column: 1;
-        grid-row: 1;
+        grid-column: 1 !important;
     }
 
     .panel-beneficios {
-        grid-column: 2;
-        grid-row: 1;
+        grid-column: 2 !important;
     }
 
-    /* Tabla y Observaciones ocupan todo el ancho (Full Width) */
-    .panel-prestamos-originales {
-        grid-column: 1 / -1;
-        grid-row: 2;
-    }
-
+    .panel-prestamos-originales,
     .panel-observaciones {
-        grid-column: 1 / -1;
-        grid-row: 3;
+        grid-column: 1 / -1 !important;
     }
 }
 
@@ -308,8 +300,10 @@ header::before {
 
 /* ===== NAVEGACIÓN ===== */
 .navegacion-detalle {
-    display: flex;
-    justify-content: center;
+    display: flex !important;
+    justify-content: center !important;
+    /* Perfectly centered button */
+    width: 100% !important;
     margin-top: var(--space-8);
 }
 
@@ -346,4 +340,473 @@ header::before {
 :root[data-theme="dark"] .beneficio-item,
 :root[data-theme="dark"] .panel-observaciones p {
     background: rgba(255, 255, 255, 0.03);
+}
+
+/* ===== RESPONSIVE UTILITIES & CARDS ===== */
+@media (max-width: 768px) {
+
+    /* Utility Specificity Fix */
+    body .desktop-only-view {
+        display: none !important;
+    }
+
+    body .mobile-only-view {
+        display: block !important;
+    }
+
+    /* Mobile Header */
+    .mobile-header-detalle {
+        display: flex !important;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: var(--space-8) 0 var(--space-4) 0;
+        width: 100%;
+    }
+
+    .mobile-header-detalle h1 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: var(--color-fg);
+        margin: 0 0 8px 0;
+        letter-spacing: -0.03em;
+    }
+
+    .mobile-header-badge {
+        display: inline-block;
+        padding: 6px 14px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--radius-full);
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--color-muted);
+    }
+
+    /* Mobile Client Card */
+    .mobile-client-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 12px 16px;
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 1rem;
+        margin-bottom: 12px;
+    }
+
+    .client-avatar-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .client-avatar-circle {
+        width: 60px;
+        /* Larger avatar as in image */
+        height: 60px;
+        border-radius: var(--radius-full);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        font-size: 1.1rem;
+        color: white;
+        background: linear-gradient(135deg, #818cf8, #a78bfa) !important;
+        /* Premium violet gradient */
+        box-shadow: 0 4px 12px rgba(129, 140, 248, 0.3);
+        border: 2px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .client-info-text {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .client-name {
+        font-size: 1.25rem;
+        /* Larger name */
+        font-weight: 800;
+        color: var(--color-fg);
+        margin: 0;
+        letter-spacing: -0.02em;
+    }
+
+    .client-id {
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--color-muted);
+        margin: 4px 0 0 0;
+        opacity: 0.8;
+    }
+
+    .client-date-wrapper {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        color: var(--color-muted);
+        padding-top: 4px;
+    }
+
+    .date-icon-box {
+        opacity: 0.6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .client-date {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+    }
+
+    /* Mobile Result Card (Emerald Highlight) */
+    .mobile-result-card {
+        position: relative;
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(52, 211, 153, 0.15);
+        border-radius: 1rem;
+        padding: 20px;
+        margin-bottom: 16px;
+        overflow: hidden;
+    }
+
+    .mobile-result-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, #34d399, transparent);
+        opacity: 0.6;
+    }
+
+    .result-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 16px;
+    }
+
+    .result-card-title h2 {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--color-fg);
+        margin: 0;
+    }
+
+    .result-card-title p {
+        font-size: 0.75rem;
+        color: var(--color-muted);
+        margin: 4px 0 0 0;
+    }
+
+    .result-badge {
+        padding: 4px 10px;
+        background: rgba(52, 211, 153, 0.1);
+        border: 1px solid rgba(52, 211, 153, 0.2);
+        border-radius: var(--radius-full);
+        font-size: 0.6rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #34d399;
+    }
+
+    .result-card-body {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+
+    .result-stat {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .result-label {
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: var(--color-muted);
+    }
+
+    .result-value {
+        font-size: 1.15rem;
+        font-weight: 700;
+        font-family: var(--font-mono);
+        color: var(--color-fg);
+        letter-spacing: -0.02em;
+    }
+
+    .result-value--emerald {
+        color: #34d399;
+    }
+
+    .result-value--tasa {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 1rem;
+    }
+
+    .tasa-old {
+        opacity: 0.5;
+        text-decoration: line-through;
+    }
+
+    .tasa-new {
+        color: var(--color-fg);
+    }
+
+    .result-value--tasa svg {
+        color: #34d399;
+        opacity: 0.7;
+    }
+
+    /* Mobile Credit Section */
+    .mobile-credit-section {
+        margin-bottom: 16px;
+    }
+
+    .mobile-section-title {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--color-fg);
+        margin: 0 0 12px 4px;
+    }
+
+    .mobile-credit-card {
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 1rem;
+        padding: 20px;
+    }
+
+    .credit-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px 16px;
+    }
+
+    .credit-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .credit-item--full {
+        grid-column: 1 / -1;
+    }
+
+    .credit-label {
+        font-size: 0.65rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--color-muted);
+    }
+
+    .credit-value {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--color-fg);
+    }
+
+    .credit-value--id {
+        font-family: var(--font-mono);
+        font-weight: 700;
+    }
+
+    .credit-value--emerald {
+        color: #34d399;
+    }
+
+    /* Mobile Loans Section */
+    .mobile-loans-section {
+        margin-bottom: 16px;
+    }
+
+    .mobile-loans-list {
+        display: flex !important;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .unified-loan-card {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 0.75rem;
+        padding: 16px;
+        transition: all 0.2s ease;
+    }
+
+    .unified-loan-card:hover {
+        border-color: rgba(52, 211, 153, 0.25);
+    }
+
+    .unified-loan-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+
+    .unified-loan-id-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .unified-loan-icon {
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 4px;
+        color: var(--color-muted);
+    }
+
+    .unified-loan-id {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--color-fg);
+    }
+
+    .unified-loan-date {
+        font-size: 0.7rem;
+        font-family: var(--font-mono);
+        color: var(--color-muted);
+    }
+
+    .unified-loan-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        padding-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .unified-loan-stat {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .unified-loan-stat--right {
+        text-align: right;
+    }
+
+    .unified-stat-label {
+        font-size: 0.6rem;
+        text-transform: uppercase;
+        color: var(--color-muted);
+    }
+
+    .unified-stat-value {
+        font-size: 0.875rem;
+        font-family: var(--font-mono);
+        font-weight: 600;
+        color: var(--color-fg);
+    }
+
+    /* Mobile CTA Button */
+    .mobile-cta-wrapper {
+        padding: 8px 0 24px 0;
+    }
+
+    .mobile-cta-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 16px 24px;
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 1rem;
+        color: var(--color-fg);
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+
+    .mobile-cta-btn:hover {
+        background: rgba(255, 255, 255, 0.03);
+        border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .mobile-cta-btn:active {
+        transform: scale(0.98);
+    }
+
+    /* Light Mode Specific Overrides for Mobile */
+    :root[data-theme="light"] .mobile-header-badge {
+        background: rgba(0, 0, 0, 0.04);
+        border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    :root[data-theme="light"] .mobile-client-card {
+        background: rgba(255, 255, 255, 0.7);
+        border-color: rgba(0, 0, 0, 0.05);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+    }
+
+    :root[data-theme="light"] .mobile-result-card {
+        background: #ffffff;
+        border-color: rgba(52, 211, 153, 0.2);
+        box-shadow: 0 8px 25px rgba(52, 211, 153, 0.08);
+    }
+
+    :root[data-theme="light"] .mobile-credit-card {
+        background: rgba(255, 255, 255, 0.8);
+        border-color: rgba(0, 0, 0, 0.05);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+    }
+
+    :root[data-theme="light"] .unified-loan-card {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.06);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    }
+
+    :root[data-theme="light"] .unified-loan-icon {
+        background: rgba(0, 0, 0, 0.03);
+    }
+
+    :root[data-theme="light"] .unified-loan-footer {
+        border-top-color: rgba(0, 0, 0, 0.04);
+    }
+
+    :root[data-theme="light"] .mobile-cta-btn {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    :root[data-theme="light"] .mobile-cta-btn:hover {
+        background: #fafafa;
+        border-color: rgba(0, 0, 0, 0.15);
+    }
+}
+
+@media (min-width: 769px) {
+    body .mobile-only-view {
+        display: none !important;
+    }
+
+    body .desktop-only-view {
+        display: block !important;
+    }
 }

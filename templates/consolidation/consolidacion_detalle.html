@@ -6,9 +6,9 @@
 {% endblock %}
 
 {% block content %}
-
 <main class="seccion-principal">
-    <header class="header-transparent-detalle">
+    <!-- Desktop Header (hidden on mobile) -->
+    <header class="detalle-header-unique-layout desktop-only-view">
         <div class="header-icon-detalle">
             <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </div>
@@ -18,10 +18,131 @@
         </div>
     </header>
 
+    <!-- Mobile Header (hidden on desktop) -->
+    <header class="mobile-header-detalle mobile-only-view">
+        <h1>Detalle de Consolidación</h1>
+        <span class="mobile-header-badge">Registro #{{ consolidacion.id }}</span>
+    </header>
+
+    <!-- Mobile Client Card (hidden on desktop) -->
+    <div class="mobile-client-card mobile-only-view">
+        <div class="client-avatar-wrapper">
+            <div class="client-avatar-circle" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                {{ consolidacion.cliente[:2]|upper }}
+            </div>
+            <div class="client-info-text">
+                <p class="client-name">{{ consolidacion.cliente }}</p>
+                <p class="client-id">Cliente ID: {{ consolidacion.cliente_id or '8832' }}</p>
+            </div>
+        </div>
+        <div class="client-date-wrapper">
+            <div class="date-icon-box">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            </div>
+            <time class="client-date" datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
+        </div>
+    </div>
+
+    <!-- Mobile Operation Result Card (hidden on desktop) -->
+    <div class="mobile-result-card mobile-only-view">
+        <div class="result-card-header">
+            <div class="result-card-title">
+                <h2>Resultado de la Operación</h2>
+                <p>Resumen de impacto financiero</p>
+            </div>
+            <span class="result-badge">Consolidado</span>
+        </div>
+        <div class="result-card-body">
+            <div class="result-stat">
+                <span class="result-label">Ahorro Estimado</span>
+                <span class="result-value result-value--emerald">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</span>
+            </div>
+            <div class="result-stat">
+                <span class="result-label">Reducción Cuota</span>
+                <span class="result-value result-value--emerald">${{ "{:,.2f}".format(consolidacion.reduccion_cuota) }}</span>
+            </div>
+            <div class="result-stat">
+                <span class="result-label">Mejora Tasa</span>
+                <span class="result-value result-value--tasa">
+                    <span class="tasa-old">{{ (consolidacion.tasa_promedio_anterior * 100)|round(1) }}%</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                    <span class="tasa-new">{{ (consolidacion.nueva_tasa * 100)|round(1) }}%</span>
+                </span>
+            </div>
+            <div class="result-stat">
+                <span class="result-label">Nuevo Plazo</span>
+                <span class="result-value">{{ consolidacion.cuotas }} {% if consolidacion.frecuencia == 'mensual' %}Meses{% elif consolidacion.frecuencia == 'quincenal' %}Quincenas{% else %}Cuotas{% endif %}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile New Credit Data Section (hidden on desktop) -->
+    <div class="mobile-credit-section mobile-only-view">
+        <h3 class="mobile-section-title">Datos del Nuevo Crédito</h3>
+        <div class="mobile-credit-card">
+            <div class="credit-grid">
+                <div class="credit-item">
+                    <span class="credit-label">Nuevo Préstamo ID</span>
+                    <span class="credit-value credit-value--id">#{{ consolidacion.prestamo_consolidado_id }}</span>
+                </div>
+                <div class="credit-item">
+                    <span class="credit-label">Frecuencia</span>
+                    <span class="credit-value">{{ (consolidacion.frecuencia or 'Mensual')|title }}</span>
+                </div>
+                <div class="credit-item credit-item--full">
+                    <span class="credit-label">Deuda Original Total</span>
+                    <span class="credit-value">${{ "{:,.0f}".format(consolidacion.saldo_original) }}</span>
+                </div>
+                <div class="credit-item credit-item--full">
+                    <span class="credit-label">Nuevo Cap. Consolidado</span>
+                    <span class="credit-value credit-value--emerald">${{ "{:,.0f}".format(consolidacion.nuevo_capital) }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Unified Loans Section (hidden on desktop) -->
+    <div class="mobile-loans-section mobile-only-view">
+        <h3 class="mobile-section-title">Préstamos Unificados</h3>
+        <div class="mobile-loans-list">
+            {% for prestamo_original in consolidacion.prestamos_originales %}
+            <div class="unified-loan-card">
+                <div class="unified-loan-header">
+                    <div class="unified-loan-id-wrapper">
+                        <div class="unified-loan-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <span class="unified-loan-id">Préstamo #{{ prestamo_original[0] }}</span>
+                    </div>
+                    <span class="unified-loan-date">{% if prestamo_original[3] and prestamo_original[3] != 'None' %}{{ prestamo_original[3] }}{% else %}Sin fecha{% endif %}</span>
+                </div>
+                <div class="unified-loan-footer">
+                    <div class="unified-loan-stat">
+                        <span class="unified-stat-label">Saldo</span>
+                        <span class="unified-stat-value">${{ "{:,.2f}".format(prestamo_original[1]) }}</span>
+                    </div>
+                    <div class="unified-loan-stat unified-loan-stat--right">
+                        <span class="unified-stat-label">Tasa</span>
+                        <span class="unified-stat-value">{{ (prestamo_original[2] * 100)|round(1) }}%</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Mobile CTA Button (hidden on desktop) -->
+    <div class="mobile-cta-wrapper mobile-only-view">
+        <a href="{{ url_for('clients.perfil_cliente', nombre=consolidacion.cliente|lower) }}" class="mobile-cta-btn">
+            Ver Perfil del Cliente
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </a>
+    </div>
+
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
 
-    <article class="detalle-consolidacion">
+    <article class="detalle-consolidacion desktop-only-view">
         <section aria-labelledby="info-general" class="panel-info">
             <h2 id="info-general" class="subtitulo-seccion">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
@@ -131,7 +252,8 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                 Préstamos Consolidados
             </h2>
-            <div class="tabla-contenedor">
+            <!-- Desktop View: Table -->
+            <div class="tabla-contenedor desktop-only-view">
                 <table class="tabla-prestamos-originales" 
                         aria-label="Lista de préstamos que fueron consolidados">
                     <caption class="sr-only">
@@ -163,6 +285,38 @@
                     </tbody>
                 </table>
             </div>
+
+            <!-- Mobile View: Cards -->
+            <div class="mobile-loans-list mobile-only-view">
+                {% for prestamo_original in consolidacion.prestamos_originales %}
+                    <div class="loan-record-card">
+                        <div class="loan-card-header">
+                            <span class="loan-id">#{{ prestamo_original[0] }}</span>
+                            <span class="loan-badge">Original</span>
+                        </div>
+                        <div class="loan-card-body">
+                            <div class="loan-stat">
+                                <span class="stat-label">Saldo Consolidado</span>
+                                <span class="stat-value">${{ "{:,.2f}".format(prestamo_original[1]) }}</span>
+                            </div>
+                            <div class="loan-stat">
+                                <span class="stat-label">Tasa</span>
+                                <span class="stat-value">{{ (prestamo_original[2] * 100)|round(2) }}%</span>
+                            </div>
+                            <div class="loan-stat">
+                                <span class="stat-label">Fecha</span>
+                                <span class="stat-value">
+                                    {% if prestamo_original[3] and prestamo_original[3] != 'None' %}
+                                        {{ prestamo_original[3] }}
+                                    {% else %}
+                                        No reg.
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
         </section>
 
         {% if consolidacion.observaciones %}
@@ -176,7 +330,7 @@
         {% endif %}
     </article>
 
-    <nav class="navegacion-detalle">
+    <nav class="navegacion-detalle desktop-only-view">
         <a href="{{ url_for('clients.perfil_cliente', nombre=consolidacion.cliente|lower) }}" class="btn-detalle-secondary">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
             Ver Perfil del Cliente

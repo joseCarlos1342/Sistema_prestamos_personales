@@ -713,8 +713,10 @@ header {
     z-index: 9999;
     overflow-y: auto;
     overflow-x: hidden;
-    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.6);
-    transform: translateX(100.1%);
+    transform: translateX(105%);
+    /* Increased to fully hide shadow bleed */
+    box-shadow: none;
+    /* No shadow when hidden */
     /* Slightly more to avoid artifacts */
     transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
     padding-bottom: env(safe-area-inset-bottom, 20px);
@@ -724,6 +726,28 @@ header {
   .nav-links-mobile.active {
     transform: translateX(0);
     display: flex !important;
+    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
+    /* Shadow only when active */
+  }
+
+  /* Light Mode Mobile Menu */
+  :root[data-theme="light"] .nav-links-mobile {
+    background: linear-gradient(165deg, #ffffff 0%, #f1f5f9 100%);
+    box-shadow: none;
+  }
+
+  :root[data-theme="light"] .nav-links-mobile.active {
+    box-shadow: -10px 0 40px rgba(0, 0, 0, 0.1);
+  }
+
+  :root[data-theme="light"] .mobile-menu-title {
+    color: var(--color-fg);
+  }
+
+  :root[data-theme="light"] .mobile-menu-header .nav-close {
+    background: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.05);
+    color: var(--color-muted);
   }
 
   /* When closing, use a smoother anticipation curve */

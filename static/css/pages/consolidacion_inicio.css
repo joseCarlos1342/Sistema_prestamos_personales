@@ -277,6 +277,49 @@
     margin-top: var(--space-4);
 }
 
+/* ===== ESTADO VACÍO (Premium) ===== */
+.empty-state-cons {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    padding: var(--space-16) var(--space-8);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    box-shadow: var(--shadow-card);
+}
+
+.empty-icon-cons {
+    color: var(--color-muted);
+    margin-bottom: var(--space-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.empty-state-cons h3 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--color-fg);
+    margin: 0;
+}
+
+.empty-state-cons p {
+    color: var(--color-muted);
+    font-size: 1.1rem;
+    max-width: 500px;
+    margin: 0;
+}
+
+.empty-state-cons small {
+    color: var(--color-muted);
+    opacity: 0.6;
+    font-size: 0.875rem;
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
     :root {
@@ -351,13 +394,14 @@
     }
 
     .benefit-item {
-        background: rgba(30, 41, 59, 0.4);
-        border: 1px solid rgba(255, 255, 255, 0.05);
+        background: var(--color-bg);
+        border: 1px solid var(--color-border);
         border-radius: 12px;
         padding: 12px 10px;
         gap: 8px;
         font-size: 0.75rem;
         font-weight: 600;
+        color: var(--color-fg);
     }
 
     .benefit-icon-wrapper {
@@ -522,22 +566,21 @@
 
     .capital-cell .value {
         font-size: 1.25rem;
-        color: white;
+        color: var(--color-fg);
         font-weight: 800;
         letter-spacing: -0.02em;
     }
 
     .balance-cell .value {
         font-size: 1.25rem;
-        color: #06b6d4;
-        /* Color cyan intenso */
+        color: var(--color-primary);
         font-weight: 800;
         letter-spacing: -0.02em;
     }
 
     .rate-value .value {
         font-size: 1rem;
-        color: white;
+        color: var(--color-fg);
         font-weight: 700;
     }
 
@@ -571,11 +614,41 @@
         margin: 0 0 32px 0;
     }
 
+    /* Rediseño Estado Vacío Móvil */
+    .empty-state-cons {
+        background: var(--glass-bg);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border: 1px solid var(--glass-border);
+        border-radius: 2rem;
+        padding: 48px 24px;
+        box-shadow: none;
+    }
+
+    .empty-icon-cons {
+        margin-bottom: 12px;
+    }
+
+    .empty-state-cons h3 {
+        font-size: 1.25rem;
+        margin-bottom: 8px;
+    }
+
+    .empty-state-cons p {
+        font-size: 0.875rem;
+        line-height: 1.5;
+        margin-bottom: 8px;
+    }
+
+    .empty-state-cons small {
+        font-size: 0.75rem;
+    }
+
     .btn-cons-secondary {
         width: 100%;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: rgba(255, 255, 255, 0.7);
+        background: var(--color-card-bg);
+        border: 1px solid var(--color-border);
+        color: var(--color-muted);
         padding: 18px;
         border-radius: 1.5rem;
         font-size: 0.95rem;
@@ -583,8 +656,43 @@
         display: flex;
         justify-content: center;
         align-items: center;
-        box-shadow: none;
+        box-shadow: var(--shadow-sm);
         backdrop-filter: blur(8px);
+    }
+
+    /* Light Mode Overrides for Mobile */
+    :root[data-theme="light"] .info-panel {
+        background: rgba(255, 255, 255, 0.85);
+        border-color: rgba(0, 0, 0, 0.05);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+    }
+
+    :root[data-theme="light"] .benefit-item {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.06);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+    }
+
+    :root[data-theme="light"] .clients-table tr {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    :root[data-theme="light"] .label-mobile {
+        color: var(--color-muted);
+        opacity: 0.8;
+    }
+
+    :root[data-theme="light"] .capital-cell .label-mobile,
+    :root[data-theme="light"] .rate-value .label-mobile {
+        color: var(--color-muted);
+    }
+
+    :root[data-theme="light"] .empty-state-cons {
+        background: #ffffff;
+        border-color: rgba(0, 0, 0, 0.05);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
     }
 }
 
