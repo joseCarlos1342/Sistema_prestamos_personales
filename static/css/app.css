@@ -68,7 +68,7 @@
   /* Vertically center icon and text */
   gap: 16px;
   /* Space between icon and text */
-  margin-bottom: 8px;
+  margin-bottom: var(--space-8);
   /* Bottom margin for spacing */
 }
 

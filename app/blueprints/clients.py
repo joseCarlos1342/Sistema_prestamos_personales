@@ -268,34 +268,52 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
                 frecuencia=p.frecuencia_pago
             )
             
-            # Usar TOTAL pagado (no solo capital) para determinar estado de cuotas
-            # Esto corrige el problema donde pagos exactos mostraban "Parcial"
-            total_pagado_acumulado = float(sum(a.monto for a in abonos_entities))
-            temp_total_pagado = total_pagado_acumulado
+            # Si el préstamo está completamente pagado (saldo = 0 o estado = 'pagado'),
+            # todas las cuotas se marcan como pagadas para evitar inconsistencias visuales
+            prestamo_completamente_pagado = (
+                p.estado.value == 'pagado' or 
+                float(saldo_info.total) <= 0.01  # Tolerancia para redondeos
+            )
+            
+            if prestamo_completamente_pagado:
+                # Todas las cuotas son "Pagada"
+                for fila in tabla:
+                    cuotas_proyectadas.append({
+                        "nro": fila['numero'],
+                        "fecha": fila['fecha'],
+                        "capital": float(fila['capital']),
+                        "interes": float(fila['interes']),
+                        "total": float(fila['cuota']),
+                        "estado": "Pagada"
+                    })
+            else:
+                # Calcular estado cuota por cuota usando total pagado
+                total_pagado_acumulado = float(sum(a.monto for a in abonos_entities))
+                temp_total_pagado = total_pagado_acumulado
 
-            for fila in tabla:
-                cuota_total = fila['cuota']  # Total esperado (capital + interés)
-                # Tolerancia del 1% para diferencias menores de redondeo
-                tolerance = cuota_total * 0.01
-                
-                if temp_total_pagado >= cuota_total - tolerance:
-                    estado_cuota = "Pagada"
-                    temp_total_pagado -= cuota_total
-                elif temp_total_pagado > tolerance:
-                    estado_cuota = "Parcial"
-                    temp_total_pagado = 0
-                else:
-                    estado_cuota = "Pendiente"
-                    temp_total_pagado = 0
+                for fila in tabla:
+                    cuota_total = fila['cuota']  # Total esperado (capital + interés)
+                    # Tolerancia del 1% para diferencias menores de redondeo
+                    tolerance = cuota_total * 0.01
+                    
+                    if temp_total_pagado >= cuota_total - tolerance:
+                        estado_cuota = "Pagada"
+                        temp_total_pagado -= cuota_total
+                    elif temp_total_pagado > tolerance:
+                        estado_cuota = "Parcial"
+                        temp_total_pagado = 0
+                    else:
+                        estado_cuota = "Pendiente"
+                        temp_total_pagado = 0
 
-                cuotas_proyectadas.append({
-                    "nro": fila['numero'],
-                    "fecha": fila['fecha'],
-                    "capital": float(fila['capital']),
-                    "interes": float(fila['interes']),
-                    "total": float(fila['cuota']),
-                    "estado": estado_cuota
-                })
+                    cuotas_proyectadas.append({
+                        "nro": fila['numero'],
+                        "fecha": fila['fecha'],
+                        "capital": float(fila['capital']),
+                        "interes": float(fila['interes']),
+                        "total": float(fila['cuota']),
+                        "estado": estado_cuota
+                    })
 
         prestamos_detalle.append({
             "id": p.id,

@@ -431,13 +431,16 @@
         {# ===== DATA TABLES SECTION ===== #}
         <section class="cda-table-section" aria-label="Tablas de datos">
             
-            {# Score History Table #}
-            {% if historial_puntajes %}
+            {# Score History Table/Cards #}
+            {% set historial_lista = historial_puntajes|list %}
+            {% if historial_lista %}
             <div class="cda-table-container">
                 <div class="cda-table-header">
                     <h3 class="cda-table-title">Historial de Puntaje</h3>
                 </div>
-                <div class="cda-table-wrapper">
+                
+                {# Desktop View #}
+                <div class="cda-table-wrapper cda-desktop-only">
                     <table class="cda-table" aria-label="Historial de cambios de puntaje crediticio">
                         <caption class="cda-sr-only">Registro cronológico de los cambios en el puntaje crediticio del cliente</caption>
                         <thead>
@@ -450,7 +453,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {% for cambio in historial_puntajes %}
+                            {% for cambio in historial_lista %}
                             <tr>
                                 <td>{{ cambio[3][:10] }}</td>
                                 <td class="cda-table-secondary">{{ cambio[0] }}</td>
@@ -467,10 +470,53 @@
                         </tbody>
                     </table>
                 </div>
+
+                {# Mobile View #}
+                <div id="cda-history-cards-container" class="cda-history-mobile-cards cda-mobile-only">
+                    {% for cambio in historial_lista %}
+                    <div class="cda-mobile-card cda-history-card">
+                        <div class="cda-mobile-card-header">
+                            <div class="cda-mobile-card-date">
+                                <span class="material-symbols-outlined">calendar_today</span>
+                                {{ cambio[3][:10] }}
+                            </div>
+                            {% set diferencia = cambio[1] - cambio[0] %}
+                            <div class="cda-table-change {% if diferencia > 0 %}cda-table-change--positive{% elif diferencia < 0 %}cda-table-change--negative{% endif %}">
+                                {% if diferencia > 0 %}+{% endif %}{{ diferencia }} pts
+                            </div>
+                        </div>
+                        <div class="cda-mobile-card-body">
+                            <div class="cda-mobile-card-stats grid-2x2">
+                                <div class="cda-mobile-stat">
+                                    <span class="cda-mobile-stat-label">ANTERIOR</span>
+                                    <span class="cda-mobile-stat-value texto-secundario">{{ cambio[0] }}</span>
+                                </div>
+                                <div class="cda-mobile-stat">
+                                    <span class="cda-mobile-stat-label">NUEVO</span>
+                                    <span class="cda-mobile-stat-value texto-destacado">{{ cambio[1] }}</span>
+                                </div>
+                            </div>
+                            <div class="cda-mobile-card-reason">
+                                <span class="cda-mobile-stat-label">MOTIVO</span>
+                                <p class="cda-mobile-reason-text">{{ cambio[2] or 'Sin descripción' }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    {# Pagination Controls #}
+                    {% if historial_lista|length > 5 %}
+                    <div id="cda-history-pagination" class="cda-mobile-pagination">
+                        <button id="cda-history-prev" class="cda-mobile-page-btn" disabled>Anterior</button>
+                        <span id="cda-history-info" class="cda-mobile-page-info">Pág. 1 de --</span>
+                        <button id="cda-history-next" class="cda-mobile-page-btn">Siguiente</button>
+                    </div>
+                    {% endif %}
+                </div>
             </div>
             {% endif %}
 
-            {# Loans Detail Table #}
+            {# Loans Detail Table/Cards #}
             <div class="cda-table-container">
                 <div class="cda-table-header">
                     <div class="cda-table-header-content">
@@ -478,9 +524,12 @@
                             <span class="material-symbols-outlined">table_view</span>
                         </div>
                         <h3 class="cda-table-title">Detalle Completo de Préstamos</h3>
+                        <span class="cda-badge cda-mobile-only ml-2" style="font-size: 10px;">{{ prestamos|length }}</span>
                     </div>
                 </div>
-                <div class="cda-table-wrapper">
+
+                {# Desktop View #}
+                <div class="cda-table-wrapper cda-desktop-only">
                     <table class="cda-table" aria-label="Lista de préstamos del cliente">
                         <thead>
                             <tr>
@@ -542,8 +591,63 @@
                         </tbody>
                     </table>
                 </div>
+
+                {# Mobile View #}
+                <div class="cda-loans-mobile-cards cda-mobile-only">
+                    {% for prestamo in prestamos %}
+                    <div class="cda-mobile-card cda-loan-card">
+                        <div class="cda-mobile-card-header">
+                            <div class="cda-mobile-card-id">#{{ prestamo.id }}</div>
+                            {% if prestamo.estado|lower == 'activo' %}
+                            <span class="cda-status cda-status--active">ACTIVO</span>
+                            {% elif prestamo.estado|lower == 'pagado' %}
+                            <span class="cda-status cda-status--complete">FINALIZADO</span>
+                            {% else %}
+                            <span class="cda-status cda-status--pending">{{ prestamo.estado|upper }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="cda-mobile-card-body">
+                            <div class="cda-mobile-card-date mb-3">
+                                <span class="material-symbols-outlined" style="font-size: 16px;">calendar_month</span>
+                                <span>Iniciado el {{ prestamo.fecha }}</span>
+                            </div>
+                            <div class="cda-mobile-card-stats grid-2x2">
+                                <div class="cda-mobile-stat">
+                                    <span class="cda-mobile-stat-label">ORIGINAL</span>
+                                    <span class="cda-mobile-stat-value">${{ "{:,.2f}".format(prestamo.monto) }}</span>
+                                </div>
+                                <div class="cda-mobile-stat">
+                                    <span class="cda-mobile-stat-label">SALDO</span>
+                                    <span class="cda-mobile-stat-value destacado">${{ "{:,.2f}".format(prestamo.saldo) }}</span>
+                                </div>
+                                <div class="cda-mobile-stat">
+                                    <span class="cda-mobile-stat-label">INTERÉS</span>
+                                    <span class="cda-mobile-stat-value">{{ (prestamo.interes * 100)|round(2) }}%</span>
+                                </div>
+                                <div class="cda-mobile-stat">
+                                    <span class="cda-mobile-stat-label">CUOTAS</span>
+                                    <span class="cda-mobile-stat-value">{{ prestamo.cuotas or 'N/A' }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="cda-mobile-card-footer">
+                            <a href="{{ url_for('loans.historial', prestamo_id=prestamo.id) }}" class="cda-mobile-card-btn view">
+                                <span class="material-symbols-outlined">visibility</span>
+                                Ver Detalles
+                            </a>
+                            {% if prestamo.estado|lower == 'activo' %}
+                            <a href="{{ url_for('payments.abonar') }}?prestamo_id={{ prestamo.id }}" class="cda-mobile-card-btn pay">
+                                <span class="material-symbols-outlined">payments</span>
+                                Abonar
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
                 {% if prestamos|length > 5 %}
-                <div class="cda-table-footer">
+                <div class="cda-table-footer cda-desktop-only">
                     <button class="cda-view-more-btn">
                         Ver historial completo ({{ prestamos|length }} préstamos)
                         <span class="material-symbols-outlined" style="font-size: 18px;">arrow_drop_down</span>
@@ -962,8 +1066,66 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
+    // ===== PAGINACIÓN HISTORIAL MÓVIL =====
+    let currentPageHistory = 1;
+    const itemsPerPageHistory = 5;
+    
+    function inicializarPaginacionHistorial() {
+        const container = document.getElementById('cda-history-cards-container');
+        if (!container) return;
+        
+        const cards = Array.from(container.querySelectorAll('.cda-history-card'));
+        if (cards.length <= itemsPerPageHistory) return;
+        
+        const totalPages = Math.ceil(cards.length / itemsPerPageHistory);
+        const prevBtn = document.getElementById('cda-history-prev');
+        const nextBtn = document.getElementById('cda-history-next');
+        const infoSpan = document.getElementById('cda-history-info');
+        
+        function updateHistoryView() {
+            cards.forEach((card, index) => {
+                const start = (currentPageHistory - 1) * itemsPerPageHistory;
+                const end = start + itemsPerPageHistory;
+                card.style.display = (index >= start && index < end) ? 'block' : 'none';
+            });
+            
+            // Actualizar controles
+            if (infoSpan) infoSpan.textContent = `Pág. ${currentPageHistory} de ${totalPages}`;
+            if (prevBtn) prevBtn.disabled = (currentPageHistory === 1);
+            if (nextBtn) nextBtn.disabled = (currentPageHistory === totalPages);
+            
+            // Scroll suave al inicio del historial al cambiar página
+            if (window.innerWidth <= 768) {
+                container.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+        
+        if (prevBtn) {
+            prevBtn.onclick = () => {
+                if (currentPageHistory > 1) {
+                    currentPageHistory--;
+                    updateHistoryView();
+                }
+            };
+        }
+        
+        if (nextBtn) {
+            nextBtn.onclick = () => {
+                if (currentPageHistory < totalPages) {
+                    currentPageHistory++;
+                    updateHistoryView();
+                }
+            };
+        }
+        
+        // Primera carga
+        updateHistoryView();
+        console.log('📄 Paginación de historial inicializada');
+    }
+    
     // ===== INICIALIZACIÓN =====
     try {
+        inicializarPaginacionHistorial();
         inicializarGraficoEvolucion();
         inicializarGraficoDistribucion();
         

@@ -26,23 +26,25 @@
         display: none !important;
     }
 
-    /* APP WRAPPER LAYOUT */
+    /* APP WRAPPER LAYOUT - Reinvented for extreme smoothness */
     .app-wrapper {
-        display: grid;
-        grid-template-columns: 280px 1fr;
+        display: flex;
         min-height: 100vh;
         background-color: var(--bg-body, #f8fafc);
-        transition: grid-template-columns 0.3s ease;
+        overflow-x: hidden;
     }
 
-    .app-wrapper.sidebar-collapsed {
-        grid-template-columns: 80px 1fr !important;
+    /* Main content area should fill remaining space naturally */
+    .main-content,
+    main,
+    .app-main {
+        flex: 1;
+        min-width: 0;
+        transition: padding 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     .app-wrapper.no-sidebar {
-        grid-template-columns: 1fr !important;
         display: block;
-        /* Fallback/Override */
     }
 
     /* SIDEBAR CONTAINER */
@@ -59,13 +61,41 @@
         padding: var(--space-6, 24px);
         overflow-y: auto;
         overflow-x: hidden;
-        transition: width 0.3s ease, padding 0.3s ease;
-        width: 100%;
-        /* Fill grid column */
+
+        /* Fixed width with Spring/Anticipation transition */
+        width: 280px;
+        flex-shrink: 0;
+        transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+            padding 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+            background-color 0.3s ease;
+        will-change: width, padding;
+    }
+
+    /* Transition for collapse (Anticipation) */
+    .app-wrapper.sidebar-collapsed .desktop-sidebar {
+        transition: width 0.4s cubic-bezier(0.36, 0, 0.66, -0.56),
+            padding 0.4s cubic-bezier(0.36, 0, 0.66, -0.56);
     }
 
     .desktop-sidebar.collapsed {
+        width: 80px;
         padding: 24px 12px;
+    }
+
+    .desktop-sidebar .brand-text,
+    .desktop-sidebar .sidebar-link span,
+    .desktop-sidebar .sidebar-badge,
+    .desktop-sidebar .user-info,
+    .desktop-sidebar .sidebar-footer a[title] span,
+    .desktop-sidebar small {
+        transition: opacity 0.4s ease,
+            transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+            width 0.4s ease;
+        opacity: 1;
+        visibility: visible;
+        white-space: nowrap;
+        display: inline-block;
+        transform: translateX(0);
     }
 
     .desktop-sidebar.collapsed .brand-text,
@@ -73,19 +103,65 @@
     .desktop-sidebar.collapsed .sidebar-badge,
     .desktop-sidebar.collapsed .user-info,
     .desktop-sidebar.collapsed .sidebar-footer a[title] span,
-    /* Hide "Salir" text */
     .desktop-sidebar.collapsed small {
-        display: none !important;
+        opacity: 0;
+        visibility: hidden;
+        width: 0;
+        transform: translateX(-20px);
+        margin: 0;
+        pointer-events: none;
+        position: absolute;
+        /* Remove from flow without display:none to allow transition */
+    }
+
+    /* Staggered Entrance delay for menu items when expanding */
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-link:nth-child(1) span {
+        transition-delay: 0.10s;
+    }
+
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-link:nth-child(2) span {
+        transition-delay: 0.15s;
+    }
+
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-link:nth-child(3) span {
+        transition-delay: 0.20s;
+    }
+
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-link:nth-child(4) span {
+        transition-delay: 0.25s;
+    }
+
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-link:nth-child(5) span {
+        transition-delay: 0.30s;
+    }
+
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-tools-section .sidebar-link:nth-child(2) span {
+        transition-delay: 0.35s;
+    }
+
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-tools-section .sidebar-link:nth-child(3) span {
+        transition-delay: 0.40s;
+    }
+
+    .app-wrapper:not(.sidebar-collapsed) .sidebar-tools-section .sidebar-link:nth-child(4) span {
+        transition-delay: 0.45s;
     }
 
     .desktop-sidebar.collapsed .sidebar-brand {
         justify-content: center;
         padding-bottom: 20px;
+        gap: 0;
     }
 
     .desktop-sidebar.collapsed .sidebar-link {
-        justify-content: center;
-        padding: 12px;
+        justify-content: center !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        padding-top: 14px !important;
+        padding-bottom: 14px !important;
+        margin: 0 !important;
+        gap: 0 !important;
+        width: 100% !important;
     }
 
     .desktop-sidebar.collapsed .sidebar-icon {
@@ -96,21 +172,29 @@
 
     .desktop-sidebar.collapsed .sidebar-footer {
         align-items: center;
+        padding-left: 0;
+        padding-right: 0;
     }
 
     .desktop-sidebar.collapsed .user-profile {
-        padding: 0;
+        padding: 8px 0;
         background: transparent;
         justify-content: center;
+        gap: 0;
+    }
+
+    .desktop-sidebar.collapsed .sidebar-section-header {
+        padding: 0;
+        text-align: center;
     }
 
     /* Toggle Button Style */
     .sidebar-toggle-btn {
         position: absolute;
         top: 100px;
-        /* Moved down further to clear separator line (88px) */
-        right: 16px;
-        /* Moved inside to avoid scrollbar overlap */
+        /* Mas abajo cuando esta expandido para evitar el separador */
+        right: 22px;
+        /* Posición clásica en el borde */
         background: var(--color-surface);
         border: 1px solid var(--color-border);
         border-radius: 50%;
@@ -121,9 +205,24 @@
         justify-content: center;
         cursor: pointer;
         z-index: 1010;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
         color: var(--color-fg-muted);
-        transition: all 0.2s;
+        transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+            background-color 0.2s,
+            color 0.2s,
+            box-shadow 0.2s,
+            top 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+            right 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .desktop-sidebar.collapsed .sidebar-toggle-btn {
+        top: 90px;
+        /* Mas arriba cuando esta colapsado para balance visual con logo */
+        transform: rotate(180deg);
+    }
+
+    :root[data-theme="dark"] .sidebar-toggle-btn {
+        background-color: var(--color-surface-2, #2d3748);
     }
 
     .sidebar-toggle-btn:hover {
@@ -132,14 +231,7 @@
         border-color: var(--color-primary);
     }
 
-    .desktop-sidebar.collapsed .sidebar-toggle-btn {
-        transform: rotate(180deg);
-        right: auto;
-        left: 50%;
-        margin-left: -13px;
-        top: 90px;
-        /* Adjusted for collapsed state */
-    }
+
 
     /* DARK MODE SIDEBAR */
     :root[data-theme="dark"] .desktop-sidebar {
@@ -219,7 +311,7 @@
         text-decoration: none;
         font-weight: 500;
         font-size: 0.95rem;
-        transition: all 0.2s ease;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     .sidebar-link:hover {
@@ -250,6 +342,13 @@
         width: 20px;
         height: 20px;
         stroke-width: 2px;
+        transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+            margin 0.3s ease;
+        flex-shrink: 0;
+    }
+
+    .sidebar-link:hover .sidebar-icon {
+        transform: scale(1.15) rotate(-5deg);
     }
 
     /* FOOTER / USER SECTION */

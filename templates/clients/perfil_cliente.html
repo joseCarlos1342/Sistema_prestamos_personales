@@ -103,27 +103,59 @@
                     {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
                     <div class="loan-card__schedule" id="schedule-{{ p.id }}">
                         <h4 class="schedule-title">Cronograma de Pagos</h4>
-                        <div class="table-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px;">
-                            <table class="payment-schedule" style="min-width: 600px;"> <!-- Min-width asegura que no se comprima demasiado -->
-                                <thead>
-                                    <tr>
-                                        <th>Cuota</th>
-                                        <th>Fecha</th>
-                                        <th>Capital</th>
-                                        <th>Interés</th>
-                                        <th>Total</th>
-                                        <th class="payment-schedule__estado">Estado</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for cuota in p.cuotas_proyectadas %}
-                                    <tr>
-                                        <td class="payment-schedule__cuota">{{ cuota.nro }}/{{ p.cuotas_proyectadas|length }}</td>
-                                        <td>{{ cuota.fecha }}</td>
-                                        <td class="payment-schedule__monto">${{ "{:,.0f}".format(cuota.capital) }}</td>
-                                        <td class="payment-schedule__monto">${{ "{:,.0f}".format(cuota.interes) }}</td>
-                                        <td class="payment-schedule__total">${{ "{:,.0f}".format(cuota.total) }}</td>
-                                        <td class="payment-schedule__estado">
+                        
+                        <!-- DESKTOP VIEW: Table (Hidden on Mobile) -->
+                        <div class="schedule-desktop-view">
+                            <div class="table-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px;">
+                                <table class="payment-schedule" style="min-width: 600px;">
+                                    <thead>
+                                        <tr>
+                                            <th>Cuota</th>
+                                            <th>Fecha</th>
+                                            <th>Capital</th>
+                                            <th>Interés</th>
+                                            <th>Total</th>
+                                            <th class="payment-schedule__estado">Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for cuota in p.cuotas_proyectadas %}
+                                        <tr>
+                                            <td class="payment-schedule__cuota">{{ cuota.nro }}/{{ p.cuotas_proyectadas|length }}</td>
+                                            <td>{{ cuota.fecha }}</td>
+                                            <td class="payment-schedule__monto">${{ "{:,.0f}".format(cuota.capital) }}</td>
+                                            <td class="payment-schedule__monto">${{ "{:,.0f}".format(cuota.interes) }}</td>
+                                            <td class="payment-schedule__total">${{ "{:,.0f}".format(cuota.total) }}</td>
+                                            <td class="payment-schedule__estado">
+                                                {% if cuota.estado == 'Pagada' %}
+                                                <span class="status-badge status-badge--paid">
+                                                    <span class="material-symbols-outlined">check</span> Pagada
+                                                </span>
+                                                {% elif cuota.estado == 'Parcial' %}
+                                                <span class="status-badge status-badge--partial">
+                                                    <span class="material-symbols-outlined">analytics</span> Parcial
+                                                </span>
+                                                {% else %}
+                                                <span class="status-badge status-badge--pending">
+                                                    <span class="material-symbols-outlined">schedule</span> Pendiente
+                                                </span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- MOBILE VIEW: Cards (Hidden on Desktop) -->
+                        <div class="schedule-mobile-view">
+                            <div class="payment-cards-container">
+                                {% for cuota in p.cuotas_proyectadas %}
+                                <div class="payment-card">
+                                    <div class="payment-card__header">
+                                        <span class="payment-card__number">Cuota {{ cuota.nro }}/{{ p.cuotas_proyectadas|length }}</span>
+                                        <div class="payment-card__status">
                                             {% if cuota.estado == 'Pagada' %}
                                             <span class="status-badge status-badge--paid">
                                                 <span class="material-symbols-outlined">check</span> Pagada
@@ -137,11 +169,29 @@
                                                 <span class="material-symbols-outlined">schedule</span> Pendiente
                                             </span>
                                             {% endif %}
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                                        </div>
+                                    </div>
+                                    <div class="payment-card__body">
+                                        <div class="payment-detail">
+                                            <span class="payment-detail__label">Fecha</span>
+                                            <span class="payment-detail__value">{{ cuota.fecha }}</span>
+                                        </div>
+                                        <div class="payment-detail">
+                                            <span class="payment-detail__label">Capital</span>
+                                            <span class="payment-detail__value">${{ "{:,.0f}".format(cuota.capital) }}</span>
+                                        </div>
+                                        <div class="payment-detail">
+                                            <span class="payment-detail__label">Interés</span>
+                                            <span class="payment-detail__value">${{ "{:,.0f}".format(cuota.interes) }}</span>
+                                        </div>
+                                        <div class="payment-detail payment-detail--total">
+                                            <span class="payment-detail__label">Total</span>
+                                            <span class="payment-detail__value">${{ "{:,.0f}".format(cuota.total) }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
                     {% endif %}

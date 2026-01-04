@@ -693,11 +693,6 @@
       id="script-shortcuts"
     ></script>
     <script
-      src="/static/js/features/search-system.js?v={{ static_version }}"
-      defer
-      id="script-search"
-    ></script>
-    <script
       src="/static/js/performance/lazy-loading.js?v=20251106001"
       defer
       id="script-lazy"
@@ -852,95 +847,113 @@
 
     <!-- Menú móvil overlay - fuera de contenedores limitantes -->
     <div class="nav-backdrop"></div>
-    <!-- Menú móvil overlay restructure -->
+    <!-- Menú móvil overlay redesign -->
     <div class="nav-links-mobile">
-      <div class="mobile-menu-header">
-        <h3 class="mobile-menu-title">Más Opciones</h3>
+      <header class="mobile-menu-header">
+        <h1 class="mobile-menu-title">Menú Principal</h1>
         <button class="nav-close" aria-label="Cerrar menú">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <span class="material-symbols-outlined">close</span>
         </button>
-      </div>
+      </header>
 
       <div class="mobile-menu-container">
-          <!-- Offline Status Section (Mobile Only) -->
-          <div class="mobile-menu-section offline-menu-section">
-             <div class="mobile-menu-item offline-status-item" id="mobile-offline-status" style="cursor: pointer;">
-                 <span class="menu-icon material-symbols-outlined" id="mobile-status-icon" style="color: var(--text-tertiary);">wifi_find</span>
-                 <div class="menu-content-wrapper" style="flex: 1;">
-                     <span class="menu-text" id="mobile-status-text">Estado de Conexión</span>
-                     <span class="menu-subtext" id="mobile-status-subtext" style="font-size: 0.75rem; color: var(--text-tertiary); display: block;">Sincronización automática</span>
-                 </div>
-                 <span class="badge" id="mobile-pending-badge" style="display: none; background: var(--color-warning); color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.7rem;">0</span>
+          <!-- Status Card -->
+          <section class="mobile-status-card" id="mobile-offline-status">
+             <div class="status-glow"></div>
+             <div class="status-content">
+                <div class="status-left">
+                   <span class="material-symbols-outlined status-icon" id="mobile-status-icon">cloud_sync</span>
+                   <div class="status-info">
+                      <span class="status-title" id="mobile-status-text">Conectado</span>
+                      <span class="status-subtitle" id="mobile-status-subtext">Sincronización activa</span>
+                   </div>
+                </div>
+                <div class="status-badge" id="mobile-online-badge">
+                   <span class="ping-dot"></span>
+                   <span class="badge-text">Online</span>
+                </div>
+                <span class="badge pending-badge" id="mobile-pending-badge" style="display: none;">0</span>
              </div>
-          </div>
+          </section>
 
-          <!-- Profile Section Removed as requested -->
+          <!-- Gestión Section -->
+          <section class="mobile-menu-group">
+             <h3 class="menu-group-label">Gestión</h3>
+             <div class="mobile-menu-section">
+                <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="mobile-menu-item">
+                   <span class="material-symbols-outlined menu-icon-modern">monitoring</span>
+                   <span class="menu-text">Dashboard</span>
+                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
+                </a>
+                <a href="{{ url_for('clients.lista_clientes') }}" class="mobile-menu-item">
+                   <span class="material-symbols-outlined menu-icon-modern">group</span>
+                   <span class="menu-text">Clientes</span>
+                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
+                </a>
+                <a href="{{ url_for('loans.simulador') }}" class="mobile-menu-item">
+                   <span class="material-symbols-outlined menu-icon-modern">calculate</span>
+                   <span class="menu-text">Simulador</span>
+                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
+                </a>
+             </div>
+          </section>
 
-          <div class="mobile-menu-section">
-             <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="mobile-menu-item">
-               <span class="menu-icon">📊</span>
-               <span class="menu-text">Dashboard</span>
-               <span class="menu-chevron">›</span>
-             </a>
-             <a href="{{ url_for('clients.lista_clientes') }}" class="mobile-menu-item">
-               <span class="menu-icon">👥</span>
-               <span class="menu-text">Clientes</span>
-               <span class="menu-chevron">›</span>
-             </a>
-             <a href="{{ url_for('loans.simulador') }}" class="mobile-menu-item">
-               <span class="menu-icon">🧮</span>
-               <span class="menu-text">Simulador</span>
-               <span class="menu-chevron">›</span>
-             </a>
-          </div>
-
-          <div class="mobile-menu-section">
-             <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="mobile-menu-item">
-               <span class="menu-icon">🔗</span>
-               <span class="menu-text">Consolidación</span>
-               <span class="menu-chevron">›</span>
-             </a>
-             <a href="{{ url_for('refinancing.refinanciamiento_inicio') }}" class="mobile-menu-item">
-               <span class="menu-icon">💰</span>
-               <span class="menu-text">Refinanciamiento</span>
-               <span class="menu-chevron">›</span>
-             </a>
-             <a href="{{ url_for('dashboard.alertas') }}" class="mobile-menu-item">
-               <span class="menu-icon">🛡️</span>
-               <span class="menu-text">Riesgo</span>
-               <span class="menu-chevron">›</span>
-             </a>
-             <a href="{{ url_for('dashboard.calendario') }}" class="mobile-menu-item">
-               <span class="menu-icon">🗓️</span>
-               <span class="menu-text">Calendario</span>
-               <span class="menu-chevron">›</span>
-             </a>
-          </div>
+          <!-- Herramientas Section -->
+          <section class="mobile-menu-group">
+             <h3 class="menu-group-label">Herramientas</h3>
+             <div class="mobile-menu-section">
+                <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="mobile-menu-item">
+                   <span class="material-symbols-outlined menu-icon-modern">link</span>
+                   <span class="menu-text">Consolidación</span>
+                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
+                </a>
+                <a href="{{ url_for('refinancing.refinanciamiento_inicio') }}" class="mobile-menu-item">
+                   <span class="material-symbols-outlined menu-icon-modern">savings</span>
+                   <span class="menu-text">Refinanciamiento</span>
+                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
+                </a>
+                <a href="{{ url_for('dashboard.panel_riesgo') }}" class="mobile-menu-item">
+                   <span class="material-symbols-outlined menu-icon-modern">security</span>
+                   <span class="menu-text">Riesgo</span>
+                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
+                </a>
+                <a href="{{ url_for('dashboard.calendario') }}" class="mobile-menu-item">
+                   <span class="material-symbols-outlined menu-icon-modern">calendar_today</span>
+                   <span class="menu-text">Calendario</span>
+                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
+                </a>
+             </div>
+          </section>
           
-          <!-- Theme Toggle Section -->
-          <div class="mobile-menu-section">
-             <div class="mobile-menu-item theme-toggle-item">
-                 <span class="menu-icon">🌓</span>
-                 <span class="menu-text">Cambiar Tema</span>
-                 <label class="theme-switch">
-                     <input type="checkbox" id="mobile-theme-switch">
-                     <span class="slider round"></span>
-                 </label>
+          <!-- Preferencias Section -->
+          <section class="mobile-menu-group">
+             <h3 class="menu-group-label">Preferencias</h3>
+             <div class="mobile-menu-section">
+                <div class="mobile-menu-item theme-toggle-item">
+                   <span class="material-symbols-outlined menu-icon-modern">dark_mode</span>
+                   <span class="menu-text">Modo Oscuro</span>
+                   <button class="theme-switch-modern" role="switch" aria-checked="false" id="mobile-theme-toggle">
+                      <span class="switch-knob"></span>
+                   </button>
+                </div>
              </div>
-          </div>
+          </section>
 
           <!-- Logout Section -->
           {% if session.username %}
-          <div class="mobile-menu-section">
-              <a href="{{ url_for('auth.logout') }}" class="mobile-menu-item logout-item">
-                  <span class="menu-icon">🚪</span>
-                  <span class="menu-text">Cerrar Sesión</span>
-                  <span class="menu-chevron">›</span>
+          <section class="mobile-menu-group">
+              <a href="{{ url_for('auth.logout') }}" class="logout-button">
+                  <span class="material-symbols-outlined">logout</span>
+                  Cerrar Sesión
               </a>
-          </div>
+          </section>
           {% endif %}
+
+          <!-- App Version -->
+          <p class="app-version">Préstamos App v2.4.0</p>
       </div>
     </div>
+
 
     <!-- ===== BOTTOM NAVIGATION BAR (FIXED MOBILE) ===== -->
     {% if session.username %}

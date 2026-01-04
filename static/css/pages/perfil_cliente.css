@@ -464,11 +464,12 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
-    padding: var(--space-1) var(--space-2.5);
+    padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-full);
     font-size: 0.75rem;
     font-weight: var(--font-weight-medium);
     position: relative;
+    white-space: nowrap;
 }
 
 /* Reset global badges.css ::before (removes unwanted circle) */
@@ -478,7 +479,7 @@
 
 /* Reset global badges.css padding-left */
 .payment-schedule__estado .status-badge {
-    padding-left: var(--space-2.5) !important;
+    padding-left: var(--space-3) !important;
 }
 
 .status-badge--paid {
@@ -499,6 +500,105 @@
 
 .status-badge .material-symbols-outlined {
     font-size: 14px;
+}
+
+/* ===== RESPONSIVE VISIBILITY ===== */
+.schedule-desktop-view {
+    display: block;
+}
+
+.schedule-mobile-view {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .schedule-desktop-view {
+        display: none !important;
+    }
+
+    .schedule-mobile-view {
+        display: block !important;
+    }
+}
+
+/* ===== PAYMENT CARDS (Mobile) ===== */
+.payment-cards-container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.payment-card {
+    background: rgba(var(--profile-primary-rgb), 0.03);
+    border: 1px solid var(--profile-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.payment-card:active {
+    transform: scale(0.98);
+}
+
+.payment-card__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    background: rgba(var(--profile-primary-rgb), 0.05);
+    border-bottom: 1px solid var(--profile-border);
+}
+
+.payment-card__number {
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-bold);
+    color: var(--profile-text);
+}
+
+.payment-card__body {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4);
+}
+
+.payment-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.payment-detail__label {
+    font-size: 0.65rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--profile-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.payment-detail__value {
+    font-size: var(--fs-300);
+    font-weight: var(--font-weight-medium);
+    color: var(--profile-text);
+    font-family: var(--font-mono);
+}
+
+.payment-detail--total .payment-detail__value {
+    font-weight: var(--font-weight-bold);
+    color: var(--profile-primary);
+}
+
+:root[data-theme="light"] .payment-card {
+    background: #ffffff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+:root[data-theme="light"] .payment-card__header {
+    background: #fdfcff;
+}
+
+:root[data-theme="light"] .payment-detail--total .payment-detail__value {
+    color: #7c3bed;
 }
 
 /* ===== CLIENT PROFILE CARD ===== */

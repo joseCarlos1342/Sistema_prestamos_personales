@@ -127,9 +127,24 @@
 }
 
 @media (min-width: 1024px) {
+
+    /* Layout base de 2 columnas para asegurar espacio */
     .cda-hero-grid {
-        grid-template-columns: 1fr 2fr 1fr 1fr;
-        /* Añadimos una columna extra para el límite */
+        grid-template-columns: 1fr 1.2fr;
+    }
+
+    /* Mostrar en 4 columnas solo si hay espacio suficiente */
+    @media (min-width: 1400px) {
+        .cda-hero-grid {
+            grid-template-columns: 1fr 2fr 1.1fr 1.1fr;
+        }
+    }
+
+    /* Si el sidebar está colapsado, podemos permitir 4 columnas un poco antes */
+    .app-wrapper.sidebar-collapsed .cda-hero-grid {
+        @media (min-width: 1200px) {
+            grid-template-columns: 1fr 2fr 1.1fr 1.1fr;
+        }
     }
 }
 
@@ -175,8 +190,10 @@
 }
 
 .cda-gauge-svg {
-    width: 160px;
-    height: 160px;
+    width: 100%;
+    max-width: 160px;
+    height: auto;
+    aspect-ratio: 1;
     transform: rotate(-90deg);
 }
 
@@ -438,6 +455,16 @@
     letter-spacing: 0.05em;
     cursor: pointer;
     transition: all var(--dur-base) var(--ease-standard);
+
+    /* Fix overflow */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    word-break: break-word;
+    min-height: 2.5rem;
+    line-height: 1.2;
 }
 
 .cda-recommendation-btn:hover {
@@ -475,10 +502,11 @@
 }
 
 .cda-credit-limit-value {
-    font-size: var(--fs-700);
+    font-size: clamp(1.5rem, 2.5vw, 2.25rem);
     font-weight: 900;
     color: var(--color-fg);
-    margin-bottom: var(--space-2);
+    margin: 0;
+    line-height: 1.1;
 }
 
 .cda-credit-limit-value.suggested {
@@ -1831,4 +1859,267 @@
 /* ===== FLASH MESSAGES COMPAT ===== */
 .page-cliente-detalle .alert {
     margin-bottom: var(--space-6);
+}
+
+/* ===== MOBILE CARDS REDESIGN (Responsive Toggle) ===== */
+.cda-history-mobile-cards,
+.cda-loans-mobile-cards {
+    display: none;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 0;
+}
+
+.cda-mobile-section-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--color-fg);
+    margin: 1.5rem 0 1rem 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Responsive Utility Classes */
+.cda-mobile-only {
+    display: none !important;
+}
+
+@media (max-width: 768px) {
+    .cda-desktop-only {
+        display: none !important;
+    }
+
+    .cda-mobile-only {
+        display: block !important;
+    }
+
+    .cda-mobile-only.flex-between {
+        display: flex !important;
+    }
+
+    .cda-history-mobile-cards,
+    .cda-loans-mobile-cards {
+        display: flex !important;
+        padding: 0.5rem 1rem 1.5rem 1rem;
+        gap: 1rem;
+    }
+
+    /* Adjust page padding for mobile */
+    .cda-container {
+        padding: 0 0.25rem;
+    }
+}
+
+/* Mobile Card Base */
+.cda-mobile-card {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 1.25rem;
+    overflow: hidden;
+    box-shadow: var(--shadow-1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cda-mobile-card:active {
+    transform: scale(0.98);
+}
+
+/* Card Header */
+.cda-mobile-card-header {
+    padding: 1rem 1.25rem;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.02), transparent);
+    border-bottom: 1px solid var(--color-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cda-mobile-card-date,
+.cda-mobile-card-id {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--color-fg);
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.cda-mobile-card-id {
+    color: var(--cda-primary);
+    background: rgba(127, 19, 236, 0.1);
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.5rem;
+}
+
+/* Card Body */
+.cda-mobile-card-body {
+    padding: 1rem 1.25rem;
+}
+
+.cda-mobile-card-stats {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.cda-mobile-card-stats.grid-2x2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.cda-mobile-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.cda-mobile-stat-label {
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: var(--cda-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.cda-mobile-stat-value {
+    font-size: 0.9375rem;
+    font-weight: 800;
+    color: var(--color-fg);
+}
+
+.cda-mobile-stat-value.destacado {
+    color: var(--cda-primary);
+}
+
+.cda-mobile-stat-value.texto-secundario {
+    color: var(--cda-text-secondary);
+    font-weight: 600;
+}
+
+/* Card Reason / Description */
+.cda-mobile-card-reason {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--color-border);
+}
+
+.cda-mobile-reason-text {
+    margin: 0.375rem 0 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--cda-text-secondary);
+}
+
+/* Card Footer (Actions) */
+.cda-mobile-card-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--color-border);
+    border-top: 1px solid var(--color-border);
+}
+
+.cda-mobile-card-footer:has(.view:only-child) {
+    grid-template-columns: 1fr;
+}
+
+.cda-mobile-card-btn {
+    background: var(--color-card-bg);
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+.cda-mobile-card-btn.view {
+    color: var(--cda-primary);
+}
+
+.cda-mobile-card-btn.pay {
+    color: var(--color-success);
+}
+
+.cda-mobile-card-btn:active {
+    background: var(--color-surface);
+}
+
+/* Dark Mode Overrides */
+:root[data-theme="dark"] .cda-mobile-card {
+    background: rgba(29, 25, 35, 0.6);
+    backdrop-filter: blur(10px);
+    border-color: var(--cda-border-subtle);
+}
+
+:root[data-theme="dark"] .cda-mobile-card-header {
+    background: rgba(255, 255, 255, 0.02);
+    border-color: var(--cda-border-subtle);
+}
+
+:root[data-theme="dark"] .cda-mobile-card-btn {
+    background: rgba(29, 25, 35, 0.8);
+}
+
+:root[data-theme="dark"] .cda-mobile-card-footer {
+    background: var(--cda-border-subtle);
+    border-color: var(--cda-border-subtle);
+}
+
+:root[data-theme="dark"] .cda-mobile-card-reason {
+    border-color: var(--cda-border-subtle);
+}
+
+:root[data-theme="dark"] .cda-mobile-stat-value.texto-destacado {
+    color: #a78bfa;
+}
+
+/* Pagination Styles */
+.cda-mobile-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+    padding-top: 1rem;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.cda-mobile-page-btn {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    color: var(--color-fg);
+    padding: 0.5rem 1rem;
+    border-radius: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.cda-mobile-page-btn:not(:disabled):active {
+    transform: scale(0.95);
+    background: var(--color-surface);
+}
+
+.cda-mobile-page-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.cda-mobile-page-info {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--cda-text-secondary);
+}
+
+:root[data-theme="dark"] .cda-mobile-pagination {
+    border-color: var(--cda-border-subtle);
+}
+
+:root[data-theme="dark"] .cda-mobile-page-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--cda-border-subtle);
 }

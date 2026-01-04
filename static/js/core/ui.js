@@ -240,7 +240,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const themeToggleButton = document.getElementById("theme-toggle-floating");
-    const mobileThemeSwitch = document.getElementById("mobile-theme-switch");
+    const mobileThemeToggle = document.getElementById("mobile-theme-toggle");
 
     function initThemeSystem() {
         function updateThemeUI(theme) {
@@ -250,7 +250,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 const icon = themeToggleButton.querySelector(".theme-icon");
                 if (icon) icon.textContent = isDark ? "☀️" : "🌙";
             }
-            if (mobileThemeSwitch) mobileThemeSwitch.checked = isDark;
+            // Update modern mobile switch
+            if (mobileThemeToggle) {
+                mobileThemeToggle.setAttribute("aria-checked", isDark ? "true" : "false");
+            }
         }
 
         function applyTheme(theme) {
@@ -287,35 +290,13 @@ document.addEventListener("DOMContentLoaded", function () {
                 handleThemeToggle();
             });
         }
-        if (mobileThemeSwitch) {
-            mobileThemeSwitch.addEventListener("change", (e) => {
+        // Modern mobile theme toggle (button style)
+        if (mobileThemeToggle) {
+            mobileThemeToggle.addEventListener("click", (e) => {
+                e.preventDefault();
                 handleThemeToggle();
             });
         }
-    }
-
-    const headerSearchBtn = document.getElementById("header-search-btn");
-    if (headerSearchBtn) {
-        headerSearchBtn.addEventListener("click", function (e) {
-            const searchInput = document.getElementById("buscar") || document.querySelector("input[type='search']");
-            const filterSection = document.querySelector(".controles-clientes") || document.querySelector(".filtro-container") || document.querySelector(".dashboard-grid-especial");
-            const filterToggle = document.querySelector(".filtros-toggle");
-
-            if (searchInput || filterSection) {
-                e.preventDefault();
-                if (filterToggle && filterToggle.getAttribute("aria-expanded") === "false") {
-                    filterToggle.click();
-                }
-                const target = filterSection || searchInput;
-                const isMobile = window.matchMedia("(max-width: 768px)").matches;
-                if (target && !isMobile) {
-                    target.scrollIntoView({ behavior: "smooth", block: "start" });
-                }
-                if (searchInput) {
-                    setTimeout(() => { searchInput.focus({ preventScroll: true }); }, 500);
-                }
-            }
-        });
     }
 
     initThemeSystem();
