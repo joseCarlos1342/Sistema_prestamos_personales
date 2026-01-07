@@ -1,0 +1,287 @@
+/* ============================================================================
+   COMPONENTE: STAT CARDS - Cards de estadísticas/resumen unificadas
+   ============================================================================
+   
+   Uso:
+   <section class="stats-grid">
+       <article class="stat-card stat-card--success">
+           <div class="stat-card__indicator"></div>
+           <span class="stat-card__icon">
+               <span class="material-symbols-outlined">trending_up</span>
+           </span>
+           <p class="stat-card__label">Etiqueta</p>
+           <span class="stat-card__value">$12,500</span>
+       </article>
+   </section>
+   
+   Variantes: --success, --warning, --danger, --info, --primary
+   ============================================================================ */
+
+/* ===== GRID CONTENEDOR ===== */
+.stats-grid,
+.grid-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+/* En móvil: 2 columnas */
+@media (max-width: 767px) {
+    .stats-grid,
+    .grid-summary {
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--space-3);
+    }
+}
+
+/* ===== CARD BASE ===== */
+.stat-card,
+.summary-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    overflow: hidden;
+    transition: transform var(--dur-fast) var(--ease-standard),
+                box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.stat-card:hover,
+.summary-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+}
+
+/* ===== INDICADOR LATERAL ===== */
+.stat-card__indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--color-accent);
+    border-radius: var(--radius) 0 0 var(--radius);
+}
+
+/* Variantes de indicador */
+.stat-card--success .stat-card__indicator { background: var(--color-success); }
+.stat-card--warning .stat-card__indicator { background: var(--color-warning); }
+.stat-card--danger .stat-card__indicator { background: var(--color-danger); }
+.stat-card--info .stat-card__indicator { background: var(--color-info); }
+.stat-card--primary .stat-card__indicator { background: var(--color-primary); }
+.stat-card--accent .stat-card__indicator { background: var(--color-accent); }
+
+/* ===== ICONO ===== */
+.stat-card__icon,
+.card-icon {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--color-accent-rgb), 0.1);
+    border-radius: var(--radius);
+    color: var(--color-accent);
+}
+
+.stat-card__icon .material-symbols-outlined,
+.card-icon .material-symbols-outlined {
+    font-size: 20px;
+}
+
+/* Variantes de icono */
+.stat-card--success .stat-card__icon,
+.card-icon.icon-green {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.stat-card--warning .stat-card__icon,
+.card-icon.icon-yellow {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.stat-card--danger .stat-card__icon,
+.card-icon.icon-red {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+.stat-card--info .stat-card__icon,
+.card-icon.icon-blue {
+    background: var(--color-info-bg);
+    color: var(--color-info);
+}
+
+.stat-card--primary .stat-card__icon,
+.card-icon.icon-primary {
+    background: rgba(var(--color-primary-rgb), 0.1);
+    color: var(--color-primary);
+}
+
+.card-icon.icon-purple {
+    background: rgba(var(--color-accent-rgb), 0.1);
+    color: var(--color-accent);
+}
+
+/* ===== ETIQUETA ===== */
+.stat-card__label,
+.card-label {
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0;
+}
+
+/* ===== VALOR ===== */
+.stat-card__value,
+.card-value {
+    font-size: var(--fs-700);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    line-height: 1.2;
+    margin: 0;
+}
+
+/* Clases de color para valores */
+.stat-card__value.text-success,
+.card-value.text-accent-green {
+    color: var(--color-success);
+}
+
+.stat-card__value.text-warning {
+    color: var(--color-warning);
+}
+
+.stat-card__value.text-danger {
+    color: var(--color-danger);
+}
+
+/* Truncar valores largos */
+.stat-card__value.truncate,
+.card-value.truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ===== MOBILE ===== */
+@media (max-width: 767px) {
+    .stat-card,
+    .summary-card {
+        padding: var(--space-4);
+    }
+    
+    .stat-card__value,
+    .card-value {
+        font-size: var(--fs-500);
+    }
+    
+    .stat-card__icon,
+    .card-icon {
+        width: 28px;
+        height: 28px;
+        top: var(--space-3);
+        right: var(--space-3);
+    }
+    
+    .stat-card__icon .material-symbols-outlined,
+    .card-icon .material-symbols-outlined {
+        font-size: 16px;
+    }
+}
+
+/* ===== DARK MODE ===== */
+:root[data-theme="dark"] .stat-card,
+:root[data-theme="dark"] .summary-card {
+    background: var(--color-card-bg);
+    border-color: var(--color-border);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .stat-card:hover,
+:root[data-theme="dark"] .summary-card:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* ===== VARIANTE: KPI CARD (horizontal) ===== */
+.kpi-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-1);
+    overflow: hidden;
+    position: relative;
+}
+
+.kpi-card__indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--color-accent);
+}
+
+.kpi-card__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-lg);
+    background: rgba(var(--color-accent-rgb), 0.1);
+    color: var(--color-accent);
+    flex-shrink: 0;
+}
+
+.kpi-card__content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.kpi-card__label {
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.kpi-card__value {
+    font-size: var(--fs-600);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-fg);
+    margin-top: var(--space-1);
+}
+
+/* ===== ACCESIBILIDAD ===== */
+@media (prefers-reduced-motion: reduce) {
+    .stat-card,
+    .summary-card,
+    .kpi-card {
+        transition: none;
+    }
+    
+    .stat-card:hover,
+    .summary-card:hover {
+        transform: none;
+    }
+}

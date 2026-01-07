@@ -47,6 +47,9 @@
 @import "components/tables.css";
 @import "components/alerts.css";
 @import "components/modals.css";
+@import "components/page-header.css";  /* Unified page headers */
+@import "components/stat-cards.css";   /* Unified stats/summary cards */
+@import "components/filters.css";      /* Unified filter sections */
 @import "components/nav.css";
 @import "components/sidebar.css";
 @import "components/charts.css";
