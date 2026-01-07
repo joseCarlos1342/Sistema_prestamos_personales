@@ -20,6 +20,7 @@ Best Practice:
 import os
 from flask import Flask, jsonify, render_template, request, session
 from flask_wtf.csrf import CSRFProtect
+from flask_compress import Compress
 
 # Importar componentes de la aplicación
 from app.core.config import get_config
@@ -46,6 +47,16 @@ def create_app(config_name=None):
     duration_seconds = app.config.get('SESSION_DURATION_REMEMBER', 2592000)
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(seconds=duration_seconds)
     app.config['SESSION_REFRESH_EACH_REQUEST'] = True
+    
+    # 1.2 Habilitar compresión gzip (reduce transferencia ~70%)
+    app.config['COMPRESS_MIMETYPES'] = [
+        'text/html', 'text/css', 'text/javascript',
+        'application/json', 'application/javascript',
+        'text/plain', 'text/xml', 'application/xml'
+    ]
+    app.config['COMPRESS_LEVEL'] = 6  # Balance velocidad/compresión (1-9)
+    app.config['COMPRESS_MIN_SIZE'] = 500  # Mínimo 500 bytes para comprimir
+    Compress(app)
     
     # 2. Inicializar extensiones
     csrf = CSRFProtect(app)

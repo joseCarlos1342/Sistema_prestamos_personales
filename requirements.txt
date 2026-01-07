@@ -22,6 +22,7 @@ Jinja2==3.1.6             # Motor de plantillas HTML
 MarkupSafe==3.0.2         # Escape seguro de HTML para Jinja2
 itsdangerous==2.2.0       # Tokens seguros y serialización
 click==8.2.1              # Framework CLI para Flask commands
+flask-compress==1.14      # Compresión gzip/brotli automática de respuestas
 
 # Autenticación y Seguridad
 bcrypt==4.3.0             # Hashing seguro de passwords con salt

@@ -166,16 +166,27 @@
     />
 
     <!-- Google Fonts: Space Grotesk (matches tech logo aesthetic) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+      rel="stylesheet"
+    />
 
     <!-- Sistema de estilos ITCSS + BEM -->
-    <!-- <link rel="stylesheet" href="{{ url_for('static', filename='css/app.bundle.css') }}?v={{ static_version }}"> -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}">
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
+    />
     <!-- Offline UI Styles -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}">
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}"
+    />
 
     <!-- Precargar recursos críticos -->
     <link
@@ -230,32 +241,36 @@
   <body>
     {% include 'components/navbar.html' %}
 
-    <div class="app-wrapper sidebar-collapsed {% block wrapper_class %}{% endblock %}">
-       {% block sidebar %}
-       {% include 'components/sidebar.html' %}
-       {% endblock %}
-             <div class="content-wrapper" style="width: 100%; max-width: 100%; overflow-x: hidden;">
-       <!-- MAIN CONTENT WRAPPER -->
-      <main id="main-content" class="container" role="main">
-      {% from "_mensajes_flash.html" import mostrar_mensajes %}
-      {{ mostrar_mensajes() }}
-      {% block content %} {% endblock %}
-    </main>
-    </div> <!-- Close content-wrapper -->
-    </div> <!-- Close app-wrapper -->
+    <div
+      class="app-wrapper sidebar-collapsed {% block wrapper_class %}{% endblock %}"
+    >
+      {% block sidebar %} {% include 'components/sidebar.html' %} {% endblock %}
+      <div
+        class="content-wrapper"
+        style="width: 100%; max-width: 100%; overflow-x: hidden"
+      >
+        <!-- MAIN CONTENT WRAPPER -->
+        <main id="main-content" class="container" role="main">
+          {% from "_mensajes_flash.html" import mostrar_mensajes %} {{
+          mostrar_mensajes() }} {% block content %} {% endblock %}
+        </main>
+      </div>
+      <!-- Close content-wrapper -->
+    </div>
+    <!-- Close app-wrapper -->
 
     <!-- CSRF Helper (cargar antes que otros scripts) -->
     <script src="{{ url_for('static', filename='js/core/csrf-helper.js') }}?v={{ static_version }}"></script>
 
     <!-- Sistema de Logs Inteligente (Debug vs Prod) -->
 
-
     {% block scripts %} {% endblock %}
 
     <!-- Sidebar Toggle Script -->
 
     <!-- Core UI & Logic Bundle -->
-    <script src="{{ url_for('static', filename='js/core/ui.js') }}?v={{ static_version }}"></script> <!-- JavaScript de PWA -->
+    <script src="{{ url_for('static', filename='js/core/ui.js') }}?v={{ static_version }}"></script>
+    <!-- JavaScript de PWA -->
     <script>
       // ============================================================================
       // PWA SERVICE WORKER REGISTRATION
@@ -293,12 +308,16 @@
             });
         });
       } else {
-         // Advertencia discreta en consola para desarrollo
-         if (window.location.protocol === 'http:' && 
-             window.location.hostname !== 'localhost' && 
-             window.location.hostname !== '127.0.0.1') {
-             console.warn("⚠️ PWA Offline deshabilitado: Requiere HTTPS o localhost.");
-         }
+        // Advertencia discreta en consola para desarrollo
+        if (
+          window.location.protocol === "http:" &&
+          window.location.hostname !== "localhost" &&
+          window.location.hostname !== "127.0.0.1"
+        ) {
+          console.warn(
+            "⚠️ PWA Offline deshabilitado: Requiere HTTPS o localhost."
+          );
+        }
       }
 
       // Escuchar mensajes del Service Worker
@@ -584,12 +603,16 @@
           navigator.serviceWorker.ready.then((registration) => {
             // Sincronizar peticiones pendientes
             registration.active.postMessage({ type: "ONLINE_RESTORED" });
-            
+
             // Intentar registrar Background Sync si está disponible
-            if ('sync' in registration) {
-              registration.sync.register('sync-pending-operations').catch(() => {
-                console.log('[PWA] Background Sync no disponible, usando fallback');
-              });
+            if ("sync" in registration) {
+              registration.sync
+                .register("sync-pending-operations")
+                .catch(() => {
+                  console.log(
+                    "[PWA] Background Sync no disponible, usando fallback"
+                  );
+                });
             }
           });
         }
@@ -857,152 +880,273 @@
       </header>
 
       <div class="mobile-menu-container">
-          <!-- Status Card -->
-          <section class="mobile-status-card" id="mobile-offline-status">
-             <div class="status-glow"></div>
-             <div class="status-content">
-                <div class="status-left">
-                   <span class="material-symbols-outlined status-icon" id="mobile-status-icon">cloud_sync</span>
-                   <div class="status-info">
-                      <span class="status-title" id="mobile-status-text">Conectado</span>
-                      <span class="status-subtitle" id="mobile-status-subtext">Sincronización activa</span>
-                   </div>
-                </div>
-                <div class="status-badge" id="mobile-online-badge">
-                   <span class="ping-dot"></span>
-                   <span class="badge-text">Online</span>
-                </div>
-                <span class="badge pending-badge" id="mobile-pending-badge" style="display: none;">0</span>
-             </div>
-          </section>
+        <!-- Status Card -->
+        <section class="mobile-status-card" id="mobile-offline-status">
+          <div class="status-glow"></div>
+          <div class="status-content">
+            <div class="status-left">
+              <span
+                class="material-symbols-outlined status-icon"
+                id="mobile-status-icon"
+                >cloud_sync</span
+              >
+              <div class="status-info">
+                <span class="status-title" id="mobile-status-text"
+                  >Conectado</span
+                >
+                <span class="status-subtitle" id="mobile-status-subtext"
+                  >Sincronización activa</span
+                >
+              </div>
+            </div>
+            <div class="status-badge" id="mobile-online-badge">
+              <span class="ping-dot"></span>
+              <span class="badge-text">Online</span>
+            </div>
+            <span
+              class="badge pending-badge"
+              id="mobile-pending-badge"
+              style="display: none"
+              >0</span
+            >
+          </div>
+        </section>
 
-          <!-- Gestión Section -->
-          <section class="mobile-menu-group">
-             <h3 class="menu-group-label">Gestión</h3>
-             <div class="mobile-menu-section">
-                <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="mobile-menu-item">
-                   <span class="material-symbols-outlined menu-icon-modern">monitoring</span>
-                   <span class="menu-text">Dashboard</span>
-                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
-                </a>
-                <a href="{{ url_for('clients.lista_clientes') }}" class="mobile-menu-item">
-                   <span class="material-symbols-outlined menu-icon-modern">group</span>
-                   <span class="menu-text">Clientes</span>
-                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
-                </a>
-                <a href="{{ url_for('loans.simulador') }}" class="mobile-menu-item">
-                   <span class="material-symbols-outlined menu-icon-modern">calculate</span>
-                   <span class="menu-text">Simulador</span>
-                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
-                </a>
-             </div>
-          </section>
+        <!-- Gestión Section -->
+        <section class="mobile-menu-group">
+          <h3 class="menu-group-label">Gestión</h3>
+          <div class="mobile-menu-section">
+            <a
+              href="{{ url_for('dashboard.dashboard_unificado') }}"
+              class="mobile-menu-item"
+            >
+              <span class="material-symbols-outlined menu-icon-modern"
+                >monitoring</span
+              >
+              <span class="menu-text">Dashboard</span>
+              <span class="material-symbols-outlined menu-chevron-icon"
+                >chevron_right</span
+              >
+            </a>
+            <a
+              href="{{ url_for('clients.lista_clientes') }}"
+              class="mobile-menu-item"
+            >
+              <span class="material-symbols-outlined menu-icon-modern"
+                >group</span
+              >
+              <span class="menu-text">Clientes</span>
+              <span class="material-symbols-outlined menu-chevron-icon"
+                >chevron_right</span
+              >
+            </a>
+            <a href="{{ url_for('loans.simulador') }}" class="mobile-menu-item">
+              <span class="material-symbols-outlined menu-icon-modern"
+                >calculate</span
+              >
+              <span class="menu-text">Simulador</span>
+              <span class="material-symbols-outlined menu-chevron-icon"
+                >chevron_right</span
+              >
+            </a>
+          </div>
+        </section>
 
-          <!-- Herramientas Section -->
-          <section class="mobile-menu-group">
-             <h3 class="menu-group-label">Herramientas</h3>
-             <div class="mobile-menu-section">
-                <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="mobile-menu-item">
-                   <span class="material-symbols-outlined menu-icon-modern">link</span>
-                   <span class="menu-text">Consolidación</span>
-                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
-                </a>
-                <a href="{{ url_for('refinancing.refinanciamiento_inicio') }}" class="mobile-menu-item">
-                   <span class="material-symbols-outlined menu-icon-modern">savings</span>
-                   <span class="menu-text">Refinanciamiento</span>
-                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
-                </a>
-                <a href="{{ url_for('dashboard.panel_riesgo') }}" class="mobile-menu-item">
-                   <span class="material-symbols-outlined menu-icon-modern">security</span>
-                   <span class="menu-text">Riesgo</span>
-                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
-                </a>
-                <a href="{{ url_for('dashboard.calendario') }}" class="mobile-menu-item">
-                   <span class="material-symbols-outlined menu-icon-modern">calendar_today</span>
-                   <span class="menu-text">Calendario</span>
-                   <span class="material-symbols-outlined menu-chevron-icon">chevron_right</span>
-                </a>
-             </div>
-          </section>
-          
-          <!-- Preferencias Section -->
-          <section class="mobile-menu-group">
-             <h3 class="menu-group-label">Preferencias</h3>
-             <div class="mobile-menu-section">
-                <div class="mobile-menu-item theme-toggle-item">
-                   <span class="material-symbols-outlined menu-icon-modern">dark_mode</span>
-                   <span class="menu-text">Modo Oscuro</span>
-                   <button class="theme-switch-modern" role="switch" aria-checked="false" id="mobile-theme-toggle">
-                      <span class="switch-knob"></span>
-                   </button>
-                </div>
-             </div>
-          </section>
+        <!-- Herramientas Section -->
+        <section class="mobile-menu-group">
+          <h3 class="menu-group-label">Herramientas</h3>
+          <div class="mobile-menu-section">
+            <a
+              href="{{ url_for('consolidation.consolidacion_inicio') }}"
+              class="mobile-menu-item"
+            >
+              <span class="material-symbols-outlined menu-icon-modern"
+                >link</span
+              >
+              <span class="menu-text">Consolidación</span>
+              <span class="material-symbols-outlined menu-chevron-icon"
+                >chevron_right</span
+              >
+            </a>
+            <a
+              href="{{ url_for('refinancing.refinanciamiento_inicio') }}"
+              class="mobile-menu-item"
+            >
+              <span class="material-symbols-outlined menu-icon-modern"
+                >savings</span
+              >
+              <span class="menu-text">Refinanciamiento</span>
+              <span class="material-symbols-outlined menu-chevron-icon"
+                >chevron_right</span
+              >
+            </a>
+            <a
+              href="{{ url_for('dashboard.panel_riesgo') }}"
+              class="mobile-menu-item"
+            >
+              <span class="material-symbols-outlined menu-icon-modern"
+                >security</span
+              >
+              <span class="menu-text">Riesgo</span>
+              <span class="material-symbols-outlined menu-chevron-icon"
+                >chevron_right</span
+              >
+            </a>
+            <a
+              href="{{ url_for('dashboard.calendario') }}"
+              class="mobile-menu-item"
+            >
+              <span class="material-symbols-outlined menu-icon-modern"
+                >calendar_today</span
+              >
+              <span class="menu-text">Calendario</span>
+              <span class="material-symbols-outlined menu-chevron-icon"
+                >chevron_right</span
+              >
+            </a>
+          </div>
+        </section>
 
-          <!-- Logout Section -->
-          {% if session.username %}
-          <section class="mobile-menu-group">
-              <a href="{{ url_for('auth.logout') }}" class="logout-button">
-                  <span class="material-symbols-outlined">logout</span>
-                  Cerrar Sesión
-              </a>
-          </section>
-          {% endif %}
+        <!-- Preferencias Section -->
+        <section class="mobile-menu-group">
+          <h3 class="menu-group-label">Preferencias</h3>
+          <div class="mobile-menu-section">
+            <div class="mobile-menu-item theme-toggle-item">
+              <span class="material-symbols-outlined menu-icon-modern"
+                >dark_mode</span
+              >
+              <span class="menu-text">Modo Oscuro</span>
+              <button
+                class="theme-switch-modern"
+                role="switch"
+                aria-checked="false"
+                id="mobile-theme-toggle"
+              >
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+          </div>
+        </section>
 
-          <!-- App Version -->
-          <p class="app-version">Préstamos App v2.4.0</p>
+        <!-- Logout Section -->
+        {% if session.username %}
+        <section class="mobile-menu-group">
+          <a href="{{ url_for('auth.logout') }}" class="logout-button">
+            <span class="material-symbols-outlined">logout</span>
+            Cerrar Sesión
+          </a>
+        </section>
+        {% endif %}
+
+        <!-- App Version -->
+        <p class="app-version">Préstamos App v2.4.0</p>
       </div>
     </div>
-
 
     <!-- ===== BOTTOM NAVIGATION BAR (FIXED MOBILE) ===== -->
     {% if session.username %}
     <nav class="bottom-nav">
-       <!-- 1. INICIO -->
-       <a href="{{ url_for('dashboard.index') }}" class="bottom-nav-item {% if request.endpoint == 'dashboard.index' %}active{% endif %}" title="Inicio">
-          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-             <polyline points="9 22 9 12 15 12 15 22"></polyline>
-          </svg>
-          <span class="bottom-nav-label">Inicio</span>
-       </a>
+      <!-- 1. INICIO -->
+      <a
+        href="{{ url_for('dashboard.index') }}"
+        class="bottom-nav-item {% if request.endpoint == 'dashboard.index' %}active{% endif %}"
+        title="Inicio"
+      >
+        <svg
+          class="bottom-nav-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span class="bottom-nav-label">Inicio</span>
+      </a>
 
-       <!-- 2. NUEVO -->
-       <a href="{{ url_for('loans.nuevo_prestamo') }}" class="bottom-nav-item {% if request.endpoint == 'loans.nuevo_prestamo' %}active{% endif %}" title="Nuevo">
-          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-             <circle cx="12" cy="12" r="10"></circle>
-             <line x1="12" y1="8" x2="12" y2="16"></line>
-             <line x1="8" y1="12" x2="16" y2="12"></line>
-          </svg>
-          <span class="bottom-nav-label">Nuevo</span>
-       </a>
+      <!-- 2. NUEVO -->
+      <a
+        href="{{ url_for('loans.nuevo_prestamo') }}"
+        class="bottom-nav-item {% if request.endpoint == 'loans.nuevo_prestamo' %}active{% endif %}"
+        title="Nuevo"
+      >
+        <svg
+          class="bottom-nav-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="16"></line>
+          <line x1="8" y1="12" x2="16" y2="12"></line>
+        </svg>
+        <span class="bottom-nav-label">Nuevo</span>
+      </a>
 
-       <!-- 3. ABONAR -->
-       <a href="{{ url_for('payments.abonar') }}" class="bottom-nav-item {% if request.endpoint == 'payments.abonar' %}active{% endif %}" title="Abonar">
-          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-             <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-             <line x1="2" y1="10" x2="22" y2="10"></line>
-          </svg>
-          <span class="bottom-nav-label">Abonar</span>
-       </a>
+      <!-- 3. ABONAR -->
+      <a
+        href="{{ url_for('payments.abonar') }}"
+        class="bottom-nav-item {% if request.endpoint == 'payments.abonar' %}active{% endif %}"
+        title="Abonar"
+      >
+        <svg
+          class="bottom-nav-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+        <span class="bottom-nav-label">Abonar</span>
+      </a>
 
-       <!-- 4. FLUJO -->
-       <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="bottom-nav-item {% if request.endpoint and 'flujo' in request.endpoint %}active{% endif %}" title="Flujo">
-          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
-          <span class="bottom-nav-label">Flujo</span>
-       </a>
+      <!-- 4. FLUJO -->
+      <a
+        href="{{ url_for('cashflow.flujo_caja_inicio') }}"
+        class="bottom-nav-item {% if request.endpoint and 'flujo' in request.endpoint %}active{% endif %}"
+        title="Flujo"
+      >
+        <svg
+          class="bottom-nav-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        <span class="bottom-nav-label">Flujo</span>
+      </a>
 
-       <!-- 5. MAS (Toggle Overlay) -->
-       <button class="bottom-nav-item nav-more-trigger" title="Más">
-          <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-             <circle cx="12" cy="12" r="1"></circle>
-             <circle cx="19" cy="12" r="1"></circle>
-             <circle cx="5" cy="12" r="1"></circle>
-          </svg>
-          <span class="bottom-nav-label">Más</span>
-       </button>
+      <!-- 5. MAS (Toggle Overlay) -->
+      <button class="bottom-nav-item nav-more-trigger" title="Más">
+        <svg
+          class="bottom-nav-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="1"></circle>
+          <circle cx="19" cy="12" r="1"></circle>
+          <circle cx="5" cy="12" r="1"></circle>
+        </svg>
+        <span class="bottom-nav-label">Más</span>
+      </button>
     </nav>
     {% endif %}
 
@@ -1019,25 +1163,28 @@
     </button>
     <!-- Theme Toggle Logic Extension -->
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const sidebarToggle = document.getElementById('sidebar-theme-toggle');
-            if(sidebarToggle) {
-                // Sync with existing theme logic if present
-                sidebarToggle.addEventListener('click', () => {
-                    // Try to find the existing floating toggle and click it to reuse logic
-                    const floatingBtn = document.getElementById('theme-toggle-floating');
-                    if(floatingBtn) { 
-                        floatingBtn.click(); 
-                    } else {
-                        // Fallback simple toggle if floating btn missing
-                        const html = document.documentElement;
-                        const newTheme = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-                        html.setAttribute('data-theme', newTheme);
-                        localStorage.setItem('theme', newTheme);
-                    }
-                });
+      document.addEventListener("DOMContentLoaded", () => {
+        const sidebarToggle = document.getElementById("sidebar-theme-toggle");
+        if (sidebarToggle) {
+          // Sync with existing theme logic if present
+          sidebarToggle.addEventListener("click", () => {
+            // Try to find the existing floating toggle and click it to reuse logic
+            const floatingBtn = document.getElementById(
+              "theme-toggle-floating"
+            );
+            if (floatingBtn) {
+              floatingBtn.click();
+            } else {
+              // Fallback simple toggle if floating btn missing
+              const html = document.documentElement;
+              const newTheme =
+                html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+              html.setAttribute("data-theme", newTheme);
+              localStorage.setItem("theme", newTheme);
             }
-        });
+          });
+        }
+      });
     </script>
   </body>
 </html>
