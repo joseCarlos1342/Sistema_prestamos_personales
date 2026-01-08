@@ -86,10 +86,16 @@ def index():
         if frecuencia and freq_val != frecuencia:
             continue
             
-        if fecha_inicio and p.fecha < fecha_inicio:
-            continue
-        if fecha_fin and p.fecha > fecha_fin:
-            continue
+        # Convertir fechas string a date para comparación
+        fecha_prestamo = p.fecha if isinstance(p.fecha, date) else datetime.strptime(p.fecha, "%Y-%m-%d").date()
+        if fecha_inicio:
+            fecha_inicio_date = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
+            if fecha_prestamo < fecha_inicio_date:
+                continue
+        if fecha_fin:
+            fecha_fin_date = datetime.strptime(fecha_fin, "%Y-%m-%d").date()
+            if fecha_prestamo > fecha_fin_date:
+                continue
             
         # Determinar estado para mostrar
         saldo_total = float(saldo_info.total)
