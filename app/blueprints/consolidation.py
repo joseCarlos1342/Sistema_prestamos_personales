@@ -294,11 +294,16 @@ def consolidacion_historial():
     consolidation_svc = get_consolidation_service()
     
     consolidaciones = consolidation_svc.get_consolidation_history(cliente_filtro)
+    total_consolidaciones = len(consolidaciones)
     clientes_con_consolidaciones = _obtener_clientes_con_consolidaciones()
+    
+    # Solo cargar las primeras 20 para el renderizado inicial si es lazy loading
+    consolidaciones_inicial = consolidaciones[:20]
     
     return render_template(
         "consolidation/consolidacion_historial.html", 
-        consolidaciones=consolidaciones,
+        consolidaciones=consolidaciones_inicial,
+        total_consolidaciones=total_consolidaciones,
         clientes=clientes_con_consolidaciones,
         cliente_filtro=cliente_filtro
     )

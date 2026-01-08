@@ -238,25 +238,16 @@ def flujo_caja_detallado():
     
     flujo_diario_completo = flujo.get('flujo_diario', [])
     total_items = len(flujo_diario_completo)
-    total_pages = (total_items + per_page - 1) // per_page if total_items > 0 else 1
     
-    page = max(1, min(page, total_pages))
+    # Para lazy loading, inicialmente solo mostramos los primeros 20 (chunkSize=20)
+    # pero mantenemos la compatibilidad con el resto de la vista
+    flujo_diario_inicial = flujo_diario_completo[:20]
     
-    start_idx = (page - 1) * per_page
-    end_idx = start_idx + per_page
-    flujo_diario_paginado = flujo_diario_completo[start_idx:end_idx]
-    
-    flujo['flujo_diario'] = flujo_diario_paginado
+    flujo['flujo_diario'] = flujo_diario_inicial
     
     pagination = {
-        'current_page': page,
-        'total_pages': total_pages,
         'total_items': total_items,
-        'per_page': per_page,
-        'has_prev': page > 1,
-        'has_next': page < total_pages,
-        'start_index': start_idx + 1 if total_items > 0 else 0,
-        'end_index': min(end_idx, total_items)
+        'chunk_size': 20
     }
 
     return render_template(

@@ -196,7 +196,12 @@
             
             {% if consolidaciones %}
                 <div class="tabla-contenedor">
-                    <table class="table table--responsive" aria-label="Historial de consolidaciones realizadas">
+                    <table class="table table--responsive" 
+                           id="consolidations-table"
+                           data-lazy-table="consolidations"
+                           data-total-rows="{{ total_consolidaciones }}"
+                           data-chunk-size="20"
+                           aria-label="Historial de consolidaciones realizadas">
                         <caption class="sr-only">
                             Registro completo de todas las consolidaciones de préstamos realizadas
                             {% if cliente_filtro %}para el cliente {{ cliente_filtro }}{% endif %}
@@ -281,6 +286,16 @@
                                     </td>
                                 </tr>
                             {% endfor %}
+                            
+                            <!-- Lazy load trigger row -->
+                            <tr id="lazy-load-trigger-consolidations" class="lazy-load-row" style="display: none;">
+                                <td colspan="10" style="text-align: center; padding: 20px;">
+                                    <div class="lazy-loader">
+                                        <div class="spinner-small"></div>
+                                        <span>Cargando más registros...</span>
+                                    </div>
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>

@@ -145,10 +145,13 @@
         <h2 class="subtitulo-seccion mobile-only-view" style="font-size: 1.1rem;">Agenda de Cobros</h2>
         
         <!-- MOBILE: Payment Cards -->
-        <div class="cal-cards-list mobile-only-view">
+        <div class="cal-cards-list mobile-only-view" 
+             data-lazy-table="calendar" 
+             data-total-rows="{{ pagination.total_items }}" 
+             data-chunk-size="20">
             {% if eventos_paginados %}
                 {% for evento in eventos_paginados %}
-                <article class="cal-payment-card estado-{{ evento.estado }}">
+                <article class="cal-payment-card estado-{{ evento.estado }}" data-payment-card-id="{{ evento.prestamo_id }}">
                     <div class="card-header">
                         <div class="card-client-info">
                             <h4 class="card-client-name">{{ evento.cliente }}</h4>
@@ -173,6 +176,17 @@
                     </div>
                 </article>
                 {% endfor %}
+                
+                {% if pagination.total_items > eventos_paginados|length %}
+                <div class="lazy-load-more-container">
+                    <div class="lazy-load-trigger" data-lazy-table="calendar">
+                        <div class="loading-placeholder">
+                            <div class="skeleton skeleton-text"></div>
+                            <small>Cargando más pagos...</small>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
             {% else %}
                 <div class="empty-state-mobile">
                     <p>No hay pagos programados.</p>
@@ -183,7 +197,11 @@
         <!-- DESKTOP: Table -->
         <div class="tabla-contenedor desktop-only-view">
             {% if eventos_paginados %}
-                <table class="tabla tabla-pagos" aria-label="Lista detallada de pagos programados">
+                <table class="tabla tabla-pagos" aria-label="Lista detallada de pagos programados"
+                       id="calendar-table"
+                       data-lazy-table="calendar"
+                       data-total-rows="{{ pagination.total_items }}"
+                       data-chunk-size="20">
                     <colgroup>
                         <col class="col-estado">
                         <col class="col-fecha">
@@ -240,6 +258,20 @@
                             </tr>
                         {% endfor %}
                     </tbody>
+                    {% if pagination.total_items > eventos_paginados|length %}
+                    <tfoot>
+                        <tr class="lazy-load-more-row">
+                            <td colspan="6" class="text-center py-3">
+                                <div class="lazy-load-trigger" data-table-id="calendar-table">
+                                    <div class="loading-placeholder">
+                                        <div class="skeleton skeleton-text"></div>
+                                        <small>Cargando más registros...</small>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
                 </table>
             {% else %}
                 <div class="mensaje-vacio-mejorado">

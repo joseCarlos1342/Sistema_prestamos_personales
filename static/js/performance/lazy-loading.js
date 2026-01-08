@@ -238,50 +238,76 @@ if (typeof window.LazyLoadingManager !== 'undefined') {
 
         async loadTableChunk(trigger) {
             const tableId = trigger.dataset.tableId;
-            const table = document.getElementById(tableId) || trigger.closest('table');
-            const tbody = table.querySelector('tbody');
+            let table = document.getElementById(tableId);
+            
+            // Si no hay tabla por ID, buscar tabla o contenedor padre
+            if (!table) {
+                table = trigger.closest('table') || trigger.closest('[data-lazy-table]');
+            }
+            
+            // Soporte para tbody o contenedor directo
+            const container = table.querySelector('tbody') || table;
 
             try {
-                const offset = tbody.querySelectorAll('tr:not(.lazy-load-more-row)').length;
+                // Contar elementos existentes (filas o tarjetas)
+                const selector = container.tagName === 'TBODY' ? 'tr:not(.lazy-load-more-row)' : '.cal-payment-card';
+                const offset = container.querySelectorAll(selector).length;
                 const chunkSize = parseInt(table.dataset.chunkSize || 20);
                 const dataType = table.dataset.lazyTable;
 
-                const newRows = await this.loadTableData(dataType, offset, chunkSize);
+                // Obtener cursor
+                const items = container.querySelectorAll(selector);
+                const lastItem = items[items.length - 1];
+                let lastId = null;
+                let lastVal = null;
+
+                if (lastItem) {
+                    lastId = lastItem.dataset.loanId || 
+                             lastItem.dataset.paymentId || 
+                             lastItem.dataset.consolidationId ||
+                             lastItem.dataset.paymentCardId; // ID genérico para tarjetas
+                    lastVal = lastItem.dataset.clientName;
+                }
+
+                const newRows = await this.loadTableData(dataType, offset, chunkSize, lastId, lastVal);
 
                 if (newRows.length > 0) {
-                    // Insertar nuevas filas antes del trigger
-                    const tempContainer = document.createElement('tbody');
+                    // Insertar nuevas filas/tarjetas antes del trigger
+                    const tempContainer = document.createElement('div');
                     tempContainer.innerHTML = newRows;
 
-                    const triggerRow = trigger.closest('tr');
-                    Array.from(tempContainer.children).forEach(row => {
-                        tbody.insertBefore(row, triggerRow);
-                        row.classList.add('fade-in');
+                    const triggerElement = trigger.closest('tr') || trigger.closest('.lazy-load-more-container') || trigger;
+                    
+                    Array.from(tempContainer.children).forEach(item => {
+                        container.insertBefore(item, triggerElement);
+                        item.classList.add('fade-in');
                     });
 
                     // Verificar si hay más datos
-                    const totalRows = parseInt(table.dataset.totalRows);
-                    const currentRows = tbody.querySelectorAll('tr:not(.lazy-load-more-row)').length;
+                    const totalRows = parseInt(table.dataset.totalRows || 0);
+                    const currentRows = container.querySelectorAll(selector).length;
 
                     if (currentRows >= totalRows) {
-                        triggerRow.remove();
+                        triggerElement.remove();
                         this.tableObserver.unobserve(trigger);
                     }
                 } else {
                     // No more data
-                    trigger.closest('tr').remove();
+                    const triggerElement = trigger.closest('tr') || trigger.closest('.lazy-load-more-container') || trigger;
+                    triggerElement.remove();
                     this.tableObserver.unobserve(trigger);
                     this.announceLoadComplete(table, 'All available data loaded');
                 }
 
             } catch (error) {
+                console.error('Lazy loading error:', error);
                 trigger.innerHTML = `
                 <div class="text-danger" role="alert">
                     <span class="error-icon" aria-hidden="true">⚠️</span>
                     Error loading data: ${this.escapeHtml(error.message)}
                 </div>
             `;
-                this.announceError('Failed to load more table rows');
+                this.announceError('Failed to load more items');
             }
         }
 
@@ -420,10 +446,14 @@ if (typeof window.LazyLoadingManager !== 'undefined') {
             }
         }
 
-        async loadTableData(dataType, offset, limit) {
-            // Cargar datos de tabla paginados
+        async loadTableData(dataType, offset, limit, lastId = null, lastVal = null) {
+            // Cargar datos de tabla paginados con soporte para cursores
             try {
-                const response = await this.fetchWithTimeout(`/api/lazy/${dataType}?offset=${offset}&limit=${limit}`);
+                let url = `/api/lazy/${dataType}?offset=${offset}&limit=${limit}`;
+                if (lastId) url += `&last_id=${lastId}`;
+                if (lastVal) url += `&last_val=${encodeURIComponent(lastVal)}`;
+                
+                const response = await this.fetchWithTimeout(url);
                 if (response.ok) {
                     const data = await response.json();
                     return data.html || '';

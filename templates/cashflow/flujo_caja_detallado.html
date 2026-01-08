@@ -112,7 +112,11 @@
         </header>
         
         <div class="table-responsive">
-            <table class="detailed-table">
+            <table class="detailed-table"
+                   id="cashflow-table"
+                   data-lazy-table="cashflow"
+                   data-total-rows="{{ pagination.total_items }}"
+                   data-chunk-size="20">
                 <thead>
                     <tr>
                         <th>Fecha</th>
@@ -165,55 +169,27 @@
                                 <p>No hay datos de flujo para mostrar.</p>
                             </td>
                         </tr>
+                            </td>
+                        </tr>
                     {% endfor %}
+                    
+                    <!-- Lazy load trigger row -->
+                    <tr id="lazy-load-trigger-cashflow" class="lazy-load-row" style="display: none;">
+                        <td colspan="6" style="text-align: center; padding: 20px;">
+                            <div class="lazy-loader">
+                                <div class="spinner-small"></div>
+                                <span>Cargando más días...</span>
+                            </div>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
 
-        <!-- Paginación Desktop -->
-        {% if pagination and pagination.total_pages > 1 %}
-        <div class="pagination-container">
-            <div class="pagination-info">
-                Mostrando <strong>{{ pagination.start_index }} - {{ pagination.end_index }}</strong> de <strong>{{ pagination.total_items }}</strong> días
-            </div>
-            
-            <div class="pagination-controls">
-                {% if pagination.has_prev %}
-                    <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page - 1) }}" class="page-link prev-next">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                    </a>
-                {% else %}
-                    <span class="page-link prev-next disabled">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                    </span>
-                {% endif %}
-
-                {% for p in range(1, pagination.total_pages + 1) %}
-                    {% if p == 1 or p == pagination.total_pages or (p >= pagination.current_page - 1 and p <= pagination.current_page + 1) %}
-                        <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=p) }}" class="page-link {% if p == pagination.current_page %}active{% endif %}">
-                            {{ p }}
-                        </a>
-                    {% elif p == pagination.current_page - 2 or p == pagination.current_page + 2 %}
-                        <span class="page-ellipsis">...</span>
-                    {% endif %}
-                {% endfor %}
-
-                {% if pagination.has_next %}
-                    <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page + 1) }}" class="page-link prev-next">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                    </a>
-                {% else %}
-                    <span class="page-link prev-next disabled">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                    </span>
-                {% endif %}
-            </div>
+        <!-- Paginación Desktop (Eliminada a favor de Lazy Loading) -->
+        <div class="pagination-info-single" id="lazy-loading-stats">
+            Mostrando <strong id="lazy-items-count">20</strong> de <strong>{{ pagination.total_items }}</strong> días
         </div>
-        {% elif pagination and pagination.total_pages <= 1 %}
-        <div class="pagination-info-single">
-            Mostrando <strong>{{ pagination.total_items }}</strong> días
-        </div>
-        {% endif %}
     </section>
 
     <!-- Detalle Diario (Mobile Cards) -->

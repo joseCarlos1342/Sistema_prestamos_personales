@@ -1,17 +1,12 @@
-# -*- coding: utf-8 -*-
 """
-Dashboard Blueprint - Panel Principal y Estadísticas
-===================================================
-Vistas centrales para el análisis de cartera, métricas y navegación.
-
-Actualizado para usar la nueva arquitectura modular de repositorios y servicios.
+Vistas centrales para el análisis de cartera y métricas.
 """
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app, send_file, Response
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, Response
 from flask_weasyprint import HTML, render_pdf
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any
 import io
 import csv
 
@@ -474,7 +469,7 @@ def calendario():
     vista_actual = request.args.get('vista', 'lista')
     buscar = request.args.get('buscar', '').strip().lower()
     page = request.args.get('page', 1, type=int)
-    per_page = 10
+    per_page = 20
     
     datos_calendario = _generar_datos_calendario_avanzado_v2(
         filtro_cliente, filtro_estado
