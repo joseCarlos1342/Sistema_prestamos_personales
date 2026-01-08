@@ -873,7 +873,7 @@ Agregar sección en la página de administración para:
 
 - [x] Flask-Compress instalado y configurado ✅ (2026-01-07)
 - [x] Caché en memoria implementado ✅ (2026-01-07) - app/infrastructure/cache.py
-- [ ] HTMX agregado a base.html
+- [x] HTMX agregado a base.html ✅ (2026-01-07) - v1.9.10
 - [ ] Búsqueda convertida a HTMX
 - [ ] Lazy loading optimizado
 - [ ] CSS/JS minificado
