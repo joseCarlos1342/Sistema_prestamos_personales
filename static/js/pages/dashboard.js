@@ -102,13 +102,14 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // --- SEARCH SYNC & REAL-TIME ---
     // --- SEARCH & FILTER SYNC (Redesigned) ---
     const mobileSearchInput = document.getElementById('mobile-search-input');
     const desktopSearchInput = document.getElementById('buscar');
 
-    // 1. Mobile Search Debounce
+    // 1. Search Debounce (Both Mobile AND Desktop)
     let debounceTimer;
+    
+    // Mobile Search
     if (mobileSearchInput) {
         mobileSearchInput.addEventListener('input', (e) => {
             const val = e.target.value;
@@ -121,12 +122,26 @@ document.addEventListener("DOMContentLoaded", function () {
             }, 400);
         });
     }
+    
+    // Desktop Search - Tiempo real con debounce
+    if (desktopSearchInput) {
+        desktopSearchInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            // Sync to mobile
+            if (mobileSearchInput) mobileSearchInput.value = val;
+
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                triggerFilterUpdate();
+            }, 400);
+        });
+    }
 
     // 2. Mobile Drawer Controls (Auto-Filter)
     const mobileControls = {
         'mobile-filtro': 'filtro',
         'mobile-frecuencia': 'frecuencia',
-        'mobile-fecha-inicio': 'fecha_inicio', // These correspond to name attributes in desktop form usually
+        'mobile-fecha-inicio': 'fecha_inicio',
         'mobile-fecha-fin': 'fecha_fin'
     };
 
@@ -141,6 +156,24 @@ document.addEventListener("DOMContentLoaded", function () {
                     desktopEl.value = mobileEl.value;
                     triggerFilterUpdate();
                 }
+            });
+        }
+    });
+
+    // 3. Desktop Controls (Auto-Filter) - Estado, Frecuencia, Fechas
+    const desktopControls = ['filtro', 'frecuencia', 'fecha_inicio', 'fecha_fin'];
+    
+    desktopControls.forEach(name => {
+        const el = filterForm?.querySelector(`[name="${name}"]`);
+        if (el) {
+            el.addEventListener('change', () => {
+                // Sync to mobile if exists
+                const mobileId = Object.keys(mobileControls).find(k => mobileControls[k] === name);
+                if (mobileId) {
+                    const mobileEl = document.getElementById(mobileId);
+                    if (mobileEl) mobileEl.value = el.value;
+                }
+                triggerFilterUpdate();
             });
         }
     });
