@@ -1,465 +1,630 @@
-{% extends 'base.html' %}
-{% block title %}Gestión de Clientes - Premium Alert{% endblock %}
-
-{% block extra_head %}
+{% extends 'base.html' %} {% block title %}Gestión de Clientes - Premium Alert{%
+endblock %} {% block extra_head %}
 <!-- Vinculamos el CSS Premium que acabamos de crear -->
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/clientes_avanzado.css') }}?v={{ static_version }}">
-{% endblock %}
-
-{% block content %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/pages/clientes_avanzado.css') }}?v={{ static_version }}"
+/>
+{% endblock %} {% block content %}
 <main class="seccion-principal page-clientes-avanzado">
-    
-    <!-- HEADER & INTRO -->
-    <div class="mb-8 px-2 premium-header-layout">
-        <div class="premium-header-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+  <!-- HEADER & INTRO -->
+  <div class="mb-8 px-2 premium-header-layout">
+    <div class="premium-header-icon">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+    </div>
+    <div>
+      <h1
+        class="text-3xl md:text-4xl font-black leading-tight mb-2"
+        style="
+          font-size: 2rem;
+          font-weight: 800;
+          color: var(--premium-text-main);
+          margin-bottom: 0;
+        "
+      >
+        Gestión de Clientes
+      </h1>
+      <p
+        class="text-base font-normal"
+        style="color: var(--premium-text-secondary)"
+      >
+        Administración avanzada de riesgos y perfiles
+      </p>
+    </div>
+  </div>
+
+  <!-- STATS GRID -->
+  <section class="stats-grid">
+    <!-- Total -->
+    <article class="stat-card">
+      <div class="stat-header">
+        <span class="stat-label">Total Clientes</span>
+        <span class="material-symbols-outlined stat-icon">groups</span>
+      </div>
+      <div class="stat-value">{{ estadisticas.total_clientes }}</div>
+    </article>
+
+    <!-- Promedio -->
+    <article class="stat-card">
+      <div class="stat-header">
+        <span class="stat-label">Promedio</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--premium-info)"
+          >bar_chart</span
+        >
+      </div>
+      <div class="stat-value">{{ estadisticas.puntaje_promedio }}</div>
+    </article>
+
+    <!-- Bajo Riesgo -->
+    <article class="stat-card">
+      <div
+        class="stat-accent"
+        style="background-color: var(--premium-success)"
+      ></div>
+      <div class="stat-header">
+        <span class="stat-label">Riesgo Bajo</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--premium-success)"
+          >check_circle</span
+        >
+      </div>
+      <div class="stat-value">{{ estadisticas.bajo_riesgo }}</div>
+    </article>
+
+    <!-- Medio Riesgo -->
+    <article class="stat-card">
+      <div
+        class="stat-accent"
+        style="background-color: var(--premium-warning)"
+      ></div>
+      <div class="stat-header">
+        <span class="stat-label">Riesgo Medio</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--premium-warning)"
+          >warning</span
+        >
+      </div>
+      <div class="stat-value">{{ estadisticas.medio_riesgo }}</div>
+    </article>
+
+    <!-- Alto Riesgo -->
+    <article class="stat-card">
+      <div
+        class="stat-accent"
+        style="background-color: var(--premium-danger)"
+      ></div>
+      <div class="stat-header">
+        <span class="stat-label">Riesgo Alto</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--premium-danger)"
+          >error</span
+        >
+      </div>
+      <div class="stat-value">{{ estadisticas.alto_riesgo }}</div>
+    </article>
+  </section>
+
+  <!-- SCORING INFO BANNER -->
+  <section class="scoring-info-banner">
+    <div class="scoring-banner-icon">
+      <span class="material-symbols-outlined" style="font-size: 2rem"
+        >verified_user</span
+      >
+    </div>
+    <div class="scoring-banner-content">
+      <h3>¿Cómo se calcula el puntaje crediticio?</h3>
+      <p>
+        Usamos un algoritmo inteligente multivariable para evaluar la
+        confiabilidad de cada cliente, garantizando una gestión de riesgo
+        transparente y precisa.
+      </p>
+      <div class="factors-grid">
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Puntualidad en pagos</span>
         </div>
-        <div>
-            <h1 class="text-3xl md:text-4xl font-black leading-tight mb-2" style="font-size: 2rem; font-weight: 800; color: var(--premium-text-main); margin-bottom: 0;">Gestión de Clientes</h1>
-            <p class="text-base font-normal" style="color: var(--premium-text-secondary);">Administración avanzada de riesgos y perfiles</p>
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Volumen total prestado</span>
         </div>
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Historial de cumplimiento</span>
+        </div>
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Carga de deuda activa</span>
+        </div>
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Rentabilidad generada</span>
+        </div>
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Comportamiento reciente</span>
+        </div>
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Consolidaciones y Refi.</span>
+        </div>
+        <div class="factor-item">
+          <div class="factor-dot"></div>
+          <span>Crecimiento de capital</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FILTERS BAR -->
+  <section class="filters-container">
+    <div class="filters-wrapper">
+      <!-- Search -->
+      <div class="input-group input-group-search">
+        <div class="input-icon">
+          <span class="material-symbols-outlined">search</span>
+        </div>
+        <input
+          type="text"
+          id="searchInput"
+          class="premium-input"
+          placeholder="Buscar cliente por nombre o ID..."
+        />
+      </div>
+
+      <!-- Filter Category -->
+      <div class="input-group input-group-select">
+        <select id="categoryFilter" class="premium-select">
+          <option value="all">Todas Categorías</option>
+          <option value="bajo">Excelente (Riesgo Bajo)</option>
+          <option value="medio-bajo">Bueno (Riesgo Medio-Bajo)</option>
+          <option value="medio-alto">Regular (Riesgo Medio-Alto)</option>
+          <option value="alto">Crítico (Riesgo Alto)</option>
+        </select>
+        <div class="input-chevron">
+          <span class="material-symbols-outlined">expand_more</span>
+        </div>
+      </div>
+
+      <!-- Sort -->
+      <div class="input-group input-group-select">
+        <select id="sortFilter" class="premium-select">
+          <option value="score_desc">Mayor Puntaje</option>
+          <option value="score_asc">Menor Puntaje</option>
+          <option value="name">A-Z (Alfabético)</option>
+        </select>
+        <div class="input-chevron">
+          <span class="material-symbols-outlined">sort</span>
+        </div>
+      </div>
     </div>
 
-    <!-- STATS GRID -->
-    <section class="stats-grid">
-        <!-- Total -->
-        <article class="stat-card">
-            <div class="stat-header">
-                <span class="stat-label">Total Clientes</span>
-                <span class="material-symbols-outlined stat-icon">groups</span>
-            </div>
-            <div class="stat-value">{{ estadisticas.total_clientes }}</div>
-        </article>
+    <!-- Action Button -->
+    <form
+      method="post"
+      action="{{ url_for('clients.actualizar_todos_puntajes') }}"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button
+        type="submit"
+        class="btn-update"
+        onclick="return confirm('¿Actualizar puntajes manuales?')"
+      >
+        <span class="material-symbols-outlined">refresh</span>
+        <span>Actualizar Puntajes</span>
+      </button>
+    </form>
+  </section>
 
-        <!-- Promedio -->
-        <article class="stat-card">
-            <div class="stat-header">
-                <span class="stat-label">Promedio</span>
-                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-info);">bar_chart</span>
-            </div>
-            <div class="stat-value">{{ estadisticas.puntaje_promedio }}</div>
-        </article>
+  <!-- DATA TABLE -->
+  <section class="table-card">
+    <div class="table-responsive">
+      <table class="premium-table">
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th style="width: 140px">Puntaje</th>
+            <th>Categoría</th>
+            <th class="col-center">Préstamos</th>
+            <th class="col-right">Total Abonado</th>
+            <th class="col-center">Promedio Días</th>
+            <th>Recomendaciones</th>
+            <th class="col-center">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="clientsTableBody">
+          {% for cliente in clientes %}
+          <!-- DATA ATTRIBUTES FOR JS FILTERING -->
+          <tr
+            class="client-row"
+            data-name="{{ cliente.nombre|lower }}"
+            data-id="{{ cliente.id }}"
+            data-category="{% if cliente.categoria == 'BAJO' %}bajo{% elif cliente.categoria == 'MEDIO-BAJO' %}medio-bajo{% elif cliente.categoria == 'MEDIO-ALTO' %}medio-alto{% else %}alto{% endif %}"
+            data-score="{{ cliente.puntaje }}"
+            data-date="{{ cliente.ultimo_prestamo or '' }}"
+          >
+            <!-- Cliente -->
+            <td>
+              <div class="client-cell">
+                <span class="client-name">{{ cliente.nombre }}</span>
+                <span class="client-meta"
+                  >Reg: {{ cliente.ultimo_prestamo[:10] if
+                  cliente.ultimo_prestamo else 'N/A' }}</span
+                >
+              </div>
+            </td>
 
-        <!-- Bajo Riesgo -->
-        <article class="stat-card">
-            <div class="stat-accent" style="background-color: var(--premium-success);"></div>
-            <div class="stat-header">
-                <span class="stat-label">Riesgo Bajo</span>
-                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-success);">check_circle</span>
-            </div>
-            <div class="stat-value">{{ estadisticas.bajo_riesgo }}</div>
-        </article>
-
-        <!-- Medio Riesgo -->
-        <article class="stat-card">
-            <div class="stat-accent" style="background-color: var(--premium-warning);"></div>
-            <div class="stat-header">
-                <span class="stat-label">Riesgo Medio</span>
-                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-warning);">warning</span>
-            </div>
-            <div class="stat-value">{{ estadisticas.medio_riesgo }}</div>
-        </article>
-
-        <!-- Alto Riesgo -->
-        <article class="stat-card">
-            <div class="stat-accent" style="background-color: var(--premium-danger);"></div>
-            <div class="stat-header">
-                <span class="stat-label">Riesgo Alto</span>
-                <span class="material-symbols-outlined stat-icon" style="color: var(--premium-danger);">error</span>
-            </div>
-            <div class="stat-value">{{ estadisticas.alto_riesgo }}</div>
-        </article>
-    </section>
-    
-    <!-- SCORING INFO BANNER -->
-    <section class="scoring-info-banner">
-        <div class="scoring-banner-icon">
-            <span class="material-symbols-outlined" style="font-size: 2rem;">verified_user</span>
-        </div>
-        <div class="scoring-banner-content">
-            <h3>¿Cómo se calcula el puntaje crediticio?</h3>
-            <p>Usamos un algoritmo inteligente multivariable para evaluar la confiabilidad de cada cliente, garantizando una gestión de riesgo transparente y precisa.</p>
-            <div class="factors-grid">
-                <div class="factor-item"><div class="factor-dot"></div><span>Puntualidad en pagos</span></div>
-                <div class="factor-item"><div class="factor-dot"></div><span>Volumen total prestado</span></div>
-                <div class="factor-item"><div class="factor-dot"></div><span>Historial de cumplimiento</span></div>
-                <div class="factor-item"><div class="factor-dot"></div><span>Carga de deuda activa</span></div>
-                <div class="factor-item"><div class="factor-dot"></div><span>Rentabilidad generada</span></div>
-                <div class="factor-item"><div class="factor-dot"></div><span>Comportamiento reciente</span></div>
-                <div class="factor-item"><div class="factor-dot"></div><span>Consolidaciones y Refi.</span></div>
-                <div class="factor-item"><div class="factor-dot"></div><span>Crecimiento de capital</span></div>
-            </div>
-        </div>
-    </section>
-
-    <!-- FILTERS BAR -->
-    <section class="filters-container">
-        <div class="filters-wrapper">
-            <!-- Search -->
-            <div class="input-group input-group-search">
-                <div class="input-icon">
-                    <span class="material-symbols-outlined">search</span>
+            <!-- Puntaje -->
+            <td>
+              <div class="score-wrapper">
+                <div class="score-header">
+                  <span
+                    class="score-val {% if cliente.categoria == 'BAJO' %}text-emerald {% elif cliente.categoria == 'MEDIO-BAJO' %}text-teal {% elif cliente.categoria == 'MEDIO-ALTO' %}text-amber {% else %}text-red{% endif %}"
+                  >
+                    {{ cliente.puntaje }}
+                  </span>
+                  <span class="score-label">
+                    {% if cliente.categoria == 'BAJO' %}Excelente {% elif
+                    cliente.categoria == 'MEDIO-BAJO' %}Bueno {% elif
+                    cliente.categoria == 'MEDIO-ALTO' %}Regular {% else
+                    %}Crítico{% endif %}
+                  </span>
                 </div>
-                <input type="text" id="searchInput" class="premium-input" placeholder="Buscar cliente por nombre o ID...">
-            </div>
-
-            <!-- Filter Category -->
-            <div class="input-group input-group-select">
-                <select id="categoryFilter" class="premium-select">
-                    <option value="all">Todas Categorías</option>
-                    <option value="bajo">Excelente (Riesgo Bajo)</option>
-                    <option value="medio-bajo">Bueno (Riesgo Medio-Bajo)</option>
-                    <option value="medio-alto">Regular (Riesgo Medio-Alto)</option>
-                    <option value="alto">Crítico (Riesgo Alto)</option>
-                </select>
-                <div class="input-chevron">
-                    <span class="material-symbols-outlined">expand_more</span>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill {% if cliente.categoria == 'BAJO' %}bg-emerald {% elif cliente.categoria == 'MEDIO-BAJO' %}bg-teal {% elif cliente.categoria == 'MEDIO-ALTO' %}bg-amber {% else %}bg-red{% endif %}"
+                    style="width: {{ ((cliente.puntaje - 300) / 550 * 100)|round(1) }}%"
+                  ></div>
                 </div>
-            </div>
+              </div>
+            </td>
 
-            <!-- Sort -->
-            <div class="input-group input-group-select">
-                <select id="sortFilter" class="premium-select">
-                    <option value="score_desc">Mayor Puntaje</option>
-                    <option value="score_asc">Menor Puntaje</option>
-                    <option value="name">Nombre</option>
-                </select>
-                <div class="input-chevron">
-                    <span class="material-symbols-outlined">sort</span>
-                </div>
-            </div>
-        </div>
+            <!-- Categoría -->
+            <td>
+              <span
+                class="cat-pill {% if cliente.categoria == 'BAJO' %}low {% elif cliente.categoria == 'MEDIO-BAJO' %}good {% elif cliente.categoria == 'MEDIO-ALTO' %}medium {% else %}high{% endif %}"
+              >
+                {% if cliente.categoria == 'BAJO' %}Excelente {% elif
+                cliente.categoria == 'MEDIO-BAJO' %}Bueno {% elif
+                cliente.categoria == 'MEDIO-ALTO' %}Regular {% else %}Crítico{%
+                endif %}
+              </span>
+            </td>
 
-        <!-- Action Button -->
-         <form method="post" action="{{ url_for('clients.actualizar_todos_puntajes') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-update" onclick="return confirm('¿Actualizar puntajes manuales?')">
-                <span class="material-symbols-outlined">refresh</span>
-                <span>Actualizar Puntajes</span>
-            </button>
-        </form>
-    </section>
+            <!-- Préstamos -->
+            <td class="col-center">
+              <div class="loans-cell">
+                <span class="loan-pill loan-active"
+                  >{{ cliente.activos }} Activos</span
+                >
+                <span class="loan-pill loan-finished"
+                  >{{ cliente.finalizados }} Fin.</span
+                >
+              </div>
+            </td>
 
-    <!-- DATA TABLE -->
-    <section class="table-card">
-        <div class="table-responsive">
-            <table class="premium-table">
-                <thead>
-                    <tr>
-                        <th>Cliente</th>
-                        <th style="width: 140px;">Puntaje</th>
-                        <th>Categoría</th>
-                        <th class="col-center">Préstamos</th>
-                        <th class="col-right">Total Abonado</th>
-                        <th class="col-center">Promedio Días</th>
-                        <th>Recomendaciones</th>
-                        <th class="col-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody id="clientsTableBody">
-                    {% for cliente in clientes %}
-                    <!-- DATA ATTRIBUTES FOR JS FILTERING -->
-                        <tr class="client-row"
-                        data-name="{{ cliente.nombre|lower }}"
-                        data-id="{{ cliente.id }}"
-                        data-category="{% if cliente.categoria == 'BAJO' %}bajo{% elif cliente.categoria == 'MEDIO-BAJO' %}medio-bajo{% elif cliente.categoria == 'MEDIO-ALTO' %}medio-alto{% else %}alto{% endif %}"
-                        data-score="{{ cliente.puntaje }}"
-                        data-date="{{ cliente.ultimo_prestamo or '' }}">
-                        
-                        <!-- Cliente -->
-                        <td>
-                            <div class="client-cell">
-                                <span class="client-name">{{ cliente.nombre }}</span>
-                                <span class="client-meta">Reg: {{ cliente.ultimo_prestamo[:10] if cliente.ultimo_prestamo else 'N/A' }}</span>
-                            </div>
-                        </td>
+            <!-- Total Abonado -->
+            <td class="col-right">
+              <span style="font-weight: 500"
+                >${{ "{:,.0f}".format(cliente.total_abonado) }}</span
+              >
+            </td>
 
-                        <!-- Puntaje -->
-                        <td>
-                            <div class="score-wrapper">
-                                <div class="score-header">
-                                    <span class="score-val 
-                                        {% if cliente.categoria == 'BAJO' %}text-emerald
-                                        {% elif cliente.categoria == 'MEDIO-BAJO' %}text-teal
-                                        {% elif cliente.categoria == 'MEDIO-ALTO' %}text-amber
-                                        {% else %}text-red{% endif %}">
-                                        {{ cliente.puntaje }}
-                                    </span>
-                                    <span class="score-label">
-                                        {% if cliente.categoria == 'BAJO' %}Excelente
-                                        {% elif cliente.categoria == 'MEDIO-BAJO' %}Bueno
-                                        {% elif cliente.categoria == 'MEDIO-ALTO' %}Regular
-                                        {% else %}Crítico{% endif %}
-                                    </span>
-                                </div>
-                                <div class="progress-track">
-                                    <div class="progress-fill 
-                                        {% if cliente.categoria == 'BAJO' %}bg-emerald
-                                        {% elif cliente.categoria == 'MEDIO-BAJO' %}bg-teal
-                                        {% elif cliente.categoria == 'MEDIO-ALTO' %}bg-amber
-                                        {% else %}bg-red{% endif %}"
-                                        style="width: {{ ((cliente.puntaje - 300) / 550 * 100)|round(1) }}%">
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
+            <!-- Promedio Días -->
+            <td class="col-center">
+              <div class="days-wrapper">
+                <span>{{ cliente.promedio_dias }} días</span>
+                <div
+                  class="status-dot {% if cliente.promedio_dias <= 20 %}bg-emerald {% elif cliente.promedio_dias <= 35 %}bg-amber {% else %}bg-red{% endif %}"
+                ></div>
+              </div>
+            </td>
 
-                        <!-- Categoría -->
-                        <td>
-                            <span class="cat-pill 
-                                {% if cliente.categoria == 'BAJO' %}low
-                                {% elif cliente.categoria == 'MEDIO-BAJO' %}good
-                                {% elif cliente.categoria == 'MEDIO-ALTO' %}medium
-                                {% else %}high{% endif %}">
-                                {% if cliente.categoria == 'BAJO' %}Excelente
-                                {% elif cliente.categoria == 'MEDIO-BAJO' %}Bueno
-                                {% elif cliente.categoria == 'MEDIO-ALTO' %}Regular
-                                {% else %}Crítico{% endif %}
-                            </span>
-                        </td>
+            <!-- Recomendaciones -->
+            <td>
+              <div
+                class="rec-wrapper"
+                {%
+                if
+                cliente.recomendaciones
+                %}title="{{ cliente.recomendaciones[0].mensaje }}"
+                {%
+                endif
+                %}
+              >
+                {% if cliente.recomendaciones %}
+                <span class="rec-icon"
+                  >{{ cliente.recomendaciones[0].icono }}</span
+                >
+                <span class="rec-text">
+                  {{ cliente.recomendaciones[0].tipo }}: {{
+                  cliente.recomendaciones[0].mensaje[:40] }}{% if
+                  cliente.recomendaciones[0].mensaje|length > 40 %}...{% endif
+                  %}
+                </span>
+                {% else %}
+                <span
+                  class="material-symbols-outlined"
+                  style="font-size: 18px; color: var(--premium-text-secondary)"
+                  >verified</span
+                >
+                <span class="rec-text">Sin alertas</span>
+                {% endif %}
+              </div>
+            </td>
 
-                        <!-- Préstamos -->
-                        <td class="col-center">
-                            <div class="loans-cell">
-                                <span class="loan-pill loan-active">{{ cliente.activos }} Activos</span>
-                                <span class="loan-pill loan-finished">{{ cliente.finalizados }} Fin.</span>
-                            </div>
-                        </td>
+            <!-- Acciones -->
+            <td class="col-center">
+              <div class="actions-cell">
+                <form
+                  method="post"
+                  action="{{ url_for('clients.actualizar_puntaje_manual', nombre=cliente.nombre) }}"
+                  style="display: contents"
+                >
+                  <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                  />
+                  <button
+                    type="submit"
+                    class="btn-icon"
+                    title="Actualizar Puntaje"
+                  >
+                    <span class="material-symbols-outlined text-[20px]"
+                      >refresh</span
+                    >
+                  </button>
+                </form>
+                <a
+                  href="{{ url_for('clients.cliente_detalle_avanzado', nombre=cliente.nombre) }}"
+                  class="btn-icon"
+                  title="Análisis"
+                >
+                  <span class="material-symbols-outlined text-[20px]"
+                    >bar_chart</span
+                  >
+                </a>
+                <a
+                  href="{{ url_for('clients.perfil_cliente', nombre=cliente.nombre) }}"
+                  class="btn-icon"
+                  title="Perfil"
+                >
+                  <span class="material-symbols-outlined text-[20px]"
+                    >person</span
+                  >
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
 
-                        <!-- Total Abonado -->
-                        <td class="col-right">
-                            <span style="font-weight: 500;">${{ "{:,.0f}".format(cliente.total_abonado) }}</span>
-                        </td>
+    <!-- PAGINATION CONTROLS -->
+    <div
+      id="paginationControls"
+      class="pagination-container p-4 border-t border-border-dark"
+    >
+      <p class="pagination-info">
+        Mostrando <strong id="pageInfoStart">0</strong>-<strong id="pageInfoEnd"
+          >0</strong
+        >
+        de <strong id="pageInfoTotal">0</strong> clientes
+      </p>
+      <div class="pagination-controls" id="paginationButtons">
+        <!-- JS will inject buttons here -->
+      </div>
+    </div>
 
-                        <!-- Promedio Días -->
-                        <td class="col-center">
-                            <div class="days-wrapper">
-                                <span>{{ cliente.promedio_dias }} días</span>
-                                <div class="status-dot 
-                                    {% if cliente.promedio_dias <= 20 %}bg-emerald
-                                    {% elif cliente.promedio_dias <= 35 %}bg-amber
-                                    {% else %}bg-red{% endif %}">
-                                </div>
-                            </div>
-                        </td>
-
-                        <!-- Recomendaciones -->
-                        <td>
-                            <div class="rec-wrapper" {% if cliente.recomendaciones %}title="{{ cliente.recomendaciones[0].mensaje }}"{% endif %}>
-                                {% if cliente.recomendaciones %}
-                                    <span class="rec-icon">{{ cliente.recomendaciones[0].icono }}</span>
-                                    <span class="rec-text">
-                                        {{ cliente.recomendaciones[0].tipo }}: {{ cliente.recomendaciones[0].mensaje[:40] }}{% if cliente.recomendaciones[0].mensaje|length > 40 %}...{% endif %}
-                                    </span>
-                                {% else %}
-                                    <span class="material-symbols-outlined" style="font-size: 18px; color: var(--premium-text-secondary);">verified</span>
-                                    <span class="rec-text">Sin alertas</span>
-                                {% endif %}
-                            </div>
-                        </td>
-
-                        <!-- Acciones -->
-                        <td class="col-center">
-                            <div class="actions-cell">
-                                <form method="post" action="{{ url_for('clients.actualizar_puntaje_manual', nombre=cliente.nombre) }}" style="display: contents;">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn-icon" title="Actualizar Puntaje">
-                                        <span class="material-symbols-outlined text-[20px]">refresh</span>
-                                    </button>
-                                </form>
-                                <a href="{{ url_for('clients.cliente_detalle_avanzado', nombre=cliente.nombre) }}" class="btn-icon" title="Análisis">
-                                    <span class="material-symbols-outlined text-[20px]">bar_chart</span>
-                                </a>
-                                <a href="{{ url_for('clients.perfil_cliente', nombre=cliente.nombre) }}" class="btn-icon" title="Perfil">
-                                    <span class="material-symbols-outlined text-[20px]">person</span>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        
-        <!-- PAGINATION CONTROLS -->
-        <div id="paginationControls" class="pagination-container p-4 border-t border-border-dark">
-            <p class="pagination-info">
-                Mostrando <strong id="pageInfoStart">0</strong>-<strong id="pageInfoEnd">0</strong> de <strong id="pageInfoTotal">0</strong> clientes
-            </p>
-            <div class="pagination-controls" id="paginationButtons">
-                <!-- JS will inject buttons here -->
-            </div>
-        </div>
-
-        <!-- NO RESULTS MESSAGE -->
-        <div id="noResults" class="p-8 text-center hidden">
-            <span class="material-symbols-outlined text-4xl text-gray-500 mb-2">search_off</span>
-            <p class="text-gray-400">No se encontraron clientes con esos filtros.</p>
-        </div>
-
-    </section>
-
+    <!-- NO RESULTS MESSAGE -->
+    <div id="noResults" class="p-8 text-center hidden">
+      <span class="material-symbols-outlined text-4xl text-gray-500 mb-2"
+        >search_off</span
+      >
+      <p class="text-gray-400">No se encontraron clientes con esos filtros.</p>
+    </div>
+  </section>
 </main>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('🚀 Inicializando Gestión de Clientes Premium...');
+  document.addEventListener("DOMContentLoaded", function () {
+    console.log("🚀 Inicializando Gestión de Clientes Premium...");
 
     // STATE
     const state = {
-        currentPage: 1,
-        rowsPerPage: 10,
-        allRows: [], // Array of TR elements
-        filteredRows: [] // Currently matching TR elements
+      currentPage: 1,
+      rowsPerPage: 10,
+      allRows: [], // Array of TR elements
+      filteredRows: [], // Currently matching TR elements
     };
 
     // DOM ELEMENTS
-    const tableBody = document.getElementById('clientsTableBody');
-    const allRowsNodeList = document.querySelectorAll('.client-row');
-    const searchInput = document.getElementById('searchInput');
-    const categoryFilter = document.getElementById('categoryFilter');
-    const sortFilter = document.getElementById('sortFilter');
-    
+    const tableBody = document.getElementById("clientsTableBody");
+    const allRowsNodeList = document.querySelectorAll(".client-row");
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const sortFilter = document.getElementById("sortFilter");
+
     // Pagination Elements
-    const pageInfoStart = document.getElementById('pageInfoStart');
-    const pageInfoEnd = document.getElementById('pageInfoEnd');
-    const pageInfoTotal = document.getElementById('pageInfoTotal');
-    const paginationButtons = document.getElementById('paginationButtons');
-    const noResults = document.getElementById('noResults');
+    const pageInfoStart = document.getElementById("pageInfoStart");
+    const pageInfoEnd = document.getElementById("pageInfoEnd");
+    const pageInfoTotal = document.getElementById("pageInfoTotal");
+    const paginationButtons = document.getElementById("paginationButtons");
+    const noResults = document.getElementById("noResults");
 
     // INITIALIZE
     state.allRows = Array.from(allRowsNodeList);
     state.filteredRows = [...state.allRows];
-    
+
     // Function to parse row data
     function getRowData(row) {
-        return {
-            name: row.dataset.name,
-            category: row.dataset.category,
-            score: parseInt(row.dataset.score || 0),
-            element: row
-        };
+      return {
+        name: row.dataset.name,
+        category: row.dataset.category,
+        score: parseInt(row.dataset.score || 0),
+        element: row,
+      };
     }
 
     // CORE LOGIC: FILTER & SORT
     function applyFilters() {
-        const searchText = searchInput.value.toLowerCase().trim();
-        const categoryVal = categoryFilter.value;
-        const sortVal = sortFilter.value;
+      const searchText = searchInput.value.toLowerCase().trim();
+      const categoryVal = categoryFilter.value;
+      const sortVal = sortFilter.value;
 
-        // 1. Filter
-        state.filteredRows = state.allRows.filter(row => {
-            const data = getRowData(row);
-            
-            // Text Match
-            const matchesText = data.name.includes(searchText);
-            
-            // Category Match
-            let matchesCat = true;
-            if (categoryVal !== 'all') {
-                matchesCat = (data.category === categoryVal);
-            }
+      // 1. Filter
+      state.filteredRows = state.allRows.filter((row) => {
+        const data = getRowData(row);
 
-            return matchesText && matchesCat;
-        });
+        // Text Match
+        const matchesText = data.name.includes(searchText);
 
-        // 2. Sort
-        state.filteredRows.sort((a, b) => {
-            const dataA = getRowData(a);
-            const dataB = getRowData(b);
+        // Category Match
+        let matchesCat = true;
+        if (categoryVal !== "all") {
+          matchesCat = data.category === categoryVal;
+        }
 
-            switch(sortVal) {
-                case 'score_desc': return dataB.score - dataA.score;
-                case 'score_asc': return dataA.score - dataB.score;
-                case 'name': return dataA.name.localeCompare(dataB.name);
-                default: return 0; // Default order
-            }
-        });
+        return matchesText && matchesCat;
+      });
 
-        // 3. Reset to Page 1 and Render
-        state.currentPage = 1;
-        renderTable();
+      // 2. Sort
+      state.filteredRows.sort((a, b) => {
+        const dataA = getRowData(a);
+        const dataB = getRowData(b);
+
+        switch (sortVal) {
+          case "score_desc":
+            return dataB.score - dataA.score;
+          case "score_asc":
+            return dataA.score - dataB.score;
+          case "name":
+            return dataA.name.localeCompare(dataB.name);
+          default:
+            return 0; // Default order
+        }
+      });
+
+      // 3. Reset to Page 1 and Render
+      state.currentPage = 1;
+      renderTable();
     }
 
     // RENDER FUNCTION
     function renderTable() {
-        // Clear current body
-        tableBody.innerHTML = '';
-        
-        const total = state.filteredRows.length;
-        pageInfoTotal.textContent = total;
+      // Clear current body
+      tableBody.innerHTML = "";
 
-        if (total === 0) {
-            noResults.classList.remove('hidden');
-            pageInfoStart.textContent = 0;
-            pageInfoEnd.textContent = 0;
-            paginationButtons.innerHTML = '';
-            return;
-        }
-        
-        noResults.classList.add('hidden');
+      const total = state.filteredRows.length;
+      pageInfoTotal.textContent = total;
 
-        // Slice for Pagination
-        const start = (state.currentPage - 1) * state.rowsPerPage;
-        const end = Math.min(start + state.rowsPerPage, total);
-        
-        const rowsToShow = state.filteredRows.slice(start, end);
-        
-        // Append rows
-        rowsToShow.forEach(row => tableBody.appendChild(row));
+      if (total === 0) {
+        noResults.classList.remove("hidden");
+        pageInfoStart.textContent = 0;
+        pageInfoEnd.textContent = 0;
+        paginationButtons.innerHTML = "";
+        return;
+      }
 
-        // Update Info
-        pageInfoStart.textContent = start + 1;
-        pageInfoEnd.textContent = end;
+      noResults.classList.add("hidden");
 
-        // Render Pagination Controls
-        renderPaginationControls(Math.ceil(total / state.rowsPerPage));
+      // Slice for Pagination
+      const start = (state.currentPage - 1) * state.rowsPerPage;
+      const end = Math.min(start + state.rowsPerPage, total);
+
+      const rowsToShow = state.filteredRows.slice(start, end);
+
+      // Append rows
+      rowsToShow.forEach((row) => tableBody.appendChild(row));
+
+      // Update Info
+      pageInfoStart.textContent = start + 1;
+      pageInfoEnd.textContent = end;
+
+      // Render Pagination Controls
+      renderPaginationControls(Math.ceil(total / state.rowsPerPage));
     }
 
     function renderPaginationControls(totalPages) {
-        paginationButtons.innerHTML = '';
+      paginationButtons.innerHTML = "";
 
-        // Prev Button
-        const btnPrev = document.createElement('button');
-        btnPrev.className = 'btn-page';
-        btnPrev.innerHTML = '<span class="material-symbols-outlined">chevron_left</span>';
-        btnPrev.disabled = state.currentPage === 1;
-        btnPrev.onclick = () => { if (state.currentPage > 1) { state.currentPage--; renderTable(); } };
-        paginationButtons.appendChild(btnPrev);
-
-        // Page Numbers (Simple logic: Show all if < 7, otherwise condensed)
-        // For simplicity in this iteration, we show a max of 5 buttons around current
-        let startPage = Math.max(1, state.currentPage - 2);
-        let endPage = Math.min(totalPages, startPage + 4);
-        
-        if (endPage - startPage < 4) {
-            startPage = Math.max(1, endPage - 4);
+      // Prev Button
+      const btnPrev = document.createElement("button");
+      btnPrev.className = "btn-page";
+      btnPrev.innerHTML =
+        '<span class="material-symbols-outlined">chevron_left</span>';
+      btnPrev.disabled = state.currentPage === 1;
+      btnPrev.onclick = () => {
+        if (state.currentPage > 1) {
+          state.currentPage--;
+          renderTable();
         }
+      };
+      paginationButtons.appendChild(btnPrev);
 
-        for (let i = startPage; i <= endPage; i++) {
-            const btn = document.createElement('button');
-            btn.className = `btn-page ${i === state.currentPage ? 'active' : ''}`;
-            btn.textContent = i;
-            btn.onclick = () => { state.currentPage = i; renderTable(); };
-            paginationButtons.appendChild(btn);
+      // Page Numbers (Simple logic: Show all if < 7, otherwise condensed)
+      // For simplicity in this iteration, we show a max of 5 buttons around current
+      let startPage = Math.max(1, state.currentPage - 2);
+      let endPage = Math.min(totalPages, startPage + 4);
+
+      if (endPage - startPage < 4) {
+        startPage = Math.max(1, endPage - 4);
+      }
+
+      for (let i = startPage; i <= endPage; i++) {
+        const btn = document.createElement("button");
+        btn.className = `btn-page ${i === state.currentPage ? "active" : ""}`;
+        btn.textContent = i;
+        btn.onclick = () => {
+          state.currentPage = i;
+          renderTable();
+        };
+        paginationButtons.appendChild(btn);
+      }
+
+      // Next Button
+      const btnNext = document.createElement("button");
+      btnNext.className = "btn-page";
+      btnNext.innerHTML =
+        '<span class="material-symbols-outlined">chevron_right</span>';
+      btnNext.disabled = state.currentPage === totalPages;
+      btnNext.onclick = () => {
+        if (state.currentPage < totalPages) {
+          state.currentPage++;
+          renderTable();
         }
-
-        // Next Button
-        const btnNext = document.createElement('button');
-        btnNext.className = 'btn-page';
-        btnNext.innerHTML = '<span class="material-symbols-outlined">chevron_right</span>';
-        btnNext.disabled = state.currentPage === totalPages;
-        btnNext.onclick = () => { if (state.currentPage < totalPages) { state.currentPage++; renderTable(); } };
-        paginationButtons.appendChild(btnNext);
+      };
+      paginationButtons.appendChild(btnNext);
     }
 
     // EVENT LISTENERS
-    searchInput.addEventListener('input', applyFilters);
-    categoryFilter.addEventListener('change', applyFilters);
-    sortFilter.addEventListener('change', applyFilters);
+    searchInput.addEventListener("input", applyFilters);
+    categoryFilter.addEventListener("change", applyFilters);
+    sortFilter.addEventListener("change", applyFilters);
 
     // Init
     applyFilters();
-});
+  });
 </script>
 {% endblock %}

@@ -88,13 +88,25 @@ def index():
             
         # Convertir fechas string a date para comparación
         fecha_prestamo = p.fecha if isinstance(p.fecha, date) else datetime.strptime(p.fecha, "%Y-%m-%d").date()
+        
+        # Helper para parsear fechas con diferentes formatos
+        def parse_fecha(fecha_str):
+            if not fecha_str:
+                return None
+            # Normalizar: reemplazar _ por -
+            fecha_str = fecha_str.replace('_', '-')
+            try:
+                return datetime.strptime(fecha_str, "%Y-%m-%d").date()
+            except ValueError:
+                return None
+        
         if fecha_inicio:
-            fecha_inicio_date = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
-            if fecha_prestamo < fecha_inicio_date:
+            fecha_inicio_date = parse_fecha(fecha_inicio)
+            if fecha_inicio_date and fecha_prestamo < fecha_inicio_date:
                 continue
         if fecha_fin:
-            fecha_fin_date = datetime.strptime(fecha_fin, "%Y-%m-%d").date()
-            if fecha_prestamo > fecha_fin_date:
+            fecha_fin_date = parse_fecha(fecha_fin)
+            if fecha_fin_date and fecha_prestamo > fecha_fin_date:
                 continue
             
         # Determinar estado para mostrar
@@ -460,8 +472,40 @@ def calendario():
     filtro_cliente = request.args.get('cliente', '')
     filtro_estado = request.args.get('estado', '')
     vista_actual = request.args.get('vista', 'lista')
+    buscar = request.args.get('buscar', '').strip().lower()
+    page = request.args.get('page', 1, type=int)
+    per_page = 10
     
-    datos_calendario = _generar_datos_calendario_avanzado_v2(filtro_cliente, filtro_estado)
+    datos_calendario = _generar_datos_calendario_avanzado_v2(
+        filtro_cliente, filtro_estado
+    )
+    
+    # Filtrar por búsqueda de texto
+    eventos = datos_calendario['eventos_detallados']
+    if buscar:
+        eventos = [
+            e for e in eventos
+            if buscar in e['cliente'].lower() or buscar in str(e['prestamo_id'])
+        ]
+    
+    # Calcular paginación
+    total_eventos = len(eventos)
+    total_pages = max(1, (total_eventos + per_page - 1) // per_page)
+    page = max(1, min(page, total_pages))
+    start_idx = (page - 1) * per_page
+    end_idx = start_idx + per_page
+    eventos_paginados = eventos[start_idx:end_idx]
+    
+    # Datos de paginación
+    pagination = {
+        'current_page': page,
+        'total_pages': total_pages,
+        'has_prev': page > 1,
+        'has_next': page < total_pages,
+        'total_items': total_eventos,
+        'start_item': start_idx + 1 if total_eventos > 0 else 0,
+        'end_item': min(end_idx, total_eventos)
+    }
     
     # Manejar exportaciones
     export_type = request.args.get('export', '')
@@ -475,9 +519,12 @@ def calendario():
     return render_template(
         "dashboard/calendario.html",
         **datos_calendario,
+        eventos_paginados=eventos_paginados,
+        pagination=pagination,
         filtro_cliente=filtro_cliente,
         filtro_estado=filtro_estado,
-        vista_actual=vista_actual
+        vista_actual=vista_actual,
+        buscar=buscar
     )
 
 def _exportar_calendario_txt(datos: Dict) -> Response:
