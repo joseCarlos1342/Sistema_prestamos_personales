@@ -178,6 +178,7 @@
     />
 
     <!-- Sistema de estilos ITCSS + BEM -->
+    <!-- <link rel="stylesheet" href="{{ url_for('static', filename='css/app.bundle.css') }}?v={{ static_version }}"> -->
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
@@ -261,6 +262,12 @@
 
     <!-- CSRF Helper (cargar antes que otros scripts) -->
     <script src="{{ url_for('static', filename='js/core/csrf-helper.js') }}?v={{ static_version }}"></script>
+
+    <!-- Session Timeout - Logout por inactividad (30 min) -->
+    <script
+      src="{{ url_for('static', filename='js/core/session-timeout.js') }}?v={{ static_version }}"
+      defer
+    ></script>
 
     <!-- Sistema de Logs Inteligente (Debug vs Prod) -->
 

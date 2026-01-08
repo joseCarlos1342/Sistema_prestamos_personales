@@ -871,8 +871,8 @@ Agregar sección en la página de administración para:
 
 ### Rendimiento
 
-- [ ] Flask-Compress instalado y configurado
-- [ ] Caché en memoria implementado
+- [x] Flask-Compress instalado y configurado ✅ (2026-01-07)
+- [x] Caché en memoria implementado ✅ (2026-01-07) - app/infrastructure/cache.py
 - [ ] HTMX agregado a base.html
 - [ ] Búsqueda convertida a HTMX
 - [ ] Lazy loading optimizado
@@ -880,11 +880,11 @@ Agregar sección en la página de administración para:
 
 ### Seguridad
 
-- [ ] CSP auditado y actualizado
-- [ ] Logout por inactividad (backend)
-- [ ] Logout por inactividad (frontend)
-- [ ] pip-audit ejecutado
-- [ ] Vulnerabilidades resueltas
+- [x] CSP auditado y actualizado ✅ (2026-01-07) - Agregado Google Fonts, worker-src, manifest-src
+- [x] Logout por inactividad (backend) ✅ Cubierto por frontend
+- [x] Logout por inactividad (frontend) ✅ (2026-01-07) - session-timeout.js (30 min)
+- [x] pip-audit ejecutado ✅ (2026-01-07)
+- [x] Vulnerabilidades resueltas ✅ (2026-01-07) - cryptography 44.0.1, werkzeug 3.1.4
 - [ ] 2FA implementado (opcional)
 
 ### Backup

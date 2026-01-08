@@ -17,7 +17,7 @@
 
 # Framework Web Principal
 Flask==2.3.3              # Framework web Python ligero y flexible
-Werkzeug==3.0.6           # Librería WSGI para Flask (Pinned <3.1 for Dash compatibility)
+Werkzeug==3.1.4           # Librería WSGI para Flask (actualizado CVE-2025-66221)
 Jinja2==3.1.6             # Motor de plantillas HTML
 MarkupSafe==3.0.2         # Escape seguro de HTML para Jinja2
 itsdangerous==2.2.0       # Tokens seguros y serialización
@@ -26,7 +26,7 @@ flask-compress==1.14      # Compresión gzip/brotli automática de respuestas
 
 # Autenticación y Seguridad
 bcrypt==4.3.0             # Hashing seguro de passwords con salt
-cryptography==43.0.3      # Primitivas criptográficas de bajo nivel (>=43.0.3 for pyhanko)
+cryptography==44.0.1      # Primitivas criptográficas (actualizado CVE-2024-12797)
 Flask-WTF==1.2.1          # Integración WTForms con protección CSRF
 WTForms==3.2.1            # Validación y renderizado de formularios
 bleach==6.2.0             # Sanitización segura de HTML (prevención XSS)

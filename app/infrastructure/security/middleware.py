@@ -30,14 +30,17 @@ class SecurityMiddleware:
         """Configura headers de seguridad."""
         @self.app.after_request
         def add_security_headers(response):
-            # Content Security Policy mejorado
+            # Content Security Policy - Configuración segura
+            # Permite Google Fonts y recursos necesarios para la PWA
             response.headers['Content-Security-Policy'] = (
                 "default-src 'self'; "
-                "style-src 'self' 'unsafe-inline'; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                 "script-src 'self' 'unsafe-inline'; "
-                "img-src 'self' data:; "
-                "font-src 'self'; "
+                "img-src 'self' data: blob:; "
+                "font-src 'self' https://fonts.gstatic.com; "
                 "connect-src 'self'; "
+                "worker-src 'self'; "
+                "manifest-src 'self'; "
                 "frame-ancestors 'none'; "
                 "base-uri 'self'; "
                 "form-action 'self'"
