@@ -37,7 +37,7 @@ class Permission(Enum):
 
 # Default permissions for different user roles
 DEFAULT_PERMISSIONS = {
-    'admin': [
+    "admin": [
         Permission.READ,
         Permission.WRITE,
         Permission.DELETE,
@@ -52,7 +52,7 @@ DEFAULT_PERMISSIONS = {
         Permission.VIEW_REPORTS,
         Permission.EXPORT_REPORTS,
     ],
-    'user': [
+    "user": [
         Permission.READ,
         Permission.WRITE,
         Permission.CREATE_LOAN,
@@ -60,10 +60,10 @@ DEFAULT_PERMISSIONS = {
         Permission.PROCESS_PAYMENT,
         Permission.VIEW_REPORTS,
     ],
-    'readonly': [
+    "readonly": [
         Permission.READ,
         Permission.VIEW_REPORTS,
-    ]
+    ],
 }
 
 
@@ -78,11 +78,11 @@ def initialize_session_permissions(username: str, role: Optional[str] = None) ->
     # For now, assume all users are admins (simplified implementation)
     # In a real system, this would query the database for user roles
     if role is None:
-        role = 'admin'
+        role = "admin"
 
-    permissions = DEFAULT_PERMISSIONS.get(role, DEFAULT_PERMISSIONS['user'])
-    session['user_role'] = role
-    session['permissions'] = [p.value for p in permissions]
+    permissions = DEFAULT_PERMISSIONS.get(role, DEFAULT_PERMISSIONS["user"])
+    session["user_role"] = role
+    session["permissions"] = [p.value for p in permissions]
 
 
 def has_permission(permission: Permission) -> bool:
@@ -96,11 +96,11 @@ def has_permission(permission: Permission) -> bool:
         True if user has the permission, False otherwise
     """
     # Check if user is logged in
-    if 'username' not in session:
+    if "username" not in session:
         return False
 
     # Get user permissions from session
-    user_permissions = session.get('permissions', [])
+    user_permissions = session.get("permissions", [])
 
     # Check if the permission exists
     return permission.value in user_permissions
@@ -139,7 +139,7 @@ def get_user_role() -> Optional[str]:
     Returns:
         User role or None if not logged in
     """
-    return session.get('user_role')
+    return session.get("user_role")
 
 
 def is_admin() -> bool:
@@ -149,7 +149,7 @@ def is_admin() -> bool:
     Returns:
         True if user is admin, False otherwise
     """
-    return get_user_role() == 'admin'
+    return get_user_role() == "admin"
 
 
 def require_permission(permission: Permission):
@@ -169,8 +169,10 @@ def require_permission(permission: Permission):
         @wraps(f)
         def decorated_function(*args, **kwargs):
             if not has_permission(permission):
-                flash('❌ No tiene permisos para realizar esta acción', 'danger')
-                return redirect(url_for('index'))
+                flash("❌ No tiene permisos para realizar esta acción", "danger")
+                return redirect(url_for("index"))
             return f(*args, **kwargs)
+
         return decorated_function
+
     return decorator

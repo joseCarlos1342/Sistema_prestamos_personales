@@ -8,4 +8,4 @@ Sistema de backup automático y encriptado.
 # Los módulos se importan directamente cuando sea necesario
 # para evitar dependencias circulares
 
-__all__ = ['secure_backup']
+__all__ = ["secure_backup"]

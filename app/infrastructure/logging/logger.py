@@ -6,19 +6,17 @@ Provides basic logging functionality as a replacement for the missing logger mod
 import logging
 import time
 from functools import wraps
-from typing import Any, Callable
+from typing import Callable
 
 # Configure basic logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='[%(levelname)s] %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+
 
 class Logger:
     """Simple logger class to replace the missing logger module."""
 
     def __init__(self):
-        self._logger = logging.getLogger('app')
+        self._logger = logging.getLogger("app")
 
     def info(self, message: str, *args, **kwargs):
         """Log info message."""
@@ -67,6 +65,7 @@ logger = Logger()
 
 def log_execution_time(func: Callable) -> Callable:
     """Decorator to log execution time of a function."""
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         start = time.time()
@@ -74,11 +73,13 @@ def log_execution_time(func: Callable) -> Callable:
         elapsed = time.time() - start
         logger.debug(f"{func.__name__} executed in {elapsed:.3f}s")
         return result
+
     return wrapper
 
 
 def log_errors(func: Callable) -> Callable:
     """Decorator to log errors in a function."""
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         try:
@@ -86,4 +87,5 @@ def log_errors(func: Callable) -> Callable:
         except Exception as e:
             logger.error(f"Error in {func.__name__}: {str(e)}")
             raise
+
     return wrapper

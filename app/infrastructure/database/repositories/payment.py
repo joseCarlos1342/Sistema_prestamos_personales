@@ -16,10 +16,8 @@ import logging
 
 from app.infrastructure.database.repositories.base import BaseRepository
 from app.infrastructure.database.connection import (
-    get_connection,
-    get_transaction,
     execute_query,
-    execute_write
+    execute_write,
 )
 from app.domain.entities import Abono, TipoAbono
 
@@ -30,12 +28,13 @@ class PaymentRepository(BaseRepository[Abono]):
     """
     Repositorio para operaciones con abonos/pagos.
     """
-    
+
     table_name = "abonos"
     entity_class = Abono
-    
+
     def _row_to_entity(self, row: Any) -> Abono:
         """Convierte una fila de BD a entidad Abono."""
+
         # Helper para conversión segura a Decimal
         def to_decimal(val):
             if val is None:
@@ -43,31 +42,51 @@ class PaymentRepository(BaseRepository[Abono]):
             return Decimal(str(val))
 
         return Abono(
-            id=row['id'] if hasattr(row, 'keys') else row[0],
-            prestamo_id=row['prestamo_id'] if hasattr(row, 'keys') else row[1],
-            monto=to_decimal(row['monto'] if hasattr(row, 'keys') else row[2]),
-            fecha=self._parse_date(row['fecha'] if hasattr(row, 'keys') else row[3]),
-            tipo=self._parse_tipo(row['tipo'] if hasattr(row, 'keys') else (row[4] if len(row) > 4 else None)),
-            observaciones=row['observaciones'] if hasattr(row, 'keys') else (row[5] if len(row) > 5 else "") or "",
-            monto_capital=to_decimal(row['monto_capital'] if hasattr(row, 'keys') else (row[6] if len(row) > 6 else 0)),
-            monto_interes=to_decimal(row['monto_interes'] if hasattr(row, 'keys') else (row[7] if len(row) > 7 else 0)),
-            monto_interes_extra=to_decimal(row['monto_interes_extra'] if hasattr(row, 'keys') else (row[8] if len(row) > 8 else 0))
+            id=row["id"] if hasattr(row, "keys") else row[0],
+            prestamo_id=row["prestamo_id"] if hasattr(row, "keys") else row[1],
+            monto=to_decimal(row["monto"] if hasattr(row, "keys") else row[2]),
+            fecha=self._parse_date(row["fecha"] if hasattr(row, "keys") else row[3]),
+            tipo=self._parse_tipo(
+                row["tipo"]
+                if hasattr(row, "keys")
+                else (row[4] if len(row) > 4 else None)
+            ),
+            observaciones=(
+                row["observaciones"]
+                if hasattr(row, "keys")
+                else (row[5] if len(row) > 5 else "") or ""
+            ),
+            monto_capital=to_decimal(
+                row["monto_capital"]
+                if hasattr(row, "keys")
+                else (row[6] if len(row) > 6 else 0)
+            ),
+            monto_interes=to_decimal(
+                row["monto_interes"]
+                if hasattr(row, "keys")
+                else (row[7] if len(row) > 7 else 0)
+            ),
+            monto_interes_extra=to_decimal(
+                row["monto_interes_extra"]
+                if hasattr(row, "keys")
+                else (row[8] if len(row) > 8 else 0)
+            ),
         )
-    
+
     def _entity_to_dict(self, entity: Abono) -> Dict[str, Any]:
         """Convierte entidad Abono a diccionario para BD."""
         return {
-            'id': entity.id,
-            'prestamo_id': entity.prestamo_id,
-            'monto': float(entity.monto),
-            'fecha': entity.fecha.isoformat() if entity.fecha else None,
-            'tipo': entity.tipo.value if entity.tipo else 'total',
-            'observaciones': entity.observaciones,
-            'monto_capital': float(entity.monto_capital),
-            'monto_interes': float(entity.monto_interes),
-            'monto_interes_extra': float(entity.monto_interes_extra)
+            "id": entity.id,
+            "prestamo_id": entity.prestamo_id,
+            "monto": float(entity.monto),
+            "fecha": entity.fecha.isoformat() if entity.fecha else None,
+            "tipo": entity.tipo.value if entity.tipo else "total",
+            "observaciones": entity.observaciones,
+            "monto_capital": float(entity.monto_capital),
+            "monto_interes": float(entity.monto_interes),
+            "monto_interes_extra": float(entity.monto_interes_extra),
         }
-    
+
     @staticmethod
     def _parse_date(value) -> date:
         """Parsea una fecha de varios formatos."""
@@ -83,7 +102,7 @@ class PaymentRepository(BaseRepository[Abono]):
             except ValueError:
                 return date.today()
         return date.today()
-    
+
     @staticmethod
     def _parse_tipo(value) -> TipoAbono:
         """Parsea tipo de abono."""
@@ -95,18 +114,18 @@ class PaymentRepository(BaseRepository[Abono]):
             return TipoAbono(value)
         except ValueError:
             return TipoAbono.TOTAL
-    
+
     # =========================================================================
     # OPERACIONES ESPECIALIZADAS DE LECTURA
     # =========================================================================
-    
+
     def get_by_loan(self, prestamo_id: int) -> List[Abono]:
         """
         Obtiene todos los abonos de un préstamo.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Lista de abonos ordenados por fecha
         """
@@ -117,21 +136,21 @@ class PaymentRepository(BaseRepository[Abono]):
         """
         rows = execute_query(query, (prestamo_id,))
         return [self._row_to_entity(row) for row in rows]
-    
+
     def get_by_loans_batch(self, prestamo_ids: List[int]) -> Dict[int, List[Abono]]:
         """
         Obtiene abonos de múltiples préstamos en una sola consulta.
         Optimiza el problema N+1.
-        
+
         Args:
             prestamo_ids: Lista de IDs de préstamos
-            
+
         Returns:
             Diccionario con prestamo_id -> lista de abonos
         """
         if not prestamo_ids:
             return {}
-        
+
         placeholders = ", ".join(["?" for _ in prestamo_ids])
         query = f"""
             SELECT * FROM abonos 
@@ -139,21 +158,21 @@ class PaymentRepository(BaseRepository[Abono]):
             ORDER BY prestamo_id, fecha DESC, id DESC
         """
         rows = execute_query(query, tuple(prestamo_ids))
-        
+
         result = {pid: [] for pid in prestamo_ids}
         for row in rows:
             abono = self._row_to_entity(row)
             result[abono.prestamo_id].append(abono)
-        
+
         return result
-    
+
     def get_total_by_loan(self, prestamo_id: int) -> Decimal:
         """
         Obtiene la suma total de abonos de un préstamo.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Suma total de abonos
         """
@@ -164,14 +183,14 @@ class PaymentRepository(BaseRepository[Abono]):
         """
         row = execute_query(query, (prestamo_id,), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
-    
+
     def get_capital_paid(self, prestamo_id: int) -> Decimal:
         """
         Obtiene el capital pagado de un préstamo.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Total de capital pagado
         """
@@ -183,14 +202,14 @@ class PaymentRepository(BaseRepository[Abono]):
         """
         row = execute_query(query, (prestamo_id,), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
-    
+
     def get_interest_paid(self, prestamo_id: int) -> Decimal:
         """
         Obtiene el interés pagado de un préstamo.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Total de interés pagado
         """
@@ -202,14 +221,14 @@ class PaymentRepository(BaseRepository[Abono]):
         """
         row = execute_query(query, (prestamo_id,), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
-    
+
     def get_last_payment_date(self, prestamo_id: int) -> Optional[date]:
         """
         Obtiene la fecha del último pago de un préstamo.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Fecha del último pago o None
         """
@@ -221,16 +240,16 @@ class PaymentRepository(BaseRepository[Abono]):
         if row and row[0]:
             return self._parse_date(row[0])
         return None
-    
+
     def count_payments(self, prestamo_id: int = None) -> int:
         """
         Cuenta el total de abonos.
         Agrupa los abonos que son del mismo día y mismo préstamo (capital e interés)
         para evitar duplicados, igual que el monolítico.
-        
+
         Args:
             prestamo_id: Si se especifica, cuenta solo los de ese préstamo
-            
+
         Returns:
             Número de abonos
         """
@@ -254,14 +273,14 @@ class PaymentRepository(BaseRepository[Abono]):
                 )
             """
             row = execute_query(query, one=True)
-        
+
         return row[0] if row else 0
-    
+
     def get_total_recovered_this_month(self) -> Decimal:
         """
         Obtiene el total recuperado este mes.
         Excluye condonaciones para reflejar flujo de caja real.
-        
+
         Returns:
             Suma de abonos reales del mes actual
         """
@@ -273,11 +292,11 @@ class PaymentRepository(BaseRepository[Abono]):
         """
         row = execute_query(query, one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
-    
+
     def get_total_interest_collected(self) -> Decimal:
         """
         Obtiene el total de intereses cobrados (ganancias).
-        
+
         Returns:
             Total de ganancias por intereses
         """
@@ -289,14 +308,14 @@ class PaymentRepository(BaseRepository[Abono]):
         """
         row = execute_query(query, one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
-    
+
     def get_monthly_earnings(self, months: int = 12) -> List[Dict[str, Any]]:
         """
         Obtiene ganancias por intereses agrupadas por mes.
-        
+
         Args:
             months: Número de meses a obtener
-            
+
         Returns:
             Lista de diccionarios con mes y ganancias
         """
@@ -313,15 +332,12 @@ class PaymentRepository(BaseRepository[Abono]):
             LIMIT ?
         """
         rows = execute_query(query, (months,))
-        return [
-            {'mes': row[0], 'ganancia': Decimal(str(row[1]))}
-            for row in rows
-        ]
-    
+        return [{"mes": row[0], "ganancia": Decimal(str(row[1]))} for row in rows]
+
     # =========================================================================
     # OPERACIONES DE ESCRITURA
     # =========================================================================
-    
+
     def create_payment(
         self,
         prestamo_id: int,
@@ -331,11 +347,11 @@ class PaymentRepository(BaseRepository[Abono]):
         observaciones: str = "",
         monto_capital: float = 0,
         monto_interes: float = 0,
-        monto_interes_extra: float = 0
+        monto_interes_extra: float = 0,
     ) -> int:
         """
         Crea un nuevo abono.
-        
+
         Returns:
             ID del abono creado
         """
@@ -346,35 +362,43 @@ class PaymentRepository(BaseRepository[Abono]):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """
         params = (
-            prestamo_id, monto, fecha, tipo, observaciones,
-            monto_capital, monto_interes, monto_interes_extra
+            prestamo_id,
+            monto,
+            fecha,
+            tipo,
+            observaciones,
+            monto_capital,
+            monto_interes,
+            monto_interes_extra,
         )
-        
+
         payment_id = execute_write(query, params)
-        logger.info(f"Abono creado: ID={payment_id}, Préstamo={prestamo_id}, Monto={monto}")
-        
+        logger.info(
+            f"Abono creado: ID={payment_id}, Préstamo={prestamo_id}, Monto={monto}"
+        )
+
         return payment_id
-    
+
     def delete_by_loan(self, prestamo_id: int) -> int:
         """
         Elimina todos los abonos de un préstamo.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Número de abonos eliminados
         """
         query = "DELETE FROM abonos WHERE prestamo_id = ?"
         return execute_write(query, (prestamo_id,))
-    
+
     def get_condonations(self, prestamo_id: int) -> Dict[str, Decimal]:
         """
         Obtiene las condonaciones activas de un préstamo.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Diccionario con capital e intereses condonados
         """
@@ -387,8 +411,8 @@ class PaymentRepository(BaseRepository[Abono]):
         """
         row = execute_query(query, (prestamo_id,), one=True)
         return {
-            'capital': Decimal(str(row[0] or 0)),
-            'interes': Decimal(str(row[1] or 0))
+            "capital": Decimal(str(row[0] or 0)),
+            "interes": Decimal(str(row[1] or 0)),
         }
 
 

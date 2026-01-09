@@ -13,14 +13,10 @@ app = create_app()
 
 if __name__ == "__main__":
     # Configuración de ejecución
-    port = int(os.environ.get('PORT', 5000))
-    host = os.environ.get('HOST', '0.0.0.0')
-    debug = app.config.get('DEBUG', False)
-    
+    port = int(os.environ.get("PORT", 5000))
+    host = os.environ.get("HOST", "0.0.0.0")
+    debug = app.config.get("DEBUG", False)
+
     print(f"🚀 Iniciando servidor en http://{host}:{port} (Debug: {debug})")
-    
-    app.run(
-        host=host,
-        port=port,
-        debug=debug
-    )
+
+    app.run(host=host, port=port, debug=debug)

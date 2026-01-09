@@ -7,12 +7,12 @@ queries repetidas a la base de datos.
 
 Uso:
     from app.infrastructure.cache import cache, cached
-    
+
     @cached(timeout=300)  # 5 minutos
     def get_expensive_data():
         # ...consulta pesada...
         return data
-    
+
     # Invalidar caché manualmente
     cache.delete('get_expensive_data')
     cache.clear()  # Limpiar todo
@@ -29,16 +29,17 @@ cache = SimpleCache(threshold=500, default_timeout=300)
 def cached(timeout=300, key_prefix=None):
     """
     Decorador para cachear resultados de funciones.
-    
+
     Args:
         timeout: Segundos que el valor permanece en caché (default: 5 min)
         key_prefix: Prefijo opcional para la clave de caché
-    
+
     Ejemplo:
         @cached(timeout=60)
         def get_stats():
             return expensive_query()
     """
+
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
@@ -47,28 +48,29 @@ def cached(timeout=300, key_prefix=None):
                 cache_key = f"{key_prefix}:{func.__name__}"
             else:
                 cache_key = func.__name__
-            
+
             # Incluir args en la clave si existen
             if args:
                 cache_key += f":{hash(args)}"
             if kwargs:
                 cache_key += f":{hash(frozenset(kwargs.items()))}"
-            
+
             # Intentar obtener del caché
             result = cache.get(cache_key)
             if result is not None:
                 return result
-            
+
             # Ejecutar función y guardar resultado
             result = func(*args, **kwargs)
             cache.set(cache_key, result, timeout=timeout)
             return result
-        
+
         # Añadir método para invalidar este caché específico
         wrapper.invalidate = lambda: cache.delete(func.__name__)
         wrapper.cache_key = func.__name__
-        
+
         return wrapper
+
     return decorator
 
 
@@ -77,6 +79,7 @@ def cached_property(timeout=300):
     Decorador para cachear propiedades de clases.
     Similar a @property pero con caché.
     """
+
     def decorator(func):
         @wraps(func)
         def wrapper(self):
@@ -87,7 +90,9 @@ def cached_property(timeout=300):
             result = func(self)
             cache.set(cache_key, result, timeout=timeout)
             return result
+
         return property(wrapper)
+
     return decorator
 
 
@@ -109,8 +114,8 @@ def clear_all_cache():
 def get_cache_info():
     """Retorna información del estado del caché."""
     return {
-        'type': 'SimpleCache',
-        'threshold': 500,
-        'default_timeout': 300,
-        'note': 'En memoria del proceso (no persistente)'
+        "type": "SimpleCache",
+        "threshold": 500,
+        "default_timeout": 300,
+        "note": "En memoria del proceso (no persistente)",
     }

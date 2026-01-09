@@ -6,7 +6,7 @@ Organización modular de rutas por dominio funcional.
 
 Blueprints ACTIVOS (rutas finales):
 - api: Endpoints REST API → /api
-- consolidation: Consolidación de deudas → /consolidacion  
+- consolidation: Consolidación de deudas → /consolidacion
 - refinancing: Refinanciamiento → /refinanciamiento
 - cashflow: Flujo de caja → /flujo_caja
 - clients: Gestión de clientes → /clientes
@@ -16,6 +16,7 @@ Blueprints ACTIVOS (rutas finales):
 - admin: Administración → /admin
 - auth: Autenticación → /auth
 """
+
 
 def register_blueprints(app):
     """
@@ -33,31 +34,31 @@ def register_blueprints(app):
     from app.blueprints.admin import bp as admin_bp
     from app.blueprints.auth import bp as auth_bp
     from app.blueprints.pwa import bp as pwa_bp
-    
+
     # ===== RUTAS FINALES (sin /v2) =====
     # Los blueprints ahora manejan las rutas principales
-    
+
     # API endpoints
-    app.register_blueprint(api_bp, url_prefix='/api')
-    
+    app.register_blueprint(api_bp, url_prefix="/api")
+
     # Módulos de negocio
-    app.register_blueprint(consolidation_bp, url_prefix='/consolidacion')
-    app.register_blueprint(refinancing_bp, url_prefix='/refinanciamiento')
-    app.register_blueprint(cashflow_bp, url_prefix='/flujo_caja')
-    
+    app.register_blueprint(consolidation_bp, url_prefix="/consolidacion")
+    app.register_blueprint(refinancing_bp, url_prefix="/refinanciamiento")
+    app.register_blueprint(cashflow_bp, url_prefix="/flujo_caja")
+
     # Gestión de entidades
-    app.register_blueprint(clients_bp, url_prefix='/clientes')
-    app.register_blueprint(loans_bp, url_prefix='/prestamos')
-    
+    app.register_blueprint(clients_bp, url_prefix="/clientes")
+    app.register_blueprint(loans_bp, url_prefix="/prestamos")
+
     # Rutas directas (sin prefijo adicional)
     app.register_blueprint(payments_bp)  # /abonar, /registrar_abono, etc.
     app.register_blueprint(dashboard_bp)  # /, /alertas, /calendario, /buscar
-    
+
     # Administración y autenticación
-    app.register_blueprint(admin_bp, url_prefix='/admin')
-    app.register_blueprint(auth_bp, url_prefix='/auth')
+    app.register_blueprint(admin_bp, url_prefix="/admin")
+    app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(pwa_bp)
-    
+
     print("[INFO] 10 Blueprints registrados con rutas FINALES")
-    
+
     return app

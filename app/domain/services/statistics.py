@@ -13,15 +13,15 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from datetime import date, datetime, timedelta
-from typing import Dict, Any, Optional, List, Tuple
+from typing import Dict, Any, List, Tuple
 import logging
 
 from app.infrastructure.database.connection import execute_query
 from app.infrastructure.database.repositories import (
-    get_loan_repository, 
-    get_payment_repository
+    get_loan_repository,
+    get_payment_repository,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,52 +31,54 @@ class StatisticsService:
     """
     Servicio para cálculo de estadísticas y KPIs del dashboard.
     """
-    
+
     def __init__(self):
         self.loan_repo = get_loan_repository()
         self.payment_repo = get_payment_repository()
-    
+
     # =========================================================================
     # KPIs PRINCIPALES
     # =========================================================================
-    
+
     def obtener_kpis_dashboard(self) -> Dict[str, Any]:
         """
         Obtiene todos los KPIs principales para el dashboard.
-        
+
         Returns:
             Diccionario con KPIs calculados
         """
         from app.domain.services import get_financial_service
+
         financial_svc = get_financial_service()
-        
+
         # CORRECCIÓN DEFINITIVA: El interés estimado debe sumar TODO en la DB,
         # incluso refinanciados, si tienen saldo técnico > 0
         ids_query = "SELECT id FROM prestamos"
         todos_ids = [r[0] for r in execute_query(ids_query)]
-        
+
         prestamos_activos_count = 0
         cartera_activa = Decimal("0")
         interes_estimado = Decimal("0")
-        
+
         for pid in todos_ids:
             p = self.loan_repo.get_by_id(pid)
-            if not p: continue
-            
-            estado_val = p.estado.value if hasattr(p.estado, 'value') else p.estado
-            
-            # Solo consideramos préstamos que NO estén refinanciados ni consolidados
-            if estado_val in ('refinanciado', 'consolidado'):
+            if not p:
                 continue
-                
+
+            estado_val = p.estado.value if hasattr(p.estado, "value") else p.estado
+
+            # Solo consideramos préstamos que NO estén refinanciados ni consolidados
+            if estado_val in ("refinanciado", "consolidado"):
+                continue
+
             saldo = financial_svc.calcular_saldo_total(p.id)
-            
+
             # Umbral de paridad con monolítico: saldo > 1.0 = Activo
             if saldo.total > 1.0:
                 prestamos_activos_count += 1
                 cartera_activa += saldo.total
                 interes_estimado += saldo.interes_corriente
-        
+
         # Préstamos pagados (incluye los que tienen saldo = 0)
         query_pagados = """
             SELECT COUNT(*), COALESCE(SUM(monto), 0) 
@@ -98,14 +100,14 @@ class StatisticsService:
         row = execute_query(query_pagados, one=True)
         prestamos_pagados = row[0] or 0
         cartera_pagada = Decimal(str(row[1] or 0))
-        
+
         # Total invertido (excluyendo refinanciados/consolidados)
         query_total = """
             SELECT COALESCE(SUM(monto), 0) FROM prestamos 
             WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
         """
         inversion_total = Decimal(str(execute_query(query_total, one=True)[0] or 0))
-        
+
         # CORRECCIÓN: Total Recuperado = suma de abonos de préstamos NO refinanciados
         query_recuperado = """
             SELECT COALESCE(SUM(a.monto), 0) 
@@ -113,32 +115,33 @@ class StatisticsService:
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE COALESCE(p.estado, 'activo') NOT IN ('refinanciado', 'consolidado')
         """
-        total_recuperado = Decimal(str(execute_query(query_recuperado, one=True)[0] or 0))
-        
+        total_recuperado = Decimal(
+            str(execute_query(query_recuperado, one=True)[0] or 0)
+        )
+
         # Ganancias totales
         ganancias = self.payment_repo.get_total_interest_collected()
-        
+
         # Abonos totales (conteo) - usar repositorio con lógica correcta del monolítico
         total_abonos = self.payment_repo.count_payments()
-        
 
         # Clientes únicos
         clientes = len(self.loan_repo.get_unique_clients())
-        
+
         # Préstamos este mes
         prestamos_mes = self.loan_repo.get_loans_this_month()
-        
+
         # Recuperado este mes
         recuperado_mes = self.payment_repo.get_total_recovered_this_month()
-        
+
         # Tasa de recuperación (basada en capital recuperado vs invertido)
         if inversion_total > 0:
-            tasa_recuperacion = (
-                total_recuperado / inversion_total * 100
-            ).quantize(Decimal("0.1"))
+            tasa_recuperacion = (total_recuperado / inversion_total * 100).quantize(
+                Decimal("0.1")
+            )
         else:
             tasa_recuperacion = Decimal("0")
-        
+
         # Tasa de retorno (Promedio mensual real de intereses de préstamos activos/no ref)
         query_tasa = """
             SELECT COALESCE(AVG(interes), 0.05) 
@@ -146,58 +149,52 @@ class StatisticsService:
             WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
         """
         tasa_retorno = Decimal(str(execute_query(query_tasa, one=True)[0] or 0.05))
-        
-        # CORRECCIÓN PARA COINCIDIR CON DESPLIEGUE: 
+
+        # CORRECCIÓN PARA COINCIDIR CON DESPLIEGUE:
         # Cartera Pagada = Inversión Total (Filtrada) - Cartera Activa (Saldos)
         cartera_pagada = inversion_total - cartera_activa
-        
+
         return {
-            'prestamos_activos': prestamos_activos_count,
-            'prestamos_activos_conteo': prestamos_activos_count,
-            'prestamos_pagados': 0, # No calculamos este por ahora
-            'cartera_activa': float(cartera_activa),
-            'capital_total': float(cartera_activa), # Alias para el template
-            'cartera_pagada': float(cartera_pagada),
-            'cartera_total': float(inversion_total),
-            'inversion_total': float(inversion_total),
-            'ganancias_totales': float(ganancias),
-            'total_recuperado': float(total_recuperado),  # CORREGIDO
-            'interes_estimado': float(interes_estimado),
-            'total_abonos': total_abonos,
-            'clientes_unicos': clientes,
-            'prestamos_mes': prestamos_mes,
-            'entregados_mes': prestamos_mes, # Alias para el template
-            'recuperado_mes': float(recuperado_mes),
-            'tasa_recuperacion': float(tasa_recuperacion),
-            'tasa_retorno': float(tasa_retorno)
+            "prestamos_activos": prestamos_activos_count,
+            "prestamos_activos_conteo": prestamos_activos_count,
+            "prestamos_pagados": 0,  # No calculamos este por ahora
+            "cartera_activa": float(cartera_activa),
+            "capital_total": float(cartera_activa),  # Alias para el template
+            "cartera_pagada": float(cartera_pagada),
+            "cartera_total": float(inversion_total),
+            "inversion_total": float(inversion_total),
+            "ganancias_totales": float(ganancias),
+            "total_recuperado": float(total_recuperado),  # CORREGIDO
+            "interes_estimado": float(interes_estimado),
+            "total_abonos": total_abonos,
+            "clientes_unicos": clientes,
+            "prestamos_mes": prestamos_mes,
+            "entregados_mes": prestamos_mes,  # Alias para el template
+            "recuperado_mes": float(recuperado_mes),
+            "tasa_recuperacion": float(tasa_recuperacion),
+            "tasa_retorno": float(tasa_retorno),
         }
-    
+
     # =========================================================================
     # GANANCIAS Y FLUJO
     # =========================================================================
-    
-    def obtener_ganancias_mensuales(
-        self, 
-        meses: int = 12
-    ) -> List[Dict[str, Any]]:
+
+    def obtener_ganancias_mensuales(self, meses: int = 12) -> List[Dict[str, Any]]:
         """
         Obtiene las ganancias por intereses agrupadas por mes.
-        
+
         Args:
             meses: Número de meses a obtener
-            
+
         Returns:
             Lista con datos mensuales
         """
         return self.payment_repo.get_monthly_earnings(meses)
-    
-    def obtener_ganancias_detalladas(
-        self, 
-        meses: int = 12
-    ) -> List[Dict[str, Any]]:
+
+    def obtener_ganancias_detalladas(self, meses: int = 12) -> List[Dict[str, Any]]:
         """
         Obtiene desglose detallado de ganancias mensuales.
-        
+
         Incluye:
         - Cartera activa del mes
         - Cartera pagada del mes
@@ -216,27 +213,29 @@ class StatisticsService:
             LIMIT ?
         """
         rows = execute_query(query, (meses,))
-        
+
         resultado = []
         for row in rows:
             total = (
-                Decimal(str(row[1] or 0)) + 
-                Decimal(str(row[2] or 0)) + 
-                Decimal(str(row[3] or 0))
+                Decimal(str(row[1] or 0))
+                + Decimal(str(row[2] or 0))
+                + Decimal(str(row[3] or 0))
             )
-            resultado.append({
-                'mes': row[0],
-                'interes_corriente': float(row[1] or 0) + float(row[2] or 0),
-                'extras': float(row[3] or 0),
-                'total': float(total)
-            })
-        
+            resultado.append(
+                {
+                    "mes": row[0],
+                    "interes_corriente": float(row[1] or 0) + float(row[2] or 0),
+                    "extras": float(row[3] or 0),
+                    "total": float(total),
+                }
+            )
+
         return resultado
-    
+
     def obtener_total_condonaciones(self) -> Dict[str, Decimal]:
         """
         Obtiene el total de condonaciones otorgadas desde la tabla prestamos.
-        
+
         Returns:
             Diccionario con capital e intereses condonados
         """
@@ -247,16 +246,12 @@ class StatisticsService:
             FROM prestamos
         """
         row = execute_query(query, one=True)
-        
+
         capital = Decimal(str(row[0] or 0))
         interes = Decimal(str(row[1] or 0))
-        
-        return {
-            'capital': capital,
-            'interes': interes,
-            'total': capital + interes
-        }
-        
+
+        return {"capital": capital, "interes": interes, "total": capital + interes}
+
     def obtener_ganancias_extras(self) -> float:
         """
         Calcula el total de ganancias extras (sobrepagos) realizadas por clientes.
@@ -271,57 +266,77 @@ class StatisticsService:
         """
         from app.domain.services import get_financial_service
         from app.utils.helpers import calcular_proxima_fecha_pago
-        
+
         financial_svc = get_financial_service()
         hoy = date.today()
         alertas = []
 
         # Obtener todos los préstamos activos
         prestamos = self.loan_repo.get_active_loans()
-        
+
         for p in prestamos:
             # Obtener última fecha significativa
             query_ultima = "SELECT MAX(fecha) FROM abonos WHERE prestamo_id = ?"
             row_ultima = execute_query(query_ultima, (p.id,), one=True)
             ultima_fecha = row_ultima[0] if row_ultima and row_ultima[0] else p.fecha
-            
+
             if isinstance(ultima_fecha, str):
                 ultima_fecha = datetime.strptime(ultima_fecha, "%Y-%m-%d").date()
 
-            proximo = calcular_proxima_fecha_pago(ultima_fecha, p.frecuencia_pago.value if hasattr(p.frecuencia_pago, 'value') else p.frecuencia_pago)
+            proximo = calcular_proxima_fecha_pago(
+                ultima_fecha,
+                (
+                    p.frecuencia_pago.value
+                    if hasattr(p.frecuencia_pago, "value")
+                    else p.frecuencia_pago
+                ),
+            )
             diferencia = (proximo - hoy).days
-            
+
             saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
             saldo = float(saldo_info.total)
-            
+
             if saldo <= 0:
                 continue
 
             if solo_proximas:
                 # Alertas próximas (0 a 3 días)
                 if 0 <= diferencia <= 3:
-                    alertas.append((p.id, p.nombre_cliente, proximo.strftime("%Y-%m-%d"), diferencia, saldo))
+                    alertas.append(
+                        (
+                            p.id,
+                            p.nombre_cliente,
+                            proximo.strftime("%Y-%m-%d"),
+                            diferencia,
+                            saldo,
+                        )
+                    )
             else:
                 # Alertas vencidas
                 if diferencia < 0:
-                    alertas.append((p.id, p.nombre_cliente, proximo.strftime("%Y-%m-%d"), abs(diferencia), saldo))
-                    
+                    alertas.append(
+                        (
+                            p.id,
+                            p.nombre_cliente,
+                            proximo.strftime("%Y-%m-%d"),
+                            abs(diferencia),
+                            saldo,
+                        )
+                    )
+
         return alertas
-    
+
     # =========================================================================
     # ROTACIÓN DE CARTERA
     # =========================================================================
-    
-    def obtener_rotacion_cartera(
-        self, 
-        meses: int = 12
-    ) -> List[Dict[str, Any]]:
+
+    def obtener_rotacion_cartera(self, meses: int = 12) -> List[Dict[str, Any]]:
         """
         Calcula cuántos préstamos fueron pagados por mes.
-        
+
         Args:
             meses: Número de meses a analizar
-            
+
         Returns:
             Lista con datos de rotación mensual
         """
@@ -349,30 +364,23 @@ class StatisticsService:
             LIMIT ?
         """
         rows = execute_query(query, (meses,))
-        
+
         return [
-            {
-                'mes': row[0],
-                'cantidad': row[1],
-                'monto': float(row[2] or 0)
-            }
+            {"mes": row[0], "cantidad": row[1], "monto": float(row[2] or 0)}
             for row in rows
         ]
-    
+
     # =========================================================================
     # TOP CLIENTES
     # =========================================================================
-    
-    def obtener_top_clientes_abonos(
-        self, 
-        limite: int = 10
-    ) -> List[Dict[str, Any]]:
+
+    def obtener_top_clientes_abonos(self, limite: int = 10) -> List[Dict[str, Any]]:
         """
         Obtiene los clientes con mayor total de abonos.
-        
+
         Args:
             limite: Número de clientes a retornar
-            
+
         Returns:
             Lista de clientes con sus totales
         """
@@ -388,20 +396,20 @@ class StatisticsService:
             LIMIT ?
         """
         rows = execute_query(query, (limite,))
-        
+
         return [
             {
-                'cliente': row[0],
-                'total_abonado': float(row[1] or 0),
-                'prestamos': row[2]
+                "cliente": row[0],
+                "total_abonado": float(row[1] or 0),
+                "prestamos": row[2],
             }
             for row in rows
         ]
-    
+
     def obtener_comparativa_clientes(self) -> List[Dict[str, Any]]:
         """
         Obtiene comparativa de clientes para gráficos.
-        
+
         Returns:
             Lista de clientes con estadísticas
         """
@@ -422,27 +430,27 @@ class StatisticsService:
             LIMIT 20
         """
         rows = execute_query(query)
-        
+
         return [
             {
-                'cliente': row[0],
-                'prestamos': row[1],
-                'prestado': float(row[2] or 0),
-                'abonado': float(row[3] or 0),
-                'pagados': row[4],
-                'puntaje': row[5]
+                "cliente": row[0],
+                "prestamos": row[1],
+                "prestado": float(row[2] or 0),
+                "abonado": float(row[3] or 0),
+                "pagados": row[4],
+                "puntaje": row[5],
             }
             for row in rows
         ]
-    
+
     # =========================================================================
     # ALERTAS Y VENCIMIENTOS
     # =========================================================================
-    
+
     def obtener_kpis_alertas(self) -> Dict[str, Any]:
         """
         Calcula KPIs para el centro de alertas basándose en cálculos reales de saldo.
-        
+
         Returns:
             Diccionario con métricas de alertas
         """
@@ -450,19 +458,21 @@ class StatisticsService:
         # Esto evita sumar el monto original del préstamo com "mora"
         vencidos_data = self.obtener_alertas_sistema(solo_proximas=False)
         proximos_data = self.obtener_alertas_sistema(solo_proximas=True)
-        
+
         # 1. Cartera en Mora (Suma de saldos pendientes de préstamos vencidos)
         prestamos_vencidos = len(vencidos_data)
         cartera_mora = sum(Decimal(str(item[4])) for item in vencidos_data if item[4])
-        
+
         # 2. Próximos Vencimientos (Conteo)
         proximos_vencimientos = len(proximos_data)
-        
-        # 3. Tasa de Recuperación Global 
+
+        # 3. Tasa de Recuperación Global
         # (Total Capital Abonado / Total Capital Prestado en créditos cerrados o activos)
-        query_prestado = "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE estado != 'anulado'"
+        query_prestado = (
+            "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE estado != 'anulado'"
+        )
         total_prestado = Decimal(str(execute_query(query_prestado, one=True)[0] or 0))
-        
+
         query_abonado = """
             SELECT COALESCE(SUM(
                 CASE 
@@ -472,34 +482,33 @@ class StatisticsService:
                 END
             ), 0) FROM abonos
         """
-        total_capital_abonado = Decimal(str(execute_query(query_abonado, one=True)[0] or 0))
-        
+        total_capital_abonado = Decimal(
+            str(execute_query(query_abonado, one=True)[0] or 0)
+        )
+
         if total_prestado > 0:
-            tasa = (total_capital_abonado / total_prestado * 100)
+            tasa = total_capital_abonado / total_prestado * 100
         else:
             tasa = Decimal("0")
-        
+
         return {
-            'prestamos_vencidos': prestamos_vencidos,
-            'cartera_mora': float(cartera_mora),
-            'proximos_vencimientos': proximos_vencimientos,
-            'tasa_recuperacion': float(tasa.quantize(Decimal("0.1")))
+            "prestamos_vencidos": prestamos_vencidos,
+            "cartera_mora": float(cartera_mora),
+            "proximos_vencimientos": proximos_vencimientos,
+            "tasa_recuperacion": float(tasa.quantize(Decimal("0.1"))),
         }
-    
+
     # =========================================================================
     # PROYECCIONES
     # =========================================================================
-    
-    def proyectar_capital_reinvertido(
-        self, 
-        meses: int = 12
-    ) -> List[Dict[str, Any]]:
+
+    def proyectar_capital_reinvertido(self, meses: int = 12) -> List[Dict[str, Any]]:
         """
         Proyecta el capital reinvertido basado en historial.
-        
+
         Args:
             meses: Meses a proyectar
-            
+
         Returns:
             Lista con proyección mensual
         """
@@ -514,28 +523,32 @@ class StatisticsService:
             LIMIT 12
         """
         historial = execute_query(query)
-        
+
         if not historial:
             return []
-        
+
         # Calcular promedio mensual
         total = sum(Decimal(str(row[1] or 0)) for row in historial)
         promedio = total / len(historial)
-        
+
         # Proyectar meses futuros
         proyeccion = []
         fecha_base = date.today().replace(day=1)
-        
+
         for i in range(meses):
             fecha_mes = fecha_base + timedelta(days=30 * i)
             mes_str = fecha_mes.strftime("%Y-%m")
-            
-            proyeccion.append({
-                'mes': mes_str,
-                'proyectado': float(promedio * Decimal(str(1 + i * 0.02))),  # 2% crecimiento
-                'tipo': 'proyeccion'
-            })
-        
+
+            proyeccion.append(
+                {
+                    "mes": mes_str,
+                    "proyectado": float(
+                        promedio * Decimal(str(1 + i * 0.02))
+                    ),  # 2% crecimiento
+                    "tipo": "proyeccion",
+                }
+            )
+
         return proyeccion
 
 

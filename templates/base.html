@@ -1196,5 +1196,97 @@
         }
       });
     </script>
+
+    <!-- Double-Click Prevention - Protege todos los formularios -->
+    <script>
+      (function () {
+        "use strict";
+
+        // Interceptar todos los envíos de formularios
+        document.addEventListener(
+          "submit",
+          function (e) {
+            const form = e.target;
+            if (!form || form.tagName !== "FORM") return;
+
+            // Buscar botón de submit
+            const submitBtn = form.querySelector(
+              'button[type="submit"], input[type="submit"], button:not([type])'
+            );
+
+            if (
+              submitBtn &&
+              !submitBtn.disabled &&
+              !submitBtn.dataset.submitting
+            ) {
+              // Marcar como enviando
+              submitBtn.dataset.submitting = "true";
+              submitBtn.disabled = true;
+
+              // Guardar texto original
+              const isInput = submitBtn.tagName === "INPUT";
+              if (isInput) {
+                submitBtn.dataset.originalValue = submitBtn.value;
+                submitBtn.value = "⏳ Procesando...";
+              } else {
+                submitBtn.dataset.originalText = submitBtn.innerHTML;
+                submitBtn.innerHTML =
+                  '<span class="btn-loading-spinner"></span> Procesando...';
+              }
+
+              submitBtn.classList.add("btn-loading");
+
+              // Failsafe: re-habilitar después de 10 segundos
+              setTimeout(function () {
+                if (submitBtn.dataset.submitting) {
+                  submitBtn.disabled = false;
+                  submitBtn.dataset.submitting = "";
+                  submitBtn.classList.remove("btn-loading");
+
+                  if (isInput) {
+                    submitBtn.value =
+                      submitBtn.dataset.originalValue || "Enviar";
+                  } else {
+                    submitBtn.innerHTML =
+                      submitBtn.dataset.originalText || "Enviar";
+                  }
+                }
+              }, 10000);
+            }
+          },
+          true
+        );
+
+        // Estilos para el spinner de carga
+        if (!document.getElementById("btn-loading-styles")) {
+          const style = document.createElement("style");
+          style.id = "btn-loading-styles";
+          style.textContent = `
+            .btn-loading {
+              opacity: 0.8;
+              cursor: wait !important;
+              pointer-events: none;
+            }
+            .btn-loading-spinner {
+              display: inline-block;
+              width: 14px;
+              height: 14px;
+              border: 2px solid currentColor;
+              border-right-color: transparent;
+              border-radius: 50%;
+              animation: btn-spin 0.75s linear infinite;
+              vertical-align: middle;
+              margin-right: 6px;
+            }
+            @keyframes btn-spin {
+              to { transform: rotate(360deg); }
+            }
+          `;
+          document.head.appendChild(style);
+        }
+
+        console.log("✅ Protección anti doble-clic activada");
+      })();
+    </script>
   </body>
 </html>

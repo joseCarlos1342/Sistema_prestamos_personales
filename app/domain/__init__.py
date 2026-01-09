@@ -13,8 +13,8 @@ from app.domain.validators import (
 )
 
 __all__ = [
-    'ValidationResult',
-    'InputValidator',
-    'LoanValidator',
-    'PaymentValidator',
+    "ValidationResult",
+    "InputValidator",
+    "LoanValidator",
+    "PaymentValidator",
 ]

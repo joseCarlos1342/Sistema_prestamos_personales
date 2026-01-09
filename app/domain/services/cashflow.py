@@ -13,13 +13,15 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from datetime import date, datetime, timedelta
 from typing import Dict, Any, Optional, List
 import logging
 
-from app.infrastructure.database.connection import execute_query, execute_write, get_transaction
-from app.domain.entities import FrecuenciaPago
+from app.infrastructure.database.connection import (
+    execute_query,
+    execute_write,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,88 +30,85 @@ class CashflowService:
     """
     Servicio para proyección y análisis de flujo de caja.
     """
-    
+
     DIAS_POR_FRECUENCIA = {
-        'mensual': 30,
-        'quincenal': 15,
+        "mensual": 30,
+        "quincenal": 15,
     }
-    
+
     def __init__(self):
         pass
-    
+
     # =========================================================================
     # PROYECCIÓN DE FLUJO DE CAJA
     # =========================================================================
-    
-    def calcular_flujo_proyectado(
-        self, 
-        dias_proyeccion: int = 90
-    ) -> Dict[str, Any]:
+
+    def calcular_flujo_proyectado(self, dias_proyeccion: int = 90) -> Dict[str, Any]:
         """
         Calcula el flujo de caja proyectado.
-        
+
         Args:
             dias_proyeccion: Días a proyectar hacia adelante
-            
+
         Returns:
             Diccionario con flujo diario proyectado
         """
         fecha_inicio = date.today()
         fecha_fin = fecha_inicio + timedelta(days=dias_proyeccion)
-        
+
         # Obtener saldo actual
         saldo_actual = self._obtener_saldo_actual()
-        
+
         # Proyectar ingresos de préstamos
         ingresos_proyectados = self._proyectar_ingresos_prestamos(
             fecha_inicio, fecha_fin
         )
-        
+
         # Obtener movimientos manuales (gastos, egresos)
         movimientos_manuales = self._obtener_movimientos_proyectados(
             fecha_inicio.isoformat(), fecha_fin.isoformat()
         )
-        
+
         # Construir flujo diario
         flujo_diario = self._construir_flujo_diario(
             fecha_inicio,
             dias_proyeccion,
             saldo_actual,
             ingresos_proyectados,
-            movimientos_manuales
+            movimientos_manuales,
         )
-        
+
         # Calcular resumen
-        total_ingresos = sum(d['ingresos'] for d in flujo_diario)
-        total_egresos = sum(d['egresos'] for d in flujo_diario)
-        saldo_final = flujo_diario[-1]['saldo_final'] if flujo_diario else saldo_actual
-        
+        total_ingresos = sum(d["ingresos"] for d in flujo_diario)
+        total_egresos = sum(d["egresos"] for d in flujo_diario)
+        saldo_final = flujo_diario[-1]["saldo_final"] if flujo_diario else saldo_actual
+
         return {
-            'fecha_inicio': fecha_inicio.isoformat(),
-            'fecha_fin': fecha_fin.isoformat(),
-            'saldo_inicial': float(saldo_actual),
-            'saldo_final': float(saldo_final),
-            'saldo_final_proyectado': float(saldo_final), # Alias
-            'total_ingresos': float(total_ingresos),
-            'total_ingresos_proyectados': float(total_ingresos), # Alias
-            'total_egresos': float(total_egresos),
-            'total_egresos_proyectados': float(total_egresos), # Alias
-            'flujo_neto': float(total_ingresos - total_egresos),
-            'dias_proyeccion': dias_proyeccion,
-            'flujo_diario': flujo_diario
+            "fecha_inicio": fecha_inicio.isoformat(),
+            "fecha_fin": fecha_fin.isoformat(),
+            "saldo_inicial": float(saldo_actual),
+            "saldo_final": float(saldo_final),
+            "saldo_final_proyectado": float(saldo_final),  # Alias
+            "total_ingresos": float(total_ingresos),
+            "total_ingresos_proyectados": float(total_ingresos),  # Alias
+            "total_egresos": float(total_egresos),
+            "total_egresos_proyectados": float(total_egresos),  # Alias
+            "flujo_neto": float(total_ingresos - total_egresos),
+            "dias_proyeccion": dias_proyeccion,
+            "flujo_diario": flujo_diario,
         }
-    
+
     def _obtener_saldo_actual(self) -> Decimal:
         """Obtiene el saldo actual en caja."""
         # 1. Obtener saldo base configurado (puede ser 0 para "empezar de cero")
         saldo_configurado = Decimal("0")
-        config_val = self.get_config('saldo_inicial')
+        config_val = self.get_config("saldo_inicial")
         if config_val:
             try:
                 saldo_configurado = Decimal(str(config_val))
-            except:
+            except Exception:
                 pass
-        
+
         # 2. Calcular saldo basado en préstamos y abonos
         query_prestamos = """
             SELECT COALESCE(SUM(monto), 0) FROM prestamos
@@ -117,15 +116,15 @@ class CashflowService:
         """
         row = execute_query(query_prestamos, one=True)
         capital_prestado = Decimal(str(row[0] or 0))
-        
+
         query_abonos = """
             SELECT COALESCE(SUM(monto), 0) FROM abonos
         """
         row = execute_query(query_abonos, one=True)
         total_abonado = Decimal(str(row[0] or 0))
-        
+
         saldo_calculado = total_abonado - capital_prestado
-        
+
         # 3. Sumar movimientos manuales de flujo de caja (ingresos - egresos)
         query_movimientos = """
             SELECT 
@@ -137,21 +136,18 @@ class CashflowService:
         try:
             row = execute_query(query_movimientos, one=True)
             saldo_movimientos = Decimal(str(row[0] or 0))
-        except:
+        except Exception:
             saldo_movimientos = Decimal("0")
-        
+
         # 4. Saldo final = Configurado + Calculado + Movimientos
         return saldo_configurado + saldo_calculado + saldo_movimientos
 
-    
     def _proyectar_ingresos_prestamos(
-        self, 
-        fecha_inicio: date, 
-        fecha_fin: date
+        self, fecha_inicio: date, fecha_fin: date
     ) -> List[Dict[str, Any]]:
         """Proyecta ingresos esperados de préstamos activos."""
         ingresos = []
-        
+
         # Obtener préstamos activos
         query = """
             SELECT id, nombre_cliente, monto, interes, fecha, 
@@ -160,7 +156,7 @@ class CashflowService:
             WHERE estado = 'activo'
         """
         prestamos = execute_query(query)
-        
+
         for p in prestamos:
             prestamo_id = p[0]
             cliente = p[1]
@@ -168,23 +164,29 @@ class CashflowService:
             interes = Decimal(str(p[3]))
             fecha_prestamo = self._parse_date(p[4])
             cuotas = p[5]
-            frecuencia = p[6] or 'mensual'
-            
+            frecuencia = p[6] or "mensual"
+
             # Calcular saldo pendiente
             saldo = self._obtener_saldo_prestamo(prestamo_id)
             if saldo <= 0:
                 continue
-            
+
             # Proyectar pagos
             pagos = self._proyectar_pagos_prestamo(
-                prestamo_id, cliente, saldo, interes,
-                fecha_prestamo, frecuencia, cuotas,
-                fecha_inicio, fecha_fin
+                prestamo_id,
+                cliente,
+                saldo,
+                interes,
+                fecha_prestamo,
+                frecuencia,
+                cuotas,
+                fecha_inicio,
+                fecha_fin,
             )
             ingresos.extend(pagos)
-        
+
         return ingresos
-    
+
     def _proyectar_pagos_prestamo(
         self,
         prestamo_id: int,
@@ -195,58 +197,58 @@ class CashflowService:
         frecuencia: str,
         cuotas: Optional[int],
         fecha_inicio: date,
-        fecha_fin: date
+        fecha_fin: date,
     ) -> List[Dict[str, Any]]:
         """Proyecta pagos futuros de un préstamo."""
         pagos = []
         dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
-        
+
         # Obtener última fecha de pago
         fecha_ultimo_pago = self._obtener_fecha_ultimo_pago(prestamo_id)
         if fecha_ultimo_pago is None:
             fecha_ultimo_pago = fecha_prestamo
-        
+
         # Calcular probabilidad de pago basada en historial
         prob_pago = self._calcular_probabilidad_pago(prestamo_id)
-        
+
         # Proyectar hasta que se agote el saldo o llegue a fecha_fin
         fecha_pago = fecha_ultimo_pago + timedelta(days=dias_periodo)
         saldo_restante = saldo
-        
+
         while fecha_pago <= fecha_fin and saldo_restante > 0:
             if fecha_pago >= fecha_inicio:
                 # Calcular cuota esperada
                 tasa_periodo = (interes * Decimal(str(dias_periodo))) / Decimal("30")
                 interes_periodo = saldo_restante * tasa_periodo
-                
+
                 if cuotas and cuotas > 0:
                     capital_cuota = saldo / Decimal(str(cuotas))
                 else:
                     capital_cuota = saldo_restante * Decimal("0.1")  # 10% estimado
-                
+
                 monto_esperado = capital_cuota + interes_periodo
-                
-                pagos.append({
-                    'fecha': fecha_pago.isoformat(),
-                    'prestamo_id': prestamo_id,
-                    'cliente': cliente,
-                    'monto': float(monto_esperado),
-                    'capital': float(capital_cuota),
-                    'interes': float(interes_periodo),
-                    'probabilidad': prob_pago,
-                    'tipo': 'INGRESO'
-                })
-                
+
+                pagos.append(
+                    {
+                        "fecha": fecha_pago.isoformat(),
+                        "prestamo_id": prestamo_id,
+                        "cliente": cliente,
+                        "monto": float(monto_esperado),
+                        "capital": float(capital_cuota),
+                        "interes": float(interes_periodo),
+                        "probabilidad": prob_pago,
+                        "tipo": "INGRESO",
+                    }
+                )
+
                 saldo_restante -= capital_cuota
-            
+
             fecha_pago += timedelta(days=dias_periodo)
-        
+
         return pagos
-    
+
     def _obtener_movimientos_proyectados(
-        self,
-        fecha_inicio: str,
-        fecha_fin: str
+        self, fecha_inicio: str, fecha_fin: str
     ) -> List[Dict[str, Any]]:
         """Obtiene movimientos manuales proyectados."""
         try:
@@ -259,152 +261,162 @@ class CashflowService:
                 ORDER BY fecha_movimiento
             """
             rows = execute_query(query, (fecha_inicio, fecha_fin))
-            
+
             return [
                 {
-                    'id': row[0],
-                    'fecha': row[1],
-                    'tipo': row[2],
-                    'concepto': row[3],
-                    'monto': float(row[4]),
-                    'cliente': row[5]
+                    "id": row[0],
+                    "fecha": row[1],
+                    "tipo": row[2],
+                    "concepto": row[3],
+                    "monto": float(row[4]),
+                    "cliente": row[5],
                 }
                 for row in rows
             ]
-        except:
+        except Exception:
             return []
-    
+
     def _construir_flujo_diario(
         self,
         fecha_inicio: date,
         dias: int,
         saldo_inicial: Decimal,
         ingresos: List[Dict],
-        movimientos: List[Dict]
+        movimientos: List[Dict],
     ) -> List[Dict[str, Any]]:
         """Construye el flujo de caja diario."""
         flujo = []
         saldo = saldo_inicial
-        
+
         # Agrupar ingresos por fecha
         ingresos_por_fecha = {}
         for ing in ingresos:
-            fecha = ing['fecha']
+            fecha = ing["fecha"]
             if fecha not in ingresos_por_fecha:
                 ingresos_por_fecha[fecha] = []
             ingresos_por_fecha[fecha].append(ing)
-        
+
         # Agrupar movimientos por fecha
         movimientos_por_fecha = {}
         for mov in movimientos:
-            fecha = mov['fecha']
+            fecha = mov["fecha"]
             if fecha not in movimientos_por_fecha:
                 movimientos_por_fecha[fecha] = []
             movimientos_por_fecha[fecha].append(mov)
-        
+
         for i in range(dias):
             fecha = (fecha_inicio + timedelta(days=i)).isoformat()
-            
+
             # Calcular ingresos del día
             ingresos_dia = ingresos_por_fecha.get(fecha, [])
-            total_ingresos = sum(ing['monto'] * ing.get('probabilidad', 1.0) for ing in ingresos_dia)
-            
+            total_ingresos = sum(
+                ing["monto"] * ing.get("probabilidad", 1.0) for ing in ingresos_dia
+            )
+
             # Calcular egresos del día
             movs_dia = movimientos_por_fecha.get(fecha, [])
-            egresos = sum(m['monto'] for m in movs_dia if m['tipo'] == 'EGRESO')
-            ingresos_manual = sum(m['monto'] for m in movs_dia if m['tipo'] == 'INGRESO')
-            
+            egresos = sum(m["monto"] for m in movs_dia if m["tipo"] == "EGRESO")
+            ingresos_manual = sum(
+                m["monto"] for m in movs_dia if m["tipo"] == "INGRESO"
+            )
+
             total_ingresos += ingresos_manual
-            
+
             # Registrar saldo inicial del día
             saldo_item_inicial = saldo
-            
+
             # Actualizar saldo
             saldo = saldo + Decimal(str(total_ingresos)) - Decimal(str(egresos))
-            
-            flujo.append({
-                'fecha': fecha,
-                'saldo_inicial': float(saldo_item_inicial.quantize(Decimal("0.01"))),
-                'ingresos': round(total_ingresos, 2),
-                'egresos': round(egresos, 2),
-                'saldo_final': float(saldo.quantize(Decimal("0.01"))),
-                'detalle_ingresos': ingresos_dia,
-                'detalle_movimientos': movs_dia,
-                'movimientos': movs_dia # Alias
-            })
-        
+
+            flujo.append(
+                {
+                    "fecha": fecha,
+                    "saldo_inicial": float(
+                        saldo_item_inicial.quantize(Decimal("0.01"))
+                    ),
+                    "ingresos": round(total_ingresos, 2),
+                    "egresos": round(egresos, 2),
+                    "saldo_final": float(saldo.quantize(Decimal("0.01"))),
+                    "detalle_ingresos": ingresos_dia,
+                    "detalle_movimientos": movs_dia,
+                    "movimientos": movs_dia,  # Alias
+                }
+            )
+
         return flujo
-    
+
     # =========================================================================
     # ALERTAS DE FLUJO DE CAJA
     # =========================================================================
-    
+
     def generar_alertas(self) -> List[Dict[str, Any]]:
         """
         Genera alertas basadas en el flujo de caja proyectado.
-        
+
         Returns:
             Lista de alertas
         """
         alertas = []
-        dias_config = self.get_config('dias_proyeccion')
+        dias_config = self.get_config("dias_proyeccion")
         dias = int(dias_config) if dias_config else 90
         flujo = self.calcular_flujo_proyectado(dias)
-        
+
         # Alerta de saldo negativo
-        for dia in flujo['flujo_diario']:
-            if dia['saldo_final'] < 0:
-                alertas.append({
-                    'tipo': 'SALDO_NEGATIVO',
-                    'prioridad': 'ALTA',
-                    'fecha': dia['fecha'],
-                    'mensaje': f"Saldo negativo proyectado: ${dia['saldo_final']:,.2f}",
-                    'monto': dia['saldo_final']
-                })
+        for dia in flujo["flujo_diario"]:
+            if dia["saldo_final"] < 0:
+                alertas.append(
+                    {
+                        "tipo": "SALDO_NEGATIVO",
+                        "prioridad": "ALTA",
+                        "fecha": dia["fecha"],
+                        "mensaje": f"Saldo negativo proyectado: ${dia['saldo_final']:,.2f}",
+                        "monto": dia["saldo_final"],
+                    }
+                )
                 break  # Solo primera ocurrencia
-        
+
         # Alerta de bajo saldo (menos de X)
         umbral_bajo = 1000000  # 1M
-        for dia in flujo['flujo_diario'][:30]:  # Próximos 30 días
-            if 0 < dia['saldo_final'] < umbral_bajo:
-                alertas.append({
-                    'tipo': 'SALDO_BAJO',
-                    'prioridad': 'MEDIA',
-                    'fecha': dia['fecha'],
-                    'mensaje': f"Saldo bajo proyectado: ${dia['saldo_final']:,.2f}",
-                    'monto': dia['saldo_final']
-                })
+        for dia in flujo["flujo_diario"][:30]:  # Próximos 30 días
+            if 0 < dia["saldo_final"] < umbral_bajo:
+                alertas.append(
+                    {
+                        "tipo": "SALDO_BAJO",
+                        "prioridad": "MEDIA",
+                        "fecha": dia["fecha"],
+                        "mensaje": f"Saldo bajo proyectado: ${dia['saldo_final']:,.2f}",
+                        "monto": dia["saldo_final"],
+                    }
+                )
                 break
-        
+
         return alertas
-    
+
     def fecha_para_objetivo_liquidez(
-        self,
-        monto_objetivo: float,
-        dias_proyeccion: int = 365
+        self, monto_objetivo: float, dias_proyeccion: int = 365
     ) -> Optional[str]:
         """
         Calcula cuándo se alcanzará un monto objetivo.
-        
+
         Args:
             monto_objetivo: Monto a alcanzar
             dias_proyeccion: Días máximos a proyectar
-            
+
         Returns:
             Fecha en formato ISO o None si no se alcanza
         """
         flujo = self.calcular_flujo_proyectado(dias_proyeccion)
-        
-        for dia in flujo['flujo_diario']:
-            if dia['saldo_final'] >= monto_objetivo:
-                return dia['fecha']
-        
+
+        for dia in flujo["flujo_diario"]:
+            if dia["saldo_final"] >= monto_objetivo:
+                return dia["fecha"]
+
         return None
-    
+
     # =========================================================================
     # MOVIMIENTOS MANUALES
     # =========================================================================
-    
+
     def registrar_movimiento(
         self,
         fecha: str,
@@ -412,11 +424,11 @@ class CashflowService:
         concepto: str,
         monto: float,
         cliente: str = None,
-        observaciones: str = None
+        observaciones: str = None,
     ) -> int:
         """
         Registra un movimiento manual proyectado.
-        
+
         Args:
             fecha: Fecha del movimiento (YYYY-MM-DD)
             tipo: 'INGRESO' o 'EGRESO'
@@ -424,7 +436,7 @@ class CashflowService:
             monto: Monto
             cliente: Cliente asociado (opcional)
             observaciones: Notas adicionales
-            
+
         Returns:
             ID del movimiento creado
         """
@@ -434,28 +446,28 @@ class CashflowService:
              cliente_nombre, observaciones, es_automatico, esta_obsoleto)
             VALUES (?, ?, ?, ?, ?, ?, 0, 0)
         """
-        return execute_write(query, (
-            fecha, tipo, concepto, monto, cliente, observaciones
-        ))
-    
+        return execute_write(
+            query, (fecha, tipo, concepto, monto, cliente, observaciones)
+        )
+
     def eliminar_movimiento(self, movimiento_id: int) -> bool:
         """
         Elimina un movimiento proyectado.
-        
+
         Args:
             movimiento_id: ID del movimiento
-            
+
         Returns:
             True si se eliminó
         """
         query = "DELETE FROM movimientos_flujo_caja WHERE id = ? AND es_automatico = 0"
         affected = execute_write(query, (movimiento_id,))
         return affected > 0
-    
+
     # =========================================================================
     # MÉTODOS AUXILIARES
     # =========================================================================
-    
+
     def _obtener_saldo_prestamo(self, prestamo_id: int) -> Decimal:
         """Obtiene el saldo pendiente de un préstamo."""
         query = """
@@ -477,7 +489,7 @@ class CashflowService:
         if row:
             return max(Decimal("0"), Decimal(str(row[0] or 0)))
         return Decimal("0")
-    
+
     def _obtener_fecha_ultimo_pago(self, prestamo_id: int) -> Optional[date]:
         """Obtiene la fecha del último pago."""
         query = """
@@ -489,7 +501,7 @@ class CashflowService:
         if row and row[0]:
             return self._parse_date(row[0])
         return None
-    
+
     def _calcular_probabilidad_pago(self, prestamo_id: int) -> float:
         """Calcula la probabilidad de pago basada en historial."""
         query = """
@@ -499,7 +511,7 @@ class CashflowService:
         """
         row = execute_query(query, (prestamo_id,), one=True)
         num_pagos = row[0] or 0
-        
+
         # Más pagos = mayor probabilidad
         if num_pagos >= 6:
             return 0.95
@@ -509,7 +521,7 @@ class CashflowService:
             return 0.70
         else:
             return 0.50
-    
+
     @staticmethod
     def _parse_date(value) -> Optional[date]:
         """Parsea una fecha."""
@@ -525,30 +537,37 @@ class CashflowService:
             except ValueError:
                 return None
         return None
+
     def get_summary(self) -> Dict[str, Any]:
         """
         Obtiene un resumen rápido del estado del flujo de caja.
         """
         # Leer días de proyección desde configuración (default: 90)
-        dias_config = self.get_config('dias_proyeccion')
+        dias_config = self.get_config("dias_proyeccion")
         dias_horizonte = int(dias_config) if dias_config else 90
         flujo = self.calcular_flujo_proyectado(dias_horizonte)
         alertas_db = self.get_active_alerts()
-        
+
         # Calcular intereses 30d y totales
         intereses_totales = 0
         intereses_30d = 0
         fecha_30d = (date.today() + timedelta(days=30)).isoformat()
-        
-        for dia in flujo['flujo_diario']:
-            intereses_dia = sum(ing.get('interes', 0) * ing.get('probabilidad', 1.0) 
-                              for ing in dia.get('detalle_ingresos', []))
+
+        for dia in flujo["flujo_diario"]:
+            intereses_dia = sum(
+                ing.get("interes", 0) * ing.get("probabilidad", 1.0)
+                for ing in dia.get("detalle_ingresos", [])
+            )
             intereses_totales += intereses_dia
-            if dia['fecha'] <= fecha_30d:
+            if dia["fecha"] <= fecha_30d:
                 intereses_30d += intereses_dia
 
-        saldo_minimo = min([d['saldo_final'] for d in flujo['flujo_diario']]) if flujo['flujo_diario'] else flujo['saldo_inicial']
-        
+        saldo_minimo = (
+            min([d["saldo_final"] for d in flujo["flujo_diario"]])
+            if flujo["flujo_diario"]
+            else flujo["saldo_inicial"]
+        )
+
         # Determinar salud financiera
         salud = "SALUDABLE"
         if saldo_minimo < 0:
@@ -557,76 +576,83 @@ class CashflowService:
             salud = "RIESGO"
         elif saldo_minimo < 3000000:
             salud = "PRECAUCION"
-            
+
         return {
-            'saldo_inicial': float(flujo['saldo_inicial']),
-            'saldo_final_proyectado': float(flujo['saldo_final']),
-            'intereses_30d': float(intereses_30d),
-            'intereses_totales': float(intereses_totales),
-            'total_ingresos': float(flujo['total_ingresos']),
-            'total_egresos': float(flujo['total_egresos']),
-            'saldo_minimo': float(saldo_minimo),
-            'dias_proyeccion': dias_horizonte,
-            'salud_financiera': salud,
-            'alertas_activas': len(alertas_db),
-            'alertas_criticas': len([a for a in alertas_db if a.get('prioridad') in ['ALTA', 3]]),
-            'monto_critico': float(saldo_minimo)
+            "saldo_inicial": float(flujo["saldo_inicial"]),
+            "saldo_final_proyectado": float(flujo["saldo_final"]),
+            "intereses_30d": float(intereses_30d),
+            "intereses_totales": float(intereses_totales),
+            "total_ingresos": float(flujo["total_ingresos"]),
+            "total_egresos": float(flujo["total_egresos"]),
+            "saldo_minimo": float(saldo_minimo),
+            "dias_proyeccion": dias_horizonte,
+            "salud_financiera": salud,
+            "alertas_activas": len(alertas_db),
+            "alertas_criticas": len(
+                [a for a in alertas_db if a.get("prioridad") in ["ALTA", 3]]
+            ),
+            "monto_critico": float(saldo_minimo),
         }
 
     def get_weekly_flow(self) -> List[Dict[str, Any]]:
         """
         Obtiene el flujo agrupado por semanas.
         """
-        dias_config = self.get_config('dias_proyeccion')
+        dias_config = self.get_config("dias_proyeccion")
         dias = int(dias_config) if dias_config else 60
-        flujo = self.calcular_flujo_proyectado(dias)['flujo_diario']
+        flujo = self.calcular_flujo_proyectado(dias)["flujo_diario"]
         semanas = []
-        
+
         for i in range(0, len(flujo), 7):
-            semana_data = flujo[i:i+7]
-            if not semana_data: break
-            
-            semanas.append({
-                'fecha_inicio': semana_data[0]['fecha'],
-                'ingresos': sum(d['ingresos'] for d in semana_data),
-                'egresos': sum(d['egresos'] for d in semana_data),
-                'saldo': semana_data[-1]['saldo_final']
-            })
-            
+            semana_data = flujo[i : i + 7]
+            if not semana_data:
+                break
+
+            semanas.append(
+                {
+                    "fecha_inicio": semana_data[0]["fecha"],
+                    "ingresos": sum(d["ingresos"] for d in semana_data),
+                    "egresos": sum(d["egresos"] for d in semana_data),
+                    "saldo": semana_data[-1]["saldo_final"],
+                }
+            )
+
         return semanas
 
-    def analyze_loan_capacity(self, monto: float, fecha_entrega: str, solo_intereses: bool = False) -> Dict[str, Any]:
+    def analyze_loan_capacity(
+        self, monto: float, fecha_entrega: str, solo_intereses: bool = False
+    ) -> Dict[str, Any]:
         """
         Analiza si hay liquidez para otorgar un préstamo.
-        
+
         Args:
             monto: Monto del préstamo a analizar
             fecha_entrega: Fecha propuesta para entregar el préstamo
             solo_intereses: Si True, solo considera los intereses proyectados (no capital)
         """
-        dias_config = self.get_config('dias_proyeccion')
+        dias_config = self.get_config("dias_proyeccion")
         dias = int(dias_config) if dias_config else 90
         flujo = self.calcular_flujo_proyectado(dias)
-        
+
         # Calcular liquidez hasta la fecha de entrega
-        liquidez_en_fecha = flujo['saldo_inicial']
+        liquidez_en_fecha = flujo["saldo_inicial"]
         intereses_acumulados = 0
         egresos_hasta_fecha = 0
-        
-        for dia in flujo['flujo_diario']:
-            if dia['fecha'] <= fecha_entrega:
+
+        for dia in flujo["flujo_diario"]:
+            if dia["fecha"] <= fecha_entrega:
                 # Acumular intereses de ese día
                 intereses_dia = sum(
-                    ing.get('interes', 0) * ing.get('probabilidad', 1.0)
-                    for ing in dia.get('detalle_ingresos', [])
+                    ing.get("interes", 0) * ing.get("probabilidad", 1.0)
+                    for ing in dia.get("detalle_ingresos", [])
                 )
                 intereses_acumulados += intereses_dia
-                egresos_hasta_fecha += dia.get('egresos', 0)
-                
-            if dia['fecha'] == fecha_entrega:
-                liquidez_en_fecha = dia['saldo_final']
+                egresos_hasta_fecha += dia.get("egresos", 0)
+
+            if dia["fecha"] == fecha_entrega:
+                liquidez_en_fecha = dia["saldo_final"]
                 break
-        
+
         # Determinar viabilidad según el tipo de análisis
         if solo_intereses:
             # Solo usar intereses proyectados para financiar el préstamo
@@ -638,7 +664,7 @@ class CashflowService:
             disponible = liquidez_en_fecha
             puede_otorgar = liquidez_en_fecha >= monto
             mensaje_tipo = "Con liquidez total"
-        
+
         # Determinar nivel de riesgo
         if puede_otorgar and disponible >= monto * 1.5:
             nivel_riesgo = "BAJO"
@@ -648,34 +674,44 @@ class CashflowService:
             nivel_riesgo = "ALTO"
         else:
             nivel_riesgo = "CRITICO"
-        
+
         # Generar recomendaciones
         recomendaciones = []
         alternativas = []
-        
+
         if puede_otorgar:
-            recomendaciones.append(f"{mensaje_tipo}: hay fondos suficientes para este préstamo.")
+            recomendaciones.append(
+                f"{mensaje_tipo}: hay fondos suficientes para este préstamo."
+            )
             if nivel_riesgo in ("ALTO", "MEDIO"):
-                recomendaciones.append("Considera asegurar algunos cobros antes de la entrega.")
+                recomendaciones.append(
+                    "Considera asegurar algunos cobros antes de la entrega."
+                )
         else:
             faltante = monto - disponible
-            recomendaciones.append(f"Faltan ${faltante:,.0f} para cubrir este préstamo.")
+            recomendaciones.append(
+                f"Faltan ${faltante:,.0f} para cubrir este préstamo."
+            )
             if not solo_intereses and intereses_acumulados > 0:
-                alternativas.append(f"Máximo prestable con intereses: ${intereses_acumulados:,.0f}")
-            alternativas.append("Postergar la fecha de entrega para acumular más liquidez.")
-        
+                alternativas.append(
+                    f"Máximo prestable con intereses: ${intereses_acumulados:,.0f}"
+                )
+            alternativas.append(
+                "Postergar la fecha de entrega para acumular más liquidez."
+            )
+
         return {
-            'es_viable': puede_otorgar,
-            'nivel_riesgo': nivel_riesgo,
-            'monto_solicitado': monto,
-            'liquidez_proyectada_fecha': liquidez_en_fecha,
-            'intereses_hasta_fecha': intereses_acumulados,
-            'egresos_esperados_hasta_fecha': egresos_hasta_fecha,
-            'liquidez_despues_prestamo': disponible - monto,
-            'solo_intereses': solo_intereses,
-            'mensaje': f"{mensaje_tipo}: {'Viable' if puede_otorgar else 'No viable'}",
-            'recomendaciones': recomendaciones,
-            'alternativas': alternativas
+            "es_viable": puede_otorgar,
+            "nivel_riesgo": nivel_riesgo,
+            "monto_solicitado": monto,
+            "liquidez_proyectada_fecha": liquidez_en_fecha,
+            "intereses_hasta_fecha": intereses_acumulados,
+            "egresos_esperados_hasta_fecha": egresos_hasta_fecha,
+            "liquidez_despues_prestamo": disponible - monto,
+            "solo_intereses": solo_intereses,
+            "mensaje": f"{mensaje_tipo}: {'Viable' if puede_otorgar else 'No viable'}",
+            "recomendaciones": recomendaciones,
+            "alternativas": alternativas,
         }
 
     def get_active_alerts(self) -> List[Dict[str, Any]]:
@@ -684,28 +720,32 @@ class CashflowService:
         """
         query = "SELECT * FROM alertas_flujo_caja WHERE leida = 0 ORDER BY fecha DESC"
         rows = execute_query(query)
-        
+
         alertas = []
         for r in rows:
-            if hasattr(r, 'keys'):
+            if hasattr(r, "keys"):
                 d = dict(r)
-                alertas.append({
-                    'id': d.get('id'),
-                    'tipo_alerta': d.get('tipo'),
-                    'titulo': d.get('tipo', 'Alerta').replace('_', ' ').title(),
-                    'mensaje': d.get('mensaje'),
-                    'fecha_alerta': d.get('fecha'),
-                    'prioridad': d.get('prioridad', 'MEDIA')
-                })
+                alertas.append(
+                    {
+                        "id": d.get("id"),
+                        "tipo_alerta": d.get("tipo"),
+                        "titulo": d.get("tipo", "Alerta").replace("_", " ").title(),
+                        "mensaje": d.get("mensaje"),
+                        "fecha_alerta": d.get("fecha"),
+                        "prioridad": d.get("prioridad", "MEDIA"),
+                    }
+                )
             else:
-                alertas.append({
-                    'id': r[0],
-                    'tipo_alerta': r[1],
-                    'titulo': str(r[1]).replace('_', ' ').title(),
-                    'mensaje': r[3],
-                    'fecha_alerta': r[4],
-                    'prioridad': r[2]
-                })
+                alertas.append(
+                    {
+                        "id": r[0],
+                        "tipo_alerta": r[1],
+                        "titulo": str(r[1]).replace("_", " ").title(),
+                        "mensaje": r[3],
+                        "fecha_alerta": r[4],
+                        "prioridad": r[2],
+                    }
+                )
         return alertas
 
     def mark_alert_read(self, alerta_id: int) -> bool:
@@ -729,17 +769,19 @@ class CashflowService:
         """
         return execute_write(query, (f"cashflow_{clave}", valor)) > 0
 
-    def get_target_liquidity_date(self, target: float, solo_intereses: bool = False) -> Optional[str]:
+    def get_target_liquidity_date(
+        self, target: float, solo_intereses: bool = False
+    ) -> Optional[str]:
         """
         Calcula la fecha estimada para alcanzar un objetivo de liquidez.
         """
         flujo = self.calcular_flujo_proyectado(365)
-        for dia in flujo['flujo_diario']:
-            monto = dia['saldo_final']
-            # Simplificación: si es solo intereses, podríamos necesitar más lógica, 
+        for dia in flujo["flujo_diario"]:
+            monto = dia["saldo_final"]
+            # Simplificación: si es solo intereses, podríamos necesitar más lógica,
             # pero por ahora usamos el saldo final como aproximación o ajustamos.
             if monto >= target:
-                return dia['fecha']
+                return dia["fecha"]
         return None
 
 

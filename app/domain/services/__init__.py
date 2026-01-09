@@ -18,45 +18,29 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from app.domain.services.financial import (
-    FinancialService,
-    get_financial_service
-)
-from app.domain.services.risk import (
-    RiskService,
-    get_risk_service
-)
-from app.domain.services.statistics import (
-    StatisticsService,
-    get_statistics_service
-)
-from app.domain.services.cashflow import (
-    CashflowService,
-    get_cashflow_service
-)
+from app.domain.services.financial import FinancialService, get_financial_service
+from app.domain.services.risk import RiskService, get_risk_service
+from app.domain.services.statistics import StatisticsService, get_statistics_service
+from app.domain.services.cashflow import CashflowService, get_cashflow_service
 from app.domain.services.consolidation import (
     ConsolidationService,
-    get_consolidation_service
+    get_consolidation_service,
 )
 
 __all__ = [
     # Financiero
-    'FinancialService',
-    'get_financial_service',
-    
+    "FinancialService",
+    "get_financial_service",
     # Riesgo
-    'RiskService',
-    'get_risk_service',
-    
+    "RiskService",
+    "get_risk_service",
     # Estadísticas
-    'StatisticsService',
-    'get_statistics_service',
-    
+    "StatisticsService",
+    "get_statistics_service",
     # Flujo de Caja
-    'CashflowService',
-    'get_cashflow_service',
-    
+    "CashflowService",
+    "get_cashflow_service",
     # Consolidación y Refinanciamiento
-    'ConsolidationService',
-    'get_consolidation_service',
+    "ConsolidationService",
+    "get_consolidation_service",
 ]

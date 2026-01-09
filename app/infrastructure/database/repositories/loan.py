@@ -17,16 +17,11 @@ import logging
 
 from app.infrastructure.database.repositories.base import BaseRepository
 from app.infrastructure.database.connection import (
-    get_connection,
     get_transaction,
     execute_query,
-    execute_write
+    execute_write,
 )
-from app.domain.entities import (
-    Prestamo,
-    EstadoPrestamo,
-    FrecuenciaPago
-)
+from app.domain.entities import Prestamo, EstadoPrestamo, FrecuenciaPago
 
 logger = logging.getLogger(__name__)
 
@@ -34,26 +29,31 @@ logger = logging.getLogger(__name__)
 class LoanRepository(BaseRepository[Prestamo]):
     """
     Repositorio para operaciones con préstamos.
-    
+
     Maneja todas las operaciones CRUD y consultas especializadas
     para la entidad Prestamo.
     """
-    
+
     table_name = "prestamos"
     entity_class = Prestamo
-    
+
     def _row_to_entity(self, row: Any) -> Prestamo:
         """Convierte una fila de BD a entidad Prestamo."""
+
         # Helper para conversión segura a Decimal
         def to_decimal(val):
             if val is None:
                 return Decimal("0")
             return Decimal(str(val))
-        
+
         # Convertir cuotas 0 a None (para préstamos creados offline)
-        cuotas_raw = row['cuotas'] if hasattr(row, 'keys') else (row[6] if len(row) > 6 else None)
+        cuotas_raw = (
+            row["cuotas"]
+            if hasattr(row, "keys")
+            else (row[6] if len(row) > 6 else None)
+        )
         # Manejar casos: None, string vacío, "0", 0, etc.
-        if cuotas_raw is None or cuotas_raw == '' or cuotas_raw == 'None':
+        if cuotas_raw is None or cuotas_raw == "" or cuotas_raw == "None":
             cuotas = None
         else:
             try:
@@ -63,39 +63,53 @@ class LoanRepository(BaseRepository[Prestamo]):
                 cuotas = None
 
         return Prestamo(
-            id=row['id'] if hasattr(row, 'keys') else row[0],
-            nombre_cliente=row['nombre_cliente'] if hasattr(row, 'keys') else row[1],
-            monto=to_decimal(row['monto'] if hasattr(row, 'keys') else row[2]),
-            interes=to_decimal(row['interes'] if hasattr(row, 'keys') else row[3]),
-            fecha=self._parse_date(row['fecha'] if hasattr(row, 'keys') else row[4]),
-            observaciones=row['observaciones'] if hasattr(row, 'keys') else row[5] or "",
+            id=row["id"] if hasattr(row, "keys") else row[0],
+            nombre_cliente=row["nombre_cliente"] if hasattr(row, "keys") else row[1],
+            monto=to_decimal(row["monto"] if hasattr(row, "keys") else row[2]),
+            interes=to_decimal(row["interes"] if hasattr(row, "keys") else row[3]),
+            fecha=self._parse_date(row["fecha"] if hasattr(row, "keys") else row[4]),
+            observaciones=(
+                row["observaciones"] if hasattr(row, "keys") else row[5] or ""
+            ),
             cuotas=cuotas,
             frecuencia_pago=self._parse_frecuencia(
-                row['frecuencia_pago'] if hasattr(row, 'keys') else (row[7] if len(row) > 7 else None)
+                row["frecuencia_pago"]
+                if hasattr(row, "keys")
+                else (row[7] if len(row) > 7 else None)
             ),
             fecha_vencimiento=self._parse_date(
-                row['fecha_vencimiento'] if hasattr(row, 'keys') else (row[8] if len(row) > 8 else None)
+                row["fecha_vencimiento"]
+                if hasattr(row, "keys")
+                else (row[8] if len(row) > 8 else None)
             ),
             estado=self._parse_estado(
-                row['estado'] if hasattr(row, 'keys') else (row[9] if len(row) > 9 else None)
-            )
+                row["estado"]
+                if hasattr(row, "keys")
+                else (row[9] if len(row) > 9 else None)
+            ),
         )
-    
+
     def _entity_to_dict(self, entity: Prestamo) -> Dict[str, Any]:
         """Convierte entidad Prestamo a diccionario para BD."""
         return {
-            'id': entity.id,
-            'nombre_cliente': entity.nombre_cliente,
-            'monto': float(entity.monto),
-            'interes': float(entity.interes),
-            'fecha': entity.fecha.isoformat() if entity.fecha else None,
-            'observaciones': entity.observaciones,
-            'cuotas': entity.cuotas,
-            'frecuencia_pago': entity.frecuencia_pago.value if entity.frecuencia_pago else 'mensual',
-            'fecha_vencimiento': entity.fecha_vencimiento.isoformat() if entity.fecha_vencimiento else None,
-            'estado': entity.estado.value if entity.estado else 'activo'
+            "id": entity.id,
+            "nombre_cliente": entity.nombre_cliente,
+            "monto": float(entity.monto),
+            "interes": float(entity.interes),
+            "fecha": entity.fecha.isoformat() if entity.fecha else None,
+            "observaciones": entity.observaciones,
+            "cuotas": entity.cuotas,
+            "frecuencia_pago": (
+                entity.frecuencia_pago.value if entity.frecuencia_pago else "mensual"
+            ),
+            "fecha_vencimiento": (
+                entity.fecha_vencimiento.isoformat()
+                if entity.fecha_vencimiento
+                else None
+            ),
+            "estado": entity.estado.value if entity.estado else "activo",
         }
-    
+
     @staticmethod
     def _parse_date(value) -> Optional[date]:
         """Parsea una fecha de varios formatos."""
@@ -111,7 +125,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             except ValueError:
                 return None
         return None
-    
+
     @staticmethod
     def _parse_frecuencia(value) -> FrecuenciaPago:
         """Parsea frecuencia de pago."""
@@ -123,7 +137,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             return FrecuenciaPago(value)
         except ValueError:
             return FrecuenciaPago.MENSUAL
-    
+
     @staticmethod
     def _parse_estado(value) -> EstadoPrestamo:
         """Parsea estado de préstamo."""
@@ -135,15 +149,17 @@ class LoanRepository(BaseRepository[Prestamo]):
             return EstadoPrestamo(value)
         except ValueError:
             return EstadoPrestamo.ACTIVO
-    
+
     # =========================================================================
     # OPERACIONES ESPECIALIZADAS DE LECTURA
     # =========================================================================
-    
-    def get_all(self, limit: int = 1000, offset: int = 0, include_all_states: bool = False) -> List[Prestamo]:
+
+    def get_all(
+        self, limit: int = 1000, offset: int = 0, include_all_states: bool = False
+    ) -> List[Prestamo]:
         """
         Obtiene todos los préstamos con paginación, ordenados por ID descendente.
-        
+
         Args:
             limit: Límite de resultados
             offset: Offset para paginación
@@ -162,7 +178,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             """
         rows = execute_query(query, (limit, offset))
         return [self._row_to_entity(row) for row in rows]
-    
+
     def get_paginated_with_count(
         self,
         page: int = 1,
@@ -170,14 +186,14 @@ class LoanRepository(BaseRepository[Prestamo]):
         include_all_states: bool = False,
         search: str = "",
         frecuencia: str = "",
-        estado_filtro: str = "todos"
+        estado_filtro: str = "todos",
     ) -> tuple:
         """
         Obtiene préstamos paginados con conteo total.
-        
+
         OPTIMIZACIÓN: Usa LIMIT/OFFSET a nivel SQL para evitar cargar
         toda la base de datos en memoria.
-        
+
         Args:
             page: Número de página (1-indexed)
             per_page: Resultados por página
@@ -185,53 +201,58 @@ class LoanRepository(BaseRepository[Prestamo]):
             search: Búsqueda por nombre de cliente
             frecuencia: Filtro por frecuencia de pago
             estado_filtro: Filtro por estado ('todos', 'activos', 'pagados', etc.)
-            
+
         Returns:
             Tupla (lista_prestamos, total_count, total_pages)
         """
         # Construir condiciones WHERE dinámicamente
         conditions = []
         params = []
-        
+
         # Filtro de estados especiales
-        if not include_all_states and estado_filtro not in ('consolidados', 'refinanciados'):
-            conditions.append("COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')")
-        
+        if not include_all_states and estado_filtro not in (
+            "consolidados",
+            "refinanciados",
+        ):
+            conditions.append(
+                "COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')"
+            )
+
         # Filtro por estado específico
-        if estado_filtro == 'activos':
+        if estado_filtro == "activos":
             conditions.append("estado = 'activo'")
-        elif estado_filtro == 'pagados':
+        elif estado_filtro == "pagados":
             conditions.append("estado = 'pagado'")
-        elif estado_filtro == 'consolidados':
+        elif estado_filtro == "consolidados":
             conditions.append("estado = 'consolidado'")
-        elif estado_filtro == 'refinanciados':
+        elif estado_filtro == "refinanciados":
             conditions.append("estado = 'refinanciado'")
-        
+
         # Búsqueda por nombre
         if search:
             conditions.append("LOWER(nombre_cliente) LIKE ?")
             params.append(f"%{search.lower()}%")
-        
+
         # Filtro por frecuencia
         if frecuencia:
             conditions.append("frecuencia_pago = ?")
             params.append(frecuencia)
-        
+
         # Construir WHERE clause
         where_clause = ""
         if conditions:
             where_clause = "WHERE " + " AND ".join(conditions)
-        
+
         # Query para contar total
         count_query = f"SELECT COUNT(*) FROM {self.table_name} {where_clause}"
         count_result = execute_query(count_query, tuple(params), one=True)
         total_count = count_result[0] if count_result else 0
-        
+
         # Calcular paginación
         total_pages = (total_count + per_page - 1) // per_page if total_count > 0 else 1
         page = max(1, min(page, total_pages))
         offset = (page - 1) * per_page
-        
+
         # Query para obtener datos paginados
         data_query = f"""
             SELECT * FROM {self.table_name} 
@@ -241,15 +262,15 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         data_params = tuple(params) + (per_page, offset)
         rows = execute_query(data_query, data_params)
-        
+
         prestamos = [self._row_to_entity(row) for row in rows]
-        
+
         return prestamos, total_count, total_pages
 
     def get_active_loans(self) -> List[Prestamo]:
         """
         Obtiene todos los préstamos activos (excluyendo pagados, refinanciados y consolidados).
-        
+
         Returns:
             Lista de préstamos con estado 'activo' únicamente
         """
@@ -260,19 +281,17 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         rows = execute_query(query)
         return [self._row_to_entity(row) for row in rows]
-    
+
     def get_by_client(
-        self, 
-        nombre_cliente: str, 
-        include_refinanced: bool = False
+        self, nombre_cliente: str, include_refinanced: bool = False
     ) -> List[Prestamo]:
         """
         Obtiene préstamos de un cliente específico.
-        
+
         Args:
             nombre_cliente: Nombre del cliente
             include_refinanced: Si incluir préstamos refinanciados
-            
+
         Returns:
             Lista de préstamos del cliente
         """
@@ -288,31 +307,31 @@ class LoanRepository(BaseRepository[Prestamo]):
                 WHERE LOWER(nombre_cliente) = LOWER(?) AND estado NOT IN ('refinanciado', 'consolidado')
                 ORDER BY fecha DESC
             """
-        
+
         rows = execute_query(query, (nombre_cliente,))
         return [self._row_to_entity(row) for row in rows]
-    
+
     def get_by_status(self, estado: EstadoPrestamo) -> List[Prestamo]:
         """
         Obtiene préstamos por estado.
-        
+
         Args:
             estado: Estado a filtrar
-            
+
         Returns:
             Lista de préstamos con ese estado
         """
         query = "SELECT * FROM prestamos WHERE estado = ? ORDER BY fecha DESC"
         rows = execute_query(query, (estado.value,))
         return [self._row_to_entity(row) for row in rows]
-    
+
     def get_expiring_soon(self, days: int = 3) -> List[Prestamo]:
         """
         Obtiene préstamos próximos a vencer.
-        
+
         Args:
             days: Días de anticipación
-            
+
         Returns:
             Lista de préstamos próximos a vencer
         """
@@ -326,11 +345,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         rows = execute_query(query, (days,))
         return [self._row_to_entity(row) for row in rows]
-    
+
     def get_overdue(self) -> List[Prestamo]:
         """
         Obtiene préstamos vencidos (con saldo pendiente).
-        
+
         Returns:
             Lista de préstamos vencidos
         """
@@ -343,11 +362,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         rows = execute_query(query)
         return [self._row_to_entity(row) for row in rows]
-    
+
     def get_unique_clients(self) -> List[str]:
         """
         Obtiene lista de clientes únicos.
-        
+
         Returns:
             Lista de nombres de clientes
         """
@@ -358,11 +377,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         rows = execute_query(query)
         return [row[0] for row in rows]
-    
+
     def count_by_status(self) -> Dict[str, int]:
         """
         Cuenta préstamos por estado.
-        
+
         Returns:
             Diccionario con conteos por estado
         """
@@ -372,12 +391,12 @@ class LoanRepository(BaseRepository[Prestamo]):
             GROUP BY estado
         """
         rows = execute_query(query)
-        return {row[0] or 'activo': row[1] for row in rows}
-    
+        return {row[0] or "activo": row[1] for row in rows}
+
     def get_total_invested(self) -> Decimal:
         """
         Obtiene el total de capital invertido en préstamos activos.
-        
+
         Returns:
             Suma total de montos
         """
@@ -388,11 +407,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         row = execute_query(query, one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
-    
+
     def get_loans_this_month(self) -> int:
         """
         Cuenta préstamos entregados este mes.
-        
+
         Returns:
             Número de préstamos
         """
@@ -402,11 +421,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         row = execute_query(query, one=True)
         return row[0] if row else 0
-    
+
     # =========================================================================
     # OPERACIONES DE ESCRITURA ESPECIALIZADAS
     # =========================================================================
-    
+
     def create_loan(
         self,
         nombre_cliente: str,
@@ -416,11 +435,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         observaciones: str = "",
         cuotas: Optional[int] = None,
         frecuencia_pago: str = "mensual",
-        fecha_vencimiento: Optional[str] = None
+        fecha_vencimiento: Optional[str] = None,
     ) -> int:
         """
         Crea un nuevo préstamo.
-        
+
         Args:
             nombre_cliente: Nombre del cliente
             monto: Monto del préstamo
@@ -430,7 +449,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             cuotas: Número de cuotas (opcional)
             frecuencia_pago: Frecuencia de pago
             fecha_vencimiento: Fecha de vencimiento (opcional)
-            
+
         Returns:
             ID del préstamo creado
         """
@@ -441,15 +460,23 @@ class LoanRepository(BaseRepository[Prestamo]):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'activo')
         """
         params = (
-            nombre_cliente, monto, interes, fecha, observaciones,
-            cuotas, frecuencia_pago, fecha_vencimiento
+            nombre_cliente,
+            monto,
+            interes,
+            fecha,
+            observaciones,
+            cuotas,
+            frecuencia_pago,
+            fecha_vencimiento,
         )
-        
+
         loan_id = execute_write(query, params)
-        logger.info(f"Préstamo creado: ID={loan_id}, Cliente={nombre_cliente}, Monto={monto}")
-        
+        logger.info(
+            f"Préstamo creado: ID={loan_id}, Cliente={nombre_cliente}, Monto={monto}"
+        )
+
         return loan_id
-    
+
     def update_loan(
         self,
         loan_id: int,
@@ -460,11 +487,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         observaciones: str = "",
         cuotas: Optional[int] = None,
         frecuencia_pago: str = "mensual",
-        fecha_vencimiento: Optional[str] = None
+        fecha_vencimiento: Optional[str] = None,
     ) -> bool:
         """
         Actualiza un préstamo existente.
-        
+
         Returns:
             True si se actualizó, False si no existía
         """
@@ -481,127 +508,134 @@ class LoanRepository(BaseRepository[Prestamo]):
             WHERE id = ?
         """
         params = (
-            nombre_cliente, monto, interes, fecha, observaciones,
-            cuotas, frecuencia_pago, fecha_vencimiento, loan_id
+            nombre_cliente,
+            monto,
+            interes,
+            fecha,
+            observaciones,
+            cuotas,
+            frecuencia_pago,
+            fecha_vencimiento,
+            loan_id,
         )
-        
+
         affected = execute_write(query, params)
         if affected:
             logger.info(f"Préstamo actualizado: ID={loan_id}")
         return affected > 0
-    
+
     def update_status(self, loan_id: int, estado: EstadoPrestamo) -> bool:
         """
         Actualiza el estado de un préstamo.
-        
+
         Args:
             loan_id: ID del préstamo
             estado: Nuevo estado
-            
+
         Returns:
             True si se actualizó
         """
         return self.update(loan_id, estado=estado.value)
-    
+
     def mark_as_paid(self, loan_id: int) -> bool:
         """
         Marca un préstamo como pagado.
-        
+
         Args:
             loan_id: ID del préstamo
-            
+
         Returns:
             True si se actualizó
         """
         return self.update_status(loan_id, EstadoPrestamo.PAGADO)
-    
+
     def mark_as_refinanced(self, loan_id: int) -> bool:
         """
         Marca un préstamo como refinanciado.
-        
+
         Args:
             loan_id: ID del préstamo
-            
+
         Returns:
             True si se actualizó
         """
         return self.update_status(loan_id, EstadoPrestamo.REFINANCIADO)
-    
+
     def mark_as_consolidated(self, loan_id: int) -> bool:
         """
         Marca un préstamo como consolidado.
-        
+
         Args:
             loan_id: ID del préstamo
-            
+
         Returns:
             True si se actualizó
         """
         return self.update_status(loan_id, EstadoPrestamo.CONSOLIDADO)
-    
+
     def update_condonations(
-        self, 
-        loan_id: int, 
+        self,
+        loan_id: int,
         interes_condonado: Optional[float] = None,
-        capital_condonado: Optional[float] = None
+        capital_condonado: Optional[float] = None,
     ) -> bool:
         """
         Actualiza los montos de condonación de un préstamo.
-        
+
         Args:
             loan_id: ID del préstamo
             interes_condonado: Nuevo monto total de interés condonado
             capital_condonado: Nuevo monto total de capital condonado
-            
+
         Returns:
             True si se actualizó al menos un campo
         """
         updates = []
         params = []
-        
+
         if interes_condonado is not None:
             updates.append("interes_corriente_condonado = ?")
             params.append(interes_condonado)
-            
+
         if capital_condonado is not None:
             updates.append("capital_condonado = ?")
             params.append(capital_condonado)
-            
+
         if not updates:
             return False
-            
+
         query = f"UPDATE prestamos SET {', '.join(updates)} WHERE id = ?"
         params.append(loan_id)
-        
+
         return execute_write(query, params) > 0
-    
+
     def get_condonations(self, loan_id: int) -> Dict[str, Decimal]:
         """
         Obtiene los montos actuales de condonación.
         """
         query = "SELECT interes_corriente_condonado, capital_condonado FROM prestamos WHERE id = ?"
         row = execute_query(query, (loan_id,), one=True)
-        
+
         return {
-            'interes_corriente': Decimal(str(row[0] or "0")) if row else Decimal("0"),
-            'capital': Decimal(str(row[1] or "0")) if row else Decimal("0")
+            "interes_corriente": Decimal(str(row[0] or "0")) if row else Decimal("0"),
+            "capital": Decimal(str(row[1] or "0")) if row else Decimal("0"),
         }
 
     def delete_with_related(self, loan_id: int) -> bool:
         """
         Elimina un préstamo y todos sus registros relacionados.
-        
+
         IMPORTANTE: Elimina en orden correcto para respetar foreign keys.
-        
+
         Args:
             loan_id: ID del préstamo
-            
+
         Returns:
             True si se eliminó correctamente
         """
         with get_transaction() as conn:
             cursor = conn.cursor()
-            
+
             # Tablas relacionadas a limpiar (orden importa)
             related_tables = [
                 ("abonos", "prestamo_id"),
@@ -612,28 +646,31 @@ class LoanRepository(BaseRepository[Prestamo]):
                 ("refinanciamientos", "prestamo_original_id"),
                 ("refinanciamientos", "prestamo_refinanciado_id"),
             ]
-            
+
             for table, column in related_tables:
                 try:
                     # Verificar si la tabla existe antes de intentar borrar
-                    check_query = "SELECT name FROM sqlite_master WHERE type='table' AND name=?"
+                    check_query = (
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name=?"
+                    )
                     table_exists = cursor.execute(check_query, (table,)).fetchone()
-                    
+
                     if table_exists:
                         cursor.execute(
-                            f"DELETE FROM {table} WHERE {column} = ?",
-                            (loan_id,)
+                            f"DELETE FROM {table} WHERE {column} = ?", (loan_id,)
                         )
                 except Exception as e:
                     logger.warning(f"Error al limpiar tabla relacionada {table}: {e}")
-            
+
             # Eliminar el préstamo
             cursor.execute("DELETE FROM prestamos WHERE id = ?", (loan_id,))
             deleted = cursor.rowcount > 0
-            
+
             if deleted:
-                logger.info(f"Préstamo eliminado con registros relacionados: ID={loan_id}")
-            
+                logger.info(
+                    f"Préstamo eliminado con registros relacionados: ID={loan_id}"
+                )
+
             return deleted
 
 
@@ -647,7 +684,7 @@ _loan_repository_instance = None
 def get_loan_repository() -> LoanRepository:
     """
     Obtiene la instancia singleton del repositorio de préstamos.
-    
+
     Returns:
         Instancia de LoanRepository
     """

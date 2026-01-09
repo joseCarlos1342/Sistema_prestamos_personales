@@ -22,14 +22,16 @@ ROOT_DIR = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 os.chdir(ROOT_DIR)
 
+
 # Colores ANSI para terminal
 class Colors:
-    GREEN = '\033[92m'
-    RED = '\033[91m'
-    YELLOW = '\033[93m'
-    BLUE = '\033[94m'
-    BOLD = '\033[1m'
-    END = '\033[0m'
+    GREEN = "\033[92m"
+    RED = "\033[91m"
+    YELLOW = "\033[93m"
+    BLUE = "\033[94m"
+    BOLD = "\033[1m"
+    END = "\033[0m"
+
 
 def print_header(text):
     """Imprime encabezado con formato"""
@@ -37,21 +39,26 @@ def print_header(text):
     print(f"{Colors.BLUE}{Colors.BOLD}  {text}{Colors.END}")
     print(f"{Colors.BLUE}{Colors.BOLD}{'='*70}{Colors.END}\n")
 
+
 def print_success(text):
     """Imprime mensaje de éxito"""
     print(f"{Colors.GREEN}✓ {text}{Colors.END}")
+
 
 def print_error(text):
     """Imprime mensaje de error"""
     print(f"{Colors.RED}✗ {text}{Colors.END}")
 
+
 def print_warning(text):
     """Imprime mensaje de advertencia"""
     print(f"{Colors.YELLOW}⚠ {text}{Colors.END}")
 
+
 def print_info(text):
     """Imprime mensaje informativo"""
     print(f"{Colors.BLUE}ℹ {text}{Colors.END}")
+
 
 def check_python_version():
     """Verifica la versión de Python"""
@@ -62,22 +69,25 @@ def check_python_version():
         print_success(f"Python {version.major}.{version.minor}.{version.micro}")
         return True
     else:
-        print_error(f"Python {version.major}.{version.minor}.{version.micro} - Se requiere Python 3.8+")
+        print_error(
+            f"Python {version.major}.{version.minor}.{version.micro} - Se requiere Python 3.8+"
+        )
         return False
+
 
 def check_required_files():
     """Verifica que existan los archivos requeridos (nueva estructura)"""
     print_info("Verificando archivos principales...")
 
     required_files = [
-        ('app.py', 'Punto de entrada'),
-        ('db.py', 'Capa de base de datos'),
-        ('app/__init__.py', 'Application Factory'),
-        ('app/blueprints/__init__.py', 'Registro de Blueprints'),
-        ('app/infrastructure/security/auth.py', 'Autenticación'),
-        ('app/core/config.py', 'Configuración'),
-        ('requirements.txt', 'Dependencias'),
-        ('.env.example', 'Ejemplo de configuración'),
+        ("app.py", "Punto de entrada"),
+        ("db.py", "Capa de base de datos"),
+        ("app/__init__.py", "Application Factory"),
+        ("app/blueprints/__init__.py", "Registro de Blueprints"),
+        ("app/infrastructure/security/auth.py", "Autenticación"),
+        ("app/core/config.py", "Configuración"),
+        ("requirements.txt", "Dependencias"),
+        (".env.example", "Ejemplo de configuración"),
     ]
 
     all_exist = True
@@ -90,19 +100,20 @@ def check_required_files():
 
     return all_exist
 
+
 def check_directories():
     """Verifica que existan los directorios necesarios"""
     print_info("Verificando estructura de directorios...")
 
     required_dirs = [
-        ('app', 'Paquete principal'),
-        ('app/blueprints', 'Módulos de rutas'),
-        ('app/infrastructure', 'Infraestructura'),
-        ('app/services', 'Servicios'),
-        ('templates', 'Plantillas HTML'),
-        ('static', 'Archivos estáticos'),
-        ('static/css', 'Estilos CSS'),
-        ('static/js', 'JavaScript'),
+        ("app", "Paquete principal"),
+        ("app/blueprints", "Módulos de rutas"),
+        ("app/infrastructure", "Infraestructura"),
+        ("app/services", "Servicios"),
+        ("templates", "Plantillas HTML"),
+        ("static", "Archivos estáticos"),
+        ("static/css", "Estilos CSS"),
+        ("static/js", "JavaScript"),
     ]
 
     all_exist = True
@@ -115,6 +126,7 @@ def check_directories():
             all_exist = False
 
     return all_exist
+
 
 def check_module(module_name, display_name=None):
     """Verifica que un módulo de Python pueda importarse"""
@@ -129,22 +141,23 @@ def check_module(module_name, display_name=None):
         print_error(f"{display_name} - {str(e)}")
         return False
 
+
 def check_python_dependencies():
     """Verifica las dependencias de Python"""
     print_info("Verificando dependencias de Python...")
 
     dependencies = [
-        ('flask', 'Flask'),
-        ('werkzeug', 'Werkzeug'),
-        ('jinja2', 'Jinja2'),
-        ('bcrypt', 'bcrypt'),
-        ('reportlab', 'ReportLab'),
-        ('dateutil', 'python-dateutil'),
-        ('psutil', 'psutil'),
-        ('PIL', 'Pillow'),
-        ('flask_wtf', 'Flask-WTF'),
-        ('dotenv', 'python-dotenv'),
-        ('cryptography', 'cryptography')
+        ("flask", "Flask"),
+        ("werkzeug", "Werkzeug"),
+        ("jinja2", "Jinja2"),
+        ("bcrypt", "bcrypt"),
+        ("reportlab", "ReportLab"),
+        ("dateutil", "python-dateutil"),
+        ("psutil", "psutil"),
+        ("PIL", "Pillow"),
+        ("flask_wtf", "Flask-WTF"),
+        ("dotenv", "python-dotenv"),
+        ("cryptography", "cryptography"),
     ]
 
     all_installed = True
@@ -154,19 +167,20 @@ def check_python_dependencies():
 
     return all_installed
 
+
 def check_application_modules():
     """Verifica los módulos propios de la aplicación (nueva estructura)"""
     print_info("Verificando módulos de la aplicación...")
 
     app_modules = [
-        ('app', 'Paquete principal'),
-        ('app.blueprints', 'Blueprints'),
-        ('app.infrastructure.security.auth', 'Autenticación'),
-        ('app.infrastructure.security.middleware', 'Middleware'),
-        ('app.core.config', 'Configuración'),
-        ('app.domain.validators', 'Validadores'),
-        ('app.services.audit_service', 'Auditoría'),
-        ('db', 'Base de datos'),
+        ("app", "Paquete principal"),
+        ("app.blueprints", "Blueprints"),
+        ("app.infrastructure.security.auth", "Autenticación"),
+        ("app.infrastructure.security.middleware", "Middleware"),
+        ("app.core.config", "Configuración"),
+        ("app.domain.validators", "Validadores"),
+        ("app.services.audit_service", "Auditoría"),
+        ("db", "Base de datos"),
     ]
 
     all_ok = True
@@ -178,18 +192,19 @@ def check_application_modules():
 
     return all_ok
 
+
 def check_environment_file():
     """Verifica el archivo de configuración .env"""
     print_info("Verificando configuración de entorno...")
 
-    if Path('.env').exists():
+    if Path(".env").exists():
         print_success("Archivo .env encontrado")
 
         # Verificar contenido básico
-        with open('.env', 'r', encoding='utf-8') as f:
+        with open(".env", "r", encoding="utf-8") as f:
             content = f.read()
 
-        required_vars = ['SECRET_KEY', 'FLASK_ENV', 'DATABASE_PATH']
+        required_vars = ["SECRET_KEY", "FLASK_ENV", "DATABASE_PATH"]
         missing_vars = []
 
         for var in required_vars:
@@ -204,27 +219,29 @@ def check_environment_file():
             return True
     else:
         print_warning("Archivo .env no encontrado - se usará .env.example")
-        return Path('.env.example').exists()
+        return Path(".env.example").exists()
+
 
 def check_database():
     """Verifica la base de datos"""
     print_info("Verificando base de datos...")
 
-    if Path('database.sqlite').exists():
-        size = Path('database.sqlite').stat().st_size
+    if Path("database.sqlite").exists():
+        size = Path("database.sqlite").stat().st_size
         print_success(f"database.sqlite encontrada ({size:,} bytes)")
 
         # Intentar conectar a la base de datos
         try:
             import sqlite3
-            conn = sqlite3.connect('database.sqlite')
+
+            conn = sqlite3.connect("database.sqlite")
             cursor = conn.cursor()
 
             # Verificar tablas principales
             cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
             tables = [row[0] for row in cursor.fetchall()]
 
-            required_tables = ['prestamos', 'abonos', 'usuarios', 'logs']
+            required_tables = ["prestamos", "abonos", "usuarios", "logs"]
             missing_tables = [t for t in required_tables if t not in tables]
 
             if missing_tables:
@@ -240,15 +257,18 @@ def check_database():
             print_error(f"Error al verificar base de datos: {str(e)}")
             return False
     else:
-        print_warning("Base de datos no encontrada - se creará al iniciar la aplicación")
+        print_warning(
+            "Base de datos no encontrada - se creará al iniciar la aplicación"
+        )
         return True
+
 
 def check_virtual_environment():
     """Verifica si se está ejecutando en un entorno virtual"""
     print_info("Verificando entorno virtual...")
 
-    in_venv = hasattr(sys, 'real_prefix') or (
-        hasattr(sys, 'base_prefix') and sys.base_prefix != sys.prefix
+    in_venv = hasattr(sys, "real_prefix") or (
+        hasattr(sys, "base_prefix") and sys.base_prefix != sys.prefix
     )
 
     if in_venv:
@@ -258,44 +278,50 @@ def check_virtual_environment():
         print_warning("NO está ejecutando en entorno virtual (recomendado)")
         return True  # No es crítico, solo recomendado
 
+
 def check_blueprints():
     """Verifica que los blueprints estén correctamente configurados"""
     print_info("Verificando blueprints...")
-    
+
     try:
         from app import create_app
+
         app = create_app()
-        
+
         blueprints = list(app.blueprints.keys())
         routes = len(list(app.url_map.iter_rules()))
-        
-        print_success(f"{len(blueprints)} blueprints registrados: {', '.join(blueprints)}")
+
+        print_success(
+            f"{len(blueprints)} blueprints registrados: {', '.join(blueprints)}"
+        )
         print_success(f"{routes} rutas totales")
         return True
     except Exception as e:
         print_error(f"Error verificando blueprints: {e}")
         return False
 
+
 def get_module_version(module_name):
     """Obtiene la versión de un módulo si está disponible"""
     try:
         module = __import__(module_name)
-        if hasattr(module, '__version__'):
+        if hasattr(module, "__version__"):
             return module.__version__
         return "instalado"
     except:
         return "NO INSTALADO"
+
 
 def print_summary():
     """Imprime un resumen de versiones de dependencias principales"""
     print_info("Resumen de versiones:")
 
     key_modules = {
-        'Flask': 'flask',
-        'bcrypt': 'bcrypt',
-        'ReportLab': 'reportlab',
-        'Pillow': 'PIL',
-        'cryptography': 'cryptography'
+        "Flask": "flask",
+        "bcrypt": "bcrypt",
+        "ReportLab": "reportlab",
+        "Pillow": "PIL",
+        "cryptography": "cryptography",
     }
 
     for name, module in key_modules.items():
@@ -304,6 +330,7 @@ def print_summary():
             print(f"  • {name}: {version}")
         else:
             print_error(f"  • {name}: {version}")
+
 
 def main():
     """Función principal de verificación"""
@@ -367,13 +394,14 @@ def main():
         print_warning(f"⚠ {total - passed} VERIFICACIONES FALLARON")
         print_info("Revise los errores anteriores antes de ejecutar la aplicación")
 
-        if not check_module('flask'):
+        if not check_module("flask"):
             print_error("\nDependencias no instaladas. Ejecute:")
             print_error("  pip install -r requirements.txt")
 
         return 1
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     try:
         sys.exit(main())
     except KeyboardInterrupt:
@@ -382,5 +410,6 @@ if __name__ == '__main__':
     except Exception as e:
         print_error(f"\n\nError inesperado: {str(e)}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

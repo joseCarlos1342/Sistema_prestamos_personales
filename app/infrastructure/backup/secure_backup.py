@@ -37,24 +37,25 @@ class SecureBackupManager:
 
     def _get_or_create_backup_key(self) -> str:
         """Obtiene o crea una clave de cifrado para backups."""
-        key_file = os.path.join(self.backup_directory, '.backup_key')
+        key_file = os.path.join(self.backup_directory, ".backup_key")
 
         if os.path.exists(key_file):
             try:
-                with open(key_file, 'rb') as f:
+                with open(key_file, "rb") as f:
                     return f.read().decode()
-            except:
+            except Exception:
                 pass
 
         # Generar nueva clave basada en SECRET_KEY y contexto de backup
         try:
             from flask import current_app
-            app_secret = current_app.config.get('SECRET_KEY', 'default-backup-key')
-        except:
-            app_secret = os.environ.get('SECRET_KEY', 'default-backup-key')
+
+            app_secret = current_app.config.get("SECRET_KEY", "default-backup-key")
+        except Exception:
+            app_secret = os.environ.get("SECRET_KEY", "default-backup-key")
 
         # Derivar clave específica para backups
-        salt = b'prestamos_backup_salt_2024_secure'
+        salt = b"prestamos_backup_salt_2024_secure"
         kdf = PBKDF2HMAC(
             algorithm=hashes.SHA256(),
             length=32,
@@ -65,10 +66,10 @@ class SecureBackupManager:
 
         # Guardar clave para uso futuro
         try:
-            with open(key_file, 'wb') as f:
+            with open(key_file, "wb") as f:
                 f.write(key)
             os.chmod(key_file, 0o600)  # Solo lectura/escritura para el propietario
-        except:
+        except Exception:
             pass
 
         return key.decode()
@@ -77,8 +78,9 @@ class SecureBackupManager:
         """Configura el sistema de cifrado."""
         return Fernet(self.encryption_key.encode())
 
-    def create_secure_backup(self, include_metadata: bool = True,
-                           compression_level: int = 6) -> Dict[str, Any]:
+    def create_secure_backup(
+        self, include_metadata: bool = True, compression_level: int = 6
+    ) -> Dict[str, Any]:
         """
         Crea un backup seguro y cifrado de la base de datos.
 
@@ -91,12 +93,16 @@ class SecureBackupManager:
         """
         try:
             timestamp = datetime.now(timezone.utc)
-            backup_filename = f"secure_backup_{timestamp.strftime('%Y%m%d_%H%M%S')}.db.enc"
+            backup_filename = (
+                f"secure_backup_{timestamp.strftime('%Y%m%d_%H%M%S')}.db.enc"
+            )
             backup_path = os.path.join(self.backup_directory, backup_filename)
 
             # Verificar que la base de datos existe
             if not os.path.exists(self.database_path):
-                raise FileNotFoundError(f"Base de datos no encontrada: {self.database_path}")
+                raise FileNotFoundError(
+                    f"Base de datos no encontrada: {self.database_path}"
+                )
 
             # Obtener información de la base de datos
             db_info = self._get_database_info()
@@ -107,18 +113,20 @@ class SecureBackupManager:
 
             # Comprimir el backup
             compressed_backup = f"{temp_backup}.gz"
-            with open(temp_backup, 'rb') as f_in:
-                with gzip.open(compressed_backup, 'wb', compresslevel=compression_level) as f_out:
+            with open(temp_backup, "rb") as f_in:
+                with gzip.open(
+                    compressed_backup, "wb", compresslevel=compression_level
+                ) as f_out:
                     shutil.copyfileobj(f_in, f_out)
 
             # Cifrar el backup comprimido
-            with open(compressed_backup, 'rb') as f:
+            with open(compressed_backup, "rb") as f:
                 compressed_data = f.read()
 
             encrypted_data = self.fernet.encrypt(compressed_data)
 
             # Guardar backup cifrado
-            with open(backup_path, 'wb') as f:
+            with open(backup_path, "wb") as f:
                 f.write(encrypted_data)
 
             # Limpiar archivos temporales
@@ -129,28 +137,28 @@ class SecureBackupManager:
             metadata = {}
             if include_metadata:
                 metadata = {
-                    'created_at': timestamp.isoformat(),
-                    'database_path': self.database_path,
-                    'database_size': os.path.getsize(self.database_path),
-                    'backup_size': os.path.getsize(backup_path),
-                    'compression_level': compression_level,
-                    'table_count': db_info.get('table_count', 0),
-                    'record_count': db_info.get('record_count', 0),
-                    'schema_version': db_info.get('schema_version', 'unknown'),
-                    'encryption_enabled': True
+                    "created_at": timestamp.isoformat(),
+                    "database_path": self.database_path,
+                    "database_size": os.path.getsize(self.database_path),
+                    "backup_size": os.path.getsize(backup_path),
+                    "compression_level": compression_level,
+                    "table_count": db_info.get("table_count", 0),
+                    "record_count": db_info.get("record_count", 0),
+                    "schema_version": db_info.get("schema_version", "unknown"),
+                    "encryption_enabled": True,
                 }
 
-                metadata_file = backup_path + '.meta'
-                with open(metadata_file, 'w') as f:
+                metadata_file = backup_path + ".meta"
+                with open(metadata_file, "w") as f:
                     json.dump(metadata, f, indent=2)
 
             return {
-                'success': True,
-                'backup_path': backup_path,
-                'backup_filename': backup_filename,
-                'size_bytes': os.path.getsize(backup_path),
-                'metadata': metadata,
-                'created_at': timestamp.isoformat()
+                "success": True,
+                "backup_path": backup_path,
+                "backup_filename": backup_filename,
+                "size_bytes": os.path.getsize(backup_path),
+                "metadata": metadata,
+                "created_at": timestamp.isoformat(),
             }
 
         except Exception as e:
@@ -159,13 +167,13 @@ class SecureBackupManager:
                 try:
                     if os.path.exists(temp_file):
                         os.remove(temp_file)
-                except:
+                except Exception:
                     pass
 
             return {
-                'success': False,
-                'error': str(e),
-                'created_at': datetime.now(timezone.utc).isoformat()
+                "success": False,
+                "error": str(e),
+                "created_at": datetime.now(timezone.utc).isoformat(),
             }
 
     def _create_raw_backup(self, backup_path: str) -> None:
@@ -200,34 +208,37 @@ class SecureBackupManager:
                     cursor.execute(f"SELECT COUNT(*) FROM `{table_name}`")
                     count = cursor.fetchone()[0]
                     total_records += count
-                except:
+                except Exception:
                     pass  # Ignorar errores en tablas específicas
 
             # Intentar obtener versión del schema (si existe)
-            schema_version = 'unknown'
+            schema_version = "unknown"
             try:
                 cursor.execute("PRAGMA user_version")
                 version = cursor.fetchone()[0]
                 if version > 0:
                     schema_version = str(version)
-            except:
+            except Exception:
                 pass
 
             conn.close()
 
             return {
-                'table_count': table_count,
-                'record_count': total_records,
-                'schema_version': schema_version
+                "table_count": table_count,
+                "record_count": total_records,
+                "schema_version": schema_version,
             }
 
         except Exception as e:
             print(f"[WARNING] Error obteniendo info de BD: {e}")
             return {}
 
-    def restore_secure_backup(self, backup_filename: str,
-                            target_path: Optional[str] = None,
-                            verify_integrity: bool = True) -> Dict[str, Any]:
+    def restore_secure_backup(
+        self,
+        backup_filename: str,
+        target_path: Optional[str] = None,
+        verify_integrity: bool = True,
+    ) -> Dict[str, Any]:
         """
         Restaura una base de datos desde un backup cifrado.
 
@@ -246,7 +257,7 @@ class SecureBackupManager:
                 raise FileNotFoundError(f"Backup no encontrado: {backup_path}")
 
             # Leer y descifrar backup
-            with open(backup_path, 'rb') as f:
+            with open(backup_path, "rb") as f:
                 encrypted_data = f.read()
 
             try:
@@ -262,13 +273,13 @@ class SecureBackupManager:
             temp_restore_path = f"{restore_path}.restore_temp"
 
             # Escribir datos descomprimidos a archivo temporal
-            with open(temp_restore_path, 'wb') as f:
+            with open(temp_restore_path, "wb") as f:
                 f.write(decompressed_data)
 
             # Verificar integridad de la base de datos restaurada
             if verify_integrity:
                 integrity_check = self._verify_database_integrity(temp_restore_path)
-                if not integrity_check['valid']:
+                if not integrity_check["valid"]:
                     os.remove(temp_restore_path)
                     raise ValueError(f"Backup corrupto: {integrity_check['error']}")
 
@@ -283,11 +294,11 @@ class SecureBackupManager:
             restored_info = self._get_database_info()
 
             return {
-                'success': True,
-                'restored_path': restore_path,
-                'backup_filename': backup_filename,
-                'restored_info': restored_info,
-                'restored_at': datetime.now(timezone.utc).isoformat()
+                "success": True,
+                "restored_path": restore_path,
+                "backup_filename": backup_filename,
+                "restored_info": restored_info,
+                "restored_at": datetime.now(timezone.utc).isoformat(),
             }
 
         except Exception as e:
@@ -296,13 +307,13 @@ class SecureBackupManager:
             try:
                 if os.path.exists(temp_restore_path):
                     os.remove(temp_restore_path)
-            except:
+            except Exception:
                 pass
 
             return {
-                'success': False,
-                'error': str(e),
-                'restored_at': datetime.now(timezone.utc).isoformat()
+                "success": False,
+                "error": str(e),
+                "restored_at": datetime.now(timezone.utc).isoformat(),
             }
 
     def _verify_database_integrity(self, db_path: str) -> Dict[str, Any]:
@@ -317,19 +328,23 @@ class SecureBackupManager:
 
             conn.close()
 
-            is_valid = result and result[0] == 'ok'
+            is_valid = result and result[0] == "ok"
 
             return {
-                'valid': is_valid,
-                'result': result[0] if result else 'No result',
-                'error': None if is_valid else f"Integrity check failed: {result[0] if result else 'Unknown error'}"
+                "valid": is_valid,
+                "result": result[0] if result else "No result",
+                "error": (
+                    None
+                    if is_valid
+                    else f"Integrity check failed: {result[0] if result else 'Unknown error'}"
+                ),
             }
 
         except Exception as e:
             return {
-                'valid': False,
-                'result': None,
-                'error': f"Error checking integrity: {str(e)}"
+                "valid": False,
+                "result": None,
+                "error": f"Error checking integrity: {str(e)}",
             }
 
     def list_secure_backups(self) -> List[Dict[str, Any]]:
@@ -341,32 +356,36 @@ class SecureBackupManager:
                 return backups
 
             for filename in os.listdir(self.backup_directory):
-                if filename.endswith('.db.enc'):
+                if filename.endswith(".db.enc"):
                     backup_path = os.path.join(self.backup_directory, filename)
 
                     # Información básica del archivo
                     stat = os.stat(backup_path)
                     backup_info = {
-                        'filename': filename,
-                        'size_bytes': stat.st_size,
-                        'created_at': datetime.fromtimestamp(stat.st_ctime, timezone.utc).isoformat(),
-                        'modified_at': datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+                        "filename": filename,
+                        "size_bytes": stat.st_size,
+                        "created_at": datetime.fromtimestamp(
+                            stat.st_ctime, timezone.utc
+                        ).isoformat(),
+                        "modified_at": datetime.fromtimestamp(
+                            stat.st_mtime, timezone.utc
+                        ).isoformat(),
                     }
 
                     # Cargar metadata si existe
-                    metadata_file = backup_path + '.meta'
+                    metadata_file = backup_path + ".meta"
                     if os.path.exists(metadata_file):
                         try:
-                            with open(metadata_file, 'r') as f:
+                            with open(metadata_file, "r") as f:
                                 metadata = json.load(f)
-                            backup_info['metadata'] = metadata
-                        except:
-                            backup_info['metadata'] = None
+                            backup_info["metadata"] = metadata
+                        except Exception:
+                            backup_info["metadata"] = None
 
                     backups.append(backup_info)
 
             # Ordenar por fecha de creación (más recientes primero)
-            backups.sort(key=lambda x: x['created_at'], reverse=True)
+            backups.sort(key=lambda x: x["created_at"], reverse=True)
 
         except Exception as e:
             print(f"[WARNING] Error listando backups seguros: {e}")
@@ -377,7 +396,7 @@ class SecureBackupManager:
         """Elimina un backup seguro."""
         try:
             backup_path = os.path.join(self.backup_directory, backup_filename)
-            metadata_path = backup_path + '.meta'
+            metadata_path = backup_path + ".meta"
 
             if not os.path.exists(backup_path):
                 raise FileNotFoundError(f"Backup no encontrado: {backup_filename}")
@@ -390,16 +409,16 @@ class SecureBackupManager:
                 os.remove(metadata_path)
 
             return {
-                'success': True,
-                'deleted_filename': backup_filename,
-                'deleted_at': datetime.now(timezone.utc).isoformat()
+                "success": True,
+                "deleted_filename": backup_filename,
+                "deleted_at": datetime.now(timezone.utc).isoformat(),
             }
 
         except Exception as e:
             return {
-                'success': False,
-                'error': str(e),
-                'deleted_at': datetime.now(timezone.utc).isoformat()
+                "success": False,
+                "error": str(e),
+                "deleted_at": datetime.now(timezone.utc).isoformat(),
             }
 
     def get_backup_statistics(self) -> Dict[str, Any]:
@@ -409,33 +428,36 @@ class SecureBackupManager:
 
             if not backups:
                 return {
-                    'total_backups': 0,
-                    'total_size_bytes': 0,
-                    'total_size_mb': 0,
-                    'average_size_mb': 0,
-                    'oldest_backup': None,
-                    'newest_backup': None
+                    "total_backups": 0,
+                    "total_size_bytes": 0,
+                    "total_size_mb": 0,
+                    "average_size_mb": 0,
+                    "oldest_backup": None,
+                    "newest_backup": None,
                 }
 
-            total_size = sum(backup['size_bytes'] for backup in backups)
+            total_size = sum(backup["size_bytes"] for backup in backups)
 
             return {
-                'total_backups': len(backups),
-                'total_size_bytes': total_size,
-                'total_size_mb': round(total_size / (1024 * 1024), 2),
-                'oldest_backup': backups[-1]['created_at'] if backups else None,
-                'newest_backup': backups[0]['created_at'] if backups else None,
-                'average_size_mb': round(total_size / len(backups) / (1024 * 1024), 2) if backups else 0
+                "total_backups": len(backups),
+                "total_size_bytes": total_size,
+                "total_size_mb": round(total_size / (1024 * 1024), 2),
+                "oldest_backup": backups[-1]["created_at"] if backups else None,
+                "newest_backup": backups[0]["created_at"] if backups else None,
+                "average_size_mb": (
+                    round(total_size / len(backups) / (1024 * 1024), 2)
+                    if backups
+                    else 0
+                ),
             }
 
         except Exception as e:
-            return {
-                'error': str(e)
-            }
+            return {"error": str(e)}
 
 
 # Instancia global del gestor de backup seguro
 secure_backup_manager = None
+
 
 def init_secure_backup_manager(database_path: str, backup_dir: str = "secure_backups"):
     """Inicializa el gestor de backup seguro."""
@@ -448,6 +470,7 @@ def init_secure_backup_manager(database_path: str, backup_dir: str = "secure_bac
     except Exception as e:
         print(f"[ERROR] Error inicializando backup seguro: {e}")
         return None
+
 
 def get_secure_backup_manager():
     """Obtiene la instancia del gestor de backup seguro."""

@@ -10,8 +10,11 @@ class SafeMath:
     """Safe mathematical operations with error handling."""
 
     @staticmethod
-    def safe_divide(numerator: Union[int, float], denominator: Union[int, float],
-                   default: Union[int, float] = 0) -> float:
+    def safe_divide(
+        numerator: Union[int, float],
+        denominator: Union[int, float],
+        default: Union[int, float] = 0,
+    ) -> float:
         """
         Safely divide two numbers, returning a default value if denominator is zero.
 
@@ -31,8 +34,11 @@ class SafeMath:
             return default
 
     @staticmethod
-    def safe_percentage(part: Union[int, float], total: Union[int, float],
-                       default: Union[int, float] = 0) -> float:
+    def safe_percentage(
+        part: Union[int, float],
+        total: Union[int, float],
+        default: Union[int, float] = 0,
+    ) -> float:
         """
         Safely calculate percentage (part/total * 100).
 
@@ -74,8 +80,9 @@ class FinancialCalculator:
             return 0.0
 
     @staticmethod
-    def calculate_monthly_payment(principal: float, annual_rate: float,
-                                 months: int) -> float:
+    def calculate_monthly_payment(
+        principal: float, annual_rate: float, months: int
+    ) -> float:
         """
         Calculate monthly payment for a loan.
 
@@ -94,8 +101,11 @@ class FinancialCalculator:
                 return principal / months
 
             monthly_rate = annual_rate / 12
-            payment = principal * (monthly_rate * (1 + monthly_rate) ** months) / \
-                     ((1 + monthly_rate) ** months - 1)
+            payment = (
+                principal
+                * (monthly_rate * (1 + monthly_rate) ** months)
+                / ((1 + monthly_rate) ** months - 1)
+            )
             return payment
         except (TypeError, ValueError, ZeroDivisionError):
             return 0.0

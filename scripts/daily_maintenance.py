@@ -24,15 +24,12 @@ import logging
 
 # Configurar logging con ruta absoluta
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LOG_FILE = os.path.join(BASE_DIR, 'maintenance.log')
+LOG_FILE = os.path.join(BASE_DIR, "maintenance.log")
 
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - [%(levelname)s] - %(message)s',
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler(LOG_FILE)
-    ]
+    format="%(asctime)s - [%(levelname)s] - %(message)s",
+    handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(LOG_FILE)],
 )
 logger = logging.getLogger(__name__)
 
@@ -49,25 +46,28 @@ except ImportError as e:
     logger.error(f"Error importando módulos del proyecto: {e}")
     sys.exit(1)
 
+
 def run_daily_maintenance():
     """Ejecuta todas las tareas de mantenimiento diario."""
     start_time = time.time()
     logger.info("🚀 Iniciando mantenimiento diario del sistema...")
-    
+
     config = get_config()
     db_path = config.DATABASE_PATH
-    
+
     # Inicializar pool de base de datos (necesario para optimización)
     initialize_db_pool(db_path)
-    
+
     # 1. Backup de Base de Datos
     logger.info("📦 Ejecutando backup de base de datos...")
     backup_manager = init_secure_backup_manager(db_path)
     if backup_manager:
         result = backup_manager.create_secure_backup()
-        if result.get('success'):
-            logger.info(f"✅ Backup creado exitosamente: {result.get('backup_filename')}")
-            
+        if result.get("success"):
+            logger.info(
+                f"✅ Backup creado exitosamente: {result.get('backup_filename')}"
+            )
+
             # Limpieza de backups antiguos (Retener 30 días)
             cleanup_old_backups(backup_manager, retention_days=30)
         else:
@@ -79,9 +79,13 @@ def run_daily_maintenance():
     logger.info("⚡ Optimizando base de datos...")
     try:
         opt_result = optimize_database()
-        if opt_result.get('success'):
-            logger.info(f"✅ Optimización completada en {opt_result.get('optimization_time')}s")
-            logger.info(f"   Índices creados/verificados: {opt_result.get('indexes_created')}")
+        if opt_result.get("success"):
+            logger.info(
+                f"✅ Optimización completada en {opt_result.get('optimization_time')}s"
+            )
+            logger.info(
+                f"   Índices creados/verificados: {opt_result.get('indexes_created')}"
+            )
         else:
             logger.warning("⚠️ La optimización finalizó con advertencias")
     except Exception as e:
@@ -89,7 +93,9 @@ def run_daily_maintenance():
 
     # 3. Limpieza de Logs de Seguridad
     logger.info("🔍 Limpiando datos de seguridad antiguos...")
-    security_monitor = init_security_monitor(None) # App es None porque solo necesitamos utilidades
+    security_monitor = init_security_monitor(
+        None
+    )  # App es None porque solo necesitamos utilidades
     if security_monitor:
         try:
             # Limpiar datos de más de 90 días
@@ -101,31 +107,35 @@ def run_daily_maintenance():
     elapsed_time = round(time.time() - start_time, 2)
     logger.info(f"🏁 Mantenimiento diario finalizado en {elapsed_time} segundos.")
 
+
 def cleanup_old_backups(backup_manager, retention_days=30):
     """Elimina backups más antiguos que el periodo de retención."""
     try:
         backups = backup_manager.list_secure_backups()
         cutoff_date = datetime.now(timezone.utc) - timedelta(days=retention_days)
-        
+
         deleted_count = 0
         for backup in backups:
             # Parsear fecha de creación (ISO format)
             try:
-                created_at = datetime.fromisoformat(backup['created_at'])
+                created_at = datetime.fromisoformat(backup["created_at"])
                 if created_at < cutoff_date:
-                    backup_manager.delete_secure_backup(backup['filename'])
+                    backup_manager.delete_secure_backup(backup["filename"])
                     deleted_count += 1
                     logger.info(f"🗑️ Backup antiguo eliminado: {backup['filename']}")
             except ValueError:
                 continue
-                
+
         if deleted_count > 0:
-            logger.info(f"✅ Se eliminaron {deleted_count} backups antiguos (>{retention_days} días)")
+            logger.info(
+                f"✅ Se eliminaron {deleted_count} backups antiguos (>{retention_days} días)"
+            )
         else:
             logger.info("ℹ️ No hay backups antiguos para eliminar")
-            
+
     except Exception as e:
         logger.error(f"⚠️ Error durante la limpieza de backups: {e}")
+
 
 if __name__ == "__main__":
     run_daily_maintenance()

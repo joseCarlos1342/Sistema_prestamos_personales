@@ -13,9 +13,9 @@ Scripts disponibles:
 """
 
 __all__ = [
-    'setup',
-    'initial_setup',
-    'daily_maintenance',
-    'verify_installation',
-    'optimize_icons'
+    "setup",
+    "initial_setup",
+    "daily_maintenance",
+    "verify_installation",
+    "optimize_icons",
 ]

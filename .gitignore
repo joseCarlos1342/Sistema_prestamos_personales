@@ -209,10 +209,44 @@ scripts/__pycache__/
 
 # Planes de desarrollo internos
 backend_improvement_plan.md
-
-
-# Logs de auditoría temporales
+REFACTORIZACION_CSS.md
+MEJORAS_2026.md
 AUDIT_LOG.md
 
+# =============================================================================
+# TESTING SUITE (Desarrollo Local - NO subir a producción)
+# =============================================================================
 
+# Suite de tests avanzados (solo desarrollo local)
+tests/
+!tests/__init__.py
 
+# Archivos de configuración de tests
+.coveragerc
+pytest.ini
+
+# Resultados de tests y lints
+test_out.txt
+lint_results*.txt
+fix_lints.py
+
+# Archivos de snapshots de tests
+__snapshots__/
+
+# Documentación de tests (solo local)
+CORRECCIONES_TESTS.md
+
+# Datos de prueba
+test_data*.json
+
+# =============================================================================
+# ARCHIVOS TEMPORALES DE DESARROLLO
+# =============================================================================
+
+# Archivos de depuración
+debug_*.py
+temp_*.py
+
+# Respaldos del editor
+*.bak
+*.orig

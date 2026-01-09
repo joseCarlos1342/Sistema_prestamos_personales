@@ -8,8 +8,8 @@ import json
 import time
 import hashlib
 from datetime import datetime, timezone, timedelta
-from typing import Dict, List, Any, Optional, Union
-from dataclasses import dataclass, asdict
+from typing import Dict, List, Any, Optional
+from dataclasses import dataclass
 from enum import Enum
 from cryptography.fernet import Fernet
 import sqlite3
@@ -18,6 +18,7 @@ from contextlib import contextmanager
 
 class AuditLevel(Enum):
     """Niveles de auditoría."""
+
     INFO = "info"
     WARNING = "warning"
     CRITICAL = "critical"
@@ -26,6 +27,7 @@ class AuditLevel(Enum):
 
 class ActionCategory(Enum):
     """Categorías de acciones auditables."""
+
     AUTH = "authentication"
     DATA = "data_modification"
     ADMIN = "administrative"
@@ -38,6 +40,7 @@ class ActionCategory(Enum):
 @dataclass
 class AuditEvent:
     """Representa un evento de auditoría."""
+
     id: str
     timestamp: datetime
     user_id: Optional[str]
@@ -67,11 +70,13 @@ class AuditSystem:
             encryption_key: Clave de cifrado (se deriva si no se proporciona)
         """
         self.audit_directory = audit_directory
-        self.db_path = os.path.join(audit_directory, 'audit.db')
+        self.db_path = os.path.join(audit_directory, "audit.db")
 
         # Configurar cifrado
         self.encryption_key = encryption_key or self._derive_encryption_key()
-        self.fernet = Fernet(self.encryption_key.encode()) if self.encryption_key else None
+        self.fernet = (
+            Fernet(self.encryption_key.encode()) if self.encryption_key else None
+        )
 
         # Crear directorio si no existe
         os.makedirs(audit_directory, exist_ok=True)
@@ -84,17 +89,19 @@ class AuditSystem:
             AuditLevel.INFO: 30,
             AuditLevel.WARNING: 90,
             AuditLevel.CRITICAL: 365,
-            AuditLevel.SECURITY: 1095  # 3 años
+            AuditLevel.SECURITY: 1095,  # 3 años
         }
 
     def _derive_encryption_key(self) -> str:
         """Deriva una clave de cifrado DETERMINISTA desde la configuración de la app."""
         import base64
+
         try:
             from flask import current_app
-            app_secret = current_app.config.get('SECRET_KEY', 'default-audit-key')
-        except:
-            app_secret = os.environ.get('SECRET_KEY', 'default-audit-key')
+
+            app_secret = current_app.config.get("SECRET_KEY", "default-audit-key")
+        except Exception:
+            app_secret = os.environ.get("SECRET_KEY", "default-audit-key")
 
         # Usar hash para crear clave consistente (CORREGIDO: ahora se usa la derivada)
         key_material = hashlib.sha256(f"{app_secret}_audit_2024".encode()).digest()
@@ -107,7 +114,8 @@ class AuditSystem:
                 cursor = conn.cursor()
 
                 # Tabla principal de auditoría
-                cursor.execute("""
+                cursor.execute(
+                    """
                     CREATE TABLE IF NOT EXISTS audit_events (
                         id TEXT PRIMARY KEY,
                         timestamp TEXT NOT NULL,
@@ -126,10 +134,12 @@ class AuditSystem:
                         fingerprint TEXT,
                         created_at TEXT DEFAULT CURRENT_TIMESTAMP
                     )
-                """)
+                """
+                )
 
                 # Tabla de patrones sospechosos
-                cursor.execute("""
+                cursor.execute(
+                    """
                     CREATE TABLE IF NOT EXISTS suspicious_patterns (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         pattern_type TEXT NOT NULL,
@@ -140,10 +150,12 @@ class AuditSystem:
                         risk_level INTEGER NOT NULL,
                         is_active BOOLEAN DEFAULT TRUE
                     )
-                """)
+                """
+                )
 
                 # Tabla de métricas de auditoría
-                cursor.execute("""
+                cursor.execute(
+                    """
                     CREATE TABLE IF NOT EXISTS audit_metrics (
                         date TEXT PRIMARY KEY,
                         total_events INTEGER DEFAULT 0,
@@ -156,14 +168,25 @@ class AuditSystem:
                         unique_users INTEGER DEFAULT 0,
                         unique_ips INTEGER DEFAULT 0
                     )
-                """)
+                """
+                )
 
                 # Índices para performance
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_events(timestamp)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_events(user_id)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_level ON audit_events(level)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_category ON audit_events(category)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_fingerprint ON audit_events(fingerprint)")
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_events(timestamp)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_events(user_id)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_audit_level ON audit_events(level)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_audit_category ON audit_events(category)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_audit_fingerprint ON audit_events(fingerprint)"
+                )
 
                 conn.commit()
 
@@ -197,7 +220,7 @@ class AuditSystem:
         if not self.fernet:
             try:
                 return json.loads(encrypted_data)
-            except:
+            except Exception:
                 return {}
 
         try:
@@ -215,7 +238,7 @@ class AuditSystem:
             AuditLevel.INFO: 10,
             AuditLevel.WARNING: 30,
             AuditLevel.CRITICAL: 70,
-            AuditLevel.SECURITY: 90
+            AuditLevel.SECURITY: 90,
         }
         score += level_scores.get(event.level, 10)
 
@@ -228,16 +251,20 @@ class AuditSystem:
             score += 10
 
         # Puntaje por resultado
-        if event.result == 'failure':
+        if event.result == "failure":
             score += 20
-        elif event.result == 'error':
+        elif event.result == "error":
             score += 15
 
         # Factores adicionales
         if event.ip_address and self._is_suspicious_ip(event.ip_address):
             score += 25
 
-        if event.action in ['login_failure', 'permission_denied', 'unauthorized_access']:
+        if event.action in [
+            "login_failure",
+            "permission_denied",
+            "unauthorized_access",
+        ]:
             score += 15
 
         return min(score, 100)
@@ -249,32 +276,41 @@ class AuditSystem:
                 cursor = conn.cursor()
 
                 # Buscar IP en patrones sospechosos
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT COUNT(*) FROM suspicious_patterns
                     WHERE pattern_type = 'suspicious_ip'
                     AND pattern_data LIKE ?
                     AND is_active = TRUE
-                """, (f'%{ip_address}%',))
+                """,
+                    (f"%{ip_address}%",),
+                )
 
                 return cursor.fetchone()[0] > 0
-        except:
+        except Exception:
             return False
 
     def _generate_fingerprint(self, event: AuditEvent) -> str:
         """Genera un fingerprint único para el evento."""
-        fingerprint_data = f"{event.user_id}:{event.action}:{event.resource}:{event.ip_address}"
+        fingerprint_data = (
+            f"{event.user_id}:{event.action}:{event.resource}:{event.ip_address}"
+        )
         return hashlib.sha256(fingerprint_data.encode()).hexdigest()[:16]
 
-    def log_event(self, user_id: Optional[str], action: str,
-                  category: ActionCategory = ActionCategory.USER,
-                  level: AuditLevel = AuditLevel.INFO,
-                  resource: Optional[str] = None,
-                  details: Optional[Dict[str, Any]] = None,
-                  result: str = "success",
-                  duration_ms: Optional[int] = None,
-                  ip_address: Optional[str] = None,
-                  user_agent: Optional[str] = None,
-                  session_id: Optional[str] = None) -> str:
+    def log_event(
+        self,
+        user_id: Optional[str],
+        action: str,
+        category: ActionCategory = ActionCategory.USER,
+        level: AuditLevel = AuditLevel.INFO,
+        resource: Optional[str] = None,
+        details: Optional[Dict[str, Any]] = None,
+        result: str = "success",
+        duration_ms: Optional[int] = None,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None,
+        session_id: Optional[str] = None,
+    ) -> str:
         """
         Registra un evento de auditoría.
 
@@ -299,7 +335,7 @@ class AuditSystem:
                 resource=resource,
                 details=details or {},
                 result=result,
-                duration_ms=duration_ms
+                duration_ms=duration_ms,
             )
 
             # Calcular risk score y fingerprint
@@ -313,19 +349,32 @@ class AuditSystem:
                 # Cifrar detalles
                 encrypted_details = self._encrypt_data(event.details)
 
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT INTO audit_events (
                         id, timestamp, user_id, session_id, ip_address, user_agent,
                         level, category, action, resource, details_encrypted,
                         result, duration_ms, risk_score, fingerprint
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    event.id, event.timestamp.isoformat(), event.user_id,
-                    event.session_id, event.ip_address, event.user_agent,
-                    event.level.value, event.category.value, event.action,
-                    event.resource, encrypted_details, event.result,
-                    event.duration_ms, event.risk_score, event.fingerprint
-                ))
+                """,
+                    (
+                        event.id,
+                        event.timestamp.isoformat(),
+                        event.user_id,
+                        event.session_id,
+                        event.ip_address,
+                        event.user_agent,
+                        event.level.value,
+                        event.category.value,
+                        event.action,
+                        event.resource,
+                        encrypted_details,
+                        event.result,
+                        event.duration_ms,
+                        event.risk_score,
+                        event.fingerprint,
+                    ),
+                )
 
                 conn.commit()
 
@@ -350,41 +399,62 @@ class AuditSystem:
                 cursor = conn.cursor()
 
                 # Obtener métricas actuales
-                cursor.execute("SELECT * FROM audit_metrics WHERE date = ?", (date_str,))
+                cursor.execute(
+                    "SELECT * FROM audit_metrics WHERE date = ?", (date_str,)
+                )
                 current = cursor.fetchone()
 
                 if current:
                     # Actualizar existente
                     updates = {
-                        'total_events': current['total_events'] + 1,
-                        'critical_events': current['critical_events'] + (1 if event.level == AuditLevel.CRITICAL else 0),
-                        'security_events': current['security_events'] + (1 if event.category == ActionCategory.SECURITY else 0),
-                        'failed_logins': current['failed_logins'] + (1 if 'login' in event.action and event.result == 'failure' else 0),
-                        'admin_actions': current['admin_actions'] + (1 if event.category == ActionCategory.ADMIN else 0),
-                        'data_changes': current['data_changes'] + (1 if event.category == ActionCategory.DATA else 0)
+                        "total_events": current["total_events"] + 1,
+                        "critical_events": current["critical_events"]
+                        + (1 if event.level == AuditLevel.CRITICAL else 0),
+                        "security_events": current["security_events"]
+                        + (1 if event.category == ActionCategory.SECURITY else 0),
+                        "failed_logins": current["failed_logins"]
+                        + (
+                            1
+                            if "login" in event.action and event.result == "failure"
+                            else 0
+                        ),
+                        "admin_actions": current["admin_actions"]
+                        + (1 if event.category == ActionCategory.ADMIN else 0),
+                        "data_changes": current["data_changes"]
+                        + (1 if event.category == ActionCategory.DATA else 0),
                     }
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         UPDATE audit_metrics SET
                         total_events = ?, critical_events = ?, security_events = ?,
                         failed_logins = ?, admin_actions = ?, data_changes = ?
                         WHERE date = ?
-                    """, (*updates.values(), date_str))
+                    """,
+                        (*updates.values(), date_str),
+                    )
                 else:
                     # Crear nueva entrada
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO audit_metrics (
                             date, total_events, critical_events, security_events,
                             failed_logins, admin_actions, data_changes
                         ) VALUES (?, 1, ?, ?, ?, ?, ?)
-                    """, (
-                        date_str,
-                        1 if event.level == AuditLevel.CRITICAL else 0,
-                        1 if event.category == ActionCategory.SECURITY else 0,
-                        1 if 'login' in event.action and event.result == 'failure' else 0,
-                        1 if event.category == ActionCategory.ADMIN else 0,
-                        1 if event.category == ActionCategory.DATA else 0
-                    ))
+                    """,
+                        (
+                            date_str,
+                            1 if event.level == AuditLevel.CRITICAL else 0,
+                            1 if event.category == ActionCategory.SECURITY else 0,
+                            (
+                                1
+                                if "login" in event.action and event.result == "failure"
+                                else 0
+                            ),
+                            1 if event.category == ActionCategory.ADMIN else 0,
+                            1 if event.category == ActionCategory.DATA else 0,
+                        ),
+                    )
 
                 conn.commit()
         except Exception as e:
@@ -394,11 +464,15 @@ class AuditSystem:
         """Analiza patrones sospechosos en el evento."""
         try:
             # Detectar múltiples fallos de login desde la misma IP
-            if 'login' in event.action and event.result == 'failure' and event.ip_address:
+            if (
+                "login" in event.action
+                and event.result == "failure"
+                and event.ip_address
+            ):
                 self._track_suspicious_pattern(
-                    'repeated_login_failures',
-                    {'ip': event.ip_address, 'user_id': event.user_id},
-                    50
+                    "repeated_login_failures",
+                    {"ip": event.ip_address, "user_id": event.user_id},
+                    50,
                 )
 
             # Detectar acciones administrativas fuera de horario
@@ -406,23 +480,32 @@ class AuditSystem:
                 hour = event.timestamp.hour
                 if hour < 6 or hour > 22:  # Fuera de horario business
                     self._track_suspicious_pattern(
-                        'off_hours_admin',
-                        {'user_id': event.user_id, 'action': event.action, 'hour': hour},
-                        30
+                        "off_hours_admin",
+                        {
+                            "user_id": event.user_id,
+                            "action": event.action,
+                            "hour": hour,
+                        },
+                        30,
                     )
 
             # Detectar cambios de datos críticos
-            if event.category == ActionCategory.DATA and event.level == AuditLevel.CRITICAL:
+            if (
+                event.category == ActionCategory.DATA
+                and event.level == AuditLevel.CRITICAL
+            ):
                 self._track_suspicious_pattern(
-                    'critical_data_change',
-                    {'user_id': event.user_id, 'resource': event.resource},
-                    40
+                    "critical_data_change",
+                    {"user_id": event.user_id, "resource": event.resource},
+                    40,
                 )
 
         except Exception as e:
             print(f"[WARNING] Error analizando patrones sospechosos: {e}")
 
-    def _track_suspicious_pattern(self, pattern_type: str, pattern_data: Dict, risk_level: int):
+    def _track_suspicious_pattern(
+        self, pattern_type: str, pattern_data: Dict, risk_level: int
+    ):
         """Rastrea un patrón sospechoso."""
         try:
             with self._get_audit_connection() as conn:
@@ -433,40 +516,57 @@ class AuditSystem:
                 now = datetime.now(timezone.utc).isoformat()
 
                 # Verificar si el patrón ya existe
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT id, occurrence_count FROM suspicious_patterns
                     WHERE pattern_type = ? AND pattern_data = ?
-                """, (pattern_type, encrypted_pattern))
+                """,
+                    (pattern_type, encrypted_pattern),
+                )
 
                 existing = cursor.fetchone()
 
                 if existing:
                     # Incrementar contador
-                    new_count = existing['occurrence_count'] + 1
-                    cursor.execute("""
+                    new_count = existing["occurrence_count"] + 1
+                    cursor.execute(
+                        """
                         UPDATE suspicious_patterns
                         SET occurrence_count = ?, last_seen = ?, risk_level = ?
                         WHERE id = ?
-                    """, (new_count, now, risk_level + min(new_count * 5, 50), existing['id']))
+                    """,
+                        (
+                            new_count,
+                            now,
+                            risk_level + min(new_count * 5, 50),
+                            existing["id"],
+                        ),
+                    )
                 else:
                     # Crear nuevo patrón
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         INSERT INTO suspicious_patterns (
                             pattern_type, pattern_data, first_seen, last_seen,
                             occurrence_count, risk_level
                         ) VALUES (?, ?, ?, ?, 1, ?)
-                    """, (pattern_type, encrypted_pattern, now, now, risk_level))
+                    """,
+                        (pattern_type, encrypted_pattern, now, now, risk_level),
+                    )
 
                 conn.commit()
         except Exception as e:
             print(f"[WARNING] Error rastreando patrón sospechoso: {e}")
 
-    def get_audit_events(self, limit: int = 100,
-                        level: Optional[AuditLevel] = None,
-                        category: Optional[ActionCategory] = None,
-                        user_id: Optional[str] = None,
-                        start_date: Optional[datetime] = None,
-                        end_date: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    def get_audit_events(
+        self,
+        limit: int = 100,
+        level: Optional[AuditLevel] = None,
+        category: Optional[ActionCategory] = None,
+        user_id: Optional[str] = None,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None,
+    ) -> List[Dict[str, Any]]:
         """Obtiene eventos de auditoría con filtros."""
         try:
             with self._get_audit_connection() as conn:
@@ -496,7 +596,9 @@ class AuditSystem:
                     conditions.append("timestamp <= ?")
                     params.append(end_date.isoformat())
 
-                where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
+                where_clause = (
+                    " WHERE " + " AND ".join(conditions) if conditions else ""
+                )
                 params.append(limit)
 
                 query = f"""
@@ -515,12 +617,14 @@ class AuditSystem:
                     event_dict = dict(row)
 
                     # Descifrar detalles
-                    if event_dict['details_encrypted']:
-                        event_dict['details'] = self._decrypt_data(event_dict['details_encrypted'])
+                    if event_dict["details_encrypted"]:
+                        event_dict["details"] = self._decrypt_data(
+                            event_dict["details_encrypted"]
+                        )
                     else:
-                        event_dict['details'] = {}
+                        event_dict["details"] = {}
 
-                    del event_dict['details_encrypted']
+                    del event_dict["details_encrypted"]
                     events.append(event_dict)
 
                 return events
@@ -537,7 +641,8 @@ class AuditSystem:
                 cursor = conn.cursor()
 
                 # Estadísticas generales
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT
                         COUNT(*) as total_events,
                         COUNT(DISTINCT user_id) as unique_users,
@@ -546,60 +651,75 @@ class AuditSystem:
                         MAX(risk_score) as max_risk_score
                     FROM audit_events
                     WHERE timestamp >= ?
-                """, (start_date.isoformat(),))
+                """,
+                    (start_date.isoformat(),),
+                )
 
                 general_stats = dict(cursor.fetchone())
 
                 # Estadísticas por nivel
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT level, COUNT(*) as count
                     FROM audit_events
                     WHERE timestamp >= ?
                     GROUP BY level
-                """, (start_date.isoformat(),))
+                """,
+                    (start_date.isoformat(),),
+                )
 
-                level_stats = {row['level']: row['count'] for row in cursor.fetchall()}
+                level_stats = {row["level"]: row["count"] for row in cursor.fetchall()}
 
                 # Estadísticas por categoría
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT category, COUNT(*) as count
                     FROM audit_events
                     WHERE timestamp >= ?
                     GROUP BY category
-                """, (start_date.isoformat(),))
+                """,
+                    (start_date.isoformat(),),
+                )
 
-                category_stats = {row['category']: row['count'] for row in cursor.fetchall()}
+                category_stats = {
+                    row["category"]: row["count"] for row in cursor.fetchall()
+                }
 
                 # Top usuarios más activos
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT user_id, COUNT(*) as count
                     FROM audit_events
                     WHERE timestamp >= ? AND user_id IS NOT NULL
                     GROUP BY user_id
                     ORDER BY count DESC
                     LIMIT 10
-                """, (start_date.isoformat(),))
+                """,
+                    (start_date.isoformat(),),
+                )
 
                 top_users = [dict(row) for row in cursor.fetchall()]
 
                 # Patrones sospechosos activos
-                cursor.execute("""
+                cursor.execute(
+                    """
                     SELECT pattern_type, COUNT(*) as count, AVG(risk_level) as avg_risk
                     FROM suspicious_patterns
                     WHERE is_active = TRUE
                     GROUP BY pattern_type
-                """)
+                """
+                )
 
                 suspicious_patterns = [dict(row) for row in cursor.fetchall()]
 
                 return {
-                    'period_days': days,
-                    'general': general_stats,
-                    'by_level': level_stats,
-                    'by_category': category_stats,
-                    'top_users': top_users,
-                    'suspicious_patterns': suspicious_patterns,
-                    'generated_at': datetime.now(timezone.utc).isoformat()
+                    "period_days": days,
+                    "general": general_stats,
+                    "by_level": level_stats,
+                    "by_category": category_stats,
+                    "top_users": top_users,
+                    "suspicious_patterns": suspicious_patterns,
+                    "generated_at": datetime.now(timezone.utc).isoformat(),
                 }
         except Exception as e:
             print(f"[ERROR] Error obteniendo estadísticas de auditoría: {e}")
@@ -622,51 +742,60 @@ class AuditSystem:
                 for level, days in self.retention_days.items():
                     cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
 
-                    cursor.execute("""
+                    cursor.execute(
+                        """
                         DELETE FROM audit_events
                         WHERE level = ? AND timestamp < ?
-                    """, (level.value, cutoff_date.isoformat()))
+                    """,
+                        (level.value, cutoff_date.isoformat()),
+                    )
 
                     deleted_events += cursor.rowcount
 
                 # Limpiar patrones sospechosos inactivos más antiguos de 90 días
                 old_patterns_date = datetime.now(timezone.utc) - timedelta(days=90)
-                cursor.execute("""
+                cursor.execute(
+                    """
                     DELETE FROM suspicious_patterns
                     WHERE is_active = FALSE AND last_seen < ?
-                """, (old_patterns_date.isoformat(),))
+                """,
+                    (old_patterns_date.isoformat(),),
+                )
 
                 deleted_patterns = cursor.rowcount
                 conn.commit()
 
             result = {
-                'deleted_events': deleted_events,
-                'deleted_patterns': deleted_patterns,
-                'success': True
+                "deleted_events": deleted_events,
+                "deleted_patterns": deleted_patterns,
+                "success": True,
             }
 
-            print(f"[INFO] Limpieza de auditoría completada - Eventos: {deleted_events}, Patrones: {deleted_patterns}")
+            print(
+                f"[INFO] Limpieza de auditoría completada - Eventos: {deleted_events}, Patrones: {deleted_patterns}"
+            )
             return result
 
         except Exception as e:
             error_msg = f"Error en limpieza de auditoría: {e}"
             print(f"[ERROR] {error_msg}")
             return {
-                'deleted_events': 0,
-                'deleted_patterns': 0,
-                'success': False,
-                'error': error_msg
+                "deleted_events": 0,
+                "deleted_patterns": 0,
+                "success": False,
+                "error": error_msg,
             }
 
 
 # Instancia global del sistema de auditoría
 audit_system = None
 
+
 def init_audit_system(app) -> AuditSystem:
     """Inicializa el sistema de auditoría."""
     global audit_system
     try:
-        audit_dir = os.path.join(os.path.dirname(__file__), 'audit_data')
+        audit_dir = os.path.join(os.path.dirname(__file__), "audit_data")
         audit_system = AuditSystem(audit_directory=audit_dir)
         print(f"[INFO] Sistema de auditoría inicializado en: {audit_dir}")
         return audit_system
@@ -674,14 +803,21 @@ def init_audit_system(app) -> AuditSystem:
         print(f"[ERROR] Error inicializando sistema de auditoría: {e}")
         return None
 
+
 def get_audit_system() -> AuditSystem:
     """Obtiene la instancia del sistema de auditoría."""
     return audit_system
 
+
 # Decorador para auditar funciones automáticamente
-def audit_action(action: str, category: ActionCategory = ActionCategory.USER,
-                level: AuditLevel = AuditLevel.INFO, resource: str = None):
+def audit_action(
+    action: str,
+    category: ActionCategory = ActionCategory.USER,
+    level: AuditLevel = AuditLevel.INFO,
+    resource: str = None,
+):
     """Decorador para auditar acciones automáticamente."""
+
     def decorator(func):
         def wrapper(*args, **kwargs):
             start_time = time.time()
@@ -706,16 +842,17 @@ def audit_action(action: str, category: ActionCategory = ActionCategory.USER,
 
                     try:
                         from flask import session, request
-                        user_id = session.get('username')
+
+                        user_id = session.get("username")
                         ip_address = request.remote_addr
-                        user_agent = request.headers.get('User-Agent')
-                        session_id = session.get('session_token')
-                    except:
+                        user_agent = request.headers.get("User-Agent")
+                        session_id = session.get("session_token")
+                    except Exception:
                         pass
 
-                    details = {'function': func.__name__}
+                    details = {"function": func.__name__}
                     if error_details:
-                        details['error'] = error_details
+                        details["error"] = error_details
 
                     audit_system.log_event(
                         user_id=user_id,
@@ -728,9 +865,10 @@ def audit_action(action: str, category: ActionCategory = ActionCategory.USER,
                         duration_ms=duration_ms,
                         ip_address=ip_address,
                         user_agent=user_agent,
-                        session_id=session_id
+                        session_id=session_id,
                     )
 
         wrapper.__name__ = func.__name__
         return wrapper
+
     return decorator

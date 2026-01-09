@@ -6,7 +6,7 @@ Combines business entity validation with input sanitization.
 
 import re
 import html
-from typing import Any, Dict, Union, Optional, Tuple
+from typing import Any, Dict, Union
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -15,20 +15,24 @@ from decimal import Decimal, InvalidOperation
 # UTILITIES
 # ============================================================================
 
+
 def safe_float_conversion(value: Any, default: float = 0.0) -> float:
     """Conversión segura a float."""
     try:
-        if value is None: return default
+        if value is None:
+            return default
         if isinstance(value, str):
-            value = value.strip().replace(',', '').replace('$', '')
+            value = value.strip().replace(",", "").replace("$", "")
         return float(value)
     except (ValueError, TypeError):
         return default
 
+
 def safe_int_conversion(value: Any, default: int = 0) -> int:
     """Conversión segura a int."""
     try:
-        if value is None: return default
+        if value is None:
+            return default
         return int(float(str(value).strip()))
     except (ValueError, TypeError):
         return default
@@ -38,20 +42,22 @@ def safe_int_conversion(value: Any, default: int = 0) -> int:
 # VALIDATION RESULT
 # ============================================================================
 
+
 @dataclass
 class ValidationResult:
     """Result of a validation operation."""
+
     is_valid: bool
     value: Any = None
     error_message: str = ""
 
     @staticmethod
-    def success(value: Any) -> 'ValidationResult':
+    def success(value: Any) -> "ValidationResult":
         """Create a successful validation result."""
         return ValidationResult(is_valid=True, value=value)
 
     @staticmethod
-    def error(message: str) -> 'ValidationResult':
+    def error(message: str) -> "ValidationResult":
         """Create a failed validation result."""
         return ValidationResult(is_valid=False, error_message=message)
 
@@ -60,19 +66,20 @@ class ValidationResult:
 # INPUT SANITIZATION AND VALIDATION
 # ============================================================================
 
+
 class InputValidator:
     """Validator and sanitizer for user input data."""
 
     # Validation patterns
     PATTERNS = {
-        'nombre': re.compile(r'^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s\.\,\-]{2,100}$'),
-        'email': re.compile(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'),
-        'telefono': re.compile(r'^[\+]?[0-9\s\-\(\)]{7,20}$'),
-        'fecha': re.compile(r'^\d{4}-\d{2}-\d{2}$'),
-        'username': re.compile(r'^[a-zA-Z0-9_]{3,30}$'),
+        "nombre": re.compile(r"^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s\.\,\-]{2,100}$"),
+        "email": re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"),
+        "telefono": re.compile(r"^[\+]?[0-9\s\-\(\)]{7,20}$"),
+        "fecha": re.compile(r"^\d{4}-\d{2}-\d{2}$"),
+        "username": re.compile(r"^[a-zA-Z0-9_]{3,30}$"),
         # Minimum 8 characters
-        'password': re.compile(r'^.{8,128}$'),
-        'frecuencia': re.compile(r'^(mensual|quincenal)$'),
+        "password": re.compile(r"^.{8,128}$"),
+        "frecuencia": re.compile(r"^(mensual|quincenal)$"),
     }
 
     @staticmethod
@@ -100,10 +107,7 @@ class InputValidator:
         text = text[:max_length]
 
         # Remove dangerous control characters
-        text = ''.join(
-            char for char in text
-            if ord(char) >= 32 or char in '\t\n\r'
-        )
+        text = "".join(char for char in text if ord(char) >= 32 or char in "\t\n\r")
 
         return text
 
@@ -115,9 +119,11 @@ class InputValidator:
 
         nombre_clean = InputValidator.sanitize_string(nombre, 100)
 
-        if not InputValidator.PATTERNS['nombre'].match(nombre_clean):
-            return (False, "Nombre inválido. Solo letras y espacios, "
-                    "2-100 caracteres")
+        if not InputValidator.PATTERNS["nombre"].match(nombre_clean):
+            return (
+                False,
+                "Nombre inválido. Solo letras y espacios, " "2-100 caracteres",
+            )
 
         return True, nombre_clean
 
@@ -134,7 +140,7 @@ class InputValidator:
             if monto_decimal <= 0:
                 return False, "El monto debe ser mayor a 0"
 
-            if monto_decimal > Decimal('999999999.99'):
+            if monto_decimal > Decimal("999999999.99"):
                 return False, "El monto es demasiado grande"
 
             return True, monto_decimal
@@ -170,14 +176,14 @@ class InputValidator:
 
         fecha_str = InputValidator.sanitize_string(fecha, 10)
 
-        if not InputValidator.PATTERNS['fecha'].match(fecha_str):
-            return (False,
-                    "Formato de fecha inválido (debe ser YYYY-MM-DD)")
+        if not InputValidator.PATTERNS["fecha"].match(fecha_str):
+            return (False, "Formato de fecha inválido (debe ser YYYY-MM-DD)")
 
         # Validate that it's a real date
         try:
             from datetime import datetime
-            datetime.strptime(fecha_str, '%Y-%m-%d')
+
+            datetime.strptime(fecha_str, "%Y-%m-%d")
             return True, fecha_str
         except ValueError:
             return False, "Fecha inválida"
@@ -190,9 +196,11 @@ class InputValidator:
 
         username_clean = InputValidator.sanitize_string(username, 30).lower()
 
-        if not InputValidator.PATTERNS['username'].match(username_clean):
-            return (False, "Usuario inválido. Solo letras, números y _, "
-                    "3-30 caracteres")
+        if not InputValidator.PATTERNS["username"].match(username_clean):
+            return (
+                False,
+                "Usuario inválido. Solo letras, números y _, " "3-30 caracteres",
+            )
 
         return True, username_clean
 
@@ -204,9 +212,8 @@ class InputValidator:
 
         password_str = str(password)
 
-        if not InputValidator.PATTERNS['password'].match(password_str):
-            return (False,
-                    "Contraseña debe tener entre 8 y 128 caracteres")
+        if not InputValidator.PATTERNS["password"].match(password_str):
+            return (False, "Contraseña debe tener entre 8 y 128 caracteres")
 
         # Validate basic complexity
         has_alpha = any(c.isalpha() for c in password_str)
@@ -223,20 +230,19 @@ class InputValidator:
         if not frecuencia:
             return False, "La frecuencia de pago es requerida"
 
-        frecuencia_clean = InputValidator.sanitize_string(
-            frecuencia, 20
-        ).lower()
+        frecuencia_clean = InputValidator.sanitize_string(frecuencia, 20).lower()
 
-        if not InputValidator.PATTERNS['frecuencia'].match(frecuencia_clean):
-            return (False, "Frecuencia inválida. Opciones: mensual, "
-                    "quincenal, 20dias")
+        if not InputValidator.PATTERNS["frecuencia"].match(frecuencia_clean):
+            return (
+                False,
+                "Frecuencia inválida. Opciones: mensual, " "quincenal, 20dias",
+            )
 
         return True, frecuencia_clean
 
     @staticmethod
     def validate_form_data(
-        form_data: Dict[str, Any],
-        rules: Dict[str, str]
+        form_data: Dict[str, Any], rules: Dict[str, str]
     ) -> tuple[bool, Dict[str, Any], Dict[str, str]]:
         """
         Validate multiple form fields according to defined rules.
@@ -254,21 +260,21 @@ class InputValidator:
         for field, rule in rules.items():
             value = form_data.get(field)
 
-            if rule == 'nombre':
+            if rule == "nombre":
                 is_valid, result = InputValidator.validate_nombre(value)
-            elif rule == 'monto':
+            elif rule == "monto":
                 is_valid, result = InputValidator.validate_monto(value)
-            elif rule == 'interes':
+            elif rule == "interes":
                 is_valid, result = InputValidator.validate_interes(value)
-            elif rule == 'fecha':
+            elif rule == "fecha":
                 is_valid, result = InputValidator.validate_fecha(value)
-            elif rule == 'username':
+            elif rule == "username":
                 is_valid, result = InputValidator.validate_username(value)
-            elif rule == 'password':
+            elif rule == "password":
                 is_valid, result = InputValidator.validate_password(value)
-            elif rule == 'frecuencia':
+            elif rule == "frecuencia":
                 is_valid, result = InputValidator.validate_frecuencia(value)
-            elif rule == 'string':
+            elif rule == "string":
                 # Generic string validation
                 clean_value = InputValidator.sanitize_string(value)
                 is_valid, result = True, clean_value
@@ -290,6 +296,7 @@ class InputValidator:
 # BUSINESS ENTITY VALIDATORS
 # ============================================================================
 
+
 class LoanValidator:
     """Validator for loan-related operations."""
 
@@ -307,13 +314,15 @@ class LoanValidator:
         try:
             # Convert to float
             if isinstance(amount, str):
-                amount = amount.strip().replace(',', '').replace('$', '')
+                amount = amount.strip().replace(",", "").replace("$", "")
 
             amount_float = float(amount)
 
             # Check if positive
             if amount_float <= 0:
-                return ValidationResult.error("El monto del préstamo debe ser mayor a cero")
+                return ValidationResult.error(
+                    "El monto del préstamo debe ser mayor a cero"
+                )
 
             # Check reasonable limits (100 to 10,000,000)
             if amount_float < 100:
@@ -347,7 +356,7 @@ class LoanValidator:
         try:
             # Convert to float
             if isinstance(rate, str):
-                rate = rate.strip().replace('%', '')
+                rate = rate.strip().replace("%", "")
 
             rate_float = float(rate)
 
@@ -371,7 +380,9 @@ class LoanValidator:
             )
 
     @staticmethod
-    def validate_installments(installments: Any, required: bool = False) -> ValidationResult:
+    def validate_installments(
+        installments: Any, required: bool = False
+    ) -> ValidationResult:
         """
         Validate number of installments.
 
@@ -397,11 +408,9 @@ class LoanValidator:
                         return ValidationResult.success(None)
 
             # Handle None or empty values
-            if installments is None or installments == '':
+            if installments is None or installments == "":
                 if required:
-                    return ValidationResult.error(
-                        "El número de cuotas es requerido"
-                    )
+                    return ValidationResult.error("El número de cuotas es requerido")
                 else:
                     return ValidationResult.success(None)
 
@@ -456,9 +465,7 @@ class LoanValidator:
             return ValidationResult.success(name)
 
         except Exception:
-            return ValidationResult.error(
-                "El nombre del cliente debe ser texto válido"
-            )
+            return ValidationResult.error("El nombre del cliente debe ser texto válido")
 
 
 class PaymentValidator:
@@ -478,7 +485,7 @@ class PaymentValidator:
         try:
             # Convert to float
             if isinstance(amount, str):
-                amount = amount.strip().replace(',', '').replace('$', '')
+                amount = amount.strip().replace(",", "").replace("$", "")
 
             amount_float = float(amount)
 
@@ -490,9 +497,7 @@ class PaymentValidator:
 
             # Check reasonable limits (minimum $1)
             if amount_float < 1:
-                return ValidationResult.error(
-                    "El monto del abono debe ser al menos $1"
-                )
+                return ValidationResult.error("El monto del abono debe ser al menos $1")
 
             # Check maximum (no payment should exceed 100 million)
             if amount_float > 100_000_000:
@@ -518,7 +523,7 @@ class PaymentValidator:
         Returns:
             ValidationResult with validated type or error
         """
-        valid_types = ['total', 'capital_interes', 'capital', 'interes']
+        valid_types = ["total", "capital_interes", "capital", "interes"]
 
         try:
             if not payment_type or not isinstance(payment_type, str):
@@ -527,7 +532,7 @@ class PaymentValidator:
             payment_type = payment_type.strip().lower()
 
             if payment_type not in valid_types:
-                types_str = ', '.join(valid_types)
+                types_str = ", ".join(valid_types)
                 return ValidationResult.error(
                     f"Tipo de abono inválido. Debe ser uno de: {types_str}"
                 )
@@ -559,16 +564,12 @@ class DateValidator:
                 return ValidationResult.error("La fecha es requerida")
 
             # Try to parse the date
-            parsed_date = datetime.strptime(
-                date_str.strip(), '%Y-%m-%d'
-            ).date()
+            parsed_date = datetime.strptime(date_str.strip(), "%Y-%m-%d").date()
 
             return ValidationResult.success(parsed_date)
 
         except ValueError:
-            return ValidationResult.error(
-                "La fecha debe tener el formato YYYY-MM-DD"
-            )
+            return ValidationResult.error("La fecha debe tener el formato YYYY-MM-DD")
         except Exception:
             return ValidationResult.error("Fecha inválida")
 
@@ -576,6 +577,7 @@ class DateValidator:
 # ============================================================================
 # DECORATOR FOR AUTOMATIC VALIDATION
 # ============================================================================
+
 
 def validate_form(validation_rules: Dict[str, str]):
     """
@@ -590,6 +592,7 @@ def validate_form(validation_rules: Dict[str, str]):
             # validated_data contains clean data
             pass
     """
+
     def decorator(func):
         from functools import wraps
 
@@ -597,20 +600,21 @@ def validate_form(validation_rules: Dict[str, str]):
         def wrapper(*args, **kwargs):
             from flask import request, flash, redirect
 
-            if request.method == 'POST':
+            if request.method == "POST":
                 is_valid, clean_data, errors = InputValidator.validate_form_data(
                     request.form.to_dict(), validation_rules
                 )
 
                 if not is_valid:
                     for field, error in errors.items():
-                        flash(f'{field}: {error}', 'danger')
+                        flash(f"{field}: {error}", "danger")
                     return redirect(request.url)
 
                 # Add clean data to function context
-                kwargs['validated_data'] = clean_data
+                kwargs["validated_data"] = clean_data
 
             return func(*args, **kwargs)
 
         return wrapper
+
     return decorator

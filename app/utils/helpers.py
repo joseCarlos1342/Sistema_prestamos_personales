@@ -21,16 +21,16 @@ from typing import Union
 def calcular_proxima_fecha_pago(ultima_fecha: date, frecuencia: str) -> date:
     """
     Calcula la próxima fecha de pago según la frecuencia establecida.
-    
+
     Args:
         ultima_fecha: Fecha de referencia desde la cual calcular
         frecuencia: Tipo de frecuencia (mensual, quincenal, 20dias)
-        
+
     Returns:
         Fecha del próximo pago
     """
     frecuencia = (frecuencia or "mensual").lower().replace(" ", "")
-    
+
     if frecuencia == "mensual":
         return ultima_fecha + relativedelta(months=1)
     elif frecuencia == "quincenal":
@@ -44,27 +44,25 @@ def hash_color(value: str) -> str:
     """
     Genera un color hexadecimal basado en un hash del valor proporcionado.
     Útil para asignar colores consistentes a valores específicos en gráficos.
-    
+
     Args:
         value: Cadena de texto para generar el color
-        
+
     Returns:
         Código de color hexadecimal (#RRGGBB)
     """
     hash_value = abs(hash(value)) % 0xFFFFFF
-    return f'#{hash_value:06x}'
+    return f"#{hash_value:06x}"
 
 
 def formatear_moneda(valor: Union[float, int]) -> str:
     """
     Formatea un valor numérico como moneda.
-    
+
     Args:
         valor: Valor a formatear
-        
+
     Returns:
         Cadena formateada con separador de miles y dos decimales
     """
     return "${:,.2f}".format(valor)
-
-

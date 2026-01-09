@@ -17,10 +17,9 @@ import logging
 
 from app.infrastructure.database.repositories.base import BaseRepository
 from app.infrastructure.database.connection import (
-    get_connection,
     get_transaction,
     execute_query,
-    execute_write
+    execute_write,
 )
 from app.domain.entities import Cliente
 
@@ -30,53 +29,81 @@ logger = logging.getLogger(__name__)
 class ClientRepository(BaseRepository[Cliente]):
     """
     Repositorio para operaciones con clientes.
-    
+
     Gestiona la tabla 'clientes' con información de scoring
     y estadísticas calculadas.
     """
-    
+
     table_name = "clientes"
     entity_class = Cliente
-    
+
     def _row_to_entity(self, row: Any) -> Cliente:
         """Convierte una fila de BD a entidad Cliente."""
-        is_row = hasattr(row, 'keys')
+        is_row = hasattr(row, "keys")
         return Cliente(
-            id=row['id'] if is_row else row[0],
-            nombre=row['nombre'] if is_row else row[1],
-            puntaje_crediticio=int(row['puntaje_crediticio'] if is_row else row[3] or 500),
-            total_prestamos_historicos=int(row['total_prestamos_historicos'] if is_row else row[5] or 0),
-            total_abonado_historico=Decimal(str(row['total_abonado_historico'] if is_row else row[6] or 0)),
-            promedio_dias_pago=float(row['promedio_dias_pago'] if is_row else row[7] or 0),
-            prestamos_activos=int(row['prestamos_activos'] if is_row else (row[9] if len(row) > 9 else 0)),
-            prestamos_finalizados=int(row['prestamos_finalizados'] if is_row else (row[8] if len(row) > 8 else 0)),
-            categoria_riesgo=row['categoria_riesgo'] if is_row else (row[4] if len(row) > 4 else "MEDIO"),
+            id=row["id"] if is_row else row[0],
+            nombre=row["nombre"] if is_row else row[1],
+            puntaje_crediticio=int(
+                row["puntaje_crediticio"] if is_row else row[3] or 500
+            ),
+            total_prestamos_historicos=int(
+                row["total_prestamos_historicos"] if is_row else row[5] or 0
+            ),
+            total_abonado_historico=Decimal(
+                str(row["total_abonado_historico"] if is_row else row[6] or 0)
+            ),
+            promedio_dias_pago=float(
+                row["promedio_dias_pago"] if is_row else row[7] or 0
+            ),
+            prestamos_activos=int(
+                row["prestamos_activos"] if is_row else (row[9] if len(row) > 9 else 0)
+            ),
+            prestamos_finalizados=int(
+                row["prestamos_finalizados"]
+                if is_row
+                else (row[8] if len(row) > 8 else 0)
+            ),
+            categoria_riesgo=(
+                row["categoria_riesgo"]
+                if is_row
+                else (row[4] if len(row) > 4 else "MEDIO")
+            ),
             fecha_registro=self._parse_date(
-                row['fecha_registro'] if is_row else row[2]
+                row["fecha_registro"] if is_row else row[2]
             ),
             ultimo_prestamo=self._parse_date(
-                row['ultimo_prestamo'] if is_row else (row[10] if len(row) > 10 else None)
+                row["ultimo_prestamo"]
+                if is_row
+                else (row[10] if len(row) > 10 else None)
             ),
-            observaciones_cliente=row['observaciones_cliente'] if is_row else (row[11] if len(row) > 11 else "")
+            observaciones_cliente=(
+                row["observaciones_cliente"]
+                if is_row
+                else (row[11] if len(row) > 11 else "")
+            ),
         )
-    
+
     def _entity_to_dict(self, entity: Cliente) -> Dict[str, Any]:
         """Convierte entidad Cliente a diccionario para BD."""
         return {
-            'id': entity.id,
-            'nombre': entity.nombre,
-            'puntaje_crediticio': entity.puntaje_crediticio,
-            'total_prestamos_historicos': entity.total_prestamos_historicos,
-            'total_abonado_historico': float(entity.total_abonado_historico),
-            'promedio_dias_pago': entity.promedio_dias_pago,
-            'prestamos_activos': entity.prestamos_activos,
-            'prestamos_finalizados': entity.prestamos_finalizados,
-            'categoria_riesgo': entity.categoria_riesgo,
-            'fecha_registro': entity.fecha_registro.isoformat() if entity.fecha_registro else None,
-            'ultimo_prestamo': entity.ultimo_prestamo.isoformat() if entity.ultimo_prestamo else None,
-            'observaciones_cliente': entity.observaciones_cliente
+            "id": entity.id,
+            "nombre": entity.nombre,
+            "puntaje_crediticio": entity.puntaje_crediticio,
+            "total_prestamos_historicos": entity.total_prestamos_historicos,
+            "total_abonado_historico": float(entity.total_abonado_historico),
+            "promedio_dias_pago": entity.promedio_dias_pago,
+            "prestamos_activos": entity.prestamos_activos,
+            "prestamos_finalizados": entity.prestamos_finalizados,
+            "categoria_riesgo": entity.categoria_riesgo,
+            "fecha_registro": (
+                entity.fecha_registro.isoformat() if entity.fecha_registro else None
+            ),
+            "ultimo_prestamo": (
+                entity.ultimo_prestamo.isoformat() if entity.ultimo_prestamo else None
+            ),
+            "observaciones_cliente": entity.observaciones_cliente,
         }
-    
+
     @staticmethod
     def _parse_date(value) -> Optional[date]:
         """Parsea una fecha de varios formatos."""
@@ -92,18 +119,18 @@ class ClientRepository(BaseRepository[Cliente]):
             except ValueError:
                 return None
         return None
-    
+
     # =========================================================================
     # OPERACIONES ESPECIALIZADAS
     # =========================================================================
-    
+
     def get_or_create(self, nombre: str) -> Cliente:
         """
         Obtiene un cliente por nombre o lo crea si no existe.
-        
+
         Args:
             nombre: Nombre del cliente
-            
+
         Returns:
             Cliente existente o nuevo
         """
@@ -111,48 +138,51 @@ class ClientRepository(BaseRepository[Cliente]):
         row = execute_query(query, (nombre,), one=True)
         if row:
             return self._row_to_entity(row)
-        
+
         # Crear nuevo cliente con datos iniciales
         stats = self._calcular_estadisticas_cliente(nombre)
-        
+
         with get_transaction() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO clientes 
                 (nombre, puntaje_crediticio, total_prestamos_historicos, total_abonado_historico,
                  promedio_dias_pago, fecha_registro, ultimo_prestamo)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
-                nombre,
-                stats['puntaje'],
-                stats['total_prestamos'],
-                stats['total_abonos'],
-                stats['promedio_dias_pago'],
-                stats['fecha_primer_prestamo'],
-                stats['fecha_ultimo_prestamo']
-            ))
+            """,
+                (
+                    nombre,
+                    stats["puntaje"],
+                    stats["total_prestamos"],
+                    stats["total_abonos"],
+                    stats["promedio_dias_pago"],
+                    stats["fecha_primer_prestamo"],
+                    stats["fecha_ultimo_prestamo"],
+                ),
+            )
             cliente_id = cursor.lastrowid
-        
+
         return self.get_by_id(cliente_id)
-    
+
     def get_by_name(self, nombre: str) -> Optional[Cliente]:
         """
         Obtiene un cliente por su nombre.
-        
+
         Args:
             nombre: Nombre del cliente
-            
+
         Returns:
             Cliente o None
         """
         query = f"SELECT * FROM {self.table_name} WHERE NORMALIZE(nombre) = NORMALIZE(?) LIMIT 1"
         row = execute_query(query, (nombre,), one=True)
         return self._row_to_entity(row) if row else None
-    
+
     def get_all_with_stats(self) -> List[Dict[str, Any]]:
         """
         Obtiene todos los clientes con estadísticas calculadas en tiempo real.
-        
+
         Returns:
             Lista de diccionarios con datos de clientes
         """
@@ -173,25 +203,27 @@ class ClientRepository(BaseRepository[Cliente]):
             ORDER BY total_prestado DESC
         """
         rows = execute_query(query)
-        
+
         return [
             {
-                'nombre': row[0],
-                'total_prestamos': row[1],
-                'total_prestado': float(row[2] or 0),
-                'total_abonado': float(row[3] or 0),
-                'prestamos_pagados': row[4],
-                'prestamos_activos': row[5],
-                'fecha_primer_prestamo': row[6],
-                'fecha_ultimo_prestamo': row[7],
-                'tasa_cumplimiento': round(
-                    (row[4] / max(1, row[1])) * 100, 1
-                ) if row[1] else 0
+                "nombre": row[0],
+                "total_prestamos": row[1],
+                "total_prestado": float(row[2] or 0),
+                "total_abonado": float(row[3] or 0),
+                "prestamos_pagados": row[4],
+                "prestamos_activos": row[5],
+                "fecha_primer_prestamo": row[6],
+                "fecha_ultimo_prestamo": row[7],
+                "tasa_cumplimiento": (
+                    round((row[4] / max(1, row[1])) * 100, 1) if row[1] else 0
+                ),
             }
             for row in rows
         ]
-    
-    def record_score_change(self, client_id: int, anterior: int, nuevo: int, motivo: str) -> bool:
+
+    def record_score_change(
+        self, client_id: int, anterior: int, nuevo: int, motivo: str
+    ) -> bool:
         """
         Registra un cambio de puntaje en el historial.
         """
@@ -199,9 +231,23 @@ class ClientRepository(BaseRepository[Cliente]):
             INSERT INTO historial_puntajes (cliente_id, puntaje_anterior, puntaje_nuevo, motivo, fecha_cambio)
             VALUES (?, ?, ?, ?, ?)
         """
-        return execute_write(query, (client_id, anterior, nuevo, motivo, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))) > 0
+        return (
+            execute_write(
+                query,
+                (
+                    client_id,
+                    anterior,
+                    nuevo,
+                    motivo,
+                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                ),
+            )
+            > 0
+        )
 
-    def update_score(self, client_id: int, puntaje: int, categoria: str, stats: Dict[str, Any]) -> bool:
+    def update_score(
+        self, client_id: int, puntaje: int, categoria: str, stats: Dict[str, Any]
+    ) -> bool:
         """
         Actualiza el puntaje y estadísticas del cliente.
         """
@@ -219,15 +265,16 @@ class ClientRepository(BaseRepository[Cliente]):
             WHERE id = ?
         """
         params = (
-            puntaje, categoria,
-            stats.get('total', 0),
-            stats.get('abonado', 0),
-            stats.get('promedio_dias', 0),
-            stats.get('pagados', 0),
-            stats.get('activos', 0),
-            stats.get('ultimo_prestamo'),
+            puntaje,
+            categoria,
+            stats.get("total", 0),
+            stats.get("abonado", 0),
+            stats.get("promedio_dias", 0),
+            stats.get("pagados", 0),
+            stats.get("activos", 0),
+            stats.get("ultimo_prestamo"),
             datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            client_id
+            client_id,
         )
         return execute_write(query, params) > 0
 
@@ -249,7 +296,7 @@ class ClientRepository(BaseRepository[Cliente]):
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
         """
         row = execute_query(query, (nombre,), one=True)
-        
+
         # Obtener total abonado (capital + intereses)
         query_abono = """
             SELECT 
@@ -261,7 +308,7 @@ class ClientRepository(BaseRepository[Cliente]):
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
         """
         abonado_row = execute_query(query_abono, (nombre,), one=True)
-        
+
         total_prestamos = row[0] or 0
         pagados = row[1] or 0
         activos = row[2] or 0
@@ -271,80 +318,83 @@ class ClientRepository(BaseRepository[Cliente]):
         total_abonado = float(abonado_row[0] or 0)
         capital_pagado = float(abonado_row[1] or 0)
         intereses_generados = float(abonado_row[2] or 0)
-        
+
         # Calcular porcentaje de recuperación
         porcentaje_recuperacion = 0
         if monto_total > 0:
             porcentaje_recuperacion = round((capital_pagado / monto_total) * 100, 1)
-        
+
         # Calcular meses de antigüedad
         meses_antiguedad = 0
         if primer_prestamo:
             from datetime import datetime, date
+
             if isinstance(primer_prestamo, str):
                 fecha_primer = datetime.strptime(primer_prestamo, "%Y-%m-%d").date()
             else:
                 fecha_primer = primer_prestamo
             dias = (date.today() - fecha_primer).days
             meses_antiguedad = max(1, dias // 30)
-        
+
         return {
-            'total': total_prestamos,
-            'pagados': pagados,
-            'activos': activos,
-            'ultimo_prestamo': ultimo_prestamo,
-            'abonado': total_abonado,
-            'promedio_dias': self._calcular_promedio_dias_pago(nombre),
+            "total": total_prestamos,
+            "pagados": pagados,
+            "activos": activos,
+            "ultimo_prestamo": ultimo_prestamo,
+            "abonado": total_abonado,
+            "promedio_dias": self._calcular_promedio_dias_pago(nombre),
             # Nuevas métricas para scoring robusto
-            'monto_total_historico': monto_total,
-            'capital_pagado': capital_pagado,
-            'porcentaje_recuperacion': porcentaje_recuperacion,
-            'meses_antiguedad': meses_antiguedad,
-            'intereses_generados': intereses_generados
+            "monto_total_historico": monto_total,
+            "capital_pagado": capital_pagado,
+            "porcentaje_recuperacion": porcentaje_recuperacion,
+            "meses_antiguedad": meses_antiguedad,
+            "intereses_generados": intereses_generados,
         }
 
-    def update_score_deprecated(self, nombre: str, ajuste: int, razon: str = "") -> bool:
+    def update_score_deprecated(
+        self, nombre: str, ajuste: int, razon: str = ""
+    ) -> bool:
         """
         Actualiza el puntaje crediticio de un cliente (Legacy).
         """
         cliente = self.get_or_create(nombre)
         nuevo_puntaje = max(0, min(1000, cliente.puntaje_crediticio + ajuste))
-        
+
         success = self.update(cliente.id, puntaje_crediticio=nuevo_puntaje)
-        
+
         if success:
             logger.info(
                 f"Puntaje actualizado: {nombre} {cliente.puntaje_crediticio} -> {nuevo_puntaje} ({razon})"
             )
-        
+
         return success
-    
+
     def recalcular_estadisticas(self, nombre: str) -> bool:
         """
         Recalcula las estadísticas de un cliente desde los préstamos.
-        
+
         Args:
             nombre: Nombre del cliente
-            
+
         Returns:
             True si se actualizó
         """
         stats = self._calcular_estadisticas_cliente(nombre)
         cliente = self.get_or_create(nombre)
-        
+
         return self.update(
             cliente.id,
-            total_prestamos=stats['total_prestamos'],
-            total_abonos=stats['total_abonos'],
-            promedio_dias_pago=stats['promedio_dias_pago'],
-            fecha_primer_prestamo=stats['fecha_primer_prestamo'],
-            fecha_ultimo_prestamo=stats['fecha_ultimo_prestamo']
+            total_prestamos=stats["total_prestamos"],
+            total_abonos=stats["total_abonos"],
+            promedio_dias_pago=stats["promedio_dias_pago"],
+            fecha_primer_prestamo=stats["fecha_primer_prestamo"],
+            fecha_ultimo_prestamo=stats["fecha_ultimo_prestamo"],
         )
-    
+
     # =========================================================================
     # ESTADÍSTICAS Y ANÁLISIS
     # =========================================================================
-    
+
     def _calcular_estadisticas_cliente(self, nombre: str) -> Dict[str, Any]:
         """
         Calcula estadísticas de un cliente desde los préstamos.
@@ -359,11 +409,11 @@ class ClientRepository(BaseRepository[Cliente]):
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
         """
         row = execute_query(query_prestamos, (nombre,), one=True)
-        
+
         total_prestamos = row[0] or 0
         fecha_primer = row[1]
         fecha_ultimo = row[2]
-        
+
         # Abonos del cliente
         query_abonos = """
             SELECT COALESCE(SUM(a.monto), 0)
@@ -373,22 +423,22 @@ class ClientRepository(BaseRepository[Cliente]):
         """
         row = execute_query(query_abonos, (nombre,), one=True)
         total_abonos = float(row[0] or 0)
-        
+
         # Promedio días de pago
         promedio_dias = self._calcular_promedio_dias_pago(nombre)
-        
+
         # Puntaje inicial basado en historial
         puntaje = self._calcular_puntaje_inicial(nombre, total_prestamos)
-        
+
         return {
-            'total_prestamos': total_prestamos,
-            'total_abonos': total_abonos,
-            'promedio_dias_pago': promedio_dias,
-            'fecha_primer_prestamo': fecha_primer,
-            'fecha_ultimo_prestamo': fecha_ultimo,
-            'puntaje': puntaje
+            "total_prestamos": total_prestamos,
+            "total_abonos": total_abonos,
+            "promedio_dias_pago": promedio_dias,
+            "fecha_primer_prestamo": fecha_primer,
+            "fecha_ultimo_prestamo": fecha_ultimo,
+            "puntaje": puntaje,
         }
-    
+
     def _calcular_promedio_dias_pago(self, nombre: str) -> float:
         """
         Calcula el promedio de días entre pagos de un cliente.
@@ -402,34 +452,34 @@ class ClientRepository(BaseRepository[Cliente]):
             ORDER BY a.fecha
         """
         rows = execute_query(query, (nombre,))
-        
+
         if len(rows) < 2:
             return 0.0
-        
+
         fechas = []
         for row in rows:
             if isinstance(row[0], date):
                 fechas.append(row[0])
             elif isinstance(row[0], str):
                 fechas.append(datetime.strptime(row[0], "%Y-%m-%d").date())
-        
+
         if len(fechas) < 2:
             return 0.0
-        
+
         intervalos = []
         for i in range(1, len(fechas)):
-            dias = (fechas[i] - fechas[i-1]).days
+            dias = (fechas[i] - fechas[i - 1]).days
             intervalos.append(dias)
-        
+
         return round(sum(intervalos) / len(intervalos), 1) if intervalos else 0.0
-    
+
     def _calcular_puntaje_inicial(self, nombre: str, total_prestamos: int) -> int:
         """
         Calcula el puntaje crediticio inicial de un cliente.
         """
         if total_prestamos == 0:
             return 500  # Cliente nuevo
-        
+
         # Obtener tasa de éxito
         query = """
             SELECT 
@@ -439,32 +489,32 @@ class ClientRepository(BaseRepository[Cliente]):
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
         """
         row = execute_query(query, (nombre,), one=True)
-        
+
         total = row[0] or 0
         pagados = row[1] or 0
-        
+
         if total == 0:
             return 500
-        
+
         # Puntaje base
         tasa_exito = pagados / total
         puntaje = int(400 + (tasa_exito * 500))  # 400-900 según éxito
-        
+
         # Bonus por antigüedad
         if total >= 10:
             puntaje += 50
         elif total >= 5:
             puntaje += 25
-        
+
         return min(1000, puntaje)
-    
+
     def get_top_clients(self, limit: int = 10) -> List[Dict[str, Any]]:
         """
         Obtiene los mejores clientes por puntaje.
-        
+
         Args:
             limit: Número de clientes
-            
+
         Returns:
             Lista de clientes con mejor puntaje
         """
@@ -478,30 +528,26 @@ class ClientRepository(BaseRepository[Cliente]):
             """
             rows = execute_query(query, (limit,))
             return [
-                {
-                    'nombre': row[0],
-                    'puntaje': row[1],
-                    'prestamos': row[2]
-                }
+                {"nombre": row[0], "puntaje": row[1], "prestamos": row[2]}
                 for row in rows
             ]
         except Exception:
             # La tabla puede no existir, usar datos de préstamos
             return self.get_all_with_stats()[:limit]
-    
+
     def get_client_detail(self, nombre: str) -> Dict[str, Any]:
         """
         Obtiene el detalle completo de un cliente.
-        
+
         Args:
             nombre: Nombre del cliente
-            
+
         Returns:
             Diccionario con todos los datos del cliente
         """
         # Estadísticas desde préstamos
         stats = self._calcular_estadisticas_cliente(nombre)
-        
+
         # Préstamos activos
         query_activos = """
             SELECT id, monto, interes, fecha, estado
@@ -510,7 +556,7 @@ class ClientRepository(BaseRepository[Cliente]):
             ORDER BY fecha DESC
         """
         prestamos_activos = execute_query(query_activos, (nombre,))
-        
+
         # Historial de pagos recientes
         query_pagos = """
             SELECT a.fecha, a.monto, a.tipo, p.id as prestamo_id
@@ -521,36 +567,35 @@ class ClientRepository(BaseRepository[Cliente]):
             LIMIT 10
         """
         pagos_recientes = execute_query(query_pagos, (nombre,))
-        
+
         return {
-            'nombre': nombre,
-            'puntaje': stats['puntaje'],
-            'total_prestamos': stats['total_prestamos'],
-            'total_abonado': stats['total_abonos'],
-            'promedio_dias_pago': stats['promedio_dias_pago'],
-            'fecha_primer_prestamo': stats['fecha_primer_prestamo'],
-            'fecha_ultimo_prestamo': stats['fecha_ultimo_prestamo'],
-            'prestamos_activos': [
+            "nombre": nombre,
+            "puntaje": stats["puntaje"],
+            "total_prestamos": stats["total_prestamos"],
+            "total_abonado": stats["total_abonos"],
+            "promedio_dias_pago": stats["promedio_dias_pago"],
+            "fecha_primer_prestamo": stats["fecha_primer_prestamo"],
+            "fecha_ultimo_prestamo": stats["fecha_ultimo_prestamo"],
+            "prestamos_activos": [
                 {
-                    'id': row[0],
-                    'monto': float(row[1]),
-                    'interes': float(row[2]),
-                    'fecha': row[3],
-                    'estado': row[4]
+                    "id": row[0],
+                    "monto": float(row[1]),
+                    "interes": float(row[2]),
+                    "fecha": row[3],
+                    "estado": row[4],
                 }
                 for row in prestamos_activos
             ],
-            'pagos_recientes': [
+            "pagos_recientes": [
                 {
-                    'fecha': row[0],
-                    'monto': float(row[1]),
-                    'tipo': row[2],
-                    'prestamo_id': row[3]
+                    "fecha": row[0],
+                    "monto": float(row[1]),
+                    "tipo": row[2],
+                    "prestamo_id": row[3],
                 }
                 for row in pagos_recientes
-            ]
+            ],
         }
-
 
     def get_statistics(self, nombre: str) -> Dict[str, Any]:
         """
@@ -566,7 +611,7 @@ class ClientRepository(BaseRepository[Cliente]):
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
         """
         row_p = execute_query(query_prestamos, (nombre,), one=True)
-        
+
         query_abonos = """
             SELECT COUNT(*) as total_abonos,
                    COALESCE(SUM(a.monto), 0) as total_abonado,
@@ -577,7 +622,7 @@ class ClientRepository(BaseRepository[Cliente]):
               AND a.tipo IN ('capital', 'interes', 'total')
         """
         row_a = execute_query(query_abonos, (nombre,), one=True)
-        
+
         # Préstamos finalizados vs activos
         query_status = """
             SELECT estado, COUNT(*) 
@@ -587,18 +632,18 @@ class ClientRepository(BaseRepository[Cliente]):
         """
         rows_s = execute_query(query_status, (nombre,))
         status_counts = {r[0]: r[1] for r in rows_s}
-        
+
         return {
-            'total_prestamos': row_p[0] or 0,
-            'monto_total_historico': float(row_p[1] or 0),
-            'monto_promedio': float(row_p[2] or 0),
-            'ultimo_prestamo': row_p[3],
-            'primer_prestamo': row_p[4],
-            'total_abonado': float(row_a[1] or 0),
-            'abono_promedio': float(row_a[2] or 0),
-            'prestamos_finalizados': status_counts.get('pagado', 0),
-            'prestamos_activos': status_counts.get('activo', 0),
-            'promedio_dias_pago': self._calcular_promedio_dias_pago(nombre)
+            "total_prestamos": row_p[0] or 0,
+            "monto_total_historico": float(row_p[1] or 0),
+            "monto_promedio": float(row_p[2] or 0),
+            "ultimo_prestamo": row_p[3],
+            "primer_prestamo": row_p[4],
+            "total_abonado": float(row_a[1] or 0),
+            "abono_promedio": float(row_a[2] or 0),
+            "prestamos_finalizados": status_counts.get("pagado", 0),
+            "prestamos_activos": status_counts.get("activo", 0),
+            "promedio_dias_pago": self._calcular_promedio_dias_pago(nombre),
         }
 
     def get_profitability(self, nombre: str) -> Dict[str, Any]:
@@ -614,8 +659,10 @@ class ClientRepository(BaseRepository[Cliente]):
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
         """
-        intereses_cobrados = float(execute_query(query_ingresos, (nombre,), one=True)[0] or 0)
-        
+        intereses_cobrados = float(
+            execute_query(query_ingresos, (nombre,), one=True)[0] or 0
+        )
+
         # Capital prestado y pagado
         query_capital = """
             SELECT 
@@ -626,7 +673,7 @@ class ClientRepository(BaseRepository[Cliente]):
         cap_row = execute_query(query_capital, (nombre,), one=True)
         prestado = float(cap_row[0] or 0)
         total_prestamos = cap_row[1] or 0
-        
+
         # Capital recuperado (abonos a capital)
         query_capital_recuperado = """
             SELECT COALESCE(SUM(a.monto_capital), 0)
@@ -634,8 +681,10 @@ class ClientRepository(BaseRepository[Cliente]):
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
         """
-        capital_recuperado = float(execute_query(query_capital_recuperado, (nombre,), one=True)[0] or 0)
-        
+        capital_recuperado = float(
+            execute_query(query_capital_recuperado, (nombre,), one=True)[0] or 0
+        )
+
         # Fecha del primer préstamo para calcular meses de relación
         query_primer = """
             SELECT MIN(fecha) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
@@ -644,54 +693,68 @@ class ClientRepository(BaseRepository[Cliente]):
         meses_relacion = 0
         if primer_row and primer_row[0]:
             from datetime import datetime, date
+
             try:
-                fecha_primer = datetime.strptime(primer_row[0], "%Y-%m-%d").date() if isinstance(primer_row[0], str) else primer_row[0]
-                meses_relacion = max(1, (date.today().year - fecha_primer.year) * 12 + (date.today().month - fecha_primer.month))
+                fecha_primer = (
+                    datetime.strptime(primer_row[0], "%Y-%m-%d").date()
+                    if isinstance(primer_row[0], str)
+                    else primer_row[0]
+                )
+                meses_relacion = max(
+                    1,
+                    (date.today().year - fecha_primer.year) * 12
+                    + (date.today().month - fecha_primer.month),
+                )
             except:
                 meses_relacion = 1
-        
+
         # Capital pendiente activo
         query_pendiente = """
             SELECT SUM(p.monto) 
             FROM prestamos p 
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?) AND p.estado = 'activo'
         """
-        capital_pendiente = float(execute_query(query_pendiente, (nombre,), one=True)[0] or 0)
-        
+        capital_pendiente = float(
+            execute_query(query_pendiente, (nombre,), one=True)[0] or 0
+        )
+
         roi = (intereses_cobrados / prestado * 100) if prestado > 0 else 0
         tasa_recuperacion = (capital_recuperado / prestado * 100) if prestado > 0 else 0
-        ganancia_promedio = (intereses_cobrados / total_prestamos) if total_prestamos > 0 else 0
-        ingresos_mensuales = (intereses_cobrados / meses_relacion) if meses_relacion > 0 else 0
-        
+        ganancia_promedio = (
+            (intereses_cobrados / total_prestamos) if total_prestamos > 0 else 0
+        )
+        ingresos_mensuales = (
+            (intereses_cobrados / meses_relacion) if meses_relacion > 0 else 0
+        )
+
         # Intereses pendientes proyectados (estimación simple)
         intereses_pendientes = capital_pendiente * 0.10  # Estimación 10%
         rentabilidad_potencial = intereses_cobrados + intereses_pendientes
-        
+
         # Eficiencia (ROI ajustado por tiempo)
         eficiencia = (roi / max(1, meses_relacion / 12)) if meses_relacion > 0 else 0
-        
+
         # Puntuación de valor (0-100)
         puntuacion = min(100, (roi * 2) + (tasa_recuperacion * 0.5))
-        
-        return {
-            'intereses_cobrados': intereses_cobrados,
-            'ingresos_totales': intereses_cobrados,  # Alias
-            'capital_total_prestado': prestado,
-            'capital_recuperado': capital_recuperado,
-            'capital_pendiente': capital_pendiente,
-            'roi_porcentaje': round(roi, 2),
-            'tasa_recuperacion': round(tasa_recuperacion, 1),
-            'total_prestamos': total_prestamos,
-            'ganancia_promedio_prestamo': round(ganancia_promedio, 0),
-            'margen_bruto': intereses_cobrados,
-            'meses_relacion': meses_relacion,
-            'ingresos_mensuales_promedio': round(ingresos_mensuales, 0),
-            'eficiencia_cliente': round(eficiencia, 1),
-            'intereses_pendientes_proyectados': round(intereses_pendientes, 0),
-            'rentabilidad_potencial_total': round(rentabilidad_potencial, 0),
-            'puntuacion_valor': round(puntuacion, 1)
-        }
 
+        return {
+            "intereses_cobrados": intereses_cobrados,
+            "ingresos_totales": intereses_cobrados,  # Alias
+            "capital_total_prestado": prestado,
+            "capital_recuperado": capital_recuperado,
+            "capital_pendiente": capital_pendiente,
+            "roi_porcentaje": round(roi, 2),
+            "tasa_recuperacion": round(tasa_recuperacion, 1),
+            "total_prestamos": total_prestamos,
+            "ganancia_promedio_prestamo": round(ganancia_promedio, 0),
+            "margen_bruto": intereses_cobrados,
+            "meses_relacion": meses_relacion,
+            "ingresos_mensuales_promedio": round(ingresos_mensuales, 0),
+            "eficiencia_cliente": round(eficiencia, 1),
+            "intereses_pendientes_proyectados": round(intereses_pendientes, 0),
+            "rentabilidad_potencial_total": round(rentabilidad_potencial, 0),
+            "puntuacion_valor": round(puntuacion, 1),
+        }
 
     def get_consolidation_history(self, nombre: str) -> List[Dict[str, Any]]:
         """
@@ -707,15 +770,19 @@ class ClientRepository(BaseRepository[Cliente]):
         rows = execute_query(query, (nombre,))
         if not rows:
             return []
-        return [dict(row) for row in rows] if hasattr(rows[0], 'keys') else [
-            {
-                'id': r[0],
-                'fecha': r[2],
-                'nuevo_capital': float(r[6] or 0),
-                'total_saldo_original': float(r[5] or 0)
-            } for r in rows
-        ]
-
+        return (
+            [dict(row) for row in rows]
+            if hasattr(rows[0], "keys")
+            else [
+                {
+                    "id": r[0],
+                    "fecha": r[2],
+                    "nuevo_capital": float(r[6] or 0),
+                    "total_saldo_original": float(r[5] or 0),
+                }
+                for r in rows
+            ]
+        )
 
 
 # =============================================================================

@@ -12,16 +12,14 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from datetime import date, datetime, timedelta
-from typing import Dict, Any, Optional, List, Tuple
+from typing import Dict, Any, Optional, List
 import logging
 
 from app.domain.entities import (
     NivelRiesgo,
     ResultadoRiesgo,
-    FrecuenciaPago,
-    EstadoPrestamo
 )
 from app.infrastructure.database.connection import execute_query
 
@@ -31,77 +29,87 @@ logger = logging.getLogger(__name__)
 class RiskService:
     """
     Servicio para evaluación de riesgo crediticio.
-    
+
     Implementa un sistema de scoring basado en múltiples factores
     para determinar el nivel de riesgo de cada préstamo.
     """
-    
+
     # Pesos para el cálculo de riesgo
     PESO_DIAS_ATRASO = 0.40
     PESO_CONSISTENCIA = 0.30
     PESO_HISTORIAL_CLIENTE = 0.30
-    
+
     # Umbrales de riesgo
     UMBRAL_RIESGO_BAJO = 0.30
     UMBRAL_RIESGO_MEDIO = 0.60
-    
+
     # Días por frecuencia
     DIAS_POR_FRECUENCIA = {
-        'mensual': 30,
-        'quincenal': 15,
+        "mensual": 30,
+        "quincenal": 15,
     }
-    
+
     def __init__(self):
         pass
-    
+
     # =========================================================================
     # EVALUACIÓN DE RIESGO
     # =========================================================================
-    
+
     def evaluar_riesgo(self, prestamo_id: int) -> ResultadoRiesgo:
         """
         Evalúa el riesgo usando SCORING HÍBRIDO (300-850).
-        
+
         Combina:
         - 40% = Historial del cliente (scoring global)
         - 60% = Estado actual del préstamo (días de mora)
-        
+
         Esto garantiza que la mora actual tenga mayor peso que el historial.
         """
-        from app.infrastructure.database.repositories.client import get_client_repository
+        from app.infrastructure.database.repositories.client import (
+            get_client_repository,
+        )
+
         client_repo = get_client_repository()
 
         # 1. Obtener datos del préstamo
         prestamo = self._obtener_datos_prestamo(prestamo_id)
         if prestamo is None:
-            return ResultadoRiesgo(NivelRiesgo.ALTO, Decimal("1.0"), "Préstamo no encontrado", 300)
+            return ResultadoRiesgo(
+                NivelRiesgo.ALTO, Decimal("1.0"), "Préstamo no encontrado", 300
+            )
 
         # 2. Verificación de Saldo (Préstamos pagados = Riesgo Bajo automático)
         from app.domain.services.financial import get_financial_service
+
         financial_svc = get_financial_service()
         saldo_info = financial_svc.calcular_saldo_pendiente(prestamo_id)
-        
+
         if saldo_info.total < Decimal("1.0"):
-            return ResultadoRiesgo(NivelRiesgo.BAJO, Decimal("0.0"), "Préstamo liquidado (Saldo $0)", 850)
-        
+            return ResultadoRiesgo(
+                NivelRiesgo.BAJO, Decimal("0.0"), "Préstamo liquidado (Saldo $0)", 850
+            )
+
         # 3. Estados seguros
-        status_safe = ['pagado', 'refinanciado', 'consolidado']
-        if prestamo['estado'] in status_safe:
-            return ResultadoRiesgo(NivelRiesgo.BAJO, Decimal("0.0"), f"Estado: {prestamo['estado']}", 850)
+        status_safe = ["pagado", "refinanciado", "consolidado"]
+        if prestamo["estado"] in status_safe:
+            return ResultadoRiesgo(
+                NivelRiesgo.BAJO, Decimal("0.0"), f"Estado: {prestamo['estado']}", 850
+            )
 
         # 4. Obtener Score Histórico del Cliente (Factor 40%)
-        cliente = client_repo.get_by_name(prestamo['nombre_cliente'])
+        cliente = client_repo.get_by_name(prestamo["nombre_cliente"])
         score_historico = 500  # Default neutral para clientes nuevos
-        
+
         if cliente:
             if cliente.puntaje_crediticio <= 0:
                 self.actualizar_puntaje(cliente.nombre)
-                cliente = client_repo.get_by_name(prestamo['nombre_cliente'])
+                cliente = client_repo.get_by_name(prestamo["nombre_cliente"])
             score_historico = cliente.puntaje_crediticio if cliente else 500
-        
+
         # 5. Calcular Factor de Mora Actual (Factor 60%)
         dias_atraso = self.calcular_dias_atraso(prestamo_id, prestamo)
-        
+
         # Tabla de Score por Mora (max 850, min 50)
         if dias_atraso <= 0:
             score_mora = 850  # Al día = Excelente
@@ -116,13 +124,13 @@ class RiskService:
         elif dias_atraso <= 90:
             score_mora = 100  # Mora crítica
         else:
-            score_mora = 50   # Mora severa (>90 días)
-        
+            score_mora = 50  # Mora severa (>90 días)
+
         # 6. SCORE HÍBRIDO FINAL
         # 40% historial + 60% estado actual
         score_final = int((score_historico * 0.40) + (score_mora * 0.60))
         score_final = max(300, min(850, score_final))  # Clamp [300, 850]
-        
+
         # 7. Determinar Nivel de Riesgo basado en SCORE FINAL
         # Score alto = Riesgo Bajo, Score bajo = Riesgo Alto (correlación inversa)
         if score_final >= 650:
@@ -131,7 +139,7 @@ class RiskService:
             razon = f"Buen perfil (Score: {score_final})."
             if dias_atraso > 0:
                 razon += f" Retraso menor de {dias_atraso}d."
-                
+
         elif score_final >= 450:
             nivel = NivelRiesgo.MEDIO
             probabilidad = Decimal("0.45")
@@ -149,41 +157,37 @@ class RiskService:
             nivel=nivel,
             probabilidad_impago=probabilidad,
             razon=razon,
-            puntaje=score_final
+            puntaje=score_final,
         )
 
-    
     def evaluar_riesgo_lote(
-        self, 
-        prestamo_ids: List[int]
+        self, prestamo_ids: List[int]
     ) -> Dict[int, ResultadoRiesgo]:
         """
         Evalúa riesgo para múltiples préstamos.
-        
+
         Args:
             prestamo_ids: Lista de IDs
-            
+
         Returns:
             Diccionario con ID -> ResultadoRiesgo
         """
         return {pid: self.evaluar_riesgo(pid) for pid in prestamo_ids}
-    
+
     # =========================================================================
     # FACTORES DE RIESGO
     # =========================================================================
-    
+
     def _calcular_factor_atraso(
-        self, 
-        prestamo_id: int, 
-        prestamo: Dict[str, Any]
+        self, prestamo_id: int, prestamo: Dict[str, Any]
     ) -> Decimal:
         """
         Calcula factor de riesgo basado en días de atraso.
-        
+
         Retorna valor entre 0 (sin atraso) y 1 (atraso severo).
         """
         dias_atraso = self.calcular_dias_atraso(prestamo_id, prestamo)
-        
+
         if dias_atraso <= 0:
             return Decimal("0.0")
         elif dias_atraso <= 7:
@@ -198,11 +202,11 @@ class RiskService:
             return Decimal("0.85")
         else:
             return Decimal("1.0")
-    
+
     def _calcular_factor_consistencia(self, prestamo_id: int) -> Decimal:
         """
         Calcula factor de riesgo basado en consistencia de pagos.
-        
+
         Retorna valor entre 0 (muy consistente) y 1 (muy inconsistente).
         """
         # Obtener historial de pagos
@@ -214,10 +218,10 @@ class RiskService:
             ORDER BY fecha
         """
         rows = execute_query(query, (prestamo_id,))
-        
+
         if len(rows) < 2:
             return Decimal("0.5")  # Sin datos suficientes, riesgo medio
-        
+
         # Calcular variabilidad en intervalos de pago
         fechas = []
         for row in rows:
@@ -225,36 +229,36 @@ class RiskService:
                 fechas.append(row[0])
             elif isinstance(row[0], str):
                 fechas.append(datetime.strptime(row[0], "%Y-%m-%d").date())
-        
+
         if len(fechas) < 2:
             return Decimal("0.5")
-        
+
         # Calcular intervalos
         intervalos = []
         for i in range(1, len(fechas)):
-            dias = (fechas[i] - fechas[i-1]).days
+            dias = (fechas[i] - fechas[i - 1]).days
             intervalos.append(dias)
-        
+
         if not intervalos:
             return Decimal("0.5")
-        
+
         # Calcular coeficiente de variación
         promedio = sum(intervalos) / len(intervalos)
         if promedio == 0:
             return Decimal("0.0")
-        
+
         varianza = sum((x - promedio) ** 2 for x in intervalos) / len(intervalos)
-        desviacion = varianza ** 0.5
+        desviacion = varianza**0.5
         cv = desviacion / promedio
-        
+
         # Normalizar a escala 0-1
         factor = min(Decimal("1.0"), Decimal(str(cv)))
         return factor.quantize(Decimal("0.01"))
-    
+
     def _calcular_factor_historial(self, nombre_cliente: str) -> Decimal:
         """
         Calcula factor de riesgo basado en historial del cliente.
-        
+
         Considera préstamos anteriores y su cumplimiento.
         """
         query = """
@@ -265,36 +269,33 @@ class RiskService:
             WHERE nombre_cliente = ?
         """
         row = execute_query(query, (nombre_cliente,), one=True)
-        
+
         total = row[0] or 0
         pagados = row[1] or 0
-        
+
         if total == 0:
             return Decimal("0.5")  # Cliente nuevo, riesgo medio
-        
+
         # Tasa de éxito
         tasa_exito = Decimal(str(pagados)) / Decimal(str(total))
-        
+
         # Invertir para obtener factor de riesgo
         factor_riesgo = Decimal("1.0") - tasa_exito
-        
+
         # Ajustar por experiencia (clientes con más historial son más predecibles)
         if total >= 5:
             factor_riesgo *= Decimal("0.8")  # Reducir 20%
         elif total >= 3:
             factor_riesgo *= Decimal("0.9")  # Reducir 10%
-        
+
         return factor_riesgo.quantize(Decimal("0.01"))
-    
+
     # =========================================================================
     # CÁLCULOS DE ATRASO
     # =========================================================================
-    
+
     def calcular_dias_atraso(
-        self, 
-        prestamo_id: int, 
-        prestamo: Dict[str, Any] = None,
-        fecha_ref: date = None
+        self, prestamo_id: int, prestamo: Dict[str, Any] = None, fecha_ref: date = None
     ) -> int:
         """
         Calcula los días de atraso de un préstamo respecto a una fecha.
@@ -306,55 +307,52 @@ class RiskService:
             prestamo = self._obtener_datos_prestamo(prestamo_id)
             if prestamo is None:
                 return 0
-        
+
         # Si tiene fecha de vencimiento, comparar con ella
-        if prestamo.get('fecha_vencimiento'):
-            fecha_venc = prestamo['fecha_vencimiento']
+        if prestamo.get("fecha_vencimiento"):
+            fecha_venc = prestamo["fecha_vencimiento"]
             if isinstance(fecha_venc, str):
                 fecha_venc = datetime.strptime(fecha_venc, "%Y-%m-%d").date()
-            
+
             dias = (fecha_ref - fecha_venc).days
             return max(0, dias)
-        
+
         # Calcular basado en cronograma de pagos
         return self._calcular_dias_atraso_cronograma(prestamo_id, prestamo, fecha_ref)
-    
+
     def _calcular_dias_atraso_cronograma(
-        self, 
-        prestamo_id: int, 
-        prestamo: Dict[str, Any],
-        fecha_ref: date
+        self, prestamo_id: int, prestamo: Dict[str, Any], fecha_ref: date
     ) -> int:
         """
         Calcula días de atraso basado en el cronograma esperado.
         """
-        frecuencia = prestamo.get('frecuencia_pago', 'mensual')
+        frecuencia = prestamo.get("frecuencia_pago", "mensual")
         dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
-        
+
         # Fecha del préstamo
-        fecha_prestamo = prestamo['fecha']
+        fecha_prestamo = prestamo["fecha"]
         if isinstance(fecha_prestamo, str):
             fecha_prestamo = datetime.strptime(fecha_prestamo, "%Y-%m-%d").date()
-        
+
         # Obtener fecha último pago ANTES de la fecha de referencia
         fecha_ultimo = self._obtener_fecha_ultimo_pago(prestamo_id, fecha_ref)
         if fecha_ultimo is None:
             fecha_base = fecha_prestamo
         else:
             fecha_base = fecha_ultimo
-        
+
         proxima_esperada = fecha_base + timedelta(days=dias_periodo)
-        
+
         dias = (fecha_ref - proxima_esperada).days
         return max(0, dias)
-    
+
     def calcular_dias_sin_pago(self, prestamo_id: int) -> int:
         """
         Calcula los días desde el último pago.
-        
+
         Args:
             prestamo_id: ID del préstamo
-            
+
         Returns:
             Días desde el último pago
         """
@@ -364,17 +362,17 @@ class RiskService:
             prestamo = self._obtener_datos_prestamo(prestamo_id)
             if prestamo is None:
                 return 0
-            fecha_prestamo = prestamo['fecha']
+            fecha_prestamo = prestamo["fecha"]
             if isinstance(fecha_prestamo, str):
                 fecha_prestamo = datetime.strptime(fecha_prestamo, "%Y-%m-%d").date()
             return (date.today() - fecha_prestamo).days
-        
+
         return (date.today() - fecha_ultimo).days
-    
+
     # =========================================================================
     # MÉTODOS AUXILIARES
     # =========================================================================
-    
+
     def _obtener_datos_prestamo(self, prestamo_id: int) -> Optional[Dict[str, Any]]:
         """Obtiene datos básicos de un préstamo."""
         query = """
@@ -385,19 +383,21 @@ class RiskService:
         row = execute_query(query, (prestamo_id,), one=True)
         if row:
             return {
-                'id': row[0],
-                'nombre_cliente': row[1],
-                'monto': row[2],
-                'interes': row[3],
-                'fecha': row[4],
-                'cuotas': row[5],
-                'frecuencia_pago': row[6] or 'mensual',
-                'fecha_vencimiento': row[7],
-                'estado': row[8] or 'activo'
+                "id": row[0],
+                "nombre_cliente": row[1],
+                "monto": row[2],
+                "interes": row[3],
+                "fecha": row[4],
+                "cuotas": row[5],
+                "frecuencia_pago": row[6] or "mensual",
+                "fecha_vencimiento": row[7],
+                "estado": row[8] or "activo",
             }
         return None
-    
-    def _obtener_fecha_ultimo_pago(self, prestamo_id: int, hasta_fecha: date = None) -> Optional[date]:
+
+    def _obtener_fecha_ultimo_pago(
+        self, prestamo_id: int, hasta_fecha: date = None
+    ) -> Optional[date]:
         """Obtiene la fecha del último pago, opcionalmente hasta una fecha de referencia."""
         query = """
             SELECT MAX(fecha) FROM abonos 
@@ -408,37 +408,37 @@ class RiskService:
         if hasta_fecha:
             query += " AND fecha <= ?"
             params.append(hasta_fecha.strftime("%Y-%m-%d"))
-            
+
         row = execute_query(query, tuple(params), one=True)
         if row and row[0]:
             if isinstance(row[0], date):
                 return row[0]
             return datetime.strptime(row[0], "%Y-%m-%d").date()
         return None
-    
+
     def _generar_justificacion(
         self,
         factor_atraso: Decimal,
         factor_consistencia: Decimal,
         factor_historial: Decimal,
-        nivel: NivelRiesgo
+        nivel: NivelRiesgo,
     ) -> str:
         """Genera una justificación legible del resultado."""
         razones = []
-        
+
         if factor_atraso > Decimal("0.5"):
             razones.append("Atraso significativo en pagos")
         elif factor_atraso > Decimal("0.2"):
             razones.append("Leve retraso en cronograma")
-        
+
         if factor_consistencia > Decimal("0.5"):
             razones.append("Pagos irregulares")
-        
+
         if factor_historial > Decimal("0.5"):
             razones.append("Historial crediticio desfavorable")
         elif factor_historial < Decimal("0.2"):
             razones.append("Buen historial crediticio")
-        
+
         if not razones:
             if nivel == NivelRiesgo.BAJO:
                 return "Cliente cumplido con buen historial"
@@ -446,105 +446,136 @@ class RiskService:
                 return "Riesgo moderado, monitorear"
             else:
                 return "Requiere atención inmediata"
-        
+
         return "; ".join(razones)
-    
+
+    def obtener_estadisticas_riesgo(self) -> Dict[str, Any]:
+        """
+        Genera un resumen estadístico de la distribución de riesgo en la cartera.
+        """
+        query = "SELECT id FROM prestamos WHERE estado = 'activo' OR estado IS NULL"
+        rows = execute_query(query)
+        prestamo_ids = [row[0] for row in rows]
+
+        stats = {
+            "riesgo_bajo": 0,
+            "riesgo_medio": 0,
+            "riesgo_alto": 0,
+            "total_prestamos": len(prestamo_ids),
+        }
+
+        for pid in prestamo_ids:
+            resultado = self.evaluar_riesgo(pid)
+            if resultado.nivel == NivelRiesgo.BAJO:
+                stats["riesgo_bajo"] += 1
+            elif resultado.nivel == NivelRiesgo.MEDIO:
+                stats["riesgo_medio"] += 1
+            elif resultado.nivel == NivelRiesgo.ALTO:
+                stats["riesgo_alto"] += 1
+
+        return stats
+
     # =========================================================================
     # ESTADÍSTICAS DE RIESGO
     # =========================================================================
-    
+
     def actualizar_puntaje(self, nombre_cliente: str) -> bool:
         """
         Calcula el puntaje crediticio usando modelo FICO/Datacrédito.
-        
+
         5 Factores Ponderados:
         - Historial de Pagos (35%): Promedio días entre pagos
         - Nivel de Endeudamiento (30%): Deuda activa / Capacidad histórica
         - Antigüedad Crediticia (15%): Meses como cliente
         - Comportamiento Reciente (10%): Estado últimos 3 préstamos
         - Rentabilidad Generada (10%): Intereses pagados al negocio
-        
+
         Score resultante: 300-850
         """
-        from app.infrastructure.database.repositories.client import get_client_repository
+        from app.infrastructure.database.repositories.client import (
+            get_client_repository,
+        )
+
         client_repo = get_client_repository()
-        
+
         client = client_repo.get_by_name(nombre_cliente)
         if not client:
             return False
-            
+
         puntaje_anterior = client.puntaje_crediticio
-        
+
         # Obtener estadísticas completas del cliente
         stats = client_repo.get_loans_summary(nombre_cliente)
-        
+
         # === MODELO FICO/DATACRÉDITO (5 FACTORES) ===
-        
+
         # -----------------------------------------------------------------
         # FACTOR 1: HISTORIAL DE PAGOS (35%)
         # Evalúa puntualidad promedio en días entre pagos
         # -----------------------------------------------------------------
-        promedio_dias = stats.get('promedio_dias', 30) or 30
-        
+        promedio_dias = stats.get("promedio_dias", 30) or 30
+
         if promedio_dias <= 20:
-            factor_pago = 1.0    # Excelente
+            factor_pago = 1.0  # Excelente
         elif promedio_dias <= 30:
-            factor_pago = 0.8    # Bueno
+            factor_pago = 0.8  # Bueno
         elif promedio_dias <= 45:
-            factor_pago = 0.5    # Regular
+            factor_pago = 0.5  # Regular
         elif promedio_dias <= 60:
-            factor_pago = 0.3    # Malo
+            factor_pago = 0.3  # Malo
         else:
-            factor_pago = 0.1    # Muy malo
-        
+            factor_pago = 0.1  # Muy malo
+
         # -----------------------------------------------------------------
         # FACTOR 2: NIVEL DE ENDEUDAMIENTO (30%)
         # Deuda activa vs. Capacidad (monto histórico total)
         # Umbral ideal: < 30% = excelente, > 50% = preocupante
         # -----------------------------------------------------------------
-        monto_historico = stats.get('monto_total_historico', 0) or 1
-        
+        monto_historico = stats.get("monto_total_historico", 0) or 1
+
         # Obtener deuda activa actual
         query_deuda = """
             SELECT COALESCE(SUM(monto), 0) 
             FROM prestamos 
             WHERE nombre_cliente = ? AND estado = 'activo'
         """
-        deuda_activa = float(execute_query(query_deuda, (nombre_cliente,), one=True)[0] or 0)
-        
+        deuda_activa = float(
+            execute_query(query_deuda, (nombre_cliente,), one=True)[0] or 0
+        )
+
         if monto_historico > 0:
             ratio_endeudamiento = deuda_activa / monto_historico
         else:
             ratio_endeudamiento = 0
-        
+
         if ratio_endeudamiento == 0:
-            factor_deuda = 1.0    # Sin deuda activa
+            factor_deuda = 1.0  # Sin deuda activa
         elif ratio_endeudamiento <= 0.20:
-            factor_deuda = 0.9    # Muy bajo
+            factor_deuda = 0.9  # Muy bajo
         elif ratio_endeudamiento <= 0.30:
-            factor_deuda = 0.7    # Saludable (umbral Datacrédito)
+            factor_deuda = 0.7  # Saludable (umbral Datacrédito)
         elif ratio_endeudamiento <= 0.50:
-            factor_deuda = 0.5    # Moderado
+            factor_deuda = 0.5  # Moderado
         elif ratio_endeudamiento <= 0.70:
-            factor_deuda = 0.3    # Alto
+            factor_deuda = 0.3  # Alto
         else:
-            factor_deuda = 0.1    # Sobre-endeudado
-        
+            factor_deuda = 0.1  # Sobre-endeudado
+
         # -----------------------------------------------------------------
         # FACTOR 3: ANTIGÜEDAD CREDITICIA (15%)
         # Meses desde primer préstamo
         # -----------------------------------------------------------------
-        meses_cliente = stats.get('meses_antiguedad', 0) or 0
-        
+        meses_cliente = stats.get("meses_antiguedad", 0) or 0
+
         if meses_cliente >= 24:
-            factor_antiguedad = 1.0    # 2+ años
+            factor_antiguedad = 1.0  # 2+ años
         elif meses_cliente >= 12:
-            factor_antiguedad = 0.7    # 1+ año
+            factor_antiguedad = 0.7  # 1+ año
         elif meses_cliente >= 6:
-            factor_antiguedad = 0.5    # 6+ meses
+            factor_antiguedad = 0.5  # 6+ meses
         else:
-            factor_antiguedad = 0.3    # Cliente nuevo
-        
+            factor_antiguedad = 0.3  # Cliente nuevo
+
         # -----------------------------------------------------------------
         # FACTOR 4: COMPORTAMIENTO RECIENTE (10%)
         # Estado de los últimos 3 préstamos
@@ -556,48 +587,50 @@ class RiskService:
             LIMIT 3
         """
         recientes = execute_query(query_recientes, (nombre_cliente,))
-        
+
         if recientes:
-            pagados_recientes = sum(1 for r in recientes if r[0] == 'pagado')
+            pagados_recientes = sum(1 for r in recientes if r[0] == "pagado")
             total_recientes = len(recientes)
-            factor_reciente = pagados_recientes / total_recientes if total_recientes > 0 else 0.3
+            factor_reciente = (
+                pagados_recientes / total_recientes if total_recientes > 0 else 0.3
+            )
         else:
             factor_reciente = 0.3  # Sin datos
-        
+
         # -----------------------------------------------------------------
         # FACTOR 5: RENTABILIDAD GENERADA (10%)
         # Intereses pagados al negocio
         # -----------------------------------------------------------------
-        intereses = stats.get('intereses_generados', 0) or 0
-        
+        intereses = stats.get("intereses_generados", 0) or 0
+
         if intereses >= 500_000:
-            factor_rentabilidad = 1.0    # Cliente muy rentable
+            factor_rentabilidad = 1.0  # Cliente muy rentable
         elif intereses >= 200_000:
-            factor_rentabilidad = 0.7    # Rentable
+            factor_rentabilidad = 0.7  # Rentable
         elif intereses >= 100_000:
-            factor_rentabilidad = 0.5    # Buen margen
+            factor_rentabilidad = 0.5  # Buen margen
         else:
-            factor_rentabilidad = 0.3    # Bajo margen
-        
+            factor_rentabilidad = 0.3  # Bajo margen
+
         # -----------------------------------------------------------------
         # CÁLCULO FINAL DEL SCORE
         # Base: 300, Máximo adicional: 550 (total 850)
         # -----------------------------------------------------------------
         score_ponderado = (
-            (factor_pago * 0.35) +
-            (factor_deuda * 0.30) +
-            (factor_antiguedad * 0.15) +
-            (factor_reciente * 0.10) +
-            (factor_rentabilidad * 0.10)
+            (factor_pago * 0.35)
+            + (factor_deuda * 0.30)
+            + (factor_antiguedad * 0.15)
+            + (factor_reciente * 0.10)
+            + (factor_rentabilidad * 0.10)
         )
-        
+
         puntaje = int(300 + (score_ponderado * 550))
         puntaje = max(300, min(850, puntaje))  # Clamp [300, 850]
-        
+
         # -----------------------------------------------------------------
         # AJUSTES POR EVENTOS ESPECIALES
         # -----------------------------------------------------------------
-        
+
         # Penalización por consolidaciones (indica incumplimiento previo)
         query_cons = """
             SELECT COUNT(*) FROM consolidaciones c 
@@ -605,159 +638,187 @@ class RiskService:
             WHERE p.nombre_cliente = ?
         """
         num_cons = execute_query(query_cons, (nombre_cliente,), one=True)[0] or 0
-        puntaje -= (num_cons * 50)  # -50 pts por cada consolidación
-        
+        puntaje -= num_cons * 50  # -50 pts por cada consolidación
+
         # Límite final
         puntaje = max(300, min(850, puntaje))
-        
+
         # Determinar categoría
         if puntaje >= 750:
-            categoria = "BAJO"        # Excelente (Riesgo Bajo)
+            categoria = "BAJO"  # Excelente (Riesgo Bajo)
         elif puntaje >= 650:
             categoria = "MEDIO-BAJO"  # Bueno
         elif puntaje >= 500:
             categoria = "MEDIO-ALTO"  # Regular
         else:
-            categoria = "ALTO"        # Crítico (Riesgo Alto)
-        
+            categoria = "ALTO"  # Crítico (Riesgo Alto)
+
         # Actualizar repositorio
         client_repo.update_score(
-            client_id=client.id,
-            puntaje=puntaje,
-            categoria=categoria,
-            stats=stats
+            client_id=client.id, puntaje=puntaje, categoria=categoria, stats=stats
         )
-        
+
         # Registrar en historial si hay cambio significativo
         if abs(puntaje - puntaje_anterior) >= 5:
             client_repo.record_score_change(
                 client_id=client.id,
                 anterior=puntaje_anterior,
                 nuevo=puntaje,
-                motivo="Scoring FICO/Datacrédito automático"
+                motivo="Scoring FICO/Datacrédito automático",
             )
-            
-        return True
 
+        return True
 
     def obtener_recomendaciones(self, nombre_cliente: str) -> List[Dict[str, str]]:
         """
         Genera recomendaciones estratégicas y accionables para el cliente.
         Analiza: Puntaje, Deuda, Límite Sugerido y Puntualidad.
         """
-        from app.infrastructure.database.repositories.client import get_client_repository
+        from app.infrastructure.database.repositories.client import (
+            get_client_repository,
+        )
+
         client_repo = get_client_repository()
-        
+
         client = client_repo.get_by_name(nombre_cliente)
-        if not client: return []
-        
+        if not client:
+            return []
+
         stats = client_repo.get_loans_summary(nombre_cliente)
         limite_info = self.obtener_limite_credito(nombre_cliente)
-        
+
         puntaje = client.puntaje_crediticio
-        deuda_actual = limite_info.get('deuda_actual', 0)
-        sugerido = limite_info.get('sugerido', 0)
-        promedio_dias = stats.get('promedio_dias', 0)
+        deuda_actual = limite_info.get("deuda_actual", 0)
+        sugerido = limite_info.get("sugerido", 0)
+        promedio_dias = stats.get("promedio_dias", 0)
         total_p = client.total_prestamos_historicos or 0
-        
+
         recoms = []
 
         # 1. CRÍTICO: Sobreendeudamiento
         if deuda_actual > (sugerido * 1.2) and deuda_actual > 0:
-            recoms.append({
-                'tipo': 'RESTRICCIÓN', 
-                'mensaje': 'CAPACIDAD EXCEDIDA. Detener nuevos créditos hasta reducir deuda actual.', 
-                'icono': '⛔',
-                'prioridad': 1
-            })
+            recoms.append(
+                {
+                    "tipo": "RESTRICCIÓN",
+                    "mensaje": "CAPACIDAD EXCEDIDA. Detener nuevos créditos hasta reducir deuda actual.",
+                    "icono": "⛔",
+                    "prioridad": 1,
+                }
+            )
 
         # 2. ESTRATÉGICO: Expansión / Crecimiento
-        elif puntaje >= 700 and sugerido > (deuda_actual + 100000) and promedio_dias <= 5:
+        elif (
+            puntaje >= 700 and sugerido > (deuda_actual + 100000) and promedio_dias <= 5
+        ):
             mensaje = "OPORTUNIDAD: Perfil sólido. Aumentar cupo en próximo desembolso."
-            if total_p > 5: mensaje = "VIP: Cliente leal e impecable. Ofrecer tasa preferencial."
-            recoms.append({
-                'tipo': 'CRECIMIENTO', 
-                'mensaje': mensaje, 
-                'icono': '🚀',
-                'prioridad': 2
-            })
+            if total_p > 5:
+                mensaje = "VIP: Cliente leal e impecable. Ofrecer tasa preferencial."
+            recoms.append(
+                {
+                    "tipo": "CRECIMIENTO",
+                    "mensaje": mensaje,
+                    "icono": "🚀",
+                    "prioridad": 2,
+                }
+            )
 
         # 3. OPERATIVO: Consolidación
         if client.prestamos_activos > 2:
-            recoms.append({
-                'tipo': 'ESTRUCTURA', 
-                'mensaje': f'CONSOLIDAR: Posee {client.prestamos_activos} préstamos activos. Unificar para control.', 
-                'icono': '⚖️',
-                'prioridad': 3
-            })
+            recoms.append(
+                {
+                    "tipo": "ESTRUCTURA",
+                    "mensaje": f"CONSOLIDAR: Posee {client.prestamos_activos} préstamos activos. Unificar para control.",
+                    "icono": "⚖️",
+                    "prioridad": 3,
+                }
+            )
 
         # 4. PREVENTIVO: Puntualidad / Seguimiento
         if promedio_dias > 15:
-            recoms.append({
-                'tipo': 'SEGUIMIENTO', 
-                'mensaje': 'ALERTA PREVENTIVA: Retrasos frecuentes. Acortar plazos o frecuencia de abono.', 
-                'icono': '⏰',
-                'prioridad': 4
-            })
+            recoms.append(
+                {
+                    "tipo": "SEGUIMIENTO",
+                    "mensaje": "ALERTA PREVENTIVA: Retrasos frecuentes. Acortar plazos o frecuencia de abono.",
+                    "icono": "⏰",
+                    "prioridad": 4,
+                }
+            )
         elif total_p < 2:
-             recoms.append({
-                'tipo': 'NUEVO', 
-                'mensaje': 'HISTORIAL BREVE: Validar referencias antes de incrementos fuertes.', 
-                'icono': '🌱',
-                'prioridad': 5
-            })
+            recoms.append(
+                {
+                    "tipo": "NUEVO",
+                    "mensaje": "HISTORIAL BREVE: Validar referencias antes de incrementos fuertes.",
+                    "icono": "🌱",
+                    "prioridad": 5,
+                }
+            )
 
         # Si no hay nada especial y el puntaje es bueno
         if not recoms and puntaje >= 650:
-            recoms.append({
-                'tipo': 'MANTENER', 
-                'mensaje': 'COMPORTAMIENTO ESTABLE. Mantener condiciones actuales.', 
-                'icono': '✅',
-                'prioridad': 10
-            })
+            recoms.append(
+                {
+                    "tipo": "MANTENER",
+                    "mensaje": "COMPORTAMIENTO ESTABLE. Mantener condiciones actuales.",
+                    "icono": "✅",
+                    "prioridad": 10,
+                }
+            )
 
         # Ordenar por prioridad
-        recoms.sort(key=lambda x: x.get('prioridad', 99))
+        recoms.sort(key=lambda x: x.get("prioridad", 99))
         return recoms
 
     def obtener_limite_credito(self, nombre_cliente: str) -> Dict[str, Any]:
         """
         Calcula el límite de crédito sugerido para un cliente.
-        
+
         Algoritmo:
         - Base: Promedio de los montos pagados exitosamente.
         - Factor Multiplicador: Según el puntaje crediticio.
         - Ajuste por Deuda: Restar capital de préstamos activos.
         """
-        from app.infrastructure.database.repositories.client import get_client_repository
+        from app.infrastructure.database.repositories.client import (
+            get_client_repository,
+        )
+
         client_repo = get_client_repository()
-        
+
         client = client_repo.get_by_name(nombre_cliente)
         if not client:
-            return {'sugerido': 0, 'confianza': 0, 'justificacion': "No se encontró el cliente."}
-            
+            return {
+                "sugerido": 0,
+                "confianza": 0,
+                "justificacion": "No se encontró el cliente.",
+            }
+
         stats = client_repo.get_loans_summary(nombre_cliente)
         puntaje = client.puntaje_crediticio
-        
+
         # 1. Calcular base (Máximo pagado anteriormente o promedio)
         # Consultamos el máximo monto pagado
         query_max = "SELECT MAX(monto) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado = 'pagado'"
         row_max = execute_query(query_max, (nombre_cliente,), one=True)
-        max_pagado = float(row_max[0] or 100000) # Base mínima si no hay historial
-        
+        max_pagado = float(row_max[0] or 100000)  # Base mínima si no hay historial
+
         # 2. Factor multiplicador por scoring
-        if puntaje >= 750:   factor = 1.5   # 150% del anterior
-        elif puntaje >= 650: factor = 1.2   # 120% del anterior
-        elif puntaje >= 500: factor = 0.9   # 90% (conservador)
-        else:               factor = 0.5   # 50% (restricción)
-        
+        if puntaje >= 750:
+            factor = 1.5  # 150% del anterior
+        elif puntaje >= 650:
+            factor = 1.2  # 120% del anterior
+        elif puntaje >= 500:
+            factor = 0.9  # 90% (conservador)
+        else:
+            factor = 0.5  # 50% (restricción)
+
         # 3. Ajuste por deuda activa
         query_activa = "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado = 'activo'"
-        deuda_activa = float(execute_query(query_activa, (nombre_cliente,), one=True)[0] or 0)
-        
+        deuda_activa = float(
+            execute_query(query_activa, (nombre_cliente,), one=True)[0] or 0
+        )
+
         sugerido = (max_pagado * factor) - deuda_activa
-        sugerido = max(0, round(sugerido, -2)) # Redondear a la centena
-        
+        sugerido = max(0, round(sugerido, -2))  # Redondear a la centena
+
         # Generar justificación
         if puntaje >= 750:
             just = f"Basado en su excelente historial y cumplimiento puntual ({stats['promedio_dias']} días promedio)."
@@ -767,13 +828,13 @@ class RiskService:
             just = "Se sugiere cautela debido a retrasos puntuales o historial breve."
         else:
             just = f"Monto calculado según su historial de pagos previos y capacidad demostrada."
-            
+
         return {
-            'sugerido': sugerido,
-            'confianza': int((puntaje / 850) * 100),
-            'justificacion': just,
-            'max_pagado': max_pagado,
-            'deuda_actual': deuda_activa
+            "sugerido": sugerido,
+            "confianza": int((puntaje / 850) * 100),
+            "justificacion": just,
+            "max_pagado": max_pagado,
+            "deuda_actual": deuda_activa,
         }
 
     def reconstruir_tendencia_mora(self) -> List[Dict[str, Any]]:
@@ -783,64 +844,76 @@ class RiskService:
         """
         hoy = date.today()
         snapshots = []
-        
+
         # Iterar últimos 6 meses (hacia atrás)
         for i in range(5, -1, -1):
             # Calcular último día del mes i meses atrás
             referencia_delta = hoy.replace(day=1)
             for _ in range(i):
                 referencia_delta = (referencia_delta - timedelta(days=1)).replace(day=1)
-            
+
             # Fin de ese mes:
             siguiente_mes = (referencia_delta + timedelta(days=32)).replace(day=1)
             fecha_ref = siguiente_mes - timedelta(days=1)
-            
+
             # Si es el mes actual, usar hoy
             if i == 0:
                 fecha_ref = hoy
 
             mes_label = fecha_ref.strftime("%Y-%m")
-            
+
             # Obtener préstamos que estaban creados en esa fecha
             query_historica = "SELECT id, nombre_cliente, monto, interes, fecha, cuotas, frecuencia_pago, fecha_vencimiento, estado FROM prestamos WHERE fecha <= ?"
             rows = execute_query(query_historica, (fecha_ref.strftime("%Y-%m-%d"),))
-            
+
             count_30 = 0
             count_60 = 0
             count_90 = 0
-            
+
             from app.domain.services.financial import get_financial_service
+
             financial_svc = get_financial_service()
 
             for row in rows:
                 p_id = row[0]
                 p_data = {
-                    'id': row[0], 'nombre_cliente': row[1], 'monto': row[2],
-                    'interes': row[3], 'fecha': row[4], 'cuotas': row[5],
-                    'frecuencia_pago': row[6] or 'mensual', 'fecha_vencimiento': row[7],
-                    'estado': row[8]
+                    "id": row[0],
+                    "nombre_cliente": row[1],
+                    "monto": row[2],
+                    "interes": row[3],
+                    "fecha": row[4],
+                    "cuotas": row[5],
+                    "frecuencia_pago": row[6] or "mensual",
+                    "fecha_vencimiento": row[7],
+                    "estado": row[8],
                 }
-                
+
                 # Calcular saldo a esa fecha (esto es pesado, pero es para reconstrucción inicial)
                 saldo_a_fecha = financial_svc.calcular_saldo_pendiente(p_id, fecha_ref)
-                
+
                 if saldo_a_fecha.total < Decimal("1.0"):
-                    continue # Estaba pagado o no existía deuda aún
-                
+                    continue  # Estaba pagado o no existía deuda aún
+
                 dias = self.calcular_dias_atraso(p_id, p_data, fecha_ref)
-                
-                if dias <= 0: continue
-                elif dias <= 30: count_30 += 1
-                elif dias <= 60: count_60 += 1
-                else: count_90 += 1
-                
-            snapshots.append({
-                'mes': mes_label,
-                'dias_30': count_30,
-                'dias_60': count_60,
-                'dias_90': count_90
-            })
-            
+
+                if dias <= 0:
+                    continue
+                elif dias <= 30:
+                    count_30 += 1
+                elif dias <= 60:
+                    count_60 += 1
+                else:
+                    count_90 += 1
+
+            snapshots.append(
+                {
+                    "mes": mes_label,
+                    "dias_30": count_30,
+                    "dias_60": count_60,
+                    "dias_90": count_90,
+                }
+            )
+
         return snapshots
 
     def obtener_datos_tendencia(self) -> Dict[str, List[Any]]:
@@ -850,15 +923,16 @@ class RiskService:
         # 1. Intentar leer de la tabla de snapshots
         query = "SELECT mes, count_30, count_60, count_90 FROM snapshots_mora ORDER BY mes ASC"
         rows = execute_query(query)
-        
+
         # 2. Si no hay 6 snapshots, reconstruir (o si el más reciente tiene > 1 día)
         # Para simplificar: si está vacío, reconstruir.
         if not rows:
             logger.info("Reconstruyendo tendencia histórica de mora...")
             snapshots = self.reconstruir_tendencia_mora()
-            
+
             # Guardar en DB (UPSERT manual)
             from app.infrastructure.database.connection import execute_write
+
             for snap in snapshots:
                 q_upsert = """
                     INSERT INTO snapshots_mora (mes, count_30, count_60, count_90)
@@ -869,17 +943,20 @@ class RiskService:
                         count_90 = excluded.count_90,
                         fecha_actualizacion = CURRENT_TIMESTAMP
                 """
-                execute_write(q_upsert, (snap['mes'], snap['dias_30'], snap['dias_60'], snap['dias_90']))
-            
+                execute_write(
+                    q_upsert,
+                    (snap["mes"], snap["dias_30"], snap["dias_60"], snap["dias_90"]),
+                )
+
             # Re-leer
             rows = execute_query(query)
 
         # 3. Formatear para el gráfico
         return {
-            'meses': [r[0] for r in rows],
-            'dias_30': [r[1] for r in rows],
-            'dias_60': [r[2] for r in rows],
-            'dias_90': [r[3] for r in rows]
+            "meses": [r[0] for r in rows],
+            "dias_30": [r[1] for r in rows],
+            "dias_60": [r[2] for r in rows],
+            "dias_90": [r[3] for r in rows],
         }
 
 

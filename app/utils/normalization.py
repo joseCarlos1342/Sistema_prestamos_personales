@@ -2,6 +2,7 @@
 import unicodedata
 import re
 
+
 def normalize_string(text: str) -> str:
     """
     Normaliza una cadena de texto para comparaciones agnósticas:
@@ -12,20 +13,20 @@ def normalize_string(text: str) -> str:
     """
     if not text:
         return ""
-    
+
     # Convertir a minúsculas
     text = text.lower().strip()
-    
+
     # Normalizar Unicode para separar caracteres base de sus diacríticos
-    normalized = unicodedata.normalize('NFD', text)
-    
+    normalized = unicodedata.normalize("NFD", text)
+
     # Filtrar caracteres que no sean marcas de combinación (diacríticos)
-    text = "".join(c for c in normalized if unicodedata.category(c) != 'Mn')
-    
+    text = "".join(c for c in normalized if unicodedata.category(c) != "Mn")
+
     # Recomponer (opcional pero buena práctica)
-    text = unicodedata.normalize('NFC', text)
-    
+    text = unicodedata.normalize("NFC", text)
+
     # Opcional: eliminar cualquier cosa que no sea a-z o espacios simples si se desea máxima limpieza
     # Sin embargo, para nombres permitiremos espacios y ñ si se conservó bien
     # En este caso, simplificaremos a caracteres básicos y espacios
-    return re.sub(r'\s+', ' ', text).strip()
+    return re.sub(r"\s+", " ", text).strip()

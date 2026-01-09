@@ -3,324 +3,337 @@ Gestor Maestro de Optimizaciones
 Coordina todas las optimizaciones del sistema para máximo rendimiento
 """
 
-import os
 import time
 import threading
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any
 from functools import wraps
 
 # Importar todos los módulos de optimización
-from cache_manager import smart_cache, cache_database_query, cache_calculation, cache_dashboard_data
+from cache_manager import (
+    smart_cache,
+)
 from db_pool import initialize_db_pool, get_db_pool, health_check
-from db_optimizer import db_optimizer, optimize_database
+from db_optimizer import optimize_database
+
 
 class OptimizationManager:
     """Gestor central de todas las optimizaciones del sistema"""
-    
+
     def __init__(self, app=None):
         self.app = app
         self.optimizations_enabled = True
         self.optimization_stats = {
-            'cache_hits': 0,
-            'db_pool_hits': 0,
-            'optimizations_applied': 0,
-            'performance_improvements': []
+            "cache_hits": 0,
+            "db_pool_hits": 0,
+            "optimizations_applied": 0,
+            "performance_improvements": [],
         }
         self.last_optimization = None
-        
+
     def init_app(self, app):
         """Inicializar optimizaciones con la app Flask"""
         self.app = app
-        
+
         # Configurar todas las optimizaciones
         self.setup_database_optimizations()
         self.setup_cache_system()
         self.setup_performance_monitoring()
         self.setup_automatic_optimizations()
-        
+
         # Registrar rutas de optimización
         self.register_optimization_routes()
-        
+
         # Sistema inicializado silenciosamente
-    
+
     def setup_database_optimizations(self):
         """Configurar optimizaciones de base de datos"""
         try:
             # Inicializar pool de conexiones
-            db_path = self.app.config.get('DATABASE_PATH', 'database.sqlite')
-            max_connections = self.app.config.get('DB_POOL_SIZE', 10)
-            
+            db_path = self.app.config.get("DATABASE_PATH", "database.sqlite")
+            max_connections = self.app.config.get("DB_POOL_SIZE", 10)
+
             initialize_db_pool(db_path, max_connections)
-            
+
             # Optimizar base de datos automáticamente
             optimization_result = optimize_database()
-            self.optimization_stats['optimizations_applied'] += optimization_result.get('indexes_created', 0)
-            
+            self.optimization_stats["optimizations_applied"] += optimization_result.get(
+                "indexes_created", 0
+            )
+
             # Base de datos optimizada silenciosamente
-            
-        except Exception as e:
+
+        except Exception:
             # Error configurando BD silenciosamente
             pass
-    
+
     def setup_cache_system(self):
         """Configurar sistema de cache inteligente"""
         try:
             # Cache ya inicializado globalmente, solo configuramos parámetros
-            cache_config = self.app.config.get('CACHE_CONFIG', {})
-            default_ttl = cache_config.get('default_ttl', 300)
-            
+            cache_config = self.app.config.get("CACHE_CONFIG", {})
+            default_ttl = cache_config.get("default_ttl", 300)
+
             # Configurar TTL por tipo de cache
             smart_cache.default_ttl = default_ttl
-            
+
             # Cache configurado silenciosamente
-            
-        except Exception as e:
+
+        except Exception:
             # Error configurando cache silenciosamente
             pass
-    
+
     def setup_performance_monitoring(self):
         """Configurar monitoreo de rendimiento"""
         try:
             # Iniciar hilo de monitoreo en background
             monitoring_thread = threading.Thread(
-                target=self.performance_monitoring_loop,
-                daemon=True
+                target=self.performance_monitoring_loop, daemon=True
             )
             monitoring_thread.start()
-            
+
             # Monitoreo iniciado silenciosamente
-            
-        except Exception as e:
+
+        except Exception:
             # Error configurando monitoreo silenciosamente
             pass
-    
+
     def setup_automatic_optimizations(self):
         """Configurar optimizaciones automáticas"""
         try:
             # Optimización automática cada 30 minutos
             auto_optimization_thread = threading.Thread(
-                target=self.auto_optimization_loop,
-                daemon=True
+                target=self.auto_optimization_loop, daemon=True
             )
             auto_optimization_thread.start()
-            
+
             # Optimizaciones automáticas configuradas silenciosamente
-            
-        except Exception as e:
+
+        except Exception:
             # Error configurando optimizaciones automáticas silenciosamente
             pass
-    
+
     def performance_monitoring_loop(self):
         """Loop de monitoreo de rendimiento en background"""
         while self.optimizations_enabled:
             try:
                 # Obtener estadísticas del cache
                 cache_stats = smart_cache.get_stats()
-                self.optimization_stats['cache_hits'] = cache_stats.get('hits', 0)
-                
+                self.optimization_stats["cache_hits"] = cache_stats.get("hits", 0)
+
                 # Obtener estadísticas del pool de BD
                 try:
                     db_pool = get_db_pool()
                     db_stats = db_pool.get_stats()
-                    self.optimization_stats['db_pool_hits'] = db_stats.get('pool_hits', 0)
-                except:
+                    self.optimization_stats["db_pool_hits"] = db_stats.get(
+                        "pool_hits", 0
+                    )
+                except Exception:
                     pass
-                
+
                 # Limpiar cache expirado
                 expired_count = smart_cache.clear_expired()
                 if expired_count > 0:
                     # Cache limpiado silenciosamente
-                
+                    pass
                 # Verificar salud del pool de BD
                 health = health_check()
-                if health.get('status') != 'healthy':
+                if health.get("status") != "healthy":
                     # Problema en pool detectado silenciosamente
                     pass
-                
-            except Exception as e:
+
+            except Exception:
                 # Error en monitoreo silenciosamente
                 pass
-            
+
             # Esperar 5 minutos antes del siguiente check
             time.sleep(300)
-    
+
     def auto_optimization_loop(self):
         """Loop de optimizaciones automáticas"""
         while self.optimizations_enabled:
             try:
                 # Esperar 30 minutos
                 time.sleep(1800)
-                
+
                 # Ejecutando optimizaciones automáticas silenciosamente
-                
+
                 # Re-optimizar base de datos
                 result = optimize_database()
-                if result.get('success'):
+                if result.get("success"):
                     # BD re-optimizada silenciosamente
-                
+                    pass
                 # Limpiar cache si está muy lleno
                 cache_stats = smart_cache.get_stats()
-                if cache_stats.get('cache_size', 0) > 1000:
+                if cache_stats.get("cache_size", 0) > 1000:
                     smart_cache.clear_all()
                     # Cache limpiado por tamaño silenciosamente
-                
+
                 self.last_optimization = time.time()
-                
-            except Exception as e:
+
+            except Exception:
                 # Error en optimización automática silenciosamente
                 pass
-    
+
     def register_optimization_routes(self):
         """Registrar rutas de optimización en Flask"""
         if not self.app:
             return
-        
-        @self.app.route('/api/optimization/stats')
+
+        @self.app.route("/api/optimization/stats")
         def optimization_stats():
             """API para obtener estadísticas de optimización"""
             return {
-                'success': True,
-                'stats': self.get_comprehensive_stats(),
-                'last_optimization': self.last_optimization,
-                'optimizations_enabled': self.optimizations_enabled
+                "success": True,
+                "stats": self.get_comprehensive_stats(),
+                "last_optimization": self.last_optimization,
+                "optimizations_enabled": self.optimizations_enabled,
             }
-        
-        @self.app.route('/api/optimization/trigger', methods=['POST'])
+
+        @self.app.route("/api/optimization/trigger", methods=["POST"])
         def trigger_optimization():
             """API para disparar optimización manual"""
             try:
                 result = self.run_full_optimization()
-                return {'success': True, 'result': result}
+                return {"success": True, "result": result}
             except Exception as e:
-                return {'success': False, 'error': str(e)}, 500
-        
-        @self.app.route('/api/optimization/cache/clear', methods=['POST'])
+                return {"success": False, "error": str(e)}, 500
+
+        @self.app.route("/api/optimization/cache/clear", methods=["POST"])
         def clear_cache():
             """API para limpiar cache"""
             try:
                 smart_cache.clear_all()
-                return {'success': True, 'message': 'Cache limpiado'}
+                return {"success": True, "message": "Cache limpiado"}
             except Exception as e:
-                return {'success': False, 'error': str(e)}, 500
-    
+                return {"success": False, "error": str(e)}, 500
+
     def run_full_optimization(self) -> Dict[str, Any]:
         """Ejecutar optimización completa del sistema"""
         start_time = time.time()
         results = []
-        
+
         try:
             # Optimizar base de datos
             db_result = optimize_database()
-            results.append({
-                'component': 'database',
-                'success': db_result.get('success', False),
-                'details': f"{db_result.get('indexes_created', 0)} índices verificados",
-                'time': db_result.get('optimization_time', 0)
-            })
-            
+            results.append(
+                {
+                    "component": "database",
+                    "success": db_result.get("success", False),
+                    "details": f"{db_result.get('indexes_created', 0)} índices verificados",
+                    "time": db_result.get("optimization_time", 0),
+                }
+            )
+
             # Limpiar y optimizar cache
             expired_count = smart_cache.clear_expired()
             cache_stats = smart_cache.get_stats()
-            results.append({
-                'component': 'cache',
-                'success': True,
-                'details': f"{expired_count} entradas expiradas limpiadas, {cache_stats.get('cache_size', 0)} activas",
-                'time': 0.1
-            })
-            
+            results.append(
+                {
+                    "component": "cache",
+                    "success": True,
+                    "details": f"{expired_count} entradas expiradas limpiadas, {cache_stats.get('cache_size', 0)} activas",
+                    "time": 0.1,
+                }
+            )
+
             # Verificar salud del pool de BD
             health = health_check()
-            results.append({
-                'component': 'database_pool',
-                'success': health.get('status') == 'healthy',
-                'details': f"Pool: {health.get('stats', {}).get('active_connections', 0)} conexiones activas",
-                'time': 0.05
-            })
-            
+            results.append(
+                {
+                    "component": "database_pool",
+                    "success": health.get("status") == "healthy",
+                    "details": f"Pool: {health.get('stats', {}).get('active_connections', 0)} conexiones activas",
+                    "time": 0.05,
+                }
+            )
+
         except Exception as e:
-            results.append({
-                'component': 'error',
-                'success': False,
-                'details': str(e),
-                'time': 0
-            })
-        
+            results.append(
+                {"component": "error", "success": False, "details": str(e), "time": 0}
+            )
+
         total_time = round(time.time() - start_time, 2)
         self.last_optimization = time.time()
-        
+
         return {
-            'total_time': total_time,
-            'components_optimized': len([r for r in results if r['success']]),
-            'results': results,
-            'timestamp': time.strftime('%Y-%m-%d %H:%M:%S')
+            "total_time": total_time,
+            "components_optimized": len([r for r in results if r["success"]]),
+            "results": results,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         }
-    
+
     def get_comprehensive_stats(self) -> Dict[str, Any]:
         """Obtener estadísticas completas del sistema"""
         stats = {
-            'optimization_stats': self.optimization_stats.copy(),
-            'cache_stats': smart_cache.get_stats(),
-            'system_info': {
-                'optimizations_enabled': self.optimizations_enabled,
-                'last_optimization': self.last_optimization,
-                'uptime': time.time() - getattr(self, 'start_time', time.time())
-            }
+            "optimization_stats": self.optimization_stats.copy(),
+            "cache_stats": smart_cache.get_stats(),
+            "system_info": {
+                "optimizations_enabled": self.optimizations_enabled,
+                "last_optimization": self.last_optimization,
+                "uptime": time.time() - getattr(self, "start_time", time.time()),
+            },
         }
-        
+
         # Agregar estadísticas del pool de BD si está disponible
         try:
             db_pool = get_db_pool()
-            stats['db_pool_stats'] = db_pool.get_stats()
-            stats['db_health'] = health_check()
+            stats["db_pool_stats"] = db_pool.get_stats()
+            stats["db_health"] = health_check()
         except Exception:
-            stats['db_pool_stats'] = {'error': 'Pool no disponible'}
-            stats['db_health'] = {'status': 'unknown'}
-        
+            stats["db_pool_stats"] = {"error": "Pool no disponible"}
+            stats["db_health"] = {"status": "unknown"}
+
         return stats
-    
+
     def enable_optimizations(self):
         """Habilitar optimizaciones"""
         self.optimizations_enabled = True
         # Optimizaciones habilitadas silenciosamente
-    
+
     def disable_optimizations(self):
         """Deshabilitar optimizaciones"""
         self.optimizations_enabled = False
         # Optimizaciones deshabilitadas silenciosamente
-    
+
     def get_optimization_recommendations(self) -> List[str]:
         """Obtener recomendaciones de optimización"""
         recommendations = []
-        
+
         # Analizar estadísticas del cache
         cache_stats = smart_cache.get_stats()
-        hit_rate = float(cache_stats.get('hit_rate', '0%').replace('%', ''))
-        
+        hit_rate = float(cache_stats.get("hit_rate", "0%").replace("%", ""))
+
         if hit_rate < 50:
             recommendations.append("Tasa de cache baja, considerar aumentar TTL")
-        
-        if cache_stats.get('cache_size', 0) > 500:
+
+        if cache_stats.get("cache_size", 0) > 500:
             recommendations.append("Cache grande, considerar limpieza más frecuente")
-        
+
         # Analizar pool de BD
         try:
             db_pool = get_db_pool()
             db_stats = db_pool.get_stats()
-            pool_hit_rate = float(db_stats.get('hit_rate', '0%').replace('%', ''))
-            
+            pool_hit_rate = float(db_stats.get("hit_rate", "0%").replace("%", ""))
+
             if pool_hit_rate < 70:
-                recommendations.append("Baja reutilización de conexiones BD, considerar aumentar pool")
-            
-            if db_stats.get('timeouts', 0) > 0:
-                recommendations.append("Timeouts en BD detectados, verificar configuración")
+                recommendations.append(
+                    "Baja reutilización de conexiones BD, considerar aumentar pool"
+                )
+
+            if db_stats.get("timeouts", 0) > 0:
+                recommendations.append(
+                    "Timeouts en BD detectados, verificar configuración"
+                )
         except:
             recommendations.append("Pool de BD no disponible, verificar configuración")
-        
+
         return recommendations
+
 
 # Decoradores de optimización para usar en las rutas de Flask
 def optimized_route(cache_ttl: int = 300, db_cache: bool = True):
     """Decorador para optimizar rutas automáticamente"""
+
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
@@ -330,55 +343,53 @@ def optimized_route(cache_ttl: int = 300, db_cache: bool = True):
                 cached_result = smart_cache.get(cache_key)
                 if cached_result is not None:
                     return cached_result
-            
+
             # Ejecutar función original
             result = func(*args, **kwargs)
-            
+
             # Guardar en cache
             if cache_ttl > 0:
                 smart_cache.set(cache_key, result, cache_ttl)
-            
+
             return result
-        
+
         return wrapper
+
     return decorator
+
 
 # Instancia global del gestor de optimizaciones
 optimization_manager = OptimizationManager()
+
 
 def init_optimizations(app):
     """Función de conveniencia para inicializar optimizaciones"""
     optimization_manager.init_app(app)
     return optimization_manager
 
+
 # Funciones de conveniencia
 def get_optimization_stats():
     """Obtener estadísticas de optimización"""
     return optimization_manager.get_comprehensive_stats()
 
+
 def trigger_manual_optimization():
     """Disparar optimización manual"""
     return optimization_manager.run_full_optimization()
+
 
 def get_optimization_recommendations():
     """Obtener recomendaciones de optimización"""
     return optimization_manager.get_optimization_recommendations()
 
+
 # Configuración por defecto
 DEFAULT_OPTIMIZATION_CONFIG = {
-    'DB_POOL_SIZE': 10,
-    'CACHE_CONFIG': {
-        'default_ttl': 300,
-        'max_size': 1000
-    },
-    'AUTO_OPTIMIZATION': {
-        'enabled': True,
-        'interval_minutes': 30
-    },
-    'PERFORMANCE_MONITORING': {
-        'enabled': True,
-        'interval_minutes': 5
-    }
+    "DB_POOL_SIZE": 10,
+    "CACHE_CONFIG": {"default_ttl": 300, "max_size": 1000},
+    "AUTO_OPTIMIZATION": {"enabled": True, "interval_minutes": 30},
+    "PERFORMANCE_MONITORING": {"enabled": True, "interval_minutes": 5},
 }
 
 if __name__ == "__main__":

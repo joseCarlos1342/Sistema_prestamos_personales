@@ -1,12 +1,11 @@
-import os
-import secrets
 from auth import AuthManager
+
 
 class InitialSetup:
     """
     Gestiona la configuración inicial de seguridad y credenciales.
     """
-    
+
     def __init__(self, db_path):
         self.db_path = db_path
         # CRÍTICO: No permitir que AuthManager recree el usuario admin por defecto
@@ -20,7 +19,7 @@ class InitialSetup:
         try:
             # Verificar si las credenciales por defecto siguen activas
             # admin / 55118189
-            success, _ = self.auth_manager.authenticate('admin', '55118189')
+            success, _ = self.auth_manager.authenticate("admin", "55118189")
             return success
         except Exception as e:
             print(f"[WARNING] Error verificando estado de setup: {e}")
@@ -49,49 +48,58 @@ class InitialSetup:
         4. No quedan preguntas de seguridad huérfanas en la base de datos
         """
         import sqlite3
+
         try:
             # PASO 1: Eliminar TODOS los usuarios existentes y sus datos relacionados
             # Esto previene que queden credenciales por defecto o usuarios antiguos
             try:
                 conn = sqlite3.connect(self.db_path)
                 cursor = conn.cursor()
-                
+
                 # Obtener lista de usuarios a eliminar (para logging)
                 cursor.execute("SELECT username FROM usuarios")
                 old_users = [row[0] for row in cursor.fetchall()]
-                
+
                 # Contar registros a eliminar
                 cursor.execute("SELECT COUNT(*) FROM security_questions")
                 questions_count = cursor.fetchone()[0]
                 cursor.execute("SELECT COUNT(*) FROM security_logs")
                 logs_count = cursor.fetchone()[0]
-                
+
                 # IMPORTANTE: Eliminar datos relacionados ANTES de eliminar usuarios
                 # para evitar violación de foreign key y registros huérfanos
                 cursor.execute("DELETE FROM security_questions")
                 cursor.execute("DELETE FROM security_logs")
-                
+
                 # Eliminar TODOS los usuarios
                 cursor.execute("DELETE FROM usuarios")
                 conn.commit()
                 conn.close()
-                
+
                 if old_users:
-                    print(f"[SECURITY] Usuarios antiguos eliminados: {', '.join(old_users)}")
-                    print(f"[SECURITY] Preguntas de seguridad eliminadas: {questions_count}")
+                    print(
+                        f"[SECURITY] Usuarios antiguos eliminados: {', '.join(old_users)}"
+                    )
+                    print(
+                        f"[SECURITY] Preguntas de seguridad eliminadas: {questions_count}"
+                    )
                     print(f"[SECURITY] Logs de seguridad eliminados: {logs_count}")
-                    print(f"[SECURITY] Base de datos limpia - estado inicial restaurado")
+                    print(
+                        f"[SECURITY] Base de datos limpia - estado inicial restaurado"
+                    )
             except Exception as e:
                 print(f"[ERROR] No se pudieron eliminar usuarios antiguos: {e}")
                 return False
-            
+
             # PASO 2: Crear el nuevo usuario administrador
             # auth_manager.create_user() automáticamente hashea la contraseña con bcrypt
             self.auth_manager.create_user(username, password)
-            print(f"[SECURITY] Nuevo administrador creado: '{username}' (contraseña hasheada con bcrypt)")
-            
+            print(
+                f"[SECURITY] Nuevo administrador creado: '{username}' (contraseña hasheada con bcrypt)"
+            )
+
             return True
-            
+
         except Exception as e:
             print(f"[ERROR] Error configurando usuario admin: {e}")
             return False
@@ -102,4 +110,3 @@ class InitialSetup:
         En esta implementación, es implícito: al cambiar la contraseña del admin,
         should_force_setup() retornará False automáticamente.
         """
-        pass

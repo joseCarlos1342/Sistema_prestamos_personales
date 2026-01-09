@@ -12,16 +12,13 @@ from flask import Blueprint, request, jsonify
 # =============================================================================
 from app.infrastructure.database.repositories import (
     get_loan_repository,
-    get_client_repository
+    get_client_repository,
 )
-from app.domain.services import (
-    get_financial_service,
-    get_statistics_service
-)
+from app.domain.services import get_financial_service, get_statistics_service
 from app.infrastructure.security.auth import login_required
 
 # Crear blueprint con prefijo /api
-bp = Blueprint('api', __name__)
+bp = Blueprint("api", __name__)
 
 # Lista de vistas exentas de CSRF (se registran después)
 _csrf_exempt_views = []
@@ -41,22 +38,27 @@ def get_csrf_exempt_views():
 def handle_api_error(e, endpoint="unknown"):
     """Maneja errores de API de forma segura."""
     import logging
+
     logging.error(f"API Error in {endpoint}: {str(e)}")
-    return jsonify({'error': 'Error interno del servidor'}), 500
+    return jsonify({"error": "Error interno del servidor"}), 500
+
 
 # =============================================================================
 # PING / HEALTH CHECK
 # =============================================================================
 
+
 @bp.route("/ping")
 @csrf_exempt_api
 def api_ping():
     """Endpoint simple para verificar conexión (no requiere login)."""
-    return jsonify({'pong': True, 'online': True})
+    return jsonify({"pong": True, "online": True})
+
 
 # =============================================================================
 # RUTAS DE BÚSQUEDA
 # =============================================================================
+
 
 @bp.route("/search/clients")
 @login_required
@@ -64,9 +66,9 @@ def search_clients_api():
     """API para búsqueda de clientes en tiempo real."""
     client_repo = get_client_repository()
     try:
-        query = request.args.get('q', '').strip()
+        query = request.args.get("q", "").strip()
         if len(query) < 2:
-            return jsonify({'results': []})
+            return jsonify({"results": []})
 
         # El repositorio ya debería manejar la búsqueda si lo extendimos,
         # o podemos usar búsqueda manual filtrada por ahora.
@@ -75,18 +77,21 @@ def search_clients_api():
 
         results = []
         for c in filtered[:10]:
-            results.append({
-                'id': c.nombre,
-                'title': c.nombre,
-                'subtitle': f"Riesgo: {c.categoria_riesgo} • Score: {c.puntaje_crediticio}",
-                'type': 'client',
-                'url': f'/cliente/{c.nombre}'
-            })
+            results.append(
+                {
+                    "id": c.nombre,
+                    "title": c.nombre,
+                    "subtitle": f"Riesgo: {c.categoria_riesgo} • Score: {c.puntaje_crediticio}",
+                    "type": "client",
+                    "url": f"/cliente/{c.nombre}",
+                }
+            )
 
-        return jsonify({'results': results})
+        return jsonify({"results": results})
 
     except Exception as e:
-        return handle_api_error(e, 'search_clients')
+        return handle_api_error(e, "search_clients")
+
 
 @bp.route("/search/loans")
 @login_required
@@ -94,66 +99,71 @@ def search_loans_api():
     """API para búsqueda de préstamos en tiempo real."""
     loan_repo = get_loan_repository()
     try:
-        query = request.args.get('q', '').strip()
+        query = request.args.get("q", "").strip()
         if len(query) < 2:
-            return jsonify({'results': []})
+            return jsonify({"results": []})
 
         # Búsqueda por ID o nombre cliente (CORREGIDO: nombre_cliente no cliente_nombre)
         loans = loan_repo.get_all()
         filtered = [
-            loan for loan in loans
-            if query.lower() in str(loan.id) or
-            query.lower() in loan.nombre_cliente.lower()
+            loan
+            for loan in loans
+            if query.lower() in str(loan.id)
+            or query.lower() in loan.nombre_cliente.lower()
         ]
 
         results = []
         for loan in filtered[:10]:
             m_formated = f"${loan.monto:,.0f}" if loan.monto else "N/A"
             f_str = loan.fecha.isoformat() if loan.fecha else "N/A"
-            results.append({
-                'id': loan.id,
-                'title': f"Préstamo #{loan.id}",
-                'subtitle': f"{loan.nombre_cliente} • {m_formated} • {f_str[:10]}",
-                'type': 'loan',
-                'url': f'/prestamo/{loan.id}'
-            })
+            results.append(
+                {
+                    "id": loan.id,
+                    "title": f"Préstamo #{loan.id}",
+                    "subtitle": f"{loan.nombre_cliente} • {m_formated} • {f_str[:10]}",
+                    "type": "loan",
+                    "url": f"/prestamo/{loan.id}",
+                }
+            )
 
-        return jsonify({'results': results})
+        return jsonify({"results": results})
 
     except Exception as e:
-        return handle_api_error(e, 'search_loans')
+        return handle_api_error(e, "search_loans")
+
 
 # =============================================================================
 # LAZY LOADING
 # =============================================================================
+
 
 @bp.route("/lazy/<data_type>")
 @login_required
 def lazy_load_data_api(data_type):
     """API para lazy loading de datos paginados."""
     try:
-        offset = int(request.args.get('offset', 0))
-        limit = int(request.args.get('limit', 20))
-        last_id = request.args.get('last_id')
-        last_val = request.args.get('last_val')
+        offset = int(request.args.get("offset", 0))
+        limit = int(request.args.get("limit", 20))
+        last_id = request.args.get("last_id")
+        last_val = request.args.get("last_val")
 
-        if data_type == 'loans':
+        if data_type == "loans":
             return _lazy_load_loans(offset, limit, last_id)
-        elif data_type == 'payments':
+        elif data_type == "payments":
             return _lazy_load_payments(offset, limit, last_id)
-        elif data_type == 'clients':
+        elif data_type == "clients":
             return _lazy_load_clients(offset, limit, last_val)
-        elif data_type == 'consolidations':
+        elif data_type == "consolidations":
             return _lazy_load_consolidations(offset, limit, last_id)
-        elif data_type == 'cashflow':
+        elif data_type == "cashflow":
             return _lazy_load_cashflow(offset, limit)
-        elif data_type == 'calendar':
+        elif data_type == "calendar":
             return _lazy_load_calendar(offset, limit)
         else:
-            return jsonify({'error': 'Tipo de datos no válido'}), 400
+            return jsonify({"error": "Tipo de datos no válido"}), 400
 
     except Exception as e:
-        return handle_api_error(e, 'lazy_load')
+        return handle_api_error(e, "lazy_load")
 
 
 def _lazy_load_loans(offset, limit, last_id=None):
@@ -161,12 +171,16 @@ def _lazy_load_loans(offset, limit, last_id=None):
     from app.infrastructure.database.connection import execute_query
 
     if last_id:
-        query = ("SELECT id, nombre_cliente, monto, fecha, fecha_vencimiento "
-                 "FROM prestamos WHERE id < ? ORDER BY id DESC LIMIT ?")
+        query = (
+            "SELECT id, nombre_cliente, monto, fecha, fecha_vencimiento "
+            "FROM prestamos WHERE id < ? ORDER BY id DESC LIMIT ?"
+        )
         params = (last_id, limit)
     else:
-        query = ("SELECT id, nombre_cliente, monto, fecha, fecha_vencimiento "
-                 "FROM prestamos ORDER BY id DESC LIMIT ? OFFSET ?")
+        query = (
+            "SELECT id, nombre_cliente, monto, fecha, fecha_vencimiento "
+            "FROM prestamos ORDER BY id DESC LIMIT ? OFFSET ?"
+        )
         params = (limit, offset)
 
     loans = execute_query(query, params)
@@ -177,7 +191,8 @@ def _lazy_load_loans(offset, limit, last_id=None):
         fecha_fmt = loan[3][:10] if loan[3] else "N/A"
         venc_fmt = loan[4][:10] if loan[4] else "N/A"
 
-        html_rows.append(f"""
+        html_rows.append(
+            f"""
             <tr data-loan-id="{loan[0]}">
                 <td>{loan[0]}</td>
                 <td class="loan-client">{loan[1]}</td>
@@ -185,8 +200,9 @@ def _lazy_load_loans(offset, limit, last_id=None):
                 <td class="loan-date">{fecha_fmt}</td>
                 <td>{venc_fmt}</td>
             </tr>
-        """)
-    return jsonify({'html': ''.join(html_rows)})
+        """
+        )
+    return jsonify({"html": "".join(html_rows)})
 
 
 def _lazy_load_payments(offset, limit, last_id=None):
@@ -194,14 +210,18 @@ def _lazy_load_payments(offset, limit, last_id=None):
     from app.infrastructure.database.connection import execute_query
 
     if last_id:
-        query = ("SELECT a.id, p.nombre_cliente, a.monto, a.fecha, a.tipo "
-                 "FROM abonos a JOIN prestamos p ON a.prestamo_id = p.id "
-                 "WHERE a.id < ? ORDER BY a.id DESC LIMIT ?")
+        query = (
+            "SELECT a.id, p.nombre_cliente, a.monto, a.fecha, a.tipo "
+            "FROM abonos a JOIN prestamos p ON a.prestamo_id = p.id "
+            "WHERE a.id < ? ORDER BY a.id DESC LIMIT ?"
+        )
         params = (last_id, limit)
     else:
-        query = ("SELECT a.id, p.nombre_cliente, a.monto, a.fecha, a.tipo "
-                 "FROM abonos a JOIN prestamos p ON a.prestamo_id = p.id "
-                 "ORDER BY a.fecha DESC LIMIT ? OFFSET ?")
+        query = (
+            "SELECT a.id, p.nombre_cliente, a.monto, a.fecha, a.tipo "
+            "FROM abonos a JOIN prestamos p ON a.prestamo_id = p.id "
+            "ORDER BY a.fecha DESC LIMIT ? OFFSET ?"
+        )
         params = (limit, offset)
 
     payments = execute_query(query, params)
@@ -210,7 +230,8 @@ def _lazy_load_payments(offset, limit, last_id=None):
     for payment in payments:
         monto_fmt = f"${payment[2]:,.0f}" if payment[2] else "N/A"
         fecha_fmt = payment[3][:10] if payment[3] else "N/A"
-        html_rows.append(f"""
+        html_rows.append(
+            f"""
             <tr data-payment-id="{payment[0]}">
                 <td>{payment[0]}</td>
                 <td>{payment[1]}</td>
@@ -218,8 +239,9 @@ def _lazy_load_payments(offset, limit, last_id=None):
                 <td>{fecha_fmt}</td>
                 <td>{payment[4] or 'capital'}</td>
             </tr>
-        """)
-    return jsonify({'html': ''.join(html_rows)})
+        """
+        )
+    return jsonify({"html": "".join(html_rows)})
 
 
 def _lazy_load_clients(offset, limit, last_val=None):
@@ -227,27 +249,33 @@ def _lazy_load_clients(offset, limit, last_val=None):
     from app.infrastructure.database.connection import execute_query
 
     if last_val:
-        query = ("SELECT nombre, puntaje_crediticio, categoria_riesgo, prestamos_activos "
-                 "FROM clientes WHERE nombre > ? ORDER BY nombre LIMIT ?")
+        query = (
+            "SELECT nombre, puntaje_crediticio, categoria_riesgo, prestamos_activos "
+            "FROM clientes WHERE nombre > ? ORDER BY nombre LIMIT ?"
+        )
         params = (last_val, limit)
     else:
-        query = ("SELECT nombre, puntaje_crediticio, categoria_riesgo, prestamos_activos "
-                 "FROM clientes ORDER BY nombre LIMIT ? OFFSET ?")
+        query = (
+            "SELECT nombre, puntaje_crediticio, categoria_riesgo, prestamos_activos "
+            "FROM clientes ORDER BY nombre LIMIT ? OFFSET ?"
+        )
         params = (limit, offset)
 
     clients = execute_query(query, params)
 
     html_rows = []
     for client in clients:
-        html_rows.append(f"""
+        html_rows.append(
+            f"""
             <tr data-client-name="{client[0]}">
                 <td class="client-name">{client[0]}</td>
                 <td>{client[1]}</td>
                 <td class="client-category">{client[2]}</td>
                 <td>{client[3]}</td>
             </tr>
-        """)
-    return jsonify({'html': ''.join(html_rows)})
+        """
+        )
+    return jsonify({"html": "".join(html_rows)})
 
 
 def _lazy_load_consolidations(offset, limit, last_id=None):
@@ -255,18 +283,18 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
     from app.infrastructure.database.connection import execute_query
 
     if last_id:
-        query = ("""
+        query = """
             SELECT id, fecha, cliente, total_prestamos_originales, prestamo_consolidado_id,
                    saldo_original, nuevo_capital, nueva_tasa, ahorro_estimado, reduccion_cuota
             FROM consolidaciones WHERE id < ? ORDER BY id DESC LIMIT ?
-        """)
+        """
         params = (last_id, limit)
     else:
-        query = ("""
+        query = """
             SELECT id, fecha, cliente, total_prestamos_originales, prestamo_consolidado_id,
                    saldo_original, nuevo_capital, nueva_tasa, ahorro_estimado, reduccion_cuota
             FROM consolidaciones ORDER BY id DESC LIMIT ? OFFSET ?
-        """)
+        """
         params = (limit, offset)
 
     consolidaciones = execute_query(query, params)
@@ -274,10 +302,15 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
     html_rows = []
     for c in consolidaciones:
         ahorro_class = "monto--success" if c[8] > 0 else "monto--muted"
-        r_class = "monto--success" if c[9] > 0 else ("monto--danger" if c[9] < 0 else "monto--muted")
+        r_class = (
+            "monto--success"
+            if c[9] > 0
+            else ("monto--danger" if c[9] < 0 else "monto--muted")
+        )
         r_val = f"${abs(c[9]):,.2f}" if c[9] != 0 else "$0.00"
 
-        html_rows.append(f"""
+        html_rows.append(
+            f"""
             <tr data-consolidation-id="{c[0]}">
                 <td data-label="Fecha"><time datetime="{c[1]}">{c[1]}</time></td>
                 <td data-label="Cliente"><strong>{c[2]}</strong></td>
@@ -305,8 +338,9 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
                     </div>
                 </td>
             </tr>
-        """)
-    return jsonify({'html': ''.join(html_rows)})
+        """
+        )
+    return jsonify({"html": "".join(html_rows)})
 
 
 def _lazy_load_cashflow(offset, limit):
@@ -318,27 +352,30 @@ def _lazy_load_cashflow(offset, limit):
 
     start = offset
     end = offset + limit
-    dias_slice = hoja_flujo['flujo_diario'][start:end]
+    dias_slice = hoja_flujo["flujo_diario"][start:end]
 
     html_rows = []
     for dia in dias_slice:
-        if dia['ingresos'] > 0 or dia['egresos'] > 0:
-            d_class = "row-deficit" if dia['saldo_final'] < 0 else "row-active"
-            ing_fmt = f"+${dia['ingresos']:,.2f}" if dia['ingresos'] > 0 else "—"
-            egr_fmt = f"-${dia['egresos']:,.2f}" if dia['egresos'] > 0 else "—"
+        if dia["ingresos"] > 0 or dia["egresos"] > 0:
+            d_class = "row-deficit" if dia["saldo_final"] < 0 else "row-active"
+            ing_fmt = f"+${dia['ingresos']:,.2f}" if dia["ingresos"] > 0 else "—"
+            egr_fmt = f"-${dia['egresos']:,.2f}" if dia["egresos"] > 0 else "—"
 
             m_html = ""
-            if dia['movimientos']:
-                for mov in dia['movimientos'][:2]:
-                    m_html += (f'<span class="movimiento-badge '
-                               f'movimiento-badge--{mov["tipo"].lower()}" '
-                               f'title="{mov["concepto"]}">{mov["concepto"][:20]}</span>')
-                if len(dia['movimientos']) > 2:
+            if dia["movimientos"]:
+                for mov in dia["movimientos"][:2]:
+                    m_html += (
+                        f'<span class="movimiento-badge '
+                        f'movimiento-badge--{mov["tipo"].lower()}" '
+                        f'title="{mov["concepto"]}">{mov["concepto"][:20]}</span>'
+                    )
+                if len(dia["movimientos"]) > 2:
                     m_html += f'<span class="movimiento-badge movimiento-badge--more">+{len(dia["movimientos"]) - 2} más</span>'
             else:
                 m_html = '<span class="no-movimientos">—</span>'
 
-            html_rows.append(f"""
+            html_rows.append(
+                f"""
                 <tr class="{d_class}">
                     <td class="col-fecha"><time datetime="{dia['fecha']}">{dia['fecha']}</time></td>
                     <td class="col-monto">${dia['saldo_inicial']:,.2f}</td>
@@ -347,20 +384,21 @@ def _lazy_load_cashflow(offset, limit):
                     <td class="col-monto col-saldo-final {'text-danger' if dia['saldo_final'] < 0 else ''}">${dia['saldo_final']:,.2f}</td>
                     <td class="col-movimientos"><div class="movimientos-list">{m_html}</div></td>
                 </tr>
-            """)
+            """
+            )
 
-    return jsonify({'html': ''.join(html_rows)})
+    return jsonify({"html": "".join(html_rows)})
 
 
 def _lazy_load_calendar(offset, limit):
     """Cargar eventos del calendario paginados."""
     from app.blueprints.dashboard import _generar_datos_calendario_avanzado_v2
 
-    filtro_cliente = request.args.get('cliente', '')
-    filtro_estado = request.args.get('estado', '')
+    filtro_cliente = request.args.get("cliente", "")
+    filtro_estado = request.args.get("estado", "")
 
     datos = _generar_datos_calendario_avanzado_v2(filtro_cliente, filtro_estado)
-    eventos = datos.get('eventos_detallados', [])
+    eventos = datos.get("eventos_detallados", [])
 
     start = offset
     end = offset + limit
@@ -368,10 +406,15 @@ def _lazy_load_calendar(offset, limit):
 
     html_rows = []
     for e in eventos_slice:
-        diff = e['dias_diferencia']
-        d_info = f"En {diff} días" if diff > 0 else (f"Hace {abs(diff)} días" if diff < 0 else "Hoy")
+        diff = e["dias_diferencia"]
+        d_info = (
+            f"En {diff} días"
+            if diff > 0
+            else (f"Hace {abs(diff)} días" if diff < 0 else "Hoy")
+        )
 
-        html_rows.append(f"""
+        html_rows.append(
+            f"""
             <tr class="fila-evento evento-{e['estado']}">
                 <td class="estado-cell" data-label="Estado">
                     <span class="estado-badge estado-{e['estado']}">
@@ -389,15 +432,18 @@ def _lazy_load_calendar(offset, limit):
                 <td class="saldo-cell" data-label="Saldo">${e['saldo']:,.2f}</td>
                 <td class="td-frecuencia" data-label="Frecuencia">{e['frecuencia'].title()}</td>
             </tr>
-        """)
+        """
+        )
 
-    return jsonify({'html': ''.join(html_rows)})
+    return jsonify({"html": "".join(html_rows)})
+
 
 # =============================================================================
 # ESTADÍSTICAS DASHBOARD
 # =============================================================================
 
-@bp.route('/dashboard-stats')
+
+@bp.route("/dashboard-stats")
 @login_required
 def api_dashboard_stats():
     """API para obtener estadísticas rápidas del dashboard."""
@@ -406,17 +452,24 @@ def api_dashboard_stats():
         kpis = stats_svc.obtener_kpis_dashboard()
         # Buscar cliente top (puedes extender stats_svc o usar execute_query)
         from app.infrastructure.database.connection import execute_query
-        top = execute_query("SELECT nombre_cliente FROM prestamos GROUP BY nombre_cliente "
-                           "ORDER BY COUNT(*) DESC LIMIT 1", one=True)
 
-        return jsonify({
-            'prestamos_activos': kpis.get('prestamos_activos_conteo', 0),
-            'total_inversion': kpis['inversion_total'],
-            'cliente_destacado': top[0] if top else 'N/A'
-        })
+        top = execute_query(
+            "SELECT nombre_cliente FROM prestamos GROUP BY nombre_cliente "
+            "ORDER BY COUNT(*) DESC LIMIT 1",
+            one=True,
+        )
+
+        return jsonify(
+            {
+                "prestamos_activos": kpis.get("prestamos_activos_conteo", 0),
+                "total_inversion": kpis["inversion_total"],
+                "cliente_destacado": top[0] if top else "N/A",
+            }
+        )
 
     except Exception as e:
-        return handle_api_error(e, 'dashboard_stats')
+        return handle_api_error(e, "dashboard_stats")
+
 
 @bp.route("/cliente/<nombre>/tendencias")
 @login_required
@@ -425,30 +478,38 @@ def api_cliente_tendencias(nombre: str):
     # En un sistema real usaríamos un servicio dedicado.
     # Por ahora replicamos el comportamiento usando execute_query.
     from app.infrastructure.database.connection import execute_query
+
     try:
         # Evolución abonos (últimos 6 meses)
-        abonos = execute_query("""
+        abonos = execute_query(
+            """
             SELECT strftime('%Y-%m', a.fecha) as mes, SUM(a.monto)
             FROM abonos a JOIN prestamos p ON a.prestamo_id = p.id
             WHERE LOWER(p.nombre_cliente) = LOWER(?)
             GROUP BY mes ORDER BY mes DESC LIMIT 6
-        """, (nombre,))
+        """,
+            (nombre,),
+        )
 
         # Invertir para gráfico ascendente
         meses = [row[0] for row in reversed(abonos)]
         montos = [row[1] for row in reversed(abonos)]
 
-        return jsonify({
-            "evolucion_abonos": {"meses": meses, "montos": montos},
-            "puntualidad": {"meses": meses, "porcentajes": [100] * len(meses)}
-        })
+        return jsonify(
+            {
+                "evolucion_abonos": {"meses": meses, "montos": montos},
+                "puntualidad": {"meses": meses, "porcentajes": [100] * len(meses)},
+            }
+        )
 
     except Exception as e:
-        return handle_api_error(e, 'cliente_tendencias')
+        return handle_api_error(e, "cliente_tendencias")
+
 
 # =============================================================================
 # SINCRONIZACIÓN OFFLINE PWA
 # =============================================================================
+
 
 @bp.route("/offline/loans")
 @login_required
@@ -473,30 +534,43 @@ def get_offline_loans():
             except Exception:
                 saldo_pendiente = 0
 
-            loans_data.append({
-                'id': loan.id,
-                'nombre_cliente': loan.nombre_cliente,
-                'monto': float(loan.monto) if loan.monto else 0,
-                'interes': float(loan.interes) if loan.interes else 0,
-                'fecha': loan.fecha.isoformat() if loan.fecha else None,
-                'fecha_vencimiento': loan.fecha_vencimiento.isoformat() if loan.fecha_vencimiento else None,
-                'frecuencia_pago': loan.frecuencia_pago.value if hasattr(loan.frecuencia_pago, 'value') else (loan.frecuencia_pago or 'mensual'),
-                'cuotas': loan.cuotas or 0,
-                'saldo_pendiente': saldo_pendiente,
-                'estado': 'activo' if saldo_pendiente > 0 else 'pagado',
-                'observaciones': loan.observaciones or ''
-            })
+            loans_data.append(
+                {
+                    "id": loan.id,
+                    "nombre_cliente": loan.nombre_cliente,
+                    "monto": float(loan.monto) if loan.monto else 0,
+                    "interes": float(loan.interes) if loan.interes else 0,
+                    "fecha": loan.fecha.isoformat() if loan.fecha else None,
+                    "fecha_vencimiento": (
+                        loan.fecha_vencimiento.isoformat()
+                        if loan.fecha_vencimiento
+                        else None
+                    ),
+                    "frecuencia_pago": (
+                        loan.frecuencia_pago.value
+                        if hasattr(loan.frecuencia_pago, "value")
+                        else (loan.frecuencia_pago or "mensual")
+                    ),
+                    "cuotas": loan.cuotas or 0,
+                    "saldo_pendiente": saldo_pendiente,
+                    "estado": "activo" if saldo_pendiente > 0 else "pagado",
+                    "observaciones": loan.observaciones or "",
+                }
+            )
 
         from datetime import datetime
-        return jsonify({
-            'success': True,
-            'version': datetime.utcnow().isoformat() + 'Z',
-            'loans': loans_data,
-            'count': len(loans_data)
-        })
+
+        return jsonify(
+            {
+                "success": True,
+                "version": datetime.utcnow().isoformat() + "Z",
+                "loans": loans_data,
+                "count": len(loans_data),
+            }
+        )
 
     except Exception as e:
-        return handle_api_error(e, 'offline_loans')
+        return handle_api_error(e, "offline_loans")
 
 
 @bp.route("/offline/clients")
@@ -512,18 +586,23 @@ def get_offline_clients():
         clients_data = client_repo.get_all_with_stats()
 
         # Filtrar solo clientes con préstamos activos (como antes)
-        filtered_clients = [c for c in clients_data if c.get('prestamos_activos', 0) > 0]
+        filtered_clients = [
+            c for c in clients_data if c.get("prestamos_activos", 0) > 0
+        ]
 
         from datetime import datetime
-        return jsonify({
-            'success': True,
-            'version': datetime.utcnow().isoformat() + 'Z',
-            'clients': filtered_clients,
-            'count': len(filtered_clients)
-        })
+
+        return jsonify(
+            {
+                "success": True,
+                "version": datetime.utcnow().isoformat() + "Z",
+                "clients": filtered_clients,
+                "count": len(filtered_clients),
+            }
+        )
 
     except Exception as e:
-        return handle_api_error(e, 'offline_clients')
+        return handle_api_error(e, "offline_clients")
 
 
 @bp.route("/offline/sync-status")
@@ -539,20 +618,19 @@ def get_sync_status():
         loans_count = len(loan_repo.get_active_loans())
         clients_count = len(client_repo.get_all())
 
-        return jsonify({
-            'success': True,
-            'server_time': datetime.utcnow().isoformat() + 'Z',
-            'data_counts': {
-                'loans': loans_count,
-                'clients': clients_count
+        return jsonify(
+            {
+                "success": True,
+                "server_time": datetime.utcnow().isoformat() + "Z",
+                "data_counts": {"loans": loans_count, "clients": clients_count},
             }
-        })
+        )
 
     except Exception as e:
-        return handle_api_error(e, 'sync_status')
+        return handle_api_error(e, "sync_status")
 
 
-@bp.route("/offline/sync/loan", methods=['POST'])
+@bp.route("/offline/sync/loan", methods=["POST"])
 @csrf_exempt_api
 @login_required
 def sync_offline_loan():
@@ -561,6 +639,7 @@ def sync_offline_loan():
     Recibe los datos del préstamo y lo crea en el servidor.
     """
     import logging
+
     loan_repo = get_loan_repository()
 
     try:
@@ -569,10 +648,10 @@ def sync_offline_loan():
 
         if not data:
             logging.warning("[Offline Sync] No se recibieron datos JSON")
-            return jsonify({'success': False, 'error': 'Datos requeridos'}), 400
+            return jsonify({"success": False, "error": "Datos requeridos"}), 400
 
         # Validar campos requeridos con logging detallado
-        required = ['nombre_cliente', 'monto', 'interes', 'fecha']
+        required = ["nombre_cliente", "monto", "interes", "fecha"]
         missing_fields = []
         for field in required:
             if field not in data:
@@ -583,52 +662,68 @@ def sync_offline_loan():
         if missing_fields:
             error_msg = f"Campos faltantes: {', '.join(missing_fields)}"
             logging.warning(f"[Offline Sync] {error_msg}")
-            return jsonify({'success': False, 'error': error_msg}), 400
+            return jsonify({"success": False, "error": error_msg}), 400
 
         # Crear el préstamo (convertir cuotas 0 a None)
-        cuotas_value = int(data.get('cuotas', 0))
+        cuotas_value = int(data.get("cuotas", 0))
         cuotas_final = None if cuotas_value <= 0 else cuotas_value
 
         prestamo_id = loan_repo.create_loan(
-            nombre_cliente=data['nombre_cliente'],
-            monto=float(data['monto']),
-            interes=float(data['interes']) / 100 if float(data['interes']) > 1 else float(data['interes']),
-            fecha=data['fecha'],
-            observaciones=data.get('observaciones', ''),
+            nombre_cliente=data["nombre_cliente"],
+            monto=float(data["monto"]),
+            interes=(
+                float(data["interes"]) / 100
+                if float(data["interes"]) > 1
+                else float(data["interes"])
+            ),
+            fecha=data["fecha"],
+            observaciones=data.get("observaciones", ""),
             cuotas=cuotas_final,
-            frecuencia_pago=data.get('frecuencia_pago', 'mensual'),
-            fecha_vencimiento=data.get('fecha_vencimiento')
+            frecuencia_pago=data.get("frecuencia_pago", "mensual"),
+            fecha_vencimiento=data.get("fecha_vencimiento"),
         )
 
         # Audit log
         from app.services.audit_manager import LogManager
         from app.infrastructure.logging.logger import logger
 
-        LogManager.log_prestamo(prestamo_id, data, data.get('cuotas', 0))
-        logger.log_business_event('prestamo_creado_offline', 'prestamo',
-                                  entity_id=prestamo_id,
-                                  cliente=data['nombre_cliente'],
-                                  monto=data['monto'])
+        LogManager.log_prestamo(prestamo_id, data, data.get("cuotas", 0))
+        logger.log_business_event(
+            "prestamo_creado_offline",
+            "prestamo",
+            entity_id=prestamo_id,
+            cliente=data["nombre_cliente"],
+            monto=data["monto"],
+        )
 
         # Invalidar cache
-        from app.services.cache_service import invalidate_dashboard_cache, invalidate_loan_cache
+        from app.services.cache_service import (
+            invalidate_dashboard_cache,
+            invalidate_loan_cache,
+        )
+
         invalidate_dashboard_cache()
         invalidate_loan_cache(prestamo_id)
 
-        return jsonify({
-            'success': True,
-            'loan_id': prestamo_id,
-            'message': 'Préstamo sincronizado correctamente',
-            'offline_id': data.get('offline_id')  # Para mapeo en cliente
-        })
+        return jsonify(
+            {
+                "success": True,
+                "loan_id": prestamo_id,
+                "message": "Préstamo sincronizado correctamente",
+                "offline_id": data.get("offline_id"),  # Para mapeo en cliente
+            }
+        )
 
     except ValueError as e:
-        return jsonify({'success': False, 'error': f'Error de validación: {str(e)}'}), 400
+        return (
+            jsonify({"success": False, "error": f"Error de validación: {str(e)}"}),
+            400,
+        )
     except Exception as e:
-        return handle_api_error(e, 'sync_loan')
+        return handle_api_error(e, "sync_loan")
 
 
-@bp.route("/offline/sync/payment", methods=['POST'])
+@bp.route("/offline/sync/payment", methods=["POST"])
 @csrf_exempt_api
 @login_required
 def sync_offline_payment():
@@ -641,58 +736,79 @@ def sync_offline_payment():
         data = request.get_json()
 
         if not data:
-            return jsonify({'success': False, 'error': 'Datos requeridos'}), 400
+            return jsonify({"success": False, "error": "Datos requeridos"}), 400
 
         # Validar campos requeridos
-        if not data.get('prestamo_id') or not data.get('monto'):
-            return jsonify({'success': False, 'error': 'prestamo_id y monto son requeridos'}), 400
+        if not data.get("prestamo_id") or not data.get("monto"):
+            return (
+                jsonify(
+                    {"success": False, "error": "prestamo_id y monto son requeridos"}
+                ),
+                400,
+            )
 
         from decimal import Decimal
         from datetime import date, datetime
 
         # Parsear fecha
         fecha = date.today()
-        if data.get('fecha'):
+        if data.get("fecha"):
             try:
-                fecha = datetime.strptime(data['fecha'], '%Y-%m-%d').date()
+                fecha = datetime.strptime(data["fecha"], "%Y-%m-%d").date()
             except ValueError:
                 pass
 
         # Registrar abono
         abono_id = financial_svc.registrar_abono(
-            prestamo_id=int(data['prestamo_id']),
-            monto=Decimal(str(data['monto'])),
+            prestamo_id=int(data["prestamo_id"]),
+            monto=Decimal(str(data["monto"])),
             fecha=fecha,
-            observaciones=data.get('observaciones', 'Sincronizado desde modo offline'),
-            tipo=data.get('tipo', 'capital')
+            observaciones=data.get("observaciones", "Sincronizado desde modo offline"),
+            tipo=data.get("tipo", "capital"),
         )
 
         # Audit log
         from app.services.audit_manager import LogManager
         from app.infrastructure.logging.logger import logger
 
-        LogManager.log_abono(abono_id, data['prestamo_id'],
-                           data.get('nombre_cliente', ''),
-                           float(data['monto']), data)
+        LogManager.log_abono(
+            abono_id,
+            data["prestamo_id"],
+            data.get("nombre_cliente", ""),
+            float(data["monto"]),
+            data,
+        )
 
-        logger.log_business_event('abono_registrado_offline', 'abono',
-                                  entity_id=abono_id,
-                                  prestamo_id=data['prestamo_id'],
-                                  monto=float(data['monto']))
+        logger.log_business_event(
+            "abono_registrado_offline",
+            "abono",
+            entity_id=abono_id,
+            prestamo_id=data["prestamo_id"],
+            monto=float(data["monto"]),
+        )
 
         # Invalidar cache
-        from app.services.cache_service import invalidate_dashboard_cache, invalidate_loan_cache
-        invalidate_dashboard_cache()
-        invalidate_loan_cache(data['prestamo_id'])
+        from app.services.cache_service import (
+            invalidate_dashboard_cache,
+            invalidate_loan_cache,
+        )
 
-        return jsonify({
-            'success': True,
-            'payment_id': abono_id,
-            'message': 'Abono sincronizado correctamente',
-            'offline_id': data.get('offline_id')
-        })
+        invalidate_dashboard_cache()
+        invalidate_loan_cache(data["prestamo_id"])
+
+        return jsonify(
+            {
+                "success": True,
+                "payment_id": abono_id,
+                "message": "Abono sincronizado correctamente",
+                "offline_id": data.get("offline_id"),
+            }
+        )
 
     except ValueError as e:
-        return jsonify({'success': False, 'error': f'Error de validación: {str(e)}'}), 400
+        return (
+            jsonify({"success": False, "error": f"Error de validación: {str(e)}"}),
+            400,
+        )
     except Exception as e:
-        return handle_api_error(e, 'sync_payment')
+        return handle_api_error(e, "sync_payment")
