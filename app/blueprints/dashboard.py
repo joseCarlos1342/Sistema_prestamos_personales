@@ -37,6 +37,8 @@ from app.domain.services import (
     get_risk_service,
     get_statistics_service,
 )
+from app.domain.services.cashflow import get_cashflow_service
+from app.domain.entities import EstadoPrestamo
 
 # Fin de Módulos (Arquitectura Refactorizada)
 
@@ -236,6 +238,98 @@ def dashboard_unificado():
     return render_template("dashboard/dashboard_unificado.html", **context)
 
 
+def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
+    """
+    Obtiene préstamos activos con datos detallados para el informe PDF.
+    Incluye saldo pendiente, interés pendiente y cuotas restantes.
+    """
+    loan_repo = get_loan_repository()
+    financial_svc = get_financial_service()
+    
+    # Usar get_active_loans() que es más robusto
+    prestamos_activos = loan_repo.get_active_loans()
+    resultado = []
+    
+    for p in prestamos_activos:
+        try:
+            saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+            saldo_total = float(saldo_info.total if saldo_info else 0)
+            
+            # Solo incluir préstamos con saldo > 0
+            if saldo_total <= 0:
+                continue
+            
+            # Calcular interés pendiente basado en el saldo
+            tasa = float(p.interes or 0)
+            interes_pendiente = float(saldo_info.interes_corriente if saldo_info else 0)
+            
+            # Estimar cuotas restantes
+            cuota_value = float(p.monto_cuota) if p.monto_cuota and p.monto_cuota > 0 else 1
+            cuotas_restantes = int(saldo_total / cuota_value) if cuota_value > 0 else 0
+            
+            resultado.append({
+                "id": p.id,
+                "cliente": p.nombre_cliente,
+                "capital": float(p.monto),
+                "saldo_pendiente": saldo_total,
+                "interes_pendiente": round(interes_pendiente, 2),
+                "cuotas_restantes": max(0, cuotas_restantes),
+                "frecuencia": p.frecuencia_pago.value if hasattr(p.frecuencia_pago, 'value') else str(p.frecuencia_pago),
+            })
+        except Exception:
+            continue  # Saltar préstamos con errores
+    
+    # Ordenar por saldo descendente
+    resultado.sort(key=lambda x: x["saldo_pendiente"], reverse=True)
+    return resultado
+
+
+def _calcular_resumen_mensual_informe() -> Dict[str, Any]:
+    """
+    Calcula métricas del mes actual para el informe PDF.
+    """
+    loan_repo = get_loan_repository()
+    payment_repo = get_payment_repository()
+    financial_svc = get_financial_service()
+    
+    # Préstamos entregados este mes (conteo)
+    entregados_mes_count = loan_repo.get_loans_this_month()
+    
+    # Préstamos entregados este mes (lista detallada)
+    prestamos_mes_detallados = []
+    for p in loan_repo.get_loans_this_month_detailed():
+        prestamos_mes_detallados.append({
+            "id": p.id,
+            "cliente": p.nombre_cliente,
+            "monto": float(p.monto),
+            "interes": float(p.interes) * 100,  # Convertir a porcentaje
+            "frecuencia": p.frecuencia_pago.value if hasattr(p.frecuencia_pago, 'value') else str(p.frecuencia_pago),
+            "fecha": p.fecha.strftime("%d/%m/%Y") if p.fecha else "-",
+        })
+    
+    # Total recuperado este mes
+    recuperado_mes = float(payment_repo.get_total_recovered_this_month())
+    
+    # Calcular interés pendiente global (suma de intereses de préstamos activos)
+    prestamos_activos = loan_repo.get_active_loans()
+    interes_pendiente_global = 0.0
+    
+    for p in prestamos_activos:
+        try:
+            saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+            interes_pendiente_global += float(saldo_info.interes_corriente if saldo_info else 0)
+        except Exception:
+            continue
+    
+    return {
+        "entregados_mes": entregados_mes_count,
+        "recuperado_mes": recuperado_mes,
+        "interes_pendiente_global": round(interes_pendiente_global, 2),
+        "total_prestamos_activos": len(prestamos_activos),
+        "prestamos_mes_detallados": prestamos_mes_detallados,
+    }
+
+
 def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
     """Helper para consolidar todos los datos del dashboard para web y PDF."""
     stats_svc = get_statistics_service()
@@ -248,6 +342,8 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
     ganancias_mensuales = stats_svc.obtener_ganancias_mensuales()
     rotacion = stats_svc.obtener_rotacion_cartera()
     comparativa_clientes = stats_svc.obtener_comparativa_clientes()
+    top_deudores = stats_svc.obtener_top_deudores(5)  # Top 5 para riesgo de concentración
+
 
     # 2. Proyección
     inversion = kpis["inversion_total"]
@@ -297,6 +393,16 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
     clientes_nombres = [c["cliente"] for c in comparativa_clientes]
     clientes_montos = [float(c["abonado"]) for c in comparativa_clientes]
 
+    # 6. Datos adicionales para informe PDF mejorado
+    try:
+        cashflow_svc = get_cashflow_service()
+        cashflow_summary = cashflow_svc.get_summary()
+    except Exception:
+        cashflow_summary = {"intereses_30d": 0, "saldo_final_proyectado": 0}
+    
+    prestamos_activos_detallados = _obtener_prestamos_activos_para_informe()
+    resumen_mensual = _calcular_resumen_mensual_informe()
+
     return {
         "inversion": inversion,
         "total_ganancias": kpis["ganancias_totales"],
@@ -325,6 +431,16 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
         "clientes_montos": clientes_montos,
         "meses_rotacion": [m["mes"] for m in rotacion][::-1],
         "cantidad_rotacion": [m["cantidad"] for m in rotacion][::-1],
+        "top_deudores": top_deudores,  # Riesgo de concentración
+        # --- Nuevos datos para informe PDF mejorado ---
+        "cashflow_intereses_30d": cashflow_summary.get("intereses_30d", 0),
+        "cashflow_efectivo_esperado": cashflow_summary.get("saldo_final_proyectado", 0),
+        "prestamos_activos_detallados": prestamos_activos_detallados,
+        "total_prestamos_activos": resumen_mensual["total_prestamos_activos"],
+        "entregados_mes": resumen_mensual["entregados_mes"],
+        "recuperado_mes": resumen_mensual["recuperado_mes"],
+        "interes_pendiente_global": resumen_mensual["interes_pendiente_global"],
+        "prestamos_mes_detallados": resumen_mensual["prestamos_mes_detallados"],
     }
 
 

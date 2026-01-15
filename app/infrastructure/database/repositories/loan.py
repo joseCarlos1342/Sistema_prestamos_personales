@@ -422,6 +422,21 @@ class LoanRepository(BaseRepository[Prestamo]):
         row = execute_query(query, one=True)
         return row[0] if row else 0
 
+    def get_loans_this_month_detailed(self) -> List[Prestamo]:
+        """
+        Obtiene lista de préstamos entregados este mes con todos sus detalles.
+
+        Returns:
+            Lista de préstamos creados este mes
+        """
+        query = """
+            SELECT * FROM prestamos 
+            WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', 'now')
+            ORDER BY fecha DESC
+        """
+        rows = execute_query(query)
+        return [self._row_to_entity(row) for row in rows]
+
     # =========================================================================
     # OPERACIONES DE ESCRITURA ESPECIALIZADAS
     # =========================================================================
