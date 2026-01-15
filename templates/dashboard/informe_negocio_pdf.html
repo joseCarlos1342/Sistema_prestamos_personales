@@ -558,7 +558,9 @@
           <td class="text-right font-mono">
             ${{ "{:,.0f}".format(p.interes_pendiente) }}
           </td>
-          <td class="text-center">{{ p.cuotas_restantes }}</td>
+          <td class="text-center">
+            {{ p.cuotas_restantes if p.cuotas_restantes is not none else "-" }}
+          </td>
           <td>{{ p.frecuencia[:3]|capitalize }}</td>
         </tr>
         {% endfor %} {% if prestamos_activos_detallados|length > 20 %}

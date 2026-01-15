@@ -244,6 +244,7 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
     Incluye saldo pendiente, interés pendiente y cuotas restantes.
     """
     loan_repo = get_loan_repository()
+    payment_repo = get_payment_repository()
     financial_svc = get_financial_service()
     
     # Usar get_active_loans() que es más robusto
@@ -259,13 +260,17 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
             if saldo_total <= 0:
                 continue
             
-            # Calcular interés pendiente basado en el saldo
-            tasa = float(p.interes or 0)
+            # Obtener interés pendiente del cálculo
             interes_pendiente = float(saldo_info.interes_corriente if saldo_info else 0)
             
-            # Estimar cuotas restantes
-            cuota_value = float(p.monto_cuota) if p.monto_cuota and p.monto_cuota > 0 else 1
-            cuotas_restantes = int(saldo_total / cuota_value) if cuota_value > 0 else 0
+            # Calcular cuotas restantes correctamente
+            cuotas_restantes = None
+            if p.cuotas is not None and p.cuotas > 0:
+                # Tiene cuotas definidas - contar pagos realizados
+                pagos = payment_repo.get_by_loan(p.id)
+                # Cada pago cuenta como una cuota
+                cuotas_pagadas = len(pagos) if pagos else 0
+                cuotas_restantes = max(0, p.cuotas - cuotas_pagadas)
             
             resultado.append({
                 "id": p.id,
@@ -273,7 +278,7 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
                 "capital": float(p.monto),
                 "saldo_pendiente": saldo_total,
                 "interes_pendiente": round(interes_pendiente, 2),
-                "cuotas_restantes": max(0, cuotas_restantes),
+                "cuotas_restantes": cuotas_restantes,  # None si no hay cuotas definidas
                 "frecuencia": p.frecuencia_pago.value if hasattr(p.frecuencia_pago, 'value') else str(p.frecuencia_pago),
             })
         except Exception:
