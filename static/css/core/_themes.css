@@ -223,9 +223,10 @@
 }
 
 /* ===== TRANSICIONES SUAVES PARA CAMBIO DE TEMA ===== */
-*,
-*::before,
-*::after {
+/* Excluimos el menú móvil para preservar sus animaciones propias */
+*:not(.nav-links-mobile):not(.nav-links-mobile *):not(.nav-backdrop),
+*:not(.nav-links-mobile):not(.nav-links-mobile *)::before,
+*:not(.nav-links-mobile):not(.nav-links-mobile *)::after {
   transition:
     background-color var(--dur-base) var(--ease-standard),
     border-color var(--dur-base) var(--ease-standard),
@@ -234,8 +235,9 @@
 }
 
 /* Desactivar transiciones durante cambios rápidos de tema */
-.theme-changing *,
-.theme-changing *::before,
-.theme-changing *::after {
+/* Excluimos el menú móvil para que sus animaciones siempre funcionen */
+.theme-changing *:not(.nav-links-mobile):not(.nav-links-mobile *):not(.nav-backdrop),
+.theme-changing *:not(.nav-links-mobile):not(.nav-links-mobile *)::before,
+.theme-changing *:not(.nav-links-mobile):not(.nav-links-mobile *)::after {
   transition-duration: 0ms !important;
 }
