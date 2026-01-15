@@ -248,11 +248,13 @@
     }
 
     .kpi-value {
-        font-size: 1rem;
+        /* clamp(min, preferred, max) - escala dinámicamente según viewport */
+        font-size: clamp(0.75rem, 3.5vw, 1rem);
         line-height: 1.2;
         white-space: normal;
         overflow: visible;
         text-overflow: clip;
+        word-break: break-word;
     }
 
     /* La primera tarjeta mantiene fuente grande al ocupar todo el ancho */

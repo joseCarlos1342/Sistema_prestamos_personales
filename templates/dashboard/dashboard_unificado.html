@@ -269,7 +269,39 @@
                 {% endfor %}
              </div>
          </div>
+
+        <!-- 3. Riesgo de Concentración (Top 5 Deudores) -->
+        <div class="chart-card">
+            <div class="card-header-flex">
+                <h3 class="chart-title">Riesgo de Concentración</h3>
+                <span class="badge-trend" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border-radius: 9999px; padding: 0.25rem 0.75rem; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700;">Top 5</span>
+            </div>
+            <p class="dash-subtitle" style="font-size: 0.75rem; margin: -0.5rem 0 1rem 0; color: var(--dash-text-muted);">
+                Clientes con mayor deuda pendiente
+            </p>
+            <div class="rotation-list">
+                {% for deudor in top_deudores %}
+                <div class="rotation-item">
+                    <div class="rotation-header">
+                        <span class="rotation-label">{{ deudor.cliente }}</span>
+                        <span class="rotation-value" style="color: {{ deudor.color }};">{{ deudor.porcentaje }}%</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <div class="dash-progress-track" style="flex: 1;">
+                            <div class="dash-progress-bar" style="width: {{ deudor.porcentaje }}%; background-color: {{ deudor.color }};"></div>
+                        </div>
+                        <span style="font-size: 0.7rem; color: var(--dash-text-muted); min-width: 70px; text-align: right;">
+                            ${{ "{:,.0f}".format(deudor.saldo) }}
+                        </span>
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-muted text-center py-4">No hay datos de deudores.</p>
+                {% endfor %}
+            </div>
+        </div>
     </section>
+
 
     <!-- TABLE DETAILS -->
     <section class="table-section">
