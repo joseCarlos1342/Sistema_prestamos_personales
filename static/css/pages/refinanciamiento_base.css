@@ -41,6 +41,31 @@
     .refi-container {
         padding: var(--space-6) var(--space-4);
     }
+
+    /* Fix AGRESIVO: Evitar doble scrollbar en móvil PWA */
+    /* El culpable principal es .content-wrapper que crece a 6000+px */
+    .refi-page,
+    .refi-page .app-wrapper,
+    .refi-page .content-wrapper,
+    .refi-page main.container,
+    body:has(.refi-page) .content-wrapper,
+    body:has(.refi-page) main.container {
+        overflow: visible !important;
+        overflow-y: visible !important;
+        min-height: unset !important;
+        height: auto !important;
+    }
+
+    /* El scroll principal debe estar solo en body */
+    body:has(.refi-page) {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+    }
+
+    /* Ocultar icono del header en móvil */
+    .refi-header__icon {
+        display: none;
+    }
 }
 
 .refi-page::before {
@@ -384,6 +409,11 @@
 
 /* ===== RESPONSIVE BASE ===== */
 @media (max-width: 768px) {
+    /* Ocultar icono del header en móvil (consistente con otras páginas) */
+    .refi-header__icon {
+        display: none;
+    }
+
     .refi-header__title {
         font-size: 1.8rem;
     }
