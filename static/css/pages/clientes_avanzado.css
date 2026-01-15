@@ -715,11 +715,17 @@
 
     .client-cell {
         align-items: flex-start;
+        max-width: calc(100% - 5rem); /* Espacio para botones de acciones */
     }
 
     .client-name {
         font-size: 1.125rem;
         color: var(--premium-primary);
+        /* Fix para nombres largos - truncar con ellipsis */
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     /* Action Buttons (Top Right Absolute) */

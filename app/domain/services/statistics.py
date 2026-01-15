@@ -443,9 +443,68 @@ class StatisticsService:
             for row in rows
         ]
 
-    # =========================================================================
-    # ALERTAS Y VENCIMIENTOS
-    # =========================================================================
+    def obtener_top_deudores(self, limite: int = 5) -> List[Dict[str, Any]]:
+        """
+        Obtiene los clientes con mayor saldo pendiente (deuda activa).
+        Útil para análisis de riesgo de concentración.
+
+        Args:
+            limite: Número de deudores a retornar
+
+        Returns:
+            Lista de deudores con nombre, saldo y porcentaje de concentración
+        """
+        from app.domain.services import get_financial_service
+
+        financial_svc = get_financial_service()
+
+        # Obtener préstamos activos agrupados por cliente
+        prestamos = self.loan_repo.get_active_loans()
+
+        # Calcular saldo pendiente por cliente
+        saldos_por_cliente: Dict[str, float] = {}
+        cartera_total = 0.0
+
+        for p in prestamos:
+            saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+            saldo = float(saldo_info.total) if saldo_info else 0
+
+            if saldo > 0:
+                cliente = p.nombre_cliente
+                saldos_por_cliente[cliente] = saldos_por_cliente.get(cliente, 0) + saldo
+                cartera_total += saldo
+
+        # Ordenar por saldo descendente y tomar top N
+        top_deudores = sorted(
+            saldos_por_cliente.items(), key=lambda x: x[1], reverse=True
+        )[:limite]
+
+        # Calcular porcentaje de concentración y asignar color de riesgo
+        resultado = []
+        for cliente, saldo in top_deudores:
+            pct = (saldo / cartera_total * 100) if cartera_total > 0 else 0
+
+            # Asignar color según nivel de riesgo
+            if pct >= 20:
+                color = "#ef4444"  # Rojo - Alto riesgo
+                nivel = "alto"
+            elif pct >= 10:
+                color = "#f97316"  # Naranja - Riesgo medio
+                nivel = "medio"
+            else:
+                color = "#10b981"  # Verde - Bajo riesgo
+                nivel = "bajo"
+
+            resultado.append({
+                "cliente": cliente,
+                "saldo": saldo,
+                "porcentaje": round(pct, 1),
+                "color": color,
+                "nivel_riesgo": nivel,
+            })
+
+        return resultado
+
 
     def obtener_kpis_alertas(self) -> Dict[str, Any]:
         """
