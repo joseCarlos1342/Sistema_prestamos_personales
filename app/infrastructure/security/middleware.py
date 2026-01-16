@@ -32,15 +32,16 @@ class SecurityMiddleware:
         @self.app.after_request
         def add_security_headers(response):
             # Content Security Policy - Configuración segura
-            # Permite Google Fonts, HTMX y recursos para PWA
+            # Permite Google Fonts, HTMX, Chart.js y recursos para PWA
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; "
-                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-                "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com; "
+                "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com; "
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; "
                 "img-src 'self' data: blob:; "
-                "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; "
-                "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://cdn.jsdelivr.net; "
-                "worker-src 'self'; "
+                "font-src 'self' data: https://fonts.gstatic.com https://*.gstatic.com; "
+                "connect-src 'self' https://fonts.googleapis.com https://*.googleapis.com https://fonts.gstatic.com https://*.gstatic.com https://unpkg.com https://cdn.jsdelivr.net; "
+                "worker-src 'self' blob:; "
                 "manifest-src 'self'; "
                 "frame-ancestors 'none'; "
                 "base-uri 'self'; "
