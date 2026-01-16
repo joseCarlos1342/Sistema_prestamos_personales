@@ -852,6 +852,210 @@ header.header-riesgo-limpio {
 /* btn-volver y btn-limpiar-filtros usan estilos de buttons.css */
 
 /* =============================================================================
+   RESPONSIVE VISIBILITY CLASSES
+   ============================================================================= */
+
+/* Desktop: Show desktop elements, hide mobile elements */
+.desktop-only-view {
+    display: block;
+}
+
+.mobile-only-view {
+    display: none !important;
+}
+
+/* =============================================================================
+   MOBILE CARDS - PANEL DE RIESGO
+   ============================================================================= */
+.mobile-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+}
+
+.risk-mobile-card {
+    background: var(--color-card-bg, #ffffff);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: var(--shadow-md);
+    border-left: 4px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.risk-mobile-card--alto {
+    border-left-color: var(--riesgo-alto);
+}
+
+.risk-mobile-card--medio {
+    border-left-color: var(--riesgo-medio);
+}
+
+.risk-mobile-card--bajo {
+    border-left-color: var(--riesgo-bajo);
+}
+
+.risk-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+    gap: 12px;
+}
+
+.risk-card-client {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+.risk-card-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--color-accent), var(--color-accent-dark, #6d28d9));
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.875rem;
+    flex-shrink: 0;
+}
+
+.risk-card-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.risk-card-name {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-heading, #1f2937);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.risk-card-score {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    min-width: 60px;
+}
+
+.risk-card-score .score-value {
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.risk-card-score .score-bar-bg {
+    width: 60px;
+}
+
+.risk-card-body {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--color-border, #e5e7eb);
+    border-bottom: 1px solid var(--color-border, #e5e7eb);
+    margin-bottom: 12px;
+}
+
+.risk-card-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.risk-card-detail .detail-label {
+    font-size: 0.65rem;
+    color: var(--text-muted, #6b7280);
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.risk-card-detail .detail-value {
+    font-size: 0.875rem;
+    color: var(--text-body, #374151);
+}
+
+.risk-card-detail .detail-value.font-bold {
+    font-weight: 700;
+    color: var(--text-heading, #1f2937);
+}
+
+.risk-card-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.risk-action-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    background: var(--color-surface, #f3f4f6);
+    color: var(--text-body, #374151);
+    border: 1px solid var(--color-border, #e5e7eb);
+}
+
+.risk-action-btn:hover {
+    background: var(--color-border, #e5e7eb);
+}
+
+.risk-action-btn--primary {
+    background: var(--color-accent);
+    color: white;
+    border-color: var(--color-accent);
+}
+
+.risk-action-btn--primary:hover {
+    background: var(--color-accent-dark, #6d28d9);
+}
+
+.empty-state-mobile {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: var(--text-muted, #6b7280);
+}
+
+/* Dark mode for mobile cards */
+:root[data-theme="dark"] .risk-mobile-card {
+    background: #17181c;
+    border-color: #2d2e34;
+}
+
+:root[data-theme="dark"] .risk-card-body {
+    border-color: #2d2e34;
+}
+
+:root[data-theme="dark"] .risk-action-btn {
+    background: #212226;
+    border-color: #2d2e34;
+    color: #e5e7eb;
+}
+
+:root[data-theme="dark"] .risk-action-btn:hover {
+    background: #2d2e34;
+}
+
+/* =============================================================================
    RESPONSIVE
    ============================================================================= */
 
@@ -872,6 +1076,19 @@ header.header-riesgo-limpio {
 
 /* Móvil */
 @media (max-width: 768px) {
+    /* Toggle visibility */
+    .desktop-only-view {
+        display: none !important;
+    }
+    
+    .mobile-only-view {
+        display: flex !important;
+    }
+    
+    .mobile-cards-list {
+        display: flex !important;
+    }
+    
     .seccion-principal {
         padding: 1rem;
     }
@@ -899,21 +1116,76 @@ header.header-riesgo-limpio {
         align-items: flex-start;
     }
 
-    .tabla-contenedor {
-        overflow-x: auto;
-    }
-
-    .tabla-mora {
-        min-width: 600px;
-    }
-
-    .tabla-mora th,
-    .tabla-mora td {
-        padding: 0.75rem;
-    }
-
     .grafico-wrapper {
         height: 180px;
+    }
+}
+
+/* =============================================================================
+   MOBILE PAGINATION
+   ============================================================================= */
+.mobile-pagination {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: var(--color-card-bg, #ffffff);
+    border-radius: 16px;
+    box-shadow: var(--shadow-md);
+    margin-top: 16px;
+}
+
+.mobile-page-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    background: var(--color-surface, #f3f4f6);
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 10px;
+    color: var(--text-body, #374151);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.mobile-page-btn:hover:not(.disabled) {
+    background: var(--color-border, #e5e7eb);
+    color: var(--color-accent);
+}
+
+.mobile-page-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.mobile-page-info {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-body, #374151);
+}
+
+/* Dark mode */
+:root[data-theme="dark"] .mobile-pagination {
+    background: #17181c;
+}
+
+:root[data-theme="dark"] .mobile-page-btn {
+    background: #212226;
+    border-color: #2d2e34;
+    color: #e5e7eb;
+}
+
+:root[data-theme="dark"] .mobile-page-btn:hover:not(.disabled) {
+    background: #2d2e34;
+}
+
+@media (max-width: 768px) {
+    .mobile-pagination {
+        display: flex !important;
     }
 }
 
@@ -942,6 +1214,14 @@ header.header-riesgo-limpio {
 
     .leyenda-item {
         font-size: 0.65rem;
+    }
+    
+    .risk-card-body {
+        grid-template-columns: 1fr 1fr;
+    }
+    
+    .risk-card-detail:last-child {
+        grid-column: 1 / -1;
     }
 }
 

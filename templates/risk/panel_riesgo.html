@@ -194,7 +194,7 @@
             {% endif %}
         </div>
         
-        <div class="tabla-contenedor">
+        <div class="tabla-contenedor desktop-only-view">
             <table class="tabla-mora" aria-label="Préstamos clasificados por nivel de riesgo">
                 <caption class="sr-only">
                     Lista de préstamos ordenados por nivel de riesgo
@@ -281,7 +281,72 @@
                 </tbody>
             </table>
         </div>
-        <div class="pagination-container">
+        
+        <!-- Vista de tarjetas para móvil -->
+        <div class="mobile-cards-list mobile-only-view">
+            {% for p in prestamos %}
+                <article class="risk-mobile-card risk-mobile-card--{{ p.nivel_riesgo|lower }}">
+                    <div class="risk-card-header">
+                        <div class="risk-card-client">
+                            <div class="risk-card-avatar">{{ p.cliente[:2]|upper }}</div>
+                            <div class="risk-card-info">
+                                <h4 class="risk-card-name">{{ p.cliente }}</h4>
+                                <span class="badge-riesgo badge-riesgo--{{ p.nivel_riesgo|lower }}">{{ p.nivel_riesgo }}</span>
+                            </div>
+                        </div>
+                        <div class="risk-card-score">
+                            <span class="score-value">{{ p.puntaje }}</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill score-bar--{{ p.nivel_riesgo|lower }}" 
+                                     style="width: {{ ((p.puntaje - 300) / (850 - 300) * 100)|round(0) }}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="risk-card-body">
+                        <div class="risk-card-detail">
+                            <span class="detail-label">Días Mora</span>
+                            <span class="detail-value {% if p.dias_atraso > 0 %}dias-mora{% else %}dias-ok{% endif %}">
+                                {% if p.dias_atraso > 0 %}{{ p.dias_atraso }} días{% else %}Al día{% endif %}
+                            </span>
+                        </div>
+                        <div class="risk-card-detail">
+                            <span class="detail-label">Monto</span>
+                            <span class="detail-value font-bold">${{ "{:,.0f}".format(p.saldo) }}</span>
+                        </div>
+                        <div class="risk-card-detail">
+                            <span class="detail-label">Último Pago</span>
+                            <span class="detail-value">
+                                {% if p.fecha_ultimo_pago %}{{ p.fecha_ultimo_pago }}{% else %}<span class="sin-pago">Sin pagos</span>{% endif %}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="risk-card-actions">
+                        <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}" class="risk-action-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                            Historial
+                        </a>
+                        <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}" class="risk-action-btn risk-action-btn--primary">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            Ver Perfil
+                        </a>
+                    </div>
+                </article>
+            {% else %}
+                <div class="empty-state-mobile">
+                    <p>No hay préstamos con el nivel de riesgo seleccionado.</p>
+                </div>
+            {% endfor %}
+        </div>
+        <!-- Paginación Desktop -->
+        <div class="pagination-container desktop-only-view">
             <div class="pagination-info">
                 Mostrando <span>{{ (pagina-1) * por_pagina + 1 if total_paginas > 0 else 0 }}</span> - <span>{{ [pagina * por_pagina, total_total_prestamos]|min }}</span> de <span>{{ total_total_prestamos }}</span> clientes
             </div>
@@ -310,6 +375,37 @@
                 </a>
             </div>
         </div>
+        
+        <!-- Paginación Móvil -->
+        {% if total_paginas > 1 %}
+        <div class="mobile-pagination mobile-only-view">
+            {% if pagina > 1 %}
+                <a href="{{ url_for('dashboard.panel_riesgo', nivel=nivel_filtro, pagina=pagina-1) }}" class="mobile-page-btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                    Anterior
+                </a>
+            {% else %}
+                <span class="mobile-page-btn disabled">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                    Anterior
+                </span>
+            {% endif %}
+            
+            <span class="mobile-page-info">{{ pagina }} de {{ total_paginas }}</span>
+            
+            {% if pagina < total_paginas %}
+                <a href="{{ url_for('dashboard.panel_riesgo', nivel=nivel_filtro, pagina=pagina+1) }}" class="mobile-page-btn">
+                    Siguiente
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                </a>
+            {% else %}
+                <span class="mobile-page-btn disabled">
+                    Siguiente
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                </span>
+            {% endif %}
+        </div>
+        {% endif %}
     </section>
 
     </nav>
@@ -327,6 +423,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const isDarkMode = document.documentElement.getAttribute('data-theme') === 'dark';
     const textColor = isDarkMode ? '#e5e7eb' : '#374151';
     const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+    
+    // Destruir gráficos existentes si hay
+    const existingCharts = Chart.instances;
+    Object.keys(existingCharts).forEach(key => {
+        existingCharts[key].destroy();
+    });
     
     // Gráfico de Tendencia de Mora (Líneas)
     const ctxTendencia = document.getElementById('graficaTendenciaMora');
