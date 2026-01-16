@@ -3,7 +3,7 @@ const sw_log = (...args) => SW_DEBUG && console.log(...args);
 const sw_error = (...args) => console.error(...args);
 const sw_warn = (...args) => console.warn(...args);
 
-const SW_VERSION = '3.1.2';
+const SW_VERSION = '3.2.0';
 const CACHE_NAMES = {
     APP_SHELL: `prestamos-shell-v${SW_VERSION}`,
     ASSETS: `prestamos-assets-v${SW_VERSION}`,
@@ -146,6 +146,25 @@ self.addEventListener('fetch', event => {
 
     // Solo manejar peticiones HTTP/HTTPS
     if (!request.url.startsWith('http')) {
+        return;
+    }
+
+    // =========================================================================
+    // IMPORTANTE: Dejar pasar recursos externos sin interceptar
+    // Estos recursos tienen sus propios CDNs y no deben ser cacheados por el SW
+    // =========================================================================
+    const EXTERNAL_DOMAINS = [
+        'fonts.googleapis.com',
+        'fonts.gstatic.com',
+        'unpkg.com',
+        'cdn.jsdelivr.net',
+        'cdnjs.cloudflare.com'
+    ];
+
+    const isExternalResource = EXTERNAL_DOMAINS.some(domain => url.hostname.includes(domain));
+    
+    if (isExternalResource) {
+        // No interceptar - dejar que el navegador maneje normalmente
         return;
     }
 
