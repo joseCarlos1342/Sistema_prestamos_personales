@@ -115,7 +115,7 @@
             <table class="detailed-table"
                    id="cashflow-table"
                    data-lazy-table="cashflow"
-                   data-total-rows="{{ pagination.total_items }}"
+                   data-total-rows="{{ pagination['total_items'] }}"
                    data-chunk-size="20">
                 <thead>
                     <tr>
@@ -188,7 +188,7 @@
 
         <!-- Paginación Desktop (Eliminada a favor de Lazy Loading) -->
         <div class="pagination-info-single" id="lazy-loading-stats">
-            Mostrando <strong id="lazy-items-count">20</strong> de <strong>{{ pagination.total_items }}</strong> días
+            Mostrando <strong id="lazy-items-count">20</strong> de <strong>{{ pagination['total_items'] }}</strong> días
         </div>
     </section>
 
@@ -259,15 +259,15 @@
             {% endfor %}
         </div>
 
-        <!-- Mobile Pagination -->
-        {% if pagination and pagination.total_pages > 1 %}
+        <!-- Mobile Pagination (solo si pagination tiene total_pages) -->
+        {% if pagination and pagination.get('total_pages', 0) > 1 %}
         <div class="mobile-pagination">
-             {% if pagination.has_prev %}
-                <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page - 1) }}" class="mobile-page-btn">Anterior</a>
+             {% if pagination.get('has_prev') %}
+                <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.get('current_page', 1) - 1) }}" class="mobile-page-btn">Anterior</a>
              {% endif %}
-             <span class="mobile-page-info">{{ pagination.current_page }} / {{ pagination.total_pages }}</span>
-             {% if pagination.has_next %}
-                <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.current_page + 1) }}" class="mobile-page-btn">Siguiente</a>
+             <span class="mobile-page-info">{{ pagination.get('current_page', 1) }} / {{ pagination.get('total_pages', 1) }}</span>
+             {% if pagination.get('has_next') %}
+                <a href="{{ url_for('cashflow.flujo_caja_detallado', dias=dias_proyeccion, page=pagination.get('current_page', 1) + 1) }}" class="mobile-page-btn">Siguiente</a>
              {% endif %}
         </div>
         {% endif %}
