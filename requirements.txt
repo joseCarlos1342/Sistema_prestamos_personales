@@ -30,6 +30,8 @@ cryptography==44.0.1      # Primitivas criptográficas (actualizado CVE-2024-127
 Flask-WTF==1.2.1          # Integración WTForms con protección CSRF
 WTForms==3.2.1            # Validación y renderizado de formularios
 bleach==6.2.0             # Sanitización segura de HTML (prevención XSS)
+pyotp==2.9.0              # 2FA: Generación y verificación TOTP
+qrcode[pil]==7.4.2        # 2FA: Generación de QR codes
 
 # Gestión de Sesiones
 Flask-Session==0.5.0      # Sesiones del lado del servidor para Flask

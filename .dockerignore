@@ -1,0 +1,68 @@
+# =============================================================================
+# Docker Ignore - Archivos que NO se copian al contenedor
+# =============================================================================
+
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+ENV/
+env/
+.eggs/
+*.egg-info/
+*.egg
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Tests
+tests/
+.pytest_cache/
+.coverage
+htmlcov/
+*.cover
+
+# Logs y cache
+*.log
+logs/
+.cache/
+
+# Ambiente local
+.env
+.env.local
+.env.*.local
+
+# Base de datos local (se monta como volumen)
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+
+# Backups (se montan como volumen)
+secure_backups/
+security_data/
+
+# Documentación de desarrollo
+docs/
+*.md
+!README.md
+
+# Archivos temporales
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Gemini/AI
+.gemini/

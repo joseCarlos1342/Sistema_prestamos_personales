@@ -1,0 +1,57 @@
+# =============================================================================
+# Docker Compose para Sistema de Gestión de Préstamos
+# =============================================================================
+#
+# Uso local:
+#   docker compose up -d        # Iniciar en background
+#   docker compose logs -f      # Ver logs
+#   docker compose down         # Detener
+#
+# Uso con PostgreSQL (opcional):
+#   docker compose --profile postgres up -d
+#
+# =============================================================================
+
+services:
+  # Aplicación principal
+  app:
+    build: .
+    container_name: prestamos-app
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - SECRET_KEY=${SECRET_KEY:-dev-secret-key-change-in-production}
+      - DATABASE_PATH=/app/data/database.sqlite
+    volumes:
+      # Persistir base de datos
+      - ./data:/app/data
+      # Persistir backups
+      - ./secure_backups:/app/secure_backups
+      # Persistir logs
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # PostgreSQL (opcional - activar con --profile postgres)
+  postgres:
+    image: postgres:15-alpine
+    container_name: prestamos-db
+    profiles:
+      - postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-prestamos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prestamos_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-prestamos_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

@@ -392,6 +392,8 @@
         border-radius: 12px;
         background-color: var(--color-bg-surface-2, #f8fafc);
         margin-bottom: 2px;
+        overflow: hidden;
+        max-width: 100%;
     }
 
     :root[data-theme="dark"] .user-profile {

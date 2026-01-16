@@ -29,21 +29,66 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 
 ---
 
+## [2.6.0] - 2025-01-15
+
+### 🔐 Seguridad - Autenticación de Dos Factores (2FA)
+
+- **TOTP Completo**: Implementación de autenticación de dos factores basada en TOTP (RFC 6238)
+- **Encriptación de Secretos**: Los secretos TOTP se encriptan con AES-128 (Fernet) antes de almacenarse
+- **Códigos de Respaldo**: 8 códigos de recuperación hasheados con bcrypt
+- **Prevención de Replay Attacks**: Registro de timestamp del último código usado
+- **Comparación Timing-Safe**: Verificaciones de códigos resistentes a ataques de tiempo
+- **Configuración Obligatoria**: Redirección automática a configuración 2FA en primer login
+
+### 🐳 DevOps - Containerización Docker
+
+- **Dockerfile**: Imagen optimizada con Python 3.11, dependencias del sistema y Gunicorn
+- **docker-compose.yml**: Orquestación de la aplicación con soporte opcional para PostgreSQL
+- **Multi-stage build**: Imagen de producción optimizada y ligera
+- **.dockerignore**: Exclusión de archivos innecesarios del contexto de build
+
+### 📚 Documentación
+
+- **docs/guides/2FA.md**: Guía completa del sistema de autenticación de dos factores
+- **docs/API.md**: Documentación actualizada de la API REST
+- **docs/ADR.md**: Decisiones arquitectónicas documentadas
+- **docs/ARCHITECTURE.md**: Diagrama de arquitectura visual en ASCII art
+
+### 🎨 UI/UX
+
+- **Rediseño 2FA**: Páginas de setup, verificación y backup codes con diseño premium
+- **Inputs de código**: Campos separados para cada dígito con auto-avance
+- **Modo oscuro**: Soporte completo para dark mode en páginas 2FA
+- **Responsive**: Diseño adaptativo para móviles sin navs innecesarios
+- **Sidebar fix**: Corrección de overflow en email de usuario largo
+
+### 🔧 Técnico
+
+- **Nuevas dependencias**: pyotp, qrcode[pil], cryptography, bcrypt
+- **Esquema BD**: Columnas `totp_secret`, `totp_enabled`, `totp_backup_codes`, `totp_verified_at`, `totp_last_used_at`
+- **Service Worker**: Exclusión de dominios externos del cache
+- **CSP**: Actualización de Content Security Policy para recursos externos
+
+---
+
 ## [2.5.0] - 2025-12-30
 
 ### 🔐 Seguridad
+
 - **Sistema de Claves de Recuperación**: Implementación de llaves maestras para recuperación de cuenta sin intervención de soporte.
 - **Auditoría de Seguridad Deep Scan**: Limpieza exhaustiva de vulnerabilidades frontend (XSS), mitigación de redirecciones abiertas y endurecimiento de la lógica de negocio.
 - **Gestión de Sesiones Proactiva**: Mejora en la persistencia de sesiones ("Remember Me") y control granular de sesiones activas.
 - **Refactorización de Excepciones**: Migración de `except:` bare a `except Exception:` en todo el core para evitar fallos silenciosos y mejorar la resiliencia del sistema.
 
 ### 🎨 Frontend & UX
+
 - **Design System ITCSS/BEM**: Reestructuración completa del CSS siguiendo estándares profesionales de escalabilidad.
 - **Validación Multicapa**: Implementación de validación asincrónica en tiempo real en formularios complejos para mejorar la tasa de éxito de los usuarios.
 - **Dark Mode Optimizado**: Refinamiento total del tema oscuro con corrección de contraste y variables dinámicas.
 - **Mejoras de Accesibilidad**: Cumplimiento de estándares WCAG 2.2 en componentes clave como el simulador y el calendario.
 
 ### ⚡ Performance
+
 - **Estrategias de Cache Avanzadas**: Optimización del Service Worker para carga ultra-rápida de assets críticos.
 - **Lazy Loading Robusto**: Implementación de timeouts y reintentos automáticos en la carga diferida de datos pesados del dashboard.
 
@@ -52,11 +97,13 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 ## [2.0.0] - 2025-12-15
 
 ### 🚀 Nueva Arquitectura Modular
+
 - **Migración a Blueprints**: El sistema monolítico se ha dividido en 12 Blueprints independientes (Admin, Loans, Cashflow, Auth, etc.).
 - **Patrón Repository**: Implementación de una capa de infraestructura para desacoplar la lógica de negocio de la base de datos.
 - **Domain Services**: Centralización de cálculos financieros y análisis de riesgo en servicios especializados.
 
 ### ✨ Funcionalidades Mayores
+
 - **Sistema de Refinanciamiento**: Nuevo flujo para modificar condiciones de préstamos existentes.
 - **Consolidación Masiva**: Herramienta para unificar múltiples deudas en una sola obligación optimizada.
 - **Flujo de Caja Proyectado**: Panel de visualización a 12 meses con detección automática de brechas de liquidez.
@@ -68,12 +115,14 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 ### 🐛 Corregido
 
 - **Fix Crítico: Préstamos Refinanciados en Listado Activo**
+
   - Préstamos con `estado='refinanciado'` ya no aparecen como activos
   - Modificado `listar_prestamos_por_cliente()` con parámetro `incluir_refinanciados`
   - Previene confusión de clientes mostrando préstamos cerrados
   - **Impacto**: 2 de 42 préstamos corregidos (4.8%)
 
 - **Fix: Cálculo de Intereses con Prepago/Cambio de Tasa**
+
   - Nueva función `_calcular_interes_desde_ultimo_pago()` para manejar edge cases
   - Detecta cuando capital > $0 pero interés = $0 (indicador de prepago)
   - Recalcula interés desde último pago de interés/total

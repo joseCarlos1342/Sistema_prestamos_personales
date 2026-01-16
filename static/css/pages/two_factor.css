@@ -1,0 +1,664 @@
+/**
+ * 2FA Authentication Styles - Compact Design
+ * ===========================================
+ * Diseño de una sola columna, compacto.
+ * Compatible con modo oscuro.
+ */
+
+/* ========================================
+   OCULTAR TODOS LOS ELEMENTOS DE LA APP
+   ======================================== */
+
+/* Cuando .twofa-page está presente, ocultar TODOS los elementos externos */
+body:has(.twofa-page) .bottom-nav,
+body:has(.twofa-page) .mobile-only-header,
+body:has(.twofa-page) #navigation,
+body:has(.twofa-page) .sidebar,
+body:has(.twofa-page) .navbar {
+    display: none !important;
+}
+
+/* Resetear los contenedores wrapper para que no interfieran */
+body:has(.twofa-page) .app-wrapper,
+body:has(.twofa-page) .content-wrapper,
+body:has(.twofa-page) .container,
+body:has(.twofa-page) #main-content {
+    all: unset !important;
+    display: contents !important;
+}
+
+/* ========================================
+   PÁGINA PRINCIPAL 2FA
+   ======================================== */
+
+.twofa-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    box-sizing: border-box;
+}
+
+.twofa-container {
+    width: 100%;
+    max-width: 580px;
+    background: var(--bg-secondary, #1e293b);
+    border-radius: 16px;
+    padding: 2rem;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+    max-height: 95vh;
+    max-height: 95dvh;
+    overflow-y: auto;
+}
+
+/* ========================================
+   HEADER
+   ======================================== */
+
+.twofa-header {
+    text-align: center;
+    margin-bottom: 1.5rem;
+}
+
+.twofa-header h1 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+    margin-bottom: 0.5rem;
+    line-height: 1.3;
+}
+
+.twofa-header p {
+    font-size: 0.85rem;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.5;
+}
+
+/* ========================================
+   INTRO (Paso 1)
+   ======================================== */
+
+.twofa-intro-content {
+    text-align: center;
+    padding: 1.5rem;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(59, 130, 246, 0.1));
+    border-radius: 12px;
+    margin-bottom: 1.5rem;
+    border: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+.intro-icon {
+    margin-bottom: 1rem;
+    color: var(--primary, #8b5cf6);
+}
+
+.twofa-intro-content h2 {
+    font-size: 1rem;
+    color: var(--text-primary, #f8fafc);
+    margin-bottom: 0.5rem;
+}
+
+.twofa-intro-content > p {
+    font-size: 0.85rem;
+    color: var(--text-secondary, #94a3b8);
+    margin-bottom: 0.75rem;
+}
+
+.apps-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.apps-list li {
+    font-size: 0.75rem;
+    color: var(--text-secondary, #94a3b8);
+    background: rgba(255, 255, 255, 0.05);
+    padding: 0.25rem 0.625rem;
+    border-radius: 20px;
+}
+
+/* ========================================
+   SECCIONES
+   ======================================== */
+
+.twofa-section {
+    background: var(--bg-tertiary, rgba(255, 255, 255, 0.03));
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.twofa-section h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary, #f8fafc);
+    margin-bottom: 0.375rem;
+}
+
+.twofa-section > p {
+    font-size: 0.75rem;
+    color: var(--text-secondary, #94a3b8);
+    margin-bottom: 0.75rem;
+}
+
+/* ========================================
+   SECCIÓN QR
+   ======================================== */
+
+.qr-section {
+    background: transparent;
+    padding: 0;
+    border: none;
+}
+
+.qr-row {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    background: var(--bg-tertiary, rgba(255, 255, 255, 0.03));
+    padding: 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+    margin-bottom: 0.75rem;
+}
+
+.qr-box {
+    flex-shrink: 0;
+    padding: 0.5rem;
+    background: white;
+    border-radius: 8px;
+}
+
+.qr-image {
+    display: block;
+    width: 80px;
+    height: 80px;
+}
+
+.qr-instructions h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary, #f8fafc);
+    margin-bottom: 0.25rem;
+}
+
+.qr-instructions p {
+    font-size: 0.75rem;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.4;
+    margin: 0;
+}
+
+/* Entrada manual */
+.manual-key-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.manual-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--primary, #8b5cf6);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.manual-key-box {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    background: var(--bg-tertiary, rgba(0, 0, 0, 0.3));
+    border: 1px dashed var(--border-color, rgba(255, 255, 255, 0.15));
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.manual-key-box code {
+    font-family: 'Fira Code', 'Monaco', 'Consolas', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.5px;
+    color: var(--text-primary, #f8fafc);
+    user-select: all;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    flex: 1;
+    min-width: 0;
+}
+
+.copy-btn {
+    flex-shrink: 0;
+    padding: 0.375rem;
+    background: transparent;
+    border: none;
+    color: var(--primary, #8b5cf6);
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+}
+
+.copy-btn:hover {
+    background: rgba(139, 92, 246, 0.2);
+}
+
+/* ========================================
+   CÓDIGOS DE RECUPERACIÓN
+   ======================================== */
+
+.recovery-section {
+    background: rgba(245, 158, 11, 0.05);
+    border-color: rgba(245, 158, 11, 0.2);
+    padding: 0.875rem;
+}
+
+.recovery-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.recovery-header h3 {
+    margin: 0;
+    flex-shrink: 0;
+    font-size: 0.85rem;
+}
+
+.recovery-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+    font-size: 0.65rem;
+    color: var(--warning, #f59e0b);
+    line-height: 1.3;
+}
+
+.recovery-warning svg {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+}
+
+.recovery-codes-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+}
+
+.recovery-code {
+    font-family: 'Fira Code', 'Monaco', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.375rem 0.25rem;
+    background: var(--bg-secondary, rgba(0, 0, 0, 0.3));
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+    border-radius: 4px;
+    text-align: center;
+    color: var(--text-primary, #f8fafc);
+    letter-spacing: 0.5px;
+}
+
+.recovery-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-secondary-2fa {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    background: transparent;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.15));
+    border-radius: 6px;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-secondary-2fa:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.25);
+    color: var(--text-primary, #f8fafc);
+}
+
+.btn-secondary-2fa svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* ========================================
+   INPUTS DE CÓDIGO
+   ======================================== */
+
+.code-inputs {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+}
+
+.code-digit {
+    width: 40px;
+    height: 48px;
+    border: 2px solid var(--border-color, rgba(255, 255, 255, 0.15));
+    border-radius: 8px;
+    background: var(--bg-tertiary, rgba(0, 0, 0, 0.3));
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Fira Code', 'Monaco', monospace;
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: center;
+    outline: none;
+    transition: all 0.2s;
+}
+
+.code-digit:focus {
+    border-color: var(--primary, #8b5cf6);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25);
+}
+
+.code-digit:not(:placeholder-shown) {
+    border-color: var(--success, #10b981);
+}
+
+.code-separator {
+    font-size: 1.25rem;
+    color: var(--text-tertiary, #475569);
+    margin: 0 0.125rem;
+}
+
+/* ========================================
+   MENSAJE DE ERROR
+   ======================================== */
+
+.error-message {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    border-radius: 6px;
+    color: var(--danger, #ef4444);
+    font-size: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+/* ========================================
+   BOTONES
+   ======================================== */
+
+.btn-primary-2fa {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    background: linear-gradient(135deg, var(--primary, #8b5cf6), #7c3aed);
+    border: none;
+    border-radius: 8px;
+    color: white;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);
+}
+
+.btn-primary-2fa:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
+}
+
+.btn-activate {
+    margin-top: 0.25rem;
+}
+
+.twofa-form {
+    margin-bottom: 0.75rem;
+}
+
+/* ========================================
+   LINK CANCELAR
+   ======================================== */
+
+.twofa-cancel-link {
+    display: block;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-tertiary, #64748b);
+    text-decoration: none;
+    transition: color 0.2s;
+    margin-top: 0.75rem;
+}
+
+.twofa-cancel-link:hover {
+    color: var(--text-secondary, #94a3b8);
+}
+
+/* ========================================
+   RESPONSIVE
+   ======================================== */
+
+@media (max-width: 640px) {
+    .twofa-page {
+        padding: 0.75rem;
+        align-items: flex-start;
+        padding-top: 1rem;
+    }
+    
+    .twofa-container {
+        padding: 1.25rem;
+        max-height: none;
+        overflow-y: visible;
+    }
+    
+    .twofa-header h1 {
+        font-size: 1.15rem;
+    }
+    
+    .qr-row {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+    
+    .qr-image {
+        width: 100px;
+        height: 100px;
+    }
+    
+    .recovery-header {
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+    
+    .recovery-codes-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .code-digit {
+        width: 36px;
+        height: 44px;
+        font-size: 1.1rem;
+    }
+    
+    .code-inputs {
+        gap: 0.25rem;
+    }
+    
+    .code-separator {
+        display: none;
+    }
+    
+    .apps-list {
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+}
+
+/* ========================================
+   MODO CLARO
+   ======================================== */
+
+[data-theme="light"] .twofa-container,
+:root:not([data-theme="dark"]) .twofa-container {
+    background: white;
+    border-color: var(--border-color, #e2e8f0);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .twofa-header h1,
+:root:not([data-theme="dark"]) .twofa-header h1 {
+    color: var(--text-primary, #1e293b);
+}
+
+[data-theme="light"] .twofa-section,
+[data-theme="light"] .qr-row,
+:root:not([data-theme="dark"]) .twofa-section,
+:root:not([data-theme="dark"]) .qr-row {
+    background: var(--bg-secondary, #f8fafc);
+    border-color: var(--border-color, #e2e8f0);
+}
+
+[data-theme="light"] .code-digit,
+:root:not([data-theme="dark"]) .code-digit {
+    background: white;
+    border-color: var(--border-color, #e2e8f0);
+    color: var(--text-primary, #1e293b);
+}
+
+[data-theme="light"] .manual-key-box,
+:root:not([data-theme="dark"]) .manual-key-box {
+    background: var(--bg-secondary, #f8fafc);
+}
+
+[data-theme="light"] .manual-key-box code,
+:root:not([data-theme="dark"]) .manual-key-box code {
+    color: var(--text-primary, #1e293b);
+}
+
+[data-theme="light"] .recovery-code,
+:root:not([data-theme="dark"]) .recovery-code {
+    background: white;
+    color: var(--text-primary, #1e293b);
+}
+
+/* ========================================
+   ESTILOS ADICIONALES PARA VERIFY Y BACKUP
+   ======================================== */
+
+/* Iconos de header */
+.verify-icon,
+.success-icon {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 1rem;
+    color: var(--primary, #8b5cf6);
+}
+
+.success-icon {
+    color: var(--success, #10b981);
+}
+
+/* Form group */
+.form-group-2fa {
+    margin-bottom: 1rem;
+}
+
+.form-group-2fa label {
+    display: block;
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-secondary, #94a3b8);
+    margin-bottom: 0.75rem;
+}
+
+/* Toggle link */
+.twofa-toggle-link {
+    display: block;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--primary, #8b5cf6);
+    text-decoration: none;
+    margin-top: 1rem;
+    transition: color 0.2s;
+}
+
+.twofa-toggle-link:hover {
+    color: #7c3aed;
+    text-decoration: underline;
+}
+
+/* Backup input */
+.backup-input {
+    width: 100%;
+    padding: 0.875rem 1rem;
+    font-family: 'Fira Code', 'Monaco', monospace;
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    background: var(--bg-tertiary, rgba(0, 0, 0, 0.3));
+    border: 2px solid var(--border-color, rgba(255, 255, 255, 0.15));
+    border-radius: 10px;
+    color: var(--text-primary, #f8fafc);
+    outline: none;
+    transition: all 0.2s;
+}
+
+.backup-input:focus {
+    border-color: var(--warning, #f59e0b);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.backup-input::placeholder {
+    color: var(--text-tertiary, #475569);
+    letter-spacing: 3px;
+}
+
+/* Botón warning */
+.btn-warning {
+    background: linear-gradient(135deg, var(--warning, #f59e0b), #d97706) !important;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4) !important;
+}
+
+.btn-warning:hover {
+    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5) !important;
+}
+
+/* Verify form section */
+.verify-form-section {
+    margin-bottom: 0.5rem;
+}
+
+/* Light mode adicional */
+[data-theme="light"] .backup-input,
+:root:not([data-theme="dark"]) .backup-input {
+    background: var(--bg-secondary, #f8fafc);
+    border-color: var(--border-color, #e2e8f0);
+    color: var(--text-primary, #1e293b);
+}
+

@@ -313,6 +313,12 @@ def _run_auto_migrations(cursor):
             # Sistema de Claves de Recuperación
             ("recovery_key_hash", "BLOB DEFAULT NULL"),
             ("recovery_key_created_at", "TIMESTAMP DEFAULT NULL"),
+            # Sistema 2FA (Two-Factor Authentication)
+            ("totp_secret", "TEXT DEFAULT NULL"),
+            ("totp_enabled", "INTEGER DEFAULT 0"),
+            ("totp_backup_codes", "TEXT DEFAULT NULL"),
+            ("totp_verified_at", "TIMESTAMP DEFAULT NULL"),
+            ("totp_last_used_at", "INTEGER DEFAULT NULL"),  # Anti-replay: timestamp del último código
         ],
     }
 

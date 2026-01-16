@@ -21,6 +21,7 @@ from flask import (
 # Importar utilidades de seguridad y base de datos
 from app.infrastructure.security.auth import login_required, get_auth_manager
 from app.infrastructure.security.middleware import rate_limit_auth, rate_limit
+from app.infrastructure.security.two_factor import get_two_factor_service
 from app.infrastructure.logging.logger import logger
 from app.infrastructure.database.connection import execute_write
 
@@ -169,6 +170,22 @@ def login():
 
         if success:
             logger.log_security_event("login_success", user=username, ip=ip_address)
+            
+            # =========================================================
+            # VERIFICAR SI TIENE 2FA HABILITADO
+            # =========================================================
+            two_factor = get_two_factor_service()
+            if two_factor.is_2fa_enabled(username):
+                # Guardar datos pendientes en sesión (sin crear sesión completa)
+                session["pending_2fa_user"] = username
+                session["pending_2fa_remember"] = remember_me
+                session["pending_2fa_ip"] = ip_address
+                session["pending_2fa_ua"] = user_agent
+                
+                logger.log_security_event("2fa_required", user=username, ip=ip_address)
+                return redirect(url_for("auth.verify_2fa"))
+            
+            # Si no tiene 2FA, continuar con login normal
             session_token = secrets.token_urlsafe(32)
             configure_user_session(username, session_token, remember_me)
 
@@ -210,6 +227,17 @@ def login():
                     "warning",
                 )
                 return redirect(url_for("auth.setup_security"))
+
+            # =========================================================
+            # FORZAR CONFIGURACIÓN DE 2FA SI NO ESTÁ HABILITADO
+            # =========================================================
+            two_factor_status = two_factor.get_user_2fa_status(username)
+            if not two_factor_status["enabled"]:
+                flash(
+                    "🔐 Por seguridad, debe configurar la autenticación de dos factores.",
+                    "warning",
+                )
+                return redirect(url_for("auth.setup_2fa"))
 
             flash("Inicio de sesión exitoso", "success")
             next_page = request.args.get("next")
@@ -506,3 +534,197 @@ def cambiar_password():
             flash("Error al actualizar contraseña", "danger")
 
     return render_template("auth/change_password.html")
+
+
+# =============================================================================
+# RUTAS DE AUTENTICACIÓN DE DOS FACTORES (2FA)
+# =============================================================================
+
+
+@bp.route("/setup_2fa", methods=["GET", "POST"])
+@login_required
+def setup_2fa():
+    """Configurar autenticación de dos factores."""
+    username = session.get("username")
+    two_factor = get_two_factor_service()
+    
+    # Verificar si ya tiene 2FA habilitado
+    status = two_factor.get_user_2fa_status(username)
+    if status["enabled"]:
+        flash("Ya tienes 2FA habilitado. Deshabilítalo primero si deseas reconfigurarlo.", "info")
+        return redirect(url_for("dashboard.index"))
+    
+    if request.method == "POST":
+        action = request.form.get("action")
+        
+        if action == "generate":
+            # Generar nuevo secreto y QR
+            secret = two_factor.generate_secret()
+            # generate_backup_codes retorna (códigos_plain, códigos_hasheados)
+            plain_codes, hashed_codes = two_factor.generate_backup_codes()
+            
+            # Guardar en BD (sin habilitar aún) - usa códigos hasheados
+            if two_factor.setup_2fa(username, secret, hashed_codes):
+                provisioning_uri = two_factor.get_provisioning_uri(username, secret)
+                qr_code = two_factor.generate_qr_code_base64(provisioning_uri)
+                
+                return render_template(
+                    "auth/setup_2fa.html",
+                    step="verify",
+                    qr_code=qr_code,
+                    secret=secret,
+                    backup_codes=plain_codes  # Mostrar solo una vez al usuario
+                )
+            else:
+                flash("Error al generar configuración 2FA", "danger")
+        
+        elif action == "verify":
+            # Verificar código ingresado
+            code = request.form.get("code", "").strip()
+            secret = two_factor.get_user_secret(username)
+            
+            if not secret:
+                flash("Error: No hay secreto configurado. Reinicie el proceso.", "danger")
+                return redirect(url_for("auth.setup_2fa"))
+            
+            if two_factor.verify_totp(secret, code):
+                # Habilitar 2FA
+                if two_factor.enable_2fa(username):
+                    flash("✅ Autenticación de dos factores habilitada correctamente.", "success")
+                    return redirect(url_for("dashboard.index"))
+                else:
+                    flash("Error al habilitar 2FA", "danger")
+            else:
+                flash("Código incorrecto. Verifica que tu app esté sincronizada.", "danger")
+                
+                # Regenerar datos para mostrar de nuevo
+                provisioning_uri = two_factor.get_provisioning_uri(username, secret)
+                qr_code = two_factor.generate_qr_code_base64(provisioning_uri)
+                
+                return render_template(
+                    "auth/setup_2fa.html",
+                    step="verify",
+                    qr_code=qr_code,
+                    secret=secret,
+                    error=True
+                )
+    
+    return render_template("auth/setup_2fa.html", step="intro")
+
+
+@bp.route("/verify_2fa", methods=["GET", "POST"])
+@rate_limit(max_requests=5, window_minutes=5)
+def verify_2fa():
+    """Verificar código 2FA después del login."""
+    # Verificar que hay un usuario pendiente de 2FA
+    pending_user = session.get("pending_2fa_user")
+    if not pending_user:
+        return redirect(url_for("auth.login"))
+    
+    two_factor = get_two_factor_service()
+    
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+        use_backup = request.form.get("use_backup") == "1"
+        
+        secret = two_factor.get_user_secret(pending_user)
+        verified = False
+        
+        if use_backup:
+            # Verificar código de respaldo
+            verified = two_factor.verify_backup_code(pending_user, code)
+            if not verified:
+                flash("Código de respaldo inválido o ya usado.", "danger")
+        else:
+            # Verificar código TOTP
+            if secret and two_factor.verify_totp(secret, code):
+                verified = True
+            else:
+                flash("Código incorrecto. Inténtalo de nuevo.", "danger")
+        
+        if verified:
+            # Completar login
+            remember_me = session.get("pending_2fa_remember", False)
+            
+            # Limpiar datos pendientes
+            session.pop("pending_2fa_user", None)
+            session.pop("pending_2fa_remember", None)
+            
+            # Configurar sesión completa
+            ip_address = request.environ.get("HTTP_X_REAL_IP", request.remote_addr)
+            user_agent = request.headers.get("User-Agent", "")
+            session_token = secrets.token_urlsafe(32)
+            
+            configure_user_session(pending_user, session_token, remember_me)
+            
+            # Registrar sesión activa
+            try:
+                execute_write(
+                    """INSERT INTO active_sessions 
+                       (user_id, session_token, ip_address, user_agent, created_at, last_seen, remember_me)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        pending_user,
+                        session_token,
+                        ip_address,
+                        user_agent,
+                        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        1 if remember_me else 0,
+                    ),
+                )
+            except Exception as e:
+                current_app.logger.warning(f"No se pudo registrar sesión activa: {e}")
+            
+            logger.log_security_event("2fa_verification_success", user=pending_user, ip=ip_address)
+            flash("Inicio de sesión exitoso", "success")
+            return redirect(url_for("dashboard.index"))
+    
+    return render_template("auth/verify_2fa.html", username=pending_user)
+
+
+@bp.route("/disable_2fa", methods=["POST"])
+@login_required
+def disable_2fa():
+    """Deshabilitar autenticación de dos factores."""
+    username = session.get("username")
+    two_factor = get_two_factor_service()
+    
+    # Verificar código actual antes de deshabilitar
+    code = request.form.get("code", "").strip()
+    secret = two_factor.get_user_secret(username)
+    
+    if not secret or not two_factor.verify_totp(secret, code):
+        flash("Código incorrecto. Ingresa el código de tu app para confirmar.", "danger")
+        return redirect(url_for("admin.admin_panel"))
+    
+    if two_factor.disable_2fa(username):
+        flash("2FA deshabilitado correctamente.", "success")
+    else:
+        flash("Error al deshabilitar 2FA.", "danger")
+    
+    return redirect(url_for("admin.admin_panel"))
+
+
+@bp.route("/regenerate_backup_codes", methods=["POST"])
+@login_required
+def regenerate_backup_codes():
+    """Regenerar códigos de respaldo 2FA."""
+    username = session.get("username")
+    two_factor = get_two_factor_service()
+    
+    # Verificar código actual
+    code = request.form.get("code", "").strip()
+    secret = two_factor.get_user_secret(username)
+    
+    if not secret or not two_factor.verify_totp(secret, code):
+        flash("Código incorrecto.", "danger")
+        return redirect(url_for("admin.admin_panel"))
+    
+    new_codes = two_factor.regenerate_backup_codes(username)
+    if new_codes:
+        return render_template("auth/backup_codes.html", backup_codes=new_codes)
+    else:
+        flash("Error al regenerar códigos.", "danger")
+        return redirect(url_for("admin.admin_panel"))
+
