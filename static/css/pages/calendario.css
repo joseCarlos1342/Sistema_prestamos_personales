@@ -1348,63 +1348,79 @@ input#cal-mobile-search.mobile-search-input {
     color: var(--cal-primary);
 }
 
-/* ===== MOBILE FILTERS DRAWER ===== */
+/* ===== MOBILE FILTERS DRAWER (Modal Centrado) ===== */
 .mobile-filters-drawer {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
     background: rgba(0, 0, 0, 0.6);
-    z-index: 1000;
-    display: flex;
-    justify-content: flex-end;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
 }
 
 .drawer-container {
-    width: 85%;
-    max-width: 320px;
     background: var(--cal-surface);
-    height: 100%;
-    animation: slideIn 0.3s ease;
-    display: flex;
-    flex-direction: column;
+    width: 100%;
+    max-width: 340px;
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--cal-border);
+    animation: modalPopUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes slideIn {
-    from { transform: translateX(100%); }
-    to { transform: translateX(0); }
+@keyframes modalPopUp {
+    0% {
+        opacity: 0;
+        transform: translateY(20px) scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 .drawer-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: var(--space-5) var(--space-4);
+    margin-bottom: 20px;
+    padding-bottom: var(--space-3);
     border-bottom: 1px solid var(--cal-border);
 }
 
 .drawer-header h3 {
     margin: 0;
-    font-size: var(--fs-500);
+    font-size: 1.25rem;
+    font-weight: 700;
     color: var(--cal-text);
 }
 
 .drawer-close {
-    background: none;
+    background: transparent;
     border: none;
     color: var(--cal-text-muted);
+    padding: 8px;
     cursor: pointer;
-    padding: var(--space-2);
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.drawer-close:hover {
+    background: var(--cal-bg);
+    color: var(--cal-text);
 }
 
 .drawer-content {
-    padding: var(--space-4);
-    flex: 1;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: 16px;
 }
 
 .filter-group {
@@ -1420,32 +1436,57 @@ input#cal-mobile-search.mobile-search-input {
 }
 
 .mobile-control {
+    width: 100%;
+    height: 44px;
     padding: var(--space-3) var(--space-4);
     background: var(--cal-bg);
     border: 1px solid var(--cal-border);
     border-radius: var(--radius-lg);
     color: var(--cal-text);
     font-size: var(--fs-400);
+    transition: all 0.2s;
+}
+
+.mobile-control:focus {
+    outline: none;
+    border-color: var(--cal-primary);
+    box-shadow: 0 0 0 3px rgba(127, 19, 236, 0.1);
 }
 
 .btn-apply-filters {
+    width: 100%;
     padding: var(--space-3) var(--space-4);
     background: linear-gradient(135deg, var(--cal-primary), var(--cal-primary-dark));
     color: white;
     border: none;
     border-radius: var(--radius-lg);
     font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-400);
     cursor: pointer;
-    margin-top: auto;
+    margin-top: var(--space-2);
+    transition: all 0.2s;
+}
+
+.btn-apply-filters:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(127, 19, 236, 0.3);
 }
 
 .btn-clear-all {
+    width: 100%;
     padding: var(--space-3) var(--space-4);
     background: transparent;
-    border: 1px solid var(--cal-border);
+    border: 1px dashed var(--cal-border);
     color: var(--cal-text-muted);
     border-radius: var(--radius-lg);
+    font-size: var(--fs-400);
     cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-clear-all:hover {
+    border-color: var(--cal-text-muted);
+    color: var(--cal-text);
 }
 
 /* ===== MOBILE PAYMENT CARDS ===== */

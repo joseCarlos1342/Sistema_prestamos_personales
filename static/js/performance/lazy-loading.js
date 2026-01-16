@@ -211,28 +211,50 @@ if (typeof window.LazyLoadingManager !== 'undefined') {
             const tbody = table.querySelector('tbody');
             const totalRows = parseInt(table.dataset.totalRows || 0);
             const chunkSize = parseInt(table.dataset.chunkSize || 20);
-            const loadedRows = tbody.querySelectorAll('tr').length;
+            
+            // Si no hay tbody (ej: contenedor de tarjetas), usar el propio table
+            const container = tbody || table;
+            const selector = tbody ? 'tr' : '.cal-payment-card, .loan-card, article';
+            const loadedRows = container.querySelectorAll(selector).length;
 
             if (totalRows <= loadedRows) return; // Ya está completa
 
-            // Crear placeholder para más filas
-            const loadMoreRow = document.createElement('tr');
-            loadMoreRow.className = 'lazy-load-more-row';
-            loadMoreRow.innerHTML = `
-            <td colspan="100%" class="text-center py-3">
-                <div class="lazy-load-trigger" data-table-id="${table.id || 'table_' + Date.now()}">
+            // Crear placeholder para más filas - diferente estructura para tablas vs contenedores
+            let loadMoreElement;
+            const triggerId = table.id || 'table_' + Date.now();
+            
+            if (tbody) {
+                // Para tablas, crear una fila
+                loadMoreElement = document.createElement('tr');
+                loadMoreElement.className = 'lazy-load-more-row';
+                loadMoreElement.innerHTML = `
+                <td colspan="100%" class="text-center py-3">
+                    <div class="lazy-load-trigger" data-table-id="${triggerId}">
+                        <div class="loading-placeholder">
+                            <div class="skeleton skeleton-text"></div>
+                            <small>Cargando más registros...</small>
+                        </div>
+                    </div>
+                </td>
+            `;
+            } else {
+                // Para contenedores de tarjetas, crear un div
+                loadMoreElement = document.createElement('div');
+                loadMoreElement.className = 'lazy-load-more-container';
+                loadMoreElement.innerHTML = `
+                <div class="lazy-load-trigger" data-table-id="${triggerId}">
                     <div class="loading-placeholder">
                         <div class="skeleton skeleton-text"></div>
                         <small>Cargando más registros...</small>
                     </div>
                 </div>
-            </td>
-        `;
+            `;
+            }
 
-            tbody.appendChild(loadMoreRow);
+            container.appendChild(loadMoreElement);
 
             // Observar el trigger
-            const trigger = loadMoreRow.querySelector('.lazy-load-trigger');
+            const trigger = loadMoreElement.querySelector('.lazy-load-trigger');
             this.tableObserver.observe(trigger);
         }
 

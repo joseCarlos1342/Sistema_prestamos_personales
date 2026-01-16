@@ -718,7 +718,7 @@ header {
     box-shadow: none;
     /* No shadow when hidden */
     /* Slightly more to avoid artifacts */
-    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
     padding-bottom: env(safe-area-inset-bottom, 20px);
     will-change: transform;
   }
@@ -752,7 +752,7 @@ header {
 
   /* When closing, use a smoother anticipation curve */
   .nav-links-mobile:not(.active) {
-    transition: transform 0.4s cubic-bezier(0.36, 0, 0.66, -0.56);
+    transition: transform 0.4s cubic-bezier(0.36, 0, 0.66, -0.56) !important;
   }
 
   /* Backdrop with Smooth Cinematic Blur */
@@ -766,9 +766,9 @@ header {
     z-index: 9998;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.5s ease,
-      backdrop-filter 0.5s ease,
-      visibility 0.5s ease;
+    transition: opacity 0.5s ease !important,
+      backdrop-filter 0.5s ease !important,
+      visibility 0.5s ease !important;
   }
 
   .nav-backdrop.active {
@@ -1123,8 +1123,8 @@ header {
   .nav-links-mobile .logout-button {
     opacity: 0;
     transform: translateY(30px);
-    transition: opacity 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
-      transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: opacity 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important,
+      transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
   }
 
   .nav-links-mobile.active .mobile-menu-header,
