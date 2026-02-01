@@ -32,7 +32,7 @@ class SecurityMiddleware:
         @self.app.after_request
         def add_security_headers(response):
             # Content Security Policy - Configuración segura
-            # Permite Google Fonts, HTMX, Chart.js y recursos para PWA
+            # Permite: Google Fonts, HTMX, Chart.js, PWA y Dropbox backups
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; "
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com; "
@@ -40,12 +40,17 @@ class SecurityMiddleware:
                 "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; "
                 "img-src 'self' data: blob:; "
                 "font-src 'self' data: https://fonts.gstatic.com https://*.gstatic.com; "
-                "connect-src 'self' https://fonts.googleapis.com https://*.googleapis.com https://fonts.gstatic.com https://*.gstatic.com https://unpkg.com https://cdn.jsdelivr.net; "
+                "connect-src 'self' "
+                    "https://fonts.googleapis.com https://*.googleapis.com "
+                    "https://fonts.gstatic.com https://*.gstatic.com "
+                    "https://unpkg.com https://cdn.jsdelivr.net "
+                    "https://api.dropboxapi.com https://content.dropboxapi.com; "  # Dropbox backup
                 "worker-src 'self' blob:; "
                 "manifest-src 'self'; "
                 "frame-ancestors 'none'; "
                 "base-uri 'self'; "
-                "form-action 'self'"
+                "form-action 'self'; "
+                "upgrade-insecure-requests"  # Fuerza HTTPS en recursos mixtos
             )
 
             # Prevenir clickjacking
