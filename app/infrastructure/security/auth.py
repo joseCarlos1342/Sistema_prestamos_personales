@@ -1,6 +1,6 @@
 """
 Sistema de Autenticación y Autorización
-Maneja login, logout, sesiones seguras y preguntas de seguridad.
+Maneja login, logout y sesiones seguras.
 """
 
 import bcrypt
@@ -59,19 +59,6 @@ class AuthManager:
             """
             )
 
-            # Tabla de preguntas de seguridad
-            cursor.execute(
-                """
-                CREATE TABLE IF NOT EXISTS security_questions (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    user_id INTEGER NOT NULL,
-                    question TEXT NOT NULL,
-                    answer_hash BLOB NOT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (user_id) REFERENCES usuarios (id)
-                )
-            """
-            )
 
             # Tabla de sesiones de seguridad
             cursor.execute(
@@ -412,121 +399,6 @@ class AuthManager:
         finally:
             conn.close()
 
-    def set_security_questions(self, username: str, questions_answers: list) -> bool:
-        """Establece preguntas de seguridad para un usuario."""
-        conn = self._get_connection()
-        try:
-            cursor = conn.cursor()
-
-            # Obtener user_id
-            cursor.execute("SELECT id FROM usuarios WHERE username = ?", (username,))
-            user = cursor.fetchone()
-            if not user:
-                return False
-
-            user_id = user[0]
-
-            # Eliminar preguntas existentes
-            cursor.execute(
-                "DELETE FROM security_questions WHERE user_id = ?", (user_id,)
-            )
-
-            # Agregar nuevas preguntas
-            for question, answer in questions_answers:
-                answer_hash = bcrypt.hashpw(
-                    answer.lower().strip().encode("utf-8"), bcrypt.gensalt(14)
-                )
-                cursor.execute(
-                    """
-                    INSERT INTO security_questions (user_id, question, answer_hash)
-                    VALUES (?, ?, ?)
-                """,
-                    (user_id, question, answer_hash),
-                )
-
-            conn.commit()
-            self._log_security_event(
-                user_id,
-                "security_questions_set",
-                None,
-                None,
-                True,
-                "Preguntas de seguridad configuradas",
-            )
-            return True
-        finally:
-            conn.close()
-
-    def verify_security_answers(self, username: str, answers: list) -> bool:
-        """Verifica las respuestas a las preguntas de seguridad."""
-        conn = self._get_connection()
-        try:
-            cursor = conn.cursor()
-
-            # Obtener preguntas de seguridad del usuario
-            cursor.execute(
-                """
-                SELECT sq.answer_hash, u.id
-                FROM security_questions sq
-                JOIN usuarios u ON sq.user_id = u.id
-                WHERE u.username = ?
-                ORDER BY sq.id
-            """,
-                (username,),
-            )
-
-            stored_hashes = cursor.fetchall()
-
-            if len(stored_hashes) != len(answers):
-                return False
-
-            # Verificar cada respuesta
-            for i, (stored_hash, user_id) in enumerate(stored_hashes):
-                if not bcrypt.checkpw(
-                    answers[i].lower().strip().encode("utf-8"), stored_hash
-                ):
-                    self._log_security_event(
-                        user_id,
-                        "security_questions_failed",
-                        None,
-                        None,
-                        False,
-                        "Respuestas incorrectas",
-                    )
-                    return False
-
-            self._log_security_event(
-                user_id,
-                "security_questions_success",
-                None,
-                None,
-                True,
-                "Preguntas de seguridad verificadas",
-            )
-            return True
-        finally:
-            conn.close()
-
-    def get_security_questions(self, username: str) -> list:
-        """Obtiene las preguntas de seguridad de un usuario."""
-        conn = self._get_connection()
-        try:
-            cursor = conn.cursor()
-            cursor.execute(
-                """
-                SELECT sq.question
-                FROM security_questions sq
-                JOIN usuarios u ON sq.user_id = u.id
-                WHERE u.username = ?
-                ORDER BY sq.id
-            """,
-                (username,),
-            )
-
-            return [row[0] for row in cursor.fetchall()]
-        finally:
-            conn.close()
-
     def _log_security_event(
         self,
         user_id: int,
@@ -552,11 +424,12 @@ class AuthManager:
                     sensitive_data = None
 
                     # Cifrar datos sensibles según el tipo de evento
-                    if action in ["password_change", "security_questions_set"]:
+                    if action == "password_change":
                         sensitive_data = {
                             "action_details": details,
                             "timestamp_detailed": datetime.now().isoformat(),
                         }
+
 
                     secure_logger.log_security_event(
                         event_type=action,

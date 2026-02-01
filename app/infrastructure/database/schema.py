@@ -74,16 +74,6 @@ TABLES = {
             locked_until TIMESTAMP NULL
         )
     """,
-    "security_questions": """
-        CREATE TABLE IF NOT EXISTS security_questions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            question TEXT NOT NULL,
-            answer_hash BLOB NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES usuarios (id) ON DELETE CASCADE
-        )
-    """,
     "security_sessions": """
         CREATE TABLE IF NOT EXISTS security_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -310,9 +300,6 @@ def _run_auto_migrations(cursor):
         "logs": [("datos_json", "TEXT")],
         "active_sessions": [("remember_me", "INTEGER DEFAULT 0")],
         "usuarios": [
-            # Sistema de Claves de Recuperación
-            ("recovery_key_hash", "BLOB DEFAULT NULL"),
-            ("recovery_key_created_at", "TIMESTAMP DEFAULT NULL"),
             # Sistema 2FA (Two-Factor Authentication)
             ("totp_secret", "TEXT DEFAULT NULL"),
             ("totp_enabled", "INTEGER DEFAULT 0"),
@@ -320,6 +307,7 @@ def _run_auto_migrations(cursor):
             ("totp_verified_at", "TIMESTAMP DEFAULT NULL"),
             ("totp_last_used_at", "INTEGER DEFAULT NULL"),  # Anti-replay: timestamp del último código
         ],
+
     }
 
     for table, columns in critical_columns.items():

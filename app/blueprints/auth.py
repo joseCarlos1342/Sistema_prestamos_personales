@@ -219,15 +219,6 @@ def login():
                 # Flash the error to help debug
                 flash(f"⚠️ Error de sistema (Sesión): {str(e)}", "danger")
 
-            # Verificar preguntas de seguridad
-            questions = get_auth_manager().get_security_questions(username)
-            if not questions:
-                flash(
-                    "Bienvenido. Por favor, configure sus preguntas de seguridad.",
-                    "warning",
-                )
-                return redirect(url_for("auth.setup_security"))
-
             # =========================================================
             # FORZAR CONFIGURACIÓN DE 2FA SI NO ESTÁ HABILITADO
             # =========================================================
@@ -280,129 +271,106 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
-@bp.route("/setup_security", methods=["GET", "POST"])
-@login_required
-def setup_security():
-    """Configurar preguntas de seguridad para el usuario."""
-    username = session.get("username")
-
-    if request.method == "POST":
-        questions_answers = []
-        for i in range(1, 4):
-            question_select = request.form.get(f"question{i}")
-            custom_question = request.form.get(f"custom{i}_text")
-            answer = request.form.get(f"answer{i}", "").strip()
-
-            question = (
-                custom_question.strip()
-                if question_select == f"custom{i}" and custom_question
-                else question_select
-            )
-            if question and answer:
-                questions_answers.append((question, answer))
-
-        if len(questions_answers) != 3:
-            flash("Debe completar las 3 preguntas de seguridad", "danger")
-        elif any(len(a) < 8 for q, a in questions_answers):
-            flash("Respuestas deben tener al menos 8 caracteres", "danger")
-        elif len(set(q for q, a in questions_answers)) != 3:
-            flash("No puede repetir preguntas", "danger")
-        elif get_auth_manager().set_security_questions(username, questions_answers):
-            flash("Preguntas configuradas correctamente", "success")
-            return redirect(url_for("dashboard.index"))
-        else:
-            flash("Error al configurar preguntas", "danger")
-
-    return render_template("auth/setup_security.html")
-
-
 @bp.route("/forgot_password", methods=["GET", "POST"])
 @rate_limit(max_requests=5, window_minutes=30)
 def forgot_password():
-    """Recuperar contraseña mediante preguntas de seguridad (3 pasos)."""
+    """Recuperar contraseña mediante 2FA (código TOTP o códigos de respaldo)."""
+    two_factor = get_two_factor_service()
+    
     if request.method == "POST":
-        step = request.form.get("step")
+        step = request.form.get("step", "check_user")
         username = request.form.get("username", "").strip()
-
-        if step == "verify_questions":
-            questions = get_auth_manager().get_security_questions(username)
-            if not questions:
+        
+        if step == "check_user":
+            # Paso 1: Verificar que el usuario existe y tiene 2FA
+            if not username:
+                flash("Ingrese su nombre de usuario", "danger")
+                return render_template("auth/forgot_password.html")
+            
+            # Verificar si el usuario tiene 2FA habilitado
+            if not two_factor.is_2fa_enabled(username):
                 flash(
-                    "Si la cuenta existe y tiene preguntas de seguridad, podrá continuar.",
-                    "info",
+                    "Este usuario no tiene 2FA configurado. Contacte al administrador para recuperar su cuenta.",
+                    "warning",
                 )
-                return redirect(url_for("auth.login"))
-
-            answers = [
-                request.form.get(f"answer_{i}", "").strip()
-                for i in range(len(questions))
-            ]
-            if get_auth_manager().verify_security_answers(username, answers):
+                return render_template("auth/forgot_password.html")
+            
+            # Guardar usuario en sesión para el siguiente paso
+            session["reset_pending_user"] = username
+            return render_template(
+                "auth/forgot_password.html",
+                username=username,
+                step="verify_2fa",
+            )
+        
+        elif step == "verify_2fa":
+            # Paso 2: Verificar código 2FA (TOTP o backup)
+            pending_user = session.get("reset_pending_user")
+            if not pending_user or pending_user != username:
+                flash("Sesión inválida. Inicie el proceso nuevamente.", "danger")
+                session.pop("reset_pending_user", None)
+                return redirect(url_for("auth.forgot_password"))
+            
+            code = request.form.get("code", "").strip()
+            use_backup = request.form.get("use_backup") == "1"
+            
+            verified = False
+            if use_backup:
+                # Verificar código de respaldo
+                verified = two_factor.verify_backup_code(username, code)
+                if not verified:
+                    flash("Código de respaldo inválido o ya usado.", "danger")
+            else:
+                # Verificar código TOTP
+                secret = two_factor.get_user_secret(username)
+                if secret and two_factor.verify_totp(secret, code, username):
+                    verified = True
+                else:
+                    flash("Código incorrecto. Inténtalo de nuevo.", "danger")
+            
+            if verified:
+                # Marcar como verificado para el cambio de contraseña
                 session["reset_verified_user"] = username
                 session["reset_verified_at"] = datetime.now().isoformat()
-                session["reset_via_recovery_key"] = False
+                session.pop("reset_pending_user", None)
+                
+                logger.log_security_event(
+                    "password_reset_2fa_verified",
+                    user=username,
+                    ip=request.environ.get("HTTP_X_REAL_IP", request.remote_addr),
+                )
+                
                 return render_template(
                     "auth/forgot_password.html",
                     username=username,
-                    questions=questions,
+                    step="change_password",
                     verified=True,
                 )
             else:
-                flash("Respuestas incorrectas", "danger")
                 return render_template(
                     "auth/forgot_password.html",
                     username=username,
-                    questions=questions,
-                    verified=False,
+                    step="verify_2fa",
                 )
-
-        elif step == "verify_recovery_key":
-            from app.infrastructure.security.recovery_keys import (
-                verify_and_use_recovery_key,
-            )
-
-            recovery_key = request.form.get("recovery_key", "").strip()
-
-            success, message = verify_and_use_recovery_key(username, recovery_key)
-            if success:
-                session["reset_verified_user"] = username
-                session["reset_verified_at"] = datetime.now().isoformat()
-                session["reset_via_recovery_key"] = True
-                flash(
-                    "Clave de recuperación verificada. Ya puede cambiar su contraseña.",
-                    "success",
-                )
-                return render_template(
-                    "auth/forgot_password.html", username=username, verified=True
-                )
-            else:
-                flash(message, "danger")
-                return render_template(
-                    "auth/forgot_password.html",
-                    username=username,
-                    method="recovery_key",
-                )
-
+        
         elif step == "change_password":
+            # Paso 3: Cambiar contraseña
             new_password = request.form.get("new_password", "")
             confirm_password = request.form.get("confirm_password", "")
-
-            # SECURITY FIX: Verificar que el usuario pasó por la verificación de preguntas
+            
+            # Verificar que el usuario pasó por la verificación 2FA
             verified_user = session.get("reset_verified_user")
             verified_at_str = session.get("reset_verified_at")
-
-            # Validar: 1) Token existe, 2) Coincide con username, 3) No expiró (15 min máximo)
+            
             is_valid_reset = False
             if verified_user and verified_user == username and verified_at_str:
                 try:
                     verified_at = datetime.fromisoformat(verified_at_str)
-                    if (
-                        datetime.now() - verified_at
-                    ).total_seconds() < 900:  # 15 minutos
+                    if (datetime.now() - verified_at).total_seconds() < 900:  # 15 minutos
                         is_valid_reset = True
                 except (ValueError, TypeError):
                     pass
-
+            
             if not is_valid_reset:
                 logger.log_security_event(
                     "password_reset_bypass_attempt",
@@ -415,18 +383,30 @@ def forgot_password():
                 )
                 session.pop("reset_verified_user", None)
                 session.pop("reset_verified_at", None)
-                session.pop("reset_via_recovery_key", None)
                 return redirect(url_for("auth.forgot_password"))
-
+            
+            # Validar contraseñas
+            if len(new_password) < 8:
+                flash("La contraseña debe tener al menos 8 caracteres", "danger")
+                return render_template(
+                    "auth/forgot_password.html",
+                    username=username,
+                    step="change_password",
+                    verified=True,
+                )
+            
             if new_password != confirm_password:
                 flash("Las contraseñas no coinciden", "danger")
                 return render_template(
-                    "auth/forgot_password.html", username=username, verified=True
+                    "auth/forgot_password.html",
+                    username=username,
+                    step="change_password",
+                    verified=True,
                 )
-
+            
             try:
                 import bcrypt
-
+                
                 password_hash = bcrypt.hashpw(
                     new_password.encode("utf-8"), bcrypt.gensalt(14)
                 )
@@ -434,78 +414,28 @@ def forgot_password():
                     """
                     UPDATE usuarios SET password_hash = ?, failed_attempts = 0, locked_until = NULL
                     WHERE username = ?
-                """,
+                    """,
                     (password_hash, username),
                 )
-
-                # Si se recuperó por CLAVE, obligar a reconfigurar preguntas
-                if session.get("reset_via_recovery_key"):
-                    from app.infrastructure.security.recovery_keys import (
-                        clear_security_questions,
-                        get_user_recovery_info,
-                    )
-
-                    recovery_info = get_user_recovery_info(username)
-                    if recovery_info:
-                        clear_security_questions(recovery_info["user_id"])
-                        flash(
-                            "Sus preguntas de seguridad han sido reseteadas por seguridad. Configure nuevas al entrar.",
-                            "info",
-                        )
-
-                # Limpiar tokens de sesión después del cambio exitoso
+                
+                # Limpiar tokens de sesión
                 session.pop("reset_verified_user", None)
                 session.pop("reset_verified_at", None)
-                session.pop("reset_via_recovery_key", None)
-
-                flash("Contraseña cambiada correctamente", "success")
+                
+                logger.log_security_event(
+                    "password_reset_success",
+                    user=username,
+                    ip=request.environ.get("HTTP_X_REAL_IP", request.remote_addr),
+                )
+                
+                flash("Contraseña cambiada correctamente. Puede iniciar sesión.", "success")
                 return redirect(url_for("auth.login"))
-            except Exception:
+            except Exception as e:
+                current_app.logger.error(f"Error cambiando contraseña: {e}")
                 flash("Error al cambiar contraseña", "danger")
-
-        else:
-            if not username:
-                flash("Ingrese su usuario", "danger")
-                return render_template("auth/forgot_password.html")
-
-            from app.infrastructure.security.recovery_keys import get_user_recovery_info
-
-            # Obtener métodos disponibles
-            method = request.form.get("method")  # Si el usuario ya eligió uno
-            questions = get_auth_manager().get_security_questions(username)
-            recovery_info = get_user_recovery_info(username)
-            has_key = recovery_info and recovery_info.get("has_recovery_key")
-
-            # Si no ha elegido método y tiene ambos, mostrar selección
-            if not method and questions and has_key:
-                return render_template(
-                    "auth/forgot_password.html", username=username, show_methods=True
-                )
-
-            # Si eligió Clave o solo tiene Clave
-            if method == "recovery_key" or (not questions and has_key):
-                return render_template(
-                    "auth/forgot_password.html",
-                    username=username,
-                    method="recovery_key",
-                )
-
-            # Por defecto o si solo tiene preguntas
-            if questions:
-                return render_template(
-                    "auth/forgot_password.html",
-                    username=username,
-                    questions=questions,
-                    verified=False,
-                )
-
-            flash(
-                "No se encontraron métodos de recuperación configurados para este usuario.",
-                "warning",
-            )
-            return render_template("auth/forgot_password.html")
-
+    
     return render_template("auth/forgot_password.html")
+
 
 
 @bp.route("/cambiar_password", methods=["GET", "POST"])
