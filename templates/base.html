@@ -727,6 +727,8 @@
     <!-- ===== SISTEMA DE OPTIMIZACIONES AVANZADAS ===== -->
     <link rel="stylesheet" href="/static/css/loading.css" />
 
+    {% if not config.get('USE_BUNDLES', false) %}
+    <!-- Individual JS files for development (bundled in production) -->
     <script
       src="/static/js/components/alerts.js?v=20250915001"
       defer
@@ -769,6 +771,7 @@
       defer
       id="script-offline-ui"
     ></script>
+    {% endif %}
 
     <style id="nav-mobile-overrides">
       /* === BOTÓN DE CIERRE DE MENÚ MÓVIL === */

@@ -408,6 +408,19 @@
     /* Let children manage padding if needed */
 }
 
+/* Override global filtro-container blue styles from app.css */
+.filtro-container {
+    background: var(--color-bg-white) !important;
+    border: 1px solid var(--color-border-light) !important;
+    border-left: 1px solid var(--color-border-light) !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] .filtro-container {
+    background: var(--color-bg-white) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
 
 /* Dark Mode Input */
 :root[data-theme="dark"] .mobile-search-input {
