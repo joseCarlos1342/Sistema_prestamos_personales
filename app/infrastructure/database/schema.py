@@ -233,6 +233,16 @@ TABLES = {
             FOREIGN KEY (prestamo_refinanciado_id) REFERENCES prestamos(id)
         )
     """,
+    "snapshots_mora": """
+        CREATE TABLE IF NOT EXISTS snapshots_mora (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            mes TEXT NOT NULL UNIQUE,
+            count_30 INTEGER DEFAULT 0,
+            count_60 INTEGER DEFAULT 0,
+            count_90 INTEGER DEFAULT 0,
+            fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """,
 }
 
 # =============================================================================
