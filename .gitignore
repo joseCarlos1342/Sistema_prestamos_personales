@@ -207,11 +207,22 @@ scripts/build_css.py
 scripts/frontend_audit.py
 scripts/__pycache__/
 
-# Planes de desarrollo internos
+# Planes de desarrollo internos (NO documentación)
 backend_improvement_plan.md
 REFACTORIZACION_CSS.md
 MEJORAS_2026.md
 AUDIT_LOG.md
+CAMBIOS_AUDITORIA.md
+
+# Archivos de Docker (si no se usan en producción)
+docker-compose.yml
+Dockerfile
+
+# Pre-restore backups
+*.pre_restore_backup
+
+# Bundles minificados (regenerar en producción)
+static/dist/
 
 # =============================================================================
 # TESTING SUITE (Desarrollo Local - NO subir a producción)

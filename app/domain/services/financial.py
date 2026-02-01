@@ -812,6 +812,13 @@ class FinancialService:
             monto_interes_extra=float(distribucion["interes_extra"]),
         )
 
+        # Invalidar caché de estadísticas después de cada abono
+        try:
+            from app.domain.services.statistics import invalidar_cache_estadisticas
+            invalidar_cache_estadisticas()
+        except ImportError:
+            pass  # Cache no disponible
+
         # Verificar si el préstamo se saldó con este pago
         if self.esta_saldado(prestamo_id):
             loan_repo.mark_as_paid(prestamo_id)

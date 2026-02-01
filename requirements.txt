@@ -64,6 +64,10 @@ pytest-flask==1.3.0       # Integración pytest con Flask
 pytest-cov==4.1.0         # Reporte de cobertura de código
 pytest-mock==3.14.0       # Utilidades de mocking para pytest
 
+# Minificación CSS/JS (Build de producción)
+csscompressor==0.9.5      # Minificador CSS
+rjsmin==1.2.5             # Minificador JS ultra-rápido
+
 # ================================================
 # Notas de Versiones:
 #

@@ -20,12 +20,20 @@ Versión: 2.0.0
 
 from app.domain.services.financial import FinancialService, get_financial_service
 from app.domain.services.risk import RiskService, get_risk_service
-from app.domain.services.statistics import StatisticsService, get_statistics_service
+from app.domain.services.statistics import (
+    StatisticsService, 
+    get_statistics_service,
+    get_cached_kpis,
+    get_cached_ganancias_mensuales,
+    get_cached_rotacion_cartera,
+    invalidar_cache_estadisticas,
+)
 from app.domain.services.cashflow import CashflowService, get_cashflow_service
 from app.domain.services.consolidation import (
     ConsolidationService,
     get_consolidation_service,
 )
+
 
 __all__ = [
     # Financiero

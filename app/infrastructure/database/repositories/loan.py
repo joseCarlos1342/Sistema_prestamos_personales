@@ -490,6 +490,13 @@ class LoanRepository(BaseRepository[Prestamo]):
             f"Préstamo creado: ID={loan_id}, Cliente={nombre_cliente}, Monto={monto}"
         )
 
+        # Invalidar caché de estadísticas
+        try:
+            from app.domain.services.statistics import invalidar_cache_estadisticas
+            invalidar_cache_estadisticas()
+        except ImportError:
+            pass
+
         return loan_id
 
     def update_loan(

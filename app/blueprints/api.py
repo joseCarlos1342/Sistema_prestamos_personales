@@ -812,3 +812,131 @@ def sync_offline_payment():
         )
     except Exception as e:
         return handle_api_error(e, "sync_payment")
+
+
+# =============================================================================
+# HTMX ENDPOINTS (HTML Fragments)
+# =============================================================================
+
+
+@bp.route("/htmx/search")
+@login_required
+def htmx_search():
+    """
+    Búsqueda global HTMX que retorna fragmentos HTML.
+    Soporta búsqueda de clientes y préstamos.
+    """
+    from flask import Response
+    
+    query = request.args.get("q", "").strip()
+    search_type = request.args.get("type", "all")  # all, clients, loans
+    
+    if len(query) < 2:
+        return Response("<div class='search-empty'>Escribe al menos 2 caracteres...</div>", 
+                       mimetype="text/html")
+    
+    loan_repo = get_loan_repository()
+    client_repo = get_client_repository()
+    
+    html_parts = []
+    
+    try:
+        # Buscar clientes
+        if search_type in ("all", "clients"):
+            clients = client_repo.get_all()
+            filtered_clients = [c for c in clients if query.lower() in c.nombre.lower()][:5]
+            
+            if filtered_clients:
+                html_parts.append('<div class="search-section"><h6>Clientes</h6>')
+                for c in filtered_clients:
+                    html_parts.append(f'''
+                        <a href="/cliente/{c.nombre}" class="search-result">
+                            <span class="search-result__icon">👤</span>
+                            <span class="search-result__text">
+                                <strong>{c.nombre}</strong>
+                                <small>Riesgo: {c.categoria_riesgo} • Score: {c.puntaje_crediticio}</small>
+                            </span>
+                        </a>
+                    ''')
+                html_parts.append('</div>')
+        
+        # Buscar préstamos
+        if search_type in ("all", "loans"):
+            loans = loan_repo.get_all()
+            filtered_loans = [
+                loan for loan in loans
+                if query.lower() in str(loan.id) or query.lower() in loan.nombre_cliente.lower()
+            ][:5]
+            
+            if filtered_loans:
+                html_parts.append('<div class="search-section"><h6>Préstamos</h6>')
+                for loan in filtered_loans:
+                    monto_fmt = f"${loan.monto:,.0f}" if loan.monto else "N/A"
+                    html_parts.append(f'''
+                        <a href="/prestamo/{loan.id}/historial" class="search-result">
+                            <span class="search-result__icon">📋</span>
+                            <span class="search-result__text">
+                                <strong>#{loan.id} - {loan.nombre_cliente}</strong>
+                                <small>{monto_fmt}</small>
+                            </span>
+                        </a>
+                    ''')
+                html_parts.append('</div>')
+        
+        if not html_parts:
+            return Response(
+                f"<div class='search-empty'>No se encontraron resultados para '{query}'</div>",
+                mimetype="text/html"
+            )
+        
+        return Response("".join(html_parts), mimetype="text/html")
+        
+    except Exception as e:
+        return Response(
+            f"<div class='search-error'>Error en búsqueda: {str(e)}</div>",
+            mimetype="text/html"
+        )
+
+
+@bp.route("/htmx/kpis")
+@login_required
+def htmx_dashboard_kpis():
+    """
+    Retorna KPIs del dashboard como fragmento HTML.
+    Usa la versión cacheada para mejor rendimiento.
+    """
+    from flask import Response
+    from app.domain.services.statistics import get_cached_kpis
+    
+    try:
+        kpis = get_cached_kpis()
+        
+        html = f'''
+        <div class="kpi-grid" id="kpi-container">
+            <div class="kpi-card">
+                <span class="kpi-label">Préstamos Activos</span>
+                <span class="kpi-value">{kpis.get('prestamos_activos', 0)}</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Cartera Activa</span>
+                <span class="kpi-value">${kpis.get('cartera_activa', 0):,.0f}</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Inversión Total</span>
+                <span class="kpi-value">${kpis.get('inversion_total', 0):,.0f}</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Ganancias</span>
+                <span class="kpi-value">${kpis.get('ganancias_totales', 0):,.0f}</span>
+            </div>
+        </div>
+        '''
+        
+        return Response(html, mimetype="text/html")
+        
+    except Exception as e:
+        return Response(
+            f"<div class='kpi-error'>Error cargando KPIs: {str(e)}</div>",
+            mimetype="text/html"
+        )
+

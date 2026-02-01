@@ -624,3 +624,40 @@ def get_statistics_service() -> StatisticsService:
     if _statistics_service_instance is None:
         _statistics_service_instance = StatisticsService()
     return _statistics_service_instance
+
+
+# =============================================================================
+# FUNCIONES CACHEADAS PARA ALTO RENDIMIENTO
+# =============================================================================
+
+from app.infrastructure.cache import cached, cache
+
+
+@cached(timeout=300, key_prefix='dashboard')
+def get_cached_kpis() -> Dict[str, Any]:
+    """
+    Obtiene KPIs del dashboard con caché de 5 minutos.
+    Reduce significativamente las consultas a la BD.
+    """
+    return get_statistics_service().obtener_kpis_dashboard()
+
+
+@cached(timeout=600, key_prefix='stats')
+def get_cached_ganancias_mensuales(meses: int = 12) -> List[Dict[str, Any]]:
+    """Ganancias mensuales cacheadas por 10 minutos."""
+    return get_statistics_service().obtener_ganancias_mensuales(meses)
+
+
+@cached(timeout=600, key_prefix='stats')
+def get_cached_rotacion_cartera(meses: int = 12) -> List[Dict[str, Any]]:
+    """Rotación de cartera cacheada por 10 minutos."""
+    return get_statistics_service().obtener_rotacion_cartera(meses)
+
+
+def invalidar_cache_estadisticas():
+    """
+    Invalida todo el caché de estadísticas.
+    Llamar después de operaciones que modifican préstamos o abonos.
+    """
+    cache.clear()
+

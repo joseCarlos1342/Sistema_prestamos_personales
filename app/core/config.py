@@ -102,6 +102,9 @@ class ProductionConfig(Config):
     """Configuración para entorno de producción."""
 
     DEBUG = False
+    
+    # Usar bundles minificados (CSS/JS combinados)
+    USE_BUNDLES = os.environ.get("USE_BUNDLES", "True").lower() == "true"
 
     # SECURITY FIX: En producción, SECRET_KEY DEBE venir del entorno
     # Si no está configurada, la aplicación NO debe iniciar
