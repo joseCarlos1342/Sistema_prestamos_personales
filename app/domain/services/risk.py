@@ -941,7 +941,7 @@ class RiskService:
                         count_30 = excluded.count_30,
                         count_60 = excluded.count_60,
                         count_90 = excluded.count_90,
-                        fecha_actualizacion = CURRENT_TIMESTAMP
+                        fecha_registro = CURRENT_TIMESTAMP
                 """
                 execute_write(
                     q_upsert,
