@@ -126,11 +126,27 @@ class Minifier:
         for css_file in self.css_files:
             filepath = self.static_dir / css_file
             content = self._read_file(filepath)
+            
             if content:
+                # Si es app.css, quitar los @import para evitar duplicidad si ya están en el bundle
+                if css_file == "css/app.css":
+                    import re
+                    content = re.sub(r'@import\s+["\'][^"\']+["\'];', "", content)
+                
                 original_size += len(content)
                 combined.append(f"/* {css_file} */\n{content}")
                 files_processed += 1
                 print(f"  ✓ {css_file}")
+        
+        # Añadir explícitamente app.css si no estaba (procesado)
+        if "css/app.css" not in self.css_files:
+            filepath = self.static_dir / "css/app.css"
+            content = self._read_file(filepath)
+            if content:
+                import re
+                content = re.sub(r'@import\s+["\'][^"\']+["\'];', "", content)
+                combined.insert(len(self.css_files) - len([f for f in self.css_files if f.startswith("css/pages")]), f"/* css/app.css (direct styles) */\n{content}")
+                print("  ✓ css/app.css (direct styles)")
         
         # Combinar todo
         combined_content = "\n".join(combined)

@@ -201,11 +201,19 @@
     {% endif %}
 
     <!-- Precargar recursos críticos -->
+    {% if config.get('USE_BUNDLES', false) %}
+    <link
+      rel="preload"
+      href="{{ url_for('static', filename='dist/app.bundle.css') }}?v={{ static_version }}"
+      as="style"
+    />
+    {% else %}
     <link
       rel="preload"
       href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
       as="style"
     />
+    {% endif %}
 
     <!-- CSRF Token for AJAX requests -->
     <meta name="csrf-token" content="{{ csrf_token() }}" />
