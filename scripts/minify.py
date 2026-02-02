@@ -41,7 +41,7 @@ class Minifier:
         
         # Archivos CSS a combinar (en orden de importancia)
         self.css_files = [
-            # Core
+            # 1. CORE FILES (Variables, Reset, Layout)
             "css/core/_variables.css",
             "css/core/_reset.css",
             "css/core/_typography.css",
@@ -49,7 +49,7 @@ class Minifier:
             "css/core/_motion.css",
             "css/core/_themes.css",
             "css/core/_utilities.css",
-            # Components
+            # 2. COMPONENTS
             "css/components/alerts.css",
             "css/components/badges.css",
             "css/components/buttons.css",
@@ -66,9 +66,11 @@ class Minifier:
             "css/components/offline-ui.css",
             "css/components/keyboard-shortcuts.css",
             "css/components/dark-mode-fixes.css",
+            # 3. APP.CSS (Direct styles)
+            "css/app.css"
         ]
         
-        # Agregar dinámicamente todos los estilos de páginas
+        # 4. PAGE SPECIFIC (Last to have maximum specificity)
         pages_dir = self.static_dir / "css/pages"
         if pages_dir.exists():
             for css_page in sorted(pages_dir.glob("*.css")):
@@ -128,25 +130,17 @@ class Minifier:
             content = self._read_file(filepath)
             
             if content:
-                # Si es app.css, quitar los @import para evitar duplicidad si ya están en el bundle
+                # Si es app.css, quitar los @import para evitar duplicidad
                 if css_file == "css/app.css":
                     import re
                     content = re.sub(r'@import\s+["\'][^"\']+["\'];', "", content)
+                    print(f"  ✓ {css_file} (stripped imports)")
+                else:
+                    print(f"  ✓ {css_file}")
                 
                 original_size += len(content)
                 combined.append(f"/* {css_file} */\n{content}")
                 files_processed += 1
-                print(f"  ✓ {css_file}")
-        
-        # Añadir explícitamente app.css si no estaba (procesado)
-        if "css/app.css" not in self.css_files:
-            filepath = self.static_dir / "css/app.css"
-            content = self._read_file(filepath)
-            if content:
-                import re
-                content = re.sub(r'@import\s+["\'][^"\']+["\'];', "", content)
-                combined.insert(len(self.css_files) - len([f for f in self.css_files if f.startswith("css/pages")]), f"/* css/app.css (direct styles) */\n{content}")
-                print("  ✓ css/app.css (direct styles)")
         
         # Combinar todo
         combined_content = "\n".join(combined)

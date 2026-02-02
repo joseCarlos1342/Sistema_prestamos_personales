@@ -99,11 +99,11 @@
 .movement-page__title,
 .simulator-header h1,
 .titulo-con-icono h1 {
-  font-size: var(--fs-h1-premium) !important;
-  font-weight: var(--fw-h1-premium) !important;
-  letter-spacing: var(--ls-h1-premium) !important;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
+  font-size: var(--fs-h1-premium);
+  font-weight: var(--fw-h1-premium);
+  letter-spacing: var(--ls-h1-premium);
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 /* ============================================================================
@@ -229,6 +229,7 @@ main.container {
   /* Altura sincronizada con nav-row-primary */
   min-width: 0;
   /* Evitar overflow horizontal en flex containers */
+  overflow-x: hidden;
 }
 
 /* ===== MAIN SECTIONS ===== */
