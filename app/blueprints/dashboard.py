@@ -58,7 +58,7 @@ def index():
     financial_svc = get_financial_service()
     stats_svc = get_statistics_service()
 
-    filtro = request.args.get("filtro", "todos")
+    filtro = request.args.get("filtro", "activos")
     buscar = request.args.get("buscar", "").strip()
     frecuencia = request.args.get("frecuencia", "")
     fecha_inicio = request.args.get("fecha_inicio", "")
