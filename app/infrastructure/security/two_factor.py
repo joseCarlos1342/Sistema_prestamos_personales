@@ -167,9 +167,10 @@ class TwoFactorService:
         try:
             totp = pyotp.TOTP(secret)
             
-            # Verificar con ventana mínima (±1 intervalo = ±30 segundos)
-            # Según RFC 6238, ventanas pequeñas previenen replay attacks
-            is_valid = totp.verify(code, valid_window=1)
+            # Verificar con ventana de ±2 intervalos = ±60 segundos
+            # Esto compensa pequeñas desincronizaciones de reloj
+            # (RFC 6238 recomienda ventanas pequeñas, pero 2 es razonable)
+            is_valid = totp.verify(code, valid_window=2)
             
             if is_valid and username:
                 # Prevenir replay: verificar que no se usó este código antes
