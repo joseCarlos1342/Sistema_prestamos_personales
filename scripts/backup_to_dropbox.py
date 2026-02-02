@@ -27,6 +27,10 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import requests
+from dotenv import load_dotenv
+
+# Cargar variables de entorno desde .env si existe
+load_dotenv()
 
 # Configuración de logging
 logging.basicConfig(
