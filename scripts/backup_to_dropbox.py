@@ -1,22 +1,30 @@
 """
-Servicio de Backup a Dropbox
-============================
+Servicio de Backup a Dropbox con OAuth Refresh Tokens
+======================================================
 Realiza backups automáticos de la base de datos SQLite a Dropbox.
+Soporta refresh tokens para acceso permanente sin expiración.
 
 Uso:
-    python -m scripts.backup_to_dropbox
+    python -m scripts.backup_to_dropbox          # Ejecutar backup
+    python -m scripts.backup_to_dropbox --verify # Solo verificar conexión
+    python -m scripts.backup_to_dropbox --setup  # Configurar OAuth inicial
 
-Configuración:
-    Variable de entorno DROPBOX_ACCESS_TOKEN debe estar configurada.
+Configuración (variables de entorno):
+    DROPBOX_APP_KEY       - App Key de la aplicación
+    DROPBOX_APP_SECRET    - App Secret de la aplicación  
+    DROPBOX_REFRESH_TOKEN - Refresh token (obtenido con --setup)
+    DATABASE_PATH         - Ruta a la base de datos SQLite
 """
 
 import os
+import sys
+import json
 import gzip
 import shutil
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 import requests
 
@@ -31,13 +39,18 @@ logger = logging.getLogger(__name__)
 # CONFIGURACIÓN
 # =====================================================================
 
-# Ruta a la base de datos (ajustar según entorno)
+# Ruta a la base de datos
 DB_PATH = os.environ.get(
     "DATABASE_PATH",
-    os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "prestamos.db")
+    os.path.join(os.path.dirname(os.path.dirname(__file__)), "prestamos.db")
 )
 
-# Token de acceso de Dropbox
+# Credenciales de Dropbox OAuth
+DROPBOX_APP_KEY = os.environ.get("DROPBOX_APP_KEY", "")
+DROPBOX_APP_SECRET = os.environ.get("DROPBOX_APP_SECRET", "")
+DROPBOX_REFRESH_TOKEN = os.environ.get("DROPBOX_REFRESH_TOKEN", "")
+
+# También soportar access token directo (para compatibilidad)
 DROPBOX_ACCESS_TOKEN = os.environ.get("DROPBOX_ACCESS_TOKEN", "")
 
 # Carpeta en Dropbox donde guardar backups
@@ -46,10 +59,158 @@ DROPBOX_BACKUP_FOLDER = "/backups"
 # Número de backups a retener
 MAX_BACKUPS = 30
 
-# URL de la API de Dropbox
+# URLs de la API de Dropbox
+DROPBOX_TOKEN_URL = "https://api.dropboxapi.com/oauth2/token"
 DROPBOX_UPLOAD_URL = "https://content.dropboxapi.com/2/files/upload"
 DROPBOX_LIST_URL = "https://api.dropboxapi.com/2/files/list_folder"
 DROPBOX_DELETE_URL = "https://api.dropboxapi.com/2/files/delete_v2"
+DROPBOX_ACCOUNT_URL = "https://api.dropboxapi.com/2/users/get_current_account"
+
+# Cache del access token actual
+_cached_access_token = None
+
+
+# =====================================================================
+# GESTIÓN DE TOKENS OAUTH
+# =====================================================================
+
+def obtener_access_token() -> Optional[str]:
+    """
+    Obtiene un access token válido usando el refresh token.
+    Si hay un access token configurado directamente, lo usa.
+    
+    Returns:
+        Access token válido o None si falla
+    """
+    global _cached_access_token
+    
+    # Si hay access token directo, usarlo
+    if DROPBOX_ACCESS_TOKEN:
+        return DROPBOX_ACCESS_TOKEN
+    
+    # Verificar que tenemos las credenciales para refresh
+    if not all([DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN]):
+        logger.error("Faltan credenciales OAuth. Configura DROPBOX_APP_KEY, DROPBOX_APP_SECRET y DROPBOX_REFRESH_TOKEN")
+        return None
+    
+    # Obtener nuevo access token usando refresh token
+    try:
+        response = requests.post(
+            DROPBOX_TOKEN_URL,
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": DROPBOX_REFRESH_TOKEN,
+                "client_id": DROPBOX_APP_KEY,
+                "client_secret": DROPBOX_APP_SECRET,
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            _cached_access_token = data.get("access_token")
+            expires_in = data.get("expires_in", 0)
+            logger.info(f"Access token obtenido (expira en {expires_in // 3600}h)")
+            return _cached_access_token
+        else:
+            logger.error(f"Error al refrescar token: {response.status_code}")
+            logger.error(response.text)
+            return None
+            
+    except Exception as e:
+        logger.error(f"Error de conexión al refrescar token: {e}")
+        return None
+
+
+def setup_oauth() -> bool:
+    """
+    Proceso interactivo para obtener el refresh token inicial.
+    Guía al usuario a través del flujo OAuth.
+    """
+    if not DROPBOX_APP_KEY or not DROPBOX_APP_SECRET:
+        print("\n" + "=" * 60)
+        print("CONFIGURACIÓN OAUTH DE DROPBOX")
+        print("=" * 60)
+        print("\nNecesitas el App Key y App Secret de tu app de Dropbox.")
+        print("Los encuentras en: https://www.dropbox.com/developers/apps")
+        print("\nConfigura estas variables de entorno primero:")
+        print("  export DROPBOX_APP_KEY='tu_app_key'")
+        print("  export DROPBOX_APP_SECRET='tu_app_secret'")
+        return False
+    
+    print("\n" + "=" * 60)
+    print("PASO 1: Autorizar la aplicación")
+    print("=" * 60)
+    
+    # Construir URL de autorización
+    auth_url = (
+        f"https://www.dropbox.com/oauth2/authorize"
+        f"?client_id={DROPBOX_APP_KEY}"
+        f"&response_type=code"
+        f"&token_access_type=offline"
+    )
+    
+    print(f"\n1. Abre esta URL en tu navegador:\n")
+    print(f"   {auth_url}")
+    print("\n2. Autoriza la aplicación")
+    print("3. Copia el código de autorización que te dará Dropbox")
+    
+    auth_code = input("\nPega el código de autorización aquí: ").strip()
+    
+    if not auth_code:
+        print("❌ Código vacío. Abortando.")
+        return False
+    
+    print("\n" + "=" * 60)
+    print("PASO 2: Obteniendo tokens...")
+    print("=" * 60)
+    
+    try:
+        response = requests.post(
+            DROPBOX_TOKEN_URL,
+            data={
+                "code": auth_code,
+                "grant_type": "authorization_code",
+                "client_id": DROPBOX_APP_KEY,
+                "client_secret": DROPBOX_APP_SECRET,
+            },
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            refresh_token = data.get("refresh_token")
+            access_token = data.get("access_token")
+            
+            print("\n✅ ¡Tokens obtenidos exitosamente!")
+            print("\n" + "=" * 60)
+            print("CONFIGURACIÓN PARA PYTHONANYWHERE")
+            print("=" * 60)
+            print("\nAñade estas líneas a tu Scheduled Task:\n")
+            print(f"export DROPBOX_APP_KEY='{DROPBOX_APP_KEY}'")
+            print(f"export DROPBOX_APP_SECRET='{DROPBOX_APP_SECRET}'")
+            print(f"export DROPBOX_REFRESH_TOKEN='{refresh_token}'")
+            print("\n⚠️  GUARDA ESTOS VALORES EN UN LUGAR SEGURO")
+            print("    El refresh token NO expira y permite acceso a tu Dropbox.")
+            
+            # Guardar en archivo local para referencia
+            config_path = Path(__file__).parent.parent / ".dropbox_config"
+            with open(config_path, "w") as f:
+                f.write(f"DROPBOX_APP_KEY={DROPBOX_APP_KEY}\n")
+                f.write(f"DROPBOX_APP_SECRET={DROPBOX_APP_SECRET}\n")
+                f.write(f"DROPBOX_REFRESH_TOKEN={refresh_token}\n")
+            print(f"\n📝 Configuración guardada en: {config_path}")
+            print("   (Añade este archivo a .gitignore)")
+            
+            return True
+        else:
+            print(f"\n❌ Error al obtener tokens: {response.status_code}")
+            print(response.text)
+            return False
+            
+    except Exception as e:
+        print(f"\n❌ Error de conexión: {e}")
+        return False
 
 
 # =====================================================================
@@ -71,17 +232,11 @@ def comprimir_archivo(ruta_origen: str, ruta_destino: str) -> bool:
 
 def subir_a_dropbox(archivo_local: str, ruta_dropbox: str) -> bool:
     """
-    Sube un archivo a Dropbox usando la API HTTP directa.
-    
-    Args:
-        archivo_local: Ruta al archivo local a subir
-        ruta_dropbox: Ruta de destino en Dropbox (ej: /backups/backup_2026-02-01.db.gz)
-    
-    Returns:
-        True si se subió correctamente, False en caso contrario
+    Sube un archivo a Dropbox usando la API HTTP.
+    Obtiene automáticamente un access token válido.
     """
-    if not DROPBOX_ACCESS_TOKEN:
-        logger.error("DROPBOX_ACCESS_TOKEN no está configurado")
+    access_token = obtener_access_token()
+    if not access_token:
         return False
     
     try:
@@ -89,7 +244,7 @@ def subir_a_dropbox(archivo_local: str, ruta_dropbox: str) -> bool:
             contenido = f.read()
         
         headers = {
-            "Authorization": f"Bearer {DROPBOX_ACCESS_TOKEN}",
+            "Authorization": f"Bearer {access_token}",
             "Dropbox-API-Arg": f'{{"path": "{ruta_dropbox}", "mode": "overwrite", "autorename": false, "mute": false}}',
             "Content-Type": "application/octet-stream"
         }
@@ -98,13 +253,13 @@ def subir_a_dropbox(archivo_local: str, ruta_dropbox: str) -> bool:
             DROPBOX_UPLOAD_URL,
             headers=headers,
             data=contenido,
-            timeout=300  # 5 minutos timeout
+            timeout=300
         )
         
         if response.status_code == 200:
             result = response.json()
             logger.info(f"Backup subido a Dropbox: {result.get('path_display', ruta_dropbox)}")
-            logger.info(f"Tamaño: {result.get('size', 0)} bytes")
+            logger.info(f"Tamaño: {result.get('size', 0):,} bytes")
             return True
         else:
             logger.error(f"Error al subir a Dropbox: {response.status_code}")
@@ -121,12 +276,13 @@ def subir_a_dropbox(archivo_local: str, ruta_dropbox: str) -> bool:
 
 def listar_backups_dropbox() -> list:
     """Lista los backups existentes en Dropbox."""
-    if not DROPBOX_ACCESS_TOKEN:
+    access_token = obtener_access_token()
+    if not access_token:
         return []
     
     try:
         headers = {
-            "Authorization": f"Bearer {DROPBOX_ACCESS_TOKEN}",
+            "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json"
         }
         
@@ -134,8 +290,6 @@ def listar_backups_dropbox() -> list:
             "path": DROPBOX_BACKUP_FOLDER,
             "recursive": False,
             "include_deleted": False,
-            "include_has_explicit_shared_members": False,
-            "include_mounted_folders": True
         }
         
         response = requests.post(
@@ -148,7 +302,6 @@ def listar_backups_dropbox() -> list:
         if response.status_code == 200:
             result = response.json()
             entries = result.get("entries", [])
-            # Filtrar solo archivos .db.gz y ordenar por fecha
             backups = [
                 e for e in entries 
                 if e.get(".tag") == "file" and e.get("name", "").endswith(".db.gz")
@@ -156,7 +309,6 @@ def listar_backups_dropbox() -> list:
             backups.sort(key=lambda x: x.get("server_modified", ""))
             return backups
         elif response.status_code == 409:
-            # Carpeta no existe, la crearemos al subir
             logger.info("Carpeta de backups no existe aún en Dropbox")
             return []
         else:
@@ -170,21 +322,20 @@ def listar_backups_dropbox() -> list:
 
 def eliminar_backup_dropbox(ruta: str) -> bool:
     """Elimina un backup antiguo de Dropbox."""
-    if not DROPBOX_ACCESS_TOKEN:
+    access_token = obtener_access_token()
+    if not access_token:
         return False
     
     try:
         headers = {
-            "Authorization": f"Bearer {DROPBOX_ACCESS_TOKEN}",
+            "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json"
         }
-        
-        data = {"path": ruta}
         
         response = requests.post(
             DROPBOX_DELETE_URL,
             headers=headers,
-            json=data,
+            json={"path": ruta},
             timeout=30
         )
         
@@ -201,17 +352,11 @@ def eliminar_backup_dropbox(ruta: str) -> bool:
 
 
 def rotar_backups() -> int:
-    """
-    Elimina backups antiguos para mantener solo MAX_BACKUPS.
-    
-    Returns:
-        Número de backups eliminados
-    """
+    """Elimina backups antiguos para mantener solo MAX_BACKUPS."""
     backups = listar_backups_dropbox()
     eliminados = 0
     
     if len(backups) > MAX_BACKUPS:
-        # Eliminar los más antiguos
         backups_a_eliminar = backups[:len(backups) - MAX_BACKUPS]
         for backup in backups_a_eliminar:
             ruta = backup.get("path_display", backup.get("path_lower", ""))
@@ -227,34 +372,30 @@ def rotar_backups() -> int:
 def realizar_backup() -> bool:
     """
     Realiza el proceso completo de backup:
-    1. Copia la base de datos
-    2. Comprime con gzip
-    3. Sube a Dropbox
-    4. Rota backups antiguos
-    5. Limpia archivos temporales
-    
-    Returns:
-        True si el backup fue exitoso, False en caso contrario
+    1. Comprime la base de datos
+    2. Sube a Dropbox
+    3. Rota backups antiguos
+    4. Limpia archivos temporales
     """
     logger.info("=" * 60)
     logger.info("Iniciando proceso de backup")
     logger.info("=" * 60)
     
-    # Verificar que existe la base de datos
+    # Verificar base de datos
     if not os.path.exists(DB_PATH):
         logger.error(f"Base de datos no encontrada: {DB_PATH}")
         return False
     
-    # Verificar token
-    if not DROPBOX_ACCESS_TOKEN:
-        logger.error("DROPBOX_ACCESS_TOKEN no configurado")
+    # Verificar credenciales
+    if not (DROPBOX_ACCESS_TOKEN or (DROPBOX_APP_KEY and DROPBOX_APP_SECRET and DROPBOX_REFRESH_TOKEN)):
+        logger.error("Credenciales de Dropbox no configuradas")
+        logger.error("Ejecuta: python scripts/backup_to_dropbox.py --setup")
         return False
     
     # Crear nombre de archivo con timestamp
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     nombre_backup = f"prestamos_backup_{timestamp}.db.gz"
     
-    # Rutas temporales
     temp_dir = Path("/tmp")
     archivo_gz = temp_dir / nombre_backup
     
@@ -299,19 +440,15 @@ def realizar_backup() -> bool:
 
 
 def verificar_conexion() -> bool:
-    """Verifica que el token de Dropbox es válido."""
-    if not DROPBOX_ACCESS_TOKEN:
-        logger.error("DROPBOX_ACCESS_TOKEN no configurado")
+    """Verifica que las credenciales de Dropbox funcionan."""
+    access_token = obtener_access_token()
+    if not access_token:
         return False
     
     try:
-        headers = {
-            "Authorization": f"Bearer {DROPBOX_ACCESS_TOKEN}",
-        }
-        
         response = requests.post(
-            "https://api.dropboxapi.com/2/users/get_current_account",
-            headers=headers,
+            DROPBOX_ACCOUNT_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
             timeout=10
         )
         
@@ -334,13 +471,16 @@ def verificar_conexion() -> bool:
 # =====================================================================
 
 if __name__ == "__main__":
-    import sys
-    
-    if len(sys.argv) > 1 and sys.argv[1] == "--verify":
-        # Solo verificar conexión
-        success = verificar_conexion()
-        sys.exit(0 if success else 1)
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "--verify":
+            success = verificar_conexion()
+            sys.exit(0 if success else 1)
+        elif sys.argv[1] == "--setup":
+            success = setup_oauth()
+            sys.exit(0 if success else 1)
+        else:
+            print(f"Uso: python {sys.argv[0]} [--verify|--setup]")
+            sys.exit(1)
     else:
-        # Realizar backup completo
         success = realizar_backup()
         sys.exit(0 if success else 1)
