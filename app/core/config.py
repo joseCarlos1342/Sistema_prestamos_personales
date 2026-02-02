@@ -103,9 +103,8 @@ class ProductionConfig(Config):
 
     DEBUG = False
     
-    # Usar bundles minificados - DISABLED: bundle incompleto causa problemas visuales
-    # Para habilitar, asegurarse que minify.py incluye todos los CSS de pages/
-    USE_BUNDLES = os.environ.get("USE_BUNDLES", "False").lower() == "true"
+    # Usar bundles minificados
+    USE_BUNDLES = os.environ.get("USE_BUNDLES", "True").lower() == "true"
 
     # SECURITY FIX: En producción, SECRET_KEY DEBE venir del entorno
     # Si no está configurada, la aplicación NO debe iniciar

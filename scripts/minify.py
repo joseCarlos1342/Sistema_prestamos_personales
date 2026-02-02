@@ -68,6 +68,15 @@ class Minifier:
             "css/components/dark-mode-fixes.css",
         ]
         
+        # Agregar dinámicamente todos los estilos de páginas
+        pages_dir = self.static_dir / "css/pages"
+        if pages_dir.exists():
+            for css_page in sorted(pages_dir.glob("*.css")):
+                rel_path = f"css/pages/{css_page.name}"
+                if rel_path not in self.css_files:
+                    self.css_files.append(rel_path)
+        
+        
         # Archivos JS core a combinar
         self.js_core_files = [
             "js/core/csrf-helper.js",
