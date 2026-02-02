@@ -24,6 +24,11 @@ class AuthManager:
         self.counter_file = os.path.join(
             base_dir, "security_data", "login_counter.json"
         )
+        
+        # Asegurar que existan los directorios necesarios
+        os.makedirs(os.path.dirname(self.logs_file), exist_ok=True)
+        os.makedirs(os.path.dirname(self.counter_file), exist_ok=True)
+        
         self._init_auth_tables(create_default_admin=create_default_admin)
 
     def _get_connection(self):
