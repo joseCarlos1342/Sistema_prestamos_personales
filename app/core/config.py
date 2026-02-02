@@ -51,7 +51,7 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", _DEV_SECRET_KEY)
 
     # Versión de recursos estáticos para cache busting
-    STATIC_VERSION = "3.2.3"
+    STATIC_VERSION = "3.2.4"
 
     # Configuración de base de datos
     DATABASE_PATH = os.environ.get("DATABASE_PATH", "database.sqlite")
@@ -104,7 +104,7 @@ class ProductionConfig(Config):
     DEBUG = False
     
     # Usar bundles minificados
-    USE_BUNDLES = os.environ.get("USE_BUNDLES", "True").lower() == "true"
+    USE_BUNDLES = os.environ.get("USE_BUNDLES", "False").lower() == "true"
 
     # SECURITY FIX: En producción, SECRET_KEY DEBE venir del entorno
     # Si no está configurada, la aplicación NO debe iniciar
