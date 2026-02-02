@@ -33,7 +33,7 @@ class SecurityMiddleware:
         def add_security_headers(response):
             # Content Security Policy - Configuración segura
             # Permite: Google Fonts, HTMX, Chart.js, PWA y Dropbox backups
-            response.headers["Content-Security-Policy"] = (
+            csp = (
                 "default-src 'self'; "
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com; "
                 "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com; "
@@ -44,14 +44,19 @@ class SecurityMiddleware:
                     "https://fonts.googleapis.com https://*.googleapis.com "
                     "https://fonts.gstatic.com https://*.gstatic.com "
                     "https://unpkg.com https://cdn.jsdelivr.net "
-                    "https://api.dropboxapi.com https://content.dropboxapi.com; "  # Dropbox backup
+                    "https://api.dropboxapi.com https://content.dropboxapi.com; "
                 "worker-src 'self' blob:; "
                 "manifest-src 'self'; "
                 "frame-ancestors 'none'; "
                 "base-uri 'self'; "
-                "form-action 'self'; "
-                "upgrade-insecure-requests"  # Fuerza HTTPS en recursos mixtos
+                "form-action 'self';"
             )
+
+            # Solo forzar HTTPS si no estamos en DEBUG y es una conexión externa
+            if not self.app.config.get("DEBUG") and request.is_secure:
+                csp += " upgrade-insecure-requests"
+
+            response.headers["Content-Security-Policy"] = csp
 
             # Prevenir clickjacking
             response.headers["X-Frame-Options"] = "DENY"

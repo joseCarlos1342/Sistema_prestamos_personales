@@ -70,15 +70,25 @@ class TwoFactorService:
             return secret
 
     def _decrypt_secret(self, encrypted_secret: str) -> Optional[str]:
-        """Desencripta el secreto TOTP desde la BD."""
+        """Desencripta el secreto TOTP desde la BD con fallback para migración."""
         if not encrypted_secret:
             return None
         try:
+            # Intentar con la clave actual configurada
             decrypted = self._get_fernet().decrypt(encrypted_secret.encode('utf-8'))
             return decrypted.decode('utf-8')
         except Exception:
-            # Si falla desencriptar, asumir que no está encriptado (migración)
-            return encrypted_secret
+            # FALLBACK: Intentar con la clave de desarrollo antigua (migración)
+            try:
+                from app.core.config import Config
+                old_key_bytes = Config._DEV_SECRET_KEY.encode('utf-8')[:32].ljust(32, b'\0')
+                old_key_b64 = base64.urlsafe_b64encode(old_key_bytes)
+                old_fernet = Fernet(old_key_b64)
+                decrypted = old_fernet.decrypt(encrypted_secret.encode('utf-8'))
+                return decrypted.decode('utf-8')
+            except Exception:
+                # Si falla todo, asumir que no está encriptado (migración legacy)
+                return encrypted_secret
 
     # =========================================================================
     # GENERACIÓN DE SECRETO Y QR

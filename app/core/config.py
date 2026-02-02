@@ -127,9 +127,9 @@ class ProductionConfig(Config):
 
     # Configuraciones de seguridad adicionales para producción
     # Se usa 'Lax' en lugar de 'Strict' para mejor compatibilidad con PWA y redirecciones
-    SESSION_COOKIE_SECURE = (
-        os.environ.get("SESSION_COOKIE_SECURE", "True").lower() == "true"
-    )
+    # Configuraciones de seguridad adicionales para producción
+    # IMPORTANTE: SESSION_COOKIE_SECURE debe ser False si se accede por HTTP (LAN)
+    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "False").lower() == "true"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
 
