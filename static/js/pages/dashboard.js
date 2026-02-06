@@ -51,8 +51,37 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // 2. Replace Mobile List Content
             const newMobileSection = doc.querySelector('.mobile-loans-list');
-            if (mobileSection && newMobileSection) {
-                mobileSection.innerHTML = newMobileSection.innerHTML;
+            const currentMobileSection = document.querySelector('.mobile-loans-list');
+            
+            // Mobile update debugging removed
+
+            if (currentMobileSection && newMobileSection) {
+                currentMobileSection.innerHTML = newMobileSection.innerHTML;
+                
+                // Force container visibility
+                currentMobileSection.style.opacity = '1';
+                currentMobileSection.style.display = 'block'; // Ensure it's not hidden
+                
+                // Force immediate visibility of children to prevent "blank" state
+                // This acts as a fallback if GSAP is missing or fails
+                const newCards = currentMobileSection.querySelectorAll('.loan-mobile-card');
+                newCards.forEach(card => {
+                    card.style.opacity = '1';
+                    card.style.visibility = 'visible';
+                });
+
+                // Re-trigger premium animations if available
+                if (window.GSAPPremium && typeof window.GSAPPremium.animateMobileCards === 'function') {
+                    // Slight delay to allow DOM paint, then animate
+                    setTimeout(() => {
+                        window.GSAPPremium.animateMobileCards();
+                    }, 50);
+                }
+            } else {
+                console.error('Mobile Search Error: Could not find sections to update', {
+                    new: newMobileSection,
+                    current: currentMobileSection
+                });
             }
 
             // 3. Replace Filter Actions (to show/hide Clear button)
@@ -103,39 +132,42 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // --- SEARCH & FILTER SYNC (Redesigned) ---
-    const mobileSearchInput = document.getElementById('mobile-search-input');
-    const desktopSearchInput = document.getElementById('buscar');
+    // --- SEARCH & FILTER SYNC (Redesigned) ---
+    // Helper to get fresh elements (handles DOM replacements)
+    const getElements = () => ({
+        mobileSearch: document.getElementById('mobile-search-input'),
+        desktopSearch: document.getElementById('buscar'),
+        filterForm: document.getElementById('filtros-form')
+    });
 
     // 1. Search Debounce (Both Mobile AND Desktop)
     let debounceTimer;
     
-    // Mobile Search
-    if (mobileSearchInput) {
-        mobileSearchInput.addEventListener('input', (e) => {
-            const val = e.target.value;
-            // Sync to desktop hidden form
-            if (desktopSearchInput) desktopSearchInput.value = val;
+    function handleSearchInput(e, isMobile) {
+        const val = e.target.value;
+        const els = getElements();
+        
+        // Sync values
+        if (isMobile && els.desktopSearch) {
+            els.desktopSearch.value = val;
+        } else if (!isMobile && els.mobileSearch) {
+            els.mobileSearch.value = val;
+        }
 
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-                triggerFilterUpdate();
-            }, 400);
-        });
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            triggerFilterUpdate();
+        }, 400);
     }
-    
-    // Desktop Search - Tiempo real con debounce
-    if (desktopSearchInput) {
-        desktopSearchInput.addEventListener('input', (e) => {
-            const val = e.target.value;
-            // Sync to mobile
-            if (mobileSearchInput) mobileSearchInput.value = val;
 
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-                triggerFilterUpdate();
-            }, 400);
-        });
-    }
+    // Attach listener to BODY to handle replaced elements (event delegation)
+    document.body.addEventListener('input', (e) => {
+        if (e.target.id === 'mobile-search-input') {
+            handleSearchInput(e, true);
+        } else if (e.target.id === 'buscar') {
+            handleSearchInput(e, false);
+        }
+    });
 
     // 2. Mobile Drawer Controls (Auto-Filter)
     const mobileControls = {
@@ -195,16 +227,16 @@ document.addEventListener("DOMContentLoaded", function () {
     const drawer = document.getElementById('mobile-filters-drawer');
     const drawerCloseBtn = document.querySelector('.drawer-close');
 
-    if (window.__DEBUG__) console.log('Mobile Drawer Debug:', { drawerToggle, drawer, drawerCloseBtn });
+    // Debug log removed
 
     // Move drawer to body to ensure fixed positioning works correctly (avoids transform contexts)
     if (drawer && drawer.parentNode !== document.body) {
-        if (window.__DEBUG__) console.log('Moving drawer to body root...');
+        // Moving drawer to body root
         document.body.appendChild(drawer);
     }
 
     function closeDrawer() {
-        if (window.__DEBUG__) console.log('Closing Drawer...');
+        // Closing Drawer
         if (drawer) {
             drawer.style.display = 'none';
             document.body.classList.remove('no-scroll');
@@ -212,7 +244,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function openDrawer() {
-        if (window.__DEBUG__) console.log('Opening Drawer...');
+        // Opening Drawer
         if (drawer) {
             drawer.style.display = 'flex'; // Use flex for centering overlay
             document.body.classList.add('no-scroll');

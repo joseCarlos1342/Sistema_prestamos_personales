@@ -1760,6 +1760,21 @@
     .action-buttons {
         display: none !important;
     }
+    
+    .empty-state-mobile {
+        padding: 3rem 1.5rem;
+        text-align: center;
+        background-color: var(--color-bg-white);
+        border-radius: var(--radius-card);
+        border: 1px solid var(--color-border-light);
+        color: var(--color-text-muted);
+        margin-top: 1rem;
+    }
+    
+    .empty-state-mobile p {
+        margin: 0;
+        font-size: 0.95rem;
+    }
 
     .titulo-con-icono {
         justify-content: center;

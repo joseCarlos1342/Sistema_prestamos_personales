@@ -125,19 +125,22 @@ def index():
 
         # Determinar estado para mostrar
         saldo_total = float(saldo_info.total)
+        dias_atraso = getattr(saldo_info, "dias_atraso", 0)
 
-        # Prioridad de estados: consolidado/refinanciado > pagado > activo
+        # Prioridad de estados: consolidado/refinanciado > pagado > vencido > activo
         if estado_db == "consolidado":
             estado_desc = "Consolidado"
         elif estado_db == "refinanciado":
             estado_desc = "Refinanciado"
         elif saldo_total <= 1.0:
             estado_desc = "Pagado"
+        elif dias_atraso > 0:
+            estado_desc = "Vencido"
         else:
             estado_desc = "Activo"
 
         # Aplicar filtros de estado
-        if filtro == "activos" and estado_desc != "Activo":
+        if filtro == "activos" and estado_desc not in ("Activo", "Vencido"):
             continue
         if filtro == "pagados" and estado_desc != "Pagado":
             continue
@@ -159,6 +162,7 @@ def index():
                 "estado": estado_desc,
                 "frecuencia": freq_val,
                 "saldo": float(saldo_info.total),
+                "dias_atraso": dias_atraso,
             }
         )
 

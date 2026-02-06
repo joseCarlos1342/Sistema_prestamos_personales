@@ -145,9 +145,17 @@ def _registrar_log_refinanciamiento(resultado: Dict, datos: Dict) -> None:
 def refinanciamiento_inicio():
     """Página principal de refinanciamiento de préstamos."""
     page = request.args.get("page", 1, type=int)
+    buscar = request.args.get("buscar", "").strip().lower()
     per_page = 10
 
     todos_los_clientes = _obtener_clientes_elegibles_refinanciamiento()
+    
+    # Filtrar por búsqueda si hay término
+    if buscar:
+        todos_los_clientes = [
+            c for c in todos_los_clientes 
+            if buscar in c["nombre"].lower()
+        ]
 
     total_clientes = len(todos_los_clientes)
     total_pages = (total_clientes + per_page - 1) // per_page
@@ -160,6 +168,7 @@ def refinanciamiento_inicio():
         page=page,
         total_pages=total_pages,
         total_items=total_clientes,
+        buscar=buscar,
     )
 
 

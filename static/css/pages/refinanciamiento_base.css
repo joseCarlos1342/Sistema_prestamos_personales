@@ -356,15 +356,15 @@
 }
 
 .btn-premium--ghost {
-    background: transparent !important;
-    border: 2px solid var(--refi-primary) !important;
-    color: var(--refi-primary) !important;
-    box-shadow: none !important;
+    background: transparent;
+    border: 2px solid var(--refi-primary);
+    color: var(--refi-primary);
+    box-shadow: none;
 }
 
 .btn-premium--ghost:hover {
-    background: var(--refi-primary) !important;
-    color: white !important;
+    background: var(--refi-primary);
+    color: white;
 }
 
 /* ===== PAGINATION ===== */

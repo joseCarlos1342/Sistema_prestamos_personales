@@ -345,12 +345,28 @@ document.addEventListener("DOMContentLoaded", function () {
             altFormat: "F j, Y",
             allowInput: true,
             monthSelectorType: 'dropdown',
-            yearSelectorType: 'dropdown', // Aunque lo ocultamos visualmente en el CSS para editarlo directo
+            yearSelectorType: 'dropdown',
             animate: true,
-            disableMobile: true, // Force custom UI on mobile
+            disableMobile: true,
             onReady: function (selectedDates, dateStr, instance) {
                 instance.calendarContainer.classList.add("animate");
+                
+                // Add close button to calendar (mobile friendly)
+                const closeBtn = document.createElement("button");
+                closeBtn.type = "button";
+                closeBtn.className = "flatpickr-close-btn";
+                closeBtn.setAttribute("aria-label", "Cerrar calendario");
+                closeBtn.innerHTML = '<span class="material-symbols-outlined">close</span>';
+                closeBtn.addEventListener("click", function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    instance.close();
+                });
+                
+                // Insert at top of calendar
+                instance.calendarContainer.insertBefore(closeBtn, instance.calendarContainer.firstChild);
             }
         });
     }
 });
+

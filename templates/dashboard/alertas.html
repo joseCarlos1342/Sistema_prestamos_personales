@@ -1,32 +1,21 @@
 {% extends "base.html" %} {% block title %}Centro de Alertas | Gestión de
-Riesgo{% endblock %} {% block extra_head %}
+Riesgo{% endblock %} {% block head %}
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/pages/alertas.css') }}?v={{ static_version }}"
 />
+<link
+  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+  rel="stylesheet"
+/>
 {% endblock %} {% block content %}
 <main class="alerts-page">
-  <div class="alerts-page__header premium-header-layout">
-    <div class="premium-header-icon">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="32"
-        height="32"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path
-          d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
-        ></path>
-        <line x1="12" y1="9" x2="12" y2="13"></line>
-        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-      </svg>
+  <!-- Header -->
+  <div class="alerts-page__header premium-header-layout animate-in">
+    <div class="premium-header-icon icon-premium animate-in">
+      <span class="material-symbols-outlined">warning</span>
     </div>
-    <div>
+    <div class="animate-in">
       <h1 class="alerts-page__title" style="margin-bottom: 0">
         Centro de Alertas
       </h1>
@@ -37,251 +26,329 @@ Riesgo{% endblock %} {% block extra_head %}
   </div>
 
   <!-- Grid de KPIs Dashboard -->
-    <section class="grid-kpis" aria-labelledby="metricas-resumen" style="margin-bottom: var(--space-6);">
-        <!-- KPI 1: Cartera en Mora -->
-        <article class="kpi-card glass card-premium" data-status="danger" role="button" tabindex="0" onclick="window.location.href='#mora-critica'">
-            <div class="kpi-card__content">
-                <span class="kpi-card__label">Cartera en Mora</span>
-                <span class="kpi-card__value">{{ estadisticas.cartera_mora | currency }}</span>
-            </div>
-            <div class="kpi-card__icon icon-premium shadow-pulse" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-                    <line x1="12" x2="12" y1="9" y2="13" />
-                    <line x1="12" x2="12.01" y1="17" y2="17" />
-                </svg>
-            </div>
-        </article>
+  <section class="grid-kpis" aria-labelledby="metricas-resumen">
+    <!-- KPI 1: Cartera en Mora -->
+    <article
+      class="summary-card card-premium animate-in"
+      data-status="danger"
+      role="button"
+      tabindex="0"
+      onclick="filterAlerts('mora-critica')"
+    >
+      <div class="card-icon icon-premium icon-premium--danger">
+        <span class="material-symbols-outlined">warning</span>
+      </div>
+      <p class="card-label">Cartera en Mora</p>
+      <span class="card-value value-premium" data-counter="true"
+        >${{ "%.2f"|format(estadisticas.cartera_mora) }}</span
+      >
+    </article>
 
-        <!-- KPI 2: Próximos Vencimientos -->
-        <article class="kpi-card glass card-premium" data-status="warning" role="button" tabindex="0" onclick="window.location.href='#vencen-pronto'">
-            <div class="kpi-card__content">
-                <span class="kpi-card__label">Próximos Vencimientos</span>
-                <span class="kpi-card__value">{{ estadisticas.proximos_vencimientos }} Clientes</span>
-            </div>
-            <div class="kpi-card__icon icon-premium" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-                    <line x1="16" x2="16" y1="2" y2="6" />
-                    <line x1="8" x2="8" y1="2" y2="6" />
-                    <line x1="3" x2="21" y1="10" y2="10" />
-                    <path d="m9 16 2 2 4-4" />
-                </svg>
-            </div>
-        </article>
+    <!-- KPI 2: Próximos Vencimientos -->
+    <article
+      class="summary-card card-premium animate-in"
+      data-status="warning"
+      role="button"
+      tabindex="0"
+      onclick="filterAlerts('vencen-pronto')"
+    >
+      <div class="card-icon icon-premium icon-premium--accent">
+        <span class="material-symbols-outlined">event</span>
+      </div>
+      <p class="card-label">Próximos Vencimientos</p>
+      <span class="card-value value-premium" data-counter="true"
+        >{{ estadisticas.proximos_vencimientos }}</span
+      >
+      <span class="card-sublabel">Clientes</span>
+    </article>
 
-        <!-- KPI 3: Tasa de Recuperación -->
-        <article class="kpi-card glass card-premium" data-status="success" role="button" tabindex="0">
-            <div class="kpi-card__content">
-                <span class="kpi-card__label">Tasa de Recuperación</span>
-                <span class="kpi-card__value">{{ estadisticas.tasa_recuperacion }}%</span>
-            </div>
-            <div class="kpi-card__icon icon-premium" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-                </svg>
-            </div>
-        </article>
-    </section>
+    <!-- KPI 3: Tasa de Recuperación -->
+    <article class="summary-card card-premium animate-in" data-status="success">
+      <div class="card-icon icon-premium icon-premium--success">
+        <span class="material-symbols-outlined">trending_up</span>
+      </div>
+      <p class="card-label">Tasa de Recuperación</p>
+      <span class="card-value value-premium" data-counter="true"
+        >{{ estadisticas.tasa_recuperacion }}</span
+      >
+      <span class="card-sublabel">%</span>
+    </article>
+  </section>
 
-  <!-- Lista de Alertas Estilo Tabla -->
-  <section class="alerts-section">
+  <!-- Lista de Alertas -->
+  <section class="alerts-section animate-in">
     <!-- Filtros de Pestañas -->
-    <div class="alerts-filters">
-      <button class="alerts-filter alerts-filter--active touch-ripple" data-filter="todos">
+    <div class="alerts-filters animate-in">
+      <button
+        class="alerts-filter alerts-filter--active btn-shimmer btn-press"
+        data-filter="todos"
+      >
+        <span class="material-symbols-outlined">select_all</span>
         Todos
       </button>
-      <button class="alerts-filter touch-ripple" data-filter="mora-critica">
+      <button
+        class="alerts-filter btn-shimmer btn-press"
+        data-filter="mora-critica"
+      >
+        <span class="material-symbols-outlined">warning</span>
         Mora Crítica (&gt;30 días)
       </button>
-      <button class="alerts-filter touch-ripple" data-filter="vencen-pronto">
+      <button
+        class="alerts-filter btn-shimmer btn-press"
+        data-filter="vencen-pronto"
+      >
+        <span class="material-symbols-outlined">schedule</span>
         Vencen Pronto
       </button>
-      <button class="alerts-filter touch-ripple" data-filter="al-dia">Al Día</button>
+      <button class="alerts-filter btn-shimmer btn-press" data-filter="al-dia">
+        <span class="material-symbols-outlined">check_circle</span>
+        Al Día
+      </button>
     </div>
 
     <div class="alerts-section__header-row">
       <h2 class="alerts-section__title">Registros de Alerta</h2>
+      
+      <!-- Search Filter -->
+      <div class="alerts-search-wrapper animate-in">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input type="text" id="alerts-search-input" 
+               class="alerts-search-input" 
+               placeholder="Buscar cliente..." 
+               autocomplete="off">
+        <button id="alerts-search-clear" class="alerts-search-clear" style="display: none;">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
       <span class="alerts-section__count" id="alerts-count"
         >{{ alertas_lista | length }} activos</span
       >
     </div>
 
     {% if alertas_lista %}
-    <div class="alerts-table">
-      <div class="alerts-table__header">
-        <div class="alerts-table__col alerts-table__col--left">Cliente</div>
-        <div class="alerts-table__col alerts-table__col--center">Préstamo</div>
-        <div class="alerts-table__col alerts-table__col--center">Estado</div>
-        <div class="alerts-table__col alerts-table__col--right">
-          Monto Pendiente
+    <div class="alerts-section__content">
+      <div class="alerts-table">
+        <!-- Table Header (Desktop) -->
+        <div class="alerts-table__header desktop-only animate-in">
+          <div class="header-col">CLIENTE</div>
+          <div class="header-col">PRESTAMO</div>
+          <div class="header-col">ESTADO</div>
+          <div class="header-col">SALDO</div>
         </div>
-      </div>
 
-      <div class="alerts-table__body" id="alerts-body">
-        {% for alerta in alertas_lista %}
-        <a
-          href="{{ url_for('loans.historial', prestamo_id=alerta.id) }}"
-          class="alert-item alert-item--{{ 'vencido' if alerta.vencido else 'proximo' }} touch-ripple"
-          data-vencido="{{ 'true' if alerta.vencido else 'false' }}"
-          data-dias="{{ alerta.dias }}"
-        >
-          <div class="alert-item__header">
-            <!-- HEADER: Avatar + Name & ID -->
-            <div class="alert-item__col alert-item__col--client">
-              <div class="client-avatar">{{ alerta.cliente[:1] | upper }}</div>
-              <div class="client-info">
-                <span class="client-info__name">{{ alerta.cliente }}</span>
-                <div class="client-info__meta mobile-only">
-                  <span class="meta-item">ID: {{ alerta.id }}</span>
-                  <span class="meta-divider">•</span>
-                  <span class="meta-item">{{ alerta.fecha }}</span>
+        <div id="alerts-body">
+          {% for alerta in alertas_lista %}
+          <a href="{{ url_for('loans.historial', prestamo_id=alerta.id) }}" 
+             class="alert-item animate-in {% if alerta.vencido %}alert-item--vencido{% else %}alert-item--proximo{% endif %}"
+             data-vencido="{{ 'true' if alerta.vencido else 'false' }}"
+             data-dias="{{ alerta.dias }}">
+            <div class="alert-item__header">
+              <div class="alert-item__col alert-item__col--client">
+                <div class="client-avatar">{{ alerta.cliente[:1] | upper }}</div>
+                <div class="client-info">
+                  <span class="client-info__name">{{ alerta.cliente }}</span>
+                  <div class="client-info__meta mobile-only">
+                    <span class="meta-item">ID: {{ alerta.id }}</span>
+                    <span class="meta-divider">•</span>
+                    <span class="meta-item">{{ alerta.fecha }}</span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- LOAN INFO (DESKTOP) -->
-          <div class="alert-item__col alert-item__col--loan desktop-only">
-            <span class="loan-badge">ID: {{ alerta.id }}</span>
-            <span class="loan-date">{{ alerta.fecha }}</span>
-            <span class="loan-original"
-              >Orig: {{ alerta.monto | currency }}</span
-            >
-          </div>
+            <!-- LOAN INFO (DESKTOP) -->
+            <div class="alert-item__col alert-item__col--loan desktop-only">
+              <span class="loan-badge">ID: {{ alerta.id }}</span>
+              <span class="loan-date">{{ alerta.fecha }}</span>
+              <span class="loan-original">Orig: {{ alerta.monto | currency }}</span>
+            </div>
 
-          <!-- MOBILE AMOUNTS ROW -->
-          <div class="alert-item__amounts mobile-only">
-            <div class="amount-group">
-              <span class="amount-label">ORIGINAL</span>
-              <span class="amount-value secondary"
-                >{{ alerta.monto | currency }}</span
-              >
+            <!-- MOBILE AMOUNTS ROW -->
+            <div class="alert-item__amounts mobile-only">
+              <div class="amount-group">
+                <span class="amount-label">ORIGINAL</span>
+                <span class="amount-value secondary">{{ alerta.monto | currency }}</span>
+              </div>
+              <div class="amount-group">
+                <span class="amount-label">PENDIENTE</span>
+                <span class="amount-value highlight">{{ alerta.saldo | currency }}</span>
+              </div>
             </div>
-            <div class="amount-group">
-              <span class="amount-label">PENDIENTE</span>
-              <span class="amount-value highlight"
-                >{{ alerta.saldo | currency }}</span
-              >
-            </div>
-          </div>
 
-          <!-- STATUS ROW -->
-          <div class="alert-item__col alert-item__col--status alert-item__col--center">
-            <div class="loan-status">
-              {% if alerta.vencido %}
-              <span class="status-badge status-badge--danger">
-                <span class="status-badge__dot"></span>
-                Mora ({{ alerta.dias }} días)
-              </span>
-              {% else %}
-              <span class="status-badge status-badge--warning">
-                <span class="status-badge__dot"></span>
-                {% if alerta.dias == 0 %} Vence Hoy {% else %} Vence en {{
-                alerta.dias }} días {% endif %}
-              </span>
-              {% endif %}
+            <!-- STATUS ROW -->
+            <div class="alert-item__col alert-item__col--status alert-item__col--center">
+              <div class="loan-status">
+                {% if alerta.vencido %}
+                <span class="status-badge status-badge--danger">
+                  <span class="status-badge__dot"></span>
+                  Mora ({{ alerta.dias }} días)
+                </span>
+                {% else %}
+                <span class="status-badge status-badge--warning">
+                  <span class="status-badge__dot"></span>
+                  {% if alerta.dias == 0 %} Vence Hoy {% else %} Vence en {{ alerta.dias }} días {% endif %}
+                </span>
+                {% endif %}
+              </div>
             </div>
-          </div>
 
-          <!-- DESKTOP AMOUNT -->
-          <div class="alert-item__col alert-item__col--amount desktop-only">
-            <span class="amount-value">{{ alerta.saldo | currency }}</span>
-            <div class="amount-arrow">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="m9 18 6-6-6-6" />
-              </svg>
+            <!-- DESKTOP AMOUNT -->
+            <div class="alert-item__col alert-item__col--amount desktop-only">
+              <span class="amount-value">{{ alerta.saldo | currency }}</span>
+              <div class="amount-arrow">
+                <span class="material-symbols-outlined">chevron_right</span>
+              </div>
             </div>
-          </div>
-        </a>
-        {% endfor %}
-      </div>
-    </div>
-    {% else %}
-    <!-- Estado Vacío -->
-    <div class="alerts-empty">
-      <div class="alerts-empty__visual">
-        <div class="empty-circle">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="48"
-            height="48"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-            <polyline points="22 4 12 14.01 9 11.01" />
-          </svg>
+          </a>
+          {% endfor %}
         </div>
       </div>
-      <h3 class="alerts-empty__title">¡Todo en orden!</h3>
-      <p class="alerts-empty__text">
-        No hay alertas de riesgo pendientes por el momento.
-      </p>
     </div>
     {% endif %}
+
+      <!-- Estado Vacío (Visible via JS if no results) -->
+      <div class="alerts-empty animate-in" style="{% if alertas_lista %}display: none;{% endif %}">
+        <div class="alerts-empty__visual">
+          <div class="empty-circle icon-premium icon-premium--success float">
+            <span class="material-symbols-outlined" style="font-size: 48px">check_circle</span>
+          </div>
+        </div>
+        <h3 class="alerts-empty__title">¡Todo en orden!</h3>
+        <p class="alerts-empty__text">
+          No hay alertas de riesgo pendientes por el momento.
+        </p>
+      </div>
+    </div>
   </section>
 </main>
-
+{% endblock %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/core/gsap-premium.js') }}?v={{ static_version }}"></script>
 <script>
+  // Global function for KPI click filtering
+  function filterAlerts(filterType) {
+    const filterButton = document.querySelector(
+      `[data-filter="${filterType}"]`,
+    );
+    if (filterButton) {
+      filterButton.click();
+      // Scroll to alerts section
+      document
+        .querySelector(".alerts-section")
+        .scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     const filters = document.querySelectorAll(".alerts-filter");
     const alertItems = document.querySelectorAll(".alert-item");
     const countElement = document.getElementById("alerts-count");
+    const searchInput = document.getElementById("alerts-search-input");
+    const searchClear = document.getElementById("alerts-search-clear");
+    const emptyState = document.querySelector(".alerts-empty");
+    const tableHeader = document.querySelector(".alerts-table__header");
+    
+    let currentFilter = "todos";
+    let currentSearch = "";
 
-    filters.forEach((filter) => {
-      filter.addEventListener("click", function () {
-        // Actualizar estado activo de filtros
-        filters.forEach((f) => f.classList.remove("alerts-filter--active"));
-        this.classList.add("alerts-filter--active");
+    function updateVisibility() {
+      let visibleCount = 0;
+      const lowerSearch = currentSearch.toLowerCase();
 
-        const filterType = this.dataset.filter;
-        let visibleCount = 0;
+      alertItems.forEach((item) => {
+        const isVencido = item.dataset.vencido === "true";
+        const dias = parseInt(item.dataset.dias);
+        const name = item.querySelector(".client-info__name").textContent.toLowerCase();
+        
+        // Category Filter
+        let matchesCategory = false;
+        switch (currentFilter) {
+          case "todos": matchesCategory = true; break;
+          case "mora-critica": matchesCategory = isVencido && dias > 30; break;
+          case "vencen-pronto": matchesCategory = !isVencido; break;
+          case "al-dia": matchesCategory = !isVencido && dias > 3; break;
+        }
 
-        alertItems.forEach((item) => {
-          const isVencido = item.dataset.vencido === "true";
-          const dias = parseInt(item.dataset.dias);
-          let show = false;
+        // Search Filter
+        const matchesSearch = name.includes(lowerSearch);
 
-          switch (filterType) {
-            case "todos":
-              show = true;
-              break;
-            case "mora-critica":
-              show = isVencido && dias > 30;
-              break;
-            case "vencen-pronto":
-              show = !isVencido; // Próximos a vencer
-              break;
-            case "al-dia":
-              show = !isVencido && dias > 3;
-              break;
-          }
+        const show = matchesCategory && matchesSearch;
 
-          item.style.display = show ? "" : "none";
-          if (show) visibleCount++;
-        });
-
-        // Actualizar contador
-        if (countElement) {
-          countElement.textContent = visibleCount + " activos";
+        if (show) {
+          item.classList.remove("hidden");
+          item.style.display = ""; // Reset display for grid/flex
+          visibleCount++;
+        } else {
+          item.classList.add("hidden");
+          // Small delay before display none to allow transition if supported
+          setTimeout(() => {
+            if (item.classList.contains("hidden")) item.style.display = "none";
+          }, 300);
         }
       });
+
+      // Update counter
+      if (countElement) {
+        countElement.textContent = visibleCount + " activos";
+      }
+
+      // Handle Empty State for search
+      if (visibleCount === 0) {
+        if (tableHeader) tableHeader.style.display = "none";
+        // If we don't have a specific search empty state, we could clone the existing one
+        // but for now let's just show the default empty state if it exists
+        if (emptyState) {
+          emptyState.style.display = "flex";
+          emptyState.querySelector(".alerts-empty__title").textContent = currentSearch ? "No se encontraron resultados" : "¡Todo en orden!";
+          emptyState.querySelector(".alerts-empty__text").textContent = currentSearch ? `No hay coincidencias para "${currentSearch}"` : "No hay alertas de riesgo pendientes por el momento.";
+          const icon = emptyState.querySelector(".material-symbols-outlined");
+          if (icon) icon.textContent = currentSearch ? "search_off" : "check_circle";
+        }
+      } else {
+        if (tableHeader) tableHeader.style.display = "";
+        if (emptyState && alertItems.length > 0) emptyState.style.display = "none";
+      }
+      
+      // Re-trigger entrance animations for visible items
+      gsap.to(".alert-item:not(.hidden)", {
+        opacity: 1,
+        y: 0,
+        duration: 0.4,
+        stagger: 0.05,
+        ease: "power2.out",
+        overwrite: true
+      });
+    }
+
+    // Category Buttons
+    filters.forEach((filter) => {
+      filter.addEventListener("click", function () {
+        filters.forEach((f) => f.classList.remove("alerts-filter--active"));
+        this.classList.add("alerts-filter--active");
+        currentFilter = this.dataset.filter;
+        updateVisibility();
+      });
     });
+
+    // Search Input
+    if (searchInput) {
+      searchInput.addEventListener("input", function() {
+        currentSearch = this.value;
+        if (searchClear) searchClear.style.display = currentSearch ? "flex" : "none";
+        updateVisibility();
+      });
+    }
+
+    // Clear Search
+    if (searchClear) {
+      searchClear.addEventListener("click", function() {
+        searchInput.value = "";
+        currentSearch = "";
+        this.style.display = "none";
+        updateVisibility();
+        searchInput.focus();
+      });
+    }
   });
 </script>
 {% endblock %}

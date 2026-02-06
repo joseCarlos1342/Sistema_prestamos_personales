@@ -200,6 +200,7 @@ app/infrastructure/security/temp/
 # Configuración de Claude Code / Cursor / AI assistants
 .claude/
 .gemini/
+.agent/
 CLAUDE.md
 
 # Herramientas de desarrollo (locales)
@@ -210,6 +211,7 @@ scripts/__pycache__/
 # Planes de desarrollo internos (NO documentación)
 backend_improvement_plan.md
 REFACTORIZACION_CSS.md
+REGLAS_REDISENO_UI.md
 MEJORAS_2026.md
 AUDIT_LOG.md
 CAMBIOS_AUDITORIA.md

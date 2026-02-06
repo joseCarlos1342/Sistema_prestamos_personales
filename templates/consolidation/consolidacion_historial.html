@@ -9,15 +9,20 @@
 
 <main class="container">
     <div class="seccion-principal">
-        <header class="header-transparent-historial">
-            <div class="header-icon-historial">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        <header class="premium-header-layout historial-header animate-in">
+            <div class="premium-header-icon icon-premium">
+                <span class="material-symbols-outlined">history</span>
             </div>
-            <div class="header-text-historial">
-                <h1>Historial de Consolidaciones</h1>
-                <p>Registro completo y optimización de cartera</p>
+            <div class="header-text-group">
+                <h1 class="text-gradient">Historial de Consolidaciones</h1>
+                <p class="header-subtitle">Registro completo y optimización de cartera</p>
             </div>
+            <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="btn-nueva-consolidation mobile-only-view">
+                <span class="material-symbols-outlined">add</span>
+            </a>
         </header>
+
+
 
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
@@ -72,28 +77,34 @@
         <div class="mobile-search-container mobile-only-view">
             <form method="get" class="mobile-search-form">
                 <div class="mobile-search-wrapper">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="mobile-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span class="material-symbols-outlined mobile-search-icon">search</span>
                     <input type="text" name="buscar" class="mobile-search-input" placeholder="Buscar cliente..." value="{{ request.args.get('buscar', '') }}" autocomplete="off">
                 </div>
                 <button type="button" id="mobile-filter-toggle" class="mobile-filter-btn" aria-label="Filtros">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+                    <span class="material-symbols-outlined">tune</span>
                 </button>
             </form>
         </div>
 
-        <!-- Mobile Filters Drawer -->
+        <!-- Mobile Filters Drawer (Premium) -->
         <div id="mobile-filters-drawer" class="mobile-filters-drawer mobile-only-view" style="display: none;">
             <div class="drawer-container">
                 <div class="drawer-header">
-                    <h3>Filtros</h3>
-                    <button type="button" class="drawer-close" aria-label="Cerrar">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    <div class="drawer-header-title">
+                        <span class="material-symbols-outlined drawer-icon">filter_list</span>
+                        <h3>Filtros</h3>
+                    </div>
+                    <button type="button" class="drawer-close btn-icon" aria-label="Cerrar">
+                        <span class="material-symbols-outlined">close</span>
                     </button>
                 </div>
                 <form method="get" class="drawer-content">
                     <div class="filter-group">
-                        <label class="filter-label">Cliente</label>
-                        <select name="cliente" class="mobile-control">
+                        <label class="filter-label">
+                            <span class="material-symbols-outlined filter-icon">person</span>
+                            Cliente
+                        </label>
+                        <select name="cliente" class="mobile-control premium-select">
                             <option value="">Todos</option>
                             {% for cliente_nombre in clientes %}
                                 <option value="{{ cliente_nombre }}" {% if cliente_filtro == cliente_nombre %}selected{% endif %}>{{ cliente_nombre }}</option>
@@ -101,23 +112,37 @@
                         </select>
                     </div>
                     <div class="filter-group">
-                        <label class="filter-label">Fecha Desde</label>
-                        <input type="text" name="fecha_desde" class="mobile-control datepicker-shadcn" value="{{ request.args.get('fecha_desde', '') }}">
+                        <label class="filter-label">
+                            <span class="material-symbols-outlined filter-icon">calendar_today</span>
+                            Fecha Desde
+                        </label>
+                        <input type="text" name="fecha_desde" class="mobile-control datepicker-shadcn premium-input" value="{{ request.args.get('fecha_desde', '') }}">
                     </div>
                     <div class="filter-group">
-                        <label class="filter-label">Fecha Hasta</label>
-                        <input type="text" name="fecha_hasta" class="mobile-control datepicker-shadcn" value="{{ request.args.get('fecha_hasta', '') }}">
+                        <label class="filter-label">
+                            <span class="material-symbols-outlined filter-icon">event</span>
+                            Fecha Hasta
+                        </label>
+                        <input type="text" name="fecha_hasta" class="mobile-control datepicker-shadcn premium-input" value="{{ request.args.get('fecha_hasta', '') }}">
                     </div>
-                    <button type="submit" class="btn-apply-filters">Aplicar Filtros</button>
-                    {% if request.args.get('buscar') or cliente_filtro or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
-                        <a href="{{ url_for('consolidation.consolidacion_historial') }}" class="btn-clear-filters">Limpiar todo</a>
-                    {% endif %}
+                    <div class="drawer-actions">
+                        <button type="submit" class="btn-apply-filters btn-primary btn-shimmer">
+                            <span class="material-symbols-outlined">check</span>
+                            Aplicar Filtros
+                        </button>
+                        {% if request.args.get('buscar') or cliente_filtro or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
+                            <a href="{{ url_for('consolidation.consolidacion_historial') }}" class="btn-clear-filters">
+                                <span class="material-symbols-outlined">restart_alt</span>
+                                Limpiar todo
+                            </a>
+                        {% endif %}
+                    </div>
                 </form>
             </div>
         </div>
 
         {% if consolidaciones %}
-        <section class="resumen-general" aria-labelledby="estadisticas-consolidacion">
+        <section class="resumen-general animate-in" aria-labelledby="estadisticas-consolidacion">
             <h2 id="estadisticas-consolidacion" class="sr-only">Estadísticas de consolidaciones</h2>
             
             {% set total_consolidaciones = consolidaciones|length %}
@@ -127,67 +152,68 @@
             {% set total_capital_consolidado = consolidaciones|sum(attribute='nuevo_capital') %}
             {% set total_deuda_original = consolidaciones|sum(attribute='saldo_original') %}
             
-            <article class="card-info-historial">
-                <div class="card-info-icono-historial">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            <article class="card-info-historial card-premium">
+                <div class="card-info-icono-historial icon-premium">
+                    <span class="material-symbols-outlined">bar_chart</span>
                 </div>
                 <div class="card-info-contenido-historial">
                     <h3>Consolidaciones</h3>
-                    <div class="card-valor-historial">{{ total_consolidaciones }}</div>
+                    <div class="card-valor-historial value-premium">{{ total_consolidaciones }}</div>
                 </div>
             </article>
             
-            <article class="card-info-historial">
-                <div class="card-info-icono-historial">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+            <article class="card-info-historial card-premium">
+                <div class="card-info-icono-historial icon-premium">
+                    <span class="material-symbols-outlined">link</span>
                 </div>
                 <div class="card-info-contenido-historial">
                     <h3>Préstamos</h3>
-                    <div class="card-valor-historial">{{ total_prestamos_consolidados }}</div>
+                    <div class="card-valor-historial value-premium">{{ total_prestamos_consolidados }}</div>
                 </div>
             </article>
             
-            <article class="card-info-historial">
-                <div class="card-info-icono-historial">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            <article class="card-info-historial card-premium kpi--success">
+                <div class="card-info-icono-historial icon-premium--success">
+                    <span class="material-symbols-outlined">savings</span>
                 </div>
                 <div class="card-info-contenido-historial">
                     <h3>Ahorro Final</h3>
-                    <div class="card-valor-historial">${{ "{:,.0f}".format(total_ahorro_final) }}</div>
+                    <div class="card-valor-historial value-premium--success">${{ "{:,.0f}".format(total_ahorro_final) }}</div>
                 </div>
             </article>
 
-            <article class="card-info-historial">
-                <div class="card-info-icono-historial">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            <article class="card-info-historial card-premium">
+                <div class="card-info-icono-historial icon-premium--success">
+                    <span class="material-symbols-outlined">trending_down</span>
                 </div>
                 <div class="card-info-contenido-historial">
                     <h3>Ahorro Mensual</h3>
-                    <div class="card-valor-historial">${{ "{:,.0f}".format(total_ahorro_mensual) }}</div>
+                    <div class="card-valor-historial value-premium">${{ "{:,.0f}".format(total_ahorro_mensual) }}</div>
                 </div>
             </article>
 
-            <article class="card-info-historial">
-                <div class="card-info-icono-historial">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <article class="card-info-historial card-premium">
+                <div class="card-info-icono-historial icon-premium">
+                    <span class="material-symbols-outlined">account_balance</span>
                 </div>
                 <div class="card-info-contenido-historial">
                     <h3>Cartera Consolidada</h3>
-                    <div class="card-valor-historial">${{ "{:,.0f}".format(total_capital_consolidado) }}</div>
+                    <div class="card-valor-historial value-premium">${{ "{:,.0f}".format(total_capital_consolidado) }}</div>
                 </div>
             </article>
 
-            <article class="card-info-historial">
-                <div class="card-info-icono-historial">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            <article class="card-info-historial card-premium">
+                <div class="card-info-icono-historial icon-premium">
+                    <span class="material-symbols-outlined">receipt_long</span>
                 </div>
                 <div class="card-info-contenido-historial">
                     <h3>Deuda Original</h3>
-                    <div class="card-valor-historial">${{ "{:,.0f}".format(total_deuda_original) }}</div>
+                    <div class="card-valor-historial value-premium">${{ "{:,.0f}".format(total_deuda_original) }}</div>
                 </div>
             </article>
         </section>
         {% endif %}
+
 
         <!-- Desktop Table -->
         <section aria-labelledby="tabla-historial" class="tabla-section desktop-only-view">
@@ -267,22 +293,23 @@
                                         <div class="btn-group btn-group--compact">
                                             <a href="{{ url_for('consolidation.consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
                                                 title="Ver detalles completos" 
-                                                class="btn-historial-action">
-                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                                class="btn-icon btn-icon--action">
+                                                <span class="material-symbols-outlined">visibility</span>
                                             </a>
                                             <a href="{{ url_for('clients.perfil_cliente', nombre=consolidacion.cliente|lower) }}" 
                                                 title="Ver perfil del cliente" 
-                                                class="btn-historial-action">
-                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                                                class="btn-icon btn-icon--action">
+                                                <span class="material-symbols-outlined">person</span>
                                             </a>
                                             <button type="button" 
                                                     onclick="confirmarDeshacerConsolidacion({{ consolidacion.id }}, '{{ consolidacion.cliente }}', {{ consolidacion.total_prestamos_originales }})"
-                                                    title="Deshacer consolidación - ADVERTENCIA: Esto reactivará los préstamos originales" 
-                                                    class="btn-historial-action btn-historial-action--danger">
-                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                                                    title="Deshacer consolidación" 
+                                                    class="btn-icon btn-icon--danger">
+                                                <span class="material-symbols-outlined">undo</span>
                                             </button>
                                         </div>
                                     </td>
+
                                 </tr>
                             {% endfor %}
                             
@@ -375,13 +402,8 @@
             </a>
         </nav>
 
-        <!-- Mobile Floating Action Button -->
-        <div class="mobile-fab-container mobile-only-view">
-            <a href="{{ url_for('consolidation.consolidacion_inicio') }}" class="mobile-fab-btn">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                Nueva Consolidación
-            </a>
-        </div>
+
+
     </div>
 </main>
 
@@ -391,12 +413,54 @@ document.addEventListener("DOMContentLoaded", function() {
     const filterToggle = document.getElementById('mobile-filter-toggle');
     const filtersDrawer = document.getElementById('mobile-filters-drawer');
     const drawerClose = document.querySelector('.drawer-close');
+    let drawerDatepickersInitialized = false;
+    
+    function initDrawerDatepickers() {
+        if (drawerDatepickersInitialized) return;
+        if (typeof flatpickr === 'undefined') return;
+        
+        const dateInputs = filtersDrawer.querySelectorAll('.datepicker-shadcn');
+        dateInputs.forEach(function(input) {
+            if (input._flatpickr) return; // Already initialized
+            
+            flatpickr(input, {
+                locale: "es",
+                dateFormat: "Y-m-d",
+                altInput: true,
+                altFormat: "F j, Y",
+                allowInput: true,
+                monthSelectorType: 'dropdown',
+                yearSelectorType: 'dropdown',
+                animate: true,
+                disableMobile: true,
+                onReady: function (selectedDates, dateStr, instance) {
+                    instance.calendarContainer.classList.add("animate");
+                    
+                    // Add close button
+                    const closeBtn = document.createElement("button");
+                    closeBtn.type = "button";
+                    closeBtn.className = "flatpickr-close-btn";
+                    closeBtn.setAttribute("aria-label", "Cerrar calendario");
+                    closeBtn.innerHTML = '<span class="material-symbols-outlined">close</span>';
+                    closeBtn.addEventListener("click", function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        instance.close();
+                    });
+                    instance.calendarContainer.insertBefore(closeBtn, instance.calendarContainer.firstChild);
+                }
+            });
+        });
+        drawerDatepickersInitialized = true;
+    }
     
     if (filterToggle && filtersDrawer) {
         // Open drawer
         filterToggle.addEventListener('click', function() {
             filtersDrawer.style.display = 'flex';
             document.body.style.overflow = 'hidden';
+            // Initialize datepickers after drawer is visible
+            setTimeout(initDrawerDatepickers, 100);
         });
         
         // Close drawer via button
@@ -416,6 +480,7 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 });
+
 
 function confirmarDeshacerConsolidacion(consolidacionId, cliente, totalPrestamos) {
     const mensaje = `⚠️ ADVERTENCIA: Esta acción DESHARÁ la consolidación de ${cliente}.\n\n` +
