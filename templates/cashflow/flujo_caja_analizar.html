@@ -3,16 +3,17 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/flujo_caja_analizar.css') }}?v={{ static_version }}">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
 <main class="analyze-page">
-    <!-- HEADER UNIFICADO -->
-    <header class="premium-header-layout">
-        <div class="premium-header-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+    <!-- HEADER PREMIUM -->
+    <header class="premium-header-layout animate-in">
+        <div class="premium-header-icon icon-premium animate-in">
+            <span class="material-symbols-outlined">query_stats</span>
         </div>
-        <div class="premium-header-content">
+        <div class="premium-header-content animate-in">
             <h1 class="page-title">Análisis de Capacidad</h1>
             <p class="page-subtitle">Simulación de viabilidad financiera para nuevos préstamos.</p>
         </div>
@@ -24,42 +25,45 @@
     <div class="analyze-layout">
         <div class="analyze-main">
             <!-- FORMULARIO DE SIMULACIÓN -->
-            <section class="analyze-card">
+            <section class="analyze-card card-premium animate-in">
                 <form id="analyzeForm" method="post" autocomplete="off" class="analyze-form" novalidate>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     
-                    <fieldset class="analyze-form__section">
+                    <fieldset class="analyze-form__section animate-in">
                         <legend class="analyze-form__legend">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            <span class="material-symbols-outlined">tune</span>
                             Parámetros de Simulación
                         </legend>
 
-                        <div class="analyze-form__group">
+                        <div class="analyze-form__group animate-in">
                             <label for="monto_solicitado" class="analyze-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                <span class="material-symbols-outlined">attach_money</span>
                                 Monto Solicitado
                             </label>
                             <div class="analyze-form__input-wrapper">
                                 <span class="analyze-form__prefix">$</span>
-                                <input type="number" id="monto_solicitado" name="monto_solicitado" class="analyze-form__input analyze-form__input--with-prefix"
+                                <input type="number" id="monto_solicitado" name="monto_solicitado" class="analyze-form__input analyze-form__input--with-prefix input-focus"
                                        step="0.01" min="1" required placeholder="Ej: 1000000"
                                        value="{{ request.form.monto_solicitado if request.form.monto_solicitado is defined else '' }}">
                             </div>
                         </div>
 
-                        <div class="analyze-form__group">
+                        <div class="analyze-form__group animate-in">
                             <label for="fecha_entrega" class="analyze-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                <span class="material-symbols-outlined">calendar_today</span>
                                 Fecha de Entrega <span class="optional-label">opcional</span>
                             </label>
-                            <input type="date" id="fecha_entrega" name="fecha_entrega" class="analyze-form__input"
+                            <input type="text" id="fecha_entrega" name="fecha_entrega" class="analyze-form__input datepicker-shadcn input-focus"
                                    value="{{ request.form.fecha_entrega if request.form.fecha_entrega is defined else '' }}">
-                            <p class="analyze-form__help">Si se omite, calcularemos la fecha más cercana posible.</p>
+                            <p class="analyze-form__help">
+                                <span class="material-symbols-outlined">info</span>
+                                <span>Si se omite, calcularemos la fecha más cercana posible.</span>
+                            </p>
                         </div>
 
-                        <div class="analyze-form__group">
+                        <div class="analyze-form__group animate-in">
                             <label class="analyze-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+                                <span class="material-symbols-outlined">account_balance_wallet</span>
                                 Capital a Evaluar
                             </label>
                             <div class="analyze-form__options">
@@ -83,71 +87,82 @@
                         </div>
                     </fieldset>
 
-                    <div class="analyze-form__actions-container">
-                        <button type="submit" form="analyzeForm" class="analyze-form__submit">
+                    <!-- Botón dentro del formulario, en flujo normal -->
+                    <div class="analyze-form__actions-container animate-in">
+                        <button type="submit" class="analyze-form__submit btn-shimmer btn-press">
                             <span>Calcular Viabilidad</span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <span class="material-symbols-outlined">search</span>
                         </button>
                     </div>
                 </form>
             </section>
 
-            <!-- RESULTADOS DEL ANÁLISIS -->
+            <!-- RESULTADOS DEL ANÁLISIS (Bento Grid) -->
             {% if analisis %}
-                <section class="resultado-analisis">
-                    <div class="analisis-header-card viabilidad-{{ 'viable' if analisis.es_viable else 'no-viable' }}">
-                        <div class="viabilidad-header">
-                            <div class="viabilidad-icono">
-                                {% if analisis.es_viable %}✅{% else %}❌{% endif %}
-                            </div>
-                            <div class="viabilidad-info">
-                                <h3>
-                                    {% if analisis.get('modo_calculo_fecha') %}
-                                        {% if analisis.es_viable %}Meta Alcanzable{% else %}Meta no Alcanzable{% endif %}
-                                    {% else %}
-                                        {% if analisis.es_viable %}Préstamo Viable{% else %}Inviabilidad Financiera{% endif %}
-                                    {% endif %}
-                                </h3>
-                                <span class="nivel-riesgo-badge riesgo-{{ analisis.nivel_riesgo|lower }}">
-                                    Riesgo {{ analisis.nivel_riesgo }}
-                                </span>
-                            </div>
+                <section class="resultado-analisis animate-in">
+                    <!-- Hero Card - Glassmorphism -->
+                    <div class="resultado-hero glass-premium viabilidad-{{ 'viable' if analisis.es_viable else 'no-viable' }} animate-in">
+                        <div class="resultado-hero__icon">
+                            <span class="material-symbols-outlined">
+                                {{ 'check_circle' if analisis.es_viable else 'cancel' }}
+                            </span>
+                        </div>
+                        <div class="resultado-hero__content">
+                            <h3 class="resultado-hero__title">
+                                {% if analisis.get('modo_calculo_fecha') %}
+                                    {% if analisis.es_viable %}Meta Alcanzable{% else %}Meta no Alcanzable{% endif %}
+                                {% else %}
+                                    {% if analisis.es_viable %}Préstamo Viable{% else %}Inviabilidad Financiera{% endif %}
+                                {% endif %}
+                            </h3>
+                            <span class="nivel-riesgo-badge riesgo-{{ analisis.nivel_riesgo|lower }}">
+                                Riesgo {{ analisis.nivel_riesgo }}
+                            </span>
                         </div>
                     </div>
 
-                    <div class="metricas-grid">
-                        <article class="metrica-card">
-                            <span class="metrica-card__label">Monto Solicitado</span>
-                            <span class="metrica-card__value">${{ "{:,.2f}".format(analisis.monto_solicitado) }}</span>
+                    <!-- Bento Grid de Métricas -->
+                    <div class="metricas-bento animate-in">
+                        <article class="bento-item bento-item--primary card-premium animate-in">
+                            <span class="material-symbols-outlined bento-item__icon">payments</span>
+                            <span class="bento-item__label">Monto Solicitado</span>
+                            <span class="bento-item__value value-premium" data-counter="true">${{ "{:,.2f}".format(analisis.monto_solicitado) }}</span>
                         </article>
                         
                         {% if analisis.get('modo_calculo_fecha') %}
-                            <article class="metrica-card metrica-card--highlight">
-                                <span class="metrica-card__label">📅 Fecha de Disponibilidad</span>
-                                <span class="metrica-card__value {{ 'monto-positivo' if analisis.fecha_objetivo else 'monto-negativo' }}">
+                            <article class="bento-item bento-item--highlight card-premium animate-in">
+                                <span class="material-symbols-outlined bento-item__icon">event_available</span>
+                                <span class="bento-item__label">Fecha de Disponibilidad</span>
+                                <span class="bento-item__value value-premium {{ 'value-premium--success' if analisis.fecha_objetivo else 'value-premium--danger' }}">
                                     {{ analisis.fecha_objetivo or '—' }}
                                 </span>
                             </article>
                         {% else %}
-                            <article class="metrica-card">
-                                <span class="metrica-card__label">Fondo de Análisis</span>
-                                <span class="metrica-card__value {{ 'monto-positivo' if (analisis.solo_intereses and analisis.intereses_hasta_fecha >= analisis.monto_solicitado) or (not analisis.solo_intereses and analisis.liquidez_proyectada_fecha >= analisis.monto_solicitado) else 'monto-negativo' }}">
+                            <article class="bento-item card-premium animate-in">
+                                <span class="material-symbols-outlined bento-item__icon">account_balance</span>
+                                <span class="bento-item__label">Fondo de Análisis</span>
+                                <span class="bento-item__value value-premium {{ 'value-premium--success' if (analisis.solo_intereses and analisis.intereses_hasta_fecha >= analisis.monto_solicitado) or (not analisis.solo_intereses and analisis.liquidez_proyectada_fecha >= analisis.monto_solicitado) else 'value-premium--danger' }}" data-counter="true">
                                     ${{ "{:,.2f}".format(analisis.intereses_hasta_fecha if analisis.solo_intereses else analisis.liquidez_proyectada_fecha) }}
                                 </span>
                             </article>
-                            <article class="metrica-card metrica-card--highlight">
-                                <span class="metrica-card__label">Saldo Remanente</span>
-                                <span class="metrica-card__value {{ 'monto-positivo' if analisis.liquidez_despues_prestamo >= 0 else 'monto-negativo' }}">
+                            <article class="bento-item bento-item--highlight card-premium animate-in">
+                                <span class="material-symbols-outlined bento-item__icon">savings</span>
+                                <span class="bento-item__label">Saldo Remanente</span>
+                                <span class="bento-item__value value-premium {{ 'value-premium--success' if analisis.liquidez_despues_prestamo >= 0 else 'value-premium--danger' }}" data-counter="true">
                                     ${{ "{:,.2f}".format(analisis.liquidez_despues_prestamo) }}
                                 </span>
                             </article>
                         {% endif %}
                     </div>
 
-                    <div class="analisis-details">
+                    <!-- Paneles de Recomendaciones -->
+                    <div class="analisis-details animate-in">
                         {% if analisis.recomendaciones %}
-                        <div class="analisis-panel analisis-panel--info">
-                            <h4 class="analisis-panel__title">💡 Recomendaciones Operativas</h4>
+                        <div class="analisis-panel analisis-panel--info card-premium animate-in">
+                            <h4 class="analisis-panel__title">
+                                <span class="material-symbols-outlined">lightbulb</span>
+                                Recomendaciones Operativas
+                            </h4>
                             <ul class="analisis-panel__list">
                                 {% for item in analisis.recomendaciones %}
                                     <li>{{ item }}</li>
@@ -157,8 +172,11 @@
                         {% endif %}
 
                         {% if analisis.alternativas %}
-                        <div class="analisis-panel analisis-panel--warning">
-                            <h4 class="analisis-panel__title">🔄 Escenarios Alternativos</h4>
+                        <div class="analisis-panel analisis-panel--warning card-premium animate-in">
+                            <h4 class="analisis-panel__title">
+                                <span class="material-symbols-outlined">swap_horiz</span>
+                                Escenarios Alternativos
+                            </h4>
                             <ul class="analisis-panel__list">
                                 {% for item in analisis.alternativas %}
                                     <li>{{ item }}</li>
@@ -168,54 +186,80 @@
                         {% endif %}
                     </div>
 
-                    <section class="riesgo-visual">
+                    <!-- Escala de Riesgo Visual Mejorada -->
+                    <section class="riesgo-visual card-premium animate-in">
                         <h4 class="riesgo-visual__title">Escala de Riesgo</h4>
-                        <div class="riesgo-escala">
-                            <div class="riesgo-escala__item riesgo-escala__item--bajo {{ 'activo' if analisis.nivel_riesgo == 'BAJO' }}">Bajo</div>
-                            <div class="riesgo-escala__item riesgo-escala__item--medio {{ 'activo' if analisis.nivel_riesgo == 'MEDIO' }}">Medio</div>
-                            <div class="riesgo-escala__item riesgo-escala__item--alto {{ 'activo' if analisis.nivel_riesgo == 'ALTO' }}">Alto</div>
-                            <div class="riesgo-escala__item riesgo-escala__item--critico {{ 'activo' if analisis.nivel_riesgo == 'CRITICO' }}">Crítico</div>
+                        {% set risk_levels = {'BAJO': 1, 'MEDIO': 2, 'ALTO': 3, 'CRITICO': 4} %}
+                        {% set risk_value = risk_levels.get(analisis.nivel_riesgo, 1) %}
+                        <div class="riesgo-progress" style="--risk-level: {{ risk_value }};">
+                            <div class="riesgo-progress__track">
+                                <div class="riesgo-progress__bar"></div>
+                            </div>
+                            <div class="riesgo-progress__markers">
+                                <span class="{{ 'active' if analisis.nivel_riesgo == 'BAJO' else '' }}">Bajo</span>
+                                <span class="{{ 'active' if analisis.nivel_riesgo == 'MEDIO' else '' }}">Medio</span>
+                                <span class="{{ 'active' if analisis.nivel_riesgo == 'ALTO' else '' }}">Alto</span>
+                                <span class="{{ 'active' if analisis.nivel_riesgo == 'CRITICO' else '' }}">Crítico</span>
+                            </div>
                         </div>
                     </section>
 
-                    <nav class="analisis-actions">
+                    <!-- Acciones Premium -->
+                    <nav class="analisis-actions animate-in">
                         {% if analisis.es_viable %}
-                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn-primary">Registrar Préstamo</a>
+                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn-primary btn-shimmer btn-press">
+                                <span class="material-symbols-outlined">add_circle</span>
+                                Registrar Préstamo
+                            </a>
                         {% endif %}
-                        <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-secondary">Revisar Flujo</a>
+                        <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-secondary btn-press">
+                            <span class="material-symbols-outlined">bar_chart</span>
+                            Revisar Flujo
+                        </a>
                     </nav>
                 </section>
             {% endif %}
         </div>
 
-        <aside class="analyze-sidebar">
-            <details id="sidebarAccordion" class="analyze-help__accordion">
+        <aside class="analyze-sidebar animate-in">
+            <details id="sidebarAccordion" class="analyze-help__accordion card-premium">
                 <summary class="sidebar-header">
                     <div class="sidebar-header__content">
-                        <div class="help-icon-circle">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        <div class="help-icon-circle icon-premium">
+                            <span class="material-symbols-outlined">help</span>
                         </div>
                         <h2 class="sidebar-header__title">Criterios de Evaluación</h2>
                     </div>
-                    <span class="sidebar-help__arrow">▼</span>
+                    <span class="sidebar-help__arrow">
+                        <span class="material-symbols-outlined">expand_more</span>
+                    </span>
                 </summary>
 
                 <div class="sidebar-content">
-                    <div class="sidebar-card sidebar-card--info">
+                    <div class="sidebar-card sidebar-card--info card-premium animate-in">
                         <div class="sidebar-card__indicator"></div>
-                        <h3 class="sidebar-card__title">Liquidez Proyectada</h3>
+                        <h3 class="sidebar-card__title">
+                            <span class="material-symbols-outlined">trending_up</span>
+                            Liquidez Proyectada
+                        </h3>
                         <p>Evaluamos si el capital disponible en la fecha de entrega es suficiente para cubrir el préstamo sin comprometer pagos operativos.</p>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--warning">
+                    <div class="sidebar-card sidebar-card--warning card-premium animate-in">
                         <div class="sidebar-card__indicator"></div>
-                        <h3 class="sidebar-card__title">Gestión de Riesgo</h3>
+                        <h3 class="sidebar-card__title">
+                            <span class="material-symbols-outlined">shield</span>
+                            Gestión de Riesgo
+                        </h3>
                         <p>Los niveles se calculan basados en el margen de seguridad que queda tras el desembolso.</p>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--success">
+                    <div class="sidebar-card sidebar-card--success card-premium animate-in">
                         <div class="sidebar-card__indicator"></div>
-                        <h3 class="sidebar-card__title">Simulación Dinámica</h3>
+                        <h3 class="sidebar-card__title">
+                            <span class="material-symbols-outlined">auto_awesome</span>
+                            Simulación Dinámica
+                        </h3>
                         <p>Si no ingresas una fecha, el sistema buscará el primer día en que se cumpla tu meta de capital.</p>
                     </div>
                 </div>

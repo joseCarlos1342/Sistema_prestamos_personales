@@ -1,51 +1,25 @@
 /* ============================================================================
-   PAGE: ABONAR (REDESIGN)
-   Matches the style of "Register New Loan"
+   PAGE: REGISTER PAYMENT (ABONAR) - REDESIGN PREMIUM
+   Matches styling of "nuevo.css" (Soft Glass & HSL System)
    ============================================================================ */
 
-/* --- Page Specific Variables --- */
+/* --- Page Specific Variables (Sincronizado con HSL Premium variables) --- */
 :root {
-    /* Default (Light Mode) */
-    --pay-bg-page: #f8fafc;
-    --pay-bg-surface: #ffffff;
-    --pay-bg-input: #f1f5f9;
-    --pay-border-input: #e2e8f0;
-    --pay-text-primary: #0f172a;
-    --pay-text-secondary: #64748b;
-    --pay-text-placeholder: #94a3b8;
-
-    --pay-accent: #7c3aed;
-    /* Violet 600 */
-    --pay-accent-hover: #6d28d9;
-    --pay-accent-light: rgba(124, 58, 237, 0.1);
-    --pay-accent-glow: 0 0 15px rgba(124, 58, 237, 0.3);
-
-    --pay-shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-
-    --pay-radius-field: 0.75rem;
-    /* 12px */
-    --pay-radius-card: 1rem;
-    /* 16px */
+    /* Variables de superficie para coincidir con nuevo.css (Static) */
+    --pay-bg-surface: hsla(0, 0%, 100%, 0.8);
+    --pay-border-input: hsla(220, 20%, 90%, 0.6);
+    --pay-shadow-card: var(--shadow-premium-md);
+    
+    /* Inherits others from global */
+    --pay-bg-page: var(--color-bg);
+    --pay-accent: var(--color-primary);
+    --pay-radius-card: 24px;
 }
 
-/* Dark Mode Overrides */
 :root[data-theme="dark"] {
-    --pay-bg-page: #0f172a;
-    /* Slate 900 */
-    --pay-bg-surface: #1e293b;
-    /* Slate 800 */
-    --pay-bg-input: #0f172a;
-    /* Slate 900 inputs on Slate 800 card */
-    --pay-border-input: #334155;
-    /* Slate 700 */
-    --pay-text-primary: #f1f5f9;
-    /* Slate 100 */
-    --pay-text-secondary: #cbd5e1;
-    /* Slate 300 */
-    --pay-text-placeholder: #64748b;
-    /* Slate 500 */
-
-    --pay-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 6px -1px rgba(0, 0, 0, 0.25);
+    --pay-bg-surface: hsla(220, 20%, 10%, 0.6);
+    --pay-border-input: hsla(220, 20%, 25%, 0.4);
+    --pay-shadow-card: 0 0 0 1px hsla(0, 0%, 100%, 0.05), var(--shadow-premium-md);
 }
 
 /* --- Layout Structure --- */
@@ -61,16 +35,12 @@
 }
 
 .pay-title {
-    font-size: 1.875rem;
-    /* 3xl */
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    color: var(--pay-text-primary);
-    margin: 0;
+    /* Styles handled by .premium-header-layout h1 in app.css */
+    color: var(--color-text-main);
 }
 
 .pay-subtitle {
-    color: var(--pay-text-secondary);
+    color: var(--color-text-muted);
     font-weight: 500;
     font-size: 1rem;
 }
@@ -93,9 +63,11 @@
 .pay-form-card {
     background-color: var(--pay-bg-surface);
     border-radius: var(--pay-radius-card);
-    padding: 2rem;
+    padding: 2.5rem;
     box-shadow: var(--pay-shadow-card);
     border: 1px solid var(--pay-border-input);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 @media (min-width: 1024px) {
@@ -106,19 +78,19 @@
 
 .pay-section-title {
     font-size: 1.125rem;
-    /* lg */
     font-weight: 700;
-    color: var(--pay-text-primary);
+    color: var(--color-text-main);
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    border-bottom: 1px solid var(--pay-border-input);
-    padding-bottom: 0.75rem;
-    margin-bottom: 1.25rem;
+    gap: 0.75rem;
+    border-bottom: 2px solid var(--color-border);
+    padding-bottom: 0.85rem;
+    margin-bottom: 1.75rem;
+    letter-spacing: -0.01em;
 }
 
 .pay-section-title .material-symbols-outlined {
-    color: var(--pay-accent);
+    color: var(--color-primary);
 }
 
 .pay-fields-group {
@@ -135,23 +107,29 @@
     margin-bottom: 0.5rem;
 }
 
+/* Matches loan-input style */
 .search-input {
     width: 100%;
-    height: 3rem;
-    background-color: var(--pay-bg-input);
-    border: 1px solid var(--pay-border-input);
-    border-radius: var(--pay-radius-field);
-    padding: 0 1rem 0 2.75rem;
+    height: 3.25rem;
+    background-color: var(--color-bg-input, hsla(220, 20%, 96%, 0.5));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 0 1.25rem 0 2.75rem;
     font-size: 1rem;
-    color: var(--pay-text-primary);
+    color: var(--color-text-main);
     font-weight: 500;
-    transition: all 0.2s ease;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: inset 0 2px 4px hsla(0, 0%, 0%, 0.02);
 }
 
 .search-input:focus {
     outline: none;
-    border-color: var(--pay-accent);
-    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2);
+    background-color: var(--color-surface);
+    border-color: var(--color-primary);
+    box-shadow: 
+        0 0 0 4px var(--color-focus-ring, rgba(124, 58, 237, 0.15)),
+        var(--shadow-premium-sm);
+    transform: translateY(-1px);
 }
 
 .search-icon {
@@ -159,8 +137,9 @@
     left: 1rem;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--pay-text-placeholder);
+    color: var(--color-text-muted);
     pointer-events: none;
+    font-size: 1.25rem;
 }
 
 .pay-row-2 {
@@ -179,9 +158,8 @@
 .pay-field-label {
     display: block;
     font-size: 0.875rem;
-    /* sm */
     font-weight: 600;
-    color: var(--pay-text-secondary);
+    color: var(--color-text-muted);
     margin-bottom: 0.5rem;
 }
 
@@ -189,24 +167,34 @@
     position: relative;
 }
 
+/* Matches loan-input */
 .pay-input {
     width: 100%;
-    height: 3rem;
-    /* 12 (48px) */
-    background-color: var(--pay-bg-input);
-    border: 1px solid var(--pay-border-input);
-    border-radius: var(--pay-radius-field);
-    padding: 0 1rem;
+    height: 3.25rem;
+    background-color: var(--color-bg-input, hsla(220, 20%, 96%, 0.5));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 0 1.25rem;
     font-size: 1rem;
-    color: var(--pay-text-primary);
+    color: var(--color-text-main);
     font-weight: 500;
-    transition: all 0.2s ease;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: inset 0 2px 4px hsla(0, 0%, 0%, 0.02);
 }
 
 .pay-input:focus {
     outline: none;
-    border-color: var(--pay-accent);
-    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2);
+    background-color: var(--color-surface);
+    border-color: var(--color-primary);
+    box-shadow: 
+        0 0 0 4px var(--color-focus-ring, rgba(124, 58, 237, 0.15)),
+        var(--shadow-premium-sm);
+    transform: translateY(-1px);
+}
+
+.pay-input::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.7;
 }
 
 .pay-input.has-icon-left {
@@ -232,7 +220,7 @@
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--pay-text-placeholder);
+    color: var(--color-text-muted);
     pointer-events: none;
     font-size: 1.25rem;
 }
@@ -246,7 +234,7 @@
 }
 
 .input-wrapper:focus-within .field-icon {
-    color: var(--pay-accent);
+    color: var(--color-primary);
 }
 
 /* Button Group */
@@ -255,10 +243,9 @@
     flex-direction: column-reverse;
     gap: 1rem;
     padding-top: 1.5rem;
-    border-top: 1px solid var(--pay-border-input);
+    border-top: 1px solid var(--color-border);
     margin-top: 0.5rem;
     align-items: center;
-    /* Center buttons horizontally on mobile */
 }
 
 @media (min-width: 768px) {
@@ -272,7 +259,7 @@
 .btn-cancel {
     padding: 0.875rem 1.5rem;
     border-radius: 9999px;
-    color: var(--pay-text-secondary);
+    color: var(--color-text-muted);
     font-weight: 600;
     background: transparent;
     border: none;
@@ -290,28 +277,35 @@
 }
 
 .btn-cancel:hover {
-    color: var(--pay-text-primary);
+    color: var(--color-text-main);
 }
 
+/* Premium Gradient Button */
 .btn-submit {
     padding: 0.875rem 2.5rem;
     border-radius: 9999px;
-    background-color: var(--pay-accent);
+    background: var(--gradient-premium-primary); 
     color: white;
     font-weight: 700;
     border: none;
     cursor: pointer;
-    box-shadow: var(--pay-accent-glow);
+    box-shadow: var(--glow-primary);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    transition: all 0.2s;
+    gap: 0.65rem;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+    overflow: hidden;
 }
 
 .btn-submit:hover {
-    background-color: var(--pay-accent-hover);
-    transform: translateY(-1px);
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 0 25px rgba(124, 58, 237, 0.6); /* Enhanced glow on hover */
+}
+
+.btn-submit:active {
+    transform: translateY(-1px) scale(0.98);
 }
 
 /* --- Right Column: Summary Widget --- */
@@ -329,38 +323,45 @@
 .pay-summary-card {
     background-color: var(--pay-bg-surface);
     border-radius: var(--pay-radius-card);
-    padding: 1.5rem;
+    padding: 1.75rem;
     box-shadow: var(--pay-shadow-card);
     border: 1px solid var(--pay-border-input);
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1.75rem;
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(30px) saturate(200%);
+    -webkit-backdrop-filter: blur(30px) saturate(200%);
 }
 
 .summary-header h3 {
     font-size: 1.25rem;
     font-weight: 700;
-    color: var(--pay-text-primary);
+    color: var(--color-text-main);
     margin-bottom: 0.25rem;
 }
 
 .summary-header p {
     font-size: 0.875rem;
-    color: var(--pay-text-secondary);
+    color: var(--color-text-muted);
     font-weight: 500;
 }
 
-/* Balance Box */
+/* Balance Box - The "Dynamic Island" feel refactor */
 .balance-box {
-    background-color: #0f172a;
-    border-radius: var(--pay-radius-card);
-    padding: 2rem;
-    border: 1px solid #334155;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border-radius: 20px;
+    padding: 2.25rem 1.5rem;
+    border: 1px solid hsla(0, 0%, 100%, 0.1);
     text-align: center;
     position: relative;
     overflow: hidden;
     color: white;
+    box-shadow: var(--shadow-premium-lg);
 }
+
+
 
 .balance-glow {
     position: absolute;
@@ -368,8 +369,7 @@
     right: -3rem;
     width: 8rem;
     height: 8rem;
-    background-color: rgba(16, 185, 129, 0.2);
-    /* Green glow for money */
+    background-color: rgba(124, 58, 237, 0.4); /* Violet glow */
     border-radius: 50%;
     filter: blur(40px);
     pointer-events: none;
@@ -385,25 +385,28 @@
 }
 
 .balance-amount {
-    font-size: 2rem;
-    font-weight: 800;
-    color: white;
+    /* uses .value-premium in HTML */
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.25rem;
+    line-height: 1;
 }
 
 .client-name {
     font-size: 1.125rem;
     font-weight: 600;
-    color: var(--pay-text-primary);
+    color: var(--color-text-main);
     text-align: center;
     margin-bottom: -0.5rem;
     padding-bottom: 1rem;
-    border-bottom: 1px solid var(--pay-border-input);
+    border-bottom: 1px solid var(--color-border);
 }
 
 .empty-state {
     text-align: center;
     padding: 2rem 0;
-    color: var(--pay-text-secondary);
+    color: var(--color-text-muted);
     font-style: italic;
 }
 
@@ -412,28 +415,28 @@
     justify-content: space-between;
     align-items: center;
     padding-top: 1rem;
-    border-top: 1px solid var(--pay-border-input);
+    border-top: 1px solid var(--color-border);
 }
 
 .new-balance-label {
     font-size: 0.875rem;
     font-weight: 600;
-    color: var(--pay-text-secondary);
+    color: var(--color-text-muted);
 }
 
 .new-balance-amount {
     font-family: monospace;
     font-weight: 700;
-    color: var(--pay-text-primary);
+    color: var(--color-text-main);
     font-size: 1.125rem;
 }
 
 .amount-negative {
-    color: #ef4444;
-    /* Red if invalid */
+    color: var(--color-danger, #ef4444);
 }
 
 .amount-positive {
-    color: #10b981;
-    /* Green */
+    color: var(--color-success, #10b981);
 }
+
+/* Removed manual keyframes - using global _motion.css */

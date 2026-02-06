@@ -85,7 +85,7 @@
 /* ===== TABLAS ===== */
 
 :root[data-theme="dark"] .table,
-:root[data-theme="dark"] table:not(.backup-table) {
+:root[data-theme="dark"] table:not(.backup-table):not(.modern-table) {
   background-color: var(--color-card-bg);
   color: var(--text-body);
   border: 1px solid var(--color-border);

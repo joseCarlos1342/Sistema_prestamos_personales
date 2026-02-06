@@ -17,6 +17,6 @@ if __name__ == "__main__":
     host = os.environ.get("HOST", "0.0.0.0")
     debug = app.config.get("DEBUG", False)
 
-    print(f"🚀 Iniciando servidor en http://{host}:{port} (Debug: {debug})")
+    print(f"Iniciando servidor en http://{host}:{port} (Debug: {debug})")
 
     app.run(host=host, port=port, debug=debug)

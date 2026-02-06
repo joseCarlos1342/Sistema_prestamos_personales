@@ -3,18 +3,19 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/flujo_caja_configuracion.css') }}?v={{ static_version }}">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
 <main class="config-page">
-    <!-- Header Transparente -->
-    <header class="config-page__header premium-header-layout">
-        <div class="premium-header-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+    <!-- Header Premium con Material Symbols -->
+    <header class="config-page__header premium-header-layout animate-in">
+        <div class="premium-header-icon icon-premium animate-in">
+            <span class="material-symbols-outlined">settings</span>
         </div>
-        <div>
-            <h1 class="config-page__title" style="margin-bottom: 0;">Configuración de Flujo de Caja</h1>
-            <p class="config-page__subtitle">Ajusta los parámetros para optimizar tus proyecciones y alertas.</p>
+        <div class="premium-header-content animate-in">
+            <h1 class="page-title">Configuración de Flujo de Caja</h1>
+            <p class="page-subtitle">Ajusta los parámetros para optimizar tus proyecciones y alertas.</p>
         </div>
     </header>
 
@@ -23,20 +24,20 @@
 
     <div class="config-layout">
         <div class="config-main">
-            <section class="config-card">
+            <section class="config-card card-premium">
                 <form id="configForm" method="post" autocomplete="off" class="config-form" novalidate>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     
                     <!-- Sección: Configuración Base -->
-                    <fieldset class="config-form__section">
+                    <fieldset class="config-form__section animate-in">
                         <legend class="config-form__legend">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+                            <span class="material-symbols-outlined">attach_money</span>
                             Configuración Base
                         </legend>
                         
-                        <div class="config-form__group">
+                        <div class="config-form__group animate-in">
                             <label for="saldo_inicial" class="config-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                                <span class="material-symbols-outlined">credit_card</span>
                                 Saldo inicial para cálculos
                             </label>
                             <div class="config-form__input-wrapper">
@@ -44,7 +45,7 @@
                                 <input type="number" 
                                         id="saldo_inicial" 
                                         name="saldo_inicial" 
-                                        class="config-form__input config-form__input--with-prefix"
+                                        class="config-form__input config-form__input--with-prefix input-focus"
                                         step="0.01" 
                                         min="0" 
                                         required 
@@ -52,18 +53,19 @@
                                         placeholder="0.00">
                             </div>
                             <p class="config-form__help">
-                                💡 Tip: Usar $0 permite que el sistema calcule automáticamente.
+                                <span class="material-symbols-outlined">lightbulb</span>
+                                <span>Usar $0 permite que el sistema calcule automáticamente.</span>
                             </p>
                         </div>
 
-                        <div class="config-form__group">
+                        <div class="config-form__group animate-in">
                             <label for="dias_proyeccion" class="config-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                                <span class="material-symbols-outlined">calendar_month</span>
                                 Días de proyección por defecto
                             </label>
                             <select id="dias_proyeccion" 
                                     name="dias_proyeccion" 
-                                    class="config-form__input config-form__input--select"
+                                    class="config-form__input config-form__input--select input-focus"
                                     required>
                                 <option value="30" {% if configuracion.dias_proyeccion == '30' %}selected{% endif %}>30 días (Mensual)</option>
                                 <option value="60" {% if configuracion.dias_proyeccion == '60' %}selected{% endif %}>60 días (Bimestral)</option>
@@ -75,15 +77,15 @@
                     </fieldset>
 
                     <!-- Sección: Configuración de Alertas -->
-                    <fieldset class="config-form__section">
+                    <fieldset class="config-form__section animate-in">
                         <legend class="config-form__legend">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                            <span class="material-symbols-outlined">notifications_active</span>
                             Gestión de Riesgos y Alertas
                         </legend>
                         
-                        <div class="config-form__group">
+                        <div class="config-form__group animate-in">
                             <label for="umbral_deficit" class="config-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                                <span class="material-symbols-outlined">warning</span>
                                 Umbral de déficit operativo
                             </label>
                             <div class="config-form__input-wrapper">
@@ -91,20 +93,21 @@
                                 <input type="number" 
                                         id="umbral_deficit" 
                                         name="umbral_deficit" 
-                                        class="config-form__input config-form__input--with-prefix"
+                                        class="config-form__input config-form__input--with-prefix input-focus"
                                         step="0.01" 
                                         min="1" 
                                         required 
                                         value="{{ configuracion.umbral_deficit }}">
                             </div>
                             <p class="config-form__help">
-                                🚨 Máximo déficit tolerable antes de activar estados de alerta.
+                                <span class="material-symbols-outlined">warning</span>
+                                <span>Máximo déficit tolerable antes de activar estados de alerta.</span>
                             </p>
                         </div>
 
-                        <div class="config-form__group">
+                        <div class="config-form__group animate-in">
                             <label for="umbral_liquidez" class="config-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                <span class="material-symbols-outlined">savings</span>
                                 Umbral de liquidez recomendada
                             </label>
                             <div class="config-form__input-wrapper">
@@ -112,20 +115,26 @@
                                 <input type="number" 
                                         id="umbral_liquidez" 
                                         name="umbral_liquidez" 
-                                        class="config-form__input config-form__input--with-prefix"
+                                        class="config-form__input config-form__input--with-prefix input-focus"
                                         step="0.01" 
                                         min="1" 
                                         required 
                                         value="{{ configuracion.umbral_liquidez }}">
                             </div>
                             <p class="config-form__help">
-                                💚 Nivel óptimo para desembolsos de nuevos préstamos.
+                                <span class="material-symbols-outlined">info</span>
+                                <span>Nivel óptimo para desembolsos de nuevos préstamos.</span>
                             </p>
                         </div>
                     </fieldset>
 
-                    <!-- Espaciador para móvil -->
-                    <div class="config-form__actions-spacer"></div>
+                    <!-- Botón de Acción dentro del Form -->
+                    <div class="config-form__actions animate-in">
+                        <button type="submit" class="config-form__submit btn-shimmer btn-press">
+                            <span>Guardar Configuración</span>
+                            <span class="material-symbols-outlined">save</span>
+                        </button>
+                    </div>
                 </form>
             </section>
         </div>
@@ -135,17 +144,17 @@
                 <summary class="sidebar-header">
                     <div class="sidebar-header__content">
                         <div class="help-icon-circle">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                            <span class="material-symbols-outlined">help</span>
                         </div>
                         <h2>Guía de Configuración</h2>
                     </div>
                     <span class="sidebar-help__arrow">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <span class="material-symbols-outlined">expand_more</span>
                     </span>
                 </summary>
 
                 <div class="sidebar-content">
-                    <div class="sidebar-card sidebar-card--warning">
+                    <div class="sidebar-card sidebar-card--warning animate-in">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">Saldo Inicial</h3>
                         <p>Define el punto de partida real de tu capital antes de las proyecciones automatizadas.</p>
@@ -155,7 +164,7 @@
                         </ul>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--info">
+                    <div class="sidebar-card sidebar-card--info animate-in">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">Visión Proyectada</h3>
                         <p>Ajusta el horizonte de tiempo para tus informes de flujo de caja detallado.</p>
@@ -165,7 +174,7 @@
                         </ul>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--danger">
+                    <div class="sidebar-card sidebar-card--danger animate-in">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">Umbral de Resiliencia</h3>
                         <p>Establece los límites financieros que activarán las alertas de salud del negocio.</p>
@@ -173,16 +182,6 @@
                 </div>
             </details>
         </aside>
-    </div>
-
-    <!-- Botón de Acción Móvil -->
-    <div class="config-form__actions-container">
-        <div class="config-form__actions">
-            <button type="submit" form="configForm" class="config-form__submit">
-                <span>Guardar Configuración</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-            </button>
-        </div>
     </div>
 </main>
 

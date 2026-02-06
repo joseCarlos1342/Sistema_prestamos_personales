@@ -7,13 +7,14 @@
 
 {% block content %}
 <main class="alerts-page">
-    <header class="alerts-page__header premium-header-layout">
-        <div class="premium-header-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+
+    <header class="alerts-page__header premium-header-layout animate-in">
+        <div class="premium-header-icon icon-premium animate-in">
+            <span class="material-symbols-outlined">notifications_active</span>
         </div>
-        <div>
-            <h1 class="alerts-page__title" style="margin-bottom: 0;">Alertas de Flujo de Caja</h1>
-            <p class="alerts-page__subtitle">Monitoreo y gestión de riesgos financieros</p>
+        <div class="premium-header-content animate-in">
+            <h1 class="page-title">Alertas de Flujo de Caja</h1>
+            <p class="page-subtitle">Monitoreo y gestión de riesgos financieros</p>
         </div>
     </header>
 
@@ -22,57 +23,72 @@
 
     {% if alertas %}
         <!-- KPI Cards de Alertas -->
-        <section class="alerts-kpis">
-            <article class="alerts-kpi alerts-kpi--danger">
-                <div class="alerts-kpi__indicator"></div>
-                <div class="alerts-kpi__content">
-                    <span class="alerts-kpi__label">Críticas</span>
-                    <span class="alerts-kpi__value">{{ alertas|selectattr('prioridad', 'equalto', 3)|list|length }}</span>
-                </div>
-                <div class="alerts-kpi__icon"></div>
-            </article>
+        <section class="alerts-kpis-container">
+            <div class="alerts-kpis animate-in">
+                <article class="alerts-kpi alerts-kpi--danger card-premium glass">
+                    <div class="alerts-kpi__indicator"></div>
+                    <div class="alerts-kpi__content">
+                        <span class="alerts-kpi__label">Críticas</span>
+                        <span class="alerts-kpi__value value-premium" data-counter="true">{{ alertas|selectattr('prioridad', 'equalto', 3)|list|length }}</span>
+                    </div>
+                    <div class="alerts-kpi__icon-bg">
+                        <span class="material-symbols-outlined">error</span>
+                    </div>
+                </article>
 
-            <article class="alerts-kpi alerts-kpi--warning">
-                <div class="alerts-kpi__indicator"></div>
-                <div class="alerts-kpi__content">
-                    <span class="alerts-kpi__label">Medias</span>
-                    <span class="alerts-kpi__value">{{ alertas|selectattr('prioridad', 'equalto', 2)|list|length }}</span>
-                </div>
-                <div class="alerts-kpi__icon"></div>
-            </article>
+                <article class="alerts-kpi alerts-kpi--warning card-premium glass">
+                    <div class="alerts-kpi__indicator"></div>
+                    <div class="alerts-kpi__content">
+                        <span class="alerts-kpi__label">Medias</span>
+                        <span class="alerts-kpi__value value-premium" data-counter="true">{{ alertas|selectattr('prioridad', 'equalto', 2)|list|length }}</span>
+                    </div>
+                    <div class="alerts-kpi__icon-bg">
+                        <span class="material-symbols-outlined">warning</span>
+                    </div>
+                </article>
 
-            <article class="alerts-kpi alerts-kpi--success">
-                <div class="alerts-kpi__indicator"></div>
-                <div class="alerts-kpi__content">
-                    <span class="alerts-kpi__label">Bajas / Oportunidades</span>
-                    <span class="alerts-kpi__value">{{ alertas|selectattr('prioridad', 'equalto', 1)|list|length }}</span>
-                </div>
-                <div class="alerts-kpi__icon"></div>
-            </article>
+                <article class="alerts-kpi alerts-kpi--success card-premium glass">
+                    <div class="alerts-kpi__indicator"></div>
+                    <div class="alerts-kpi__content">
+                        <span class="alerts-kpi__label">Optimización</span>
+                        <span class="alerts-kpi__value value-premium" data-counter="true">{{ alertas|selectattr('prioridad', 'equalto', 1)|list|length }}</span>
+                    </div>
+                    <div class="alerts-kpi__icon-bg">
+                        <span class="material-symbols-outlined">rocket_launch</span>
+                    </div>
+                </article>
+            </div>
         </section>
 
         {% set alertas_criticas = alertas|selectattr('prioridad', 'equalto', 3)|list %}
         {% set alertas_medias = alertas|selectattr('prioridad', 'equalto', 2)|list %}
         {% set alertas_bajas = alertas|selectattr('prioridad', 'equalto', 1)|list %}
 
+
         <!-- Secciones de Alertas -->
         <div class="alerts-list">
             {% if alertas_criticas %}
-            <section class="alerts-group">
+            <section class="alerts-group animate-in">
                 <div class="alerts-group__grid">
                     {% for alerta in alertas_criticas %}
-                    <article class="alert-row alert-row--danger">
+                    <article class="alert-row alert-row--danger card-premium animate-in">
                         <div class="alert-row__indicator"></div>
                         <div class="alert-row__header">
-                            <span class="alert-row__type">CRÍTICA</span>
-                            <time class="alert-row__date">{{ alerta.fecha_alerta }}</time>
+                            <div class="alert-row__badge alert-row__badge--danger">
+                                <span class="material-symbols-outlined">error</span>
+                                <span>CRÍTICA</span>
+                            </div>
+                            <time class="alert-row__date">
+                                <span class="material-symbols-outlined">calendar_today</span>
+                                {{ alerta.fecha_alerta }}
+                            </time>
                         </div>
                         <div class="alert-row__body">
                             <h3 class="alert-row__title">{{ alerta.titulo }}</h3>
                             <p class="alert-row__message">{{ alerta.mensaje }}</p>
                             {% if alerta.monto_involucrado %}
-                            <div class="alert-row__monto">
-                                <span class="monto-label">Monto involucrado:</span>
+                            <div class="alert-row__monto glass">
+                                <span class="monto-label">Impacto financiero:</span>
                                 <span class="monto-value">${{ "{:,.2f}".format(alerta.monto_involucrado) }}</span>
                             </div>
                             {% endif %}
@@ -80,9 +96,15 @@
                         <footer class="alert-row__actions">
                             <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary">✓ Marcar leída</button>
+                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
+                                    <span class="material-symbols-outlined">done_all</span>
+                                    <span>Marcar leída</span>
+                                </button>
                             </form>
-                            <a href="{{ url_for('cashflow.flujo_caja_analizar_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary">🔍 Analizar</a>
+                            <a href="{{ url_for('cashflow.flujo_caja_analizar_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary btn-shimmer btn-press">
+                                <span class="material-symbols-outlined">analytics</span>
+                                <span>Analizar</span>
+                            </a>
                         </footer>
                     </article>
                     {% endfor %}
@@ -91,21 +113,27 @@
             {% endif %}
 
             {% if alertas_medias %}
-            <section class="alerts-group">
+            <section class="alerts-group animate-in">
                 <div class="alerts-group__grid">
                     {% for alerta in alertas_medias %}
-                    <article class="alert-row alert-row--warning">
+                    <article class="alert-row alert-row--warning card-premium animate-in">
                         <div class="alert-row__indicator"></div>
                         <div class="alert-row__header">
-                            <span class="alert-row__type">MEDIA</span>
-                            <time class="alert-row__date">{{ alerta.fecha_alerta }}</time>
+                            <div class="alert-row__badge alert-row__badge--warning">
+                                <span class="material-symbols-outlined">warning</span>
+                                <span>MEDIA</span>
+                            </div>
+                            <time class="alert-row__date">
+                                <span class="material-symbols-outlined">calendar_today</span>
+                                {{ alerta.fecha_alerta }}
+                            </time>
                         </div>
                         <div class="alert-row__body">
                             <h3 class="alert-row__title">{{ alerta.titulo }}</h3>
                             <p class="alert-row__message">{{ alerta.mensaje }}</p>
                             {% if alerta.monto_involucrado %}
-                            <div class="alert-row__monto">
-                                <span class="monto-label">Monto involucrado:</span>
+                            <div class="alert-row__monto glass">
+                                <span class="monto-label">Monto en observación:</span>
                                 <span class="monto-value">${{ "{:,.2f}".format(alerta.monto_involucrado) }}</span>
                             </div>
                             {% endif %}
@@ -113,9 +141,15 @@
                         <footer class="alert-row__actions">
                             <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary">✓ Marcar leída</button>
+                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
+                                    <span class="material-symbols-outlined">done_all</span>
+                                    <span>Marcar leída</span>
+                                </button>
                             </form>
-                            <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="alerts-card-btn alerts-card-btn--primary">📅 Ver detalle</a>
+                            <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="alerts-card-btn alerts-card-btn--primary btn-shimmer btn-press">
+                                <span class="material-symbols-outlined">visibility</span>
+                                <span>Ver detalle</span>
+                            </a>
                         </footer>
                     </article>
                     {% endfor %}
@@ -124,21 +158,27 @@
             {% endif %}
 
             {% if alertas_bajas %}
-            <section class="alerts-group">
+            <section class="alerts-group animate-in">
                 <div class="alerts-group__grid">
                     {% for alerta in alertas_bajas %}
-                    <article class="alert-row alert-row--success">
+                    <article class="alert-row alert-row--success card-premium animate-in">
                         <div class="alert-row__indicator"></div>
                         <div class="alert-row__header">
-                            <span class="alert-row__type">BAJA</span>
-                            <time class="alert-row__date">{{ alerta.fecha_alerta }}</time>
+                            <div class="alert-row__badge alert-row__badge--success">
+                                <span class="material-symbols-outlined">rocket_launch</span>
+                                <span>OPORTUNIDAD</span>
+                            </div>
+                            <time class="alert-row__date">
+                                <span class="material-symbols-outlined">calendar_today</span>
+                                {{ alerta.fecha_alerta }}
+                            </time>
                         </div>
                         <div class="alert-row__body">
                             <h3 class="alert-row__title">{{ alerta.titulo }}</h3>
                             <p class="alert-row__message">{{ alerta.mensaje }}</p>
                             {% if alerta.monto_involucrado %}
-                            <div class="alert-row__monto">
-                                <span class="monto-label">Monto disponible:</span>
+                            <div class="alert-row__monto glass">
+                                <span class="monto-label">Capital disponible:</span>
                                 <span class="monto-value monto-value--positive">${{ "{:,.2f}".format(alerta.monto_involucrado) }}</span>
                             </div>
                             {% endif %}
@@ -146,9 +186,15 @@
                         <footer class="alert-row__actions">
                             <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary">✓ Marcar leída</button>
+                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
+                                    <span class="material-symbols-outlined">done_all</span>
+                                    <span>Marcar leída</span>
+                                </button>
                             </form>
-                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary">💰 Invertir</a>
+                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary btn-shimmer btn-press">
+                                <span class="material-symbols-outlined">add_circle</span>
+                                <span>Invertir</span>
+                            </a>
                         </footer>
                     </article>
                     {% endfor %}
@@ -157,38 +203,56 @@
             {% endif %}
         </div>
 
+
     {% else %}
-        <section class="alerts-empty">
-            <div class="alerts-empty__icon">✅</div>
+        <section class="alerts-empty card-premium animate-in">
+            <div class="alerts-empty__icon-outer">
+                <span class="material-symbols-outlined">check_circle</span>
+            </div>
             <h2 class="alerts-empty__title">Sin alertas activas</h2>
             <p class="alerts-empty__message">Todo está en orden con el flujo de caja proyectado.</p>
             <div class="alerts-empty__actions">
-                <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-main">Ver flujo detallado</a>
-                <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="btn-sub">Panel de Control</a>
+                <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-primary btn-shimmer btn-press">
+                    <span class="material-symbols-outlined">calendar_view_month</span>
+                    <span>Ver flujo detallado</span>
+                </a>
+                <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="btn-secondary btn-press">
+                    <span class="material-symbols-outlined">dashboard</span>
+                    <span>Panel de Control</span>
+                </a>
             </div>
         </section>
     {% endif %}
 
     <!-- Panel de Información -->
-    <aside class="alerts-info">
-        <h3 class="alerts-info__title">ℹ️ Guía de Alertas</h3>
+    <aside class="alerts-info animate-in">
+        <h3 class="alerts-info__title">
+            <span class="material-symbols-outlined">info</span>
+            Guía de Alertas
+        </h3>
         <div class="alerts-info__grid">
-            <article class="info-card">
-                <span class="info-card__icon">🔴</span>
+            <article class="info-card card-premium glass animate-in">
+                <div class="info-card__icon-wrap info-card__icon-wrap--danger">
+                    <span class="material-symbols-outlined">error</span>
+                </div>
                 <div class="info-card__content">
                     <h4>Críticas</h4>
                     <p>Déficits proyectados que requieren acción inmediata.</p>
                 </div>
             </article>
-            <article class="info-card">
-                <span class="info-card__icon">🟡</span>
+            <article class="info-card card-premium glass animate-in">
+                <div class="info-card__icon-wrap info-card__icon-wrap--warning">
+                    <span class="material-symbols-outlined">warning</span>
+                </div>
                 <div class="info-card__content">
                     <h4>Liquidez</h4>
                     <p>Saldos por debajo del umbral recomendado.</p>
                 </div>
             </article>
-            <article class="info-card">
-                <span class="info-card__icon">🟢</span>
+            <article class="info-card card-premium glass animate-in">
+                <div class="info-card__icon-wrap info-card__icon-wrap--success">
+                    <span class="material-symbols-outlined">rocket_launch</span>
+                </div>
                 <div class="info-card__content">
                     <h4>Oportunidades</h4>
                     <p>Excesos de liquidez listos para reinversión.</p>
@@ -196,12 +260,12 @@
             </article>
         </div>
         <footer class="alerts-info__footer">
-            <a href="{{ url_for('cashflow.flujo_caja_configuracion') }}" class="btn-config">
-                <span class="btn-config__icon">⚙️</span>
+            <a href="{{ url_for('cashflow.flujo_caja_configuracion') }}" class="btn-config btn-press">
+                <span class="material-symbols-outlined">settings</span>
                 <span class="btn-config__text">Configurar umbrales</span>
             </a>
-            <a href="{{ url_for('cashflow.flujo_caja_movimiento') }}" class="btn-config">
-                <span class="btn-config__icon">➕</span>
+            <a href="{{ url_for('cashflow.flujo_caja_movimiento') }}" class="btn-config btn-press">
+                <span class="material-symbols-outlined">add_circle</span>
                 <span class="btn-config__text">Nuevo movimiento</span>
             </a>
         </footer>

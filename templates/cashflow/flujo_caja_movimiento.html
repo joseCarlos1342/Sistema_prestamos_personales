@@ -8,9 +8,9 @@
 {% block content %}
 <main class="movement-page">
     <!-- HEADER UNIFICADO -->
-    <header class="premium-header-layout">
-        <div class="premium-header-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    <header class="premium-header-layout animate-in">
+        <div class="premium-header-icon icon-premium">
+            <span class="material-symbols-outlined">add_circle</span>
         </div>
         <div class="premium-header-content">
             <h1 class="page-title">Registrar Movimiento</h1>
@@ -23,83 +23,83 @@
 
     <div class="movement-layout">
         <!-- FORMULARIO PRINCIPAL -->
-        <section class="movement-form-card">
+        <section class="movement-form-card card-premium animate-in">
             <form id="movementForm" method="post" autocomplete="off" class="movement-form" novalidate>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 
-                <fieldset class="movement-form__section">
+                <fieldset class="movement-form__section animate-in">
                     <legend class="movement-form__legend">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span class="material-symbols-outlined">description</span>
                         Detalles del Registro
                     </legend>
 
-                    <div class="movement-form__group">
+                    <div class="movement-form__group animate-in">
                         <label for="fecha_movimiento" class="movement-form__label">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                            <span class="material-symbols-outlined">calendar_today</span>
                             Fecha Estimada
                         </label>
-                        <input type="date" id="fecha_movimiento" name="fecha_movimiento" class="movement-form__input" required 
+                        <input type="text" id="fecha_movimiento" name="fecha_movimiento" class="movement-form__input datepicker-shadcn input-focus" required 
                                value="{{ request.form.fecha_movimiento if request.form.fecha_movimiento is defined else '' }}"
                                min="{{ fecha_minima }}">
                         <p class="movement-form__help">¿Cuándo ocurrirá este movimiento?</p>
                     </div>
 
                     <div class="movement-form__row">
-                        <div class="movement-form__group">
+                        <div class="movement-form__group animate-in">
                             <label for="tipo_movimiento" class="movement-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                                <span class="material-symbols-outlined">swap_vert</span>
                                 Tipo
                             </label>
-                            <select id="tipo_movimiento" name="tipo_movimiento" class="movement-form__select" required>
+                            <select id="tipo_movimiento" name="tipo_movimiento" class="movement-form__select input-focus" required>
                                 <option value="">Seleccione el tipo</option>
                                 <option value="INGRESO" {% if request.form.tipo_movimiento == 'INGRESO' %}selected{% endif %}>💰 Ingreso</option>
                                 <option value="EGRESO" {% if request.form.tipo_movimiento == 'EGRESO' %}selected{% endif %}>💸 Egreso</option>
                             </select>
                         </div>
 
-                        <div class="movement-form__group">
+                        <div class="movement-form__group animate-in">
                             <label for="monto" class="movement-form__label">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+                                <span class="material-symbols-outlined">payments</span>
                                 Monto
                             </label>
                             <div class="movement-form__input-wrapper">
                                 <span class="movement-form__prefix">$</span>
-                                <input type="number" id="monto" name="monto" class="movement-form__input movement-form__input--with-prefix"
+                                <input type="number" id="monto" name="monto" class="movement-form__input movement-form__input--with-prefix input-focus"
                                        step="0.01" min="1" required placeholder="0.00"
                                        value="{{ request.form.monto if request.form.monto is defined else '' }}">
                             </div>
                         </div>
                     </div>
 
-                    <div class="movement-form__group">
+                    <div class="movement-form__group animate-in">
                         <label for="concepto" class="movement-form__label">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" x2="17" y1="10" y2="4"/><line x1="7" x2="7" y1="20" y2="14"/><circle cx="17" cy="14" r="3"/><circle cx="7" cy="10" r="3"/></svg>
+                            <span class="material-symbols-outlined">label</span>
                             Concepto / Motivo
                         </label>
-                        <input type="text" id="concepto" name="concepto" class="movement-form__input" required 
+                        <input type="text" id="concepto" name="concepto" class="movement-form__input input-focus" required 
                                placeholder="Ej: Pago de servicios, Alquiler, etc."
                                value="{{ request.form.concepto if request.form.concepto is defined else '' }}">
                     </div>
 
-                    <div class="movement-form__group">
+                    <div class="movement-form__group animate-in">
                         <label for="cliente_nombre" class="movement-form__label">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <span class="material-symbols-outlined">person</span>
                             Asociar a Cliente <span class="movement-form__optional">(opcional)</span>
                         </label>
-                        <input type="text" id="cliente_nombre" name="cliente_nombre" class="movement-form__input"
+                        <input type="text" id="cliente_nombre" name="cliente_nombre" class="movement-form__input input-focus"
                                placeholder="Nombre del cliente relacionado"
                                value="{{ request.form.cliente_nombre if request.form.cliente_nombre is defined else '' }}">
                     </div>
                 </fieldset>
 
                 <!-- RECURRENCIA -->
-                <fieldset class="movement-form__section movement-form__section--recurrence">
+                <fieldset class="movement-form__section movement-form__section--recurrence animate-in">
                     <legend class="movement-form__legend">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                        <span class="material-symbols-outlined">autorenew</span>
                         ¿Es un pago recurrente?
                     </legend>
 
-                    <div class="movement-form__toggle-card">
+                    <div class="movement-form__toggle-card animate-in">
                         <div class="toggle-card__info">
                             <span class="toggle-card__title">Activar Recurrencia</span>
                             <span class="toggle-card__description">Se repetirá según el periodo elegido</span>
@@ -116,7 +116,7 @@
                         <div class="movement-form__row">
                             <div class="movement-form__group">
                                 <label for="frecuencia_recurrencia" class="movement-form__label">Frecuencia</label>
-                                <select id="frecuencia_recurrencia" name="frecuencia_recurrencia" class="movement-form__select">
+                                <select id="frecuencia_recurrencia" name="frecuencia_recurrencia" class="movement-form__select input-focus">
                                     <option value="">Seleccione</option>
                                     <option value="semanal" {% if request.form.frecuencia_recurrencia == 'semanal' %}selected{% endif %}>Semanal</option>
                                     <option value="quincenal" {% if request.form.frecuencia_recurrencia == 'quincenal' %}selected{% endif %}>Quincenal</option>
@@ -126,7 +126,7 @@
 
                             <div class="movement-form__group">
                                 <label for="fecha_fin_recurrencia" class="movement-form__label">Fecha Límite</label>
-                                <input type="date" id="fecha_fin_recurrencia" name="fecha_fin_recurrencia" class="movement-form__input"
+                                <input type="text" id="fecha_fin_recurrencia" name="fecha_fin_recurrencia" class="movement-form__input datepicker-shadcn input-focus"
                                        value="{{ request.form.fecha_fin_recurrencia if request.form.fecha_fin_recurrencia is defined else '' }}">
                             </div>
                         </div>
@@ -136,7 +136,7 @@
                 <!-- OBSERVACIONES -->
                 <div class="movement-form__group">
                     <label for="observaciones" class="movement-form__label">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span class="material-symbols-outlined">notes</span>
                         Notas Adicionales <span class="movement-form__optional">(opcional)</span>
                     </label>
                     <textarea id="observaciones" name="observaciones" class="movement-form__textarea"
@@ -145,49 +145,82 @@
             </form>
         </section>
 
-        <!-- PANEL DE AYUDA / CONSEJOS -->
-        <aside class="movement-help">
-            <details id="helpAccordion" class="movement-help__accordion">
+        <!-- PANEL DE AYUDA / VISTA PREVIA -->
+        <aside class="movement-sidebar">
+            <!-- VISTA PREVIA DINÁMICA -->
+            <div class="movement-preview-card card-premium animate-in" id="movementPreview">
+                <div class="preview-header">
+                    <h3>Vista Previa</h3>
+                    <div id="previewBadge" class="preview-badge">Esperando...</div>
+                </div>
+                
+                <div class="preview-balance dark-always animate-in">
+                    <div class="preview-glow"></div>
+                    <p class="preview-label" id="previewTypeTitle">Monto del Movimiento</p>
+                    <div class="preview-amount value-premium">
+                        <span class="currency">$</span>
+                        <span id="previewAmountDisplay" class="kpi-value" data-counter="true">0.00</span>
+                    </div>
+                </div>
+
+                <div class="preview-details">
+                    <div class="preview-row animate-in">
+                        <span class="label">Concepto:</span>
+                        <span class="value" id="previewConceptDisplay">---</span>
+                    </div>
+                    <div class="preview-row animate-in">
+                        <span class="label">Fecha:</span>
+                        <span class="value" id="previewDateDisplay">---</span>
+                    </div>
+                </div>
+
+                <div class="preview-impact animate-in" id="previewImpactSection">
+                    <span class="impact-label">Saldo Proyectado</span>
+                    <div class="impact-value" id="previewProjectedBalance">
+                        <span class="currency">$</span>
+                        <span id="projectedBalanceDisplay">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ACORDEÓN DE AYUDA -->
+            <details id="helpAccordion" class="movement-help__accordion animate-in">
                 <summary class="movement-help__header">
                     <div class="movement-help__header-content">
                         <div class="help-icon-circle">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                            <span class="material-symbols-outlined">lightbulb</span>
                         </div>
                         <h2 class="movement-help__title">Guía de Segmentación</h2>
                     </div>
                     <span class="movement-help__arrow">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <span class="material-symbols-outlined">expand_more</span>
                     </span>
                 </summary>
 
                 <div class="movement-help__content">
-                    <article class="movement-help__card movement-help__card--success">
-                        <div class="movement-help__card-indicator"></div>
-                        <h3 class="movement-help__card-title">📈 Ingresos</h3>
+                    <article class="movement-help__card movement-help__card--success animate-in">
+                        <h3 class="movement-help__card-title">
+                            <span class="material-symbols-outlined">trending_up</span>
+                            Ingresos
+                        </h3>
                         <ul class="movement-help__list">
                             <li>Cobros extraordinarios</li>
                             <li>Aportes de capital</li>
                             <li>Retornos confirmados</li>
                         </ul>
                     </article>
+                </div>
 
-                    <article class="movement-help__card movement-help__card--danger">
-                        <div class="movement-help__card-indicator"></div>
-                        <h3 class="movement-help__card-title">📉 Egresos</h3>
+                <div class="movement-help__content">
+                    <article class="movement-help__card movement-help__card--danger animate-in">
+                        <h3 class="movement-help__card-title">
+                            <span class="material-symbols-outlined">trending_down</span>
+                            Egresos
+                        </h3>
                         <ul class="movement-help__list">
                             <li>Pago de proveedores</li>
                             <li>Alquileres y nómina</li>
                             <li>Gastos no previstos</li>
-                        </ul>
-                    </article>
-
-                    <article class="movement-help__card movement-help__card--info">
-                        <div class="movement-help__card-indicator"></div>
-                        <h3 class="movement-help__card-title">🔄 Recurrencia</h3>
-                        <ul class="movement-help__list">
-                            <li>Servicios fijos mensuales</li>
-                            <li>Mantenimiento periódico</li>
-                            <li>Suscripciones operativas</li>
                         </ul>
                     </article>
                 </div>
@@ -196,10 +229,10 @@
     </div>
 
     <!-- ACCIÓN FINAL -->
-    <div class="movement-form__actions-container">
-        <button type="submit" form="movementForm" class="movement-form__submit">
+    <div class="movement-form__actions-container animate-in">
+        <button type="submit" form="movementForm" class="movement-form__submit btn-primary btn-shimmer btn-press">
             <span>Registrar Movimiento</span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            <span class="material-symbols-outlined" style="font-weight: 700;">arrow_forward</span>
         </button>
     </div>
 </main>
@@ -246,6 +279,100 @@ document.addEventListener('DOMContentLoaded', function() {
 
     handleAccordionResponsive();
     window.addEventListener('resize', handleAccordionResponsive);
+
+    // ==========================================
+    // LÓGICA DE VISTA PREVIA EN TIEMPO REAL
+    // ==========================================
+    const inputs = {
+        monto: document.getElementById('monto'),
+        tipo: document.getElementById('tipo_movimiento'),
+        concepto: document.getElementById('concepto'),
+        fecha: document.getElementById('fecha_movimiento')
+    };
+
+    const currentBalance = {{ resumen.saldo_inicial | default(0) }};
+
+    const preview = {
+        card: document.getElementById('movementPreview'),
+        badge: document.getElementById('previewBadge'),
+        amount: document.getElementById('previewAmountDisplay'),
+        concept: document.getElementById('previewConceptDisplay'),
+        date: document.getElementById('previewDateDisplay'),
+        typeTitle: document.getElementById('previewTypeTitle'),
+        projectedBalance: document.getElementById('projectedBalanceDisplay'),
+        projectedContainer: document.getElementById('previewProjectedBalance')
+    };
+
+    function updatePreview() {
+        const montoRaw = inputs.monto.value;
+        const monto = parseFloat(montoRaw) || 0;
+        const tipo = inputs.tipo.value;
+        const concepto = inputs.concepto.value.trim();
+        const fecha = inputs.fecha.value;
+
+        // Formateador de moneda
+        const formatter = new Intl.NumberFormat('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        // Actualizar Monto con animación de GSAP (usando el orquestador global si existe)
+        if (window.GSAPPremium && window.GSAPPremium.animateCounters) {
+            preview.amount.textContent = formatter.format(monto);
+        } else {
+            preview.amount.textContent = formatter.format(monto);
+        }
+
+        // Actualizar Concepto y Fecha con mejor legibilidad
+        preview.concept.textContent = concepto || '---';
+        preview.date.textContent = fecha ? new Date(fecha).toLocaleDateString() : '---';
+
+        // Actualizar Estados (Colores/Glow)
+        preview.card.classList.remove('state-income', 'state-expense');
+        
+        let projected = currentBalance;
+        
+        if (tipo === 'INGRESO') {
+            preview.card.classList.add('state-income');
+            preview.badge.textContent = 'Ingreso Proyectado';
+            preview.typeTitle.textContent = 'Monto a Ingresar';
+            projected += monto;
+        } else if (tipo === 'EGRESO') {
+            preview.card.classList.add('state-expense');
+            preview.badge.textContent = 'Egreso Proyectado';
+            preview.typeTitle.textContent = 'Monto a Retirar';
+            projected -= monto;
+        } else {
+            preview.badge.textContent = 'Esperando...';
+            preview.typeTitle.textContent = 'Monto del Movimiento';
+        }
+
+        // Actualizar Saldo Proyectado
+        preview.projectedBalance.textContent = formatter.format(projected);
+        preview.projectedContainer.classList.remove('positive', 'negative');
+        if (projected > 0) preview.projectedContainer.classList.add('positive');
+        else if (projected < 0) preview.projectedContainer.classList.add('negative');
+
+        // Feedback visual tipo "pulse" al cambiar monto
+        if (monto > 0 && typeof gsap !== 'undefined') {
+            gsap.to('.preview-balance', {
+                borderColor: tipo === 'INGRESO' ? 'hsla(158, 64%, 52%, 0.5)' : (tipo === 'EGRESO' ? 'hsla(0, 84%, 60%, 0.5)' : 'hsla(217, 91%, 60%, 0.5)'),
+                duration: 0.3,
+                yoyo: true,
+                repeat: 1
+            });
+        }
+    }
+
+    // Bind events
+    Object.values(inputs).forEach(input => {
+        if (!input) return;
+        input.addEventListener('input', updatePreview);
+        input.addEventListener('change', updatePreview);
+    });
+
+    // Initial update
+    updatePreview();
 });
 </script>
 {% endblock %}

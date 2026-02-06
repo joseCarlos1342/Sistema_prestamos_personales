@@ -64,6 +64,10 @@
   overflow: hidden;
 }
 
+.health-panel::before {
+  display: none !important;
+}
+
 .health-panel__indicator {
   position: absolute;
   left: 0;
@@ -746,6 +750,18 @@
   text-decoration: none;
   overflow: hidden;
   transition: all var(--dur-fast) var(--ease-standard);
+  outline: none; /* Remove focus outline */
+}
+
+.action-card:focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+/* Remove outline from nested icon */
+.action-card .icon-premium {
+  outline: none;
+  pointer-events: none; /* Icon should not receive focus */
 }
 
 .action-card::before {
@@ -867,9 +883,8 @@
     flex-shrink: 0;
   }
 
-  .health-panel__icon svg {
-    width: 24px;
-    height: 24px;
+  .health-panel__icon span.material-symbols-outlined {
+    font-size: 24px !important;
   }
 
   .health-panel__content {
@@ -889,55 +904,71 @@
     margin-top: var(--space-1);
   }
 
-  /* --- KPI Cards móvil (grid 2 columnas, layout vertical) --- */
+  /* --- KPI Cards móvil (Carrusel Horizontal OBLIGATORIO) --- */
   .cashflow-kpis {
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-3);
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: var(--space-4);
+    padding: var(--space-2) 0 var(--space-6) 0; /* No external horizontal padding, rely on children/gap */
+    margin: 0; /* Strictly no negative margins as per Rule 189 */
+    scrollbar-width: none;
   }
-
+ 
+  .cashflow-kpis::-webkit-scrollbar {
+    display: none;
+  }
+ 
   .cashflow-kpi {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-3);
+    flex: 0 0 80%; /* Slightly smaller width */
+    scroll-snap-align: center;
+    display: grid;
+    grid-template-areas: 
+      "icon value"
+      "label label";
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
     padding: var(--space-4);
     border-radius: var(--radius-xl);
   }
-
+ 
   .cashflow-kpi__indicator {
     display: none;
   }
-
+ 
   .cashflow-kpi__icon {
+    grid-area: icon;
     width: 36px;
     height: 36px;
     border-radius: var(--radius-lg);
-    order: -1;
+    margin: 0;
   }
-
-  .cashflow-kpi__icon svg {
-    width: 20px;
-    height: 20px;
+ 
+  .cashflow-kpi__icon span.material-symbols-outlined {
+    font-size: 20px !important;
   }
-
+ 
   .cashflow-kpi__content {
-    width: 100%;
+    display: contents; /* Allows children to be direct grid items */
   }
-
+ 
   .cashflow-kpi__label {
+    grid-area: label;
     font-size: 0.65rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    line-height: 1.3;
+    color: var(--color-muted);
+    opacity: 0.8;
   }
-
+ 
   .cashflow-kpi__value {
-    /* clamp(min, preferred, max) - escala dinámicamente según viewport */
-    font-size: clamp(0.85rem, 4vw, 1.125rem);
-    font-weight: 700;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-      monospace;
-    letter-spacing: -0.02em;
-    margin-top: var(--space-1);
+    grid-area: value;
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin: 0;
   }
 
   /* --- Metrics Section móvil --- */
@@ -970,7 +1001,8 @@
   /* --- Metrics Grid móvil (2 columnas con indicador lateral) --- */
   .metrics-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-3);
+    gap: var(--space-4); /* Increased gap for better spacing */
+    padding-bottom: var(--space-4); /* Prevent shadow clipping */
   }
 
   .metric-item {
@@ -1072,13 +1104,13 @@
     flex-direction: row;
     gap: var(--space-3);
     overflow-x: auto;
-    padding: var(--space-2);
-    margin: calc(-1 * var(--space-2));
-    margin-bottom: 0;
+    padding: var(--space-2) 0 var(--space-4) 0; /* Consistent with KPIs */
+    margin: 0; /* Strictly no negative margins */
     scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     -ms-overflow-style: none;
+    padding-bottom: var(--space-4); /* Spacing for shadows */
   }
 
   .actions-grid::-webkit-scrollbar {
@@ -1086,17 +1118,9 @@
   }
 
   .action-card {
-    flex: 0 0 auto;
+    flex: 0 0 75%; /* Optimized for mobile viewing */
+    scroll-snap-align: center;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    min-width: 100px;
-    height: 90px;
-    padding: var(--space-3);
-    gap: var(--space-2);
-    border-radius: var(--radius-xl);
-    scroll-snap-align: start;
   }
 
   .action-card::before {
@@ -1110,9 +1134,8 @@
     background: transparent;
   }
 
-  .action-card__icon svg {
-    width: 24px;
-    height: 24px;
+  .action-card__icon span.material-symbols-outlined {
+    font-size: 24px !important;
   }
 
   .action-card__content {

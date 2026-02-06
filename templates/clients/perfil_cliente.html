@@ -3,6 +3,12 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/perfil_cliente.css') }}?v={{ static_version }}">
+<!-- Core Premium Resources -->
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/premium-effects.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/core/_motion.css') }}?v={{ static_version }}">
+<!-- GSAP & Orchestrator -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="{{ url_for('static', filename='js/core/gsap-premium.js') }}?v={{ static_version }}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -15,19 +21,19 @@
              LEFT COLUMN CONTENT (Unwrapped for Grid Alignment)
              ======================================== -->
             <!-- Section Header with Title and Filters -->
-            <div class="section-header">
+            <div class="section-header animate-in">
                 <div class="premium-header-layout">
-                    <div class="premium-header-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                    <div class="premium-header-icon icon-premium animate-in">
+                        <span class="material-symbols-outlined">receipt_long</span>
                     </div>
-                    <div>
+                    <div class="animate-in">
                         <h1 class="section-header__title" style="margin-bottom: 0;">Préstamos Registrados</h1>
                         <p class="section-header__subtitle">Historial de transacciones y estado actual</p>
                     </div>
                 </div>
                 
                 <!-- Filter Tabs -->
-                <div class="filter-tabs" role="tablist" aria-label="Filtrar préstamos por estado">
+                <div class="filter-tabs animate-in" role="tablist" aria-label="Filtrar préstamos por estado">
                     <button class="filter-tab filter-tab--active" 
                             data-filter="todos" 
                             role="tab" 
@@ -44,9 +50,9 @@
             </div>
 
             <!-- Loans List -->
-            <div class="loans-list">
+            <div class="loans-list animate-in">
                 {% for p in prestamos %}
-                <article class="loan-card {% if p.estado == 'Pagado' %}loan-card--paid{% endif %} {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}loan-card--has-schedule{% endif %}" 
+                <article class="loan-card card-premium no-hover-animation {% if p.estado == 'Pagado' %}loan-card--paid{% endif %} {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}loan-card--has-schedule{% endif %}" 
                          data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'pendiente' }}"
                          data-prestamo-id="{{ p.id }}"
                          data-has-schedule="{{ 'true' if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 else 'false' }}">
@@ -86,10 +92,17 @@
                             </div>
                             <div class="loan-card__amount">
                                 <span class="loan-card__amount-label">Saldo</span>
-                                <span class="loan-card__amount-value loan-card__amount-value--balance {% if p.saldo == 0 %}loan-card__amount-value--zero{% endif %}">
+                                <span class="loan-card__amount-value loan-card__amount-value--balance card-value {% if p.saldo == 0 %}loan-card__amount-value--zero{% endif %}">
                                     ${{ "{:,.2f}".format(p.saldo) }}
                                 </span>
                             </div>
+                            <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}" 
+                               class="loan-card__action-btn btn-shimmer btn-press" 
+                               title="Ver historial de abonos"
+                               onclick="event.stopPropagation();">
+                                <span class="material-symbols-outlined">history</span>
+                                <span class="loan-card__action-text">Historial</span>
+                            </a>
                             {% if p.cuotas_proyectadas and p.cuotas_proyectadas|length > 0 %}
                             <button class="loan-card__toggle" aria-label="Expandir detalles">
                                 <span class="material-symbols-outlined">expand_more</span>
@@ -106,7 +119,7 @@
                         
                         <!-- DESKTOP VIEW: Table (Hidden on Mobile) -->
                         <div class="schedule-desktop-view">
-                            <div class="table-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px;">
+                            <div class="table-container">
                                 <table class="payment-schedule" style="min-width: 600px;">
                                     <thead>
                                         <tr>
@@ -207,9 +220,9 @@
         <!-- ========================================
              RIGHT COLUMN: Profile Sidebar
              ======================================== -->
-        <aside class="profile-sidebar">
+        <aside class="profile-sidebar animate-in">
             <!-- Client Profile Card -->
-            <div class="client-profile">
+            <div class="client-profile card-premium glass">
                 <div class="client-avatar">
                     <div class="client-avatar__image client-avatar__image--icon">
                         <span class="material-symbols-outlined">person</span>
@@ -228,7 +241,7 @@
             </div>
 
             <!-- Financial Health Section -->
-            <div class="financial-health">
+            <div class="financial-health card-premium glass">
                 <h3 class="financial-health__title">
                     <span class="material-symbols-outlined">monitoring</span>
                     Salud Financiera
@@ -238,39 +251,38 @@
                     <div class="stat-row">
                         <div class="stat-row__content">
                             <span class="stat-row__label">Total Prestado</span>
-                            <span class="stat-row__value">${{ "{:,.2f}".format(total_prestado) }}</span>
+                            <span class="stat-row__value value-premium">${{ "{:,.2f}".format(total_prestado) }}</span>
                         </div>
-                        <div class="stat-row__icon">
+                        <div class="stat-row__icon icon-premium">
                             <span class="material-symbols-outlined">account_balance_wallet</span>
                         </div>
                     </div>
-
                     <!-- Total Abonado -->
                     <div class="stat-row">
                         <div class="stat-row__content">
                             <span class="stat-row__label">Total Abonado</span>
-                            <span class="stat-row__value stat-row__value--success">${{ "{:,.2f}".format(total_abonado) }}</span>
+                            <span class="stat-row__value value-premium value-premium--success">${{ "{:,.2f}".format(total_abonado) }}</span>
                         </div>
-                        <div class="stat-row__icon stat-row__icon--success">
+                        <div class="stat-row__icon icon-premium icon-premium--success">
                             <span class="material-symbols-outlined">payments</span>
                         </div>
                     </div>
 
                     <!-- Mini Stats Grid -->
                     <div class="stat-mini-grid">
-                        <div class="stat-mini">
+                        <div class="stat-mini card-premium glass--subtle">
                             <span class="stat-mini__label">Saldo Pendiente</span>
-                            <span class="stat-mini__value">${{ "{:,.2f}".format(total_pendiente) }}</span>
+                            <span class="stat-mini__value card-value">${{ "{:,.2f}".format(total_pendiente) }}</span>
                         </div>
                         {% if total_interes_corriente_pendiente >= 0.10 %}
-                        <div class="stat-mini stat-mini--warning">
+                        <div class="stat-mini card-premium glass--subtle animate-shake">
                             <span class="stat-mini__label">Intereses Pend.</span>
-                            <span class="stat-mini__value">${{ "{:,.2f}".format(total_interes_corriente_pendiente) }}</span>
+                            <span class="stat-mini__value card-value" style="color: var(--color-warning);">${{ "{:,.2f}".format(total_interes_corriente_pendiente) }}</span>
                         </div>
                         {% else %}
-                        <div class="stat-mini">
+                        <div class="stat-mini card-premium glass--subtle">
                             <span class="stat-mini__label">Intereses Pend.</span>
-                            <span class="stat-mini__value">$0.00</span>
+                            <span class="stat-mini__value card-value">$0.00</span>
                         </div>
                         {% endif %}
                     </div>

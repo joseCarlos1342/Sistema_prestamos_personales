@@ -44,14 +44,13 @@
                         </select>
                     </div>
                     
-                    <div class="filtro-item">
-                        <label for="fecha_desde" class="filtro-label">Desde:</label>
-                        <input type="date" id="fecha_desde" name="fecha_desde" class="filtro-control" value="{{ request.args.get('fecha_desde', '') }}">
-                    </div>
-                    
-                    <div class="filtro-item">
-                        <label for="fecha_hasta" class="filtro-label">Hasta:</label>
-                        <input type="date" id="fecha_hasta" name="fecha_hasta" class="filtro-control" value="{{ request.args.get('fecha_hasta', '') }}">
+                    <div class="filtro-item date-range-group">
+                        <label class="filtro-label">Rango de fechas:</label>
+                        <div class="date-inputs-row">
+                            <input type="text" id="fecha_desde" name="fecha_desde" class="filtro-control datepicker-shadcn" placeholder="Desde" value="{{ request.args.get('fecha_desde', '') }}">
+                            <span class="date-separator">-</span>
+                            <input type="text" id="fecha_hasta" name="fecha_hasta" class="filtro-control datepicker-shadcn" placeholder="Hasta" value="{{ request.args.get('fecha_hasta', '') }}">
+                        </div>
                     </div>
 
                     <div class="filtro-item-actions">
@@ -103,11 +102,11 @@
                     </div>
                     <div class="filter-group">
                         <label class="filter-label">Fecha Desde</label>
-                        <input type="date" name="fecha_desde" class="mobile-control" value="{{ request.args.get('fecha_desde', '') }}">
+                        <input type="text" name="fecha_desde" class="mobile-control datepicker-shadcn" value="{{ request.args.get('fecha_desde', '') }}">
                     </div>
                     <div class="filter-group">
                         <label class="filter-label">Fecha Hasta</label>
-                        <input type="date" name="fecha_hasta" class="mobile-control" value="{{ request.args.get('fecha_hasta', '') }}">
+                        <input type="text" name="fecha_hasta" class="mobile-control datepicker-shadcn" value="{{ request.args.get('fecha_hasta', '') }}">
                     </div>
                     <button type="submit" class="btn-apply-filters">Aplicar Filtros</button>
                     {% if request.args.get('buscar') or cliente_filtro or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}

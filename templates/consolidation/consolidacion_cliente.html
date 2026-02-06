@@ -8,15 +8,19 @@
 {% block content %}
 
 
-<main class="container">
+<main class="container consolidation-container">
     <div class="seccion-principal">
-        <header class="header-transparent-cons">
-            <div class="header-icon-cons">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+        <header class="premium-header-layout consolidation-header animate-in">
+            <div class="premium-header-icon">
+                <span class="material-symbols-outlined">join_inner</span>
             </div>
-            <div class="header-text-cons">
-                <h1>Consolidar Préstamos</h1>
-                <p>Cliente: <strong>{{ cliente }}</strong></p>
+            <div class="header-text-group">
+                <h1 class="text-gradient">Consolidar Préstamos</h1>
+                <div class="cliente-info-badge">
+                    <span class="material-symbols-outlined">person</span>
+                    <span class="c-badge-label">Cliente:</span>
+                    <span class="c-badge-name">{{ cliente }}</span>
+                </div>
             </div>
         </header>
 
@@ -28,15 +32,16 @@
     <form id="form-consolidacion" method="post" action="{{ url_for('consolidation.consolidacion_ejecutar') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         
-        <section class="panel-prestamos-disponibles">
+        <section class="panel-prestamos-disponibles card-premium glass animate-in">
             <header class="section-header-cons">
                 <h2 id="consolidacion-form" class="subtitulo-seccion">
+                    <span class="material-symbols-outlined">account_balance_wallet</span>
                     Préstamos Disponibles
                 </h2>
             </header>
 
             <div class="tabla-contenedor">
-            <table class="tabla-prestamos-consolidacion" aria-label="Préstamos de {{ cliente }} para consolidar">
+            <table class="modern-table tabla-prestamos-consolidacion" aria-label="Préstamos de {{ cliente }} para consolidar">
                 <caption class="sr-only">
                     Seleccione los préstamos que desea consolidar en uno solo
                 </caption>
@@ -49,10 +54,9 @@
                                         onchange="toggleAllPrestamos(this)"
                                         aria-describedby="select-all-help">
                                 <label for="select-all">
-                                    Seleccionar todos
+                                    Todos
                                 </label>
                             </div>
-                            <span id="select-all-help" class="sr-only">Marcar para seleccionar todos los préstamos</span>
                         </th>
                         <th scope="col">ID</th>
                         <th scope="col">Monto Original</th>
@@ -66,7 +70,7 @@
                 <tbody>
                     {% for prestamo in prestamos %}
                         <tr class="fila-prestamo">
-                            <td>
+                            <td data-label="Seleccionar">
                                 <label for="prestamo-{{ prestamo.id }}" class="sr-only">
                                     Seleccionar préstamo {{ prestamo.id }}
                                 </label>
@@ -77,15 +81,17 @@
                                         class="prestamo-checkbox" 
                                         onchange="actualizarSeleccion()">
                             </td>
-                            <td>{{ prestamo.id }}</td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(prestamo.monto_original) }}</td>
-                            <td>{{ (prestamo.interes * 100)|round(2) }}%</td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(prestamo.saldo_actual) }}</td>
-                            <td>
+                            <td data-label="ID">{{ prestamo.id }}</td>
+                            <td data-label="Monto Original" class="monto-destacado"><span class="value-premium">${{ "{:,.2f}".format(prestamo.monto_original) }}</span></td>
+                            <td data-label="Tasa Actual">
+                                <span class="badge-premium">{{ (prestamo.interes * 100)|round(2) }}%</span>
+                            </td>
+                            <td data-label="Saldo Pendiente" class="monto-destacado"><span class="value-premium success">${{ "{:,.2f}".format(prestamo.saldo_actual) }}</span></td>
+                            <td data-label="Fecha">
                                 <time datetime="{{ prestamo.fecha }}">{{ prestamo.fecha }}</time>
                             </td>
-                            <td>{{ prestamo.cuotas or 'N/A' }}</td>
-                            <td>{{ prestamo.frecuencia|title }}</td>
+                            <td data-label="Cuotas">{{ prestamo.cuotas or 'N/A' }}</td>
+                            <td data-label="Frecuencia">{{ prestamo.frecuencia|title }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -149,9 +155,9 @@
             </div>
         </section>
 
-        <section class="panel-configuracion">
+        <section class="panel-configuracion card-premium glass animate-in">
             <h3 class="titulo-panel">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                <span class="material-symbols-outlined">settings</span>
                 Configuración del Nuevo Préstamo
             </h3>
                         
@@ -161,6 +167,7 @@
                                 <input type="number" 
                                         name="nueva_tasa" 
                                         id="nueva_tasa" 
+                                        class="input-focus"
                                         step="0.01" 
                                         min="0" 
                                         max="50" 
@@ -178,6 +185,7 @@
                                 <input type="number" 
                                         name="nuevas_cuotas" 
                                         id="nuevas_cuotas" 
+                                        class="input-focus"
                                         min="1" 
                                         max="120" 
                                         placeholder="Dejar vacío para pago único"
@@ -192,6 +200,7 @@
                                 <label for="nueva_frecuencia">Nueva frecuencia de pago:</label>
                                 <select name="nueva_frecuencia" 
                                         id="nueva_frecuencia" 
+                                        class="input-focus"
                                         onchange="simularConsolidacion()">
                                     <option value="mensual">Mensual</option>
                                     <option value="quincenal">Quincenal</option>
@@ -203,6 +212,7 @@
                             <label for="observaciones">Observaciones de la consolidación:</label>
                             <textarea name="observaciones" 
                                         id="observaciones" 
+                                        class="input-focus"
                                         placeholder="Motivos, condiciones especiales, etc."
                                         aria-describedby="observaciones-help"></textarea>
                             <small id="observaciones-help" class="ayuda-texto">
@@ -211,12 +221,14 @@
                         </div>
         </section>
 
+        <div class="section-divider-premium animate-in" id="divider-simulacion" style="display: none;" aria-hidden="true"></div>
+
         <section aria-labelledby="simulacion-title" 
-                    class="panel-simulacion" 
+                    class="panel-simulacion card-premium glass animate-in" 
                     id="panel-simulacion" 
                     style="display: none;">
             <h3 id="simulacion-title" class="titulo-panel">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                <span class="material-symbols-outlined">analytics</span>
                 Simulación de Consolidación
             </h3>
             <div id="resultado-simulacion" aria-live="polite">
@@ -228,10 +240,10 @@
                 <button type="button" 
                         id="btn-simular" 
                         onclick="simularConsolidacion()" 
-                        class="btn-cons-primary" 
+                        class="btn-cons-primary btn-press btn-shimmer" 
                         disabled
                         aria-describedby="btn-simular-help">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><path d="M16 10h.01"></path><path d="M12 10h.01"></path><path d="M8 10h.01"></path><path d="M12 14h.01"></path><path d="M8 14h.01"></path><path d="M12 18h.01"></path><path d="M8 18h.01"></path></svg>
+                    <span class="material-symbols-outlined">calculate</span>
                     Simular Consolidación
                 </button>
                 <span id="btn-simular-help" class="sr-only">
@@ -240,10 +252,10 @@
                 
                 <button type="submit" 
                         id="btn-ejecutar" 
-                        class="btn-cons-success" 
+                        class="btn-cons-success btn-press btn-shimmer" 
                         disabled
                         aria-describedby="btn-ejecutar-help">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    <span class="material-symbols-outlined">check_circle</span>
                     Ejecutar Consolidación
                 </button>
                 <span id="btn-ejecutar-help" class="sr-only">
@@ -255,16 +267,16 @@
     </form>
 
     {% if historial %}
-    <section aria-labelledby="historial-consolidaciones" class="panel-historial-cliente">
+    <section aria-labelledby="historial-consolidaciones" class="panel-historial-cliente card-premium glass animate-in">
         <header class="section-header-cons">
             <h2 id="historial-consolidaciones" class="subtitulo-seccion">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                <span class="material-symbols-outlined">history</span>
                 Historial de Consolidaciones
             </h2>
         </header>
         
         <div class="tabla-contenedor">
-            <table class="tabla-historial-consolidaciones" 
+            <table class="modern-table tabla-historial-consolidaciones" 
                     aria-label="Historial de consolidaciones realizadas por {{ cliente }}">
                 <caption class="sr-only">
                     Registro de consolidaciones anteriores del cliente {{ cliente }}
@@ -283,24 +295,24 @@
                 <tbody>
                     {% for consolidacion in historial %}
                         <tr>
-                            <td>
+                            <td data-label="Fecha">
                                 <time datetime="{{ consolidacion.fecha }}">{{ consolidacion.fecha }}</time>
                             </td>
-                            <td>{{ consolidacion.total_prestamos_originales }}</td>
-                            <td>
+                            <td data-label="Originales">{{ consolidacion.total_prestamos_originales }}</td>
+                            <td data-label="Nuevo ID">
                                 <a href="{{ url_for('loans.historial', prestamo_id=consolidacion.prestamo_consolidado_id) }}"
                                     aria-label="Ver historial del préstamo consolidado {{ consolidacion.prestamo_consolidado_id }}">
                                     #{{ consolidacion.prestamo_consolidado_id }}
                                 </a>
                             </td>
-                            <td class="monto-destacado">${{ "{:,.2f}".format(consolidacion.saldo_original) }}</td>
-                            <td>{{ (consolidacion.nueva_tasa * 100)|round(2) }}%</td>
-                            <td class="monto-positivo">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</td>
-                            <td>
+                            <td data-label="Original" class="monto-destacado">${{ "{:,.2f}".format(consolidacion.saldo_original) }}</td>
+                            <td data-label="Tasa">{{ (consolidacion.nueva_tasa * 100)|round(2) }}%</td>
+                            <td data-label="Ahorro" class="monto-positivo">${{ "{:,.2f}".format(consolidacion.ahorro_estimado) }}</td>
+                            <td data-label="Acciones">
                                 <a href="{{ url_for('consolidation.consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
                                     title="Ver detalles de la consolidación" 
                                     class="accion-btn">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4-8-11-8-11 8-11 8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    <span class="material-symbols-outlined">visibility</span>
                                 </a>
                             </td>
                         </tr>
@@ -311,10 +323,12 @@
     </section>
     {% endif %}
 
-    <nav class="navegacion-cons">
-        <a href="{{ url_for('clients.perfil_cliente', nombre=cliente|lower) }}" class="btn-cons-secondary">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            Ver Perfil del Cliente
+    <nav class="navegacion-cons animate-in">
+        <a href="{{ url_for('clients.perfil_cliente', nombre=cliente|lower) }}" class="btn-cons-secondary btn-press btn-shimmer">
+            <div class="btn-cons-secondary__icon">
+                <span class="material-symbols-outlined">person</span>
+            </div>
+            <span>Ver Perfil del Cliente</span>
         </a>
     </nav>
 </main>
@@ -480,6 +494,8 @@ function actualizarSeleccion() {
     // Ocultar panel de simulación si no hay selección suficiente
     if (!minSeleccionados) {
         document.getElementById('panel-simulacion').style.display = 'none';
+        const divider = document.getElementById('divider-simulacion');
+        if (divider) divider.style.display = 'none';
         simulacionActual = null;
     }
 }
@@ -547,6 +563,10 @@ function simularConsolidacion() {
         mostrarResultadoSimulacion(data);
         document.getElementById('btn-ejecutar').disabled = false;
         document.getElementById('panel-simulacion').style.display = 'block';
+        
+        // Mostrar divisor de simulación
+        const divider = document.getElementById('divider-simulacion');
+        if (divider) divider.style.display = 'block';
     })
     .catch(error => {
         console.error('Error:', error);
@@ -570,32 +590,36 @@ function mostrarResultadoSimulacion(data) {
     
     const html = `
         <div class="simulacion-grid">
-            <div class="simulacion-item">
+            <div class="simulacion-item card-premium glass">
                 <div class="simulacion-label">Préstamos a Consolidar</div>
                 <div class="simulacion-valor">${data.prestamos_originales}</div>
             </div>
-            <div class="simulacion-item">
+            <div class="simulacion-item card-premium glass">
                 <div class="simulacion-label">Saldo Total Actual</div>
-                <div class="simulacion-valor">$${data.situacion_actual.saldo_pendiente.toLocaleString()}</div>
+                <div class="simulacion-valor"><span class="value-premium">$${data.situacion_actual.saldo_pendiente.toLocaleString()}</span></div>
             </div>
-            <div class="simulacion-item">
+            <div class="simulacion-item card-premium glass">
                 <div class="simulacion-label">Tasa Promedio Actual</div>
-                <div class="simulacion-valor">${(data.situacion_actual.promedio_interes * 100).toFixed(2)}%</div>
+                <div class="simulacion-valor"><span class="value-premium accent">${(data.situacion_actual.promedio_interes * 100).toFixed(2)}%</span></div>
             </div>
-            <div class="simulacion-item">
+            <div class="simulacion-item card-premium glass">
                 <div class="simulacion-label">Nueva Tasa</div>
-                <div class="simulacion-valor">${(data.situacion_nueva.tasa_interes * 100).toFixed(2)}%</div>
+                <div class="simulacion-valor"><span class="value-premium">${(data.situacion_nueva.tasa_interes * 100).toFixed(2)}%</span></div>
             </div>
-            <div class="simulacion-item">
+            <div class="simulacion-item card-premium glass">
                 <div class="simulacion-label">Diferencia de Tasa</div>
-                <div class="simulacion-valor ${data.beneficios.diferencia_tasa > 0 ? 'beneficio-positivo' : 'beneficio-negativo'}">
+                <div class="simulacion-valor">
+                   <span class="value-premium ${data.beneficios.diferencia_tasa > 0 ? 'success' : 'danger'}">
                     ${data.beneficios.diferencia_tasa > 0 ? '+' : ''}${(data.beneficios.diferencia_tasa * 100).toFixed(2)}%
+                   </span>
                 </div>
             </div>
-            <div class="simulacion-item">
+            <div class="simulacion-item card-premium glass highlighted-benefit">
                 <div class="simulacion-label">Ahorro Estimado Total</div>
-                <div class="simulacion-valor ${data.beneficios.ahorro_total > 0 ? 'beneficio-positivo' : 'beneficio-negativo'}">
-                    ${data.beneficios.ahorro_total.toLocaleString()}
+                <div class="simulacion-valor">
+                   <span class="value-premium ${data.beneficios.ahorro_total > 0 ? 'success' : 'danger'}">
+                    $${data.beneficios.ahorro_total.toLocaleString()}
+                   </span>
                 </div>
             </div>
         </div>
@@ -603,35 +627,35 @@ function mostrarResultadoSimulacion(data) {
         <div class="comparativa-section">
             <h4>📊 Comparativa Detallada</h4>
             <div class="comparativa-grid">
-                <div class="comparativa-item">
+                <div class="comparativa-item card-premium glass">
                     <h4>🔴 Situación Actual</h4>
-                    <ul>
-                        <li><span>Préstamos:</span> <span>${data.situacion_actual.total_prestamos}</span></li>
-                        <li><span>Saldo pendiente:</span> <span>${data.situacion_actual.saldo_pendiente.toLocaleString()}</span></li>
-                        <li><span>Tasa promedio:</span> <span>${(data.situacion_actual.promedio_interes * 100).toFixed(2)}%</span></li>
-                        <li><span>Cuota mensual estimada:</span> <span>${data.situacion_actual.cuota_mensual_estimada.toLocaleString()}</span></li>
+                    <ul class="comparison-list">
+                        <li><span class="label">Préstamos:</span> <span class="value">${data.situacion_actual.total_prestamos}</span></li>
+                        <li><span class="label">Saldo pendiente:</span> <span class="value">$${data.situacion_actual.saldo_pendiente.toLocaleString()}</span></li>
+                        <li><span class="label">Tasa promedio:</span> <span class="value">${(data.situacion_actual.promedio_interes * 100).toFixed(2)}%</span></li>
+                        <li><span class="label">Cuota mensual:</span> <span class="value">$${data.situacion_actual.cuota_mensual_estimada.toLocaleString()}</span></li>
                     </ul>
                 </div>
-                <div class="comparativa-item">
+                <div class="comparativa-item card-premium glass">
                     <h4>🟢 Situación Propuesta</h4>
-                    <ul>
-                        <li><span>Préstamos:</span> <span>1 (consolidado)</span></li>
-                        <li><span>Capital:</span> <span>${data.situacion_nueva.capital.toLocaleString()}</span></li>
-                        <li><span>Nueva tasa:</span> <span>${(data.situacion_nueva.tasa_interes * 100).toFixed(2)}%</span></li>
-                        <li><span>Cuota estimada:</span> <span>${data.situacion_nueva.cuota_estimada.toLocaleString()}</span></li>
+                    <ul class="comparison-list">
+                        <li><span class="label">Préstamos:</span> <span class="value">1 (consolidado)</span></li>
+                        <li><span class="label">Capital:</span> <span class="value">$${data.situacion_nueva.capital.toLocaleString()}</span></li>
+                        <li><span class="label">Nueva tasa:</span> <span class="value">${(data.situacion_nueva.tasa_interes * 100).toFixed(2)}%</span></li>
+                        <li><span class="label">Cuota estimada:</span> <span class="value">$${data.situacion_nueva.cuota_estimada.toLocaleString()}</span></li>
                     </ul>
                 </div>
             </div>
             
-            <div class="benefit-result ${data.es_beneficiosa ? 'positive' : 'negative'}">
-                <strong>
-                    ${data.es_beneficiosa ? '✅ Esta consolidación es beneficiosa' : '⚠️ Esta consolidación podría no ser beneficiosa'}
-                </strong>
-            </div>
         </div>
     `;
     
     container.innerHTML = html;
+
+    // Re-trigger animation check for dynamic content
+    if (window.gsapAnimateElements) {
+        setTimeout(() => window.gsapAnimateElements(), 50);
+    }
 }
 
 // Inicialización

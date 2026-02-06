@@ -53,6 +53,7 @@
 @import "components/badges.css";
 @import "components/theme-toggle.css";
 @import "components/dark-mode-fixes.css";
+@import "components/premium-effects.css";
 
 /* ===== UTILITIES ===== */
 @import "core/_utilities.css";
@@ -193,6 +194,13 @@ body {
     radial-gradient(circle at 50% 50%, rgba(96, 165, 250, 0.02) 0%, transparent 60%);
   z-index: -1;
   opacity: 0.8;
+}
+
+/* Reduced glow on mobile for cleaner "Pure Black" feel */
+@media (max-width: 767px) {
+  :root[data-theme="dark"] body::after {
+    opacity: 0.4;
+  }
 }
 
 

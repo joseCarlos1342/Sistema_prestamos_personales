@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/json",
+  "style": "default",
+  "rsc": false,
+  "tsx": false,
+  "tailwind": {
+    "config": "",
+    "css": "static/css/pages/index.css",
+    "baseColor": "slate",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "templates/components",
+    "utils": "static/js/utils"
+  },
+  "registries": {
+     "@local": "file://./registry.json"
+  }
+}

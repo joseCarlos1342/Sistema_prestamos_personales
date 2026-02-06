@@ -1,0 +1,347 @@
+/* ============================================================================
+   SHADCN UI CALENDAR THEME FOR FLATPICKR
+   Replicates the clean, rounded aesthetic of @/components/ui/calendar
+   ============================================================================ */
+
+/* --- Variables Mapping (Sync with Global HSL) --- */
+:root {
+  --cal-bg: white;
+  --cal-fg: #0f172a;
+  --cal-border: #e2e8f0;
+  --cal-muted: #f1f5f9;
+  --cal-muted-fg: #64748b;
+  --cal-accent: #0f172a;
+  --cal-accent-fg: white;
+  --cal-radius: 0.5rem; /* rounded-md */
+  --cal-font: 'Inter', system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --cal-bg: #0a0b0d; /* Pure black sync */
+  --cal-fg: #f8fafc;
+  --cal-border: #1e293b;
+  --cal-muted: #1e293b;
+  --cal-muted-fg: #94a3b8;
+  --cal-accent: #f8fafc;
+  --cal-accent-fg: #0f172a;
+}
+
+/* --- Container & Animation --- */
+.flatpickr-calendar {
+  background: var(--cal-bg);
+  border: 1px solid var(--cal-border) !important;
+  border-radius: var(--cal-radius) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
+  font-family: var(--cal-font);
+  width: 280px !important; /* User requested exact size */
+  max-width: 95vw !important;
+  padding: 0.5rem !important;
+  margin-top: 0.5rem;
+  z-index: 99999 !important; /* Ensure it floats above everything */
+  pointer-events: auto !important;
+}
+
+/* --- Mobile Fix: Modal-like behavior --- */
+@media (max-width: 768px) {
+  .flatpickr-calendar {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: 300px !important; /* Slightly wider on mobile for touch */
+    max-width: 90vw !important;
+    box-shadow: 0 0 0 100vh rgba(0,0,0,0.5) !important; /* Dim background */
+  }
+  
+  .flatpickr-calendar.animate.open {
+      animation: fpFadeInMobile 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+}
+
+@keyframes fpFadeInMobile {
+    from { opacity: 0; transform: translate(-50%, -40%); }
+    to { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+.flatpickr-calendar.animate.open {
+  animation: fpFadeInDown 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Arrow handling (remove defaults) */
+.flatpickr-calendar:before,
+.flatpickr-calendar:after {
+  display: none !important;
+}
+
+/* --- Header & Navigation --- */
+.flatpickr-months {
+  padding: 0.5rem;
+  align-items: center;
+  position: relative;
+  min-height: 2.5rem; /* Reserve space for the absolute header */
+  display: flex;
+  justify-content: center;
+}
+
+.flatpickr-month {
+  color: var(--cal-fg) !important;
+  fill: var(--cal-fg) !important;
+  height: 2.5rem !important; /* Match container */
+  overflow: visible !important;
+  flex: 1;
+}
+
+.flatpickr-current-month {
+  font-size: 0.95rem !important;
+  font-weight: 600 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1; /* Below arrows */
+}
+
+/* Dropdowns in Header */
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-current-month input.cur-year {
+  font-weight: 600 !important;
+  font-size: 0.9rem !important;
+  color: var(--cal-fg) !important;
+  background: transparent !important;
+  color: var(--cal-fg) !important;
+  padding: 0 1.25rem 0 0.5rem !important;
+  border-radius: 4px;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+  text-align: center;
+  margin: 0 0.25rem;
+  font-family: inherit;
+}
+
+/* Aggressively target the select to remove any shared styling artifacts */
+select.flatpickr-monthDropdown-months {
+    background-color: transparent !important;
+    background: transparent !important;
+}
+  
+  /* Custom Chevron via SVG encoded */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 4px center !important; /* Adjusted position */
+  background-size: 10px 10px !important;
+}
+
+/* Force transparent backgrounds and no borders specifically */
+.numInputWrapper,
+.numInputWrapper:hover,
+.flatpickr-current-month .numInputWrapper span.arrowUp:after,
+.flatpickr-current-month .numInputWrapper span.arrowDown:after {
+    border: none !important;
+    background: transparent !important;
+}
+
+.flatpickr-current-month .numInputWrapper span.arrowUp,
+.flatpickr-current-month .numInputWrapper span.arrowDown {
+    display: none !important; /* Start with hidden arrows for cleaner look */
+}
+
+/* Ensure year input itself has no background */
+.flatpickr-current-month input.cur-year {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+/* Remove chevron from year input to match behavior (it's text input) */
+.flatpickr-current-month input.cur-year {
+    background-image: none !important;
+    padding-right: 0.25rem !important;
+    cursor: text !important;
+}
+
+/* Light mode Chevron adjustment (defaults to white in pure black mode) */
+:root:not([data-theme="dark"]) .flatpickr-current-month .flatpickr-monthDropdown-months {
+   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+   background-repeat: no-repeat !important; /* Prevent tiling */
+   background-position: right 4px center !important;
+   background-size: 10px 10px !important;
+}
+
+/* Hover state: removed background color, added text opacity change or subtle color shift if needed */
+.flatpickr-current-month .flatpickr-monthDropdown-months:hover,
+.flatpickr-current-month input.cur-year:hover {
+  background-color: var(--cal-muted) !important;
+}
+
+.flatpickr-current-month input.cur-year {
+    width: 6ch !important; /* Fixed width for year */
+}
+
+/* Navigation Arrows */
+/* Navigation Arrows */
+.flatpickr-prev-month,
+.flatpickr-next-month {
+  position: absolute !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important; /* Vertically centered */
+  z-index: 10; /* Above text */
+  height: 2rem !important;
+  width: 2rem !important;
+  padding: 0 !important;
+  color: var(--cal-muted-fg) !important;
+  fill: var(--cal-muted-fg) !important;
+  border-radius: 0.4rem;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto !important;
+  background: transparent;
+  margin-top: 0 !important; /* Reset */
+}
+
+.flatpickr-prev-month {
+    left: 0.5rem !important;
+}
+
+.flatpickr-next-month {
+    right: 0.5rem !important;
+}
+
+.flatpickr-prev-month:hover,
+.flatpickr-next-month:hover {
+  background-color: var(--cal-muted) !important;
+  color: var(--cal-fg) !important;
+}
+
+.flatpickr-prev-month svg,
+.flatpickr-next-month svg {
+  width: 1rem !important;
+  height: 1rem !important;
+}
+
+/* --- Weekdays --- */
+.flatpickr-weekdays {
+  height: auto !important;
+  margin-bottom: 0.25rem;
+}
+
+span.flatpickr-weekday {
+  font-size: 0.8rem !important;
+  color: var(--cal-muted-fg) !important;
+  font-weight: 400 !important;
+  text-align: center !important; /* Force centering */
+  flex: 1; /* Distribute evenly */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* --- Days Grid --- */
+.flatpickr-days {
+  width: 100% !important;
+}
+
+.dayContainer {
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: none !important;
+  padding: 0;
+  display: grid !important;
+  grid-template-columns: repeat(7, 1fr); /* The magic strict alignment */
+  justify-items: center; /* Center the day in its slot */
+  gap: 2px 0; /* Row gap only */
+}
+
+.flatpickr-day {
+  max-width: none !important;
+  width: 2.25rem !important; /* Fixed button size */
+  height: 2.25rem !important;
+  line-height: 2.25rem !important;
+  font-size: 0.825rem !important;
+  border-radius: 0.35rem !important;
+  border: none !important;
+  color: var(--cal-fg) !important;
+  margin: 0 !important; /* Reset margin, grid handles position */
+  box-shadow: none !important;
+  background: transparent;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+  /* Centering content */
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Hover States */
+.flatpickr-day:hover,
+.flatpickr-day:focus {
+  background-color: var(--cal-muted) !important;
+  color: var(--cal-fg) !important;
+}
+
+/* Selected State */
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange,
+.flatpickr-day.selected.inRange,
+.flatpickr-day.startRange.inRange,
+.flatpickr-day.endRange.inRange,
+.flatpickr-day.selected:focus,
+.flatpickr-day.startRange:focus,
+.flatpickr-day.endRange:focus,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange:hover,
+.flatpickr-day.endRange:hover {
+  background-color: var(--cal-accent) !important;
+  color: var(--cal-accent-fg) !important;
+  border-color: var(--cal-accent) !important;
+}
+
+/* Today */
+.flatpickr-day.today {
+  background-color: var(--cal-muted) !important;
+  color: var(--cal-fg) !important;
+  border: none !important;
+}
+
+.flatpickr-day.today:hover {
+  background-color: var(--cal-muted) !important; /* dark:bg-accent */
+  color: var(--cal-fg) !important;
+}
+
+/* Outside Month */
+.flatpickr-day.prevMonthDay,
+.flatpickr-day.nextMonthDay {
+  color: var(--cal-muted-fg) !important;
+  opacity: 0.5;
+  pointer-events: none !important; /* Standard behavior for outside days */
+}
+
+.flatpickr-day.prevMonthDay:hover,
+.flatpickr-day.nextMonthDay:hover {
+  background-color: transparent !important;
+  color: var(--cal-muted-fg) !important;
+}
+
+/* Disabled */
+.flatpickr-day.flatpickr-disabled,
+.flatpickr-day.flatpickr-disabled:hover {
+  color: var(--cal-muted-fg) !important;
+  opacity: 0.3;
+  background: transparent !important;
+}

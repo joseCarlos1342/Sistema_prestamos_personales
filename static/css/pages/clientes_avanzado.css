@@ -1,91 +1,65 @@
 /* ============================================================================
-   PÁGINA: CLIENTES AVANZADO - Rediseño Premium (Default Light / Dark Support)
+   PÁGINA: CLIENTES AVANZADO - Rediseño Premium (Static)
    ============================================================================ */
 
-/* ===== VARIABLES LOCALES (PREMIUM THEME) ===== */
+/* ===== VARIABLES LOCALES (MAPPED TO GLOBAL) ===== */
 :root {
-    /* === LIGHT MODE (Default) === */
-    /* Colores base derivados de claro.html */
-    --premium-bg: #f8f9fc;
-    /* background-light */
-    --premium-surface: #ffffff;
-    /* surface-light */
-    --premium-surface-hover: #f1f5f9;
-    /* slate-100 */
-    --premium-border: #e2e8f0;
-    /* border-light */
-
-    --premium-primary: #7f13ec;
-    --premium-primary-hover: #6b10c6;
-
-    --premium-text-main: #1e293b;
-    /* text-primary (slate-800/900) */
-    --premium-text-secondary: #64748b;
-    /* text-secondary (slate-500) */
-
-    --premium-input-bg: #ffffff;
-    --premium-input-border: #e2e8f0;
-    --premium-header-bg: #f8fafc;
-    /* slate-50 */
-
+    /* Mapeo directo a tokens globales para semanticidad local si es necesario */
+    --premium-primary: var(--color-primary);
+    --premium-primary-hover: var(--color-primary-hover);
+    
+    --premium-card-bg: var(--color-card-bg); /* Fixed: Was color-surface, should be card-bg */
+    --premium-surface: var(--color-surface);
+    --premium-surface-hover: var(--color-hover-bg);
+    --premium-bg: var(--color-bg);
+    
+    --premium-border-color: var(--color-border);
+    --premium-border: var(--color-border);
+    
+    --premium-text-main: var(--color-fg); /* Fixed: Was color-text-main (might be undefined) */
+    --premium-text-secondary: var(--color-muted);
+    
+    --premium-input-bg: var(--color-bg);
+    --premium-input-border: var(--color-border);
+    --premium-header-bg: var(--color-surface);
+    
     /* Semantic Colors */
-    --premium-success: #10b981;
-    /* Emerald-500 */
-    --premium-success-bg: rgba(16, 185, 129, 0.1);
-    --premium-warning: #f59e0b;
-    /* Amber-500 */
-    --premium-warning-bg: rgba(245, 158, 11, 0.1);
-    --premium-danger: #ef4444;
-    /* Red-500 */
-    --premium-danger-bg: rgba(239, 68, 68, 0.1);
-    --premium-info: #3b82f6;
-    /* Blue-500 */
-    --premium-info-bg: rgba(59, 130, 246, 0.1);
-
-    /* Layout */
-    --card-radius: 0.75rem;
-    /* rounded-xl */
+    --premium-success: var(--color-success);
+    --premium-success-bg: var(--color-success-bg);
+    --premium-warning: var(--color-warning);
+    --premium-warning-bg: var(--color-warning-bg);
+    --premium-danger: var(--color-danger);
+    --premium-danger-bg: var(--color-danger-bg);
+    --premium-info: var(--color-info);
+    --premium-info-bg: var(--color-info-bg);
+    
+    /* Layout specific */
+    --card-radius: var(--radius-xl);
 }
 
-/* === DARK MODE OVERRIDES === */
-:root[data-theme="dark"] {
-    --premium-bg: #141118;
-    --premium-surface: #1d1923;
-    --premium-surface-hover: #2a2433;
-    --premium-border: #322b3b;
-
-    --premium-text-main: #ffffff;
-    --premium-text-secondary: #ab9db9;
-
-    --premium-input-bg: #2a2433;
-    --premium-input-border: transparent;
-    --premium-header-bg: #25202e;
-}
-
-/* Override Global Layout for this page */
+/* Page Constraint */
 .page-clientes-avanzado {
-    font-family: 'Inter', sans-serif;
-    color: var(--premium-text-main);
-    /* Ensure page bg matches */
+    width: 100%;
+    max-width: 1400px; /* Slightly wider for data tables */
+    margin: 0 auto;
 }
 
-/* ===== HEADER & STATS CARDS ===== */
+/* ===== HEADER & STATS CARDS (STATIC) ===== */
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    /* 2 columnas por defecto */
-    gap: 1rem;
+    gap: 1.5rem;
     margin-bottom: 2rem;
 }
 
-/* La primera tarjeta (Total Clientes) ocupa todo el ancho */
+/* Mobile first: First card spans full width */
 .stats-grid .stat-card:first-child {
     grid-column: span 2;
 }
 
 @media (min-width: 1024px) {
     .stats-grid {
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        grid-template-columns: repeat(5, 1fr);
     }
 
     .stats-grid .stat-card:first-child {
@@ -95,23 +69,17 @@
 
 
 .stat-card {
-    background-color: var(--premium-surface);
-    border: 1px solid var(--premium-border);
+    background-color: var(--premium-card-bg);
+    border: 1px solid var(--premium-border-color);
     border-radius: var(--card-radius);
-    padding: 1.25rem;
+    padding: 1.5rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    gap: 0.5rem;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    /* shadow-sm */
-}
-
-.stat-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    /* Static Premium Style: No functional hover lift */
+    box-shadow: var(--shadow-premium-sm);
 }
 
 .stat-header {
@@ -122,9 +90,8 @@
 
 .stat-label {
     font-size: 0.875rem;
-    /* text-sm */
     color: var(--premium-text-secondary);
-    font-weight: 500;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -132,37 +99,38 @@
 .stat-icon {
     font-size: 1.5rem;
     color: var(--premium-text-secondary);
+    opacity: 0.7;
 }
 
 .stat-value {
-    font-size: 1.875rem;
-    /* text-3xl */
-    font-weight: 700;
+    font-size: 2rem;
+    font-weight: 800;
     color: var(--premium-text-main);
-    line-height: 1.25;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
 }
 
-/* Accent Bars for Risk Cards */
+/* Accent Bars for Risk Cards (Optional visual cue) */
 .stat-accent {
     position: absolute;
-    right: 0;
+    left: 0;
     top: 0;
-    height: 100%;
+    bottom: 0;
     width: 4px;
-    opacity: 0.5;
+    opacity: 1; 
 }
 
-/* ===== FILTERS SECTION ===== */
+/* ===== FILTERS SECTION (STATIC) ===== */
 .filters-container {
-    background-color: var(--premium-surface);
-    border: 1px solid var(--premium-border);
+    background-color: var(--premium-card-bg);
+    border: 1px solid var(--premium-border-color);
     border-radius: var(--card-radius);
-    padding: 1rem;
+    padding: 1.25rem;
     margin-bottom: 1.5rem;
     display: flex;
     flex-direction: column;
     gap: 1rem;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow-premium-sm);
 }
 
 @media (min-width: 768px) {
@@ -398,7 +366,7 @@
 
 .score-header {
     display: flex;
-    justify-content: space-between;
+    justify-content: center; /* Centered relative to the bar */
     font-size: 0.75rem;
 }
 
@@ -655,8 +623,48 @@
 }
 
 /* ===== MOBILE CARD VIEW (<768px) ===== */
+/* ===== MOBILE CARD VIEW (<768px) ===== */
 @media (max-width: 768px) {
+    /* 1. HORIZONTAL SCROLL FOR STATS */
+    .stats-grid {
+        display: flex;
+        overflow-x: auto;
+        gap: 0.75rem; /* Reduced gap */
+        padding-bottom: 0.5rem;
+        margin-right: -1rem;
+        padding-right: 1rem;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        /* Hide Scrollbar */
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    
+    .stats-grid::-webkit-scrollbar {
+        display: none;
+    }
 
+    .stats-grid .stat-card {
+        min-width: 200px; /* Reduced from 260px */
+        padding: 1rem; /* Reduced padding */
+        flex-shrink: 0;
+        scroll-snap-align: start;
+        margin-bottom: 0;
+    }
+    
+    .stats-grid .stat-value {
+        font-size: 1.5rem; /* Smaller font on mobile */
+    }
+    
+    .stats-grid .stat-label {
+        font-size: 0.75rem;
+    }
+    
+    .stats-grid .stat-card:first-child {
+        grid-column: auto;
+    }
+
+    /* 2. TABLE CARDS REDESIGN */
     .premium-table thead {
         display: none;
     }
@@ -680,21 +688,20 @@
         flex-direction: column;
         gap: 0.75rem;
         position: relative;
-        background-color: var(--premium-input-bg);
+        background-color: var(--premium-card-bg);
         border: 1px solid var(--premium-border);
         border-radius: 1rem;
-        /* Restore radius */
         padding: 1.25rem;
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        /* Restore shadow */
     }
 
-    /* Force container transparency on mobile to avoid dark gaps */
+    /* Force container transparency */
     .table-card,
     .table-responsive {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
+        padding: 0 !important;
     }
 
     .premium-table td {
@@ -705,123 +712,125 @@
         text-align: left;
     }
 
-    /* Client Name (Top Left) */
+    /* HEADER: Name */
     .premium-table td:nth-child(1) {
         order: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start; /* Force start */
+        align-items: flex-start; /* Force start */
+        text-align: left; /* Force left */
         margin-bottom: 0.5rem;
-        padding-right: 3rem;
-        /* Space for action button */
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--premium-border);
+        padding-right: 4.5rem;
+        min-height: 3.5rem;
+        position: relative;
     }
 
     .client-cell {
-        align-items: flex-start;
-        max-width: calc(100% - 5rem); /* Espacio para botones de acciones */
+        display: flex; /* Ensure flex context */
+        flex-direction: column; /* Stack vertically! */
+        width: 100%;
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        gap: 0.25rem; /* Space between name and date */
     }
-
+    
     .client-name {
         font-size: 1.125rem;
         color: var(--premium-primary);
-        /* Fix para nombres largos - truncar con ellipsis */
-        max-width: 100%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    /* Action Buttons (Top Right Absolute) */
-    .premium-table td:last-child {
-        order: 2;
-        position: absolute;
-        top: 1.25rem;
-        right: 1.25rem;
-        padding: 0 !important;
-        width: auto;
-    }
-
-    /* Score (Full Width below Name) */
-    .premium-table td:nth-child(2) {
-        order: 3;
+        font-weight: 700;
+        line-height: 1.2;
+        text-align: left;
         width: 100%;
-        margin-bottom: 0.5rem;
-        background: var(--premium-surface);
-        padding: 0.75rem;
-        border-radius: 0.75rem;
-        border: 1px solid var(--premium-border);
     }
-
-    .score-wrapper {
+    
+    .client-meta {
+        font-size: 0.8rem;
+        color: var(--premium-text-secondary);
+        margin: 0; /* remove margin-top as gap handles it */
+        display: block;
         width: 100%;
-        min-width: unset;
-    }
-
-    /* Stats Rows */
-    .premium-table td:nth-child(3),
-    /* Category */
-    .premium-table td:nth-child(4),
-    /* Loans */
-    .premium-table td:nth-child(5),
-    /* Money */
-    .premium-table td:nth-child(6)
-
-    /* Days */
-        {
-        order: 4;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid var(--premium-border);
-        padding-bottom: 0.5rem;
-        margin-bottom: 0.5rem;
-    }
-
-    /* Label Injection */
-    .premium-table td:nth-child(3)::before {
-        content: "Categoría";
-        color: var(--premium-text-secondary);
-        font-size: 0.875rem;
-        font-weight: 500;
-    }
-
-    .premium-table td:nth-child(4)::before {
-        content: "Préstamos";
-        color: var(--premium-text-secondary);
-        font-size: 0.875rem;
-        font-weight: 500;
-    }
-
-    .premium-table td:nth-child(5)::before {
-        content: "Total Abonado";
-        color: var(--premium-text-secondary);
-        font-size: 0.875rem;
-        font-weight: 500;
-    }
-
-    .premium-table td:nth-child(6)::before {
-        content: "Promedio Días";
-        color: var(--premium-text-secondary);
-        font-size: 0.875rem;
-        font-weight: 500;
-    }
-
-    /* Override column alignments */
-    .col-center,
-    .col-right {
         text-align: left;
     }
 
+    /* ACTIONS: Absolute top right */
+    .premium-table td:last-child {
+        order: 1; 
+        position: absolute;
+        top: 1.25rem;
+        right: 1.25rem;
+        width: auto !important;
+        display: flex;
+        gap: 0.5rem;
+        z-index: 2;
+    }
+
+    /* SCORE BAR */
+    .premium-table td:nth-child(2) {
+        order: 2;
+        width: 100%;
+        background: var(--premium-bg);
+        padding: 1rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--premium-border);
+        margin-bottom: 0.5rem;
+    }
+    
+    .score-wrapper {
+        width: 100%;
+    }
+    
+    .score-header {
+        justify-content: space-between !important; 
+    }
+
+    /* DATA GRID FOR REMAINING ITEMS */
+    .premium-table td:nth-child(3), /* Category */
+    .premium-table td:nth-child(4), /* Loans */
+    .premium-table td:nth-child(5), /* Total */
+    .premium-table td:nth-child(6)  /* Days */
+    {
+        order: 3;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.25rem 0;
+        font-size: 0.875rem;
+    }
+
+    /* Labels */
+    .premium-table td:nth-child(3)::before { content: "Categoría"; color: var(--premium-text-secondary); }
+    .premium-table td:nth-child(4)::before { content: "Préstamos"; color: var(--premium-text-secondary); }
+    .premium-table td:nth-child(5)::before { content: "Total Abonado"; color: var(--premium-text-secondary); }
+    .premium-table td:nth-child(6)::before { content: "Promedio Días"; color: var(--premium-text-secondary); }
+
+    /* Right align values */
+    .premium-table td .cat-pill,
+    .premium-table td .loans-cell,
+    .premium-table td span {
+        margin-left: auto; /* Push to right */
+    }
+    
     .loans-cell {
         flex-direction: row;
     }
 
-    /* Recommendations (Bottom) */
+    /* RECOMMENDATIONS */
     .premium-table td:nth-child(7) {
-        order: 5;
-        background: rgba(59, 130, 246, 0.05);
-        padding: 0.75rem;
-        border-radius: 0.5rem;
+        order: 4;
         margin-top: 0.5rem;
-        display: flex;
-        justify-content: center;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--premium-border);
+    }
+    
+    .rec-wrapper {
+        max-width: 100%;
+        background: rgba(59, 130, 246, 0.08); /* Light blue tint */
+        border: 1px solid rgba(59, 130, 246, 0.15);
+        justify-content: flex-start;
     }
 }
 

@@ -333,3 +333,24 @@ if (toggleBtnFilter) {
         }
     });
 }
+
+// Global Datepicker Initialization (Shadcn Style)
+document.addEventListener("DOMContentLoaded", function () {
+    const dateInputs = document.querySelectorAll(".datepicker-shadcn");
+    if (dateInputs.length > 0 && typeof flatpickr !== 'undefined') {
+        flatpickr(".datepicker-shadcn", {
+            locale: "es",
+            dateFormat: "Y-m-d",
+            altInput: true,
+            altFormat: "F j, Y",
+            allowInput: true,
+            monthSelectorType: 'dropdown',
+            yearSelectorType: 'dropdown', // Aunque lo ocultamos visualmente en el CSS para editarlo directo
+            animate: true,
+            disableMobile: true, // Force custom UI on mobile
+            onReady: function (selectedDates, dateStr, instance) {
+                instance.calendarContainer.classList.add("animate");
+            }
+        });
+    }
+});

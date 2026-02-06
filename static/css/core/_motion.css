@@ -286,34 +286,43 @@
 
 /* ===== MICRO-INTERACCIONES ESPECÍFICAS DE LA APP ===== */
 
-/* Botón con efecto de press y partículas */
+/* Botón con efecto de press - sutil */
 .btn-press {
   transition: all var(--dur-fast) var(--ease-standard);
   position: relative;
   overflow: hidden;
 }
 
-.btn-press::before {
+/* Using ::after to avoid conflict with elements that use ::before */
+.btn-press::after {
   content: '';
   position: absolute;
   top: 50%;
   left: 50%;
   width: 0;
   height: 0;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 0%, transparent 70%);
+  background: radial-gradient(circle, hsla(217, 91%, 60%, 0.2) 0%, transparent 60%);
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  transition: width 0.4s ease-out, height 0.4s ease-out;
+  transition: width 0.3s ease-out, height 0.3s ease-out, opacity 0.3s ease-out;
   pointer-events: none;
+  opacity: 0;
+  z-index: 1;
 }
 
 .btn-press:active {
-  transform: scale(0.95);
+  transform: scale(0.98);
 }
 
-.btn-press:active::before {
-  width: 300px;
-  height: 300px;
+.btn-press:active::after {
+  width: 120px;
+  height: 120px;
+  opacity: 1;
+}
+
+/* Dark mode - adjust ripple color */
+:root[data-theme="dark"] .btn-press::after {
+  background: radial-gradient(circle, hsla(0, 0%, 100%, 0.1) 0%, transparent 60%);
 }
 
 /* Efectos de partículas avanzados */
@@ -393,5 +402,192 @@
 @media (prefers-reduced-motion: reduce) {
   .scroll-smooth {
     scroll-behavior: auto;
+  }
+}
+
+/* ===== PREMIUM MICRO-INTERACTIONS ===== */
+
+/* Card hover with elevation and glow */
+.card-hover-premium {
+  transition: 
+    transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    box-shadow 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.card-hover-premium:hover {
+  transform: translateY(-8px) scale(1.01);
+  box-shadow:
+    0 20px 40px hsla(217, 91%, 60%, 0.12),
+    0 8px 16px hsla(217, 91%, 60%, 0.08),
+    0 0 0 1px hsla(217, 91%, 60%, 0.06);
+}
+
+:root[data-theme="dark"] .card-hover-premium:hover {
+  box-shadow:
+    0 20px 50px hsla(0, 0%, 0%, 0.4),
+    0 8px 24px hsla(217, 91%, 60%, 0.15),
+    0 0 0 1px hsla(217, 91%, 60%, 0.1);
+}
+
+/* Button shimmer effect */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -150%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    hsla(0, 0%, 100%, 0.4),
+    transparent
+  );
+  transform: skewX(-20deg);
+  transition: left 0.8s ease;
+  pointer-events: none;
+}
+
+.btn-shimmer:hover::after {
+  left: 150%;
+}
+
+:root[data-theme="dark"] .btn-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    hsla(0, 0%, 100%, 0.15),
+    transparent
+  );
+}
+
+/* Success feedback pulse */
+@keyframes successPulse {
+  0% { 
+    box-shadow: 0 0 0 0 hsla(158, 64%, 52%, 0.7);
+  }
+  70% { 
+    box-shadow: 0 0 0 20px hsla(158, 64%, 52%, 0);
+  }
+  100% { 
+    box-shadow: 0 0 0 0 hsla(158, 64%, 52%, 0);
+  }
+}
+
+.animate-success-pulse {
+  animation: successPulse 1s ease-out;
+}
+
+/* Error feedback shake */
+@keyframes errorShake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+  20%, 40%, 60%, 80% { transform: translateX(4px); }
+}
+
+.animate-error-shake {
+  animation: errorShake 0.5s ease-in-out;
+}
+
+/* Icon bounce on hover */
+.icon-bounce:hover {
+  animation: iconBounce 0.5s ease;
+}
+
+@keyframes iconBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2) rotate(10deg); }
+}
+
+/* Gradient text animation */
+.gradient-text-animate {
+  background: linear-gradient(
+    90deg,
+    hsl(217, 91%, 60%) 0%,
+    hsl(270, 84%, 66%) 50%,
+    hsl(217, 91%, 60%) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientShift 3s ease infinite;
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Table row highlight on hover */
+.table-row-highlight {
+  transition: background-color 0.2s ease;
+}
+
+.table-row-highlight:hover {
+  background-color: hsla(217, 91%, 60%, 0.05);
+}
+
+:root[data-theme="dark"] .table-row-highlight:hover {
+  background-color: hsla(217, 91%, 60%, 0.08);
+}
+
+/* Badge pulse for alerts */
+@keyframes badgePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.9;
+  }
+}
+
+.badge-pulse {
+  animation: badgePulse 2s ease-in-out infinite;
+}
+
+/* Smooth page transitions */
+.page-entering {
+  animation: pageEnter 0.4s ease-out forwards;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Disable all animations for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .card-hover-premium,
+  .btn-shimmer::after,
+  .animate-success-pulse,
+  .animate-error-shake,
+  .icon-bounce,
+  .gradient-text-animate,
+  .badge-pulse,
+  .page-entering {
+    animation: none !important;
+    transition: none !important;
+  }
+  
+  .card-hover-premium:hover {
+    transform: none;
+  }
+  
+  .btn-shimmer::after {
+    display: none;
   }
 }

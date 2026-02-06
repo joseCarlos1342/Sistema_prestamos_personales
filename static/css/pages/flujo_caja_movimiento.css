@@ -1,6 +1,13 @@
-/* ============================================================================
-   FLUJO DE CAJA MOVIMIENTO - Rediseño Unificado
-   ============================================================================ */
+/* ===== VARIABLES LOCALES ===== */
+:root {
+    --premium-primary: var(--color-primary);
+    --premium-surface: var(--color-surface);
+    --premium-bg: var(--color-bg);
+    --premium-text-main: var(--color-fg);
+    --premium-text-secondary: var(--color-muted);
+    --premium-border: var(--color-border);
+    --card-radius: var(--radius-2xl);
+}
 
 /* ===== LAYOUT PRINCIPAL ===== */
 .movement-page {
@@ -15,7 +22,7 @@
 /* ===== LAYOUT 2 COLUMNAS ===== */
 .movement-layout {
     display: grid;
-    grid-template-columns: 1fr 340px;
+    grid-template-columns: 1fr 380px;
     gap: var(--space-8);
     align-items: start;
 }
@@ -30,9 +37,15 @@
 .movement-form-card {
     background: var(--color-card-bg);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
+    border-radius: var(--card-radius);
     padding: var(--space-8);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--shadow-2);
+    position: relative;
+    overflow: hidden;
+}
+
+.movement-form-card.card-premium::before {
+    display: none; /* Regla de Oro: No línea superior en contenedores de detalle */
 }
 
 .movement-form {
@@ -265,22 +278,170 @@
     animation: fadeIn var(--dur-base) var(--ease-standard);
 }
 
-/* ===== HELP SIDEBAR ===== */
-.movement-help {
+/* ===== SIDEBAR / PREVIEW ===== */
+.movement-sidebar {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-6);
     position: sticky;
     top: var(--space-6);
 }
 
-.movement-help__accordion {
-    background: var(--color-card-bg);
+/* PREVIEW CARD */
+.movement-preview-card {
+    padding: var(--space-6);
+    background: var(--color-surface);
+    border-radius: var(--card-radius);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.preview-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.preview-header h3 {
+    margin: 0;
+    font-size: var(--fs-400);
+    font-weight: 800;
+    color: var(--color-fg);
+}
+
+.preview-badge {
+    padding: 4px 12px;
+    border-radius: var(--radius-full);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    background: var(--color-bg-muted);
+    color: var(--color-muted);
     transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+}
+
+/* States */
+.movement-preview-card.state-income { border-color: hsla(158, 64%, 52%, 0.3); }
+.movement-preview-card.state-expense { border-color: hsla(0, 84%, 60%, 0.3); }
+
+.movement-preview-card.state-income .preview-badge { background: hsla(158, 64%, 52%, 0.1); color: var(--color-success); }
+.movement-preview-card.state-expense .preview-badge { background: hsla(0, 84%, 60%, 0.1); color: var(--color-danger); }
+
+/* BALANCE BOX */
+.preview-balance {
+    background: var(--color-bg);
+    border-radius: var(--radius-xl);
+    padding: var(--space-6);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+}
+
+.preview-glow {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, hsla(217, 91%, 60%, 0.1), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}
+
+.movement-preview-card.state-income .preview-glow {
+    background: radial-gradient(circle at center, hsla(158, 64%, 52%, 0.15), transparent 70%);
+    opacity: 1;
+}
+
+.movement-preview-card.state-expense .preview-glow {
+    background: radial-gradient(circle at center, hsla(0, 84%, 60%, 0.15), transparent 70%);
+    opacity: 1;
+}
+
+.preview-label {
+    font-size: var(--fs-200);
+    font-weight: 700;
+    color: var(--color-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: var(--space-2);
+}
+
+.preview-amount {
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 4px;
+}
+
+.preview-amount .currency {
+    font-size: 1.25rem;
+    color: var(--color-muted);
+}
+
+.movement-preview-card.state-income .preview-amount { color: var(--color-success); }
+.movement-preview-card.state-expense .preview-amount { color: var(--color-danger); }
+
+/* DETAILS */
+.preview-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.preview-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-1) 0;
+    font-size: var(--fs-300);
+    transition: all 0.3s ease;
+}
+
+.preview-row .label { 
+    color: var(--color-muted); 
+    background: rgba(var(--color-fg-rgb), 0.06);
+    padding: 2px 12px;
+    border-radius: var(--radius-full);
+    font-weight: 600;
+}
+
+.preview-impact {
+    margin-top: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.impact-label {
+    font-size: 0.7rem;
+    color: var(--color-muted);
+    text-transform: uppercase;
+    font-weight: 700;
+}
+
+.impact-value {
+    font-size: var(--fs-400);
+    font-weight: 800;
+    color: var(--color-fg);
+}
+
+.impact-value.positive { color: var(--color-success); }
+.impact-value.negative { color: var(--color-danger); }
+
+/* ACCORDION REFINEMENT */
+.movement-help__accordion {
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    backdrop-filter: blur(10px);
+    border-radius: var(--card-radius);
 }
 
 .movement-help__header {
@@ -354,39 +515,38 @@
 
 .movement-help__card {
     position: relative;
-    background: var(--color-card-bg);
+    background: rgba(var(--color-fg-rgb), 0.03);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-2xl);
-    padding: var(--space-6);
-    padding-left: var(--space-8);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4);
     overflow: hidden;
-    box-shadow: var(--shadow-sm);
+    transition: all 0.3s ease;
+}
+
+.movement-help__card:hover {
+    background: rgba(var(--color-fg-rgb), 0.05);
+    border-color: var(--color-primary);
 }
 
 .movement-help__card-indicator {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 6px;
+    display: none; /* Removed thick indicator as requested */
 }
 
-.movement-help__card--success .movement-help__card-indicator {
-    background: var(--color-success);
+.movement-help__card--success {
+    border-left: 3px solid var(--color-success);
 }
 
-.movement-help__card--danger .movement-help__card-indicator {
-    background: var(--color-danger);
-}
-
-.movement-help__card--info .movement-help__card-indicator {
-    background: var(--color-info);
+.movement-help__card--danger {
+    border-left: 3px solid var(--color-danger);
 }
 
 .movement-help__card-title {
-    font-size: var(--fs-400);
+    font-size: var(--fs-300);
     font-weight: 800;
     margin: 0 0 var(--space-2) 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
 }
 
 .movement-help__list {
@@ -488,15 +648,14 @@
         left: 0;
         width: 100%;
         padding: var(--space-4) var(--space-6) 40px;
-        background: transparent;
-        border-top: none;
+        background: linear-gradient(to top, var(--color-bg) 70%, transparent);
+        border-top: 1px solid var(--color-border);
         z-index: var(--z-sticky);
-        pointer-events: none;
-        /* Permite clicks a través del contenedor */
+        pointer-events: auto;
     }
 
     .movement-form__submit {
-        pointer-events: auto;
-        /* El botón sí debe recibir clicks */
+        max-width: none;
+        box-shadow: var(--glow-primary);
     }
 }

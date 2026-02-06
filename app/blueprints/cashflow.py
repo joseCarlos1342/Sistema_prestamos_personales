@@ -253,20 +253,50 @@ def flujo_caja_detallado():
 
     dias_proyeccion = int(request.args.get("dias", 60))
     page = int(request.args.get("page", 1))
-    per_page = 10
+    per_page = 15
 
+    # Obtener el flujo proyectado completo
     flujo = cashflow_svc.calcular_flujo_proyectado(dias_proyeccion)
+    flujo_diario_bruto = flujo.get("flujo_diario", [])
 
-    flujo_diario_completo = flujo.get("flujo_diario", [])
-    total_items = len(flujo_diario_completo)
+    # Filtrar solo días con actividad (ingresos > 0 o egresos > 0)
+    # Esto resuelve el bug de visualización y conteo
+    flujo_diario_filtrado = [
+        dia for dia in flujo_diario_bruto 
+        if dia.get("ingresos", 0) > 0 or dia.get("egresos", 0) > 0
+    ]
 
-    # Para lazy loading, inicialmente solo mostramos los primeros 20 (chunkSize=20)
-    # pero mantenemos la compatibilidad con el resto de la vista
-    flujo_diario_inicial = flujo_diario_completo[:20]
+    total_items = len(flujo_diario_filtrado)
+    total_pages = (total_items + per_page - 1) // per_page if total_items > 0 else 1
+    page = max(1, min(page, total_pages))
 
-    flujo["flujo_diario"] = flujo_diario_inicial
+    # Segmentar para la página actual
+    start_idx = (page - 1) * per_page
+    end_idx = start_idx + per_page
+    flujo_diario_paginado = flujo_diario_filtrado[start_idx:end_idx]
 
-    pagination = {"total_items": total_items, "chunk_size": 20}
+    flujo["flujo_diario"] = flujo_diario_paginado
+
+    pagination = {
+        "total_items": total_items,
+        "current_page": page,
+        "total_pages": total_pages,
+        "per_page": per_page,
+        "has_next": page < total_pages,
+        "has_prev": page > 1,
+        "showing_start": min(start_idx + 1, total_items) if total_items > 0 else 0,
+        "showing_end": min(end_idx, total_items)
+    }
+
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        from flask import jsonify
+        return jsonify({
+            "success": True,
+            "flujo": {
+                "flujo_diario": flujo["flujo_diario"]
+            },
+            "pagination": pagination
+        })
 
     return render_template(
         "cashflow/flujo_caja_detallado.html",
@@ -312,8 +342,11 @@ def flujo_caja_movimiento():
             flash(f"Error al registrar movimiento: {str(e)}", "danger")
 
     fecha_minima = date.today().strftime("%Y-%m-%d")
+    resumen = cashflow_svc.get_summary()
     return render_template(
-        "cashflow/flujo_caja_movimiento.html", fecha_minima=fecha_minima
+        "cashflow/flujo_caja_movimiento.html", 
+        fecha_minima=fecha_minima,
+        resumen=resumen
     )
 
 

@@ -1079,3 +1079,46 @@
         display: flex !important;
     }
 }
+
+/* ===== ESTILOS PARA DATOS DE RANGO DE FECHAS Y ALINEACIÓN (Inspirado en Index) ===== */
+
+/* Contenedor de fechas en fila */
+.date-inputs-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.date-separator {
+    color: var(--color-muted);
+    font-weight: 700;
+}
+
+/* En móvil, mantener comportamiento vertical si es necesario o ajustar */
+@media (max-width: 768px) {
+    .date-inputs-row {
+        width: 100%;
+    }
+    
+    .date-inputs-row .filtro-control {
+        flex: 1;
+        min-width: 0;
+        text-align: center;
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+    }
+}
+
+/* Alineación centrada de etiquetas en escritorio */
+@media (min-width: 768px) {
+    .filtro-label {
+        justify-content: center; /* Centra el contenido flex (texto + icono) */
+        text-align: center;
+        width: 100%;
+    }
+
+    /* Ajuste para el grupo de rango de fechas para que ocupe más espacio si es necesario */
+    .date-range-group {
+        grid-column: span 2;
+    }
+}

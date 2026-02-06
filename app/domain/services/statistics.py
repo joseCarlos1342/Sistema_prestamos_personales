@@ -309,6 +309,7 @@ class StatisticsService:
                             proximo.strftime("%Y-%m-%d"),
                             diferencia,
                             saldo,
+                            float(p.monto),
                         )
                     )
             else:
@@ -321,6 +322,7 @@ class StatisticsService:
                             proximo.strftime("%Y-%m-%d"),
                             abs(diferencia),
                             saldo,
+                            float(p.monto),
                         )
                     )
 

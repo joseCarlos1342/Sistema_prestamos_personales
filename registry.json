@@ -1,0 +1,39 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "sistema-prestamos",
+  "homepage": "https://localhost:5000",
+  "items": [
+    {
+      "name": "navbar",
+      "type": "registry:block",
+      "title": "Navbar",
+      "description": "Main navigation header with responsive mobile menu.",
+      "files": [
+        {
+          "path": "templates/components/navbar.html",
+          "type": "registry:component"
+        },
+        {
+          "path": "static/css/components/nav.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "sidebar",
+      "type": "registry:block",
+      "title": "Sidebar",
+      "description": "Collapsible sidebar navigation for desktop.",
+      "files": [
+        {
+          "path": "templates/components/sidebar.html",
+          "type": "registry:component"
+        },
+        {
+          "path": "static/css/components/sidebar.css",
+          "type": "registry:style"
+        }
+      ]
+    }
+  ]
+}

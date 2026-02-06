@@ -17,8 +17,8 @@
     <!-- Header -->
     <header class="dash-header premium-header-layout" style="justify-content: space-between;">
         <div style="display: flex; align-items: center; gap: 16px;">
-            <div class="premium-header-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            <div class="premium-header-icon icon-premium">
+                <span class="material-symbols-outlined">dashboard</span>
             </div>
             <div class="dash-header-info">
                 <h1 class="dash-title" style="margin-bottom: 0;">Dashboard Principal</h1>
@@ -212,7 +212,6 @@
                 </form>
             </div>
 
-            <!-- Right Column: Chart -->
             <div class="projection-chart-wrapper">
                 <div class="chart-container" style="min-height: 300px; padding: 1rem;">
                     <canvas id="graficaProyeccion"></canvas>
@@ -357,7 +356,7 @@
 </main>
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 (function() {
     'use strict';
@@ -500,59 +499,6 @@
                         ticks: { callback: val => '$' + (val/1000000).toFixed(1) + 'M' }
                      },
                      x: { grid: { display: false } }
-                }
-            }
-         });
-    }
-
-    // === 4. ROTACION ===
-    if (document.getElementById('graficoRotacion')) {
-        const labels = {{ meses_rotacion|tojson|safe }}.slice(-6);
-        const data = {{ cantidad_rotacion|tojson|safe }}.slice(-6);
-        new Chart(document.getElementById('graficoRotacion'), {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                     label: 'Pagados',
-                     data: data,
-                     backgroundColor: PURPLE_SOFT,
-                     borderRadius: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { x: { grid: { display: false } } }
-            }
-        });
-    }
-
-    // === 5. TOP CLIENTES ===
-    if (document.getElementById('graficoClientes')) {
-         const labels = {{ clientes_nombres|tojson|safe }}.slice(0, 5);
-         const data = {{ clientes_montos|tojson|safe }}.slice(0, 5);
-         new Chart(document.getElementById('graficoClientes'), {
-            type: 'bar',
-            indexAxis: 'y', // Horizontal bars
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: 'Total Abonado',
-                    data: data,
-                    backgroundColor: SUCCESS,
-                    borderRadius: 4,
-                    barThickness: 16
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { 
-                    x: { grid: { borderDash: [2, 2] } },
-                    y: { grid: { display: false } }
                 }
             }
          });

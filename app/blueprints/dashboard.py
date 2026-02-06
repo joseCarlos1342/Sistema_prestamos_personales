@@ -12,7 +12,6 @@ from flask import (
     current_app,
     Response,
 )
-from flask_weasyprint import HTML, render_pdf
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Dict, List, Any
@@ -472,6 +471,7 @@ def alertas():
                 "fecha": v[2],
                 "dias": v[3],
                 "saldo": v[4],
+                "monto": v[5] if len(v) > 5 else 0,
                 "vencido": True,
             }
         )
@@ -485,6 +485,7 @@ def alertas():
                 "fecha": p[2],
                 "dias": p[3],
                 "saldo": p[4],
+                "monto": p[5] if len(p) > 5 else 0,
                 "vencido": False,
             }
         )
@@ -788,6 +789,12 @@ def _exportar_calendario_csv(datos: Dict) -> Response:
 
 def _exportar_calendario_pdf(datos: Dict) -> Response:
     """Genera exportación en formato PDF premium."""
+    try:
+        from flask_weasyprint import HTML, render_pdf
+    except (ImportError, OSError):
+        flash("El módulo de reportes PDF no está disponible en este sistema (Falta GTK+/WeasyPrint).", "warning")
+        return redirect(url_for("dashboard.calendario"))
+
     datos["fecha_generacion"] = datetime.now().strftime("%d/%m/%Y %H:%M")
 
     # Agrupar eventos por semana para el PDF (más limpio para el template)
@@ -1069,6 +1076,12 @@ def buscar():
 @login_required
 def exportar_informe_negocio():
     """Genera y descarga informe ejecutivo en PDF usando WeasyPrint."""
+    try:
+        from flask_weasyprint import HTML, render_pdf
+    except (ImportError, OSError):
+        flash("El módulo de reportes PDF no está disponible en este sistema (Falta GTK+/WeasyPrint).", "warning")
+        return redirect(url_for("dashboard.dashboard_unificado"))
+
     try:
         # 1. Obtener los mismos datos que el dashboard
         # Usamos 12 meses por defecto para el informe PDF

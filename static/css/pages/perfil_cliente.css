@@ -4,16 +4,23 @@
    ============================================================================ */
 
 /* ===== PAGE-SPECIFIC DEEP VIOLET PALETTE ===== */
+/* ===== PAGE-SPECIFIC HSL MAPPING ===== */
 .page-perfil {
-    --profile-bg: #171118;
-    --profile-card: #251c27;
-    --profile-card-header: #2d2230;
-    --profile-border: #362839;
-    --profile-primary: #c813ec;
-    --profile-primary-rgb: 200, 19, 236;
-    --profile-text: #ffffff;
-    --profile-text-muted: #b49db9;
-    --profile-text-subtle: #9a8a9e;
+    --profile-bg: hsl(var(--hsl-bg, 0 0% 5%));
+    --profile-card: hsla(0, 0%, 100%, 0.03);
+    --profile-border: hsla(0, 0%, 100%, 0.15);
+    --profile-primary: hsl(var(--hsl-primary));
+    --profile-text: hsl(var(--hsl-fg, 0 0% 100%));
+    --profile-text-muted: hsla(0, 0%, 100%, 0.6);
+}
+
+:root[data-theme="light"] .page-perfil {
+    --profile-bg: hsl(var(--hsl-bg, 0 0% 98%));
+    --profile-card: hsl(var(--hsl-surface, 0 0% 100%));
+    --profile-border: hsla(var(--hsl-fg-rgb, 222 47% 11%), 0.08);
+    --profile-primary: hsl(var(--hsl-primary));
+    --profile-text: hsl(var(--hsl-fg, 222 47% 11%));
+    --profile-text-muted: hsla(var(--hsl-fg-rgb, 222 47% 11%), 0.6);
 }
 
 /* ===== PAGE CONTAINER ===== */
@@ -80,6 +87,8 @@
     .loans-list {
         grid-column: 1 / 2;
         grid-row: 2;
+        position: relative;
+        z-index: 5; /* Ensure it stays on top of any background overlays */
     }
 }
 
@@ -87,7 +96,7 @@
 .profile-sidebar {
     display: flex;
     flex-direction: column;
-    gap: 0;
+    gap: var(--space-6);
     /* Mobile: First */
     order: 1;
     align-self: start;
@@ -115,8 +124,8 @@
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    padding: 0;
-    margin-bottom: var(--space-6);
+    padding: var(--space-4) 0;
+    margin-bottom: var(--space-4);
     /* Espacio extra antes de la tabla */
 }
 
@@ -126,17 +135,28 @@
 }
 
 .section-header__title {
-    font-size: var(--fs-700);
-    font-weight: var(--font-weight-bold);
+    font-size: 2.2rem;
+    font-weight: 800;
     color: var(--profile-text);
     margin: 0;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    text-shadow: none !important;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 .section-header__subtitle {
-    font-size: var(--fs-300);
+    font-size: var(--fs-400);
     color: var(--profile-text-muted);
     margin: var(--space-1) 0 0;
+    opacity: 1 !important;
+    filter: none !important;
+    -webkit-font-smoothing: antialiased;
 }
 
 /* ===== FILTER TABS (Pill Style) ===== */
@@ -187,26 +207,23 @@
 
 /* ===== LOAN CARD ===== */
 .loan-card {
-    border-radius: var(--radius-xl);
-    border: 1px solid var(--profile-border);
-    background: var(--profile-card);
-    overflow: hidden;
-    transition: border-color var(--dur-base) var(--ease-standard);
+    /* Base styles now handled by .card-premium */
+    transition: transform var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard);
 }
 
 .loan-card:hover {
-    border-color: rgba(var(--profile-primary-rgb), 0.5);
+    border-color: hsla(var(--hsl-primary), 0.5) !important;
+    box-shadow: var(--shadow-premium-md) !important;
 }
 
 .loan-card--expanded {
-    border-color: rgba(var(--profile-primary-rgb), 0.3);
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2), 0 0 20px rgba(var(--profile-primary-rgb), 0.1);
+    z-index: 10;
 }
 
 /* ===== LOAN CARD HEADER ===== */
 .loan-card__header {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap; /* Force side-by-side */
     align-items: center;
     justify-content: space-between;
     padding: var(--space-5);
@@ -216,7 +233,7 @@
 }
 
 .loan-card--expanded .loan-card__header {
-    background: var(--profile-card-header);
+    background: hsla(var(--hsl-primary), 0.05);
     border-bottom: 1px solid var(--profile-border);
 }
 
@@ -224,16 +241,18 @@
     display: flex;
     align-items: center;
     gap: var(--space-4);
+    flex: 1; /* Allow to take space but not push amounts out */
+    min-width: 0; /* Enable shrinking if title is long */
 }
 
 .loan-card__icon {
     display: flex;
-    height: 2.5rem;
-    width: 2.5rem;
+    height: 3rem;
+    width: 3rem;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-full);
-    background: rgba(var(--profile-primary-rgb), 0.2);
+    border-radius: var(--radius-lg);
+    background: hsla(var(--hsl-primary), 0.1);
     color: var(--profile-primary);
     transition: all var(--dur-fast) var(--ease-standard);
 }
@@ -267,6 +286,9 @@
     font-weight: var(--font-weight-bold);
     color: var(--profile-text);
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .loan-card__meta {
@@ -303,6 +325,8 @@
     align-items: center;
     gap: var(--space-6);
     text-align: right;
+    margin-left: auto; /* Push to the right */
+    flex-shrink: 0;   /* Don't let it shrink and wrap */
 }
 
 .loan-card__amount {
@@ -330,6 +354,43 @@
 
 .loan-card__amount-value--zero {
     color: #34d399;
+}
+
+/* ===== LOAN CARD ACTION BUTTON ===== */
+.loan-card__action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    background: var(--gradient-premium-primary);
+    color: white;
+    font-size: var(--fs-200);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+    border-radius: var(--radius-full);
+    box-shadow: 0 2px 8px hsla(217, 91%, 60%, 0.25);
+    transition: all var(--dur-fast) var(--ease-standard);
+    white-space: nowrap;
+}
+
+.loan-card__action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px hsla(217, 91%, 60%, 0.35);
+}
+
+.loan-card__action-btn .material-symbols-outlined {
+    font-size: 16px;
+}
+
+@media (max-width: 767px) {
+    .loan-card__action-text {
+        display: none;
+    }
+    
+    .loan-card__action-btn {
+        padding: var(--space-2);
+        border-radius: var(--radius-lg);
+    }
 }
 
 /* ===== LOAN CARD TOGGLE BUTTON ===== */
@@ -370,6 +431,12 @@
     margin: 0 0 var(--space-4);
 }
 
+.table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--radius-lg);
+}
+
 /* ===== PAYMENT SCHEDULE TABLE ===== */
 .payment-schedule {
     width: 100%;
@@ -377,9 +444,9 @@
     border-collapse: separate;
     border-spacing: 0;
     border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: rgba(var(--profile-primary-rgb), 0.03);
+    background: hsla(217, 91%, 60%, 0.02);
     border: 1px solid var(--profile-border);
+    overflow: hidden;
 }
 
 .payment-schedule thead tr {
@@ -419,13 +486,12 @@
     padding-right: var(--space-4);
 }
 
-.payment-schedule tbody tr {
-    border-bottom: 1px solid rgba(54, 40, 57, 0.3);
-    transition: background var(--dur-fast) var(--ease-standard);
+.payment-schedule tbody tr:not(:last-child) td {
+    border-bottom: 1px solid var(--profile-border);
 }
 
-.payment-schedule tbody tr:hover {
-    background: rgba(255, 255, 255, 0.05);
+.payment-schedule tbody tr:hover td {
+    background: rgba(var(--profile-primary-rgb), 0.05);
 }
 
 .payment-schedule tbody tr:last-child {
@@ -537,7 +603,7 @@
 }
 
 .payment-card:active {
-    transform: scale(0.98);
+    transform: translateY(2px); /* Subtle press instead of scale */
 }
 
 .payment-card__header {
@@ -607,15 +673,29 @@
     flex-direction: column;
     align-items: center;
     gap: var(--space-4);
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    border: 1px solid var(--profile-border);
-    border-bottom: none;
-    background: var(--profile-card);
     padding: var(--space-6);
     text-align: center;
-    box-shadow: var(--shadow-3);
     position: relative;
     z-index: 10;
+}
+
+.page-perfil .card-premium {
+    border: 1px solid var(--profile-border) !important;
+}
+
+/* Hard kill for rainbow borders on containers, but KEEP for KPIs (stat-mini) */
+.page-perfil .loan-card.card-premium::before,
+.page-perfil .client-profile.card-premium::before,
+.page-perfil .financial-health.card-premium::before,
+.page-perfil .loan-card.card-premium::after,
+.page-perfil .client-profile.card-premium::after,
+.page-perfil .financial-health.card-premium::after {
+    display: none !important;
+    content: none !important;
+}
+
+.page-perfil .card-premium:hover {
+    box-shadow: var(--shadow-premium-lg) !important;
 }
 
 /* ===== CLIENT AVATAR ===== */
@@ -710,12 +790,7 @@
 .financial-health {
     position: relative;
     overflow: hidden;
-    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
-    border: 1px solid rgba(var(--profile-primary-rgb), 0.4);
-    border-top: none;
-    background: linear-gradient(to bottom right, #251c27, #1e1520);
     padding: var(--space-6);
-    box-shadow: 0 20px 40px rgba(var(--profile-primary-rgb), 0.05);
 }
 
 .financial-health::before {
@@ -830,8 +905,7 @@
 }
 
 .stat-mini__value {
-    font-size: 0.95rem;
-    /* Reducido */
+    font-size: 0.85rem;
     font-family: var(--font-mono);
     font-weight: var(--font-weight-bold);
     color: #d1d5db;
@@ -1178,15 +1252,12 @@
    ============================================================================ */
 
 :root[data-theme="light"] .page-perfil {
-    --profile-bg: #f8f6f8;
-    --profile-card: #ffffff;
-    --profile-card-header: #faf8fb;
-    --profile-border: #e8e0eb;
-    --profile-primary: #9333ea;
-    --profile-primary-rgb: 147, 51, 234;
-    --profile-text: #1f1f2e;
-    --profile-text-muted: #6b5b73;
-    --profile-text-subtle: #8a7a92;
+    --profile-bg: hsl(var(--hsl-bg, 210 20% 98%));
+    --profile-card: hsl(var(--hsl-surface, 0 0% 100%));
+    --profile-border: hsla(0, 0%, 0%, 0.1);
+    --profile-primary: hsl(var(--hsl-primary));
+    --profile-text: hsl(var(--hsl-fg, 222 47% 11%));
+    --profile-text-muted: hsla(0, 0%, 0%, 0.6);
 }
 
 /* Light Mode - Filter Tabs */
@@ -1330,8 +1401,8 @@
 /* Light Mode - Client Profile Card */
 :root[data-theme="light"] .client-profile {
     background: var(--profile-card);
-    border-color: var(--profile-border);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--profile-border);
+    box-shadow: var(--shadow-premium-sm);
 }
 
 :root[data-theme="light"] .client-avatar__image {
@@ -1358,13 +1429,13 @@
 
 /* Light Mode - Financial Health */
 :root[data-theme="light"] .financial-health {
-    background: linear-gradient(135deg, #faf8fb 0%, #f3eff6 100%);
-    border-color: rgba(var(--profile-primary-rgb), 0.2);
-    box-shadow: 0 8px 24px rgba(var(--profile-primary-rgb), 0.08);
+    background: #ffffff;
+    border: 1px solid var(--profile-border);
+    box-shadow: var(--shadow-premium-sm);
 }
 
 :root[data-theme="light"] .financial-health::before {
-    background: rgba(var(--profile-primary-rgb), 0.08);
+    display: none !important;
 }
 
 :root[data-theme="light"] .financial-health__title {

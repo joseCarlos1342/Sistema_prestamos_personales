@@ -50,6 +50,43 @@
   margin-top: var(--space-2);
 }
 
+/* Profile Link Button */
+.btn-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--gradient-premium-primary);
+  color: white;
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-premium-colored);
+  transition: all var(--dur-fast) var(--ease-standard);
+  white-space: nowrap;
+}
+
+.btn-profile-link:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--glow-primary);
+}
+
+.btn-profile-link .material-symbols-outlined {
+  font-size: 18px;
+}
+
+@media (max-width: 767px) {
+  .btn-profile-link__text {
+    display: none;
+  }
+  
+  .btn-profile-link {
+    padding: var(--space-2);
+    border-radius: var(--radius-lg);
+  }
+}
+
 /* ===== 3. LOAN SUMMARY CARDS ===== */
 .loan-summary {
   display: grid;
@@ -143,6 +180,10 @@
 .loan-summary__card--info .loan-summary__icon {
   color: var(--color-info);
   background: var(--color-info-bg);
+}
+
+.loan-summary__icon .material-symbols-outlined {
+  font-size: 24px;
 }
 
 .loan-summary__card--primary .loan-summary__icon {
@@ -501,6 +542,10 @@
   color: #fff;
 }
 
+.btn-delete .material-symbols-outlined {
+  font-size: 16px;
+}
+
 /* ===== 7. EMPTY STATE ===== */
 .payments-empty {
   display: flex;
@@ -686,11 +731,49 @@
     font-size: var(--fs-600);
   }
 
+  /* Mobile Header Layout Fix */
+  .historial-page__header.premium-header-layout {
+    position: relative;
+  }
+  
+  .historial-page__header .premium-header-icon {
+    width: 40px;
+    height: 40px;
+  }
+  
+  /* Position button at top right of header */
+  .historial-page__header .btn-profile-link {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  /* Mobile Carousel - Horizontal Scroll sin scrollbar */
   .loan-summary {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: var(--space-2);
+    /* NO negative margin - keep aligned with other sections */
+    
+    /* Hide scrollbar - Cross-browser */
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
+  }
+  
+  .loan-summary::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Opera */
   }
 
   .loan-summary__card {
+    flex: 0 0 85%;
+    min-width: 260px;
+    max-width: 300px;
+    scroll-snap-align: start;
     padding: var(--space-4);
   }
 

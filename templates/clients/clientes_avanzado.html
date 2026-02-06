@@ -8,50 +8,20 @@ endblock %} {% block extra_head %}
 {% endblock %} {% block content %}
 <main class="seccion-principal page-clientes-avanzado">
   <!-- HEADER & INTRO -->
-  <div class="mb-8 px-2 premium-header-layout">
-    <div class="premium-header-icon">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="32"
-        height="32"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-        <circle cx="9" cy="7" r="4"></circle>
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-      </svg>
+  <div class="mb-8 px-2 premium-header-layout animate-in">
+    <div class="premium-header-icon icon-premium animate-in">
+      <span class="material-symbols-outlined">groups</span>
     </div>
-    <div>
-      <h1
-        class="text-3xl md:text-4xl font-black leading-tight mb-2"
-        style="
-          font-size: 2rem;
-          font-weight: 800;
-          color: var(--premium-text-main);
-          margin-bottom: 0;
-        "
-      >
-        Gestión de Clientes
-      </h1>
-      <p
-        class="text-base font-normal"
-        style="color: var(--premium-text-secondary)"
-      >
-        Administración avanzada de riesgos y perfiles
-      </p>
+    <div class="animate-in">
+      <h1 class="premium-title">Gestión de Clientes</h1>
+      <p class="premium-subtitle">Administración avanzada de riesgos y perfiles</p>
     </div>
   </div>
 
   <!-- STATS GRID -->
   <section class="stats-grid">
     <!-- Total -->
-    <article class="stat-card">
+    <article class="stat-card animate-in">
       <div class="stat-header">
         <span class="stat-label">Total Clientes</span>
         <span class="material-symbols-outlined stat-icon">groups</span>
@@ -60,65 +30,40 @@ endblock %} {% block extra_head %}
     </article>
 
     <!-- Promedio -->
-    <article class="stat-card">
+    <article class="stat-card animate-in">
       <div class="stat-header">
         <span class="stat-label">Promedio</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--premium-info)"
-          >bar_chart</span
-        >
+        <span class="material-symbols-outlined stat-icon" style="color: var(--color-blue)">bar_chart</span>
       </div>
       <div class="stat-value">{{ estadisticas.puntaje_promedio }}</div>
     </article>
 
     <!-- Bajo Riesgo -->
-    <article class="stat-card">
-      <div
-        class="stat-accent"
-        style="background-color: var(--premium-success)"
-      ></div>
+    <article class="stat-card animate-in">
+      <div class="stat-accent" style="background-color: var(--color-emerald)"></div>
       <div class="stat-header">
         <span class="stat-label">Riesgo Bajo</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--premium-success)"
-          >check_circle</span
-        >
+        <span class="material-symbols-outlined stat-icon" style="color: var(--color-emerald)">check_circle</span>
       </div>
       <div class="stat-value">{{ estadisticas.bajo_riesgo }}</div>
     </article>
 
     <!-- Medio Riesgo -->
-    <article class="stat-card">
-      <div
-        class="stat-accent"
-        style="background-color: var(--premium-warning)"
-      ></div>
+    <article class="stat-card animate-in">
+      <div class="stat-accent" style="background-color: var(--color-amber)"></div>
       <div class="stat-header">
         <span class="stat-label">Riesgo Medio</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--premium-warning)"
-          >warning</span
-        >
+        <span class="material-symbols-outlined stat-icon" style="color: var(--color-amber)">warning</span>
       </div>
       <div class="stat-value">{{ estadisticas.medio_riesgo }}</div>
     </article>
 
     <!-- Alto Riesgo -->
-    <article class="stat-card">
-      <div
-        class="stat-accent"
-        style="background-color: var(--premium-danger)"
-      ></div>
+    <article class="stat-card animate-in">
+      <div class="stat-accent" style="background-color: var(--color-red)"></div>
       <div class="stat-header">
         <span class="stat-label">Riesgo Alto</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--premium-danger)"
-          >error</span
-        >
+        <span class="material-symbols-outlined stat-icon" style="color: var(--color-red)">error</span>
       </div>
       <div class="stat-value">{{ estadisticas.alto_riesgo }}</div>
     </article>
@@ -176,7 +121,7 @@ endblock %} {% block extra_head %}
   </section>
 
   <!-- FILTERS BAR -->
-  <section class="filters-container">
+  <section class="filters-container animate-in">
     <div class="filters-wrapper">
       <!-- Search -->
       <div class="input-group input-group-search">
@@ -236,7 +181,7 @@ endblock %} {% block extra_head %}
   </section>
 
   <!-- DATA TABLE -->
-  <section class="table-card">
+  <section class="table-card animate-in">
     <div class="table-responsive">
       <table class="premium-table">
         <thead>
@@ -267,7 +212,7 @@ endblock %} {% block extra_head %}
               <div class="client-cell">
                 <span class="client-name">{{ cliente.nombre }}</span>
                 <span class="client-meta"
-                  >Reg: {{ cliente.ultimo_prestamo[:10] if
+                  >Registro: {{ cliente.ultimo_prestamo[:10] if
                   cliente.ultimo_prestamo else 'N/A' }}</span
                 >
               </div>
@@ -281,12 +226,6 @@ endblock %} {% block extra_head %}
                     class="score-val {% if cliente.categoria == 'BAJO' %}text-emerald {% elif cliente.categoria == 'MEDIO-BAJO' %}text-teal {% elif cliente.categoria == 'MEDIO-ALTO' %}text-amber {% else %}text-red{% endif %}"
                   >
                     {{ cliente.puntaje }}
-                  </span>
-                  <span class="score-label">
-                    {% if cliente.categoria == 'BAJO' %}Excelente {% elif
-                    cliente.categoria == 'MEDIO-BAJO' %}Bueno {% elif
-                    cliente.categoria == 'MEDIO-ALTO' %}Regular {% else
-                    %}Crítico{% endif %}
                   </span>
                 </div>
                 <div class="progress-track">
@@ -375,26 +314,7 @@ endblock %} {% block extra_head %}
             <!-- Acciones -->
             <td class="col-center">
               <div class="actions-cell">
-                <form
-                  method="post"
-                  action="{{ url_for('clients.actualizar_puntaje_manual', nombre=cliente.nombre) }}"
-                  style="display: contents"
-                >
-                  <input
-                    type="hidden"
-                    name="csrf_token"
-                    value="{{ csrf_token() }}"
-                  />
-                  <button
-                    type="submit"
-                    class="btn-icon"
-                    title="Actualizar Puntaje"
-                  >
-                    <span class="material-symbols-outlined text-[20px]"
-                      >refresh</span
-                    >
-                  </button>
-                </form>
+                <!-- Refresh button removed as requested -->
                 <a
                   href="{{ url_for('clients.cliente_detalle_avanzado', nombre=cliente.nombre) }}"
                   class="btn-icon"
@@ -623,8 +543,47 @@ endblock %} {% block extra_head %}
     categoryFilter.addEventListener("change", applyFilters);
     sortFilter.addEventListener("change", applyFilters);
 
-    // Init
+    // INIT
     applyFilters();
+    
+    // GSAP ANIMATIONS FOR STATS
+    if (typeof gsap !== 'undefined') {
+        const statValues = document.querySelectorAll('.stat-value');
+        statValues.forEach(stat => {
+            const rawText = stat.textContent.trim();
+            // Check if it's a number (int or currency)
+            // Remove non-numeric except . and -
+            const isCurrency = rawText.includes('$');
+            const numericVal = parseFloat(rawText.replace(/[^0-9.-]+/g, ''));
+            
+            if (!isNaN(numericVal)) {
+                const navEntry = { val: 0 };
+                const isFloat = rawText.includes('.');
+                
+                gsap.to(navEntry, {
+                    val: numericVal,
+                    duration: 1.5,
+                    ease: "power2.out",
+                    onUpdate: function() {
+                        let formatted;
+                        if (isCurrency) {
+                            formatted = '$' + this.targets()[0].val.toLocaleString('en-US', {
+                                minimumFractionDigits: 0, 
+                                maximumFractionDigits: 0
+                            });
+                        } else {
+                            // Integers mostly for client counts
+                             formatted = Math.round(this.targets()[0].val);
+                             if (isFloat) { // If original had decimals (like average)
+                                 formatted = this.targets()[0].val.toFixed(1);
+                             }
+                        }
+                        stat.textContent = formatted;
+                    }
+                });
+            }
+        });
+    }
   });
 </script>
 {% endblock %}

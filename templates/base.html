@@ -177,42 +177,28 @@
       rel="stylesheet"
     />
 
+    <!-- Flatpickr (Calendar Engine) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+
+    <!-- GSAP - Professional Animation Library -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+
     <!-- HTMX - Interacciones dinámicas sin JavaScript pesado (12KB gzipped) -->
     <script src="https://unpkg.com/htmx.org@1.9.10" defer></script>
 
     <!-- Sistema de estilos ITCSS + BEM -->
+    <!-- Precargar recursos críticos (Prioridad Alta) -->
     {% if config.get('USE_BUNDLES', false) %}
-    <!-- Bundle minificado para producción -->
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='dist/app.bundle.css') }}?v={{ static_version }}"
-    />
+    <link rel="preload" href="{{ url_for('static', filename='dist/app.bundle.css') }}?v={{ static_version }}" as="style" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/app.bundle.css') }}?v={{ static_version }}" />
     {% else %}
-    <!-- Archivos individuales para desarrollo -->
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
-    />
-    <!-- Offline UI Styles -->
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}"
-    />
-    {% endif %}
-
-    <!-- Precargar recursos críticos -->
-    {% if config.get('USE_BUNDLES', false) %}
-    <link
-      rel="preload"
-      href="{{ url_for('static', filename='dist/app.bundle.css') }}?v={{ static_version }}"
-      as="style"
-    />
-    {% else %}
-    <link
-      rel="preload"
-      href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
-      as="style"
-    />
+    <link rel="preload" href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}" as="style" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components/date-picker-shadcn.css') }}?v={{ static_version }}" />
     {% endif %}
 
     <!-- CSRF Token for AJAX requests -->
@@ -776,6 +762,13 @@
       src="/static/js/components/offline-ui.js?v={{ static_version }}"
       defer
       id="script-offline-ui"
+    ></script>
+
+    <!-- GSAP Premium Animations -->
+    <script
+      src="/static/js/core/gsap-premium.js?v={{ static_version }}"
+      defer
+      id="script-gsap-premium"
     ></script>
 
     <style id="nav-mobile-overrides">
