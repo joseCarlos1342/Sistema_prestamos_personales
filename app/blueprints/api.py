@@ -831,6 +831,9 @@ def htmx_search():
     query = request.args.get("q", "").strip()
     search_type = request.args.get("type", "all")  # all, clients, loans
     
+    # Import html for escaping user content to prevent XSS
+    import html
+    
     if len(query) < 2:
         return Response("<div class='search-empty'>Escribe al menos 2 caracteres...</div>", 
                        mimetype="text/html")
@@ -849,12 +852,16 @@ def htmx_search():
             if filtered_clients:
                 html_parts.append('<div class="search-section"><h6>Clientes</h6>')
                 for c in filtered_clients:
+                    # Escape client data to prevent XSS
+                    safe_nombre = html.escape(c.nombre)
+                    safe_riesgo = html.escape(str(c.categoria_riesgo))
+                    safe_score = html.escape(str(c.puntaje_crediticio))
                     html_parts.append(f'''
-                        <a href="/cliente/{c.nombre}" class="search-result">
+                        <a href="/cliente/{safe_nombre}" class="search-result">
                             <span class="search-result__icon">👤</span>
                             <span class="search-result__text">
-                                <strong>{c.nombre}</strong>
-                                <small>Riesgo: {c.categoria_riesgo} • Score: {c.puntaje_crediticio}</small>
+                                <strong>{safe_nombre}</strong>
+                                <small>Riesgo: {safe_riesgo} • Score: {safe_score}</small>
                             </span>
                         </a>
                     ''')
@@ -872,11 +879,13 @@ def htmx_search():
                 html_parts.append('<div class="search-section"><h6>Préstamos</h6>')
                 for loan in filtered_loans:
                     monto_fmt = f"${loan.monto:,.0f}" if loan.monto else "N/A"
+                    # Escape loan data to prevent XSS
+                    safe_cliente = html.escape(loan.nombre_cliente)
                     html_parts.append(f'''
                         <a href="/prestamo/{loan.id}/historial" class="search-result">
                             <span class="search-result__icon">📋</span>
                             <span class="search-result__text">
-                                <strong>#{loan.id} - {loan.nombre_cliente}</strong>
+                                <strong>#{loan.id} - {safe_cliente}</strong>
                                 <small>{monto_fmt}</small>
                             </span>
                         </a>
@@ -884,16 +893,19 @@ def htmx_search():
                 html_parts.append('</div>')
         
         if not html_parts:
+            safe_query = html.escape(query)
             return Response(
-                f"<div class='search-empty'>No se encontraron resultados para '{query}'</div>",
+                f"<div class='search-empty'>No se encontraron resultados para '{safe_query}'</div>",
                 mimetype="text/html"
             )
         
         return Response("".join(html_parts), mimetype="text/html")
         
     except Exception as e:
+        # Escape exception message to prevent potential XSS
+        safe_error = html.escape(str(e))
         return Response(
-            f"<div class='search-error'>Error en búsqueda: {str(e)}</div>",
+            f"<div class='search-error'>Error en búsqueda: {safe_error}</div>",
             mimetype="text/html"
         )
 

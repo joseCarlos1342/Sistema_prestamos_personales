@@ -357,9 +357,20 @@ def editar_prestamo(prestamo_id: int):
 
     if request.method == "POST":
         try:
+            # Safe float parsing to prevent NaN Injection
+            def safe_float(value, default: float = 0.0) -> float:
+                try:
+                    result = float(value)
+                    # Reject NaN, Infinity, -Infinity
+                    if result != result or result == float('inf') or result == float('-inf'):
+                        return default
+                    return result
+                except (ValueError, TypeError):
+                    return default
+            
             nombre = InputValidator.sanitize_string(request.form.get("nombre", ""), 100)
-            monto = float(request.form.get("monto", 0))
-            interes = float(request.form.get("interes", 0)) / 100
+            monto = safe_float(request.form.get("monto", 0))
+            interes = safe_float(request.form.get("interes", 0)) / 100
             fecha = request.form.get("fecha")
             observaciones = InputValidator.sanitize_string(
                 request.form.get("observaciones", ""), 500

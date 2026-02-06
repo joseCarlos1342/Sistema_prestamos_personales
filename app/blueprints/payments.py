@@ -60,7 +60,7 @@ def abonar():
             monto_result = PaymentValidator.validate_payment_amount(monto_raw)
             if not monto_result.is_valid:
                 flash(monto_result.error_message, "danger")
-                return redirect(request.url)
+                return redirect(url_for("payments.abonar"))
 
             from decimal import Decimal
 
@@ -138,7 +138,10 @@ def eliminar_abono_pago(abono_id: int):
     except Exception as e:
         flash(f"Error: {e}", "danger")
 
-    return redirect(request.referrer or url_for("dashboard.index"))
+    # Validar referrer para prevenir Open Redirect
+    from app.utils.helpers import is_safe_url
+    referrer = request.referrer
+    return redirect(referrer if is_safe_url(referrer) else url_for("dashboard.index"))
 
 
 @bp.route("/registrar_abono", methods=["POST"])

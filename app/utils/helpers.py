@@ -16,6 +16,31 @@ Versión optimizada: Eliminadas funciones duplicadas y no utilizadas.
 from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 from typing import Union
+from urllib.parse import urlparse, urljoin
+
+
+def is_safe_url(target: str) -> bool:
+    """
+    Valida que la URL de destino sea segura (mismo host).
+    
+    Previene ataques de Open Redirect validando que la URL
+    de redirección pertenezca al mismo dominio de la aplicación.
+    
+    Args:
+        target: URL a validar
+        
+    Returns:
+        True si la URL es segura (interna), False en caso contrario
+    """
+    if not target:
+        return False
+    
+    # Importar request aquí para evitar import circular
+    from flask import request
+    
+    ref_url = urlparse(request.host_url)
+    test_url = urlparse(urljoin(request.host_url, target))
+    return test_url.scheme in ('http', 'https') and ref_url.netloc == test_url.netloc
 
 
 def calcular_proxima_fecha_pago(ultima_fecha: date, frecuencia: str) -> date:

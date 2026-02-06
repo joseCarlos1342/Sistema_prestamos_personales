@@ -269,9 +269,10 @@ def consolidacion_ejecutar():
 
         if not datos["valido"]:
             flash(datos["error"], "danger")
-            return redirect(
-                request.referrer or url_for("consolidation.consolidacion_inicio")
-            )
+            # Validar referrer para prevenir Open Redirect
+            from app.utils.helpers import is_safe_url
+            referrer = request.referrer
+            return redirect(referrer if is_safe_url(referrer) else url_for("consolidation.consolidacion_inicio"))
 
         # Obtener nombre cliente del primer préstamo
         loan_repo = get_loan_repository()
@@ -300,9 +301,10 @@ def consolidacion_ejecutar():
 
     except Exception as e:
         flash(f"Error: {str(e)}", "danger")
-        return redirect(
-            request.referrer or url_for("consolidation.consolidacion_inicio")
-        )
+        # Validar referrer para prevenir Open Redirect
+        from app.utils.helpers import is_safe_url
+        referrer = request.referrer
+        return redirect(referrer if is_safe_url(referrer) else url_for("consolidation.consolidacion_inicio"))
 
 
 @bp.route("/historial")

@@ -238,9 +238,10 @@ def refinanciamiento_ejecutar():
 
         if not datos["valido"]:
             flash(datos["error"], "danger")
-            return redirect(
-                request.referrer or url_for("refinancing.refinanciamiento_inicio")
-            )
+            # Validar referrer para prevenir Open Redirect
+            from app.utils.helpers import is_safe_url
+            referrer = request.referrer
+            return redirect(referrer if is_safe_url(referrer) else url_for("refinancing.refinanciamiento_inicio"))
 
         # NUEVO: Usar servicio de consolidación para ejecutar
         resultado = svc.refinanciar_prestamo(
@@ -262,9 +263,10 @@ def refinanciamiento_ejecutar():
         )
     except Exception as e:
         flash(f"Error: {str(e)}", "danger")
-        return redirect(
-            request.referrer or url_for("refinancing.refinanciamiento_inicio")
-        )
+        # Validar referrer para prevenir Open Redirect
+        from app.utils.helpers import is_safe_url
+        referrer = request.referrer
+        return redirect(referrer if is_safe_url(referrer) else url_for("refinancing.refinanciamiento_inicio"))
 
 
 @bp.route("/historial")

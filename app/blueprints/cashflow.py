@@ -317,7 +317,7 @@ def flujo_caja_movimiento():
 
             if not datos["valido"]:
                 flash(datos["error"], "danger")
-                return redirect(request.url)
+                return redirect(url_for("cashflow.flujo_caja_movimiento"))
 
             # Filtrar argumentos que el servicio no acepta (recurrencia no implementada en backend aún)
             datos_servicio = {
@@ -377,7 +377,7 @@ def flujo_caja_analizar_prestamo():
             datos = _validar_datos_analisis_prestamo(request.form)
             if not datos["valido"]:
                 flash(datos["error"], "danger")
-                return redirect(request.url)
+                return redirect(url_for("cashflow.flujo_caja_analizar_prestamo"))
 
             if datos.get("calcular_fecha"):
                 # Modo: Calcular cuándo tendré ese monto
@@ -437,7 +437,7 @@ def flujo_caja_configuracion():
             config = _validar_configuracion_flujo(request.form)
             if not config["valido"]:
                 flash(config["error"], "danger")
-                return redirect(request.url)
+                return redirect(url_for("cashflow.flujo_caja_configuracion"))
 
             for k, v in config["valores"].items():
                 cashflow_svc.update_config(k, v)
@@ -512,7 +512,18 @@ def api_flujo_caja_objetivo():
     cashflow_svc = get_cashflow_service()
 
     try:
-        monto = float(request.args.get("monto", "0"))
+        # Safe float parsing to prevent NaN Injection
+        def safe_float(value: str, default: float = 0.0) -> float:
+            try:
+                result = float(value)
+                # Reject NaN, Infinity, -Infinity
+                if result != result or result == float('inf') or result == float('-inf'):
+                    return default
+                return result
+            except (ValueError, TypeError):
+                return default
+        
+        monto = safe_float(request.args.get("monto", "0"))
         tipo = request.args.get("tipo", "interes").lower()
         if monto <= 0:
             return {"ok": False, "error": "El monto debe ser > 0"}, 400

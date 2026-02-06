@@ -243,6 +243,10 @@ test_out.txt
 lint_results*.txt
 fix_lints.py
 
+# Semgrep scan outputs
+semgrep_*.txt
+semgrep_*.json
+
 # Archivos de snapshots de tests
 __snapshots__/
 
