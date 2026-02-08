@@ -1,217 +1,156 @@
 # 💰 Sistema de Gestión de Préstamos
 
-![Version](https://img.shields.io/badge/version-2.5.0-blue.svg)
+![Version](https://img.shields.io/badge/version-2.6.0-blue.svg)
 ![Status](https://img.shields.io/badge/status-%E2%9C%85_Producci%C3%B3n-green.svg)
 ![License](https://img.shields.io/badge/license-MIT-purple.svg)
 ![Python](https://img.shields.io/badge/python-3.11+-blue.svg)
 ![Flask](https://img.shields.io/badge/flask-2.3+-lightgrey.svg)
+![GSAP](https://img.shields.io/badge/frontend-GSAP_Animations-green.svg)
 
 ---
 
 ## 📋 Descripción
 
-Sistema web profesional para la gestión integral de préstamos personales, desarrollado con Flask y siguiendo patrones de arquitectura modernos. Incluye funcionalidades avanzadas como:
+Sistema web profesional para la gestión integral de préstamos personales, desarrollado con Flask y diseñado para alta disponibilidad y seguridad. Incorpora una interfaz moderna con animaciones **GSAP**, sistema de **bakcups híbridos (Local + Nube)** y herramientas de auditoría financiera.
 
-- ✅ Gestión completa de préstamos y abonos
-- ✅ Sistema de puntajes crediticios con análisis de riesgo
-- ✅ Flujo de caja proyectado a 12 meses
-- ✅ Consolidación y refinanciamiento de deudas
-- ✅ Panel de administración con auditoría de seguridad
-- ✅ Autenticación segura con control de sesiones múltiples
-- ✅ PWA con soporte offline
-- ✅ Sistema de claves de recuperación de cuenta
+### ✨ Funcionalidades Clave
+
+- **Gestión Financiera Core**: Préstamos, abonos, refinanciamientos y consolidaciones.
+- **Análisis de Riesgo**: Scoring crediticio en tiempo real basado en historial de pagos.
+- **Automatización Robusta**: Sistema de mantenimiento diario que optimiza la BD y gestiona backups.
+- **Seguridad de Grado Bancario**: Encriptación AES-256 para backups locales y autenticación OAuth para Dropbox.
+- **Frontend Dinámico**: Interfaz fluida potenciada por GSAP para micro-interacciones y transiciones.
+- **PWA Ready**: Soporte offline y funcionamiento como aplicación nativa.
 
 ---
 
-## 🏗️ Arquitectura
+## 🏗️ Arquitectura del Proyecto
 
-El proyecto utiliza el **patrón Application Factory** con **Flask Blueprints** organizados en una arquitectura de capas:
+El sistema sigue una arquitectura modular basada en el patrón **Application Factory** de Flask:
 
 ```
 📁 Sistema_prestamos_personales/
 │
-├── app.py                     # Punto de entrada (Application Factory)
-├── requirements.txt           # Dependencias Python
-├── database.sqlite            # Base de datos SQLite (WAL Mode)
+├── 📁 app/                    # Núcleo de la aplicación
+│   ├── __init__.py            # Application Factory
+│   ├── 📁 blueprints/         # Módulos funcionales (Rutas)
+│   ├── 📁 domain/             # Lógica de negocio y entidades
+│   ├── 📁 infrastructure/     # Capa de datos y servicios externos
+│   │   ├── 📁 backup/         # Gestor de Backups (Cifrado + Nube)
+│   │   └── 📁 database/       # Pool de conexiones y optimizador
+│   └── 📁 services/           # Servicios de aplicación (Audit, Cache)
 │
-├── 📁 app/                    # Paquete principal (61 módulos)
-│   ├── __init__.py            # Factory: create_app()
-│   │
-│   ├── 📁 blueprints/         # 12 módulos de rutas (controladores)
-│   │   ├── admin.py           # Panel de administración
-│   │   ├── auth.py            # Autenticación y recuperación
-│   │   ├── loans.py           # Gestión de préstamos
-│   │   ├── payments.py        # Registro de abonos
-│   │   ├── clients.py         # Gestión de clientes
-│   │   ├── dashboard.py       # Panel principal y estadísticas
-│   │   ├── cashflow.py        # Flujo de caja proyectado
-│   │   ├── consolidation.py   # Consolidación de deudas
-│   │   ├── refinancing.py     # Refinanciamiento
-│   │   ├── api.py             # API REST
-│   │   └── pwa.py             # Soporte PWA
-│   │
-│   ├── 📁 domain/             # Capa de dominio (lógica de negocio)
-│   │   ├── entities.py        # Entidades del dominio
-│   │   ├── validators.py      # Validadores de negocio
-│   │   └── 📁 services/       # Servicios de cálculo
-│   │       ├── financial.py   # Cálculos financieros
-│   │       ├── statistics.py  # Estadísticas y métricas
-│   │       ├── risk.py        # Análisis de riesgo crediticio
-│   │       └── cashflow.py    # Proyecciones de flujo
-│   │
-│   ├── 📁 infrastructure/     # Capa de infraestructura
-│   │   ├── 📁 database/       # Acceso a datos
-│   │   │   ├── connection.py  # Pool de conexiones
-│   │   │   ├── schema.py      # Esquema y migraciones
-│   │   │   └── 📁 repositories/  # Patrón Repository
-│   │   │       ├── loan.py
-│   │   │       ├── client.py
-│   │   │       └── payment.py
-│   │   ├── 📁 security/       # Seguridad
-│   │   │   ├── auth.py        # AuthManager
-│   │   │   ├── middleware.py  # Middleware de seguridad
-│   │   │   ├── recovery_keys.py  # Claves de recuperación
-│   │   │   └── permissions.py
-│   │   ├── 📁 logging/        # Logging seguro
-│   │   └── 📁 backup/         # Sistema de respaldos
-│   │
-│   ├── 📁 services/           # Servicios de aplicación
-│   │   ├── audit_service.py   # Auditoría unificada
-│   │   ├── report_service.py  # Generación de reportes PDF
-│   │   └── cache_service.py   # Cache de datos
-│   │
-│   ├── 📁 core/               # Configuración global
-│   │   └── config.py          # Variables de entorno
-│   │
-│   └── 📁 utils/              # Utilidades
+├── 📁 scripts/                # Herramientas de automatización y mantenimiento
+│   ├── backup_to_dropbox.py   # Script Maestro: Mantenimiento + Backup Nube
+│   ├── daily_maintenance.py   # Tareas de limpieza y optimización
+│   ├── minify.py              # Optimizador de assets (CSS/JS)
+│   └── frontend_audit.py      # Auditoría de calidad de código frontend
 │
-├── 📁 templates/              # Plantillas Jinja2 (58 archivos)
-├── 📁 static/                 # Assets frontend (83 archivos)
-│   ├── 📁 css/                # Design System ITCSS + BEM
-│   ├── 📁 js/                 # Módulos JavaScript
-│   └── 📁 icons/              # Iconos PWA
-├── 📁 tests/                  # Suite de pruebas
-├── 📁 scripts/                # Scripts de administración
-└── 📁 docs/                   # Documentación técnica
+├── 📁 secure_backups/         # Almacenamiento local cifrado (GitIgnored)
+└── 📁 static/                 # Frontend Assets
+    ├── 📁 js/core/            # Librerías base (GSAP incluido)
+    └── 📁 dist/               # Bundles minificados (Producción)
 ```
-
-### Blueprints Registrados
-
-| Blueprint | Prefijo | Descripción |
-|-----------|---------|-------------|
-| `admin` | `/admin` | Panel de administración y seguridad |
-| `loans` | `/prestamos` | CRUD de préstamos |
-| `cashflow` | `/flujo_caja` | Análisis de flujo de caja |
-| `consolidation` | `/consolidacion` | Consolidación de deudas |
-| `auth` | `/auth` | Login, logout, recuperación |
-| `clients` | `/clientes` | Gestión de clientes |
-| `dashboard` | (raíz) | Panel principal y alertas |
-| `refinancing` | `/refinanciamiento` | Refinanciamiento de préstamos |
-| `api` | `/api` | Endpoints REST |
-| `payments` | (raíz) | Registro de abonos |
-| `pwa` | (raíz) | Manifest y Service Worker |
 
 ---
 
-## 🚀 Instalación
+## 🛡️ Sistema de Respaldo y Mantenimiento
 
-### Requisitos
+El proyecto cuenta con una estrategia de respaldo de "Defensa en Profundidad":
+
+1.  **Cifrado Local (AES-256)**: Antes de cualquier operación, se genera una copia local de la base de datos, cifrada con una clave derivada del `SECRET_KEY` del proyecto.
+2.  **Nube (Dropbox)**: Posteriormente, el archivo cifrado se comprime y se sube a Dropbox usando una conexión segura OAuth con Refresh Tokens (sin expiración).
+3.  **Optimización Automática**: El mismo script ejecuta `VACUUM` en SQLite y limpia logs antiguos antes del backup.
+
+### ⚙️ Configuración de Tarea Programada (PythonAnywhere)
+
+Para garantizar la ejecución diaria, configura una tarea programada con el siguiente comando:
+
+```bash
+cd /home/TuUsuario/Sistema_prestamos_personales && /home/TuUsuario/.local/bin/python scripts/backup_to_dropbox.py
+```
+
+> **Nota**: Este script unificado (`backup_to_dropbox.py`) ejecuta primero el mantenimiento interno (`daily_maintenance.py`) y luego la subida a la nube, optimizando el uso de recursos (1 sola tarea programada).
+
+---
+
+## 🚀 Instalación y Despliegue
+
+### Requisitos Previos
+
 - Python 3.11+
-- pip
+- Cuenta de Dropbox (para backups en la nube)
+- Entorno virtual recomendado
 
-### Pasos
+### Pasos de Instalación
 
-```bash
-# 1. Clonar o descargar el proyecto
-cd Sistema_prestamos_personales
+1.  **Clonar el repositorio:**
 
-# 2. Crear entorno virtual
-python -m venv .venv
-source .venv/bin/activate  # Linux/Mac
-# .venv\Scripts\activate   # Windows
+    ```bash
+    git clone https://github.com/tu-usuario/Sistema_prestamos_personales.git
+    cd Sistema_prestamos_personales
+    ```
 
-# 3. Instalar dependencias
-pip install -r requirements.txt
+2.  **Configurar Entorno Virtual:**
 
-# 4. Configurar variables de entorno
-cp .env.example .env
-# Editar .env con tus configuraciones (SECRET_KEY obligatoria)
+    ```bash
+    python -m venv .venv
+    source .venv/bin/activate  # Windows: .venv\Scripts\activate
+    pip install -r requirements.txt
+    ```
 
-# 5. Inicializar base de datos (automático en primer inicio)
-python app.py
-```
+3.  **Variables de Entorno:**
+    Copia `.env.example` a `.env` y configura:
+    - `SECRET_KEY`: Crítico para el cifrado de backups.
+    - `DROPBOX_APP_KEY`, `_SECRET`, `_REFRESH_TOKEN`: Para backups en la nube.
 
-La aplicación estará disponible en `http://localhost:5000`
+4.  **Inicialización:**
+    Ejecuta el script de setup para verificar la base de datos y crear usuario admin:
 
-### Credenciales por Defecto
-- **Usuario:** `admin`
-- **Contraseña:** `55118189`
+    ```bash
+    python scripts/initial_setup.py
+    ```
 
-⚠️ **CRÍTICO**: Cambiar credenciales inmediatamente tras el primer login.
+5.  **Compilar Assets (Producción):**
+    Minifica CSS y JS para mejor rendimiento:
 
----
+    ```bash
+    python scripts/minify.py
+    ```
 
-## 🔐 Seguridad
-
-El sistema implementa múltiples capas de seguridad:
-
-| Capa | Implementación |
-|------|----------------|
-| **Autenticación** | bcrypt con salt, preguntas de seguridad |
-| **Sesiones** | Token único, control de sesiones múltiples, Remember Me |
-| **Recuperación** | Claves maestras de 32 caracteres |
-| **Rate Limiting** | Por IP y endpoint (configurable) |
-| **CSRF** | Tokens en todos los formularios |
-| **Headers** | CSP, X-Frame-Options, HSTS |
-| **Auditoría** | Logging cifrado de eventos críticos |
+6.  **Iniciar Servidor:**
+    ```bash
+    python app.py
+    ```
 
 ---
 
-## 🧪 Testing
+## 🎨 Frontend y Experiencia de Usuario
 
-```bash
-# Ejecutar suite completa de pruebas
-python tests/test_suite_completo.py
+El frontend ha sido modernizado utilizando **GSAP (GreenSock Animation Platform)** para ofrecer una experiencia fluida:
 
-# Tests unitarios
-python -m pytest tests/unit/
+- Transiciones suaves entre páginas.
+- Feedback visual interactivo en formularios y botones.
+- Animaciones de entrada para tablas y tarjetas de datos.
 
-# Tests de integración
-python -m pytest tests/integration/
-```
+### Herramientas de Desarrollo Frontend
 
----
-
-## � Documentación
-
-| Documento | Descripción |
-|-----------|-------------|
-| [CHANGELOG.md](docs/CHANGELOG.md) | Historial de versiones |
-| [ARCHITECTURE.md](docs/reference/ARCHITECTURE.md) | Arquitectura detallada |
-| [API_REFERENCE.md](docs/reference/API_REFERENCE.md) | Referencia de API REST |
-| [SECURITY.md](docs/reference/SECURITY.md) | Políticas de seguridad |
-| [DEPLOYMENT.md](docs/guides/DEPLOYMENT.md) | Guía de despliegue |
-| [CONTRIBUTING.md](docs/guides/CONTRIBUTING.md) | Cómo contribuir |
-| [TROUBLESHOOTING.md](docs/guides/TROUBLESHOOTING.md) | Solución de problemas |
+- **`sw.js`**: Service Worker para capacidades PWA y funcionamiento offline.
+- **`scripts/minify.py`**: Genera bundles optimizados en `static/dist/`.
+- **`scripts/frontend_audit.py`**: Escanea el proyecto buscando imágenes pesadas o estilos hardcodeados.
 
 ---
 
-## 🛠️ Tecnologías
+## 🤝 Contribución
 
-- **Backend:** Python 3.11+, Flask 2.3+
-- **Base de Datos:** SQLite (WAL Mode) con soporte para PostgreSQL
-- **Frontend:** HTML5, CSS3 (ITCSS + BEM), JavaScript ES6+
-- **PWA:** Service Worker, Manifest
-- **Seguridad:** bcrypt, CSRF, Rate Limiting
-- **Reportes:** ReportLab, WeasyPrint
+1.  Hacer fork del repositorio.
+2.  Crear rama de feature (`git checkout -b feature/NuevaFuncionalidad`).
+3.  Commit de cambios (`git commit -m 'Add: Nueva funcionalidad'`).
+4.  Push a la rama (`git push origin feature/NuevaFuncionalidad`).
+5.  Abrir Pull Request.
 
 ---
 
 ## 📄 Licencia
 
-Este proyecto está bajo la licencia MIT - ver el archivo [LICENSE](LICENSE) para más detalles.
-
----
-
-**Versión:** 2.5.0  
-**Última actualización:** 30 de Diciembre, 2025
+Este proyecto está bajo la licencia **MIT**.
