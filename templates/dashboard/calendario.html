@@ -144,159 +144,10 @@
         <h2 id="titulo-lista" class="subtitulo-seccion desktop-only-view">📋 Lista de Pagos Programados</h2>
         <h2 class="subtitulo-seccion mobile-only-view" style="font-size: 1.1rem;">Agenda de Cobros</h2>
         
-        <!-- MOBILE: Payment Cards -->
-        <div class="cal-cards-list mobile-only-view" 
-             data-lazy-table="calendar" 
-             data-total-rows="{{ pagination.total_items }}" 
-             data-chunk-size="20">
-            {% if eventos_paginados %}
-                {% for evento in eventos_paginados %}
-                <article class="cal-payment-card estado-{{ evento.estado }} loan-mobile-card" data-payment-card-id="{{ evento.prestamo_id }}">
-                    <div class="card-header">
-                        <div class="card-client-info">
-                            <h4 class="card-client-name">{{ evento.cliente }}</h4>
-                            <span class="card-days-badge">
-                                {% if evento.dias_diferencia < 0 %}
-                                    📅 Hace {{ evento.dias_diferencia|abs }} días
-                                {% elif evento.dias_diferencia == 0 %}
-                                    📅 Hoy
-                                {% else %}
-                                    📅 En {{ evento.dias_diferencia }} días
-                                {% endif %}
-                            </span>
-                        </div>
-                        <span class="card-amount">${{ "{:,.0f}".format(evento.saldo) }}</span>
-                    </div>
-                    <div class="card-footer">
-                        <span class="card-badge freq">{{ evento.frecuencia|upper }}</span>
-                        <span class="card-badge id">#{{ evento.prestamo_id }}</span>
-                        <a href="{{ url_for('loans.historial', prestamo_id=evento.prestamo_id) }}" class="card-action-btn">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                        </a>
-                    </div>
-                </article>
-                {% endfor %}
-                
-                {% if pagination.total_items > eventos_paginados|length %}
-                <div class="lazy-load-more-container">
-                    <div class="lazy-load-trigger" data-lazy-table="calendar">
-                        <div class="loading-placeholder">
-                            <div class="skeleton skeleton-text"></div>
-                            <small>Cargando más pagos...</small>
-                        </div>
-                    </div>
-                </div>
-                {% endif %}
-            {% else %}
-                <div class="empty-state-mobile">
-                    <p>No hay pagos programados.</p>
-                </div>
-            {% endif %}
+        <!-- CONTAINER FOR AJAX PAGINATION -->
+        <div id="lista-pagos-container">
+            {% include 'dashboard/partials/_calendario_lista.html' %}
         </div>
-
-        <!-- DESKTOP: Table -->
-        <div class="tabla-contenedor desktop-only-view table-section">
-            {% if eventos_paginados %}
-                <table class="tabla tabla-pagos modern-table" aria-label="Lista detallada de pagos programados"
-                       id="calendar-table"
-                       data-lazy-table="calendar"
-                       data-total-rows="{{ pagination.total_items }}"
-                       data-chunk-size="20">
-                    <colgroup>
-                        <col class="col-estado">
-                        <col class="col-fecha">
-                        <col class="col-cliente">
-                        <col class="col-prestamo">
-                        <col class="col-saldo">
-                        <col class="col-frecuencia">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th scope="col" class="th-estado">Estado</th>
-                            <th scope="col" class="th-fecha">Fecha</th>
-                            <th scope="col" class="th-cliente">Cliente</th>
-                            <th scope="col" class="th-prestamo">Préstamo ID</th>
-                            <th scope="col" class="th-saldo">Saldo</th>
-                            <th scope="col" class="th-frecuencia">Frecuencia</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for evento in eventos_paginados %}
-                            <tr class="fila-evento evento-{{ evento.estado }}">
-                                <td class="estado-cell" data-label="Estado">
-                                    <span class="estado-badge estado-{{ evento.estado }}">
-                                        {% if evento.estado == 'vencido' %}🚨
-                                        {% elif evento.estado == 'proximo' %}⚠️
-                                        {% else %}📅
-                                        {% endif %}
-                                        {{ evento.estado|title }}
-                                    </span>
-                                </td>
-                                <td class="fecha-cell" data-label="Fecha">
-                                    <time datetime="{{ evento.fecha }}">{{ evento.fecha_formateada }}</time>
-                                    {% if evento.dias_diferencia != 0 %}
-                                        <small class="dias-info">
-                                            {% if evento.dias_diferencia > 0 %}
-                                                En {{ evento.dias_diferencia }} días
-                                            {% else %}
-                                                Hace {{ evento.dias_diferencia|abs }} días
-                                            {% endif %}
-                                        </small>
-                                    {% endif %}
-                                </td>
-                                <td class="cliente-cell" data-label="Cliente">
-                                    <strong>{{ evento.cliente }}</strong>
-                                </td>
-                                <td class="prestamo-cell" data-label="Préstamo ID">
-                                    <a href="{{ url_for('loans.historial', prestamo_id=evento.prestamo_id) }}" 
-                                       class="link-prestamo">#{{ evento.prestamo_id }}</a>
-                                </td>
-                                <td class="saldo-cell" data-label="Saldo">
-                                    ${{ "{:,.2f}".format(evento.saldo) }}
-                                </td>
-                                <td class="td-frecuencia" data-label="Frecuencia">{{ evento.frecuencia|title }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                    {% if pagination.total_items > eventos_paginados|length %}
-                    <tfoot>
-                        <tr class="lazy-load-more-row">
-                            <td colspan="6" class="text-center py-3">
-                                <div class="lazy-load-trigger" data-table-id="calendar-table">
-                                    <div class="loading-placeholder">
-                                        <div class="skeleton skeleton-text"></div>
-                                        <small>Cargando más registros...</small>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    </tfoot>
-                    {% endif %}
-                </table>
-            {% else %}
-                <div class="mensaje-vacio-mejorado">
-                    <div class="icono-vacio">📅</div>
-                    <h3>No hay pagos programados</h3>
-                    <p>{% if filtro_estado or buscar %}Intenta cambiar los filtros{% else %}No hay eventos que mostrar en este momento.{% endif %}</p>
-                    {% if filtro_estado or buscar %}
-                        <a href="{{ url_for('dashboard.calendario') }}" class="btn-limpiar-filtros">Limpiar Filtros</a>
-                    {% endif %}
-                </div>
-            {% endif %}
-        </div>
-
-        <!-- PAGINATION (Mobile & Desktop) -->
-        {% if pagination and pagination.total_pages > 1 %}
-        <div class="cal-pagination">
-            {% if pagination.has_prev %}
-                <a href="{{ url_for('dashboard.calendario', page=pagination.current_page - 1, estado=filtro_estado, buscar=buscar, vista=vista_actual) }}" class="page-btn prev">← Anterior</a>
-            {% endif %}
-            <span class="page-info">Pág. {{ pagination.current_page }} de {{ pagination.total_pages }}</span>
-            {% if pagination.has_next %}
-                <a href="{{ url_for('dashboard.calendario', page=pagination.current_page + 1, estado=filtro_estado, buscar=buscar, vista=vista_actual) }}" class="page-btn next">Siguiente →</a>
-            {% endif %}
-        </div>
-        {% endif %}
     </section>
 
     <!-- Vista Calendario -->
@@ -652,6 +503,48 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
             this.style.display = 'none';
         }
     });
+});
+
+// === AJAX PAGINATION ===
+document.addEventListener('click', function(e) {
+    const pageBtn = e.target.closest('.page-btn');
+    if (pageBtn && !pageBtn.classList.contains('disabled')) {
+        e.preventDefault();
+        const url = pageBtn.getAttribute('href');
+        if (!url) return;
+        
+        const container = document.getElementById('lista-pagos-container');
+        if (!container) return;
+        
+        // Añadir clase de carga
+        container.style.opacity = '0.5';
+        container.style.pointerEvents = 'none';
+        
+        fetch(url, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.text())
+        .then(html => {
+            container.innerHTML = html;
+            container.style.opacity = '1';
+            container.style.pointerEvents = 'auto';
+            
+            // Actualizar URL sin recargar
+            window.history.pushState({}, '', url);
+            
+            // Scroll suave hacia arriba de la lista
+            container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            
+            // Re-vincular eventos si es necesario (ej: tooltips, etc)
+            console.log("Página cargada vía AJAX");
+        })
+        .catch(error => {
+            console.error('Error en paginación AJAX:', error);
+            window.location.href = url; // Fallback a recarga normal
+        });
+    }
 });
 </script>
 

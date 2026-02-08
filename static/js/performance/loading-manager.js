@@ -14,6 +14,7 @@ class LoadingManager {
         this.overlayId = 'global-loading-overlay';
         this.toastContainerId = 'toast-container';
         this.templates = this.createTemplates();
+        this.isNavigationLoading = false;
         this.init();
     }
 
@@ -109,6 +110,22 @@ class LoadingManager {
     }
 
     /**
+     * Show navigation specific loading indicator (top progress bar)
+     */
+    showNavigation() {
+        this.isNavigationLoading = true;
+        document.documentElement.classList.add('nav-loading');
+    }
+
+    /**
+     * Hide navigation specific loading indicator
+     */
+    hideNavigation() {
+        this.isNavigationLoading = false;
+        document.documentElement.classList.remove('nav-loading');
+    }
+
+    /**
      * Show global loading overlay
      * @param {string} message - Loading message
      * @param {boolean} showProgress - Show progress bar
@@ -129,8 +146,10 @@ class LoadingManager {
         }
 
         if (progressElement) {
-            progressElement.style.display = showProgress ? 'block' : 'none';
-            if (showProgress) {
+            // Suppress internal progress bar if a navigation indicator is already active
+            const shouldShow = showProgress && !this.isNavigationLoading;
+            progressElement.style.display = shouldShow ? 'block' : 'none';
+            if (shouldShow) {
                 progressElement.setAttribute('aria-hidden', 'false');
             }
         }
@@ -300,7 +319,7 @@ class LoadingManager {
             const url = args[0];
             const shouldShowLoading = !url?.includes('ping') && !url?.includes('health');
 
-            if (shouldShowLoading) {
+            if (shouldShowLoading && !this.isNavigationLoading) {
                 // Debounce rapid requests
                 clearTimeout(loadingTimeout);
                 loadingTimeout = setTimeout(() => {
@@ -489,6 +508,9 @@ class LoadingManager {
         // Restore body state
         document.body.style.overflow = '';
         document.body.classList.remove('modal-open');
+
+        // Cleanup navigation state
+        this.hideNavigation();
     }
 
     /**
@@ -523,6 +545,8 @@ window.Loading = {
     warning: (message, duration) => loadingManager.warning(message, duration),
     info: (message, duration) => loadingManager.info(message, duration),
     withLoading: (promise, message) => loadingManager.withLoading(promise, message),
+    showNavigation: () => loadingManager.showNavigation(),
+    hideNavigation: () => loadingManager.hideNavigation(),
     getState: () => loadingManager.getState()
 };
 

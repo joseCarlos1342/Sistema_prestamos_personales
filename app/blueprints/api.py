@@ -397,13 +397,6 @@ def _lazy_load_calendar(offset, limit):
     filtro_cliente = request.args.get("cliente", "")
     filtro_estado = request.args.get("estado", "")
 
-    datos = _generar_datos_calendario_avanzado_v2(filtro_cliente, filtro_estado)
-    eventos = datos.get("eventos_detallados", [])
-
-    start = offset
-    end = offset + limit
-    eventos_slice = eventos[start:end]
-
     html_rows = []
     for e in eventos_slice:
         diff = e["dias_diferencia"]

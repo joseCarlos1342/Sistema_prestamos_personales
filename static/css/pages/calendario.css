@@ -302,33 +302,13 @@ a[href*="export=pdf"]:hover {
 }
 
 /* Anchos de columnas */
-.tabla-pagos .col-cliente {
-  width: 24ch;
-}
-
-.tabla-pagos .col-dias {
-  width: 10ch;
-}
-
-.tabla-pagos .col-estado {
-  width: 12ch;
-}
-
-.tabla-pagos .col-fecha {
-  width: 16ch;
-}
-
-.tabla-pagos .col-frecuencia {
-  width: 12ch;
-}
-
-.tabla-pagos .col-prestamo {
-  width: 10ch;
-}
-
-.tabla-pagos .col-saldo {
-  width: 18ch;
-}
+/* Anchos de columnas ajustados para ocupar espacio */
+.tabla-pagos .col-estado { width: 120px; }
+.tabla-pagos .col-fecha { width: 140px; }
+.tabla-pagos .col-cliente { width: auto; }
+.tabla-pagos .col-prestamo { width: 100px; }
+.tabla-pagos .col-saldo { width: 180px; }
+.tabla-pagos .col-frecuencia { width: 140px; }
 
 .tabla-pagos th {
   background: var(--cal-bg);
@@ -1489,22 +1469,34 @@ input#cal-mobile-search.mobile-search-input {
     color: var(--cal-text);
 }
 
-/* ===== MOBILE PAYMENT CARDS ===== */
-.cal-cards-list {
-    display: flex !important;
+:root:root .cal-cards-list.mobile-only-view {
+    /* Eliminado display: flex global para dejar que las reglas de visibilidad lo controlen */
     flex-direction: column !important;
-    gap: 30px !important;
-    padding: 0;
-    margin: 0;
+    gap: 0 !important;
+    padding: var(--space-4) 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
 }
 
-.cal-cards-list .cal-payment-card {
+:root:root .cal-cards-list .cal-payment-card.loan-mobile-card {
     background: var(--cal-surface) !important;
-    border: 1px solid var(--cal-border) !important;
-    border-radius: 16px !important;
-    padding: 16px !important;
-    border-left: 4px solid transparent !important;
-    margin: 0 !important;
+    background-color: var(--cal-surface) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 20px !important;
+    padding: 24px !important;
+    border-left: 6px solid transparent !important;
+    margin: 0 0 24px 0 !important; /* Margen inferior para forzar la separación */
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5) !important;
+    display: block !important;
+    width: 100% !important;
+    opacity: 1 !important;
+    transform: none !important;
+    position: relative !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+:root:root .cal-cards-list .cal-payment-card.loan-mobile-card:last-child {
+    margin-bottom: 0 !important;
 }
 
 .cal-payment-card.estado-vencido { border-left-color: #ef4444; }
@@ -1611,11 +1603,11 @@ input#cal-mobile-search.mobile-search-input {
 
 /* ===== RESPONSIVE VISIBILITY (High Specificity) ===== */
 /* Desktop: Hide mobile elements */
-.mobile-only-view,
-.mobile-search-container.mobile-only-view,
-.cal-cards-list.mobile-only-view,
-div.mobile-only-view,
-section.mobile-only-view {
+:root:root .mobile-only-view,
+:root:root .mobile-search-container.mobile-only-view,
+:root:root .cal-cards-list.mobile-only-view,
+:root:root div.mobile-only-view,
+:root:root section.mobile-only-view {
     display: none !important;
 }
 
@@ -1628,15 +1620,19 @@ section.mobile-only-view {
 
 /* Mobile: Flip visibility */
 @media (max-width: 767px) {
-    .mobile-only-view,
-    .mobile-search-container.mobile-only-view,
-    .cal-cards-list.mobile-only-view,
-    div.mobile-only-view,
-    section.mobile-only-view {
+    :root:root .mobile-only-view,
+    :root:root .mobile-search-container.mobile-only-view,
+    :root:root .cal-cards-list.mobile-only-view,
+    :root:root div.mobile-only-view,
+    :root:root section.mobile-only-view {
         display: block !important;
     }
     
-    .mobile-search-container.mobile-only-view {
+    :root:root .cal-cards-list.mobile-only-view {
+        display: flex !important;
+    }
+
+    :root:root .mobile-search-container.mobile-only-view {
         display: flex !important;
     }
     

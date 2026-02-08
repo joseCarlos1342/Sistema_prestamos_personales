@@ -665,7 +665,7 @@ def calendario():
     vista_actual = request.args.get("vista", "lista")
     buscar = request.args.get("buscar", "").strip().lower()
     page = request.args.get("page", 1, type=int)
-    per_page = 20
+    per_page = 10
 
     datos_calendario = _generar_datos_calendario_avanzado_v2(
         filtro_cliente, filtro_estado
@@ -707,6 +707,19 @@ def calendario():
         return _exportar_calendario_csv(datos_calendario)
     elif export_type == "pdf":
         return _exportar_calendario_pdf(datos_calendario)
+
+    # Si es una petición AJAX (paginación en tiempo real), retornar solo el parcial
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return render_template(
+            "dashboard/partials/_calendario_lista.html",
+            **datos_calendario,
+            eventos_paginados=eventos_paginados,
+            pagination=pagination,
+            filtro_cliente=filtro_cliente,
+            filtro_estado=filtro_estado,
+            vista_actual=vista_actual,
+            buscar=buscar,
+        )
 
     return render_template(
         "dashboard/calendario.html",

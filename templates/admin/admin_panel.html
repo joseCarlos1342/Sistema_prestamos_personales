@@ -195,7 +195,9 @@
 
 <script>
 function checkSystemHealth() {
-    alert('🔍 Estado del Sistema:\n\n🚀 Versión: 1.0.0-SECURE\n🔐 HTTPS: {{ "Activo" if https_enabled else "Inactivo" }}\n🛠️ Modo Debug: {{ "Activo" if debug_mode else "Inactivo" }}\n\n🎉 Sistema operativo correctamente.');
+    const isHttps = window.location.protocol === 'https:';
+    const httpsStatus = isHttps ? "Activo" : "Inactivo";
+    alert(`🔍 Estado del Sistema:\n\n🚀 Versión: 1.0.0-SECURE\n🔐 HTTPS: ${httpsStatus}\n🛠️ Modo Debug: {{ "Activo" if debug_mode else "Inactivo" }}\n\n🎉 Sistema operativo correctamente.`);
 }
 
 function confirmLogout() {

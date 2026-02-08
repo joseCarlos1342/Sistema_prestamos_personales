@@ -99,12 +99,18 @@ document.addEventListener("DOMContentLoaded", function () {
         // Usar clase CSS en lugar de inline styles
         link.classList.add("nav-link-interactive");
         link.addEventListener("click", function (e) {
-            if (link.href && link.href !== "#") window.location.href = link.href;
+            if (link.href && link.href !== "#") {
+                if (window.Loading) window.Loading.showNavigation();
+                window.location.href = link.href;
+            }
         });
         link.addEventListener("keydown", function (e) {
             if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                if (link.href && link.href !== "#") window.location.href = link.href;
+                if (link.href && link.href !== "#") {
+                    if (window.Loading) window.Loading.showNavigation();
+                    window.location.href = link.href;
+                }
             }
         });
     });

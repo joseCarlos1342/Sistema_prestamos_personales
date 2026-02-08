@@ -291,7 +291,13 @@ if (typeof window.LazyLoadingManager !== 'undefined') {
                     lastVal = lastItem.dataset.clientName;
                 }
 
-                const newRows = await this.loadTableData(dataType, offset, chunkSize, lastId, lastVal);
+                // Detectar modo para calendario móvil
+                let mode = null;
+                if (dataType === 'calendar' && container.classList.contains('cal-cards-list')) {
+                    mode = 'cards';
+                }
+
+                const newRows = await this.loadTableData(dataType, offset, chunkSize, lastId, lastVal, mode);
 
                 if (newRows.length > 0) {
                     // Insertar nuevas filas/tarjetas antes del trigger
@@ -468,12 +474,13 @@ if (typeof window.LazyLoadingManager !== 'undefined') {
             }
         }
 
-        async loadTableData(dataType, offset, limit, lastId = null, lastVal = null) {
+        async loadTableData(dataType, offset, limit, lastId = null, lastVal = null, mode = null) {
             // Cargar datos de tabla paginados con soporte para cursores
             try {
                 let url = `/api/lazy/${dataType}?offset=${offset}&limit=${limit}`;
                 if (lastId) url += `&last_id=${lastId}`;
                 if (lastVal) url += `&last_val=${encodeURIComponent(lastVal)}`;
+                if (mode) url += `&mode=${mode}`;
                 
                 const response = await this.fetchWithTimeout(url);
                 if (response.ok) {

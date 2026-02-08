@@ -261,8 +261,12 @@ button.loading::after {
 }
 
 /* ===== NAVIGATION LOADING ===== */
-.nav-loading {
+html.nav-loading {
     position: relative;
+}
+
+html.nav-loading .loading-overlay .loading-progress {
+    display: none !important;
 }
 
 .nav-loading::after {
