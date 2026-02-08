@@ -86,60 +86,6 @@
             </form>
         </div>
 
-        <!-- Mobile Filters Drawer (Premium) -->
-        <div id="mobile-filters-drawer" class="mobile-filters-drawer mobile-only-view" style="display: none;">
-            <div class="drawer-container">
-                <div class="drawer-header">
-                    <div class="drawer-header-title">
-                        <span class="material-symbols-outlined drawer-icon">filter_list</span>
-                        <h3>Filtros</h3>
-                    </div>
-                    <button type="button" class="drawer-close btn-icon" aria-label="Cerrar">
-                        <span class="material-symbols-outlined">close</span>
-                    </button>
-                </div>
-                <form method="get" class="drawer-content">
-                    <div class="filter-group">
-                        <label class="filter-label">
-                            <span class="material-symbols-outlined filter-icon">person</span>
-                            Cliente
-                        </label>
-                        <select name="cliente" class="mobile-control premium-select">
-                            <option value="">Todos</option>
-                            {% for cliente_nombre in clientes %}
-                                <option value="{{ cliente_nombre }}" {% if cliente_filtro == cliente_nombre %}selected{% endif %}>{{ cliente_nombre }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label class="filter-label">
-                            <span class="material-symbols-outlined filter-icon">calendar_today</span>
-                            Fecha Desde
-                        </label>
-                        <input type="text" name="fecha_desde" class="mobile-control datepicker-shadcn premium-input" value="{{ request.args.get('fecha_desde', '') }}">
-                    </div>
-                    <div class="filter-group">
-                        <label class="filter-label">
-                            <span class="material-symbols-outlined filter-icon">event</span>
-                            Fecha Hasta
-                        </label>
-                        <input type="text" name="fecha_hasta" class="mobile-control datepicker-shadcn premium-input" value="{{ request.args.get('fecha_hasta', '') }}">
-                    </div>
-                    <div class="drawer-actions">
-                        <button type="submit" class="btn-apply-filters btn-primary btn-shimmer">
-                            <span class="material-symbols-outlined">check</span>
-                            Aplicar Filtros
-                        </button>
-                        {% if request.args.get('buscar') or cliente_filtro or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
-                            <a href="{{ url_for('consolidation.consolidacion_historial') }}" class="btn-clear-filters">
-                                <span class="material-symbols-outlined">restart_alt</span>
-                                Limpiar todo
-                            </a>
-                        {% endif %}
-                    </div>
-                </form>
-            </div>
-        </div>
 
         {% if consolidaciones %}
         <section class="resumen-general animate-in" aria-labelledby="estadisticas-consolidacion">
@@ -513,4 +459,61 @@ function confirmarDeshacerConsolidacion(consolidacionId, cliente, totalPrestamos
 }
 </script>
 
+{% endblock %}
+
+{% block extra_body %}
+<!-- Mobile Filters Drawer (Premium) -->
+<div id="mobile-filters-drawer" class="mobile-filters-drawer mobile-only-view" style="display: none;">
+    <div class="drawer-container">
+        <div class="drawer-header">
+            <div class="drawer-header-title">
+                <span class="material-symbols-outlined drawer-icon">filter_list</span>
+                <h3>Filtros</h3>
+            </div>
+            <button type="button" class="drawer-close btn-icon" aria-label="Cerrar">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <form method="get" class="drawer-content">
+            <div class="filter-group">
+                <label class="filter-label">
+                    <span class="material-symbols-outlined filter-icon">person</span>
+                    Cliente
+                </label>
+                <select name="cliente" class="mobile-control premium-select">
+                    <option value="">Todos</option>
+                    {% for cliente_nombre in clientes %}
+                        <option value="{{ cliente_nombre }}" {% if cliente_filtro == cliente_nombre %}selected{% endif %}>{{ cliente_nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label class="filter-label">
+                    <span class="material-symbols-outlined filter-icon">calendar_today</span>
+                    Fecha Desde
+                </label>
+                <input type="text" name="fecha_desde" class="mobile-control datepicker-shadcn premium-input" value="{{ request.args.get('fecha_desde', '') }}">
+            </div>
+            <div class="filter-group">
+                <label class="filter-label">
+                    <span class="material-symbols-outlined filter-icon">event</span>
+                    Fecha Hasta
+                </label>
+                <input type="text" name="fecha_hasta" class="mobile-control datepicker-shadcn premium-input" value="{{ request.args.get('fecha_hasta', '') }}">
+            </div>
+            <div class="drawer-actions">
+                <button type="submit" class="btn-apply-filters btn-primary btn-shimmer">
+                    <span class="material-symbols-outlined">check</span>
+                    Aplicar Filtros
+                </button>
+                {% if request.args.get('buscar') or cliente_filtro or request.args.get('fecha_desde') or request.args.get('fecha_hasta') %}
+                    <a href="{{ url_for('consolidation.consolidacion_historial') }}" class="btn-clear-filters">
+                        <span class="material-symbols-outlined">restart_alt</span>
+                        Limpiar todo
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}

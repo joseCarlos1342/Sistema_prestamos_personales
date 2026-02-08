@@ -332,31 +332,24 @@
 
 /* BALANCE BOX */
 .preview-balance {
-    background: var(--color-bg);
+    background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.08), rgba(var(--color-primary-rgb), 0.03));
     border-radius: var(--radius-xl);
     padding: var(--space-6);
     text-align: center;
     position: relative;
     overflow: hidden;
-    border: 1px solid var(--color-border);
+    border: 1px solid rgba(var(--color-primary-rgb), 0.2);
 }
 
-.preview-glow {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at center, hsla(217, 91%, 60%, 0.1), transparent 70%);
-    opacity: 0;
-    transition: opacity 0.5s ease;
+/* Estados de color para preview-balance */
+.movement-preview-card.state-income .preview-balance {
+    background: linear-gradient(135deg, hsla(158, 64%, 52%, 0.12), hsla(158, 64%, 52%, 0.04));
+    border-color: hsla(158, 64%, 52%, 0.3);
 }
 
-.movement-preview-card.state-income .preview-glow {
-    background: radial-gradient(circle at center, hsla(158, 64%, 52%, 0.15), transparent 70%);
-    opacity: 1;
-}
-
-.movement-preview-card.state-expense .preview-glow {
-    background: radial-gradient(circle at center, hsla(0, 84%, 60%, 0.15), transparent 70%);
-    opacity: 1;
+.movement-preview-card.state-expense .preview-balance {
+    background: linear-gradient(135deg, hsla(0, 84%, 60%, 0.12), hsla(0, 84%, 60%, 0.04));
+    border-color: hsla(0, 84%, 60%, 0.3);
 }
 
 .preview-label {
@@ -648,8 +641,7 @@
         left: 0;
         width: 100%;
         padding: var(--space-4) var(--space-6) 40px;
-        background: linear-gradient(to top, var(--color-bg) 70%, transparent);
-        border-top: 1px solid var(--color-border);
+        background: transparent;
         z-index: var(--z-sticky);
         pointer-events: auto;
     }

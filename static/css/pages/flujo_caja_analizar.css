@@ -433,6 +433,21 @@
   color: rgba(255, 255, 255, 0.8);
 }
 
+/* Clase específica para valores en card primary - evita conflicto con [class*="white"] */
+.bento-primary-value {
+  color: #ffffff !important;
+  background: transparent !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: var(--fs-600);
+  font-weight: 900;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-shadow: 
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
 .bento-item--highlight {
   background: var(--color-primary-bg, rgba(99, 102, 241, 0.1));
   border-color: var(--color-primary);
@@ -458,12 +473,27 @@
   font-family: var(--font-mono);
 }
 
-.value-premium--success {
-  color: var(--color-success);
+/* Mejor contraste para valores success/danger en bento items */
+.bento-item .value-premium--success {
+  color: #059669; /* Verde más saturado para mejor contraste */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  font-weight: 900;
 }
 
-.value-premium--danger {
-  color: var(--color-danger);
+.bento-item .value-premium--danger {
+  color: #dc2626; /* Rojo más saturado para mejor contraste */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  font-weight: 900;
+}
+
+:root[data-theme="dark"] .bento-item .value-premium--success {
+  color: #34d399; /* Verde más brillante en dark mode */
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .bento-item .value-premium--danger {
+  color: #f87171; /* Rojo más brillante en dark mode */
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* Análisis Details */

@@ -51,6 +51,7 @@
     max-width: 1200px;
     margin: 0 auto;
     padding: 2rem 1.5rem;
+    overflow-x: hidden; /* Prevent horizontal scroll */
 }
 
 .loan-header {
@@ -99,6 +100,7 @@
 @media (min-width: 1024px) {
     .loan-form-card {
         grid-column: span 8;
+        min-width: 0; /* Allow shrinking in grid */
     }
 }
 
@@ -302,6 +304,7 @@
 @media (min-width: 1024px) {
     .loan-summary-column {
         grid-column: span 4;
+        min-width: 0; /* Allow shrinking in grid */
     }
 }
 
@@ -399,6 +402,8 @@
     justify-content: center;
     gap: 0.25rem;
     line-height: 1;
+    flex-wrap: wrap; /* Allow wrapping for large numbers */
+    word-break: break-all;
 }
 
 .payment-amount .currency {
@@ -458,13 +463,14 @@
     background: hsla(var(--p-h), var(--p-s), var(--p-l), 0.08);
     padding: 2px 10px;
     border-radius: 999px;
-    white-space: nowrap;
+    white-space: normal; /* Allow wrap if label is long */
 }
 
 .breakdown-value {
     font-weight: 700;
     color: var(--loan-text-primary);
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-all;
     text-align: right;
 }
 
@@ -485,7 +491,8 @@
     font-size: 1.125rem;
     font-weight: 800;
     color: var(--loan-accent);
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-all;
     text-align: right;
 }
 
@@ -690,14 +697,37 @@
 
 /* --- Mobile Responsiveness for Projection Table --- */
 @media (max-width: 768px) {
-    /* Full screen modal feels */
+    /* Modal overlay - estilo bottom-sheet para móvil */
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        overflow: hidden; /* Bloquea scroll del navegador cuando modal está abierto */
+        align-items: flex-end; /* Modal aparece desde abajo (bottom-sheet) */
+        padding: 0; /* Sin padding para que el modal llegue hasta el borde */
+    }
+    
+    /* Full screen modal - pero ajustado al contenido */
     .modal-content.glass-premium {
         width: 100%;
-        height: 100%;
-        max-height: 100%;
-        border-radius: 0;
-        background: var(--loan-bg-page); /* Solid BG to avoid "container in container" look */
+        height: auto; /* Se ajusta al contenido */
+        max-height: 90vh; /* Máximo 90% de la pantalla para dejar espacio visual */
+        border-radius: 16px 16px 0 0; /* Bordes redondeados arriba, pegado abajo */
+        background: var(--loan-bg-page);
         border: none;
+        margin-top: auto; /* Empuja el modal hacia abajo */
+        display: flex;
+        flex-direction: column;
+        overflow: hidden; /* El contenedor no hace scroll, solo el body */
+    }
+    
+    /* Modal body es el único que hace scroll */
+    .modal-content.glass-premium .modal-body {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch; /* Scroll suave en iOS */
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255,255,255,0.2) transparent;
     }
 
     /* Hide Header Close Button */
@@ -714,6 +744,18 @@
         padding: 1rem;
         /* Remove extra padding that creates "frame" effect */
     }
+    
+    /* Reset del contenedor de tabla en el modal para evitar efectos visuales fantasma */
+    .modal-body .table-container {
+        all: unset;
+        display: block;
+        width: 100%;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
 
     .projection-table thead {
         display: none; 
@@ -728,12 +770,21 @@
     }
 
     .projection-table tr {
-        margin-bottom: 1rem;
+        margin-bottom: 1.5rem; /* Aumentado para mejor separación entre tarjetas */
         background: var(--loan-bg-surface); /* Card look */
         border: 1px solid var(--loan-border-input);
         border-radius: 16px;
         padding: 1.25rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        box-shadow: none; /* Eliminar sombra que causaba el efecto de tarjetas unidas */
+        position: relative;
+        overflow: hidden;
+    }
+    
+    /* Asegurar que no haya efectos fantasma entre tarjetas */
+    .projection-table tr::before,
+    .projection-table tr::after {
+        display: none;
+        content: none;
     }
 
     .projection-table td {

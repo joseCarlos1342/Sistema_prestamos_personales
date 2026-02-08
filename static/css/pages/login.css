@@ -195,6 +195,7 @@ main.container {
 }
 
 .auth-header-wrapper::after {
+    display: none;
     content: '';
     position: absolute;
     bottom: 0;

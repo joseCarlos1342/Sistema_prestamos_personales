@@ -480,13 +480,14 @@
         highlightBox.addEventListener('click', () => {
             const nCuotas = parseInt(inputs.cuotas.value) || 0;
             if (nCuotas >= 2) {
-                // Scroll to top for mobile experience
-                if(modalBody) modalBody.scrollTop = 0;
-                
                 modal.classList.add('active');
-                // No GSAP here to ensure visibility
                 const content = modal.querySelector('.modal-content');
                 if(content) content.classList.add('active-scale');
+
+                // Ensure scroll to top happens after activation
+                setTimeout(() => {
+                    if(modalBody) modalBody.scrollTop = 0;
+                }, 50);
             }
         });
 

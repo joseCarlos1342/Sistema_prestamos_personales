@@ -265,8 +265,9 @@
     height: auto;
 }
 
-/* Gradient accent on top border */
+/* Gradient accent on top border - Disabled for cleaner design */
 .summary-card::before {
+    display: none;
     content: '';
     position: absolute;
     top: 0;

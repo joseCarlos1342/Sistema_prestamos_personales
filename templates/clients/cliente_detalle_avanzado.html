@@ -1102,7 +1102,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const nextBtn = document.getElementById('cda-history-next');
         const infoSpan = document.getElementById('cda-history-info');
         
-        function updateHistoryView() {
+        function updateHistoryView(isInitialLoad = false) {
             cards.forEach((card, index) => {
                 const start = (currentPageHistory - 1) * itemsPerPageHistory;
                 const end = start + itemsPerPageHistory;
@@ -1114,8 +1114,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (prevBtn) prevBtn.disabled = (currentPageHistory === 1);
             if (nextBtn) nextBtn.disabled = (currentPageHistory === totalPages);
             
-            // Scroll suave al inicio del historial al cambiar página
-            if (window.innerWidth <= 768) {
+            // Scroll suave al inicio del historial SOLO al cambiar página (no en carga inicial)
+            if (!isInitialLoad && window.innerWidth <= 768) {
                 container.scrollIntoView({ behavior: 'smooth' });
             }
         }
@@ -1124,7 +1124,7 @@ document.addEventListener('DOMContentLoaded', function() {
             prevBtn.onclick = () => {
                 if (currentPageHistory > 1) {
                     currentPageHistory--;
-                    updateHistoryView();
+                    updateHistoryView(false);
                 }
             };
         }
@@ -1133,13 +1133,13 @@ document.addEventListener('DOMContentLoaded', function() {
             nextBtn.onclick = () => {
                 if (currentPageHistory < totalPages) {
                     currentPageHistory++;
-                    updateHistoryView();
+                    updateHistoryView(false);
                 }
             };
         }
         
-        // Primera carga
-        updateHistoryView();
+        // Primera carga - NO hacer scroll
+        updateHistoryView(true);
         console.log('📄 Paginación de historial móvil inicializada');
     }
     

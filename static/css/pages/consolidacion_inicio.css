@@ -395,11 +395,37 @@
 @media (max-width: 900px) {
     .modern-table thead { display: none; }
     
-    .table-container {
+    /* Reset completo del contenedor de tabla para evitar sombras/bordes fantasma */
+    .clients-section .table-container,
+    .clients-section .table-container.card-premium,
+    .clients-section .table-container.card-premium.glass,
+    .table-container,
+    .table-container.card-premium,
+    .table-container.card-premium.glass {
+        all: unset !important;
+        display: block !important;
+        width: 100% !important;
         background: transparent !important;
+        background-color: transparent !important;
+        background-image: none !important;
         border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
+        margin: 0 !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+    }
+    
+    .clients-section .table-container::before,
+    .clients-section .table-container::after,
+    .table-container::before,
+    .table-container::after,
+    .table-container.card-premium::before,
+    .table-container.card-premium::after {
+        display: none !important;
+        content: none !important;
     }
 
     .modern-table, .modern-table tbody, .modern-table tr {

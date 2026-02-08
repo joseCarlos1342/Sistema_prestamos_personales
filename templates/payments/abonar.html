@@ -149,9 +149,9 @@
                     <div class="balance-box animate-in">
                         <div class="balance-glow"></div>
                         <p class="balance-label">Saldo Actual</p>
-                        <div class="balance-amount value-premium">
+                        <div class="balance-amount value-premium-static">
                             <span style="font-size: 1.25rem; color: #64748b;">$</span>
-                            <span id="summary-balance" class="value-premium">0.00</span>
+                            <span id="summary-balance" class="value-premium-static">0.00</span>
                         </div>
                     </div>
 
@@ -172,8 +172,7 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        const buscarInput = document.getElementById('buscar_cliente');
-        const searchInput = document.getElementById('buscar_cliente'); // Same
+        const searchInput = document.getElementById('buscar_cliente');
         const selectElement = document.getElementById('prestamo_id');
         const montoInput = document.getElementById('monto');
         
@@ -205,6 +204,7 @@
             });
 
             if (filtered.length > 0) {
+                // Solo auto-seleccionar si el usuario NO ha seleccionado nada manualmente o si la lista cambió
                 selectElement.selectedIndex = 0;
                 updateSummary();
             } else {
@@ -226,11 +226,27 @@
             summaryContent.style.display = 'block';
             summaryEmpty.style.display = 'none';
 
-            const balance = parseFloat(selectedOption.getAttribute('data-balance') || 0);
+            // Robust parsing of balance
+            let rawBalance = selectedOption.getAttribute('data-balance');
+            console.log("[Debug] Selected Option:", selectedOption.text);
+            console.log("[Debug] Raw Data-Balance:", rawBalance);
+
+            // Handle potential formatting issues (though python float shouldn't have commas)
+            if (typeof rawBalance === 'string') {
+                rawBalance = rawBalance.replace(/,/g, '');
+            }
+            
+            const balance = parseFloat(rawBalance) || 0;
             const client = selectedOption.getAttribute('data-client') || 'Cliente';
 
+            console.log("[Debug] Parsed Balance:", balance);
+
             summaryClient.textContent = client;
-            summaryBalance.textContent = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            
+            // GSAP Counter Animation - DISABLED LOCALLY TO PREVENT BUGS
+             summaryBalance.textContent = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+
             
             updateNewBalance(balance);
         }

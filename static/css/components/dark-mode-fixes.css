@@ -85,14 +85,15 @@
 /* ===== TABLAS ===== */
 
 :root[data-theme="dark"] .table,
-:root[data-theme="dark"] table:not(.backup-table):not(.modern-table) {
+:root[data-theme="dark"] table:not(.backup-table):not(.modern-table):not(.projection-table) {
   background-color: var(--color-card-bg);
   color: var(--text-body);
   border: 1px solid var(--color-border);
 }
 
-/* Excepción: backup-table debe ser transparente en móvil para mostrar separación entre cards */
-:root[data-theme="dark"] .backup-table {
+/* Excepción: backup-table y projection-table deben ser transparentes en móvil para mostrar separación entre cards */
+:root[data-theme="dark"] .backup-table,
+:root[data-theme="dark"] .projection-table {
   background: transparent !important;
   border: none !important;
 }

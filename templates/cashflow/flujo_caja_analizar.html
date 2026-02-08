@@ -126,7 +126,7 @@
                         <article class="bento-item bento-item--primary card-premium animate-in">
                             <span class="material-symbols-outlined bento-item__icon">payments</span>
                             <span class="bento-item__label">Monto Solicitado</span>
-                            <span class="bento-item__value value-premium" data-counter="true">${{ "{:,.2f}".format(analisis.monto_solicitado) }}</span>
+                            <span class="bento-item__value bento-primary-value" data-counter="true">${{ "{:,.2f}".format(analisis.monto_solicitado) }}</span>
                         </article>
                         
                         {% if analisis.get('modo_calculo_fecha') %}
@@ -270,6 +270,33 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Detectar si es una recarga (no un submit fresco)
+    const navigationType = performance.getEntriesByType('navigation')[0]?.type;
+    const isReload = navigationType === 'reload';
+    
+    // Si es recarga y hay resultados visibles, redirigir a URL limpia
+    if (isReload) {
+        const resultados = document.querySelector('.resultado-analisis');
+        if (resultados) {
+            // Redirigir a la misma URL sin datos POST (GET limpio)
+            window.location.replace(window.location.pathname);
+            return; // Detener ejecución
+        }
+    }
+    
+    // Limpiar formulario al cargar
+    const form = document.getElementById('analyzeForm');
+    if (form) {
+        const montoInput = document.getElementById('monto_solicitado');
+        const fechaInput = document.getElementById('fecha_entrega');
+        
+        if (montoInput) montoInput.value = '';
+        if (fechaInput) fechaInput.value = '';
+        
+        const radioLiquidez = document.querySelector('input[name="tipo_analisis"][value="liquidez"]');
+        if (radioLiquidez) radioLiquidez.checked = true;
+    }
+    
     const fechaInput = document.getElementById('fecha_entrega');
     const hoy = new Date();
     const manana = new Date(hoy);

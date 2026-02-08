@@ -154,12 +154,11 @@
                     <div id="previewBadge" class="preview-badge">Esperando...</div>
                 </div>
                 
-                <div class="preview-balance dark-always animate-in">
-                    <div class="preview-glow"></div>
+                <div class="preview-balance animate-in">
                     <p class="preview-label" id="previewTypeTitle">Monto del Movimiento</p>
                     <div class="preview-amount value-premium">
                         <span class="currency">$</span>
-                        <span id="previewAmountDisplay" class="kpi-value" data-counter="true">0.00</span>
+                        <span id="previewAmountDisplay" class="kpi-value">0.00</span>
                     </div>
                 </div>
 
@@ -316,12 +315,8 @@ document.addEventListener('DOMContentLoaded', function() {
             maximumFractionDigits: 2
         });
 
-        // Actualizar Monto con animación de GSAP (usando el orquestador global si existe)
-        if (window.GSAPPremium && window.GSAPPremium.animateCounters) {
-            preview.amount.textContent = formatter.format(monto);
-        } else {
-            preview.amount.textContent = formatter.format(monto);
-        }
+        // Actualizar Monto
+        preview.amount.textContent = formatter.format(monto);
 
         // Actualizar Concepto y Fecha con mejor legibilidad
         preview.concept.textContent = concepto || '---';

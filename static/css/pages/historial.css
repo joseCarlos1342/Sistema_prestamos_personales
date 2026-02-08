@@ -208,8 +208,10 @@
 
 /* ===== 4. FORGIVENESS SECTION ===== */
 .forgiveness-section {
-  background: var(--color-card-bg);
-  border: 1px solid var(--color-border);
+  background: rgba(var(--color-card-bg-rgb), 0.7) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--profile-border);
   border-radius: var(--radius-2xl);
   padding: var(--space-6);
   box-shadow: var(--shadow-2);
@@ -343,8 +345,10 @@
 
 /* ===== 5. PAYMENTS SECTION ===== */
 .payments-section {
-  background: var(--color-card-bg);
-  border: 1px solid var(--color-border);
+  background: rgba(var(--color-card-bg-rgb), 0.7) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--profile-border);
   border-radius: var(--radius-2xl);
   padding: var(--space-6);
   box-shadow: var(--shadow-2);
@@ -385,7 +389,7 @@
 @media (min-width: 768px) {
   .payments-table__header {
     display: grid;
-    grid-template-columns: 0.5fr 1fr 1fr 1fr 1.5fr 0.5fr;
+    grid-template-columns: 0.5fr 1fr 1fr 1fr 0.5fr 1.5fr;
     gap: var(--space-4);
     padding: var(--space-3) var(--space-4);
     background: var(--color-surface);
@@ -430,10 +434,11 @@
 @media (min-width: 768px) {
   .payment-row {
     display: grid;
-    grid-template-columns: 0.5fr 1fr 1fr 1fr 1.5fr 0.5fr;
+    grid-template-columns: 0.5fr 1fr 1fr 1fr 0.5fr 1.5fr;
     align-items: center;
     gap: var(--space-4);
     padding: var(--space-4);
+    background: var(--color-card-bg); /* Use card bg for desktop row */
   }
 }
 
@@ -446,18 +451,52 @@
 }
 
 @media (max-width: 767px) {
+  .payment-row {
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-4);
+    background: rgba(var(--color-surface-rgb, 30, 41, 59), 0.4); /* Background más ligero y traslúcido */
+    border: 1px solid rgba(255, 255, 255, 0.08); /* Borde sutil */
+    border-radius: var(--radius-xl);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); /* Sombra mucho más suave */
+    position: relative;
+    overflow: hidden;
+  }
+
+  .payment-row::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 100%;
+    background: var(--gradient-premium-primary);
+  }
+
   .payment-row__col--center {
     text-align: left;
     align-items: flex-start;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    width: 100%;
+    gap: var(--space-4);
+    padding: var(--space-1) 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .payment-row__col--center:last-child {
+    border-bottom: none;
+    padding-top: var(--space-3);
+    justify-content: flex-end;
   }
 
   .payment-row__col::before {
     content: attr(data-label);
-    font-size: var(--fs-200);
+    font-size: 0.65rem;
     font-weight: var(--font-weight-bold);
     color: var(--color-muted);
     text-transform: uppercase;
-    margin-bottom: var(--space-1);
+    letter-spacing: 0.05em;
   }
 }
 
@@ -471,7 +510,11 @@
 .payment-amount {
   font-size: var(--fs-400);
   font-weight: var(--font-weight-bold);
-  color: var(--color-success);
+  background: var(--gradient-premium-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 8px rgba(var(--color-primary-rgb), 0.3));
 }
 
 .payment-date {
@@ -513,10 +556,21 @@
 .payment-notes {
   font-size: var(--fs-300);
   color: var(--color-muted);
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  width: 100%;
+  word-break: break-word; /* Allow long words to break */
+}
+
+@media (max-width: 767px) {
+  .payment-row__col--notes {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    border-bottom: none !important;
+    padding-top: var(--space-2) !important;
+  }
+
+  .payment-row__col--notes::before {
+    margin-bottom: var(--space-1);
+  }
 }
 
 .payment-action-form {
@@ -807,31 +861,31 @@
 :root[data-theme="dark"] .forgiveness-section,
 :root[data-theme="dark"] .payments-section,
 :root[data-theme="dark"] .active-forgiveness-section {
-  background: #1a1b26;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--color-surface);
+  border-color: var(--color-border);
 }
 
 :root[data-theme="dark"] .forgiveness-card,
 :root[data-theme="dark"] .payment-row {
-  background: #1e1f2b;
-  border-color: rgba(255, 255, 255, 0.05);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-light);
 }
 
 :root[data-theme="dark"] .forgiveness-card:hover,
 :root[data-theme="dark"] .payment-row:hover {
-  background: #25263a;
+  background: var(--color-surface-hover);
   border-color: var(--color-primary);
 }
 
 :root[data-theme="dark"] .payments-table__header,
 :root[data-theme="dark"] .forgiveness-table__header {
-  background: #161722;
+  background: var(--color-bg);
 }
 
 :root[data-theme="dark"] .forgiveness-card__input {
-  background: #161722;
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  color: var(--color-fg);
 }
 
 :root[data-theme="dark"] .forgiveness-row {

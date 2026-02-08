@@ -479,9 +479,12 @@
 /* --- Table --- */
 .detalle-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 0.875rem;
     min-width: 600px;
+    border-radius: var(--sim-radius-card);
+    overflow: hidden;
 }
 
 .table-header {
@@ -498,6 +501,15 @@
     letter-spacing: 0.05em;
 }
 
+/* Esquinas redondeadas del header */
+.table-th:first-child {
+    border-top-left-radius: var(--sim-radius-card);
+}
+
+.table-th:last-child {
+    border-top-right-radius: var(--sim-radius-card);
+}
+
 .table-row {
     border-bottom: 1px solid var(--sim-border-input);
     transition: background 0.15s ease;
@@ -505,6 +517,15 @@
 
 .table-row:hover {
     background: var(--sim-accent-light);
+}
+
+/* Última fila - esquinas redondeadas */
+.table-row:last-child .table-td:first-child {
+    border-bottom-left-radius: var(--sim-radius-card);
+}
+
+.table-row:last-child .table-td:last-child {
+    border-bottom-right-radius: var(--sim-radius-card);
 }
 
 .table-td {

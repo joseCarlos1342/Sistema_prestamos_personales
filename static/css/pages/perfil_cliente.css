@@ -6,681 +6,713 @@
 /* ===== PAGE-SPECIFIC DEEP VIOLET PALETTE ===== */
 /* ===== PAGE-SPECIFIC HSL MAPPING ===== */
 .page-perfil {
-    --profile-bg: hsl(var(--hsl-bg, 0 0% 5%));
-    --profile-card: hsla(0, 0%, 100%, 0.03);
-    --profile-border: hsla(0, 0%, 100%, 0.15);
-    --profile-primary: hsl(var(--hsl-primary));
-    --profile-text: hsl(var(--hsl-fg, 0 0% 100%));
-    --profile-text-muted: hsla(0, 0%, 100%, 0.6);
+  --profile-bg: hsl(var(--hsl-bg, 0 0% 5%));
+  --profile-card: hsla(0, 0%, 100%, 0.03);
+  --profile-border: hsla(0, 0%, 100%, 0.15);
+  --profile-primary: hsl(var(--hsl-primary));
+  --profile-text: hsl(var(--hsl-fg, 0 0% 100%));
+  --profile-text-muted: hsla(0, 0%, 100%, 0.6);
 }
 
 :root[data-theme="light"] .page-perfil {
-    --profile-bg: hsl(var(--hsl-bg, 0 0% 98%));
-    --profile-card: hsl(var(--hsl-surface, 0 0% 100%));
-    --profile-border: hsla(var(--hsl-fg-rgb, 222 47% 11%), 0.08);
-    --profile-primary: hsl(var(--hsl-primary));
-    --profile-text: hsl(var(--hsl-fg, 222 47% 11%));
-    --profile-text-muted: hsla(var(--hsl-fg-rgb, 222 47% 11%), 0.6);
+  --profile-bg: hsl(var(--hsl-bg, 0 0% 98%));
+  --profile-card: hsl(var(--hsl-surface, 0 0% 100%));
+  --profile-border: hsla(var(--hsl-fg-rgb, 222 47% 11%), 0.08);
+  --profile-primary: hsl(var(--hsl-primary));
+  --profile-text: hsl(var(--hsl-fg, 222 47% 11%));
+  --profile-text-muted: hsla(var(--hsl-fg-rgb, 222 47% 11%), 0.6);
 }
 
 /* ===== PAGE CONTAINER ===== */
 .page-perfil {
-    min-height: 100vh;
-    padding: var(--space-8) var(--space-4);
-    max-width: 1440px;
-    margin: 0 auto;
-    width: 100%;
-    box-sizing: border-box;
-    overflow-x: hidden;
-    /* Prevent horizontal scroll */
+  min-height: 100vh;
+  padding: var(--space-8) var(--space-4);
+  max-width: 1440px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  /* Prevent horizontal scroll */
 }
 
 @media (min-width: 768px) {
-    .page-perfil {
-        padding: var(--space-8) var(--space-10);
-    }
+  .page-perfil {
+    padding: var(--space-8) var(--space-10);
+  }
 }
 
 /* ===== 12-COLUMN GRID LAYOUT ===== */
 .profile-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-8);
-    align-items: start;
-    overflow-x: hidden;
-    /* Prevent child overflow */
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-8);
+  align-items: start;
+  overflow-x: hidden;
+  /* Prevent child overflow */
 }
 
 @media (min-width: 1024px) {
-    .profile-grid {
-        grid-template-columns: minmax(0, 1fr) 340px;
-        /* Lista flexible, Perfil fijo */
-        grid-template-rows: auto 1fr;
-        /* Row 1: Header, Row 2: Content */
-        align-items: start;
-    }
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    /* Lista flexible, Perfil fijo */
+    grid-template-rows: auto 1fr;
+    /* Row 1: Header, Row 2: Content */
+    align-items: start;
+  }
 }
 
 /* .profile-main REMOVED - Elements are now direct grid children */
 
 /* ===== GRID AREAS ASSIGNMENT ===== */
 .section-header {
-    /* Mobile: Default order */
-    order: 2;
+  /* Mobile: Default order */
+  order: 2;
 }
 
 .loans-list {
-    /* Mobile: Default order */
-    order: 3;
+  /* Mobile: Default order */
+  order: 3;
 }
 
 @media (min-width: 1024px) {
+  /* Desktop: Positioning */
+  .section-header {
+    grid-column: 1 / 2;
+    grid-row: 1;
+    margin-bottom: 0;
+    /* Let grid gap handle spacing */
+  }
 
-    /* Desktop: Positioning */
-    .section-header {
-        grid-column: 1 / 2;
-        grid-row: 1;
-        margin-bottom: 0;
-        /* Let grid gap handle spacing */
-    }
-
-    .loans-list {
-        grid-column: 1 / 2;
-        grid-row: 2;
-        position: relative;
-        z-index: 5; /* Ensure it stays on top of any background overlays */
-    }
+  .loans-list {
+    grid-column: 1 / 2;
+    grid-row: 2;
+    position: relative;
+    z-index: 5; /* Ensure it stays on top of any background overlays */
+  }
 }
 
 /* ===== SIDEBAR (Right column) ===== */
 .profile-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    /* Mobile: First */
-    order: 1;
-    align-self: start;
-    position: sticky;
-    top: var(--space-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  /* Mobile: First */
+  order: 1;
+  align-self: start;
+  position: sticky;
+  top: var(--space-10);
 }
 
 @media (min-width: 1024px) {
-    .profile-sidebar {
-        /* Desktop: Right column, starting at Row 2 (aligned with Table) */
-        grid-column: 2 / 3;
-        grid-row: 2;
-        margin-top: 0;
-        order: unset;
-    }
+  .profile-sidebar {
+    /* Desktop: Right column, starting at Row 2 (aligned with Table) */
+    grid-column: 2 / 3;
+    grid-row: 2;
+    margin-top: 0;
+    order: unset;
+  }
 }
 
 /* ===== SECTION HEADER ===== */
 .section-header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    gap: var(--space-4);
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    padding: var(--space-4) 0;
-    margin-bottom: var(--space-4);
-    /* Espacio extra antes de la tabla */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--space-4);
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: var(--space-4) 0;
+  margin-bottom: var(--space-4);
+  /* Espacio extra antes de la tabla */
 }
 
 .section-header__content {
-    display: flex;
-    flex-direction: column;
+  display: flex;
+  flex-direction: column;
 }
 
 .section-header__title {
-    font-size: 2.2rem;
-    font-weight: 800;
-    color: var(--profile-text);
-    margin: 0;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-    opacity: 1 !important;
-    filter: none !important;
-    transform: none !important;
-    text-shadow: none !important;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--profile-text);
+  margin: 0;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+  text-shadow: none !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 .section-header__subtitle {
-    font-size: var(--fs-400);
-    color: var(--profile-text-muted);
-    margin: var(--space-1) 0 0;
-    opacity: 1 !important;
-    filter: none !important;
-    -webkit-font-smoothing: antialiased;
+  font-size: var(--fs-400);
+  color: var(--profile-text-muted);
+  margin: var(--space-1) 0 0;
+  opacity: 1 !important;
+  filter: none !important;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ===== FILTER TABS (Pill Style) ===== */
 .filter-tabs {
-    display: flex;
-    height: 2.5rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-lg);
-    background: var(--profile-border);
-    padding: var(--space-1);
+  display: flex;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  background: hsla(0, 0%, 100%, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid hsla(0, 0%, 100%, 0.08);
+  padding: 4px;
 }
 
 .filter-tab {
-    display: flex;
-    cursor: pointer;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border-radius: var(--radius);
-    padding: 0 var(--space-4);
-    background: transparent;
-    border: none;
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    color: var(--profile-text-muted);
-    transition: all var(--dur-fast) var(--ease-standard);
+  display: flex;
+  cursor: pointer;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius);
+  padding: 0 var(--space-4);
+  background: transparent;
+  border: none;
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-medium);
+  color: var(--profile-text-muted);
+  transition: all var(--dur-fast) var(--ease-standard);
 }
 
 .filter-tab:hover {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 .filter-tab--active,
 .filter-tab.active {
-    background: var(--profile-bg);
-    color: var(--profile-text);
-    box-shadow: var(--shadow-1);
+  background: linear-gradient(135deg, hsl(var(--hsl-primary)), hsla(var(--hsl-primary), 0.7));
+  color: white;
+  box-shadow: 0 4px 15px hsla(var(--hsl-primary), 0.35);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  font-weight: 600;
 }
 
 /* ===== LOANS LIST CONTAINER ===== */
 .loans-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 /* ===== LOAN CARD ===== */
 .loan-card {
-    /* Base styles now handled by .card-premium */
-    transition: transform var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard);
+  /* Base styles now handled by .card-premium */
+  transition:
+    transform var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard);
 }
 
 .loan-card:hover {
-    border-color: hsla(var(--hsl-primary), 0.5) !important;
-    box-shadow: var(--shadow-premium-md) !important;
+  border-color: hsla(var(--hsl-primary), 0.5) !important;
+  box-shadow: var(--shadow-premium-md) !important;
 }
 
 .loan-card--expanded {
-    z-index: 10;
+  z-index: 10;
 }
 
 /* ===== LOAN CARD HEADER ===== */
 .loan-card__header {
-    display: flex;
-    flex-wrap: nowrap; /* Force side-by-side */
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-5);
-    gap: var(--space-4);
-    cursor: pointer;
-    transition: background var(--dur-fast) var(--ease-standard);
+  display: flex;
+  flex-wrap: nowrap; /* Force side-by-side */
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5);
+  gap: var(--space-4);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .loan-card--expanded .loan-card__header {
-    background: hsla(var(--hsl-primary), 0.05);
-    border-bottom: 1px solid var(--profile-border);
+  background: hsla(var(--hsl-primary), 0.05);
+  border-bottom: 1px solid var(--profile-border);
 }
 
 .loan-card__info {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    flex: 1; /* Allow to take space but not push amounts out */
-    min-width: 0; /* Enable shrinking if title is long */
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 1; /* Allow to take space but not push amounts out */
+  min-width: 0; /* Enable shrinking if title is long */
 }
 
 .loan-card__icon {
-    display: flex;
-    height: 3rem;
-    width: 3rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-lg);
-    background: hsla(var(--hsl-primary), 0.1);
-    color: var(--profile-primary);
-    transition: all var(--dur-fast) var(--ease-standard);
+  display: flex;
+  height: 3rem;
+  width: 3rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  background: hsla(var(--hsl-primary), 0.1);
+  color: var(--profile-primary);
+  transition: all var(--dur-fast) var(--ease-standard);
 }
 
 .loan-card:hover .loan-card__icon {
-    background: rgba(var(--profile-primary-rgb), 0.3);
+  background: rgba(var(--profile-primary-rgb), 0.3);
 }
 
 .loan-card--paid .loan-card__icon {
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--profile-text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--profile-text-muted);
 }
 
 .loan-card--paid:hover .loan-card__icon {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 .loan-card__details {
-    display: flex;
-    flex-direction: column;
+  display: flex;
+  flex-direction: column;
 }
 
 .loan-card__title-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.loan-card__id-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .loan-card__title {
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-bold);
-    color: var(--profile-text);
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  font-size: var(--fs-500);
+  font-weight: var(--font-weight-bold);
+  color: var(--profile-text);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .loan-card__meta {
-    font-size: var(--fs-300);
-    color: var(--profile-text-muted);
-    margin: var(--space-1) 0 0;
+  font-size: var(--fs-300);
+  color: var(--profile-text-muted);
+  margin: var(--space-1) 0 0;
 }
 
 /* ===== LOAN CARD BADGES ===== */
 .loan-card__badge {
-    display: inline-flex;
-    align-items: center;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-full);
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-medium);
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
 }
 
 .loan-card__badge--active {
-    background: rgba(59, 130, 246, 0.1);
-    color: #60a5fa;
-    border: 1px solid rgba(59, 130, 246, 0.2);
+  background: rgba(59, 130, 246, 0.1);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.2);
 }
 
 .loan-card__badge--paid {
-    background: rgba(16, 185, 129, 0.1);
-    color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.2);
+  background: rgba(16, 185, 129, 0.1);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.2);
 }
 
 /* ===== LOAN CARD AMOUNTS ===== */
 .loan-card__amounts {
-    display: flex;
-    align-items: center;
-    gap: var(--space-6);
-    text-align: right;
-    margin-left: auto; /* Push to the right */
-    flex-shrink: 0;   /* Don't let it shrink and wrap */
+  display: flex;
+  align-items: center; /* Side-to-side with button */
+  gap: var(--space-4);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.loan-card__amounts-group {
+  display: flex;
+  flex-direction: column; /* Stack Monto and Saldo vertically */
+  align-items: flex-end;
+  gap: 2px;
 }
 
 .loan-card__amount {
-    display: flex;
-    flex-direction: column;
+  display: flex;
+  flex-direction: row; /* Label next to value */
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
 .loan-card__amount-label {
-    font-size: 0.7rem;
-    font-weight: var(--font-weight-semibold);
-    color: var(--profile-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+  font-size: 0.7rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--profile-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .loan-card__amount-value {
-    font-family: var(--font-mono);
-    font-weight: var(--font-weight-medium);
-    color: var(--profile-text);
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-medium);
+  color: var(--profile-text);
 }
 
 .loan-card__amount-value--balance {
-    font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-bold);
 }
 
 .loan-card__amount-value--zero {
-    color: #34d399;
+  color: #34d399;
 }
 
 /* ===== LOAN CARD ACTION BUTTON ===== */
 .loan-card__action-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-2) var(--space-3);
-    background: var(--gradient-premium-primary);
-    color: white;
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-semibold);
-    text-decoration: none;
-    border-radius: var(--radius-full);
-    box-shadow: 0 2px 8px hsla(217, 91%, 60%, 0.25);
-    transition: all var(--dur-fast) var(--ease-standard);
-    white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--gradient-premium-primary);
+  color: white;
+  font-size: var(--fs-200);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  border-radius: var(--radius-full);
+  box-shadow: 0 2px 8px hsla(217, 91%, 60%, 0.25);
+  transition: all var(--dur-fast) var(--ease-standard);
+  white-space: nowrap;
+}
+
+.loan-card__action-btn--mobile {
+  display: none;
+}
+
+.loan-card__action-btn--desktop {
+  display: inline-flex;
 }
 
 .loan-card__action-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 16px hsla(217, 91%, 60%, 0.35);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px hsla(217, 91%, 60%, 0.35);
 }
 
 .loan-card__action-btn .material-symbols-outlined {
-    font-size: 16px;
+  font-size: 16px;
 }
 
 @media (max-width: 767px) {
-    .loan-card__action-text {
-        display: none;
-    }
-    
-    .loan-card__action-btn {
-        padding: var(--space-2);
-        border-radius: var(--radius-lg);
-    }
+  .loan-card__action-text {
+    display: none;
+  }
+
+  .loan-card__action-btn {
+    padding: var(--space-2);
+    border-radius: var(--radius-lg);
+  }
 }
 
 /* ===== LOAN CARD TOGGLE BUTTON ===== */
 .loan-card__toggle {
-    background: transparent;
-    border: none;
-    color: var(--profile-text-muted);
-    cursor: pointer;
-    padding: var(--space-2);
-    transition: color var(--dur-fast) var(--ease-standard), transform var(--dur-base) var(--ease-standard);
+  background: transparent;
+  border: none;
+  color: var(--profile-text-muted);
+  cursor: pointer;
+  padding: var(--space-2);
+  transition:
+    color var(--dur-fast) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
 }
 
 .loan-card__toggle:hover {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 .loan-card--expanded .loan-card__toggle {
-    transform: rotate(180deg);
+  transform: rotate(180deg);
 }
 
 /* ===== PAYMENT SCHEDULE (Collapsible) ===== */
 .loan-card__schedule {
-    display: none;
-    padding: var(--space-5);
-    background: rgba(var(--profile-primary-rgb), 0.02);
+  display: none;
+  padding: var(--space-5);
+  background: rgba(var(--profile-primary-rgb), 0.02);
 }
 
 .loan-card--expanded .loan-card__schedule {
-    display: block;
+  display: block;
 }
 
 .schedule-title {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-semibold);
-    color: var(--profile-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0 0 var(--space-4);
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-semibold);
+  color: var(--profile-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0 0 var(--space-4);
 }
 
 .table-container {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    border-radius: var(--radius-lg);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--radius-lg);
 }
 
 /* ===== PAYMENT SCHEDULE TABLE ===== */
 .payment-schedule {
-    width: 100%;
-    text-align: left;
-    border-collapse: separate;
-    border-spacing: 0;
-    border-radius: var(--radius-lg);
-    background: hsla(217, 91%, 60%, 0.02);
-    border: 1px solid var(--profile-border);
-    overflow: hidden;
+  width: 100%;
+  text-align: left;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius-lg);
+  background: hsla(217, 91%, 60%, 0.02);
+  border: 1px solid var(--profile-border);
+  overflow: hidden;
 }
 
 .payment-schedule thead tr {
-    background: rgba(var(--profile-primary-rgb), 0.08);
+  background: rgba(var(--profile-primary-rgb), 0.08);
 }
 
 .payment-schedule th {
-    padding: var(--space-3) var(--space-2);
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-semibold);
-    color: var(--profile-text-muted);
-    border-bottom: 1px solid var(--profile-border);
-    text-align: center;
+  padding: var(--space-3) var(--space-2);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--profile-text-muted);
+  border-bottom: 1px solid var(--profile-border);
+  text-align: center;
 }
 
 .payment-schedule th:first-child {
-    padding-left: var(--space-4);
+  padding-left: var(--space-4);
 }
 
 .payment-schedule th:last-child {
-    text-align: center;
-    padding-right: var(--space-4);
+  text-align: center;
+  padding-right: var(--space-4);
 }
 
 .payment-schedule td {
-    padding: var(--space-3) var(--space-2);
-    font-size: var(--fs-300);
-    color: #d1d5db;
-    text-align: center;
+  padding: var(--space-3) var(--space-2);
+  font-size: var(--fs-300);
+  color: #d1d5db;
+  text-align: center;
 }
 
 .payment-schedule td:first-child {
-    padding-left: var(--space-4);
+  padding-left: var(--space-4);
 }
 
 .payment-schedule td:last-child {
-    padding-right: var(--space-4);
+  padding-right: var(--space-4);
 }
 
 .payment-schedule tbody tr:not(:last-child) td {
-    border-bottom: 1px solid var(--profile-border);
+  border-bottom: 1px solid var(--profile-border);
 }
 
 .payment-schedule tbody tr:hover td {
-    background: rgba(var(--profile-primary-rgb), 0.05);
+  background: rgba(var(--profile-primary-rgb), 0.05);
 }
 
 .payment-schedule tbody tr:last-child {
-    border-bottom: none;
+  border-bottom: none;
 }
 
 .payment-schedule tbody tr:last-child td:first-child {
-    border-bottom-left-radius: var(--radius-lg);
+  border-bottom-left-radius: var(--radius-lg);
 }
 
 .payment-schedule tbody tr:last-child td:last-child {
-    border-bottom-right-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
 }
 
 .payment-schedule__cuota {
-    font-family: var(--font-mono);
+  font-family: var(--font-mono);
 }
 
 .payment-schedule__monto {
-    font-family: var(--font-mono);
-    color: var(--profile-text-muted);
+  font-family: var(--font-mono);
+  color: var(--profile-text-muted);
 }
 
 .payment-schedule__total {
-    font-family: var(--font-mono);
-    font-weight: var(--font-weight-bold);
-    color: var(--profile-text);
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-bold);
+  color: var(--profile-text);
 }
 
 .payment-schedule__estado {
-    text-align: right;
+  text-align: right;
 }
 
 /* ===== PAYMENT STATUS BADGES ===== */
 .status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-full);
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-medium);
-    position: relative;
-    white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  position: relative;
+  white-space: nowrap;
 }
 
 /* Reset global badges.css ::before (removes unwanted circle) */
 .status-badge::before {
-    content: none !important;
+  content: none !important;
 }
 
 /* Reset global badges.css padding-left */
 .payment-schedule__estado .status-badge {
-    padding-left: var(--space-3) !important;
+  padding-left: var(--space-3) !important;
 }
 
 .status-badge--paid {
-    background: rgba(16, 185, 129, 0.1);
-    color: #34d399;
+  background: rgba(16, 185, 129, 0.1);
+  color: #34d399;
 }
 
 .status-badge--pending {
-    background: rgba(249, 115, 22, 0.1);
-    color: #fb923c;
+  background: rgba(249, 115, 22, 0.1);
+  color: #fb923c;
 }
 
 .status-badge--partial {
-    background: rgba(234, 179, 8, 0.1);
-    color: #facc15;
-    border: 1px solid rgba(234, 179, 8, 0.2);
+  background: rgba(234, 179, 8, 0.1);
+  color: #facc15;
+  border: 1px solid rgba(234, 179, 8, 0.2);
 }
 
 .status-badge .material-symbols-outlined {
-    font-size: 14px;
+  font-size: 14px;
 }
 
 /* ===== RESPONSIVE VISIBILITY ===== */
 .schedule-desktop-view {
-    display: block;
+  display: block;
 }
 
 .schedule-mobile-view {
-    display: none;
+  display: none;
 }
 
 @media (max-width: 767px) {
-    .schedule-desktop-view {
-        display: none !important;
-    }
+  .schedule-desktop-view {
+    display: none !important;
+  }
 
-    .schedule-mobile-view {
-        display: block !important;
-    }
+  .schedule-mobile-view {
+    display: block !important;
+  }
 }
 
 /* ===== PAYMENT CARDS (Mobile) ===== */
 .payment-cards-container {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .payment-card {
-    background: rgba(var(--profile-primary-rgb), 0.03);
-    border: 1px solid var(--profile-border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    transition: transform var(--dur-fast) var(--ease-standard);
+  background: rgba(var(--profile-primary-rgb), 0.03);
+  border: 1px solid var(--profile-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: transform var(--dur-fast) var(--ease-standard);
 }
 
 .payment-card:active {
-    transform: translateY(2px); /* Subtle press instead of scale */
+  transform: translateY(2px); /* Subtle press instead of scale */
 }
 
 .payment-card__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: var(--space-3) var(--space-4);
-    background: rgba(var(--profile-primary-rgb), 0.05);
-    border-bottom: 1px solid var(--profile-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  background: rgba(var(--profile-primary-rgb), 0.05);
+  border-bottom: 1px solid var(--profile-border);
 }
 
 .payment-card__number {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    color: var(--profile-text);
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-bold);
+  color: var(--profile-text);
 }
 
 .payment-card__body {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-4);
-    padding: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
 }
 
 .payment-detail {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .payment-detail__label {
-    font-size: 0.65rem;
-    font-weight: var(--font-weight-semibold);
-    color: var(--profile-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+  font-size: 0.65rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--profile-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .payment-detail__value {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    color: var(--profile-text);
-    font-family: var(--font-mono);
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-medium);
+  color: var(--profile-text);
+  font-family: var(--font-mono);
 }
 
 .payment-detail--total .payment-detail__value {
-    font-weight: var(--font-weight-bold);
-    color: var(--profile-primary);
+  font-weight: var(--font-weight-bold);
+  color: var(--profile-primary);
 }
 
 :root[data-theme="light"] .payment-card {
-    background: #ffffff;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  background: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 :root[data-theme="light"] .payment-card__header {
-    background: #fdfcff;
+  background: #fdfcff;
 }
 
 :root[data-theme="light"] .payment-detail--total .payment-detail__value {
-    color: #7c3bed;
+  color: #7c3bed;
 }
 
 /* ===== CLIENT PROFILE CARD ===== */
 .client-profile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-6);
-    text-align: center;
-    position: relative;
-    z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  text-align: center;
+  position: relative;
+  z-index: 10;
 }
 
 .page-perfil .card-premium {
-    border: 1px solid var(--profile-border) !important;
+  border: 1px solid var(--profile-border) !important;
 }
 
 /* Hard kill for rainbow borders on containers, but KEEP for KPIs (stat-mini) */
@@ -690,561 +722,597 @@
 .page-perfil .loan-card.card-premium::after,
 .page-perfil .client-profile.card-premium::after,
 .page-perfil .financial-health.card-premium::after {
-    display: none !important;
-    content: none !important;
+  display: none !important;
+  content: none !important;
 }
 
 .page-perfil .card-premium:hover {
-    box-shadow: var(--shadow-premium-lg) !important;
+  box-shadow: var(--shadow-premium-lg) !important;
 }
 
 /* ===== CLIENT AVATAR ===== */
 .client-avatar {
-    position: relative;
+  position: relative;
 }
 
 .client-avatar__image {
-    width: 6rem;
-    height: 6rem;
-    border-radius: var(--radius-full);
-    object-fit: cover;
-    background: center/cover no-repeat;
-    border: 4px solid var(--profile-bg);
-    box-shadow: var(--shadow-4);
+  width: 6rem;
+  height: 6rem;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: center/cover no-repeat;
+  border: 4px solid var(--profile-bg);
+  box-shadow: var(--shadow-4);
 }
 
 .client-avatar__badge {
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    display: flex;
-    width: 1.5rem;
-    height: 1.5rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-full);
-    background: #10b981;
-    border: 2px solid var(--profile-bg);
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: #10b981;
+  border: 2px solid var(--profile-bg);
 }
 
 .client-avatar__badge .material-symbols-outlined {
-    font-size: 14px;
-    color: #000;
-    font-weight: bold;
+  font-size: 14px;
+  color: #000;
+  font-weight: bold;
 }
 
 /* Icon variant (when no photo is available) */
 .client-avatar__image--icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, rgba(var(--profile-primary-rgb), 0.3), rgba(var(--profile-primary-rgb), 0.1));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--profile-primary-rgb), 0.3),
+    rgba(var(--profile-primary-rgb), 0.1)
+  );
 }
 
 .client-avatar__image--icon .material-symbols-outlined {
-    font-size: 3rem;
-    color: var(--profile-primary);
+  font-size: 3rem;
+  color: var(--profile-primary);
 }
 
 :root[data-theme="light"] .client-avatar__image--icon {
-    background: linear-gradient(135deg, rgba(var(--profile-primary-rgb), 0.15), rgba(var(--profile-primary-rgb), 0.05));
+  background: linear-gradient(
+    135deg,
+    rgba(var(--profile-primary-rgb), 0.15),
+    rgba(var(--profile-primary-rgb), 0.05)
+  );
 }
 
-:root[data-theme="light"] .client-avatar__image--icon .material-symbols-outlined {
-    color: var(--profile-primary);
+:root[data-theme="light"]
+  .client-avatar__image--icon
+  .material-symbols-outlined {
+  color: var(--profile-primary);
 }
 
 /* ===== CLIENT INFO ===== */
 .client-info {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .client-info__name {
-    font-size: var(--fs-600);
-    font-weight: var(--font-weight-bold);
-    color: var(--profile-text);
-    margin: 0;
+  font-size: var(--fs-600);
+  font-weight: var(--font-weight-bold);
+  color: var(--profile-text);
+  margin: 0;
 }
 
 .client-info__id {
-    display: inline-block;
-    margin-top: var(--space-2);
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-medium);
-    color: var(--profile-text);
+  display: inline-block;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--profile-text);
 }
 
 .client-info__since {
-    font-size: var(--fs-300);
-    color: var(--profile-text-muted);
-    margin-top: var(--space-3);
+  font-size: var(--fs-300);
+  color: var(--profile-text-muted);
+  margin-top: var(--space-3);
 }
 
 /* ===== FINANCIAL HEALTH SECTION ===== */
 .financial-health {
-    position: relative;
-    overflow: hidden;
-    padding: var(--space-6);
+  position: relative;
+  overflow: hidden;
+  padding: var(--space-6);
 }
 
 .financial-health::before {
-    content: '';
-    position: absolute;
-    top: -2.5rem;
-    right: -2.5rem;
-    width: 8rem;
-    height: 8rem;
-    border-radius: var(--radius-full);
-    background: rgba(var(--profile-primary-rgb), 0.1);
-    filter: blur(3rem);
+  content: "";
+  position: absolute;
+  top: -2.5rem;
+  right: -2.5rem;
+  width: 8rem;
+  height: 8rem;
+  border-radius: var(--radius-full);
+  background: rgba(var(--profile-primary-rgb), 0.1);
+  filter: blur(3rem);
 }
 
 .financial-health__title {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0 0 var(--space-6);
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--profile-text);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-6);
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--profile-text);
 }
 
 .financial-health__title .material-symbols-outlined {
-    color: var(--profile-primary);
+  color: var(--profile-primary);
 }
 
 /* ===== STAT ROWS ===== */
 .financial-health__stats {
-    position: relative;
-    display: grid;
-    gap: var(--space-6);
+  position: relative;
+  display: grid;
+  gap: var(--space-6);
 }
 
 .stat-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .stat-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .stat-row__content {
-    display: flex;
-    flex-direction: column;
+  display: flex;
+  flex-direction: column;
 }
 
 .stat-row__label {
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-medium);
-    color: var(--profile-text-muted);
-    margin-bottom: var(--space-1);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--profile-text-muted);
+  margin-bottom: var(--space-1);
 }
 
 .stat-row__value {
-    font-size: var(--fs-700);
-    font-family: var(--font-mono);
-    font-weight: var(--font-weight-bold);
-    color: #d1d5db;
+  font-size: var(--fs-700);
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-bold);
+  color: #d1d5db;
 }
 
 .stat-row__value--success {
-    color: #34d399;
+  color: #34d399;
 }
 
 .stat-row__icon {
-    margin-bottom: var(--space-1);
-    color: rgba(156, 163, 175, 0.5);
+  margin-bottom: var(--space-1);
+  color: rgba(156, 163, 175, 0.5);
 }
 
 .stat-row__icon--success {
-    color: rgba(52, 211, 153, 0.5);
+  color: rgba(52, 211, 153, 0.5);
 }
 
 /* ===== STAT MINI CARDS ===== */
 .stat-mini-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
 }
 
 .stat-mini {
-    padding: var(--space-2);
-    border-radius: var(--radius-lg);
-    background: rgba(0, 0, 0, 0.2);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: rgba(0, 0, 0, 0.2);
 }
 
 .stat-mini--warning {
-    background: rgba(249, 115, 22, 0.1);
-    border: 1px solid rgba(249, 115, 22, 0.2);
+  background: rgba(249, 115, 22, 0.1);
+  border: 1px solid rgba(249, 115, 22, 0.2);
 }
 
 .stat-mini__label {
-    font-size: 0.7rem;
-    font-weight: var(--font-weight-medium);
-    color: var(--profile-text-muted);
-    margin-bottom: var(--space-1);
-    white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--profile-text-muted);
+  margin-bottom: var(--space-1);
+  white-space: nowrap;
 }
 
 .stat-mini--warning .stat-mini__label {
-    color: #fdba74;
+  color: #fdba74;
 }
 
 .stat-mini__value {
-    font-size: 0.85rem;
-    font-family: var(--font-mono);
-    font-weight: var(--font-weight-bold);
-    color: #d1d5db;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  font-size: 0.85rem;
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-bold);
+  color: #d1d5db;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stat-mini--warning .stat-mini__value {
-    color: #fb923c;
+  color: #fb923c;
 }
 
 /* ===== PAGE FOOTER ===== */
 .page-footer {
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    margin-top: var(--space-12);
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-12);
 }
 
 .footer-link-back {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    color: var(--profile-text-muted);
-    text-decoration: none;
-    transition: color var(--dur-fast) var(--ease-standard);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-300);
+  font-weight: var(--font-weight-medium);
+  color: var(--profile-text-muted);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-standard);
 }
 
 .footer-link-back:hover {
-    color: var(--profile-primary);
+  color: var(--profile-primary);
 }
 
 .footer-link-back .material-symbols-outlined {
-    font-size: 1.125rem;
+  font-size: 1.125rem;
 }
 
 /* ===== RESPONSIVE ADJUSTMENTS ===== */
 /* ===== TABLET (768px - 1023px) ===== */
 @media (max-width: 1023px) {
-    .profile-sidebar {
-        margin-top: 0;
-    }
+  .profile-sidebar {
+    margin-top: 0;
+  }
 }
 
 /* ===== MOBILE RESPONSIVE (max-width: 767px) ===== */
 @media (max-width: 767px) {
+  /* Page Container */
+  .page-perfil {
+    padding: var(--space-4) var(--space-3);
+  }
 
-    /* Page Container */
-    .page-perfil {
-        padding: var(--space-4) var(--space-3);
-    }
+  /* Grid Layout - Single Column */
+  /* Grid Layout - Single Column Reset for Mobile */
+  .profile-grid {
+    display: flex;
+    /* Usar Flex en móvil para control total */
+    flex-direction: column;
+    grid-template-columns: none;
+    /* Desactivar grid columns */
+    grid-template-rows: none;
+    gap: var(--space-5);
+  }
 
-    /* Grid Layout - Single Column */
-    /* Grid Layout - Single Column Reset for Mobile */
-    .profile-grid {
-        display: flex;
-        /* Usar Flex en móvil para control total */
-        flex-direction: column;
-        grid-template-columns: none;
-        /* Desactivar grid columns */
-        grid-template-rows: none;
-        gap: var(--space-5);
-    }
+  /* Reset Grid Items for Mobile Flex Layout */
+  .section-header,
+  .loans-list,
+  .profile-sidebar {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    width: 100%;
+  }
 
-    /* Reset Grid Items for Mobile Flex Layout */
-    .section-header,
-    .loans-list,
-    .profile-sidebar {
-        grid-column: auto !important;
-        grid-row: auto !important;
-        width: 100%;
-    }
+  /* Asegurar orden correcto en móvil */
+  .profile-sidebar {
+    order: 1;
+    position: static;
+  }
 
-    /* Asegurar orden correcto en móvil */
-    .profile-sidebar {
-        order: 1;
-        position: static;
-    }
+  .section-header {
+    order: 2;
+  }
 
-    .section-header {
-        order: 2;
-    }
+  .loans-list {
+    order: 3;
+  }
 
-    .loans-list {
-        order: 3;
-    }
+  /* Section Header */
+  .section-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+  }
 
-    /* Section Header */
-    .section-header {
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--space-4);
-    }
+  .section-header__title {
+    font-size: var(--fs-600);
+    text-align: center;
+  }
 
-    .section-header__title {
-        font-size: var(--fs-600);
-        text-align: center;
-    }
+  .section-header__subtitle {
+    text-align: center;
+  }
 
-    .section-header__subtitle {
-        text-align: center;
-    }
+  /* Filter Tabs - Full Width */
+  .filter-tabs {
+    width: 100%;
+    height: auto;
+    padding: var(--space-1);
+  }
 
-    /* Filter Tabs - Full Width */
-    .filter-tabs {
-        width: 100%;
-        height: auto;
-        padding: var(--space-1);
-    }
+  .filter-tab {
+    flex: 1;
+    padding: var(--space-2) var(--space-2);
+    font-size: var(--fs-200);
+    text-align: center;
+  }
 
-    .filter-tab {
-        flex: 1;
-        padding: var(--space-2) var(--space-2);
-        font-size: var(--fs-200);
-        text-align: center;
-    }
+  /* Loans List */
+  .loans-list {
+    gap: var(--space-3);
+  }
 
-    /* Loans List */
-    .loans-list {
-        gap: var(--space-3);
-    }
+  /* Loan Card */
+  .loan-card {
+    border-radius: var(--radius-lg);
+  }
 
-    /* Loan Card */
-    .loan-card {
-        border-radius: var(--radius-lg);
-    }
+  .loan-card__header {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-4);
+    gap: var(--space-4);
+  }
 
-    .loan-card__header {
-        flex-direction: column;
-        align-items: stretch;
-        padding: var(--space-4);
-        gap: var(--space-3);
-    }
+  .loan-card__info {
+    gap: var(--space-3);
+  }
 
-    .loan-card__info {
-        gap: var(--space-3);
-    }
+  .loan-card__icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+  }
 
-    .loan-card__icon {
-        width: 2.25rem;
-        height: 2.25rem;
-        flex-shrink: 0;
-    }
+  .loan-card__title {
+    font-size: var(--fs-400);
+  }
 
-    .loan-card__title {
-        font-size: var(--fs-400);
-    }
+  .loan-card__title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap; /* Changed from nowrap to fix mobile layout */
+    gap: var(--space-3);
+  }
 
-    .loan-card__title-row {
-        flex-wrap: wrap;
-        gap: var(--space-2);
-    }
+  .loan-card__action-btn--mobile {
+    display: inline-flex;
+    margin-left: auto; /* Push to the right side of the title row */
+  }
 
-    .loan-card__meta {
-        font-size: var(--fs-200);
-    }
+  .loan-card__action-btn--desktop {
+    display: none;
+  }
 
-    /* Amounts Row */
-    .loan-card__amounts {
-        width: 100%;
-        justify-content: space-between;
-        padding-top: var(--space-3);
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
-    }
+  .loan-card__meta {
+    font-size: var(--fs-200);
+  }
 
-    .loan-card__amount-label {
-        font-size: 0.65rem;
-    }
+  /* Amounts Row */
+  .loan-card__amounts {
+    flex-direction: row; 
+    align-items: center;
+    width: 100%;
+    justify-content: space-between;
+    padding-top: var(--space-3);
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    gap: var(--space-2);
+  }
 
-    .loan-card__amount-value {
-        font-size: var(--fs-300);
-    }
+  .loan-card__amounts-group {
+    flex: 1;
+    flex-direction: row; /* Restore horizontal for mobile group */
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+  }
 
-    .loan-card__toggle {
-        padding: var(--space-1);
-    }
+  .loan-card__amount {
+    flex-direction: column; /* Label above value for mobile */
+    align-items: flex-start;
+  }
 
-    /* Payment Schedule - Mobile Horizontal Scroll */
-    .loan-card__schedule {
-        padding: var(--space-4);
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        max-width: 100%;
-    }
+  .loan-card__amount-label {
+    font-size: 0.65rem;
+  }
 
-    .schedule-title {
-        font-size: var(--fs-200);
-        margin-bottom: var(--space-3);
-    }
+  .loan-card__amount-value {
+    font-size: var(--fs-300);
+  }
 
-    .payment-schedule {
-        min-width: 480px;
-        /* Force horizontal scroll for table */
-        width: max-content;
-    }
+  .loan-card__toggle {
+    padding: var(--space-1);
+  }
 
-    .payment-schedule th,
-    .payment-schedule td {
-        padding: var(--space-2) var(--space-2);
-        font-size: var(--fs-200);
-        white-space: nowrap;
-    }
+  /* Payment Schedule - Mobile Horizontal Scroll */
+  .loan-card__schedule {
+    padding: var(--space-4);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
 
-    /* Ensure loan card contains overflow */
-    .loan-card {
-        max-width: 100%;
-        overflow: hidden;
-    }
+  .schedule-title {
+    font-size: var(--fs-200);
+    margin-bottom: var(--space-3);
+  }
 
-    /* Profile Sidebar - Card Style on Mobile */
-    .profile-sidebar {
-        position: static;
-        gap: 0;
-    }
+  .payment-schedule {
+    min-width: 480px;
+    /* Force horizontal scroll for table */
+    width: max-content;
+  }
 
-    .client-profile {
-        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-        padding: var(--space-5);
-        border-bottom: none;
-    }
+  .payment-schedule th,
+  .payment-schedule td {
+    padding: var(--space-2) var(--space-2);
+    font-size: var(--fs-200);
+    white-space: nowrap;
+  }
 
-    .client-avatar__image {
-        width: 5rem;
-        height: 5rem;
-    }
+  /* Ensure loan card contains overflow */
+  .loan-card {
+    max-width: 100%;
+    overflow: hidden;
+  }
 
-    .client-avatar__image--icon .material-symbols-outlined {
-        font-size: 2.5rem;
-    }
+  /* Profile Sidebar - Card Style on Mobile */
+  .profile-sidebar {
+    position: static;
+    gap: var(--space-4);
+  }
 
-    .client-info__name {
-        font-size: var(--fs-500);
-    }
+  .client-profile {
+    border-radius: var(--radius-xl);
+    padding: var(--space-5);
+  }
 
-    .client-info__id {
-        font-size: 0.7rem;
-        padding: var(--space-1) var(--space-2);
-    }
+  .client-avatar__image {
+    width: 5rem;
+    height: 5rem;
+  }
 
-    /* Financial Health */
-    .financial-health {
-        border-radius: 0 0 var(--radius-xl) var(--radius-xl);
-        padding: var(--space-5);
-    }
+  .client-avatar__image--icon .material-symbols-outlined {
+    font-size: 2.5rem;
+  }
 
-    .financial-health__title {
-        font-size: var(--fs-200);
-        margin-bottom: var(--space-4);
-    }
+  .client-info__name {
+    font-size: var(--fs-500);
+  }
 
-    .financial-health__stats {
-        gap: var(--space-4);
-    }
+  .client-info__id {
+    font-size: 0.7rem;
+    padding: var(--space-1) var(--space-2);
+  }
 
-    .stat-row__value {
-        font-size: var(--fs-500);
-    }
+  /* Financial Health */
+  .financial-health {
+    border-radius: var(--radius-xl);
+    padding: var(--space-5);
+  }
 
-    .stat-mini-grid {
-        gap: var(--space-3);
-    }
+  .financial-health__title {
+    font-size: var(--fs-200);
+    margin-bottom: var(--space-4);
+  }
 
-    .stat-mini {
-        padding: var(--space-2);
-    }
+  .financial-health__stats {
+    gap: var(--space-4);
+  }
 
-    .stat-mini__label {
-        font-size: 0.65rem;
-    }
+  .stat-row__value {
+    font-size: var(--fs-500);
+  }
 
-    .stat-mini__value {
-        font-size: var(--fs-400);
-    }
+  .stat-mini-grid {
+    gap: var(--space-3);
+  }
 
-    /* Footer - Hidden on mobile (global nav has back button) */
-    .page-footer {
-        display: none;
-    }
+  .stat-mini {
+    padding: var(--space-2);
+  }
 
-    /* Ensure accordion schedule is visible when expanded */
-    .loan-card--expanded .loan-card__schedule {
-        display: block !important;
-    }
+  .stat-mini__label {
+    font-size: 0.65rem;
+  }
+
+  .stat-mini__value {
+    font-size: var(--fs-400);
+  }
+
+  /* Footer - Hidden on mobile (global nav has back button) */
+  .page-footer {
+    display: none;
+  }
+
+  /* Ensure accordion schedule is visible when expanded */
+  .loan-card--expanded .loan-card__schedule {
+    display: block !important;
+  }
 }
 
 /* ===== EXTRA SMALL DEVICES (max-width: 380px) ===== */
 @media (max-width: 380px) {
-    .page-perfil {
-        padding: var(--space-3) var(--space-2);
-    }
+  .page-perfil {
+    padding: var(--space-3) var(--space-2);
+  }
 
-    .loan-card__header {
-        padding: var(--space-3);
-    }
+  .loan-card__header {
+    padding: var(--space-3);
+  }
 
-    .loan-card__info {
-        flex-direction: column;
-        align-items: flex-start;
-        text-align: left;
-    }
+  .loan-card__info {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
 
-    .loan-card__icon {
-        display: none;
-    }
+  .loan-card__icon {
+    display: none;
+  }
 
-    .filter-tab {
-        font-size: 0.7rem;
-        padding: var(--space-2) var(--space-1);
-    }
+  .filter-tab {
+    font-size: 0.7rem;
+    padding: var(--space-2) var(--space-1);
+  }
 
-    .stat-mini-grid {
-        grid-template-columns: 1fr;
-    }
+  .stat-mini-grid {
+    grid-template-columns: 1fr;
+  }
 
-    .client-avatar__image {
-        width: 4rem;
-        height: 4rem;
-    }
+  .client-avatar__image {
+    width: 4rem;
+    height: 4rem;
+  }
 
-    .client-avatar__image--icon .material-symbols-outlined {
-        font-size: 2rem;
-    }
+  .client-avatar__image--icon .material-symbols-outlined {
+    font-size: 2rem;
+  }
 }
 
 /* ===== HIDDEN STATE FOR FILTERED CARDS ===== */
 .loan-card[data-hidden="true"] {
-    display: none;
+  display: none;
 }
 
 /* ===== SCROLLBAR HIDE (For horizontal scroll) ===== */
 .payment-schedule::-webkit-scrollbar {
-    display: none;
+  display: none;
 }
 
 .payment-schedule {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* ============================================================================
@@ -1252,260 +1320,270 @@
    ============================================================================ */
 
 :root[data-theme="light"] .page-perfil {
-    --profile-bg: hsl(var(--hsl-bg, 210 20% 98%));
-    --profile-card: hsl(var(--hsl-surface, 0 0% 100%));
-    --profile-border: hsla(0, 0%, 0%, 0.1);
-    --profile-primary: hsl(var(--hsl-primary));
-    --profile-text: hsl(var(--hsl-fg, 222 47% 11%));
-    --profile-text-muted: hsla(0, 0%, 0%, 0.6);
+  --profile-bg: hsl(var(--hsl-bg, 210 20% 98%));
+  --profile-card: hsl(var(--hsl-surface, 0 0% 100%));
+  --profile-border: hsla(0, 0%, 0%, 0.1);
+  --profile-primary: hsl(var(--hsl-primary));
+  --profile-text: hsl(var(--hsl-fg, 222 47% 11%));
+  --profile-text-muted: hsla(0, 0%, 0%, 0.6);
 }
 
 /* Light Mode - Filter Tabs */
 :root[data-theme="light"] .filter-tabs {
-    background: #f1eef3;
-    border: 1px solid var(--profile-border);
+  background: #f1eef3;
+  border: 1px solid var(--profile-border);
 }
 
 :root[data-theme="light"] .filter-tab {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .filter-tab:hover {
-    color: var(--profile-text);
-    background: rgba(255, 255, 255, 0.7);
+  color: var(--profile-text);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 :root[data-theme="light"] .filter-tab--active,
 :root[data-theme="light"] .filter-tab.active {
-    background: #ffffff;
-    color: var(--profile-primary);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background: #ffffff;
+  color: var(--profile-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 /* Light Mode - Loan Cards */
 :root[data-theme="light"] .loan-card {
-    background: var(--profile-card);
-    border-color: var(--profile-border);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  background: var(--profile-card);
+  border-color: var(--profile-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 :root[data-theme="light"] .loan-card:hover {
-    border-color: rgba(var(--profile-primary-rgb), 0.4);
-    box-shadow: 0 4px 12px rgba(var(--profile-primary-rgb), 0.1);
+  border-color: rgba(var(--profile-primary-rgb), 0.4);
+  box-shadow: 0 4px 12px rgba(var(--profile-primary-rgb), 0.1);
 }
 
 :root[data-theme="light"] .loan-card--expanded {
-    border-color: rgba(var(--profile-primary-rgb), 0.5);
-    box-shadow: 0 8px 24px rgba(var(--profile-primary-rgb), 0.12);
+  border-color: rgba(var(--profile-primary-rgb), 0.5);
+  box-shadow: 0 8px 24px rgba(var(--profile-primary-rgb), 0.12);
 }
 
 :root[data-theme="light"] .loan-card--expanded .loan-card__header {
-    background: var(--profile-card-header);
-    border-bottom-color: var(--profile-border);
+  background: var(--profile-card-header);
+  border-bottom-color: var(--profile-border);
 }
 
 :root[data-theme="light"] .loan-card__title {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .loan-card__meta {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .loan-card__icon {
-    background: rgba(var(--profile-primary-rgb), 0.1);
-    color: var(--profile-primary);
+  background: rgba(var(--profile-primary-rgb), 0.1);
+  color: var(--profile-primary);
 }
 
 :root[data-theme="light"] .loan-card--paid .loan-card__icon {
-    background: rgba(16, 185, 129, 0.1);
-    color: #059669;
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
 }
 
 :root[data-theme="light"] .loan-card__amount-value {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .loan-card__amount-value--zero {
-    color: #059669;
+  color: #059669;
 }
 
 :root[data-theme="light"] .loan-card__toggle {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .loan-card__toggle:hover {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 /* Light Mode - Payment Schedule */
 :root[data-theme="light"] .loan-card__schedule {
-    background: rgba(var(--profile-primary-rgb), 0.02);
+  background: rgba(var(--profile-primary-rgb), 0.02);
 }
 
 :root[data-theme="light"] .schedule-title {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .payment-schedule th {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .payment-schedule td {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .payment-schedule thead tr {
-    border-bottom-color: var(--profile-border);
+  border-bottom-color: var(--profile-border);
 }
 
 :root[data-theme="light"] .payment-schedule tbody tr {
-    border-bottom-color: rgba(232, 224, 235, 0.5);
+  border-bottom-color: rgba(232, 224, 235, 0.5);
 }
 
 :root[data-theme="light"] .payment-schedule tbody tr:hover {
-    background: rgba(var(--profile-primary-rgb), 0.03);
+  background: rgba(var(--profile-primary-rgb), 0.03);
 }
 
 :root[data-theme="light"] .payment-schedule__monto {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .payment-schedule__total {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 /* Light Mode - Badges */
 :root[data-theme="light"] .loan-card__badge--active {
-    background: rgba(59, 130, 246, 0.1);
-    color: #2563eb;
-    border-color: rgba(59, 130, 246, 0.3);
+  background: rgba(59, 130, 246, 0.1);
+  color: #2563eb;
+  border-color: rgba(59, 130, 246, 0.3);
 }
 
 :root[data-theme="light"] .loan-card__badge--paid {
-    background: rgba(16, 185, 129, 0.1);
-    color: #059669;
-    border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.3);
 }
 
 :root[data-theme="light"] .status-badge--paid {
-    background: rgba(16, 185, 129, 0.1);
-    color: #059669;
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
 }
 
 :root[data-theme="light"] .status-badge--pending {
-    background: rgba(249, 115, 22, 0.1);
-    color: #ea580c;
+  background: rgba(249, 115, 22, 0.1);
+  color: #ea580c;
 }
 
 /* Light Mode - Client Profile Card */
 :root[data-theme="light"] .client-profile {
-    background: var(--profile-card);
-    border: 1px solid var(--profile-border);
-    box-shadow: var(--shadow-premium-sm);
+  background: var(--profile-card);
+  border: 1px solid var(--profile-border);
+  box-shadow: var(--shadow-premium-sm);
 }
 
 :root[data-theme="light"] .client-avatar__image {
-    border-color: var(--profile-card);
+  border-color: var(--profile-card);
 }
 
 :root[data-theme="light"] .client-avatar__badge {
-    border-color: var(--profile-card);
+  border-color: var(--profile-card);
 }
 
 :root[data-theme="light"] .client-info__name {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .client-info__id {
-    background: rgba(var(--profile-primary-rgb), 0.1);
-    color: var(--profile-primary);
-    border-color: rgba(var(--profile-primary-rgb), 0.2);
+  background: rgba(var(--profile-primary-rgb), 0.1);
+  color: var(--profile-primary);
+  border-color: rgba(var(--profile-primary-rgb), 0.2);
 }
 
 :root[data-theme="light"] .client-info__since {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 /* Light Mode - Financial Health */
 :root[data-theme="light"] .financial-health {
-    background: #ffffff;
-    border: 1px solid var(--profile-border);
-    box-shadow: var(--shadow-premium-sm);
+  background: #ffffff;
+  border: 1px solid var(--profile-border);
+  box-shadow: var(--shadow-premium-sm);
 }
 
 :root[data-theme="light"] .financial-health::before {
-    display: none !important;
+  display: none !important;
 }
 
 :root[data-theme="light"] .financial-health__title {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .stat-row {
-    border-bottom-color: rgba(0, 0, 0, 0.05);
+  border-bottom-color: rgba(0, 0, 0, 0.05);
 }
 
 :root[data-theme="light"] .stat-row__label {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .stat-row__value {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .stat-row__value--success {
-    color: #059669;
+  color: #059669;
 }
 
 :root[data-theme="light"] .stat-row__icon {
-    color: rgba(107, 91, 115, 0.4);
+  color: rgba(107, 91, 115, 0.4);
 }
 
 :root[data-theme="light"] .stat-row__icon--success {
-    color: rgba(5, 150, 105, 0.4);
+  color: rgba(5, 150, 105, 0.4);
 }
 
 /* Light Mode - Stat Mini Cards */
 :root[data-theme="light"] .stat-mini {
-    background: rgba(0, 0, 0, 0.03);
+  background: rgba(0, 0, 0, 0.03);
 }
 
 :root[data-theme="light"] .stat-mini__label {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .stat-mini__value {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .stat-mini--warning {
-    background: rgba(249, 115, 22, 0.08);
-    border-color: rgba(249, 115, 22, 0.2);
+  background: rgba(249, 115, 22, 0.08);
+  border-color: rgba(249, 115, 22, 0.2);
 }
 
 :root[data-theme="light"] .stat-mini--warning .stat-mini__label {
-    color: #c2410c;
+  color: #c2410c;
 }
 
 :root[data-theme="light"] .stat-mini--warning .stat-mini__value {
-    color: #ea580c;
+  color: #ea580c;
 }
 
 /* Light Mode - Footer */
 :root[data-theme="light"] .footer-link-back {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
 }
 
 :root[data-theme="light"] .footer-link-back:hover {
-    color: var(--profile-primary);
+  color: var(--profile-primary);
 }
 
 /* Light Mode - Section Header */
 :root[data-theme="light"] .section-header__title {
-    color: var(--profile-text);
+  color: var(--profile-text);
 }
 
 :root[data-theme="light"] .section-header__subtitle {
-    color: var(--profile-text-muted);
+  color: var(--profile-text-muted);
+}
+
+/* Dark Mode Shadow Overrides for better contrast on deep backgrounds */
+:root[data-theme="dark"] .page-perfil .card-premium,
+:root[data-theme="dark"] .page-perfil .glass {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+:root[data-theme="dark"] .page-perfil .card-premium:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
 }

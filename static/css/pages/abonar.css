@@ -114,7 +114,7 @@
     background-color: var(--color-bg-input, hsla(220, 20%, 96%, 0.5));
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    padding: 0 1.25rem 0 2.75rem;
+    padding: 0 1.25rem 0 3.25rem;
     font-size: 1rem;
     color: var(--color-text-main);
     font-weight: 500;
@@ -134,7 +134,7 @@
 
 .search-icon {
     position: absolute;
-    left: 1rem;
+    left: 1.25rem;
     top: 50%;
     transform: translateY(-50%);
     color: var(--color-text-muted);
@@ -352,13 +352,14 @@
 .balance-box {
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
     border-radius: 20px;
-    padding: 2.25rem 1.5rem;
+    padding: 2rem 1.5rem;
     border: 1px solid hsla(0, 0%, 100%, 0.1);
     text-align: center;
     position: relative;
     overflow: hidden;
     color: white;
     box-shadow: var(--shadow-premium-lg);
+    margin-top: 0.5rem;
 }
 
 
@@ -398,9 +399,8 @@
     font-weight: 600;
     color: var(--color-text-main);
     text-align: center;
-    margin-bottom: -0.5rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 0.25rem;
+    padding-bottom: 0.5rem;
 }
 
 .empty-state {
@@ -415,7 +415,7 @@
     justify-content: space-between;
     align-items: center;
     padding-top: 1rem;
-    border-top: 1px solid var(--color-border);
+    margin-top: 0.5rem;
 }
 
 .new-balance-label {
@@ -440,3 +440,24 @@
 }
 
 /* Removed manual keyframes - using global _motion.css */
+
+/* 
+   FIX: Static version of .value-premium to avoid GSAP global animation 
+   Copy of .value-premium from premium-effects.css
+*/
+.value-premium-static {
+  font-size: clamp(1.4rem, 3.5vw, 1.8rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  background: var(--gradient-premium-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 4px hsla(217, 91%, 60%, 0.1));
+  -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme="dark"] .value-premium-static {
+  filter: drop-shadow(0 2px 8px hsla(217, 91%, 60%, 0.4));
+}

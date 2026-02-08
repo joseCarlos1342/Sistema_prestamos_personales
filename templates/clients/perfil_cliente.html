@@ -73,12 +73,21 @@
                             </div>
                             <div class="loan-card__details">
                                 <div class="loan-card__title-row">
-                                    <h3 class="loan-card__title">Préstamo #{{ p.id }}</h3>
-                                    {% if p.estado == 'Pagado' %}
-                                    <span class="loan-card__badge loan-card__badge--paid">Pagado</span>
-                                    {% else %}
-                                    <span class="loan-card__badge loan-card__badge--active">Activo</span>
-                                    {% endif %}
+                                    <div class="loan-card__id-group">
+                                        <h3 class="loan-card__title">Préstamo #{{ p.id }}</h3>
+                                        {% if p.estado == 'Pagado' %}
+                                        <span class="loan-card__badge loan-card__badge--paid">Pagado</span>
+                                        {% else %}
+                                        <span class="loan-card__badge loan-card__badge--active">Activo</span>
+                                        {% endif %}
+                                    </div>
+                                    <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}" 
+                                       class="loan-card__action-btn loan-card__action-btn--mobile btn-shimmer btn-press" 
+                                       title="Ver historial de abonos"
+                                       onclick="event.stopPropagation();">
+                                        <span class="material-symbols-outlined">history</span>
+                                        <span class="loan-card__action-text">Historial</span>
+                                    </a>
                                 </div>
                                 <p class="loan-card__meta">
                                     Inicio: {{ p.fecha }} • Tasa: {{ (p.interes * 100)|int }}% Mensual
@@ -86,18 +95,20 @@
                             </div>
                         </div>
                         <div class="loan-card__amounts">
-                            <div class="loan-card__amount">
-                                <span class="loan-card__amount-label">Monto</span>
-                                <span class="loan-card__amount-value">${{ "{:,.2f}".format(p.monto) }}</span>
-                            </div>
-                            <div class="loan-card__amount">
-                                <span class="loan-card__amount-label">Saldo</span>
-                                <span class="loan-card__amount-value loan-card__amount-value--balance card-value {% if p.saldo == 0 %}loan-card__amount-value--zero{% endif %}">
-                                    ${{ "{:,.2f}".format(p.saldo) }}
-                                </span>
+                            <div class="loan-card__amounts-group">
+                                <div class="loan-card__amount">
+                                    <span class="loan-card__amount-label">Monto</span>
+                                    <span class="loan-card__amount-value">${{ "{:,.2f}".format(p.monto) }}</span>
+                                </div>
+                                <div class="loan-card__amount">
+                                    <span class="loan-card__amount-label">Saldo</span>
+                                    <span class="loan-card__amount-value loan-card__amount-value--balance card-value {% if p.saldo == 0 %}loan-card__amount-value--zero{% endif %}">
+                                        ${{ "{:,.2f}".format(p.saldo) }}
+                                    </span>
+                                </div>
                             </div>
                             <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}" 
-                               class="loan-card__action-btn btn-shimmer btn-press" 
+                               class="loan-card__action-btn loan-card__action-btn--desktop btn-shimmer btn-press" 
                                title="Ver historial de abonos"
                                onclick="event.stopPropagation();">
                                 <span class="material-symbols-outlined">history</span>

@@ -1883,6 +1883,19 @@
         min-width: 200px;
         max-width: 260px;
         scroll-snap-align: start;
+        /* Reset sombras de card-premium para evitar efecto fantasma */
+        box-shadow: none !important;
+    }
+    
+    /* Reset explícito para la combinación con card-premium */
+    .cda-kpi-card.card-premium {
+        box-shadow: none !important;
+    }
+    
+    .cda-kpi-card.card-premium::before,
+    .cda-kpi-card.card-premium::after {
+        display: none;
+        content: none;
     }
 
     .cda-analysis-row {

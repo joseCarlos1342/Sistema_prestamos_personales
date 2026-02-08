@@ -51,7 +51,7 @@
                             name="nombre_cliente" 
                             id="nombre_cliente" 
                             class="calc-input"
-                            data-validate="nombre"
+                            autocomplete="off"
                             aria-label="Nombre del cliente (opcional)" 
                             placeholder="Opcional - Para personalizar el PDF"
                             aria-describedby="nombre-cliente-help">
@@ -70,9 +70,8 @@
                             id="monto" 
                             class="calc-input"
                             required 
-                            step="0.01" 
-                            min="1" 
-                            data-validate="monto"
+                            inputmode="numeric"
+                            autocomplete="off"
                             aria-label="Monto del préstamo a simular" 
                             placeholder="Ej: 500000"
                             aria-describedby="monto-help">
@@ -91,9 +90,8 @@
                             id="interes" 
                             class="calc-input"
                             required
-                            data-validate="interes" 
-                            step="0.01" 
-                            min="0" 
+                            inputmode="decimal"
+                            autocomplete="off"
                             aria-label="Tasa de interés mensual" 
                             placeholder="Ej: 10"
                             aria-describedby="interes-help">
@@ -113,7 +111,7 @@
                             class="calc-input"
                             required 
                             min="1"
-                            data-validate="cuotas" 
+                            autocomplete="off"
                             aria-label="Número de cuotas" 
                             placeholder="Ej: 12"
                             aria-describedby="cuotas-help">
@@ -354,6 +352,14 @@
         const nombreClienteInput = document.getElementById('nombre_cliente');
         const display = document.getElementById('calculator-display');
         
+        // Limpiar localStorage antiguo del simulador para evitar que recuerde nombres
+        localStorage.removeItem('simulador_nombre_cliente');
+        
+        // Remover clases de validación que puedan haber quedado de otros scripts
+        document.querySelectorAll('.calc-input').forEach(input => {
+            input.classList.remove('is-invalid', 'is-valid');
+        });
+        
         // Función para formatear con separadores de miles
         function formatearConMiles(numero) {
             // Convertir a número y formatear
@@ -373,10 +379,10 @@
         // Función para limpiar formato y dejar solo números
         function limpiarFormato(valor) {
             if (!valor) return '';
+            // Quitar $ y espacios al inicio
+            valor = valor.toString().replace(/^\$\s*/, '');
             // Quitar todos los puntos (separadores de miles) y reemplazar coma por punto
-            return valor.toString()
-                .replace(/\./g, '')
-                .replace(',', '.');
+            return valor.replace(/\./g, '').replace(',', '.');
         }
         
         function normalizeDecimal(val) {
@@ -390,24 +396,36 @@
             const interes = normalizeDecimal(document.getElementById('interes').value);
             const cuotas = document.getElementById('cuotas').value;
             
-            if (monto && interes && cuotas) {
-                const montoNum = parseFloat(monto || '0');
-                const interesNum = (parseFloat(interes || '0') || 0) / 100;
-                const cuotasNum = parseInt(cuotas);
-                
-                if (montoNum > 0 && interesNum >= 0 && cuotasNum > 0) {
-                    // Cálculo simple de cuota
-                    const totalInteres = montoNum * interesNum * cuotasNum;
-                    const totalPagar = montoNum + totalInteres;
-                    const cuotaAprox = totalPagar / cuotasNum;
-                    
-                    display.textContent = `Cuota ≈ $${cuotaAprox.toLocaleString('es-CO', {maximumFractionDigits: 0})} | Total ≈ $${totalPagar.toLocaleString('es-CO', {maximumFractionDigits: 0})}`;
-                } else {
-                    display.textContent = 'Valores inválidos - verifique los datos';
-                }
-            } else {
+            // Si algún campo está vacío, mostrar mensaje de entrada
+            if (!monto || !interes || !cuotas) {
                 display.textContent = 'Ingrese los datos del préstamo';
+                return;
             }
+            
+            const montoNum = parseFloat(monto);
+            const interesNum = parseFloat(interes) / 100;
+            const cuotasNum = parseInt(cuotas);
+            
+            // Validar valores
+            if (isNaN(montoNum) || montoNum <= 0) {
+                display.textContent = 'Complete el monto del préstamo';
+                return;
+            }
+            if (isNaN(interesNum) || interesNum < 0) {
+                display.textContent = 'Complete la tasa de interés';
+                return;
+            }
+            if (isNaN(cuotasNum) || cuotasNum <= 0) {
+                display.textContent = 'Complete el número de cuotas';
+                return;
+            }
+            
+            // Cálculo simple de cuota
+            const totalInteres = montoNum * interesNum * cuotasNum;
+            const totalPagar = montoNum + totalInteres;
+            const cuotaAprox = totalPagar / cuotasNum;
+            
+            display.textContent = `Cuota ≈ $${cuotaAprox.toLocaleString('es-CO', {maximumFractionDigits: 0})} | Total ≈ $${totalPagar.toLocaleString('es-CO', {maximumFractionDigits: 0})}`;
         }
         
         // Manejar input de monto e interés
@@ -506,18 +524,7 @@
             // Limpiar formato del monto antes de enviar
             montoInput.value = limpiarFormato(montoInput.value);
             interesInput.value = limpiarFormato(interesInput.value);
-            
-            // Guardar nombre si existe
-            if (nombreClienteInput.value) {
-                localStorage.setItem('simulador_nombre_cliente', nombreClienteInput.value);
-            }
         });
-        
-        // Recuperar nombre guardado
-        const nombreGuardado = localStorage.getItem('simulador_nombre_cliente');
-        if (nombreGuardado && !nombreClienteInput.value) {
-            nombreClienteInput.value = nombreGuardado;
-        }
         
         // Efectos visuales
         const allInputs = document.querySelectorAll('.calc-input, .calc-select');

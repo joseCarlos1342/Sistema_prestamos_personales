@@ -217,16 +217,9 @@
   overflow: hidden;
 }
 
+/* Eliminamos la barra de gradiente superior a petición del usuario para un diseño más limpio */
 .card-premium::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--gradient-rainbow-border);
-  opacity: 0;
-  transition: opacity 0.4s ease;
+  display: none;
 }
 
 .card-premium:hover {
@@ -236,7 +229,7 @@
 }
 
 .card-premium:hover::before {
-  opacity: 1;
+  display: none;
 }
 
 :root[data-theme="dark"] .card-premium {

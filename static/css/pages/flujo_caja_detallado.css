@@ -788,6 +788,19 @@
         border-radius: var(--radius-xl);
         position: relative;
         overflow: hidden;
+        /* Reset sombras de card-premium para evitar efecto fantasma */
+        box-shadow: none !important;
+    }
+    
+    /* Reset explícito para la combinación con card-premium */
+    .kpi-card.card-premium {
+        box-shadow: none !important;
+    }
+    
+    .kpi-card.card-premium::before,
+    .kpi-card.card-premium::after {
+        display: none;
+        content: none;
     }
 
     .kpi-card--period, .kpi-card--final {

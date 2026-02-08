@@ -155,40 +155,40 @@
                     <div class="payments-table__col payments-table__col--center">Monto</div>
                     <div class="payments-table__col payments-table__col--center">Fecha</div>
                     <div class="payments-table__col payments-table__col--center">Tipo</div>
-                    <div class="payments-table__col payments-table__col--center">Observaciones</div>
                     <div class="payments-table__col payments-table__col--center">Acciones</div>
+                    <div class="payments-table__col payments-table__col--center">Observaciones</div>
                 </div>
 
                 <div class="payments-table__body">
                     {% for abono in abonos %}
                     <div class="payment-row table-row-highlight">
-                        <div class="payment-row__col payment-row__col--center">
+                        <div class="payment-row__col payment-row__col--center" data-label="ID">
                             <span class="payment-id">#{{ abono[0] }}</span>
                         </div>
-                        <div class="payment-row__col payment-row__col--center">
+                        <div class="payment-row__col payment-row__col--center" data-label="Monto">
                             <span class="payment-amount value-premium--success">{{ (abono[2] or 0) | currency }}</span>
                         </div>
-                        <div class="payment-row__col payment-row__col--center">
+                        <div class="payment-row__col payment-row__col--center" data-label="Fecha">
                             {% if abono[3] %}
                             <time datetime="{{ abono[3] }}" class="payment-date">{{ abono[3] }}</time>
                             {% endif %}
                         </div>
-                        <div class="payment-row__col payment-row__col--center">
+                        <div class="payment-row__col payment-row__col--center" data-label="Tipo">
                             {% set tipo = abono[5]|capitalize if abono|length > 5 else '' %}
                             <span class="payment-type payment-type--{{ tipo|lower }}">{{ tipo }}</span>
                         </div>
-                        <div class="payment-row__col payment-row__col--center">
-                            <span class="payment-notes" title="{{ abono[4] }}">
-                                {{ abono[4]|replace('Distribución automática: ', '') if abono[4] else '-' }}
-                            </span>
-                        </div>
-                        <div class="payment-row__col payment-row__col--center">
+                        <div class="payment-row__col payment-row__col--center" data-label="Acciones">
                             <form action="{{ url_for('loans.eliminar_abono_route', abono_id=abono[0], prestamo_id=prestamo_id) }}" method="post" class="payment-action-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn-delete btn-press" title="Eliminar abono" onclick="return confirm('¿Estás seguro de eliminar este abono de {{ (abono[2] or 0) | currency }}?');">
                                     <span class="material-symbols-outlined icon-bounce">delete</span>
                                 </button>
                             </form>
+                        </div>
+                        <div class="payment-row__col payment-row__col--center payment-row__col--notes" data-label="Observaciones">
+                            <span class="payment-notes" title="{{ abono[4] }}">
+                                {{ abono[4]|replace('Distribución automática: ', '') if abono[4] else '-' }}
+                            </span>
                         </div>
                     </div>
                     {% endfor %}

@@ -1493,7 +1493,7 @@ input#cal-mobile-search.mobile-search-input {
 .cal-cards-list {
     display: flex !important;
     flex-direction: column !important;
-    gap: 20px !important;
+    gap: 30px !important;
     padding: 0;
     margin: 0;
 }
