@@ -217,6 +217,10 @@ def subir_a_dropbox(archivo_local: str, ruta_dropbox: str) -> bool:
 
 def realizar_backup() -> bool:
     try:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        nombre_backup = f"backup_prestamos_{timestamp}.sqlite.gz"
+        archivo_gz = base_dir / nombre_backup
+
         # 0. Ejecutar mantenimiento interno (Backup seguro local, Optimización, Limpieza)
         if run_daily_maintenance:
             logger.info("🔧 Ejecutando tareas de mantenimiento interno...")
