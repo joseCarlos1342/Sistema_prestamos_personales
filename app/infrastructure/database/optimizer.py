@@ -6,7 +6,7 @@ Crea índices y optimiza consultas para mejor rendimiento
 import sqlite3
 from typing import List, Dict, Any
 import time
-from db_pool import get_pooled_connection
+from app.infrastructure.database.pool import get_pooled_connection
 
 
 class DatabaseOptimizer:

@@ -37,11 +37,12 @@ logger = logging.getLogger(__name__)
 sys.path.append(BASE_DIR)
 
 try:
-    from config import get_config
-    from secure_backup import init_secure_backup_manager
-    from db_optimizer import optimize_database
-    from security_monitor import init_security_monitor
-    from db_pool import initialize_db_pool
+    # Imports actualizados a la estructura "app/"
+    from app.core.config import get_config
+    from app.infrastructure.backup.secure_backup import init_secure_backup_manager
+    from app.infrastructure.database.optimizer import optimize_database
+    from app.infrastructure.security.monitor import init_security_monitor
+    from app.infrastructure.database.pool import initialize_db_pool
 except ImportError as e:
     logger.error(f"Error importando módulos del proyecto: {e}")
     sys.exit(1)

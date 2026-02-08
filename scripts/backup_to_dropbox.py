@@ -20,6 +20,21 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, Tuple
 
+# Agregar el directorio raíz al path para poder importar módulos del proyecto
+# Esto es necesario porque daily_maintenance necesita importar config, secure_backup, etc.
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.append(str(ROOT_DIR))
+
+try:
+    from scripts.daily_maintenance import run_daily_maintenance
+except ImportError:
+    # Si falla la importación directa, intentar como módulo relativo (si se corre desde root)
+    try:
+        from daily_maintenance import run_daily_maintenance
+    except ImportError:
+         print("Advertencia: No se pudo importar daily_maintenance. El mantenimiento interno no se ejecutará.")
+         run_daily_maintenance = None
+
 import requests
 from dotenv import load_dotenv
 
@@ -201,16 +216,17 @@ def subir_a_dropbox(archivo_local: str, ruta_dropbox: str) -> bool:
         return False
 
 def realizar_backup() -> bool:
-    logger.info("Iniciando backup automático...")
-    if not os.path.exists(DB_PATH):
-        logger.error(f"BD no encontrada en {DB_PATH}")
-        return False
-    
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    nombre_backup = f"prestamos_backup_{timestamp}.db.gz"
-    archivo_gz = Path("/tmp") / nombre_backup
-    
     try:
+        # 0. Ejecutar mantenimiento interno (Backup seguro local, Optimización, Limpieza)
+        if run_daily_maintenance:
+            logger.info("🔧 Ejecutando tareas de mantenimiento interno...")
+            try:
+                run_daily_maintenance()
+            except Exception as e:
+                logger.error(f"⚠️ Error en mantenimiento interno: {e}")
+                logger.info("Continuando con el backup a Dropbox pese al error interno...")
+
+        # 1. Realizar backup comprimido para Dropbox
         if not comprimir_archivo(DB_PATH, str(archivo_gz)): return False
         if not subir_a_dropbox(str(archivo_gz), f"{DROPBOX_BACKUP_FOLDER}/{nombre_backup}"): return False
         logger.info("✅ Backup completado exitosamente.")
