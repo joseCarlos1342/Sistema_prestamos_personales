@@ -61,7 +61,12 @@ def run_daily_maintenance():
 
     # 1. Backup de Base de Datos
     logger.info("📦 Ejecutando backup de base de datos...")
-    backup_manager = init_secure_backup_manager(db_path)
+    
+    # Definir directorio de backups en el root del proyecto
+    project_root = os.path.dirname(BASE_DIR)
+    backup_dir = os.path.join(project_root, "secure_backups")
+    
+    backup_manager = init_secure_backup_manager(db_path, backup_dir)
     if backup_manager:
         result = backup_manager.create_secure_backup()
         if result.get("success"):
