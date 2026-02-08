@@ -24,15 +24,24 @@ import requests
 from dotenv import load_dotenv
 
 # Cargar variables de entorno desde .env
-# Usar ruta absoluta basada en la ubicación del script para que funcione en Tasks
-base_dir = Path(__file__).parent.parent
+# Usar ruta absoluta resuelta para evitar errores en cron/tasks
+base_dir = Path(__file__).resolve().parent.parent
 env_path = base_dir / '.env'
 load_dotenv(dotenv_path=env_path)
 
 # Configuración de logging
+# Configuración de logging
+log_dir = base_dir / "logs"
+log_dir.mkdir(exist_ok=True)
+log_file = log_dir / "backup.log"
+
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(log_file, encoding='utf-8'),
+        logging.StreamHandler(sys.stdout)
+    ]
 )
 logger = logging.getLogger(__name__)
 
