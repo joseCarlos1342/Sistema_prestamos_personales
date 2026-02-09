@@ -204,7 +204,7 @@
                     </div>
                 </div>
                 
-                <form action="{{ url_for('loans.exportar_simulacion_pdf') }}" method="post" id="form-pdf">
+                <form action="{{ url_for('loans.exportar_simulacion_pdf') }}" method="post" id="form-pdf"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="monto" value="{{ resultado.monto }}">
                     <input type="hidden" name="interes" value="{{ request.form.interes }}">

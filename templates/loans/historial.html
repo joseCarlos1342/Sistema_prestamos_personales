@@ -107,7 +107,7 @@
                     </div>
                     <span class="forgiveness-card__label">Condonar Intereses Corrientes</span>
                 </div>
-                <form action="{{ url_for('loans.condonar_interes_corriente_route', prestamo_id=prestamo_id) }}" method="post" class="forgiveness-card__form">
+                <form action="{{ url_for('loans.condonar_interes_corriente_route', prestamo_id=prestamo_id) }}" method="post" class="forgiveness-card__form"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="forgiveness-card__input-group">
                         <span class="forgiveness-card__prefix">$</span>
@@ -126,7 +126,7 @@
                     </div>
                     <span class="forgiveness-card__label">Condonar Capital</span>
                 </div>
-                <form action="{{ url_for('loans.condonar_capital_route', prestamo_id=prestamo_id) }}" method="post" class="forgiveness-card__form">
+                <form action="{{ url_for('loans.condonar_capital_route', prestamo_id=prestamo_id) }}" method="post" class="forgiveness-card__form"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="forgiveness-card__input-group">
                         <span class="forgiveness-card__prefix">$</span>
@@ -178,7 +178,7 @@
                             <span class="payment-type payment-type--{{ tipo|lower }}">{{ tipo }}</span>
                         </div>
                         <div class="payment-row__col payment-row__col--center" data-label="Acciones">
-                            <form action="{{ url_for('loans.eliminar_abono_route', abono_id=abono[0], prestamo_id=prestamo_id) }}" method="post" class="payment-action-form">
+                            <form action="{{ url_for('loans.eliminar_abono_route', abono_id=abono[0], prestamo_id=prestamo_id) }}" method="post" class="payment-action-form"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn-delete btn-press" title="Eliminar abono" onclick="return confirm('¿Estás seguro de eliminar este abono de {{ (abono[2] or 0) | currency }}?');">
                                     <span class="material-symbols-outlined icon-bounce">delete</span>
@@ -244,7 +244,7 @@
                             </span>
                         </div>
                         <div class="forgiveness-row__col forgiveness-row__col--center">
-                            <form action="{{ url_for('loans.eliminar_condonacion_corriente_route', prestamo_id=prestamo_id) }}" method="post">
+                            <form action="{{ url_for('loans.eliminar_condonacion_corriente_route', prestamo_id=prestamo_id) }}" method="post"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn-delete btn-press" title="Eliminar condonación" onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurarán los intereses corrientes.');">
                                     <span class="material-symbols-outlined icon-bounce">delete</span>
@@ -269,7 +269,7 @@
                             </span>
                         </div>
                         <div class="forgiveness-row__col forgiveness-row__col--center">
-                            <form action="{{ url_for('loans.eliminar_condonacion_capital_route', prestamo_id=prestamo_id) }}" method="post">
+                            <form action="{{ url_for('loans.eliminar_condonacion_capital_route', prestamo_id=prestamo_id) }}" method="post"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn-delete btn-press" title="Eliminar condonación" onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurará el capital.');">
                                     <span class="material-symbols-outlined icon-bounce">delete</span>

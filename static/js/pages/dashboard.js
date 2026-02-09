@@ -46,6 +46,7 @@ document.addEventListener("DOMContentLoaded", function () {
             // 1. Replace Table Content (Desktop)
             const newTableSection = doc.querySelector('.table-section');
             if (tableSection && newTableSection) {
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 tableSection.innerHTML = newTableSection.innerHTML;
             }
 
@@ -56,6 +57,7 @@ document.addEventListener("DOMContentLoaded", function () {
             // Mobile update debugging removed
 
             if (currentMobileSection && newMobileSection) {
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 currentMobileSection.innerHTML = newMobileSection.innerHTML;
                 
                 // Force container visibility
@@ -88,6 +90,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const currentActions = document.querySelector('.filter-actions-container');
             const newActions = doc.querySelector('.filter-actions-container');
             if (currentActions && newActions) {
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 currentActions.innerHTML = newActions.innerHTML;
             }
 

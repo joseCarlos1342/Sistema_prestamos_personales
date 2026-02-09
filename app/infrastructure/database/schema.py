@@ -322,6 +322,7 @@ def _run_auto_migrations(cursor):
 
     for table, columns in critical_columns.items():
         # Obtener columnas actuales
+        # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
         cursor.execute(f"PRAGMA table_info({table})")
         existing_cols = [row[1] for row in cursor.fetchall()]
 
@@ -334,6 +335,7 @@ def _run_auto_migrations(cursor):
                     f"Migración: Agregando columna '{col_name}' a tabla '{table}'"
                 )
                 try:
+                    # nosemgrep: python.lang.security.audit.hardcoded-sql-expression, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
                     cursor.execute(
                         f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"
                     )

@@ -51,11 +51,28 @@ class AlertSystem {
         const icon = this.getIcon(normalizedType);
 
         // Estructura HTML
-        alert.innerHTML = `
-            <span class="alerta__icon" aria-hidden="true">${icon}</span>
-            <div class="alerta__content">${message}</div>
-            ${dismissible ? '<button class="alerta__close" aria-label="Cerrar alerta" data-dismiss="alert"><span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span></button>' : ''}
-        `;
+        // Construcción segura del DOM
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'alerta__icon';
+        iconSpan.setAttribute('aria-hidden', 'true');
+        // nosemgrep: javascript.browser.security.improper-innerhtml
+        iconSpan.innerHTML = icon; // Safe: icons are static SVGs from getIcon()
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'alerta__content';
+        contentDiv.textContent = message; // Safe: text content prevents XSS
+
+        alert.appendChild(iconSpan);
+        alert.appendChild(contentDiv);
+
+        if (dismissible) {
+            const closeBtn = document.createElement('button');
+            closeBtn.className = 'alerta__close';
+            closeBtn.setAttribute('aria-label', 'Cerrar alerta');
+            closeBtn.setAttribute('data-dismiss', 'alert');
+            closeBtn.innerHTML = '<span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span>';
+            alert.appendChild(closeBtn);
+        }
 
         // Añadir al contenedor
         this.container.appendChild(alert);

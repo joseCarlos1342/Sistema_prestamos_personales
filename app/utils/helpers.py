@@ -91,3 +91,27 @@ def formatear_moneda(valor: Union[float, int]) -> str:
         Cadena formateada con separador de miles y dos decimales
     """
     return "${:,.2f}".format(valor)
+
+
+def safe_float(value: Union[str, float, int], default: float = 0.0) -> float:
+    """
+    Convierte un valor a float de forma segura, evitando NaN e Infinity.
+    
+    Protege contra vulnerabilidades de inyección de NaN donde un atacante
+    podría enviar "NaN" o "Inf" para corromper cálculos.
+    
+    Args:
+        value: Valor a convertir
+        default: Valor por defecto si falla la conversión o es inválido
+        
+    Returns:
+        Float validado
+    """
+    try:
+        result = float(value)
+        # Rechazar NaN, Infinity, -Infinity
+        if result != result or result == float('inf') or result == float('-inf'):
+            return default
+        return result
+    except (ValueError, TypeError):
+        return default

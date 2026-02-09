@@ -94,7 +94,7 @@
                             {% endif %}
                         </div>
                         <footer class="alert-row__actions">
-                            <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}">
+                            <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                 <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
                                     <span class="material-symbols-outlined">done_all</span>
@@ -139,7 +139,7 @@
                             {% endif %}
                         </div>
                         <footer class="alert-row__actions">
-                            <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}">
+                            <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                 <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
                                     <span class="material-symbols-outlined">done_all</span>
@@ -184,7 +184,7 @@
                             {% endif %}
                         </div>
                         <footer class="alert-row__actions">
-                            <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}">
+                            <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                 <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
                                     <span class="material-symbols-outlined">done_all</span>

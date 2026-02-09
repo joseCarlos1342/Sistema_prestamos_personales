@@ -6,6 +6,7 @@ Endpoints para búsqueda, lazy loading y estadísticas del dashboard.
 """
 
 from flask import Blueprint, request, jsonify
+from markupsafe import escape
 
 # =============================================================================
 # NUEVOS MÓDULOS (Arquitectura Refactorizada)
@@ -39,7 +40,7 @@ def handle_api_error(e, endpoint="unknown"):
     """Maneja errores de API de forma segura."""
     import logging
 
-    logging.error(f"API Error in {endpoint}: {str(e)}")
+    logging.error("API Error in %s: %s", endpoint, str(e))
     return jsonify({"error": "Error interno del servidor"}), 500
 
 
@@ -195,7 +196,7 @@ def _lazy_load_loans(offset, limit, last_id=None):
             f"""
             <tr data-loan-id="{loan[0]}">
                 <td>{loan[0]}</td>
-                <td class="loan-client">{loan[1]}</td>
+                <td class="loan-client">{escape(loan[1])}</td>
                 <td class="loan-amount">{monto_fmt}</td>
                 <td class="loan-date">{fecha_fmt}</td>
                 <td>{venc_fmt}</td>
@@ -234,10 +235,10 @@ def _lazy_load_payments(offset, limit, last_id=None):
             f"""
             <tr data-payment-id="{payment[0]}">
                 <td>{payment[0]}</td>
-                <td>{payment[1]}</td>
+                <td>{escape(payment[1])}</td>
                 <td>{monto_fmt}</td>
                 <td>{fecha_fmt}</td>
-                <td>{payment[4] or 'capital'}</td>
+                <td>{escape(payment[4] or 'capital')}</td>
             </tr>
         """
         )
@@ -267,8 +268,8 @@ def _lazy_load_clients(offset, limit, last_val=None):
     for client in clients:
         html_rows.append(
             f"""
-            <tr data-client-name="{client[0]}">
-                <td class="client-name">{client[0]}</td>
+            <tr data-client-name="{escape(client[0])}">
+                <td class="client-name">{escape(client[0])}</td>
                 <td>{client[1]}</td>
                 <td class="client-category">{client[2]}</td>
                 <td>{client[3]}</td>
@@ -313,7 +314,7 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
             f"""
             <tr data-consolidation-id="{c[0]}">
                 <td data-label="Fecha"><time datetime="{c[1]}">{c[1]}</time></td>
-                <td data-label="Cliente"><strong>{c[2]}</strong></td>
+                <td data-label="Cliente"><strong>{escape(c[2])}</strong></td>
                 <td data-label="Préstamos"><span class="badge badge--primary">{c[3]}</span></td>
                 <td data-label="ID Nuevo">
                     <a href="/prestamo/{c[4]}/historial" class="link-prestamo">#{c[4]}</a>
@@ -332,7 +333,10 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
                         <a href="/consolidacion/detalle/{c[0]}" class="btn-historial-action">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         </a>
-                        <button type="button" onclick="confirmarDeshacerConsolidacion({c[0]}, '{c[2]}', {c[3]})" class="btn-historial-action btn-historial-action--danger">
+                        <button type="button" 
+                                data-client="{escape(c[2])}"
+                                onclick="confirmarDeshacerConsolidacion({c[0]}, this.dataset.client, {c[3]})" 
+                                class="btn-historial-action btn-historial-action--danger">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
                         </button>
                     </div>
@@ -367,7 +371,7 @@ def _lazy_load_cashflow(offset, limit):
                     m_html += (
                         f'<span class="movimiento-badge '
                         f'movimiento-badge--{mov["tipo"].lower()}" '
-                        f'title="{mov["concepto"]}">{mov["concepto"][:20]}</span>'
+                        f'title="{escape(mov["concepto"])}">{escape(mov["concepto"][:20])}</span>'
                     )
                 if len(dia["movimientos"]) > 2:
                     m_html += f'<span class="movimiento-badge movimiento-badge--more">+{len(dia["movimientos"]) - 2} más</span>'
@@ -397,6 +401,17 @@ def _lazy_load_calendar(offset, limit):
     filtro_cliente = request.args.get("cliente", "")
     filtro_estado = request.args.get("estado", "")
 
+    eventos = _generar_datos_calendario_avanzado_v2()
+    # Filtrado básico
+    if filtro_cliente:
+        eventos = [e for e in eventos if filtro_cliente.lower() in e['cliente'].lower()]
+    if filtro_estado:
+        eventos = [e for e in eventos if e['estado'] == filtro_estado]
+
+    start = offset
+    end = offset + limit
+    eventos_slice = eventos[start:end]
+
     html_rows = []
     for e in eventos_slice:
         diff = e["dias_diferencia"]
@@ -418,7 +433,7 @@ def _lazy_load_calendar(offset, limit):
                     <time datetime="{e['fecha']}">{e['fecha_formateada']}</time>
                     <small class="dias-info">{d_info}</small>
                 </td>
-                <td class="cliente-cell" data-label="Cliente"><strong>{e['cliente']}</strong></td>
+                <td class="cliente-cell" data-label="Cliente"><strong>{escape(e['cliente'])}</strong></td>
                 <td class="prestamo-cell" data-label="Préstamo ID">
                     <a href="/prestamo/{e['prestamo_id']}/historial" class="link-prestamo">#{e['prestamo_id']}</a>
                 </td>
@@ -637,7 +652,11 @@ def sync_offline_loan():
 
     try:
         data = request.get_json()
-        logging.info(f"[Offline Sync] Recibido datos: {data}")
+        
+        # Sanitize data for logging to prevent Tainted Log Injection
+        import json
+        safe_data_log = json.dumps(data) if data else "None"
+        logging.info("[Offline Sync] Recibido datos: %s", safe_data_log)  # nosemgrep: python.flask.log.tainted-log-injection-stdlib-flask.tainted-log-injection-stdlib-flask
 
         if not data:
             logging.warning("[Offline Sync] No se recibieron datos JSON")
@@ -653,8 +672,9 @@ def sync_offline_loan():
                 missing_fields.append(f"{field} (vacío)")
 
         if missing_fields:
+            # Safe construction: missing_fields contains static strings or known field keys
             error_msg = f"Campos faltantes: {', '.join(missing_fields)}"
-            logging.warning(f"[Offline Sync] {error_msg}")
+            logging.warning("[Offline Sync] %s", error_msg)
             return jsonify({"success": False, "error": error_msg}), 400
 
         # Crear el préstamo (convertir cuotas 0 a None)
@@ -819,88 +839,44 @@ def htmx_search():
     Búsqueda global HTMX que retorna fragmentos HTML.
     Soporta búsqueda de clientes y préstamos.
     """
-    from flask import Response
-    
+    from flask import render_template
+
     query = request.args.get("q", "").strip()
     search_type = request.args.get("type", "all")  # all, clients, loans
-    
-    # Import html for escaping user content to prevent XSS
-    import html
-    
+
     if len(query) < 2:
-        return Response("<div class='search-empty'>Escribe al menos 2 caracteres...</div>", 
+        return Response("<div class='search-empty'>Escribe al menos 2 caracteres...</div>",
                        mimetype="text/html")
-    
+
     loan_repo = get_loan_repository()
     client_repo = get_client_repository()
-    
-    html_parts = []
-    
+
+    clients = []
+    filtered_loans = []
+
     try:
         # Buscar clientes
         if search_type in ("all", "clients"):
-            clients = client_repo.get_all()
-            filtered_clients = [c for c in clients if query.lower() in c.nombre.lower()][:5]
-            
-            if filtered_clients:
-                html_parts.append('<div class="search-section"><h6>Clientes</h6>')
-                for c in filtered_clients:
-                    # Escape client data to prevent XSS
-                    safe_nombre = html.escape(c.nombre)
-                    safe_riesgo = html.escape(str(c.categoria_riesgo))
-                    safe_score = html.escape(str(c.puntaje_crediticio))
-                    html_parts.append(f'''
-                        <a href="/cliente/{safe_nombre}" class="search-result">
-                            <span class="search-result__icon">👤</span>
-                            <span class="search-result__text">
-                                <strong>{safe_nombre}</strong>
-                                <small>Riesgo: {safe_riesgo} • Score: {safe_score}</small>
-                            </span>
-                        </a>
-                    ''')
-                html_parts.append('</div>')
-        
+            all_clients = client_repo.get_all()
+            clients = [c for c in all_clients if query.lower() in c.nombre.lower()][:5]
+
         # Buscar préstamos
         if search_type in ("all", "loans"):
-            loans = loan_repo.get_all()
+            all_loans = loan_repo.get_all()
             filtered_loans = [
-                loan for loan in loans
+                loan for loan in all_loans
                 if query.lower() in str(loan.id) or query.lower() in loan.nombre_cliente.lower()
             ][:5]
-            
-            if filtered_loans:
-                html_parts.append('<div class="search-section"><h6>Préstamos</h6>')
-                for loan in filtered_loans:
-                    monto_fmt = f"${loan.monto:,.0f}" if loan.monto else "N/A"
-                    # Escape loan data to prevent XSS
-                    safe_cliente = html.escape(loan.nombre_cliente)
-                    html_parts.append(f'''
-                        <a href="/prestamo/{loan.id}/historial" class="search-result">
-                            <span class="search-result__icon">📋</span>
-                            <span class="search-result__text">
-                                <strong>#{loan.id} - {safe_cliente}</strong>
-                                <small>{monto_fmt}</small>
-                            </span>
-                        </a>
-                    ''')
-                html_parts.append('</div>')
-        
-        if not html_parts:
-            safe_query = html.escape(query)
-            return Response(
-                f"<div class='search-empty'>No se encontraron resultados para '{safe_query}'</div>",
-                mimetype="text/html"
-            )
-        
-        return Response("".join(html_parts), mimetype="text/html")
-        
+
+        return render_template("components/search_results.html", 
+                             clients=clients, 
+                             loans=filtered_loans, 
+                             query=query)
+
     except Exception as e:
-        # Escape exception message to prevent potential XSS
-        safe_error = html.escape(str(e))
-        return Response(
-            f"<div class='search-error'>Error en búsqueda: {safe_error}</div>",
-            mimetype="text/html"
-        )
+        print(f"Error en búsqueda HTMX: {e}")
+        return Response("<div class='search-empty'>Error en búsqueda</div>", mimetype="text/html")
+
 
 
 @bp.route("/htmx/kpis")
@@ -910,38 +886,16 @@ def htmx_dashboard_kpis():
     Retorna KPIs del dashboard como fragmento HTML.
     Usa la versión cacheada para mejor rendimiento.
     """
-    from flask import Response
+    from flask import render_template
     from app.domain.services.statistics import get_cached_kpis
     
     try:
         kpis = get_cached_kpis()
-        
-        html = f'''
-        <div class="kpi-grid" id="kpi-container">
-            <div class="kpi-card">
-                <span class="kpi-label">Préstamos Activos</span>
-                <span class="kpi-value">{kpis.get('prestamos_activos', 0)}</span>
-            </div>
-            <div class="kpi-card">
-                <span class="kpi-label">Cartera Activa</span>
-                <span class="kpi-value">${kpis.get('cartera_activa', 0):,.0f}</span>
-            </div>
-            <div class="kpi-card">
-                <span class="kpi-label">Inversión Total</span>
-                <span class="kpi-value">${kpis.get('inversion_total', 0):,.0f}</span>
-            </div>
-            <div class="kpi-card">
-                <span class="kpi-label">Ganancias</span>
-                <span class="kpi-value">${kpis.get('ganancias_totales', 0):,.0f}</span>
-            </div>
-        </div>
-        '''
-        
-        return Response(html, mimetype="text/html")
+        return render_template("components/dashboard_kpis.html", kpis=kpis)
         
     except Exception as e:
-        return Response(
-            f"<div class='kpi-error'>Error cargando KPIs: {str(e)}</div>",
-            mimetype="text/html"
-        )
+        # Avoid Raw HTML with string formatting to prevent XSS (even if e is internal)
+        from flask import escape
+        error_msg = escape(str(e))
+        return f"<div class='kpi-error'>Error cargando KPIs: {error_msg}</div>", 500, {'Content-Type': 'text/html'}
 

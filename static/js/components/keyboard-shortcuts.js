@@ -567,6 +567,14 @@ if (typeof window.keyboardShortcuts !== 'undefined') {
             }
         }
 
+        escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            // nosemgrep: javascript.browser.security.improper-innerhtml
+            return div.innerHTML;
+        }
+
         generateHelpContent(colors = null) {
             // Si no se pasan colores, usar los del tema claro por defecto
             if (!colors) {
@@ -629,7 +637,7 @@ if (typeof window.keyboardShortcuts !== 'undefined') {
                         "
                         onmouseover="this.style.backgroundColor='${colors.itemHover}'"
                         onmouseout="this.style.backgroundColor='${colors.itemBg}'">
-                            <span style="color: ${colors.textSecondary}; font-size: 0.9rem; flex: 1;">${config.description}</span>
+                            <span style="color: ${colors.textSecondary}; font-size: 0.9rem; flex: 1;">${this.escapeHtml(config.description)}</span>
                             <kbd style="
                                 background: ${colors.kbd};
                                 color: ${colors.kbd === '#007bff' ? 'white' : 'white'};
@@ -641,7 +649,7 @@ if (typeof window.keyboardShortcuts !== 'undefined') {
                                 margin-left: 12px;
                                 min-width: 60px;
                                 text-align: center;
-                            ">${config.keys}</kbd>
+                            ">${this.escapeHtml(config.keys)}</kbd>
                         </div>
                     `;
                     }
@@ -718,6 +726,7 @@ if (typeof window.keyboardShortcuts !== 'undefined') {
             animation: fadeIn 0.2s ease-out;
         `;
 
+            // nosemgrep: javascript.browser.security.improper-innerhtml
             helpModal.innerHTML = `
             <div style="
                 background: ${colors.background};

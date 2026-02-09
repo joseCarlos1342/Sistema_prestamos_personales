@@ -315,6 +315,7 @@ const OfflineStore = (function () {
         };
 
         await put('pendingOperations', operation);
+        // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
         if (window.__DEBUG__) console.log(`[OfflineStore] Operación encolada: ${type}`, operation.id);
 
         // Disparar evento para actualizar UI

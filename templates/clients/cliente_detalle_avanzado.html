@@ -281,7 +281,7 @@
                             <span class="cda-stat-value value-premium" data-counter="true">${{ "{:,.2f}".format(estadisticas.abono_promedio) if estadisticas.abono_promedio else '0.00' }}</span>
                         </div>
                     </div>
-                    <form method="post" action="{{ url_for('clients.actualizar_puntaje_manual', nombre=nombre) }}">
+                    <form method="post" action="{{ url_for('clients.actualizar_puntaje_manual', nombre=nombre) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="cda-update-btn btn-shimmer btn-press">
                             <span class="material-symbols-outlined">refresh</span>

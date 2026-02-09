@@ -235,6 +235,7 @@ def login():
             # Validar que la URL sea segura (mismo dominio) para prevenir Open Redirect
             from app.utils.helpers import is_safe_url
             if next_page and is_safe_url(next_page):
+                # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
                 return redirect(next_page)
             return redirect(url_for("dashboard.index"))
         else:

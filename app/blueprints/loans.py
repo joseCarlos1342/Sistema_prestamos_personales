@@ -357,17 +357,8 @@ def editar_prestamo(prestamo_id: int):
 
     if request.method == "POST":
         try:
-            # Safe float parsing to prevent NaN Injection
-            def safe_float(value, default: float = 0.0) -> float:
-                try:
-                    result = float(value)
-                    # Reject NaN, Infinity, -Infinity
-                    if result != result or result == float('inf') or result == float('-inf'):
-                        return default
-                    return result
-                except (ValueError, TypeError):
-                    return default
-            
+            from app.utils.helpers import safe_float, is_safe_url
+
             nombre = InputValidator.sanitize_string(request.form.get("nombre", ""), 100)
             monto = safe_float(request.form.get("monto", 0))
             interes = safe_float(request.form.get("interes", 0)) / 100
@@ -375,8 +366,14 @@ def editar_prestamo(prestamo_id: int):
             observaciones = InputValidator.sanitize_string(
                 request.form.get("observaciones", ""), 500
             )
-            cuotas_raw = request.form.get("cuotas", "")
-            cuotas = int(cuotas_raw) if cuotas_raw and cuotas_raw.strip() else None
+            
+            # Validar que cuotas sea un entero válido
+            try:
+                cuotas_raw = request.form.get("cuotas", "").strip()
+                cuotas = int(float(cuotas_raw)) if cuotas_raw else None
+            except (ValueError, TypeError):
+                cuotas = None
+                
             frecuencia = request.form.get("frecuencia", "mensual")
             fecha_venc = request.form.get("fecha_vencimiento")
 

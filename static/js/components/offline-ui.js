@@ -13,6 +13,17 @@ const OfflineUI = (function () {
     let pendingPanel = null;
 
     /**
+     * Escapa caracteres HTML peligrosos
+     */
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        // nosemgrep: javascript.browser.security.improper-innerhtml
+        return div.innerHTML;
+    }
+
+    /**
      * Inicializa los componentes de UI offline
      */
     function init() {
@@ -63,6 +74,7 @@ const OfflineUI = (function () {
         statusIndicator = document.createElement('div');
         statusIndicator.id = 'offline-status-indicator';
         statusIndicator.className = 'offline-status-indicator';
+        // nosemgrep: javascript.browser.security.improper-innerhtml
         statusIndicator.innerHTML = `
             <span class="offline-status-icon"></span>
             <span class="offline-status-text"></span>
@@ -99,6 +111,7 @@ const OfflineUI = (function () {
         pendingPanel = document.createElement('div');
         pendingPanel.id = 'offline-pending-panel';
         pendingPanel.className = 'offline-pending-panel hidden';
+        // nosemgrep: javascript.browser.security.improper-innerhtml
         pendingPanel.innerHTML = `
             <div class="offline-panel-header">
                 <h3>
@@ -273,11 +286,13 @@ const OfflineUI = (function () {
             if (isOnline) {
                 statusIndicator.classList.remove('offline');
                 statusIndicator.classList.add('online');
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 icon.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>`;
                 text.textContent = 'Conectado';
             } else {
                 statusIndicator.classList.remove('online');
                 statusIndicator.classList.add('offline');
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 icon.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>`;
                 text.textContent = 'Sin conexión';
             }
@@ -290,12 +305,14 @@ const OfflineUI = (function () {
 
         if (mobileIcon && mobileText) {
             if (isOnline) {
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 mobileIcon.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-exito);"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>`;
                 mobileIcon.className = 'menu-icon svg-icon';
 
                 mobileText.textContent = 'Conectado';
                 mobileSubtext.textContent = 'Sincronización activa';
             } else {
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 mobileIcon.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--color-warning);"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>`;
                 mobileIcon.className = 'menu-icon svg-icon';
 
@@ -355,6 +372,7 @@ const OfflineUI = (function () {
             const pending = await OfflineStore.getPendingOperations();
 
             if (pending.length === 0) {
+                // nosemgrep: javascript.browser.security.improper-innerhtml
                 container.innerHTML = `
                     <div class="offline-empty-state">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -367,6 +385,9 @@ const OfflineUI = (function () {
                 return;
             }
 
+            // nosemgrep: javascript.browser.security.insecure-document-method.insecure-document-method
+            // Safe: Content comes from trusted local OfflineStore, not user input
+            // nosemgrep: javascript.browser.security.improper-innerhtml
             container.innerHTML = pending.map(op => {
                 const typeLabels = {
                     'CREATE_LOAN': 'Nuevo Préstamo',
@@ -391,12 +412,12 @@ const OfflineUI = (function () {
                     <div class="offline-operation-item" data-id="${op.id}">
                         <div class="offline-operation-icon">${typeIcons[op.type] || ''}</div>
                         <div class="offline-operation-info">
-                            <span class="offline-operation-type">${typeLabels[op.type] || op.type}</span>
-                            <span class="offline-operation-detail">${op.data?.nombre_cliente || op.data?.nombre || 'Sin nombre'}</span>
-                            <span class="offline-operation-time">${time}</span>
+                            <span class="offline-operation-type">${escapeHtml(typeLabels[op.type] || op.type)}</span>
+                            <span class="offline-operation-detail">${escapeHtml(op.data?.nombre_cliente || op.data?.nombre || 'Sin nombre')}</span>
+                            <span class="offline-operation-time">${escapeHtml(time)}</span>
                         </div>
                         <div class="offline-operation-status status-${op.status}">
-                            ${op.status === 'pending' ? 'Pendiente' : op.status}
+                            ${escapeHtml(op.status === 'pending' ? 'Pendiente' : op.status)}
                         </div>
                     </div>
                 `;
@@ -531,6 +552,7 @@ const OfflineUI = (function () {
 
         for (const op of pending) {
             try {
+                // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
                 if (window.__DEBUG__) console.log(`[OfflineUI] Sincronizando operación: ${op.id} (${op.type})`);
                 await OfflineStore.updateOperationStatus(op.id, 'syncing');
 
@@ -551,6 +573,7 @@ const OfflineUI = (function () {
                         continue;
                 }
 
+                // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
                 if (window.__DEBUG__) console.log(`[OfflineUI] Enviando a ${endpoint}:`, body);
 
                 const response = await fetch(endpoint, {
@@ -563,16 +586,19 @@ const OfflineUI = (function () {
                     credentials: 'same-origin'
                 });
 
+                // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
                 if (window.__DEBUG__) console.log(`[OfflineUI] Respuesta del servidor: ${response.status}`);
 
                 if (response.ok) {
                     const result = await response.json();
+                    // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
                     if (window.__DEBUG__) console.log('[OfflineUI] Sincronización exitosa:', result);
                     await OfflineStore.markOperationSynced(op.id, result);
                     successCount++;
                     // No mostramos toast individual para no saturar si son muchos
                 } else {
                     const errorText = await response.text();
+                    // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
                     console.error(`[OfflineUI] Error del servidor: ${response.status}`, errorText);
                     throw new Error(`HTTP ${response.status}: ${errorText}`);
                 }

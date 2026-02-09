@@ -394,6 +394,7 @@ class PerformanceOptimizer {
                     return await this.loadScriptAsync(modulePath);
                 }
             } catch (error) {
+                // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
                 console.error(`[PerformanceOptimizer] Failed to load module '${moduleName}':`, error);
                 throw error;
             }

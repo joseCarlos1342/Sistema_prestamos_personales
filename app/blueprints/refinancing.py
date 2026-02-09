@@ -241,6 +241,7 @@ def refinanciamiento_ejecutar():
             # Validar referrer para prevenir Open Redirect
             from app.utils.helpers import is_safe_url
             referrer = request.referrer
+            # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
             return redirect(referrer if is_safe_url(referrer) else url_for("refinancing.refinanciamiento_inicio"))
 
         # NUEVO: Usar servicio de consolidación para ejecutar
@@ -266,6 +267,7 @@ def refinanciamiento_ejecutar():
         # Validar referrer para prevenir Open Redirect
         from app.utils.helpers import is_safe_url
         referrer = request.referrer
+        # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
         return redirect(referrer if is_safe_url(referrer) else url_for("refinancing.refinanciamiento_inicio"))
 
 

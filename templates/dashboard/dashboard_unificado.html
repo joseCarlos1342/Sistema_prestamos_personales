@@ -4,8 +4,8 @@
 {% block extra_head %}
 <!-- Dashboard Redesign CSS (Strict Reference) -->
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/dashboard_unificado.css') }}?v={{ static_version }}">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" crossorigin="anonymous">
 {% endblock %}
 
 {% block content %}
@@ -233,7 +233,7 @@
                         <span class="rotation-value">{{ item.pct }}%</span>
                     </div>
                     <div class="dash-progress-track">
-                        <div class="dash-progress-bar" style="width: {{ item.pct }}%; background-color: {{ item.color }};"></div>
+                        <div class="dash-progress-bar dash-progress-bar--dynamic" data-pct="{{ item.pct }}" data-color="{{ item.color }}"></div>
                     </div>
                 </div>
                 {% endfor %}
@@ -259,7 +259,7 @@
                             <span class="client-tag tag-{{ client.tag_color }}">{{ client.tag }}</span>
                         </div>
                         <div class="dash-progress-track sm">
-                             <div class="dash-progress-bar {{ client.tag_color }}" style="width: {{ client.pct }}%;"></div>
+                             <div class="dash-progress-bar {{ client.tag_color }} dash-progress-bar--dynamic" data-pct="{{ client.pct }}"></div>
                         </div>
                     </div>
                 </div>
@@ -287,7 +287,7 @@
                     </div>
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                         <div class="dash-progress-track" style="flex: 1;">
-                            <div class="dash-progress-bar" style="width: {{ deudor.porcentaje }}%; background-color: {{ deudor.color }};"></div>
+                            <div class="dash-progress-bar dash-progress-bar--dynamic" data-pct="{{ deudor.porcentaje }}" data-color="{{ deudor.color }}"></div>
                         </div>
                         <span style="font-size: 0.7rem; color: var(--dash-text-muted); min-width: 70px; text-align: right;">
                             ${{ "{:,.0f}".format(deudor.saldo) }}
@@ -356,7 +356,18 @@
 </main>
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
+
+<!-- Chart Data for JS (Prevents Linting Errors) -->
+<div id="chart-data" class="hidden"
+     data-labels-pastel='{{ labels_pastel|tojson|safe }}'
+     data-datos-pastel='{{ datos_pastel|tojson|safe }}'
+     data-meses='{{ meses|tojson|safe }}'
+     data-montos='{{ montos|tojson|safe }}'
+     data-proyeccion-meses='{{ proyeccion_meses|tojson|safe }}'
+     data-proyeccion-capital='{{ proyeccion_capital|tojson|safe }}'>
+</div>
+
 <script>
 (function() {
     'use strict';
@@ -394,10 +405,12 @@
     Chart.defaults.plugins.tooltip.cornerRadius = 8;
     Chart.defaults.plugins.tooltip.boxPadding = 4;
 
+    const chartData = document.getElementById('chart-data').dataset;
+
     // === 1. CARTERA PIE ===
     if (document.getElementById('pastelCartera')) {
-        const labels = {{ labels_pastel|tojson|safe }};
-        const data = {{ datos_pastel|tojson|safe }};
+        const labels = JSON.parse(chartData.labelsPastel);
+        const data = JSON.parse(chartData.datosPastel);
         new Chart(document.getElementById('pastelCartera'), {
             type: 'doughnut',
             data: {
@@ -423,8 +436,8 @@
 
     // === 2. GANANCIAS (BARS) ===
     if (document.getElementById('graficaGanancias')) {
-        const labels = {{ meses|tojson|safe }};
-        const data = {{ montos|tojson|safe }};
+        const labels = JSON.parse(chartData.meses);
+        const data = JSON.parse(chartData.montos);
         // Calculate dynamic colors based on value
         const maxVal = Math.max(...data);
         const dynamicColors = data.map(val => {
@@ -463,8 +476,8 @@
 
     // === 3. PROYECCION (AREA) ===
     if (document.getElementById('graficaProyeccion')) {
-         const labels = {{ proyeccion_meses|tojson|safe }};
-         const data = {{ proyeccion_capital|tojson|safe }};
+         const labels = JSON.parse(chartData.proyeccionMeses);
+         const data = JSON.parse(chartData.proyeccionCapital);
          const ctx = document.getElementById('graficaProyeccion').getContext('2d');
          
          const gradient = ctx.createLinearGradient(0, 0, 0, 400);
@@ -503,6 +516,12 @@
             }
          });
     }
+
+    // Apply Dynamic Progress Bars (Fixes Linting Errors)
+    document.querySelectorAll('.dash-progress-bar--dynamic').forEach(el => {
+        if (el.dataset.pct) el.style.width = el.dataset.pct + '%';
+        if (el.dataset.color) el.style.backgroundColor = el.dataset.color;
+    });
 
 })();
 </script>

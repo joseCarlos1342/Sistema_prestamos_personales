@@ -35,10 +35,12 @@ bp = Blueprint("cashflow", __name__)
 # =============================================================================
 
 
+from app.utils.helpers import safe_float
+
 def _validar_datos_movimiento(form_data) -> Dict[str, Any]:
     """Valida y procesa datos de movimiento proyectado."""
     try:
-        monto = float(form_data["monto"])
+        monto = safe_float(form_data.get("monto", 0))
 
         if monto <= 0:
             return {"valido": False, "error": "El monto debe ser mayor que cero."}
@@ -72,7 +74,7 @@ def _validar_datos_movimiento(form_data) -> Dict[str, Any]:
 def _validar_datos_analisis_prestamo(form_data) -> Dict[str, Any]:
     """Valida datos para análisis de préstamo."""
     try:
-        monto_solicitado = float(form_data["monto_solicitado"])
+        monto_solicitado = safe_float(form_data.get("monto_solicitado", 0))
         fecha_entrega = form_data.get("fecha_entrega", "").strip()
         tipo_analisis = form_data.get("tipo_analisis", "liquidez")
 
@@ -96,10 +98,10 @@ def _validar_datos_analisis_prestamo(form_data) -> Dict[str, Any]:
 def _validar_configuracion_flujo(form_data) -> Dict[str, Any]:
     """Valida la configuración del flujo de caja."""
     try:
-        saldo_inicial = float(form_data["saldo_inicial"])
-        dias_proyeccion = int(form_data["dias_proyeccion"])
-        umbral_deficit = float(form_data["umbral_deficit"])
-        umbral_liquidez = float(form_data["umbral_liquidez"])
+        saldo_inicial = safe_float(form_data.get("saldo_inicial", 0))
+        dias_proyeccion = int(form_data.get("dias_proyeccion", 90))
+        umbral_deficit = safe_float(form_data.get("umbral_deficit", 0))
+        umbral_liquidez = safe_float(form_data.get("umbral_liquidez", 0))
 
         if saldo_inicial < 0:
             return {"valido": False, "error": "El saldo inicial no puede ser negativo."}
@@ -512,17 +514,6 @@ def api_flujo_caja_objetivo():
     cashflow_svc = get_cashflow_service()
 
     try:
-        # Safe float parsing to prevent NaN Injection
-        def safe_float(value: str, default: float = 0.0) -> float:
-            try:
-                result = float(value)
-                # Reject NaN, Infinity, -Infinity
-                if result != result or result == float('inf') or result == float('-inf'):
-                    return default
-                return result
-            except (ValueError, TypeError):
-                return default
-        
         monto = safe_float(request.args.get("monto", "0"))
         tipo = request.args.get("tipo", "interes").lower()
         if monto <= 0:

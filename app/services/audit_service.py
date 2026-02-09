@@ -608,7 +608,7 @@ class AuditSystem:
                     LIMIT ?
                 """
 
-                cursor.execute(query, params)
+                cursor.execute(query, params)  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query
                 rows = cursor.fetchall()
 
                 # Procesar resultados

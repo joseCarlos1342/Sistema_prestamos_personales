@@ -290,7 +290,7 @@
             <p>¿Está seguro de que desea eliminar el backup cifrado?</p>
             <p><strong>Archivo:</strong> <code id="deleteFilename"></code></p>
 
-            <form method="POST" action="{{ url_for('admin.delete_secure_backup') }}">
+            <form method="POST" action="{{ url_for('admin.delete_secure_backup') }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 <input type="hidden" name="backup_filename" id="deleteBackupFilename">
 
