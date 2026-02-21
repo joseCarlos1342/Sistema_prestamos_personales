@@ -22,6 +22,7 @@ from app.infrastructure.database.connection import (
     execute_write,
 )
 from app.domain.entities import Prestamo, EstadoPrestamo, FrecuenciaPago
+from app.utils.normalization import normalize_client_name
 
 logger = logging.getLogger(__name__)
 
@@ -232,8 +233,8 @@ class LoanRepository(BaseRepository[Prestamo]):
 
         # Búsqueda por nombre
         if search:
-            conditions.append("LOWER(nombre_cliente) LIKE ?")
-            params.append(f"%{search.lower()}%")
+            conditions.append("NORMALIZE(nombre_cliente) LIKE '%' || NORMALIZE(?) || '%'")
+            params.append(search)
 
         # Filtro por frecuencia
         if frecuencia:
@@ -302,17 +303,17 @@ class LoanRepository(BaseRepository[Prestamo]):
         if include_refinanced:
             query = """
                 SELECT * FROM prestamos 
-                WHERE LOWER(nombre_cliente) = LOWER(?)
+                WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
                 ORDER BY fecha DESC
             """
         else:
             query = """
                 SELECT * FROM prestamos 
-                WHERE LOWER(nombre_cliente) = LOWER(?) AND estado NOT IN ('refinanciado', 'consolidado')
+                WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado NOT IN ('refinanciado', 'consolidado')
                 ORDER BY fecha DESC
             """
 
-        rows = execute_query(query, (nombre_cliente,))
+        rows = execute_query(query, (nombre_cliente.strip(),))
         return [self._row_to_entity(row) for row in rows]
 
     def get_by_status(self, estado: EstadoPrestamo) -> List[Prestamo]:
@@ -472,6 +473,9 @@ class LoanRepository(BaseRepository[Prestamo]):
         Returns:
             ID del préstamo creado
         """
+        # Normalizar nombre: quitar acentos, espacios extra, capitalizar
+        nombre_cliente = normalize_client_name(nombre_cliente)
+
         query = """
             INSERT INTO prestamos 
             (nombre_cliente, monto, interes, fecha, observaciones, 
@@ -521,6 +525,9 @@ class LoanRepository(BaseRepository[Prestamo]):
         Returns:
             True si se actualizó, False si no existía
         """
+        # Normalizar nombre: quitar acentos, espacios extra, capitalizar
+        nombre_cliente = normalize_client_name(nombre_cliente)
+
         query = """
             UPDATE prestamos SET
                 nombre_cliente = ?,

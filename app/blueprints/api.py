@@ -493,7 +493,7 @@ def api_cliente_tendencias(nombre: str):
             """
             SELECT strftime('%Y-%m', a.fecha) as mes, SUM(a.monto)
             FROM abonos a JOIN prestamos p ON a.prestamo_id = p.id
-            WHERE LOWER(p.nombre_cliente) = LOWER(?)
+            WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
             GROUP BY mes ORDER BY mes DESC LIMIT 6
         """,
             (nombre,),
@@ -682,7 +682,7 @@ def sync_offline_loan():
         cuotas_final = None if cuotas_value <= 0 else cuotas_value
 
         prestamo_id = loan_repo.create_loan(
-            nombre_cliente=data["nombre_cliente"],
+            nombre_cliente=data["nombre_cliente"].strip(),
             monto=float(data["monto"]),
             interes=(
                 float(data["interes"]) / 100

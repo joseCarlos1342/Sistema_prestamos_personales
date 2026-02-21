@@ -787,7 +787,7 @@ class ConsolidationService:
         """
         params = []
         if nombre_cliente:
-            query += " AND LOWER(p.nombre_cliente) = LOWER(?)"
+            query += " AND NORMALIZE(p.nombre_cliente) = NORMALIZE(?)"
             params.append(nombre_cliente)
 
         rows = execute_query(query, tuple(params))
@@ -920,7 +920,7 @@ class ConsolidationService:
         """
         params = []
         if nombre_cliente:
-            query += " WHERE LOWER(p.nombre_cliente) = LOWER(?)"
+            query += " WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)"
             params.append(nombre_cliente)
 
         query += " ORDER BY r.fecha_refinanciamiento DESC"

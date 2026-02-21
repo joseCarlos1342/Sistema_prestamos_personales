@@ -431,6 +431,9 @@ def _sincronizar_clientes_desde_prestamos():
 @login_required
 def perfil_cliente(nombre: str):
     """Muestra el perfil de un cliente con sus préstamos y detalles."""
+    # Normalizar el nombre del URL para evitar problemas con espacios/encoding
+    nombre = nombre.strip()
+
     loan_repo = get_loan_repository()
     prestamos_entities = loan_repo.get_by_client(nombre)
 

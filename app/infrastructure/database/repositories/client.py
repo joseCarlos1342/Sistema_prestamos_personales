@@ -22,6 +22,7 @@ from app.infrastructure.database.connection import (
     execute_write,
 )
 from app.domain.entities import Cliente
+from app.utils.normalization import normalize_client_name
 
 logger = logging.getLogger(__name__)
 
@@ -140,6 +141,7 @@ class ClientRepository(BaseRepository[Cliente]):
             return self._row_to_entity(row)
 
         # Crear nuevo cliente con datos iniciales
+        nombre = normalize_client_name(nombre)
         stats = self._calcular_estadisticas_cliente(nombre)
 
         with get_transaction() as conn:
@@ -188,7 +190,7 @@ class ClientRepository(BaseRepository[Cliente]):
         """
         query = """
             SELECT 
-                p.nombre_cliente as nombre,
+                MIN(p.nombre_cliente) as nombre,
                 COUNT(DISTINCT p.id) as total_prestamos,
                 SUM(p.monto) as total_prestado,
                 COALESCE(SUM(a.monto), 0) as total_abonado,
@@ -199,7 +201,7 @@ class ClientRepository(BaseRepository[Cliente]):
             FROM prestamos p
             LEFT JOIN abonos a ON a.prestamo_id = p.id
             WHERE p.estado IN ('activo', 'pagado')
-            GROUP BY p.nombre_cliente
+            GROUP BY NORMALIZE(p.nombre_cliente)
             ORDER BY total_prestado DESC
         """
         rows = execute_query(query)
