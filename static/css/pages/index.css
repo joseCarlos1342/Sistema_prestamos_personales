@@ -33,16 +33,16 @@
     /* Exact Dark Mode Colors from modo_black.html */
     --color-primary-new: #7c3bed;
     /* primary */
-    --color-bg-light: #0a0b0d;
-    /* background-dark (Synchronized with global standard) */
-    --color-bg-white: #1a1d23;
-    /* surface-dark (Synchronized with global standard) */
+    --color-bg-light: #171118;
+    /* background-dark */
+    --color-bg-white: #251F2E;
+    /* surface-dark */
     --color-text-main: #FFFFFF;
     /* text-white */
     --color-text-muted: #a79db9;
     /* text-secondary */
-    --color-border-light: rgba(255, 255, 255, 0.1);
-    /* border-white/10 (Increased for visibility) */
+    --color-border-light: rgba(255, 255, 255, 0.05);
+    /* border-white/5 */
 
     /* Accents */
     --color-accent-green: #10B981;
@@ -142,7 +142,6 @@
     color: var(--color-text-main);
     letter-spacing: -0.025em;
     margin: 0;
-    opacity: 1 !important; /* Force full visibility */
 }
 
 .header-content p.page-subtitle {
@@ -251,11 +250,7 @@
         0 4px 6px -1px hsla(0, 0%, 0%, 0.05),
         0 2px 4px -2px hsla(0, 0%, 0%, 0.05),
         inset 0 1px 0 hsla(0, 0%, 100%, 0.6);
-    transition: 
-        background 0.4s ease,
-        border-color 0.4s ease,
-        box-shadow 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-        backdrop-filter 0.4s ease;
+    transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -265,9 +260,8 @@
     height: auto;
 }
 
-/* Gradient accent on top border - Disabled for cleaner design */
+/* Gradient accent on top border */
 .summary-card::before {
-    display: none;
     content: '';
     position: absolute;
     top: 0;
@@ -333,6 +327,7 @@
 
 
 .summary-card:hover {
+    transform: translateY(-6px);
     box-shadow:
         0 20px 40px hsla(217, 91%, 60%, 0.12),
         0 8px 16px hsla(217, 91%, 60%, 0.08),
@@ -489,8 +484,8 @@
 
 /* Dark Mode Input */
 :root[data-theme="dark"] .mobile-search-input {
-    background: var(--color-bg-white);
-    border-color: rgba(255, 255, 255, 0.1);
+    background: #251F2E;
+    border-color: rgba(255, 255, 255, 0.08);
 }
 
 .mobile-search-input:focus {
@@ -573,7 +568,7 @@
 }
 
 :root[data-theme="dark"] .mobile-filters-drawer {
-    background: var(--color-bg-white);
+    background: #1e293b;
     border-color: rgba(255, 255, 255, 0.1);
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
@@ -635,7 +630,7 @@
 }
 
 :root[data-theme="dark"] .mobile-control {
-    background: var(--color-bg-light);
+    background: #0f172a;
     border-color: rgba(255, 255, 255, 0.1);
 }
 
@@ -1253,7 +1248,9 @@
 
 /* ===== LOAN STATUS DISTINCTION ===== */
 /* Active loans - normal styling */
-
+.modern-table tbody tr.loan-active {
+    /* Default styling already applied */
+}
 
 /* Completed loans - muted styling */
 .modern-table tbody tr.loan-completed {
@@ -1407,14 +1404,15 @@
 }
 
 /* Action Buttons */
+/* Legacy-style action alignment */
 .action-buttons-group {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
+    gap: 0.5rem;
 }
 
-/* Legacy-style action alignment - Refined to preserve .icon-btn styles */
+/* Match legacy .form-inline behavior */
 .action-buttons-group form {
     display: inline-flex;
     margin: 0;
@@ -1423,22 +1421,26 @@
     justify-content: center;
 }
 
+/* Cleanup any potential borders */
+.action-buttons-group,
+.action-buttons-group form,
+.action-buttons-group button {
+    border: none !important;
+    background: transparent;
+}
+
 .icon-btn {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    border-radius: 12px;
-    color: hsl(220, 20%, 65%);
-    background: hsla(220, 30%, 20%, 0.1);
-    border: 1px solid hsla(220, 30%, 50%, 0.12);
+    padding: 0.5rem;
+    border-radius: 10px;
+    color: hsl(220, 20%, 55%);
+    background: hsla(220, 30%, 95%, 0.5);
+    border: 1px solid hsla(220, 30%, 90%, 0.5);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     margin: 0;
-    outline: none;
-    flex-shrink: 0;
 }
 
 .icon-btn:hover {
@@ -1760,21 +1762,6 @@
 @media (max-width: 1023px) {
     .action-buttons {
         display: none !important;
-    }
-    
-    .empty-state-mobile {
-        padding: 3rem 1.5rem;
-        text-align: center;
-        background-color: var(--color-bg-white);
-        border-radius: var(--radius-card);
-        border: 1px solid var(--color-border-light);
-        color: var(--color-text-muted);
-        margin-top: 1rem;
-    }
-    
-    .empty-state-mobile p {
-        margin: 0;
-        font-size: 0.95rem;
     }
 
     .titulo-con-icono {
@@ -2630,13 +2617,13 @@
 
 /* Dark Mode Extensions for Mobile */
 :root[data-theme="dark"] .loan-mobile-card {
-    background: var(--color-bg-white);
-    border-color: var(--color-border-light);
+    background: #1e293b;
+    border-color: #334155;
 }
 
 :root[data-theme="dark"] .loan-mobile-actions-menu {
-    background: var(--color-bg-white);
-    border-color: var(--color-border-light);
+    background: #1e293b;
+    border-color: #334155;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
 }
 
@@ -2647,12 +2634,12 @@
 
 :root[data-theme="dark"] .loan-mobile-actions-menu a:hover,
 :root[data-theme="dark"] .loan-mobile-actions-menu button:hover {
-    background-color: var(--color-border-light);
+    background-color: #334155;
 }
 
 :root[data-theme="dark"] .mobile-page-btn {
-    background: var(--color-bg-white);
-    border-color: var(--color-border-light);
+    background: #1e293b;
+    border-color: #334155;
     color: #c084fc;
 }
 
@@ -2938,8 +2925,9 @@
     font-weight: 500;
 }
 
-/* Dark Mode Page Background - Inherit from global _themes.css */
+/* Dark Mode Page Background */
 :root[data-theme="dark"] body {
+    background-color: var(--color-bg-light) !important;
     color: var(--color-text-main);
 }
 
@@ -3074,7 +3062,7 @@
 
     /* Premium press feedback */
     .summary-card:active {
-        /* Let GSAP handle transforms if needed, or keeping scale 1 to be safe */
+        transform: scale(0.97);
         box-shadow: 
             0 2px 8px -2px hsla(0, 0%, 0%, 0.15),
             inset 0 1px 0 hsla(0, 0%, 100%, 0.5) !important;
@@ -3104,7 +3092,7 @@
     }
 
     .grid-summary .summary-card {
-        opacity: 0; /* Let GSAP handle the animation */
+        animation: mobile-slide-up 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) backwards;
     }
 
     .grid-summary .summary-card:nth-child(1) { animation-delay: 0.05s; }
@@ -3115,7 +3103,7 @@
     .grid-summary .summary-card:nth-child(6) { animation-delay: 0.3s; }
 
     .loan-mobile-card {
-        opacity: 0; /* Let GSAP handle the animation */
+        animation: mobile-slide-up 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) backwards;
     }
 
     .mobile-loans-container .loan-mobile-card:nth-child(1) { animation-delay: 0.1s; }
@@ -3142,8 +3130,8 @@
             inset 0 1px 0 hsla(0, 0%, 100%, 0.8) !important;
         border-radius: 1.25rem !important;
         transition: 
-            box-shadow 0.3s ease,
-            background 0.3s ease !important;
+            transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+            box-shadow 0.3s ease !important;
     }
 
     .loan-mobile-card:active {
@@ -3465,7 +3453,6 @@
     }
 
     :root[data-theme="dark"] .summary-card:active {
-        /* Let GSAP handle scale */
         box-shadow: 
             0 2px 6px -2px hsla(0, 0%, 0%, 0.4),
             inset 0 1px 0 hsla(260, 50%, 50%, 0.06) !important;
@@ -3502,13 +3489,5 @@
 
     :root[data-theme="dark"] .scroll-dot.active {
         background: linear-gradient(135deg, hsl(270, 80%, 55%) 0%, hsl(280, 85%, 60%) 100%);
-    }
-}
-
-/* ===== DESKTOP FILTER ALIGNMENT ===== */
-@media (min-width: 1024px) {
-    .filter-label {
-        text-align: center;
-        width: 100%;
     }
 }

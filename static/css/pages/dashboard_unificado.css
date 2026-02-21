@@ -178,9 +178,8 @@
     -webkit-backdrop-filter: blur(12px);
 }
 
-/* Gradient accent bar at top of each card - Disabled for cleaner design */
+/* Gradient accent bar at top of each card */
 .kpi-card::before {
-    display: none;
     content: '';
     position: absolute;
     top: 0;
@@ -272,9 +271,8 @@
         inset 0 1px 0 hsla(0, 0%, 100%, 0.05);
 }
 
-/* Green card accent bar - Disabled */
+/* Green card accent bar */
 .card-green::before {
-    display: none;
     background: linear-gradient(90deg, 
         hsl(158, 64%, 52%) 0%, 
         hsl(145, 70%, 45%) 100%
@@ -445,9 +443,8 @@
     overflow: hidden;
 }
 
-/* Gradient accent bar - Disabled for cleaner design */
+/* Gradient accent bar */
 .chart-card::before {
-    display: none;
     content: '';
     position: absolute;
     top: 0;
@@ -705,9 +702,8 @@
     position: relative;
 }
 
-/* Gradient accent bar - Disabled for cleaner design */
+/* Gradient accent bar */
 .table-section::before {
-    display: none;
     content: '';
     position: absolute;
     top: 0;
