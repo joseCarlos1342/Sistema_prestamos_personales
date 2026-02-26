@@ -86,34 +86,59 @@
     const valueElements = document.querySelectorAll('.card-value, .card-valor, .value-premium, .kpi-card__value, .kpi-value');
     
     valueElements.forEach(el => {
+      // Avoid re-animating or running into issues on DOM updates
+      if (el.dataset.animated === 'true') return;
+      el.dataset.animated = 'true';
+
       const text = el.textContent.trim();
-      const numericMatch = text.match(/[\d,]+\.?\d*/);
+      
+      // Match negative signs, digits, commas and periods
+      const numericMatch = text.match(/-?[\d,]+\.?\d*/);
       
       if (!numericMatch) return;
       
-      const targetValue = parseFloat(numericMatch[0].replace(/,/g, ''));
-      const prefix = text.substring(0, text.indexOf(numericMatch[0]));
-      const suffix = text.substring(text.indexOf(numericMatch[0]) + numericMatch[0].length);
-      const hasDecimals = numericMatch[0].includes('.');
+      const rawNumberStr = numericMatch[0];
       
+      // Clean string to get valid float: remove commas
+      const cleanNumberStr = rawNumberStr.replace(/,/g, '');
+      const targetValue = parseFloat(cleanNumberStr);
+      
+      if (isNaN(targetValue)) return;
+      
+      const prefix = text.substring(0, text.indexOf(rawNumberStr));
+      const suffix = text.substring(text.indexOf(rawNumberStr) + rawNumberStr.length);
+      const hasDecimals = rawNumberStr.includes('.');
+      
+      // Determinar decimales exactos
+      let fractionDigits = 0;
+      if (hasDecimals) {
+          const parts = rawNumberStr.split('.');
+          if (parts.length > 1) {
+              fractionDigits = parts[1].length;
+          }
+      }
+
+      // Default a 2 si es dinero general, sino lo que tenga
+      if (hasDecimals && fractionDigits === 0) fractionDigits = 2;
+
       // Crear objeto para animar
       const counter = { value: 0 };
       
       gsap.to(counter, {
         value: targetValue,
-        duration: 1.5,
-        ease: 'power2.out',
+        duration: 2.0, // Un poco más lento para mejor efecto premium
+        ease: 'power3.out',
         onUpdate: function() {
           let displayValue;
           if (hasDecimals) {
             displayValue = counter.value.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2
+              minimumFractionDigits: fractionDigits,
+              maximumFractionDigits: fractionDigits
             });
           } else {
             displayValue = Math.round(counter.value).toLocaleString('en-US');
           }
-          displayValue = displayValue.replace(/\s/g, ''); // Ensure no spaces
+          
           el.textContent = prefix + displayValue + suffix;
         }
       });
