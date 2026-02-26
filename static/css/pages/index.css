@@ -136,34 +136,10 @@
     box-shadow: none;
 }
 
-/* Mobile: header actions always visible as compact icon buttons */
+/* Mobile: hide header actions (Nuevo/Abonar available in global bottom nav) */
 @media (max-width: 1023px) {
-    .page-header {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-    }
     .header-actions {
-        display: flex !important;
-        gap: 8px;
-        flex-shrink: 0;
-    }
-    .header-actions .btn {
-        width: 42px;
-        height: 42px;
-        padding: 0;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .header-actions .btn .btn-label {
-        display: none;
-    }
-    .header-actions .btn svg {
-        width: 20px;
-        height: 20px;
+        display: none !important;
     }
     .premium-header-icon {
         display: none;
@@ -192,7 +168,8 @@
 }
 
 .header-actions {
-    display: flex;
+    display: none;
+    /* Hidden on mobile — Nuevo/Abonar already in global bottom nav */
     flex-wrap: wrap;
     gap: var(--space-3);
 }
