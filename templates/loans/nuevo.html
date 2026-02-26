@@ -1,559 +1,629 @@
-{% extends "base.html" %}
-{% block title %}Nuevo Préstamo{% endblock %}
-
-{% block head %}
+{% extends "base.html" %} {% block title %}Nuevo Préstamo{% endblock %} {% block
+head %}
 <!-- Custom Design for New Loan Page -->
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/nuevo.css') }}?v={{ static_version }}">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
-{% endblock %}
-
-{% block content %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/pages/nuevo.css') }}?v={{ static_version }}"
+/>
+<link
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+  rel="stylesheet"
+/>
+<link
+  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+  rel="stylesheet"
+/>
+{% endblock %} {% block content %}
 
 <main class="loan-container">
-    {% from "_mensajes_flash.html" import mostrar_mensajes %}
-    {{ mostrar_mensajes() }}
+  {% from "_mensajes_flash.html" import mostrar_mensajes %} {{
+  mostrar_mensajes() }}
 
-    <!-- Header -->
-    <div class="loan-header premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium animate-in">
-            <span class="material-symbols-outlined">add_circle</span>
-        </div>
-        <div class="animate-in">
-            <h1 class="loan-title" style="margin-bottom: 0;">Registrar Nuevo Préstamo</h1>
-            <p class="loan-subtitle">Ingrese los detalles del préstamo para calcular automáticamente los plazos.</p>
-        </div>
+  <!-- Header -->
+  <div class="loan-header premium-header-layout animate-in">
+    <div class="premium-header-icon icon-premium animate-in">
+      <span class="material-symbols-outlined">add_circle</span>
     </div>
+    <div class="animate-in">
+      <h1 class="loan-title" style="margin-bottom: 0">
+        Registrar Nuevo Préstamo
+      </h1>
+      <p class="loan-subtitle">
+        Ingrese los detalles del préstamo para calcular automáticamente los
+        plazos.
+      </p>
+    </div>
+  </div>
 
-    <div class="loan-grid">
-        <!-- LEFT COLUMN: FORM -->
-        <div class="loan-form-card">
-            <form method="post" autocomplete="off" id="loanForm" novalidate>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="loan-grid">
+    <!-- LEFT COLUMN: FORM -->
+    <div class="loan-form-card">
+      <form method="post" autocomplete="off" id="loanForm" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
-                <!-- Section 1: Client Info -->
-                <div class="loan-fields-group animate-in">
-                    <h3 class="loan-section-title">
-                        <span class="material-symbols-outlined">person</span>
-                        Información del Cliente
-                    </h3>
-                    
-                    <label class="loan-field-label" for="nombre">Nombre del Cliente</label>
-                    <div class="menu-field-wrapper">
-                        <input type="text" 
-                               id="nombre" 
-                               name="nombre" 
-                               class="loan-input" 
-                               placeholder="Ingrese el nombre completo" 
-                               required 
-                               autofocus
-                               value="{{ request.form.nombre if request.form.nombre is defined else '' }}">
-                    </div>
-                </div>
+        <!-- Section 1: Client Info -->
+        <div class="loan-fields-group animate-in">
+          <h3 class="loan-section-title">
+            <span class="material-symbols-outlined">person</span>
+            Información del Cliente
+          </h3>
 
-                <!-- Section 2: Loan Details -->
-                <div class="loan-fields-group animate-in">
-                    <h3 class="loan-section-title">
-                        <span class="material-symbols-outlined">payments</span>
-                        Detalles del Préstamo
-                    </h3>
-
-                    <div class="loan-row-2">
-                        <div>
-                            <label class="loan-field-label" for="monto">Monto del Préstamo</label>
-                            <div class="menu-field-wrapper">
-                                <span class="material-symbols-outlined loan-field-icon left">attach_money</span>
-                                <input type="number" 
-                                       id="monto" 
-                                       name="monto" 
-                                       class="loan-input has-icon-left" 
-                                       placeholder="0.00" 
-                                       step="0.01" 
-                                       min="1" 
-                                       required
-                                       value="{{ request.form.monto if request.form.monto is defined else '' }}">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="loan-field-label" for="interes">Tasa de Interés %</label>
-                            <div class="menu-field-wrapper">
-                                <span class="material-symbols-outlined loan-field-icon right">percent</span>
-                                <input type="number" 
-                                       id="interes" 
-                                       name="interes" 
-                                       class="loan-input has-icon-right" 
-                                       placeholder="Ej: 15.0" 
-                                       step="0.01" 
-                                       min="0" 
-                                       required
-                                       value="{{ request.form.interes if request.form.interes is defined else '' }}">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="loan-row-2" style="margin-top: 1.5rem;">
-                        <div>
-                            <label class="loan-field-label" for="fecha">Fecha del Préstamo</label>
-                            <div class="menu-field-wrapper">
-                                <input type="text" 
-                                       id="fecha" 
-                                       name="fecha" 
-                                       class="loan-input datepicker-shadcn" 
-                                       placeholder="Seleccionar fecha"
-                                       required
-                                       value="{{ request.form.fecha if request.form.fecha is defined else fecha_actual }}">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="loan-field-label" for="fecha_vencimiento">Primer Pago (Opcional)</label>
-                            <div class="menu-field-wrapper">
-                                <input type="text" 
-                                       id="fecha_vencimiento" 
-                                       name="fecha_vencimiento" 
-                                       class="loan-input datepicker-shadcn"
-                                       placeholder="Seleccionar fecha (opcional)"
-                                       value="{{ request.form.fecha_vencimiento if request.form.fecha_vencimiento is defined else '' }}">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section 3: Payment Terms -->
-                <div class="loan-fields-group animate-in">
-                    <h3 class="loan-section-title">
-                        <span class="material-symbols-outlined">update</span>
-                        Términos de Pago
-                    </h3>
-
-                    <div class="loan-row-2">
-                        <div>
-                            <label class="loan-field-label" for="frecuencia">Frecuencia de Pago</label>
-                            <div class="menu-field-wrapper">
-                                <span class="material-symbols-outlined loan-field-icon right">expand_more</span>
-                                <select id="frecuencia" name="frecuencia" class="loan-input has-icon-right" style="appearance: none; cursor: pointer;" required>
-                                    <option value="mensual" {% if request.form.frecuencia == 'mensual' %}selected{% endif %}>Mensual</option>
-                                    <option value="quincenal" {% if request.form.frecuencia == 'quincenal' %}selected{% endif %}>Quincenal</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="loan-field-label" for="cuotas">Número de Cuotas</label>
-                            <div class="menu-field-wrapper">
-                                <input type="number" 
-                                       id="cuotas" 
-                                       name="cuotas" 
-                                       class="loan-input" 
-                                       placeholder="Ej: 12 (Vacío = solo interés)" 
-                                       min="0"
-                                       value="{{ request.form.cuotas if request.form.cuotas is defined else '' }}">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section 4: Notes -->
-                <div class="loan-fields-group animate-in">
-                    <label class="loan-field-label" for="observaciones">Observaciones / Notas</label>
-                    <textarea id="observaciones" 
-                              name="observaciones" 
-                              class="loan-input loan-textarea" 
-                              placeholder="Agregue cualquier nota adicional sobre este préstamo...">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
-                </div>
-
-                <!-- Actions -->
-                <div class="loan-actions animate-in">
-                    <a href="{{ url_for('dashboard.index') }}" class="btn-cancel">Cancelar</a>
-                    <button type="submit" class="btn-register btn-shimmer">
-                        <span class="material-symbols-outlined">check</span>
-                        Registrar Préstamo
-                    </button>
-                </div>
-            </form>
+          <label class="loan-field-label" for="nombre"
+            >Nombre del Cliente</label
+          >
+          <div class="menu-field-wrapper">
+            <input
+              type="text"
+              id="nombre"
+              name="nombre"
+              class="loan-input"
+              placeholder="Ingrese el nombre completo"
+              required
+              autofocus
+              value="{{ request.form.nombre if request.form.nombre is defined else '' }}"
+            />
+          </div>
         </div>
 
-        <!-- RIGHT COLUMN: SUMMARY WIDGET -->
-        <div class="loan-summary-column animate-in">
-            <div class="loan-summary-card">
-                <div class="summary-header">
-                    <h3>Resumen del Préstamo</h3>
-                    <p>Detalles estimados basados en su entrada.</p>
-                </div>
+        <!-- Section 2: Loan Details -->
+        <div class="loan-fields-group animate-in">
+          <h3 class="loan-section-title">
+            <span class="material-symbols-outlined">payments</span>
+            Detalles del Préstamo
+          </h3>
 
-                <!-- Payment Highlight -->
-                <div class="payment-highlight dark-always animate-in">
-                    <div class="payment-glow"></div>
-                    <p class="payment-label">Cuota Estimada</p>
-                    <div class="payment-amount">
-                        <span class="currency">$</span>
-                        <span id="summary-payment">0.00</span>
-                    </div>
-                </div>
-
-                <!-- Breakdown -->
-                <div class="summary-breakdown">
-                    <div class="breakdown-row animate-in">
-                        <div class="breakdown-label">
-                            <div class="dot capital"></div>
-                            <span class="breakdown-text">Capital Total</span>
-                        </div>
-                        <span class="breakdown-value" id="summary-capital">$0.00</span>
-                    </div>
-                    <div class="breakdown-row animate-in">
-                        <div class="breakdown-label">
-                            <div class="dot interest"></div>
-                            <span class="breakdown-text">Interés Estimado</span>
-                        </div>
-                        <span class="breakdown-value highlight" id="summary-interest">+$0.00</span>
-                    </div>
-                    <div class="breakdown-row total-row animate-in">
-                        <span class="label">Total a Pagar</span>
-                        <span class="value" id="summary-total">$0.00</span>
-                    </div>
-                </div>
-
-                <!-- Info Box -->
-                <div class="info-box animate-in">
-                    <span class="material-symbols-outlined">info</span>
-                    <p class="info-text">
-                        Los cálculos son estimaciones. Los términos finales pueden variar según la fecha exacta de aprobación.
-                    </p>
-                </div>
+          <div class="loan-row-2">
+            <div>
+              <label class="loan-field-label" for="monto"
+                >Monto del Préstamo</label
+              >
+              <div class="menu-field-wrapper">
+                <span class="material-symbols-outlined loan-field-icon left"
+                  >attach_money</span
+                >
+                <input
+                  type="number"
+                  id="monto"
+                  name="monto"
+                  class="loan-input has-icon-left"
+                  placeholder="0.00"
+                  step="0.01"
+                  min="1"
+                  required
+                  value="{{ request.form.monto if request.form.monto is defined else '' }}"
+                />
+              </div>
             </div>
+            <div>
+              <label class="loan-field-label" for="interes"
+                >Tasa de Interés %</label
+              >
+              <div class="menu-field-wrapper">
+                <span class="material-symbols-outlined loan-field-icon right"
+                  >percent</span
+                >
+                <input
+                  type="number"
+                  id="interes"
+                  name="interes"
+                  class="loan-input has-icon-right"
+                  placeholder="Ej: 15.0"
+                  step="0.01"
+                  min="0"
+                  required
+                  value="{{ request.form.interes if request.form.interes is defined else '' }}"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="loan-row-2" style="margin-top: 1.5rem">
+            <div>
+              <label class="loan-field-label" for="fecha"
+                >Fecha del Préstamo</label
+              >
+              <div class="menu-field-wrapper">
+                <input
+                  type="date"
+                  id="fecha"
+                  name="fecha"
+                  class="loan-input"
+                  required
+                  value="{{ request.form.fecha if request.form.fecha is defined else fecha_actual }}"
+                />
+              </div>
+            </div>
+            <div>
+              <label class="loan-field-label" for="fecha_vencimiento"
+                >Primer Pago (Opcional)</label
+              >
+              <div class="menu-field-wrapper">
+                <input
+                  type="date"
+                  id="fecha_vencimiento"
+                  name="fecha_vencimiento"
+                  class="loan-input"
+                  value="{{ request.form.fecha_vencimiento if request.form.fecha_vencimiento is defined else '' }}"
+                />
+              </div>
+            </div>
+          </div>
         </div>
+
+        <!-- Section 3: Payment Terms -->
+        <div class="loan-fields-group animate-in">
+          <h3 class="loan-section-title">
+            <span class="material-symbols-outlined">update</span>
+            Términos de Pago
+          </h3>
+
+          <div class="loan-row-2">
+            <div>
+              <label class="loan-field-label" for="frecuencia"
+                >Frecuencia de Pago</label
+              >
+              <div class="menu-field-wrapper">
+                <span class="material-symbols-outlined loan-field-icon right"
+                  >expand_more</span
+                >
+                <select
+                  id="frecuencia"
+                  name="frecuencia"
+                  class="loan-input has-icon-right"
+                  style="appearance: none; cursor: pointer"
+                  required
+                >
+                  <option
+                    value="mensual"
+                    {%
+                    if
+                    request.form.frecuencia=""
+                    ="mensual"
+                    %}selected{%
+                    endif
+                    %}
+                  >
+                    Mensual
+                  </option>
+                  <option
+                    value="quincenal"
+                    {%
+                    if
+                    request.form.frecuencia=""
+                    ="quincenal"
+                    %}selected{%
+                    endif
+                    %}
+                  >
+                    Quincenal
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="loan-field-label" for="cuotas"
+                >Número de Cuotas</label
+              >
+              <div class="menu-field-wrapper">
+                <input
+                  type="number"
+                  id="cuotas"
+                  name="cuotas"
+                  class="loan-input"
+                  placeholder="Ej: 12 (Vacío = solo interés)"
+                  min="0"
+                  value="{{ request.form.cuotas if request.form.cuotas is defined else '' }}"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Notes -->
+        <div class="loan-fields-group animate-in">
+          <label class="loan-field-label" for="observaciones"
+            >Observaciones / Notas</label
+          >
+          <textarea
+            id="observaciones"
+            name="observaciones"
+            class="loan-input loan-textarea"
+            placeholder="Agregue cualquier nota adicional sobre este préstamo..."
+          >
+{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea
+          >
+        </div>
+
+        <!-- Actions -->
+        <div class="loan-actions animate-in">
+          <a href="{{ url_for('dashboard.index') }}" class="btn-cancel"
+            >Cancelar</a
+          >
+          <button type="submit" class="btn-register btn-shimmer">
+            <span class="material-symbols-outlined">check</span>
+            Registrar Préstamo
+          </button>
+        </div>
+      </form>
     </div>
+
+    <!-- RIGHT COLUMN: SUMMARY WIDGET -->
+    <div class="loan-summary-column animate-in">
+      <div class="loan-summary-card">
+        <div class="summary-header">
+          <h3>Resumen del Préstamo</h3>
+          <p>Detalles estimados basados en su entrada.</p>
+        </div>
+
+        <!-- Payment Highlight -->
+        <div class="payment-highlight dark-always animate-in">
+          <div class="payment-glow"></div>
+          <p class="payment-label">Cuota Estimada</p>
+          <div class="payment-amount">
+            <span class="currency">$</span>
+            <span id="summary-payment">0.00</span>
+          </div>
+        </div>
+
+        <!-- Breakdown -->
+        <div class="summary-breakdown">
+          <div class="breakdown-row animate-in">
+            <div class="breakdown-label">
+              <div class="dot capital"></div>
+              <span class="breakdown-text">Capital Total</span>
+            </div>
+            <span class="breakdown-value" id="summary-capital">$0.00</span>
+          </div>
+          <div class="breakdown-row animate-in">
+            <div class="breakdown-label">
+              <div class="dot interest"></div>
+              <span class="breakdown-text">Interés Estimado</span>
+            </div>
+            <span class="breakdown-value highlight" id="summary-interest"
+              >+$0.00</span
+            >
+          </div>
+          <div class="breakdown-row total-row animate-in">
+            <span class="label">Total a Pagar</span>
+            <span class="value" id="summary-total">$0.00</span>
+          </div>
+        </div>
+
+        <!-- Info Box -->
+        <div class="info-box animate-in">
+          <span class="material-symbols-outlined">info</span>
+          <p class="info-text">
+            Los cálculos son estimaciones. Los términos finales pueden variar
+            según la fecha exacta de aprobación.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
 </main>
-    <!-- Projection Modal -->
-    <div id="projection-modal" class="modal-overlay">
-        <div class="modal-content glass-premium">
-            <div class="modal-header">
-                <div class="modal-title-wrapper">
-                    <span class="material-symbols-outlined modal-icon">calendar_month</span>
-                    <h2 class="modal-title">Proyección de Cuotas</h2>
-                </div>
-                <button class="modal-close" aria-label="Cerrar modal">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div class="table-container">
-                    <table class="projection-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Fecha</th>
-                                <th>Capital</th>
-                                <th>Interés</th>
-                                <th>Cuota</th>
-                                <th>Saldo</th>
-                            </tr>
-                        </thead>
-                        <tbody id="projection-tbody">
-                            <!-- JS populated -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <p class="projection-disclaimer">
-                    <span class="material-symbols-outlined">info</span>
-                    Esta proyección es informativa y puede variar según la fecha real de desembolso.
-                </p>
-                <!-- Mobile only close button -->
-                <button class="btn-mobile-close" onclick="closeModal()">
-                    Cerrar Proyección
-                </button>
-            </div>
-        </div>
+<!-- Projection Modal -->
+<div id="projection-modal" class="modal-overlay">
+  <div class="modal-content glass-premium">
+    <div class="modal-header">
+      <div class="modal-title-wrapper">
+        <span class="material-symbols-outlined modal-icon">calendar_month</span>
+        <h2 class="modal-title">Proyección de Cuotas</h2>
+      </div>
+      <button class="modal-close" aria-label="Cerrar modal">
+        <span class="material-symbols-outlined">close</span>
+      </button>
     </div>
+    <div class="modal-body">
+      <div class="table-container">
+        <table class="projection-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Fecha</th>
+              <th>Capital</th>
+              <th>Interés</th>
+              <th>Cuota</th>
+              <th>Saldo</th>
+            </tr>
+          </thead>
+          <tbody id="projection-tbody">
+            <!-- JS populated -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <p class="projection-disclaimer">
+        <span class="material-symbols-outlined">info</span>
+        Esta proyección es informativa y puede variar según la fecha real de
+        desembolso.
+      </p>
+      <!-- Mobile only close button -->
+      <button class="btn-mobile-close" onclick="closeModal()">
+        Cerrar Proyección
+      </button>
+    </div>
+  </div>
+</div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Elements
-        const inputs = {
-            monto: document.getElementById('monto'),
-            interes: document.getElementById('interes'),
-            cuotas: document.getElementById('cuotas'),
-            frecuencia: document.getElementById('frecuencia')
-        };
+  document.addEventListener("DOMContentLoaded", function () {
+    // Elements
+    const inputs = {
+      monto: document.getElementById("monto"),
+      interes: document.getElementById("interes"),
+      cuotas: document.getElementById("cuotas"),
+      frecuencia: document.getElementById("frecuencia"),
+    };
 
-        const display = {
-            payment: document.getElementById('summary-payment'),
-            capital: document.getElementById('summary-capital'),
-            interestStatement: document.getElementById('summary-interest'),
-            total: document.getElementById('summary-total')
-        };
-        
-        // Modal Elements
-        const modal = document.getElementById('projection-modal');
-        const modalBody = modal.querySelector('.modal-body'); // Select body for scrolling
-        const closeBtn = modal.querySelector('.modal-close');
-        
-        // Expose close function globally for the new button
-        window.closeModal = () => {
-            modal.classList.remove('active');
-            const content = modal.querySelector('.modal-content');
-            if(content) content.classList.remove('active-scale');
-        };
+    const display = {
+      payment: document.getElementById("summary-payment"),
+      capital: document.getElementById("summary-capital"),
+      interestStatement: document.getElementById("summary-interest"),
+      total: document.getElementById("summary-total"),
+    };
 
-        function formatMoney(amount) {
-            return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    // Modal Elements
+    const modal = document.getElementById("projection-modal");
+    const modalBody = modal.querySelector(".modal-body"); // Select body for scrolling
+    const closeBtn = modal.querySelector(".modal-close");
+
+    // Expose close function globally for the new button
+    window.closeModal = () => {
+      modal.classList.remove("active");
+      const content = modal.querySelector(".modal-content");
+      if (content) content.classList.remove("active-scale");
+    };
+
+    function formatMoney(amount) {
+      return amount.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+
+    function calculate() {
+      const monto = parseFloat(inputs.monto.value) || 0;
+      const tasaMensual = parseFloat(inputs.interes.value) || 0;
+      const cuotasInput = inputs.cuotas.value.trim();
+      const cuotas = parseInt(cuotasInput) || 0;
+
+      // Si no hay monto o tasa, no calculamos nada
+      if (monto === 0 || tasaMensual === 0) {
+        updateDisplay(0, monto, 0, 0, cuotas);
+        return;
+      }
+
+      let pagoPeriodico = 0;
+      let totalInteres = 0;
+      let totalPagar = 0;
+
+      const periodosPorMes = inputs.frecuencia.value === "quincenal" ? 2 : 1;
+      const r = tasaMensual / 100 / periodosPorMes;
+
+      // Lógica de cálculo: Amortización a Capital Constante (Método Alemán)
+      // Capital Fijo = Monto / N
+      // Interés = Saldo * Tasa
+      // Cuota = Capital Fijo + Interés (Decreciente)
+
+      if (cuotas > 1) {
+        const capitalFijo = monto / cuotas;
+        let saldoSimulado = monto;
+        totalInteres = 0;
+
+        // Simular toda la tabla para obtener el interés exacto total
+        for (let i = 0; i < cuotas; i++) {
+          const interesPeriodo = saldoSimulado * r;
+          totalInteres += interesPeriodo;
+          saldoSimulado -= capitalFijo;
         }
 
-        function calculate() {
-            const monto = parseFloat(inputs.monto.value) || 0;
-            const tasaMensual = parseFloat(inputs.interes.value) || 0;
-            const cuotasInput = inputs.cuotas.value.trim();
-            const cuotas = parseInt(cuotasInput) || 0;
-            
-            // Si no hay monto o tasa, no calculamos nada
-            if (monto === 0 || tasaMensual === 0) {
-                updateDisplay(0, monto, 0, 0, cuotas);
-                return;
-            }
+        totalPagar = monto + totalInteres;
+        // Cuota Promedio para el Resumen = Total / N
+        pagoPeriodico = totalPagar / cuotas;
+      } else if (cuotas === 1) {
+        // UN PAGO ÚNICO: El total es monto + 1 periodo de interés
+        totalInteres = monto * r;
+        totalPagar = monto + totalInteres;
+        pagoPeriodico = totalPagar;
+      } else {
+        // SOLO INTERÉS (Cuotas = 0)
+        pagoPeriodico = monto * r;
+        totalInteres = 0; // Indeterminado total
+        totalPagar = monto;
+      }
 
-            let pagoPeriodico = 0;
-            let totalInteres = 0;
-            let totalPagar = 0;
+      updateDisplay(pagoPeriodico, monto, totalInteres, totalPagar, cuotas);
+      generateSchedule(monto, tasaMensual, cuotas, inputs.frecuencia.value);
+    }
 
-            const periodosPorMes = inputs.frecuencia.value === 'quincenal' ? 2 : 1;
-            const r = (tasaMensual / 100) / periodosPorMes;
+    // Native date inputs — no JS initialization needed
 
-            // Lógica de cálculo: Amortización a Capital Constante (Método Alemán)
-            // Capital Fijo = Monto / N
-            // Interés = Saldo * Tasa
-            // Cuota = Capital Fijo + Interés (Decreciente)
-            
-            if (cuotas > 1) {
-                const capitalFijo = monto / cuotas;
-                let saldoSimulado = monto;
-                totalInteres = 0;
-                
-                // Simular toda la tabla para obtener el interés exacto total
-                for (let i = 0; i < cuotas; i++) {
-                    const interesPeriodo = saldoSimulado * r;
-                    totalInteres += interesPeriodo;
-                    saldoSimulado -= capitalFijo;
-                }
-                
-                totalPagar = monto + totalInteres;
-                // Cuota Promedio para el Resumen = Total / N
-                pagoPeriodico = totalPagar / cuotas;
+    // Initialize
+    calculate();
 
-            } else if (cuotas === 1) {
-                // UN PAGO ÚNICO: El total es monto + 1 periodo de interés
-                totalInteres = monto * r;
-                totalPagar = monto + totalInteres;
-                pagoPeriodico = totalPagar;
-            } else {
-                // SOLO INTERÉS (Cuotas = 0)
-                pagoPeriodico = monto * r;
-                totalInteres = 0; // Indeterminado total
-                totalPagar = monto; 
-            }
+    function updateDisplay(payment, capital, interest, total, nCuotas) {
+      const highlightBox = document.querySelector(".payment-highlight");
+      const labelEl = highlightBox
+        ? highlightBox.querySelector(".payment-label")
+        : null;
+      const targetEl = display.payment;
 
-            updateDisplay(pagoPeriodico, monto, totalInteres, totalPagar, cuotas);
-            generateSchedule(monto, tasaMensual, cuotas, inputs.frecuencia.value);
+      if (labelEl) {
+        if (nCuotas >= 2) {
+          labelEl.textContent = "Cuota Estimada";
+          highlightBox.classList.remove("solo-interes");
+          highlightBox.style.cursor = "pointer";
+          highlightBox.title = "Ver cronograma de pagos";
+        } else if (nCuotas === 1) {
+          labelEl.textContent = "Total a Liquidar";
+          highlightBox.classList.remove("solo-interes");
+          highlightBox.style.cursor = "default";
+        } else {
+          labelEl.textContent = "Interés por Periodo";
+          highlightBox.classList.add("solo-interes");
+          highlightBox.style.cursor = "default";
+        }
+      }
+
+      // Fallback immediate update
+      targetEl.textContent = formatMoney(payment);
+
+      // Simple, robust update without GSAP risks for now
+      targetEl.textContent = formatMoney(payment);
+
+      // Visual feedback via CSS class instead of JS animation
+      if (labelEl && payment > 0) {
+        highlightBox.classList.remove("pulse-animation");
+        void highlightBox.offsetWidth; // Trigger reflow
+        highlightBox.classList.add("pulse-animation");
+      }
+
+      display.capital.textContent = "$" + formatMoney(capital);
+
+      if (nCuotas >= 1) {
+        display.interestStatement.textContent =
+          interest > 0 ? "+$" + formatMoney(interest) : "$0.00";
+        display.total.textContent = "$" + formatMoney(total);
+        display.interestStatement.style.fontStyle = "normal";
+        display.interestStatement.style.opacity = "1";
+      } else {
+        display.interestStatement.textContent = "Al finalizar";
+        display.interestStatement.style.fontStyle = "italic";
+        display.interestStatement.style.opacity = "0.7";
+        display.total.textContent = "$" + formatMoney(capital) + " + Int.";
+      }
+    }
+
+    function generateSchedule(monto, tasaMensual, nCuotas, frecuencia) {
+      const tbody = document.getElementById("projection-tbody");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+
+      if (nCuotas < 2) return;
+
+      const periodosPorMes = frecuencia === "quincenal" ? 2 : 1;
+      const r = tasaMensual / 100 / periodosPorMes;
+
+      // Capital fijo por cuota
+      const capitalFijo = monto / nCuotas;
+
+      let saldo = monto;
+      let fechaBase = new Date(
+        document.getElementById("fecha").value || new Date(),
+      );
+
+      for (let i = 1; i <= nCuotas; i++) {
+        const interes = saldo * r;
+        const cuotaReal = capitalFijo + interes; // Cuota decreciente
+        const capital = capitalFijo;
+        saldo -= capital;
+
+        // Asegurar saldo 0 al final por redondeo
+        if (i === nCuotas && Math.abs(saldo) < 1) saldo = 0;
+
+        // Calcular fecha siguiente
+        if (frecuencia === "quincenal") {
+          fechaBase.setDate(fechaBase.getDate() + 15);
+        } else {
+          fechaBase.setMonth(fechaBase.getMonth() + 1);
         }
 
-        // Initialize Flatpickr (Shadcn Style)
-        if (typeof flatpickr !== 'undefined') {
-            flatpickr(".datepicker-shadcn", {
-                locale: "es",
-                dateFormat: "Y-m-d",
-                altInput: true,
-                altFormat: "F j, Y",
-                monthSelectorType: 'dropdown',
-                yearSelectorType: 'dropdown',
-                animate: true,
-                disableMobile: true, // FORCE Custom UI always
-                onReady: function(selectedDates, dateStr, instance) {
-                    if(instance.calendarContainer) {
-                        instance.calendarContainer.classList.add("animate");
-                    }
-                }
-            });
-        }
-
-        // Initialize
-        calculate();
-
-        function updateDisplay(payment, capital, interest, total, nCuotas) {
-            const highlightBox = document.querySelector('.payment-highlight');
-            const labelEl = highlightBox ? highlightBox.querySelector('.payment-label') : null;
-            const targetEl = display.payment;
-            
-            if (labelEl) {
-                if (nCuotas >= 2) {
-                    labelEl.textContent = "Cuota Estimada";
-                    highlightBox.classList.remove('solo-interes');
-                    highlightBox.style.cursor = 'pointer';
-                    highlightBox.title = "Ver cronograma de pagos";
-                } else if (nCuotas === 1) {
-                    labelEl.textContent = "Total a Liquidar";
-                    highlightBox.classList.remove('solo-interes');
-                    highlightBox.style.cursor = 'default';
-                } else {
-                    labelEl.textContent = "Interés por Periodo";
-                    highlightBox.classList.add('solo-interes');
-                    highlightBox.style.cursor = 'default';
-                }
-            }
-
-            // Fallback immediate update
-            targetEl.textContent = formatMoney(payment);
-
-            // Simple, robust update without GSAP risks for now
-            targetEl.textContent = formatMoney(payment);
-            
-            // Visual feedback via CSS class instead of JS animation
-            if (labelEl && payment > 0) {
-                highlightBox.classList.remove('pulse-animation');
-                void highlightBox.offsetWidth; // Trigger reflow
-                highlightBox.classList.add('pulse-animation');
-            }
-
-            display.capital.textContent = "$" + formatMoney(capital);
-            
-            if (nCuotas >= 1) {
-                display.interestStatement.textContent = interest > 0 ? "+$" + formatMoney(interest) : "$0.00";
-                display.total.textContent = "$" + formatMoney(total);
-                display.interestStatement.style.fontStyle = "normal";
-                display.interestStatement.style.opacity = "1";
-            } else {
-                display.interestStatement.textContent = "Al finalizar";
-                display.interestStatement.style.fontStyle = "italic";
-                display.interestStatement.style.opacity = "0.7";
-                display.total.textContent = "$" + formatMoney(capital) + " + Int.";
-            }
-        }
-
-        function generateSchedule(monto, tasaMensual, nCuotas, frecuencia) {
-            const tbody = document.getElementById('projection-tbody');
-            if (!tbody) return;
-            tbody.innerHTML = '';
-            
-            if (nCuotas < 2) return;
-
-            const periodosPorMes = frecuencia === 'quincenal' ? 2 : 1;
-            const r = (tasaMensual / 100) / periodosPorMes;
-            
-            // Capital fijo por cuota
-            const capitalFijo = monto / nCuotas;
-            
-            let saldo = monto;
-            let fechaBase = new Date(document.getElementById('fecha').value || new Date());
-            
-            for (let i = 1; i <= nCuotas; i++) {
-                const interes = saldo * r;
-                const cuotaReal = capitalFijo + interes; // Cuota decreciente
-                const capital = capitalFijo;
-                saldo -= capital;
-                
-                // Asegurar saldo 0 al final por redondeo
-                if (i === nCuotas && Math.abs(saldo) < 1) saldo = 0;
-
-                // Calcular fecha siguiente
-                if (frecuencia === 'quincenal') {
-                    fechaBase.setDate(fechaBase.getDate() + 15);
-                } else {
-                    fechaBase.setMonth(fechaBase.getMonth() + 1);
-                }
-
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
                     <td>${i}</td>
-                    <td>${fechaBase.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
+                    <td>${fechaBase.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" })}</td>
                     <td>$${formatMoney(capital)}</td>
                     <td>$${formatMoney(interes)}</td>
                     <td>$${formatMoney(cuotaReal)}</td>
                     <td>$${formatMoney(Math.max(0, saldo))}</td>
                 `;
-                tbody.appendChild(tr);
-            }
+        tbody.appendChild(tr);
+      }
+    }
+
+    // Modal Logic
+    // Modal Logic
+    // Variables modal, modalBody, closeBtn are already defined above.
+    const highlightBox = document.querySelector(".payment-highlight");
+
+    highlightBox.addEventListener("click", () => {
+      const nCuotas = parseInt(inputs.cuotas.value) || 0;
+      if (nCuotas >= 2) {
+        modal.classList.add("active");
+        const content = modal.querySelector(".modal-content");
+        if (content) content.classList.add("active-scale");
+
+        // Ensure scroll to top happens after activation
+        setTimeout(() => {
+          if (modalBody) modalBody.scrollTop = 0;
+        }, 50);
+      }
+    });
+
+    const closeModal = () => {
+      modal.classList.remove("active");
+      const content = modal.querySelector(".modal-content");
+      if (content) content.classList.remove("active-scale");
+    };
+
+    closeBtn.addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    // Listeners
+    Object.values(inputs).forEach((input) => {
+      input.addEventListener("input", calculate);
+      input.addEventListener("change", calculate);
+    });
+
+    // Initialize
+    calculate();
+
+    // ==================================================================
+    // OFFLINE FORM SUBMISSION
+    // ==================================================================
+
+    const loanForm = document.getElementById("loanForm");
+
+    // Variable para controlar estado offline verificado
+    let isVerifiedOffline = false;
+
+    // Función REAL para verificar conexión (hace un fetch)
+    async function checkRealConnection() {
+      try {
+        // Intentar fetch a un endpoint ligero del servidor
+        const response = await fetch("/api/ping", {
+          method: "GET",
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" },
+        });
+
+        if (response.ok) {
+          console.log("[Offline Form] Conexión REAL verificada");
+          isVerifiedOffline = false;
+          hideOfflineNotice();
+          if (loanForm) loanForm.classList.remove("form-offline-mode");
+          return true;
         }
+      } catch (e) {
+        console.log("[Offline Form] Sin conexión REAL:", e.message);
+        isVerifiedOffline = true;
+        showOfflineNotice();
+        if (loanForm) loanForm.classList.add("form-offline-mode");
+        return false;
+      }
+      return false;
+    }
 
-        // Modal Logic
-        // Modal Logic
-        // Variables modal, modalBody, closeBtn are already defined above.
-        const highlightBox = document.querySelector('.payment-highlight');
+    // Función para mostrar aviso de modo offline
+    function showOfflineNotice() {
+      if (document.querySelector(".offline-notice")) return;
 
-        highlightBox.addEventListener('click', () => {
-            const nCuotas = parseInt(inputs.cuotas.value) || 0;
-            if (nCuotas >= 2) {
-                modal.classList.add('active');
-                const content = modal.querySelector('.modal-content');
-                if(content) content.classList.add('active-scale');
-
-                // Ensure scroll to top happens after activation
-                setTimeout(() => {
-                    if(modalBody) modalBody.scrollTop = 0;
-                }, 50);
-            }
-        });
-
-        const closeModal = () => {
-            modal.classList.remove('active');
-            const content = modal.querySelector('.modal-content');
-            if(content) content.classList.remove('active-scale');
-        };
-
-        closeBtn.addEventListener('click', closeModal);
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) closeModal();
-        });
-
-        // Listeners
-        Object.values(inputs).forEach(input => {
-            input.addEventListener('input', calculate);
-            input.addEventListener('change', calculate);
-        });
-
-        // Initialize
-        calculate();
-        
-        // ==================================================================
-        // OFFLINE FORM SUBMISSION
-        // ==================================================================
-        
-        const loanForm = document.getElementById('loanForm');
-        
-        // Variable para controlar estado offline verificado
-        let isVerifiedOffline = false;
-        
-        // Función REAL para verificar conexión (hace un fetch)
-        async function checkRealConnection() {
-            try {
-                // Intentar fetch a un endpoint ligero del servidor
-                const response = await fetch('/api/ping', {
-                    method: 'GET',
-                    cache: 'no-store',
-                    headers: { 'Cache-Control': 'no-cache' }
-                });
-                
-                if (response.ok) {
-                    console.log('[Offline Form] Conexión REAL verificada');
-                    isVerifiedOffline = false;
-                    hideOfflineNotice();
-                    if(loanForm) loanForm.classList.remove('form-offline-mode');
-                    return true;
-                }
-            } catch (e) {
-                console.log('[Offline Form] Sin conexión REAL:', e.message);
-                isVerifiedOffline = true;
-                showOfflineNotice();
-                if(loanForm) loanForm.classList.add('form-offline-mode');
-                return false;
-            }
-            return false;
-        }
-
-        // Función para mostrar aviso de modo offline
-        function showOfflineNotice() {
-            if (document.querySelector('.offline-notice')) return;
-            
-            const notice = document.createElement('div');
-            notice.className = 'offline-notice';
-            notice.innerHTML = `
+      const notice = document.createElement("div");
+      notice.className = "offline-notice";
+      notice.innerHTML = `
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="1" y1="1" x2="23" y2="23"/>
                     <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
@@ -565,141 +635,157 @@
                 </svg>
                 <span><strong>Modo Offline:</strong> El préstamo se guardará localmente y se sincronizará cuando vuelva la conexión.</span>
             `;
-            
-            const header = document.querySelector('.loan-header');
-            if (header) {
-                header.after(notice);
-            }
+
+      const header = document.querySelector(".loan-header");
+      if (header) {
+        header.after(notice);
+      }
+    }
+
+    function hideOfflineNotice() {
+      document.querySelectorAll(".offline-notice").forEach((n) => n.remove());
+    }
+
+    // Listeners de conexión - re-verificar cuando cambie
+    window.addEventListener("online", () =>
+      setTimeout(checkRealConnection, 500),
+    );
+    window.addEventListener("offline", () => {
+      isVerifiedOffline = true;
+      showOfflineNotice();
+      if (loanForm) loanForm.classList.add("form-offline-mode");
+    });
+
+    // Limpiar cualquier barra residual y verificar conexión real
+    hideOfflineNotice();
+    if (loanForm) loanForm.classList.remove("form-offline-mode");
+    checkRealConnection();
+
+    // Interceptar envío del formulario cuando está offline
+    loanForm.addEventListener("submit", async function (e) {
+      // Si está online, dejar que el formulario se envíe normalmente
+      if (navigator.onLine) {
+        return true;
+      }
+
+      // Prevenir envío normal
+      e.preventDefault();
+
+      // Verificar que OfflineStore esté disponible
+      if (typeof OfflineStore === "undefined") {
+        alert(
+          "Error: Sistema offline no disponible. Intente recargar la página.",
+        );
+        return false;
+      }
+
+      // Recoger datos del formulario
+      const formData = {
+        nombre_cliente: document.getElementById("nombre").value.trim(),
+        monto: parseFloat(document.getElementById("monto").value) || 0,
+        interes: parseFloat(document.getElementById("interes").value) || 0,
+        fecha: document.getElementById("fecha").value,
+        fecha_vencimiento:
+          document.getElementById("fecha_vencimiento").value || null,
+        frecuencia_pago: document.getElementById("frecuencia").value,
+        cuotas: parseInt(document.getElementById("cuotas").value) || 0,
+        observaciones: document.getElementById("observaciones").value.trim(),
+      };
+
+      // Validar campos requeridos
+      if (!formData.nombre_cliente) {
+        if (typeof OfflineUI !== "undefined") {
+          OfflineUI.showToast(
+            "Por favor ingrese el nombre del cliente",
+            "error",
+          );
+        } else {
+          alert("Por favor ingrese el nombre del cliente");
         }
-        
-        function hideOfflineNotice() {
-            document.querySelectorAll('.offline-notice').forEach(n => n.remove());
+        document.getElementById("nombre").focus();
+        return false;
+      }
+
+      if (formData.monto <= 0) {
+        if (typeof OfflineUI !== "undefined") {
+          OfflineUI.showToast("Por favor ingrese un monto válido", "error");
+        } else {
+          alert("Por favor ingrese un monto válido");
         }
-        
-        // Listeners de conexión - re-verificar cuando cambie
-        window.addEventListener('online', () => setTimeout(checkRealConnection, 500));
-        window.addEventListener('offline', () => {
-            isVerifiedOffline = true;
-            showOfflineNotice();
-            if(loanForm) loanForm.classList.add('form-offline-mode');
-        });
-        
-        // Limpiar cualquier barra residual y verificar conexión real
-        hideOfflineNotice();
-        if(loanForm) loanForm.classList.remove('form-offline-mode');
-        checkRealConnection();
-        
-        // Interceptar envío del formulario cuando está offline
-        loanForm.addEventListener('submit', async function(e) {
-            // Si está online, dejar que el formulario se envíe normalmente
-            if (navigator.onLine) {
-                return true;
-            }
-            
-            // Prevenir envío normal
-            e.preventDefault();
-            
-            // Verificar que OfflineStore esté disponible
-            if (typeof OfflineStore === 'undefined') {
-                alert('Error: Sistema offline no disponible. Intente recargar la página.');
-                return false;
-            }
-            
-            // Recoger datos del formulario
-            const formData = {
-                nombre_cliente: document.getElementById('nombre').value.trim(),
-                monto: parseFloat(document.getElementById('monto').value) || 0,
-                interes: parseFloat(document.getElementById('interes').value) || 0,
-                fecha: document.getElementById('fecha').value,
-                fecha_vencimiento: document.getElementById('fecha_vencimiento').value || null,
-                frecuencia_pago: document.getElementById('frecuencia').value,
-                cuotas: parseInt(document.getElementById('cuotas').value) || 0,
-                observaciones: document.getElementById('observaciones').value.trim()
-            };
-            
-            // Validar campos requeridos
-            if (!formData.nombre_cliente) {
-                if (typeof OfflineUI !== 'undefined') {
-                    OfflineUI.showToast('Por favor ingrese el nombre del cliente', 'error');
-                } else {
-                    alert('Por favor ingrese el nombre del cliente');
-                }
-                document.getElementById('nombre').focus();
-                return false;
-            }
-            
-            if (formData.monto <= 0) {
-                if (typeof OfflineUI !== 'undefined') {
-                    OfflineUI.showToast('Por favor ingrese un monto válido', 'error');
-                } else {
-                    alert('Por favor ingrese un monto válido');
-                }
-                document.getElementById('monto').focus();
-                return false;
-            }
-            
-            if (formData.interes < 0) {
-                if (typeof OfflineUI !== 'undefined') {
-                    OfflineUI.showToast('La tasa de interés no puede ser negativa', 'error');
-                } else {
-                    alert('La tasa de interés no puede ser negativa');
-                }
-                document.getElementById('interes').focus();
-                return false;
-            }
-            
-            if (!formData.fecha) {
-                if (typeof OfflineUI !== 'undefined') {
-                    OfflineUI.showToast('Por favor seleccione la fecha del préstamo', 'error');
-                } else {
-                    alert('Por favor seleccione la fecha del préstamo');
-                }
-                document.getElementById('fecha').focus();
-                return false;
-            }
-            
-            try {
-                // Encolar la operación para sincronización
-                const operation = await OfflineStore.queueOperation(
-                    OfflineStore.OPERATION_TYPES.CREATE_LOAN,
-                    formData,
-                    { formUrl: window.location.pathname }
-                );
-                
-                console.log('[Offline] Préstamo encolado para sincronización:', operation);
-                
-                // Mostrar confirmación
-                showOfflineSavedConfirmation(formData);
-                
-            } catch (error) {
-                console.error('[Offline] Error guardando préstamo:', error);
-                if (typeof OfflineUI !== 'undefined') {
-                    OfflineUI.showToast('Error guardando el préstamo offline', 'error');
-                } else {
-                    alert('Error guardando el préstamo. Por favor intente de nuevo.');
-                }
-            }
-            
-            return false;
-        });
-        
-        // Mostrar confirmación de guardado offline
-        function showOfflineSavedConfirmation(data) {
-            const container = document.querySelector('.loan-container');
-            if (!container) return;
-            
-            // Ocultar el formulario
-            const formCard = document.querySelector('.loan-form-card');
-            const summaryCard = document.querySelector('.loan-summary-column');
-            if (formCard) formCard.style.display = 'none';
-            if (summaryCard) summaryCard.style.display = 'none';
-            
-            // Crear confirmación
-            const confirmation = document.createElement('div');
-            confirmation.className = 'offline-saved-notice';
-            confirmation.style.maxWidth = '500px';
-            confirmation.style.margin = '2rem auto';
-            confirmation.innerHTML = `
+        document.getElementById("monto").focus();
+        return false;
+      }
+
+      if (formData.interes < 0) {
+        if (typeof OfflineUI !== "undefined") {
+          OfflineUI.showToast(
+            "La tasa de interés no puede ser negativa",
+            "error",
+          );
+        } else {
+          alert("La tasa de interés no puede ser negativa");
+        }
+        document.getElementById("interes").focus();
+        return false;
+      }
+
+      if (!formData.fecha) {
+        if (typeof OfflineUI !== "undefined") {
+          OfflineUI.showToast(
+            "Por favor seleccione la fecha del préstamo",
+            "error",
+          );
+        } else {
+          alert("Por favor seleccione la fecha del préstamo");
+        }
+        document.getElementById("fecha").focus();
+        return false;
+      }
+
+      try {
+        // Encolar la operación para sincronización
+        const operation = await OfflineStore.queueOperation(
+          OfflineStore.OPERATION_TYPES.CREATE_LOAN,
+          formData,
+          { formUrl: window.location.pathname },
+        );
+
+        console.log(
+          "[Offline] Préstamo encolado para sincronización:",
+          operation,
+        );
+
+        // Mostrar confirmación
+        showOfflineSavedConfirmation(formData);
+      } catch (error) {
+        console.error("[Offline] Error guardando préstamo:", error);
+        if (typeof OfflineUI !== "undefined") {
+          OfflineUI.showToast("Error guardando el préstamo offline", "error");
+        } else {
+          alert("Error guardando el préstamo. Por favor intente de nuevo.");
+        }
+      }
+
+      return false;
+    });
+
+    // Mostrar confirmación de guardado offline
+    function showOfflineSavedConfirmation(data) {
+      const container = document.querySelector(".loan-container");
+      if (!container) return;
+
+      // Ocultar el formulario
+      const formCard = document.querySelector(".loan-form-card");
+      const summaryCard = document.querySelector(".loan-summary-column");
+      if (formCard) formCard.style.display = "none";
+      if (summaryCard) summaryCard.style.display = "none";
+
+      // Crear confirmación
+      const confirmation = document.createElement("div");
+      confirmation.className = "offline-saved-notice";
+      confirmation.style.maxWidth = "500px";
+      confirmation.style.margin = "2rem auto";
+      confirmation.innerHTML = `
                 <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
                     <polyline points="22 4 12 14.01 9 11.01"/>
@@ -717,13 +803,13 @@
                     </a>
                 </div>
             `;
-            
-            container.appendChild(confirmation);
-            
-            // Scroll a la confirmación
-            confirmation.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    });
+
+      container.appendChild(confirmation);
+
+      // Scroll a la confirmación
+      confirmation.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
 </script>
 
 {% endblock %}

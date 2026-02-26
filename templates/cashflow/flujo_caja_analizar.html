@@ -53,7 +53,7 @@
                                 <span class="material-symbols-outlined">calendar_today</span>
                                 Fecha de Entrega <span class="optional-label">opcional</span>
                             </label>
-                            <input type="text" id="fecha_entrega" name="fecha_entrega" class="analyze-form__input datepicker-shadcn input-focus"
+                            <input type="date" id="fecha_entrega" name="fecha_entrega" class="analyze-form__input input-focus"
                                    value="{{ request.form.fecha_entrega if request.form.fecha_entrega is defined else '' }}">
                             <p class="analyze-form__help">
                                 <span class="material-symbols-outlined">info</span>

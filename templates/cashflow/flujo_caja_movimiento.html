@@ -1,373 +1,518 @@
-{% extends 'base.html' %}
-{% block title %}Registrar Movimiento Proyectado{% endblock %}
-
-{% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/flujo_caja_movimiento.css') }}?v={{ static_version }}">
-{% endblock %}
-
-{% block content %}
+{% extends 'base.html' %} {% block title %}Registrar Movimiento Proyectado{%
+endblock %} {% block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/pages/flujo_caja_movimiento.css') }}?v={{ static_version }}"
+/>
+{% endblock %} {% block content %}
 <main class="movement-page">
-    <!-- HEADER UNIFICADO -->
-    <header class="premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium">
-            <span class="material-symbols-outlined">add_circle</span>
-        </div>
-        <div class="premium-header-content">
-            <h1 class="page-title">Registrar Movimiento</h1>
-            <p class="page-subtitle">Añade ingresos o egresos futuros para una proyección más precisa.</p>
-        </div>
-    </header>
+  <!-- HEADER UNIFICADO -->
+  <header class="premium-header-layout animate-in">
+    <div class="premium-header-icon icon-premium">
+      <span class="material-symbols-outlined">add_circle</span>
+    </div>
+    <div class="premium-header-content">
+      <h1 class="page-title">Registrar Movimiento</h1>
+      <p class="page-subtitle">
+        Añade ingresos o egresos futuros para una proyección más precisa.
+      </p>
+    </div>
+  </header>
 
-    {% from "_mensajes_flash.html" import mostrar_mensajes %}
-    {{ mostrar_mensajes() }}
+  {% from "_mensajes_flash.html" import mostrar_mensajes %} {{
+  mostrar_mensajes() }}
 
-    <div class="movement-layout">
-        <!-- FORMULARIO PRINCIPAL -->
-        <section class="movement-form-card card-premium animate-in">
-            <form id="movementForm" method="post" autocomplete="off" class="movement-form" novalidate>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                
-                <fieldset class="movement-form__section animate-in">
-                    <legend class="movement-form__legend">
-                        <span class="material-symbols-outlined">description</span>
-                        Detalles del Registro
-                    </legend>
+  <div class="movement-layout">
+    <!-- FORMULARIO PRINCIPAL -->
+    <section class="movement-form-card card-premium animate-in">
+      <form
+        id="movementForm"
+        method="post"
+        autocomplete="off"
+        class="movement-form"
+        novalidate
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
-                    <div class="movement-form__group animate-in">
-                        <label for="fecha_movimiento" class="movement-form__label">
-                            <span class="material-symbols-outlined">calendar_today</span>
-                            Fecha Estimada
-                        </label>
-                        <input type="text" id="fecha_movimiento" name="fecha_movimiento" class="movement-form__input datepicker-shadcn input-focus" required 
-                               value="{{ request.form.fecha_movimiento if request.form.fecha_movimiento is defined else '' }}"
-                               min="{{ fecha_minima }}">
-                        <p class="movement-form__help">¿Cuándo ocurrirá este movimiento?</p>
-                    </div>
+        <fieldset class="movement-form__section animate-in">
+          <legend class="movement-form__legend">
+            <span class="material-symbols-outlined">description</span>
+            Detalles del Registro
+          </legend>
 
-                    <div class="movement-form__row">
-                        <div class="movement-form__group animate-in">
-                            <label for="tipo_movimiento" class="movement-form__label">
-                                <span class="material-symbols-outlined">swap_vert</span>
-                                Tipo
-                            </label>
-                            <select id="tipo_movimiento" name="tipo_movimiento" class="movement-form__select input-focus" required>
-                                <option value="">Seleccione el tipo</option>
-                                <option value="INGRESO" {% if request.form.tipo_movimiento == 'INGRESO' %}selected{% endif %}>💰 Ingreso</option>
-                                <option value="EGRESO" {% if request.form.tipo_movimiento == 'EGRESO' %}selected{% endif %}>💸 Egreso</option>
-                            </select>
-                        </div>
+          <div class="movement-form__group animate-in">
+            <label for="fecha_movimiento" class="movement-form__label">
+              <span class="material-symbols-outlined">calendar_today</span>
+              Fecha Estimada
+            </label>
+            <input
+              type="date"
+              id="fecha_movimiento"
+              name="fecha_movimiento"
+              class="movement-form__input input-focus"
+              required
+              value="{{ request.form.fecha_movimiento if request.form.fecha_movimiento is defined else '' }}"
+              min="{{ fecha_minima }}"
+            />
+            <p class="movement-form__help">¿Cuándo ocurrirá este movimiento?</p>
+          </div>
 
-                        <div class="movement-form__group animate-in">
-                            <label for="monto" class="movement-form__label">
-                                <span class="material-symbols-outlined">payments</span>
-                                Monto
-                            </label>
-                            <div class="movement-form__input-wrapper">
-                                <span class="movement-form__prefix">$</span>
-                                <input type="number" id="monto" name="monto" class="movement-form__input movement-form__input--with-prefix input-focus"
-                                       step="0.01" min="1" required placeholder="0.00"
-                                       value="{{ request.form.monto if request.form.monto is defined else '' }}">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="movement-form__group animate-in">
-                        <label for="concepto" class="movement-form__label">
-                            <span class="material-symbols-outlined">label</span>
-                            Concepto / Motivo
-                        </label>
-                        <input type="text" id="concepto" name="concepto" class="movement-form__input input-focus" required 
-                               placeholder="Ej: Pago de servicios, Alquiler, etc."
-                               value="{{ request.form.concepto if request.form.concepto is defined else '' }}">
-                    </div>
-
-                    <div class="movement-form__group animate-in">
-                        <label for="cliente_nombre" class="movement-form__label">
-                            <span class="material-symbols-outlined">person</span>
-                            Asociar a Cliente <span class="movement-form__optional">(opcional)</span>
-                        </label>
-                        <input type="text" id="cliente_nombre" name="cliente_nombre" class="movement-form__input input-focus"
-                               placeholder="Nombre del cliente relacionado"
-                               value="{{ request.form.cliente_nombre if request.form.cliente_nombre is defined else '' }}">
-                    </div>
-                </fieldset>
-
-                <!-- RECURRENCIA -->
-                <fieldset class="movement-form__section movement-form__section--recurrence animate-in">
-                    <legend class="movement-form__legend">
-                        <span class="material-symbols-outlined">autorenew</span>
-                        ¿Es un pago recurrente?
-                    </legend>
-
-                    <div class="movement-form__toggle-card animate-in">
-                        <div class="toggle-card__info">
-                            <span class="toggle-card__title">Activar Recurrencia</span>
-                            <span class="toggle-card__description">Se repetirá según el periodo elegido</span>
-                        </div>
-                        <label class="movement-form__toggle">
-                            <input type="checkbox" id="es_recurrente" name="es_recurrente" 
-                                   {% if request.form.es_recurrente %}checked{% endif %}
-                                   onchange="toggleRecurrencia()">
-                            <span class="movement-form__toggle-switch"></span>
-                        </label>
-                    </div>
-
-                    <div id="opciones-recurrencia" class="movement-form__recurrence-options" style="display: none;">
-                        <div class="movement-form__row">
-                            <div class="movement-form__group">
-                                <label for="frecuencia_recurrencia" class="movement-form__label">Frecuencia</label>
-                                <select id="frecuencia_recurrencia" name="frecuencia_recurrencia" class="movement-form__select input-focus">
-                                    <option value="">Seleccione</option>
-                                    <option value="semanal" {% if request.form.frecuencia_recurrencia == 'semanal' %}selected{% endif %}>Semanal</option>
-                                    <option value="quincenal" {% if request.form.frecuencia_recurrencia == 'quincenal' %}selected{% endif %}>Quincenal</option>
-                                    <option value="mensual" {% if request.form.frecuencia_recurrencia == 'mensual' %}selected{% endif %}>Mensual</option>
-                                </select>
-                            </div>
-
-                            <div class="movement-form__group">
-                                <label for="fecha_fin_recurrencia" class="movement-form__label">Fecha Límite</label>
-                                <input type="text" id="fecha_fin_recurrencia" name="fecha_fin_recurrencia" class="movement-form__input datepicker-shadcn input-focus"
-                                       value="{{ request.form.fecha_fin_recurrencia if request.form.fecha_fin_recurrencia is defined else '' }}">
-                            </div>
-                        </div>
-                    </div>
-                </fieldset>
-
-                <!-- OBSERVACIONES -->
-                <div class="movement-form__group">
-                    <label for="observaciones" class="movement-form__label">
-                        <span class="material-symbols-outlined">notes</span>
-                        Notas Adicionales <span class="movement-form__optional">(opcional)</span>
-                    </label>
-                    <textarea id="observaciones" name="observaciones" class="movement-form__textarea"
-                              placeholder="Detalles que ayuden a identificar este movimiento...">{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea>
-                </div>
-            </form>
-        </section>
-
-        <!-- PANEL DE AYUDA / VISTA PREVIA -->
-        <aside class="movement-sidebar">
-            <!-- VISTA PREVIA DINÁMICA -->
-            <div class="movement-preview-card card-premium animate-in" id="movementPreview">
-                <div class="preview-header">
-                    <h3>Vista Previa</h3>
-                    <div id="previewBadge" class="preview-badge">Esperando...</div>
-                </div>
-                
-                <div class="preview-balance animate-in">
-                    <p class="preview-label" id="previewTypeTitle">Monto del Movimiento</p>
-                    <div class="preview-amount value-premium">
-                        <span class="currency">$</span>
-                        <span id="previewAmountDisplay" class="kpi-value">0.00</span>
-                    </div>
-                </div>
-
-                <div class="preview-details">
-                    <div class="preview-row animate-in">
-                        <span class="label">Concepto:</span>
-                        <span class="value" id="previewConceptDisplay">---</span>
-                    </div>
-                    <div class="preview-row animate-in">
-                        <span class="label">Fecha:</span>
-                        <span class="value" id="previewDateDisplay">---</span>
-                    </div>
-                </div>
-
-                <div class="preview-impact animate-in" id="previewImpactSection">
-                    <span class="impact-label">Saldo Proyectado</span>
-                    <div class="impact-value" id="previewProjectedBalance">
-                        <span class="currency">$</span>
-                        <span id="projectedBalanceDisplay">--</span>
-                    </div>
-                </div>
+          <div class="movement-form__row">
+            <div class="movement-form__group animate-in">
+              <label for="tipo_movimiento" class="movement-form__label">
+                <span class="material-symbols-outlined">swap_vert</span>
+                Tipo
+              </label>
+              <select
+                id="tipo_movimiento"
+                name="tipo_movimiento"
+                class="movement-form__select input-focus"
+                required
+              >
+                <option value="">Seleccione el tipo</option>
+                <option
+                  value="INGRESO"
+                  {%
+                  if
+                  request.form.tipo_movimiento=""
+                  ="INGRESO"
+                  %}selected{%
+                  endif
+                  %}
+                >
+                  💰 Ingreso
+                </option>
+                <option
+                  value="EGRESO"
+                  {%
+                  if
+                  request.form.tipo_movimiento=""
+                  ="EGRESO"
+                  %}selected{%
+                  endif
+                  %}
+                >
+                  💸 Egreso
+                </option>
+              </select>
             </div>
 
-            <!-- ACORDEÓN DE AYUDA -->
-            <details id="helpAccordion" class="movement-help__accordion animate-in">
-                <summary class="movement-help__header">
-                    <div class="movement-help__header-content">
-                        <div class="help-icon-circle">
-                            <span class="material-symbols-outlined">lightbulb</span>
-                        </div>
-                        <h2 class="movement-help__title">Guía de Segmentación</h2>
-                    </div>
-                    <span class="movement-help__arrow">
-                        <span class="material-symbols-outlined">expand_more</span>
-                    </span>
-                </summary>
+            <div class="movement-form__group animate-in">
+              <label for="monto" class="movement-form__label">
+                <span class="material-symbols-outlined">payments</span>
+                Monto
+              </label>
+              <div class="movement-form__input-wrapper">
+                <span class="movement-form__prefix">$</span>
+                <input
+                  type="number"
+                  id="monto"
+                  name="monto"
+                  class="movement-form__input movement-form__input--with-prefix input-focus"
+                  step="0.01"
+                  min="1"
+                  required
+                  placeholder="0.00"
+                  value="{{ request.form.monto if request.form.monto is defined else '' }}"
+                />
+              </div>
+            </div>
+          </div>
 
-                <div class="movement-help__content">
-                    <article class="movement-help__card movement-help__card--success animate-in">
-                        <h3 class="movement-help__card-title">
-                            <span class="material-symbols-outlined">trending_up</span>
-                            Ingresos
-                        </h3>
-                        <ul class="movement-help__list">
-                            <li>Cobros extraordinarios</li>
-                            <li>Aportes de capital</li>
-                            <li>Retornos confirmados</li>
-                        </ul>
-                    </article>
-                </div>
+          <div class="movement-form__group animate-in">
+            <label for="concepto" class="movement-form__label">
+              <span class="material-symbols-outlined">label</span>
+              Concepto / Motivo
+            </label>
+            <input
+              type="text"
+              id="concepto"
+              name="concepto"
+              class="movement-form__input input-focus"
+              required
+              placeholder="Ej: Pago de servicios, Alquiler, etc."
+              value="{{ request.form.concepto if request.form.concepto is defined else '' }}"
+            />
+          </div>
 
-                <div class="movement-help__content">
-                    <article class="movement-help__card movement-help__card--danger animate-in">
-                        <h3 class="movement-help__card-title">
-                            <span class="material-symbols-outlined">trending_down</span>
-                            Egresos
-                        </h3>
-                        <ul class="movement-help__list">
-                            <li>Pago de proveedores</li>
-                            <li>Alquileres y nómina</li>
-                            <li>Gastos no previstos</li>
-                        </ul>
-                    </article>
-                </div>
-            </details>
-        </aside>
-    </div>
+          <div class="movement-form__group animate-in">
+            <label for="cliente_nombre" class="movement-form__label">
+              <span class="material-symbols-outlined">person</span>
+              Asociar a Cliente
+              <span class="movement-form__optional">(opcional)</span>
+            </label>
+            <input
+              type="text"
+              id="cliente_nombre"
+              name="cliente_nombre"
+              class="movement-form__input input-focus"
+              placeholder="Nombre del cliente relacionado"
+              value="{{ request.form.cliente_nombre if request.form.cliente_nombre is defined else '' }}"
+            />
+          </div>
+        </fieldset>
 
-    <!-- ACCIÓN FINAL -->
-    <div class="movement-form__actions-container animate-in">
-        <button type="submit" form="movementForm" class="movement-form__submit btn-primary btn-shimmer btn-press">
-            <span>Registrar Movimiento</span>
-            <span class="material-symbols-outlined" style="font-weight: 700;">arrow_forward</span>
-        </button>
-    </div>
+        <!-- RECURRENCIA -->
+        <fieldset
+          class="movement-form__section movement-form__section--recurrence animate-in"
+        >
+          <legend class="movement-form__legend">
+            <span class="material-symbols-outlined">autorenew</span>
+            ¿Es un pago recurrente?
+          </legend>
+
+          <div class="movement-form__toggle-card animate-in">
+            <div class="toggle-card__info">
+              <span class="toggle-card__title">Activar Recurrencia</span>
+              <span class="toggle-card__description"
+                >Se repetirá según el periodo elegido</span
+              >
+            </div>
+            <label class="movement-form__toggle">
+              <input
+                type="checkbox"
+                id="es_recurrente"
+                name="es_recurrente"
+                {%
+                if
+                request.form.es_recurrente
+                %}checked{%
+                endif
+                %}
+                onchange="toggleRecurrencia()"
+              />
+              <span class="movement-form__toggle-switch"></span>
+            </label>
+          </div>
+
+          <div
+            id="opciones-recurrencia"
+            class="movement-form__recurrence-options"
+            style="display: none"
+          >
+            <div class="movement-form__row">
+              <div class="movement-form__group">
+                <label for="frecuencia_recurrencia" class="movement-form__label"
+                  >Frecuencia</label
+                >
+                <select
+                  id="frecuencia_recurrencia"
+                  name="frecuencia_recurrencia"
+                  class="movement-form__select input-focus"
+                >
+                  <option value="">Seleccione</option>
+                  <option
+                    value="semanal"
+                    {%
+                    if
+                    request.form.frecuencia_recurrencia=""
+                    ="semanal"
+                    %}selected{%
+                    endif
+                    %}
+                  >
+                    Semanal
+                  </option>
+                  <option
+                    value="quincenal"
+                    {%
+                    if
+                    request.form.frecuencia_recurrencia=""
+                    ="quincenal"
+                    %}selected{%
+                    endif
+                    %}
+                  >
+                    Quincenal
+                  </option>
+                  <option
+                    value="mensual"
+                    {%
+                    if
+                    request.form.frecuencia_recurrencia=""
+                    ="mensual"
+                    %}selected{%
+                    endif
+                    %}
+                  >
+                    Mensual
+                  </option>
+                </select>
+              </div>
+
+              <div class="movement-form__group">
+                <label for="fecha_fin_recurrencia" class="movement-form__label"
+                  >Fecha Límite</label
+                >
+                <input
+                  type="date"
+                  id="fecha_fin_recurrencia"
+                  name="fecha_fin_recurrencia"
+                  class="movement-form__input input-focus"
+                  value="{{ request.form.fecha_fin_recurrencia if request.form.fecha_fin_recurrencia is defined else '' }}"
+                />
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- OBSERVACIONES -->
+        <div class="movement-form__group">
+          <label for="observaciones" class="movement-form__label">
+            <span class="material-symbols-outlined">notes</span>
+            Notas Adicionales
+            <span class="movement-form__optional">(opcional)</span>
+          </label>
+          <textarea
+            id="observaciones"
+            name="observaciones"
+            class="movement-form__textarea"
+            placeholder="Detalles que ayuden a identificar este movimiento..."
+          >
+{{ request.form.observaciones if request.form.observaciones is defined else '' }}</textarea
+          >
+        </div>
+      </form>
+    </section>
+
+    <!-- PANEL DE AYUDA / VISTA PREVIA -->
+    <aside class="movement-sidebar">
+      <!-- VISTA PREVIA DINÁMICA -->
+      <div
+        class="movement-preview-card card-premium animate-in"
+        id="movementPreview"
+      >
+        <div class="preview-header">
+          <h3>Vista Previa</h3>
+          <div id="previewBadge" class="preview-badge">Esperando...</div>
+        </div>
+
+        <div class="preview-balance animate-in">
+          <p class="preview-label" id="previewTypeTitle">
+            Monto del Movimiento
+          </p>
+          <div class="preview-amount value-premium">
+            <span class="currency">$</span>
+            <span id="previewAmountDisplay" class="kpi-value">0.00</span>
+          </div>
+        </div>
+
+        <div class="preview-details">
+          <div class="preview-row animate-in">
+            <span class="label">Concepto:</span>
+            <span class="value" id="previewConceptDisplay">---</span>
+          </div>
+          <div class="preview-row animate-in">
+            <span class="label">Fecha:</span>
+            <span class="value" id="previewDateDisplay">---</span>
+          </div>
+        </div>
+
+        <div class="preview-impact animate-in" id="previewImpactSection">
+          <span class="impact-label">Saldo Proyectado</span>
+          <div class="impact-value" id="previewProjectedBalance">
+            <span class="currency">$</span>
+            <span id="projectedBalanceDisplay">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACORDEÓN DE AYUDA -->
+      <details id="helpAccordion" class="movement-help__accordion animate-in">
+        <summary class="movement-help__header">
+          <div class="movement-help__header-content">
+            <div class="help-icon-circle">
+              <span class="material-symbols-outlined">lightbulb</span>
+            </div>
+            <h2 class="movement-help__title">Guía de Segmentación</h2>
+          </div>
+          <span class="movement-help__arrow">
+            <span class="material-symbols-outlined">expand_more</span>
+          </span>
+        </summary>
+
+        <div class="movement-help__content">
+          <article
+            class="movement-help__card movement-help__card--success animate-in"
+          >
+            <h3 class="movement-help__card-title">
+              <span class="material-symbols-outlined">trending_up</span>
+              Ingresos
+            </h3>
+            <ul class="movement-help__list">
+              <li>Cobros extraordinarios</li>
+              <li>Aportes de capital</li>
+              <li>Retornos confirmados</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="movement-help__content">
+          <article
+            class="movement-help__card movement-help__card--danger animate-in"
+          >
+            <h3 class="movement-help__card-title">
+              <span class="material-symbols-outlined">trending_down</span>
+              Egresos
+            </h3>
+            <ul class="movement-help__list">
+              <li>Pago de proveedores</li>
+              <li>Alquileres y nómina</li>
+              <li>Gastos no previstos</li>
+            </ul>
+          </article>
+        </div>
+      </details>
+    </aside>
+  </div>
+
+  <!-- ACCIÓN FINAL -->
+  <div class="movement-form__actions-container animate-in">
+    <button
+      type="submit"
+      form="movementForm"
+      class="movement-form__submit btn-primary btn-shimmer btn-press"
+    >
+      <span>Registrar Movimiento</span>
+      <span class="material-symbols-outlined" style="font-weight: 700"
+        >arrow_forward</span
+      >
+    </button>
+  </div>
 </main>
 
 <script>
-function toggleRecurrencia() {
-    const checkbox = document.getElementById('es_recurrente');
-    const opciones = document.getElementById('opciones-recurrencia');
-    
-    if (checkbox.checked) {
-        opciones.style.display = 'block';
-        document.getElementById('frecuencia_recurrencia').setAttribute('required', 'required');
-        document.getElementById('fecha_fin_recurrencia').setAttribute('required', 'required');
-    } else {
-        opciones.style.display = 'none';
-        document.getElementById('frecuencia_recurrencia').removeAttribute('required');
-        document.getElementById('fecha_fin_recurrencia').removeAttribute('required');
-        document.getElementById('frecuencia_recurrencia').value = '';
-        document.getElementById('fecha_fin_recurrencia').value = '';
-    }
-}
+  function toggleRecurrencia() {
+      const checkbox = document.getElementById('es_recurrente');
+      const opciones = document.getElementById('opciones-recurrencia');
 
-document.addEventListener('DOMContentLoaded', function() {
-    const checkbox = document.getElementById('es_recurrente');
-    if (checkbox.checked) toggleRecurrencia();
-    
-    const fechaInput = document.getElementById('fecha_movimiento');
-    const fechaFinInput = document.getElementById('fecha_fin_recurrencia');
-    
-    fechaInput.addEventListener('change', function() {
-        if (this.value) {
-            const fechaSeleccionada = new Date(this.value);
-            fechaSeleccionada.setDate(fechaSeleccionada.getDate() + 7);
-            fechaFinInput.min = fechaSeleccionada.toISOString().split('T')[0];
-        }
-    });
+      if (checkbox.checked) {
+          opciones.style.display = 'block';
+          document.getElementById('frecuencia_recurrencia').setAttribute('required', 'required');
+          document.getElementById('fecha_fin_recurrencia').setAttribute('required', 'required');
+      } else {
+          opciones.style.display = 'none';
+          document.getElementById('frecuencia_recurrencia').removeAttribute('required');
+          document.getElementById('fecha_fin_recurrencia').removeAttribute('required');
+          document.getElementById('frecuencia_recurrencia').value = '';
+          document.getElementById('fecha_fin_recurrencia').value = '';
+      }
+  }
 
-    const helpAccordion = document.getElementById('helpAccordion');
-    function handleAccordionResponsive() {
-        if (helpAccordion && window.innerWidth > 991) {
-            helpAccordion.open = true;
-        }
-    }
+  document.addEventListener('DOMContentLoaded', function() {
+      const checkbox = document.getElementById('es_recurrente');
+      if (checkbox.checked) toggleRecurrencia();
 
-    handleAccordionResponsive();
-    window.addEventListener('resize', handleAccordionResponsive);
+      const fechaInput = document.getElementById('fecha_movimiento');
+      const fechaFinInput = document.getElementById('fecha_fin_recurrencia');
 
-    // ==========================================
-    // LÓGICA DE VISTA PREVIA EN TIEMPO REAL
-    // ==========================================
-    const inputs = {
-        monto: document.getElementById('monto'),
-        tipo: document.getElementById('tipo_movimiento'),
-        concepto: document.getElementById('concepto'),
-        fecha: document.getElementById('fecha_movimiento')
-    };
+      fechaInput.addEventListener('change', function() {
+          if (this.value) {
+              const fechaSeleccionada = new Date(this.value);
+              fechaSeleccionada.setDate(fechaSeleccionada.getDate() + 7);
+              fechaFinInput.min = fechaSeleccionada.toISOString().split('T')[0];
+          }
+      });
 
-    const currentBalance = {{ resumen.saldo_inicial | default(0) }};
+      const helpAccordion = document.getElementById('helpAccordion');
+      function handleAccordionResponsive() {
+          if (helpAccordion && window.innerWidth > 991) {
+              helpAccordion.open = true;
+          }
+      }
 
-    const preview = {
-        card: document.getElementById('movementPreview'),
-        badge: document.getElementById('previewBadge'),
-        amount: document.getElementById('previewAmountDisplay'),
-        concept: document.getElementById('previewConceptDisplay'),
-        date: document.getElementById('previewDateDisplay'),
-        typeTitle: document.getElementById('previewTypeTitle'),
-        projectedBalance: document.getElementById('projectedBalanceDisplay'),
-        projectedContainer: document.getElementById('previewProjectedBalance')
-    };
+      handleAccordionResponsive();
+      window.addEventListener('resize', handleAccordionResponsive);
 
-    function updatePreview() {
-        const montoRaw = inputs.monto.value;
-        const monto = parseFloat(montoRaw) || 0;
-        const tipo = inputs.tipo.value;
-        const concepto = inputs.concepto.value.trim();
-        const fecha = inputs.fecha.value;
+      // ==========================================
+      // LÓGICA DE VISTA PREVIA EN TIEMPO REAL
+      // ==========================================
+      const inputs = {
+          monto: document.getElementById('monto'),
+          tipo: document.getElementById('tipo_movimiento'),
+          concepto: document.getElementById('concepto'),
+          fecha: document.getElementById('fecha_movimiento')
+      };
 
-        // Formateador de moneda
-        const formatter = new Intl.NumberFormat('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
+      const currentBalance = {{ resumen.saldo_inicial | default(0) }};
 
-        // Actualizar Monto
-        preview.amount.textContent = formatter.format(monto);
+      const preview = {
+          card: document.getElementById('movementPreview'),
+          badge: document.getElementById('previewBadge'),
+          amount: document.getElementById('previewAmountDisplay'),
+          concept: document.getElementById('previewConceptDisplay'),
+          date: document.getElementById('previewDateDisplay'),
+          typeTitle: document.getElementById('previewTypeTitle'),
+          projectedBalance: document.getElementById('projectedBalanceDisplay'),
+          projectedContainer: document.getElementById('previewProjectedBalance')
+      };
 
-        // Actualizar Concepto y Fecha con mejor legibilidad
-        preview.concept.textContent = concepto || '---';
-        preview.date.textContent = fecha ? new Date(fecha).toLocaleDateString() : '---';
+      function updatePreview() {
+          const montoRaw = inputs.monto.value;
+          const monto = parseFloat(montoRaw) || 0;
+          const tipo = inputs.tipo.value;
+          const concepto = inputs.concepto.value.trim();
+          const fecha = inputs.fecha.value;
 
-        // Actualizar Estados (Colores/Glow)
-        preview.card.classList.remove('state-income', 'state-expense');
-        
-        let projected = currentBalance;
-        
-        if (tipo === 'INGRESO') {
-            preview.card.classList.add('state-income');
-            preview.badge.textContent = 'Ingreso Proyectado';
-            preview.typeTitle.textContent = 'Monto a Ingresar';
-            projected += monto;
-        } else if (tipo === 'EGRESO') {
-            preview.card.classList.add('state-expense');
-            preview.badge.textContent = 'Egreso Proyectado';
-            preview.typeTitle.textContent = 'Monto a Retirar';
-            projected -= monto;
-        } else {
-            preview.badge.textContent = 'Esperando...';
-            preview.typeTitle.textContent = 'Monto del Movimiento';
-        }
+          // Formateador de moneda
+          const formatter = new Intl.NumberFormat('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
+          });
 
-        // Actualizar Saldo Proyectado
-        preview.projectedBalance.textContent = formatter.format(projected);
-        preview.projectedContainer.classList.remove('positive', 'negative');
-        if (projected > 0) preview.projectedContainer.classList.add('positive');
-        else if (projected < 0) preview.projectedContainer.classList.add('negative');
+          // Actualizar Monto
+          preview.amount.textContent = formatter.format(monto);
 
-        // Feedback visual tipo "pulse" al cambiar monto
-        if (monto > 0 && typeof gsap !== 'undefined') {
-            gsap.to('.preview-balance', {
-                borderColor: tipo === 'INGRESO' ? 'hsla(158, 64%, 52%, 0.5)' : (tipo === 'EGRESO' ? 'hsla(0, 84%, 60%, 0.5)' : 'hsla(217, 91%, 60%, 0.5)'),
-                duration: 0.3,
-                yoyo: true,
-                repeat: 1
-            });
-        }
-    }
+          // Actualizar Concepto y Fecha con mejor legibilidad
+          preview.concept.textContent = concepto || '---';
+          preview.date.textContent = fecha ? new Date(fecha).toLocaleDateString() : '---';
 
-    // Bind events
-    Object.values(inputs).forEach(input => {
-        if (!input) return;
-        input.addEventListener('input', updatePreview);
-        input.addEventListener('change', updatePreview);
-    });
+          // Actualizar Estados (Colores/Glow)
+          preview.card.classList.remove('state-income', 'state-expense');
 
-    // Initial update
-    updatePreview();
-});
+          let projected = currentBalance;
+
+          if (tipo === 'INGRESO') {
+              preview.card.classList.add('state-income');
+              preview.badge.textContent = 'Ingreso Proyectado';
+              preview.typeTitle.textContent = 'Monto a Ingresar';
+              projected += monto;
+          } else if (tipo === 'EGRESO') {
+              preview.card.classList.add('state-expense');
+              preview.badge.textContent = 'Egreso Proyectado';
+              preview.typeTitle.textContent = 'Monto a Retirar';
+              projected -= monto;
+          } else {
+              preview.badge.textContent = 'Esperando...';
+              preview.typeTitle.textContent = 'Monto del Movimiento';
+          }
+
+          // Actualizar Saldo Proyectado
+          preview.projectedBalance.textContent = formatter.format(projected);
+          preview.projectedContainer.classList.remove('positive', 'negative');
+          if (projected > 0) preview.projectedContainer.classList.add('positive');
+          else if (projected < 0) preview.projectedContainer.classList.add('negative');
+
+          // Feedback visual tipo "pulse" al cambiar monto
+          if (monto > 0 && typeof gsap !== 'undefined') {
+              gsap.to('.preview-balance', {
+                  borderColor: tipo === 'INGRESO' ? 'hsla(158, 64%, 52%, 0.5)' : (tipo === 'EGRESO' ? 'hsla(0, 84%, 60%, 0.5)' : 'hsla(217, 91%, 60%, 0.5)'),
+                  duration: 0.3,
+                  yoyo: true,
+                  repeat: 1
+              });
+          }
+      }
+
+      // Bind events
+      Object.values(inputs).forEach(input => {
+          if (!input) return;
+          input.addEventListener('input', updatePreview);
+          input.addEventListener('change', updatePreview);
+      });
+
+      // Initial update
+      updatePreview();
+  });
 </script>
 {% endblock %}

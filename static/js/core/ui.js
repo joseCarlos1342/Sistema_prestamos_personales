@@ -340,39 +340,3 @@ if (toggleBtnFilter) {
     });
 }
 
-// Global Datepicker Initialization (Shadcn Style)
-document.addEventListener("DOMContentLoaded", function () {
-    const dateInputs = document.querySelectorAll(".datepicker-shadcn");
-    if (dateInputs.length > 0 && typeof flatpickr !== 'undefined') {
-        flatpickr(".datepicker-shadcn", {
-            locale: "es",
-            dateFormat: "Y-m-d",
-            altInput: true,
-            altFormat: "F j, Y",
-            allowInput: true,
-            monthSelectorType: 'dropdown',
-            yearSelectorType: 'dropdown',
-            animate: true,
-            disableMobile: true,
-            onReady: function (selectedDates, dateStr, instance) {
-                instance.calendarContainer.classList.add("animate");
-                
-                // Add close button to calendar (mobile friendly)
-                const closeBtn = document.createElement("button");
-                closeBtn.type = "button";
-                closeBtn.className = "flatpickr-close-btn";
-                closeBtn.setAttribute("aria-label", "Cerrar calendario");
-                closeBtn.innerHTML = '<span class="material-symbols-outlined">close</span>';
-                closeBtn.addEventListener("click", function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    instance.close();
-                });
-                
-                // Insert at top of calendar
-                instance.calendarContainer.insertBefore(closeBtn, instance.calendarContainer.firstChild);
-            }
-        });
-    }
-});
-
