@@ -6,39 +6,23 @@ Riesgo{% endblock %} {% block extra_head %}
 />
 {% endblock %} {% block content %}
 <main class="alerts-page">
+  <!-- ===== HEADER ===== -->
   <div class="alerts-page__header premium-header-layout">
-    <div class="premium-header-icon">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="32"
-        height="32"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path
-          d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
-        ></path>
-        <line x1="12" y1="9" x2="12" y2="13"></line>
-        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-      </svg>
+    <div class="premium-header-icon icon-premium">
+      <span class="material-symbols-outlined">crisis_alert</span>
     </div>
     <div>
       <h1 class="alerts-page__title" style="margin-bottom: 0">
         Centro de Alertas
       </h1>
       <p class="alerts-page__subtitle">
-        Monitor de riesgo y gestión de cobranza en tiempo real.
+        Monitor de riesgo y gestión de cobranza en tiempo real
       </p>
     </div>
   </div>
 
-  <!-- Grid de KPIs Dashboard -->
+  <!-- ===== KPI CARDS ===== -->
   <div class="kpis-grid">
-    <!-- KPI: Cartera en Mora -->
     <article class="kpi-card kpi-card--danger">
       <div class="kpi-card__indicator"></div>
       <div class="kpi-card__content">
@@ -48,27 +32,10 @@ Riesgo{% endblock %} {% block extra_head %}
         >
       </div>
       <div class="kpi-card__icon" aria-hidden="true">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"
-          />
-          <line x1="12" x2="12" y1="9" y2="13" />
-          <line x1="12" x2="12.01" y1="17" y2="17" />
-        </svg>
+        <span class="material-symbols-outlined">warning</span>
       </div>
     </article>
 
-    <!-- KPI: Próximos Vencimientos -->
     <article class="kpi-card kpi-card--warning">
       <div class="kpi-card__indicator"></div>
       <div class="kpi-card__content">
@@ -78,27 +45,10 @@ Riesgo{% endblock %} {% block extra_head %}
         >
       </div>
       <div class="kpi-card__icon" aria-hidden="true">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-          <line x1="16" x2="16" y1="2" y2="6" />
-          <line x1="8" x2="8" y1="2" y2="6" />
-          <line x1="3" x2="21" y1="10" y2="10" />
-          <path d="m9 16 2 2 4-4" />
-        </svg>
+        <span class="material-symbols-outlined">event_upcoming</span>
       </div>
     </article>
 
-    <!-- KPI: Tasa de Recuperación -->
     <article class="kpi-card kpi-card--success">
       <div class="kpi-card__indicator"></div>
       <div class="kpi-card__content">
@@ -108,39 +58,62 @@ Riesgo{% endblock %} {% block extra_head %}
         >
       </div>
       <div class="kpi-card__icon" aria-hidden="true">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-        </svg>
+        <span class="material-symbols-outlined">trending_up</span>
       </div>
     </article>
   </div>
 
-  <!-- Lista de Alertas Estilo Tabla -->
+  <!-- ===== ALERTS LIST SECTION ===== -->
   <section class="alerts-section">
-    <!-- Filtros de Pestañas -->
-    <div class="alerts-filters">
-      <button class="alerts-filter alerts-filter--active" data-filter="todos">
+    <!-- Filter Tabs -->
+    <div class="alerts-filters" role="tablist" aria-label="Filtrar alertas">
+      <button
+        class="alerts-filter alerts-filter--active"
+        data-filter="todos"
+        role="tab"
+        aria-selected="true"
+      >
+        <span class="material-symbols-outlined" style="font-size: 16px"
+          >list</span
+        >
         Todos
       </button>
-      <button class="alerts-filter" data-filter="mora-critica">
-        Mora Crítica (&gt;30 días)
+      <button
+        class="alerts-filter"
+        data-filter="mora-critica"
+        role="tab"
+        aria-selected="false"
+      >
+        <span class="material-symbols-outlined" style="font-size: 16px"
+          >error</span
+        >
+        Mora Crítica
       </button>
-      <button class="alerts-filter" data-filter="vencen-pronto">
+      <button
+        class="alerts-filter"
+        data-filter="vencen-pronto"
+        role="tab"
+        aria-selected="false"
+      >
+        <span class="material-symbols-outlined" style="font-size: 16px"
+          >schedule</span
+        >
         Vencen Pronto
       </button>
-      <button class="alerts-filter" data-filter="al-dia">Al Día</button>
+      <button
+        class="alerts-filter"
+        data-filter="al-dia"
+        role="tab"
+        aria-selected="false"
+      >
+        <span class="material-symbols-outlined" style="font-size: 16px"
+          >check_circle</span
+        >
+        Al Día
+      </button>
     </div>
 
+    <!-- Section header -->
     <div class="alerts-section__header-row">
       <h2 class="alerts-section__title">Registros de Alerta</h2>
       <span class="alerts-section__count" id="alerts-count"
@@ -150,128 +123,130 @@ Riesgo{% endblock %} {% block extra_head %}
 
     {% if alertas_lista %}
     <div class="alerts-table">
-      <div class="alerts-table__header">
-        <div class="alerts-table__col alerts-table__col--center">Cliente</div>
-        <div class="alerts-table__col alerts-table__col--center">Préstamo</div>
-        <div class="alerts-table__col alerts-table__col--center">Estado</div>
-        <div class="alerts-table__col alerts-table__col--center">
-          Monto Pendiente
-        </div>
+      <!-- Desktop Table Header -->
+      <div class="alrt-thead">
+        <div class="alrt-th">Cliente</div>
+        <div class="alrt-th">Préstamo</div>
+        <div class="alrt-th">Estado</div>
+        <div class="alrt-th alrt-th--right">Pendiente</div>
+        <div class="alrt-th"></div>
       </div>
 
-      <div class="alerts-table__body" id="alerts-body">
+      <!-- Alert Items -->
+      <div class="alrt-tbody" id="alerts-body">
         {% for alerta in alertas_lista %}
         <a
           href="{{ url_for('loans.historial', prestamo_id=alerta.id) }}"
           class="alert-item alert-item--{{ 'vencido' if alerta.vencido else 'proximo' }}"
           data-vencido="{{ 'true' if alerta.vencido else 'false' }}"
           data-dias="{{ alerta.dias }}"
+          style="animation-delay: {{ loop.index0 * 40 }}ms;"
         >
-          <!-- HEADER: Avatar + Name & ID -->
-          <div class="alert-item__col alert-item__col--client">
-            <div class="client-avatar">{{ alerta.cliente[:1] | upper }}</div>
-            <div class="client-info">
-              <div class="client-info__header">
-                <span class="client-info__name">{{ alerta.cliente }}</span>
-                <span class="loan-badge desktop-hidden"
-                  >#LN-{{ alerta.id }}</span
-                >
+          <!-- ═══ MOBILE VIEW ═══ -->
+          <div class="alert-item__mobile">
+            <!-- Row 1: Avatar + Name + Tag -->
+            <div class="alrt-card-header">
+              <div class="alrt-avatar">{{ alerta.cliente[:1] | upper }}</div>
+              <div class="alrt-name-block">
+                <span class="alrt-name">{{ alerta.cliente }}</span>
+                <span class="alrt-date">{{ alerta.fecha }}</span>
               </div>
-              <span class="client-info__id">Ref: {{ alerta.fecha }}</span>
+              <span class="alrt-tag">#{{ alerta.id }}</span>
             </div>
-          </div>
 
-          <!-- DESKTOP LOAN INFO -->
-          <div class="alert-item__col alert-item__col--loan desktop-only">
-            <span class="loan-badge">ID: #LN-{{ alerta.id }}</span>
-            <span class="loan-original"
-              >Orig: {{ alerta.monto | currency }}</span
-            >
-          </div>
-
-          <!-- MOBILE AMOUNTS ROW -->
-          <div class="alert-item__amounts mobile-only">
-            <div class="amount-group">
-              <span class="amount-label">ORIGINAL</span>
-              <span class="amount-value secondary"
-                >{{ alerta.monto | currency }}</span
-              >
-            </div>
-            <div class="amount-group">
-              <span class="amount-label">PENDIENTE</span>
-              <span class="amount-value highlight"
-                >{{ alerta.saldo | currency }}</span
-              >
-            </div>
-          </div>
-
-          <!-- STATUS ROW -->
-          <div
-            class="alert-item__col alert-item__col--status alert-item__col--center"
-          >
-            <div class="loan-status">
+            <!-- Row 2: Status -->
+            <div class="alrt-card-status">
               {% if alerta.vencido %}
-              <span class="status-badge status-badge--danger">
-                <span class="status-badge__dot"></span>
+              <span class="alrt-badge alrt-badge--danger">
+                <span class="alrt-badge__dot"></span>
                 Mora ({{ alerta.dias }} días)
               </span>
               {% else %}
-              <span class="status-badge status-badge--warning">
-                <span class="status-badge__dot"></span>
-                {% if alerta.dias == 0 %} Vence Hoy {% else %} Vence en {{
-                alerta.dias }} días {% endif %}
+              <span class="alrt-badge alrt-badge--warning">
+                <span class="alrt-badge__dot"></span>
+                {% if alerta.dias == 0 %}Vence Hoy{% else %}Vence en {{
+                alerta.dias }} días{% endif %}
               </span>
               {% endif %}
             </div>
+
+            <!-- Row 3: Amounts -->
+            <div class="alrt-card-amounts">
+              <div class="alrt-amt-group">
+                <span class="alrt-amt-label">Original</span>
+                <span class="alrt-amt-val">{{ alerta.monto | currency }}</span>
+              </div>
+              <div class="alrt-amt-group">
+                <span class="alrt-amt-label">Pendiente</span>
+                <span class="alrt-amt-val alrt-amt-val--accent"
+                  >{{ alerta.saldo | currency }}</span
+                >
+              </div>
+            </div>
           </div>
 
-          <!-- DESKTOP AMOUNT -->
-          <div class="alert-item__col alert-item__col--amount desktop-only">
-            <span class="amount-value">{{ alerta.saldo | currency }}</span>
-            <div class="amount-arrow">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+          <!-- ═══ DESKTOP VIEW ═══ -->
+          <div class="alert-item__desktop">
+            <!-- Col 1: Client -->
+            <div class="alrt-d-client">
+              <div class="alrt-avatar alrt-avatar--sm">
+                {{ alerta.cliente[:1] | upper }}
+              </div>
+              <div class="alrt-name-block">
+                <span class="alrt-name">{{ alerta.cliente }}</span>
+                <span class="alrt-date">{{ alerta.fecha }}</span>
+              </div>
+            </div>
+            <!-- Col 2: Loan -->
+            <div class="alrt-d-loan">
+              <span class="alrt-tag">#LN-{{ alerta.id }}</span>
+              <span class="alrt-d-original"
+                >Orig: {{ alerta.monto | currency }}</span
               >
-                <path d="m9 18 6-6-6-6" />
-              </svg>
+            </div>
+            <!-- Col 3: Status -->
+            <div class="alrt-d-status">
+              {% if alerta.vencido %}
+              <span class="alrt-badge alrt-badge--danger">
+                <span class="alrt-badge__dot"></span>
+                Mora ({{ alerta.dias }}d)
+              </span>
+              {% else %}
+              <span class="alrt-badge alrt-badge--warning">
+                <span class="alrt-badge__dot"></span>
+                {% if alerta.dias == 0 %}Hoy{% else %}{{ alerta.dias }}d{% endif
+                %}
+              </span>
+              {% endif %}
+            </div>
+            <!-- Col 4: Amount -->
+            <div class="alrt-d-amount">
+              <span class="alrt-d-amount-val"
+                >{{ alerta.saldo | currency }}</span
+              >
+            </div>
+            <!-- Col 5: Arrow -->
+            <div class="alrt-d-arrow">
+              <span class="material-symbols-outlined" style="font-size: 20px"
+                >chevron_right</span
+              >
             </div>
           </div>
         </a>
         {% endfor %}
       </div>
     </div>
+
     {% else %}
-    <!-- Estado Vacío -->
+    <!-- Empty State -->
     <div class="alerts-empty">
-      <div class="alerts-empty__visual">
-        <div class="empty-circle">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="48"
-            height="48"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-            <polyline points="22 4 12 14.01 9 11.01" />
-          </svg>
-        </div>
+      <div class="alerts-empty__icon">
+        <span class="material-symbols-outlined">verified</span>
       </div>
       <h3 class="alerts-empty__title">¡Todo en orden!</h3>
       <p class="alerts-empty__text">
-        No hay alertas de riesgo pendientes por el momento.
+        No hay alertas de riesgo pendientes por el momento. Todas las cuentas
+        están al día.
       </p>
     </div>
     {% endif %}
@@ -282,23 +257,26 @@ Riesgo{% endblock %} {% block extra_head %}
   document.addEventListener("DOMContentLoaded", function () {
     const filters = document.querySelectorAll(".alerts-filter");
     const alertItems = document.querySelectorAll(".alert-item");
-    const countElement = document.getElementById("alerts-count");
+    const countEl = document.getElementById("alerts-count");
 
     filters.forEach((filter) => {
       filter.addEventListener("click", function () {
-        // Actualizar estado activo de filtros
-        filters.forEach((f) => f.classList.remove("alerts-filter--active"));
+        filters.forEach((f) => {
+          f.classList.remove("alerts-filter--active");
+          f.setAttribute("aria-selected", "false");
+        });
         this.classList.add("alerts-filter--active");
+        this.setAttribute("aria-selected", "true");
 
-        const filterType = this.dataset.filter;
-        let visibleCount = 0;
+        const type = this.dataset.filter;
+        let visible = 0;
 
         alertItems.forEach((item) => {
           const isVencido = item.dataset.vencido === "true";
           const dias = parseInt(item.dataset.dias);
           let show = false;
 
-          switch (filterType) {
+          switch (type) {
             case "todos":
               show = true;
               break;
@@ -306,7 +284,7 @@ Riesgo{% endblock %} {% block extra_head %}
               show = isVencido && dias > 30;
               break;
             case "vencen-pronto":
-              show = !isVencido; // Próximos a vencer
+              show = !isVencido;
               break;
             case "al-dia":
               show = !isVencido && dias > 3;
@@ -314,13 +292,16 @@ Riesgo{% endblock %} {% block extra_head %}
           }
 
           item.style.display = show ? "" : "none";
-          if (show) visibleCount++;
+          if (show) {
+            item.style.animationDelay = visible * 40 + "ms";
+            item.style.animation = "none";
+            item.offsetHeight;
+            item.style.animation = "";
+            visible++;
+          }
         });
 
-        // Actualizar contador
-        if (countElement) {
-          countElement.textContent = visibleCount + " activos";
-        }
+        if (countEl) countEl.textContent = visible + " activos";
       });
     });
   });
