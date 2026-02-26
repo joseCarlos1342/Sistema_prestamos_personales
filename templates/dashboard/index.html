@@ -22,11 +22,11 @@
         <div class="header-actions">
             <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn btn-primary">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                Nuevo Préstamo
+                <span class="btn-label">Nuevo Préstamo</span>
             </a>
             <a href="{{ url_for('payments.abonar') }}" class="btn btn-secondary">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                Registrar Abono
+                <span class="btn-label">Registrar Abono</span>
             </a>
         </div>
     </header>
@@ -215,7 +215,6 @@
                         <th class="text-center">Interés</th>
                         <th class="text-center">Cuotas</th>
                         <th class="text-center">Fecha</th>
-                        <th class="text-center">Observaciones</th>
                         <th class="text-center">Saldo Pendiente</th>
                         <th class="text-center">Acciones</th>
                     </tr>
@@ -240,7 +239,6 @@
                                 {% endif %}
                             </td>
                             <td class="text-muted text-center">{{ p.fecha }}</td>
-                            <td class="text-muted truncate-text text-center" title="{{ p.observaciones }}">{{ p.observaciones }}</td>
                             <td class="text-center">
                                 <span class="status-badge {% if p.saldo <= 0 %}badge-success{% else %}badge-warning{% endif %}">
                                     ${{ "{:,.2f}".format(p.saldo) }}
@@ -396,17 +394,7 @@
         {% endif %}
     </section>
 
-    <!-- Mobile Floating Action Bar -->
-    <nav class="mobile-action-bar mobile-only-view" aria-label="Acciones rápidas">
-        <a href="{{ url_for('loans.nuevo_prestamo') }}" class="action-btn action-btn--primary">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            Nuevo
-        </a>
-        <a href="{{ url_for('payments.abonar') }}" class="action-btn action-btn--secondary">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-            Abonar
-        </a>
-    </nav>
+
 
 </main>
 
