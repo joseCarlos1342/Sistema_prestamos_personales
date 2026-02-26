@@ -348,6 +348,20 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
                         }
                     )
 
+        # Calcular desglose de abonos: capital vs interés
+        capital_abonado = 0.0
+        interes_abonado = 0.0
+        for a in abonos_entities:
+            tipo_val = a.tipo.value if hasattr(a.tipo, 'value') else str(a.tipo).lower()
+            if tipo_val == "capital":
+                capital_abonado += float(a.monto)
+            elif tipo_val == "interes":
+                interes_abonado += float(a.monto)
+            elif tipo_val in ("total", "mixto", "capital_interes"):
+                capital_abonado += float(a.monto_capital or 0)
+                interes_abonado += float(a.monto_interes or 0)
+            # Condonaciones y refinanciamientos no se cuentan como "abonado"
+
         prestamos_detalle.append(
             {
                 "id": p.id,
@@ -360,9 +374,12 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
                     p.frecuencia_pago.value if p.frecuencia_pago else "mensual"
                 ),
                 "saldo": float(saldo_info.total),
+                "capital_pendiente": float(saldo_info.capital_pendiente),
                 "interes_pendiente": float(saldo_info.interes_corriente),
                 "estado": "Pagado" if p.estado.value == "pagado" else "Activo",
                 "total_abonado": float(sum(a.monto for a in abonos_entities)),
+                "capital_abonado": capital_abonado,
+                "interes_abonado": interes_abonado,
                 "cuotas_proyectadas": cuotas_proyectadas,
             }
         )
@@ -370,10 +387,19 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
 
 
 def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]:
-    """Calcula los totales para un cliente."""
+    """Calcula los totales para un cliente.
+
+    La matemática es consistente:
+        Total Prestado - Total Abonado = Saldo Pendiente
+    porque:
+        - Total Prestado = suma de montos originales (capital)
+        - Total Abonado  = suma de capital pagado (sin intereses)
+        - Saldo Pendiente = suma de capital pendiente (sin intereses)
+        - Intereses se muestran por separado
+    """
     total_prestado = sum(p["monto"] for p in prestamos_detalle)
-    total_abonado = sum(p["total_abonado"] for p in prestamos_detalle)
-    total_pendiente = sum(p["saldo"] for p in prestamos_detalle)
+    total_abonado = sum(p["capital_abonado"] for p in prestamos_detalle)
+    total_pendiente = sum(p["capital_pendiente"] for p in prestamos_detalle)
     total_interes = sum(p["interes_pendiente"] for p in prestamos_detalle)
 
     return {
