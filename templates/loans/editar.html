@@ -173,42 +173,10 @@ block head %}
                   style="appearance: none; cursor: pointer"
                   required
                 >
-                  <option
-                    value="mensual"
-                    {%
-                    if
-                    (request.form.frecuencia=""
-                    ="mensual"
-                    )
-                    or
-                    (prestamo[7]=""
-                    ="mensual"
-                    and
-                    not
-                    request.form.frecuencia)
-                    %}selected{%
-                    endif
-                    %}
-                  >
+                  <option value="mensual" {% if (request.form.get('frecuencia', '') == 'mensual') or (prestamo[7] == 'mensual' and not request.form.frecuencia) %}selected{% endif %}>
                     Mensual
                   </option>
-                  <option
-                    value="quincenal"
-                    {%
-                    if
-                    (request.form.frecuencia=""
-                    ="quincenal"
-                    )
-                    or
-                    (prestamo[7]=""
-                    ="quincenal"
-                    and
-                    not
-                    request.form.frecuencia)
-                    %}selected{%
-                    endif
-                    %}
-                  >
+                  <option value="quincenal" {% if (request.form.get('frecuencia', '') == 'quincenal') or (prestamo[7] == 'quincenal' and not request.form.frecuencia) %}selected{% endif %}>
                     Quincenal
                   </option>
                 </select>

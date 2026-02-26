@@ -173,28 +173,10 @@ head %}
                   style="appearance: none; cursor: pointer"
                   required
                 >
-                  <option
-                    value="mensual"
-                    {%
-                    if
-                    request.form.frecuencia=""
-                    ="mensual"
-                    %}selected{%
-                    endif
-                    %}
-                  >
+                  <option value="mensual" {% if request.form.get('frecuencia', '') == 'mensual' %}selected{% endif %}>
                     Mensual
                   </option>
-                  <option
-                    value="quincenal"
-                    {%
-                    if
-                    request.form.frecuencia=""
-                    ="quincenal"
-                    %}selected{%
-                    endif
-                    %}
-                  >
+                  <option value="quincenal" {% if request.form.get('frecuencia', '') == 'quincenal' %}selected{% endif %}>
                     Quincenal
                   </option>
                 </select>
