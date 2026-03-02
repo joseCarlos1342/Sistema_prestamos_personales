@@ -187,22 +187,16 @@ endblock %} {% block extra_head %}
       </div>
     </div>
 
-    <!-- Action Button -->
-    <form
-      method="post"
-      action="{{ url_for('clients.actualizar_todos_puntajes') }}"
+    <!-- Action Button (AJAX) -->
+    <button
+      type="button"
+      class="btn-update"
+      id="btnUpdateScores"
+      onclick="actualizarPuntajesAjax(this)"
     >
-      <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <button
-        type="submit"
-        class="btn-update"
-        onclick="return confirm('¿Actualizar puntajes manuales?');"
-      >
-        <span class="material-symbols-outlined">refresh</span>
-        <span>Actualizar Puntajes</span>
-      </button>
-    </form>
+      <span class="material-symbols-outlined">refresh</span>
+      <span>Actualizar Puntajes</span>
+    </button>
   </section>
 
   <!-- DATA TABLE -->
@@ -300,6 +294,95 @@ endblock %} {% block extra_head %}
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+</style>
+
+<script>
+  // AJAX: Actualizar Puntajes (fuera del DOMContentLoaded para acceso desde onclick)
+  async function actualizarPuntajesAjax(btn) {
+    if (!confirm("¿Actualizar puntajes de todos los clientes?")) return;
+
+    const originalHTML = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML =
+      '<span class="material-symbols-outlined" style="animation: spin 1s linear infinite">refresh</span> <span>Actualizando...</span>';
+
+    try {
+      const csrfToken = document.querySelector(
+        'meta[name="csrf-token"]',
+      )?.content;
+      const res = await fetch(
+        "{{ url_for('clients.api_actualizar_puntajes') }}",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+        },
+      );
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        // Show success toast
+        showToast(`✅ ${data.message}`, "success");
+        // Refresh the stats in the header
+        if (data.estadisticas) {
+          const statValues = document.querySelectorAll(".stat-value");
+          const stats = data.estadisticas;
+          if (statValues[0]) statValues[0].textContent = stats.total_clientes;
+          if (statValues[1]) statValues[1].textContent = stats.promedio_puntaje;
+          if (statValues[2]) statValues[2].textContent = stats.bajo_riesgo;
+          if (statValues[3]) statValues[3].textContent = stats.medio_riesgo;
+          if (statValues[4]) statValues[4].textContent = stats.alto_riesgo;
+        }
+        // Refresh the table data
+        if (typeof fetchClients === "function") {
+          fetchClients(1);
+        }
+      } else {
+        showToast(`❌ ${data.message || "Error al actualizar"}`, "error");
+      }
+    } catch (err) {
+      showToast("❌ Error de conexión al actualizar puntajes", "error");
+      console.error("Error updating scores:", err);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalHTML;
+    }
+  }
+
+  function showToast(message, type = "info") {
+    const toast = document.createElement("div");
+    toast.style.cssText = `
+      position: fixed; top: 20px; right: 20px; z-index: 9999;
+      padding: 14px 24px; border-radius: 12px; font-weight: 600;
+      font-size: 0.9rem; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      color: white; transform: translateX(120%); transition: transform 0.3s ease;
+      max-width: 400px;
+      background: ${type === "success" ? "linear-gradient(135deg, #10b981, #059669)" : type === "error" ? "linear-gradient(135deg, #ef4444, #dc2626)" : "linear-gradient(135deg, #3b82f6, #2563eb)"};
+    `;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => {
+      toast.style.transform = "translateX(0)";
+    });
+    setTimeout(() => {
+      toast.style.transform = "translateX(120%)";
+      setTimeout(() => toast.remove(), 300);
+    }, 4000);
+  }
+</script>
+
+<style>
+  @keyframes spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
     }
   }
 </style>
@@ -642,6 +725,9 @@ endblock %} {% block extra_head %}
 
     // INIT: Load first page
     fetchClients(1);
+
+    // Expose fetchClients globally for AJAX button
+    window.fetchClients = fetchClients;
 
     // GSAP ANIMATIONS FOR STATS
     if (typeof gsap !== "undefined") {

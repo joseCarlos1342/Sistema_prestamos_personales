@@ -690,3 +690,36 @@ def actualizar_todos_puntajes():
         flash(f"Error en actualización masiva: {str(e)}", "danger")
 
     return redirect(url_for("clients.lista_clientes"))
+
+
+@bp.route("/api/actualizar_puntajes", methods=["POST"])
+@login_required
+def api_actualizar_puntajes():
+    """API: Actualiza los puntajes de todos los clientes (JSON response)."""
+    log_repo = get_log_repository()
+
+    try:
+        cantidad_actualizados = actualizar_puntajes_todos_clientes()
+
+        log_repo.registrar(
+            "Actualización masiva de puntajes",
+            f"Actualizados puntajes de {cantidad_actualizados} clientes",
+            {"cantidad": cantidad_actualizados},
+        )
+
+        # Return refreshed stats
+        client_repo = get_client_repository()
+        estadisticas = client_repo.get_stats_summary()
+
+        return jsonify({
+            "success": True,
+            "message": f"Se actualizaron los puntajes de {cantidad_actualizados} clientes.",
+            "cantidad": cantidad_actualizados,
+            "estadisticas": estadisticas,
+        })
+
+    except Exception as e:
+        return jsonify({
+            "success": False,
+            "message": f"Error en actualización masiva: {str(e)}",
+        }), 500
