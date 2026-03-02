@@ -14,7 +14,9 @@ endblock %} {% block extra_head %}
     </div>
     <div class="animate-in">
       <h1 class="premium-title">Gestión de Clientes</h1>
-      <p class="premium-subtitle">Administración avanzada de riesgos y perfiles</p>
+      <p class="premium-subtitle">
+        Administración avanzada de riesgos y perfiles
+      </p>
     </div>
   </div>
 
@@ -33,27 +35,45 @@ endblock %} {% block extra_head %}
     <article class="stat-card animate-in">
       <div class="stat-header">
         <span class="stat-label">Promedio</span>
-        <span class="material-symbols-outlined stat-icon" style="color: var(--color-blue)">bar_chart</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--color-blue)"
+          >bar_chart</span
+        >
       </div>
       <div class="stat-value">{{ estadisticas.puntaje_promedio }}</div>
     </article>
 
     <!-- Bajo Riesgo -->
     <article class="stat-card animate-in">
-      <div class="stat-accent" style="background-color: var(--color-emerald)"></div>
+      <div
+        class="stat-accent"
+        style="background-color: var(--color-emerald)"
+      ></div>
       <div class="stat-header">
         <span class="stat-label">Riesgo Bajo</span>
-        <span class="material-symbols-outlined stat-icon" style="color: var(--color-emerald)">check_circle</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--color-emerald)"
+          >check_circle</span
+        >
       </div>
       <div class="stat-value">{{ estadisticas.bajo_riesgo }}</div>
     </article>
 
     <!-- Medio Riesgo -->
     <article class="stat-card animate-in">
-      <div class="stat-accent" style="background-color: var(--color-amber)"></div>
+      <div
+        class="stat-accent"
+        style="background-color: var(--color-amber)"
+      ></div>
       <div class="stat-header">
         <span class="stat-label">Riesgo Medio</span>
-        <span class="material-symbols-outlined stat-icon" style="color: var(--color-amber)">warning</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--color-amber)"
+          >warning</span
+        >
       </div>
       <div class="stat-value">{{ estadisticas.medio_riesgo }}</div>
     </article>
@@ -63,7 +83,11 @@ endblock %} {% block extra_head %}
       <div class="stat-accent" style="background-color: var(--color-red)"></div>
       <div class="stat-header">
         <span class="stat-label">Riesgo Alto</span>
-        <span class="material-symbols-outlined stat-icon" style="color: var(--color-red)">error</span>
+        <span
+          class="material-symbols-outlined stat-icon"
+          style="color: var(--color-red)"
+          >error</span
+        >
       </div>
       <div class="stat-value">{{ estadisticas.alto_riesgo }}</div>
     </article>
@@ -167,12 +191,13 @@ endblock %} {% block extra_head %}
     <form
       method="post"
       action="{{ url_for('clients.actualizar_todos_puntajes') }}"
-    > <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
+    >
+      <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <button
         type="submit"
         class="btn-update"
-        onclick="return confirm('¿Actualizar puntajes manuales?')"
+        onclick="return confirm('¿Actualizar puntajes manuales?');"
       >
         <span class="material-symbols-outlined">refresh</span>
         <span>Actualizar Puntajes</span>
@@ -197,13 +222,18 @@ endblock %} {% block extra_head %}
           </tr>
         </thead>
         <tbody id="clientsTableBody">
-        <tbody id="clientsTableBody">
           <!-- Skeleton loader - se muestra mientras carga -->
           <tr class="skeleton-row" id="skeletonLoader">
             <td colspan="8">
               <div class="skeleton-container">
-                <div class="skeleton-line skeleton-pulse" style="width: 60%; height: 18px; margin-bottom: 8px;"></div>
-                <div class="skeleton-line skeleton-pulse" style="width: 40%; height: 14px;"></div>
+                <div
+                  class="skeleton-line skeleton-pulse"
+                  style="width: 60%; height: 18px; margin-bottom: 8px"
+                ></div>
+                <div
+                  class="skeleton-line skeleton-pulse"
+                  style="width: 40%; height: 14px"
+                ></div>
               </div>
             </td>
           </tr>
@@ -238,10 +268,12 @@ endblock %} {% block extra_head %}
 </main>
 
 <style>
-  .skeleton-container { padding: 12px 0; }
-  .skeleton-line { 
-    background: var(--premium-bg-tertiary, rgba(255,255,255,0.06)); 
-    border-radius: 6px; 
+  .skeleton-container {
+    padding: 12px 0;
+  }
+  .skeleton-line {
+    background: var(--premium-bg-tertiary, rgba(255, 255, 255, 0.06));
+    border-radius: 6px;
     position: relative;
     overflow: hidden;
   }
@@ -249,15 +281,26 @@ endblock %} {% block extra_head %}
     animation: skeletonPulse 1.5s ease-in-out infinite;
   }
   @keyframes skeletonPulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 0.8; }
+    0%,
+    100% {
+      opacity: 0.4;
+    }
+    50% {
+      opacity: 0.8;
+    }
   }
   .fade-in-row {
     animation: fadeInRow 0.25s ease-out both;
   }
   @keyframes fadeInRow {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 </style>
 
@@ -275,7 +318,8 @@ endblock %} {% block extra_head %}
 
     // API BASE URL
     const API_URL = "{{ url_for('clients.api_lista_clientes') }}";
-    const RECOM_BASE_URL = "{{ url_for('clients.lista_clientes') }}api/recomendaciones/";
+    const RECOM_BASE_URL =
+      "{{ url_for('clients.lista_clientes') }}api/recomendaciones/";
 
     // DOM ELEMENTS
     const tableBody = document.getElementById("clientsTableBody");
@@ -377,8 +421,16 @@ endblock %} {% block extra_head %}
         const catPillClass = getCatPillClass(c.categoria);
         const scoreColorClass = getScoreColorClass(c.categoria);
         const bgColorClass = getBgColorClass(c.categoria);
-        const progressWidth = Math.max(0, Math.min(100, ((c.puntaje - 300) / 550 * 100))).toFixed(1);
-        const daysColorClass = c.promedio_dias <= 20 ? 'bg-emerald' : c.promedio_dias <= 35 ? 'bg-amber' : 'bg-red';
+        const progressWidth = Math.max(
+          0,
+          Math.min(100, ((c.puntaje - 300) / 550) * 100),
+        ).toFixed(1);
+        const daysColorClass =
+          c.promedio_dias <= 20
+            ? "bg-emerald"
+            : c.promedio_dias <= 35
+              ? "bg-amber"
+              : "bg-red";
 
         const tr = document.createElement("tr");
         tr.className = "client-row fade-in-row";
@@ -388,7 +440,7 @@ endblock %} {% block extra_head %}
           <td>
             <div class="client-cell">
               <span class="client-name">${escapeHtml(c.nombre)}</span>
-              <span class="client-meta">Registro: ${c.ultimo_prestamo || 'N/A'}</span>
+              <span class="client-meta">Registro: ${c.ultimo_prestamo || "N/A"}</span>
             </div>
           </td>
           <td>
@@ -411,7 +463,7 @@ endblock %} {% block extra_head %}
             </div>
           </td>
           <td class="col-right">
-            <span style="font-weight: 500">$${Number(c.total_abonado).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 0})}</span>
+            <span style="font-weight: 500">$${Number(c.total_abonado).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
           </td>
           <td class="col-center">
             <div class="days-wrapper">
@@ -453,13 +505,18 @@ endblock %} {% block extra_head %}
         if (!el) continue;
 
         try {
-          const res = await fetch(`${RECOM_BASE_URL}${encodeURIComponent(c.nombre)}`);
+          const res = await fetch(
+            `${RECOM_BASE_URL}${encodeURIComponent(c.nombre)}`,
+          );
           if (!res.ok) throw new Error();
           const data = await res.json();
 
           if (data.recomendaciones && data.recomendaciones.length > 0) {
             const r = data.recomendaciones[0];
-            const msg = r.mensaje.length > 40 ? r.mensaje.substring(0, 40) + '...' : r.mensaje;
+            const msg =
+              r.mensaje.length > 40
+                ? r.mensaje.substring(0, 40) + "..."
+                : r.mensaje;
             el.title = r.mensaje;
             el.innerHTML = `
               <span class="rec-icon">${r.icono}</span>
@@ -488,28 +545,53 @@ endblock %} {% block extra_head %}
     }
 
     function getCatLower(cat) {
-      const map = { 'BAJO': 'bajo', 'MEDIO-BAJO': 'medio-bajo', 'MEDIO-ALTO': 'medio-alto', 'ALTO': 'alto' };
-      return map[cat] || 'medio';
+      const map = {
+        BAJO: "bajo",
+        "MEDIO-BAJO": "medio-bajo",
+        "MEDIO-ALTO": "medio-alto",
+        ALTO: "alto",
+      };
+      return map[cat] || "medio";
     }
 
     function getCatLabel(cat) {
-      const map = { 'BAJO': 'Excelente', 'MEDIO-BAJO': 'Bueno', 'MEDIO-ALTO': 'Regular', 'ALTO': 'Crítico' };
-      return map[cat] || 'Regular';
+      const map = {
+        BAJO: "Excelente",
+        "MEDIO-BAJO": "Bueno",
+        "MEDIO-ALTO": "Regular",
+        ALTO: "Crítico",
+      };
+      return map[cat] || "Regular";
     }
 
     function getCatPillClass(cat) {
-      const map = { 'BAJO': 'low', 'MEDIO-BAJO': 'good', 'MEDIO-ALTO': 'medium', 'ALTO': 'high' };
-      return map[cat] || 'medium';
+      const map = {
+        BAJO: "low",
+        "MEDIO-BAJO": "good",
+        "MEDIO-ALTO": "medium",
+        ALTO: "high",
+      };
+      return map[cat] || "medium";
     }
 
     function getScoreColorClass(cat) {
-      const map = { 'BAJO': 'text-emerald', 'MEDIO-BAJO': 'text-teal', 'MEDIO-ALTO': 'text-amber', 'ALTO': 'text-red' };
-      return map[cat] || 'text-amber';
+      const map = {
+        BAJO: "text-emerald",
+        "MEDIO-BAJO": "text-teal",
+        "MEDIO-ALTO": "text-amber",
+        ALTO: "text-red",
+      };
+      return map[cat] || "text-amber";
     }
 
     function getBgColorClass(cat) {
-      const map = { 'BAJO': 'bg-emerald', 'MEDIO-BAJO': 'bg-teal', 'MEDIO-ALTO': 'bg-amber', 'ALTO': 'bg-red' };
-      return map[cat] || 'bg-amber';
+      const map = {
+        BAJO: "bg-emerald",
+        "MEDIO-BAJO": "bg-teal",
+        "MEDIO-ALTO": "bg-amber",
+        ALTO: "bg-red",
+      };
+      return map[cat] || "bg-amber";
     }
 
     // PAGINATION CONTROLS
@@ -519,9 +601,12 @@ endblock %} {% block extra_head %}
       // Prev
       const btnPrev = document.createElement("button");
       btnPrev.className = "btn-page";
-      btnPrev.innerHTML = '<span class="material-symbols-outlined">chevron_left</span>';
+      btnPrev.innerHTML =
+        '<span class="material-symbols-outlined">chevron_left</span>';
       btnPrev.disabled = state.currentPage === 1;
-      btnPrev.onclick = () => { if (state.currentPage > 1) fetchClients(state.currentPage - 1); };
+      btnPrev.onclick = () => {
+        if (state.currentPage > 1) fetchClients(state.currentPage - 1);
+      };
       paginationButtons.appendChild(btnPrev);
 
       // Page numbers
@@ -540,9 +625,12 @@ endblock %} {% block extra_head %}
       // Next
       const btnNext = document.createElement("button");
       btnNext.className = "btn-page";
-      btnNext.innerHTML = '<span class="material-symbols-outlined">chevron_right</span>';
+      btnNext.innerHTML =
+        '<span class="material-symbols-outlined">chevron_right</span>';
       btnNext.disabled = state.currentPage === totalPages;
-      btnNext.onclick = () => { if (state.currentPage < totalPages) fetchClients(state.currentPage + 1); };
+      btnNext.onclick = () => {
+        if (state.currentPage < totalPages) fetchClients(state.currentPage + 1);
+      };
       paginationButtons.appendChild(btnNext);
     }
 
@@ -554,41 +642,43 @@ endblock %} {% block extra_head %}
 
     // INIT: Load first page
     fetchClients(1);
-    
+
     // GSAP ANIMATIONS FOR STATS
-    if (typeof gsap !== 'undefined') {
-        const statValues = document.querySelectorAll('.stat-value');
-        statValues.forEach(stat => {
-            const rawText = stat.textContent.trim();
-            const isCurrency = rawText.includes('$');
-            const numericVal = parseFloat(rawText.replace(/[^0-9.-]+/g, ''));
-            
-            if (!isNaN(numericVal)) {
-                const navEntry = { val: 0 };
-                const isFloat = rawText.includes('.');
-                
-                gsap.to(navEntry, {
-                    val: numericVal,
-                    duration: 1.5,
-                    ease: "power2.out",
-                    onUpdate: function() {
-                        let formatted;
-                        if (isCurrency) {
-                            formatted = '$' + this.targets()[0].val.toLocaleString('en-US', {
-                                minimumFractionDigits: 0, 
-                                maximumFractionDigits: 0
-                            });
-                        } else {
-                             formatted = Math.round(this.targets()[0].val);
-                             if (isFloat) {
-                                 formatted = this.targets()[0].val.toFixed(1);
-                             }
-                        }
-                        stat.textContent = formatted;
-                    }
-                });
-            }
-        });
+    if (typeof gsap !== "undefined") {
+      const statValues = document.querySelectorAll(".stat-value");
+      statValues.forEach((stat) => {
+        const rawText = stat.textContent.trim();
+        const isCurrency = rawText.includes("$");
+        const numericVal = parseFloat(rawText.replace(/[^0-9.-]+/g, ""));
+
+        if (!isNaN(numericVal)) {
+          const navEntry = { val: 0 };
+          const isFloat = rawText.includes(".");
+
+          gsap.to(navEntry, {
+            val: numericVal,
+            duration: 1.5,
+            ease: "power2.out",
+            onUpdate: function () {
+              let formatted;
+              if (isCurrency) {
+                formatted =
+                  "$" +
+                  this.targets()[0].val.toLocaleString("en-US", {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0,
+                  });
+              } else {
+                formatted = Math.round(this.targets()[0].val);
+                if (isFloat) {
+                  formatted = this.targets()[0].val.toFixed(1);
+                }
+              }
+              stat.textContent = formatted;
+            },
+          });
+        }
+      });
     }
   });
 </script>
