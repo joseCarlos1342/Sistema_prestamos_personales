@@ -7,6 +7,15 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 
 ## [Unreleased] - Por Implementar
 
+### ⚡ Performance
+
+- **Optimización Página Clientes**: Reducción de ~7N+3 a 2-3 queries SQL fijas por carga de página
+  - Nuevos métodos `get_all_paginated()` y `get_stats_summary()` en `ClientRepository`
+  - API endpoints AJAX: `GET /clientes/api/lista` (paginado) y `GET /clientes/api/recomendaciones/<nombre>` (lazy load)
+  - Migración de paginación client-side a server-side con `LIMIT`/`OFFSET`
+  - Skeleton loaders y animaciones durante la carga
+  - Debounce de 300ms en búsqueda para reducir llamadas API
+
 ### 🚀 Planificado
 
 - Dashboard con gráficos interactivos
@@ -115,14 +124,12 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 ### 🐛 Corregido
 
 - **Fix Crítico: Préstamos Refinanciados en Listado Activo**
-
   - Préstamos con `estado='refinanciado'` ya no aparecen como activos
   - Modificado `listar_prestamos_por_cliente()` con parámetro `incluir_refinanciados`
   - Previene confusión de clientes mostrando préstamos cerrados
   - **Impacto**: 2 de 42 préstamos corregidos (4.8%)
 
 - **Fix: Cálculo de Intereses con Prepago/Cambio de Tasa**
-
   - Nueva función `_calcular_interes_desde_ultimo_pago()` para manejar edge cases
   - Detecta cuando capital > $0 pero interés = $0 (indicador de prepago)
   - Recalcula interés desde último pago de interés/total
@@ -216,21 +223,18 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### ✨ Funcionalidades Core
 
 - **Sistema de Autenticación**
-
   - Login seguro con bcrypt
   - Gestión de sesiones
   - Preguntas de seguridad
   - Rate limiting (20 intentos/hora)
 
 - **Gestión de Clientes**
-
   - CRUD completo de clientes
   - Validación de cédulas
   - Historial de interacciones
   - Búsqueda avanzada
 
 - **Sistema de Préstamos**
-
   - Creación y gestión de préstamos
   - Cálculo automático de intereses
   - Sistema de cuotas flexible
@@ -246,7 +250,6 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🏗️ Arquitectura
 
 - **Backend (Python/Flask)**
-
   - 65+ rutas HTTP organizadas
   - SQLite con 18 tablas optimizadas
   - Middleware de seguridad multicapa
@@ -254,7 +257,6 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
   - Pool de conexiones de BD
 
 - **Base de Datos (SQLite)**
-
   - **Tablas Core**: prestamos, clientes, abonos, usuarios
   - **Seguridad**: security_sessions, security_logs, active_sessions
   - **Análisis**: prestamos_riesgo, consolidaciones, movimientos_proyectados
@@ -272,14 +274,12 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🔒 Seguridad
 
 - **Autenticación Robusta**
-
   - Hashing bcrypt con salt
   - Tokens de sesión seguros
   - Validación CSRF
   - Headers de seguridad (HSTS, CSP, X-Frame-Options)
 
 - **Protección de Datos**
-
   - Sanitización de inputs
   - Prepared statements (anti SQL injection)
   - Escape de outputs (anti XSS)
@@ -293,21 +293,18 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 📊 Funcionalidades Avanzadas
 
 - **Análisis de Riesgo**
-
   - Scoring crediticio configurable
   - Evaluación automática de capacidad de pago
   - Alertas de riesgo en tiempo real
   - Historial de puntajes
 
 - **Consolidación de Deudas**
-
   - Unificación de múltiples préstamos
   - Recálculo automático de condiciones
   - Proyecciones financieras
   - Optimización de pagos
 
 - **Flujo de Caja**
-
   - Proyecciones a 12 meses
   - Análisis de liquidez
   - Alertas de vencimientos
@@ -322,14 +319,12 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🎨 Interfaz de Usuario
 
 - **Design System**
-
   - Paleta de colores consistente
   - Tipografía fluida y responsive
   - Componentes reutilizables
   - Estados de crisis configurables
 
 - **Experiencia de Usuario**
-
   - Navegación intuitiva
   - Formularios con validación en tiempo real
   - Feedback visual inmediato
@@ -344,7 +339,6 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### ⚡ Performance
 
 - **Optimizaciones Backend**
-
   - Connection pooling
   - Caché LRU para consultas frecuentes
   - Consultas SQL optimizadas
@@ -359,7 +353,6 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 🛠️ Herramientas de Desarrollo
 
 - **Módulos de Utilidad**
-
   - `db_optimizer.py`: Optimización automática de BD
   - `security_validator.py`: Auditoría de seguridad
   - `cache_manager.py`: Gestión de caché avanzada
@@ -374,7 +367,6 @@ y este proyecto adhiere al [Versionado Semántico](https://semver.org/spec/v2.0.
 #### 📱 Compatibilidad
 
 - **Navegadores Soportados**
-
   - Chrome 90+
   - Firefox 88+
   - Safari 14+
@@ -523,14 +515,12 @@ chore: actualizar dependencias de desarrollo
 ### Q1 2024 - Mejoras Core
 
 - [ ] **Dashboard Mejorado**
-
   - Gráficos interactivos con Chart.js
   - KPIs en tiempo real
   - Filtros avanzados
   - Export a Excel/PDF
 
 - [ ] **API REST Completa**
-
   - Documentación OpenAPI/Swagger
   - Autenticación JWT
   - Rate limiting por usuario
@@ -545,14 +535,12 @@ chore: actualizar dependencias de desarrollo
 ### Q2 2024 - Integraciones
 
 - [ ] **Pasarelas de Pago**
-
   - PayU Colombia
   - PSE (Pagos Seguros en Línea)
   - Tarjetas de crédito
   - Transferencias bancarias
 
 - [ ] **Integraciones Bancarias**
-
   - Consulta de centrales de riesgo
   - Validación de cuentas bancarias
   - Movimientos bancarios automáticos
@@ -567,14 +555,12 @@ chore: actualizar dependencias de desarrollo
 ### Q3 2024 - Escalabilidad
 
 - [ ] **Multi-tenancy**
-
   - Soporte para múltiples organizaciones
   - Aislamiento de datos
   - Configuración por tenant
   - Billing por uso
 
 - [ ] **Microservicios**
-
   - Separación en servicios independientes
   - API Gateway
   - Event-driven architecture
@@ -589,14 +575,12 @@ chore: actualizar dependencias de desarrollo
 ### Q4 2024 - Inteligencia Artificial
 
 - [ ] **Credit Scoring ML**
-
   - Modelo de machine learning
   - Análisis de patrones de pago
   - Predicción de defaults
   - Risk assessment automático
 
 - [ ] **Chatbot**
-
   - Asistente virtual para clientes
   - Respuestas automáticas FAQ
   - Integración WhatsApp Business

@@ -16,6 +16,7 @@ from flask import (
     url_for,
     flash,
     current_app,
+    jsonify,
 )
 
 try:
@@ -418,21 +419,68 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
 @bp.route("/")
 @login_required
 def lista_clientes():
-    """Muestra la lista de clientes con sus puntajes y estadísticas."""
-    # Solo sincronizar clientes desde préstamos (NO recalcular puntajes en cada carga)
-    # La actualización masiva ahora se hace manualmente desde /clientes/actualizar_todos
+    """Muestra la lista de clientes con sus puntajes y estadísticas.
+    
+    OPTIMIZADO: La página carga solo las estadísticas (1 query).
+    Los clientes se cargan dinámicamente via AJAX desde /api/lista.
+    Antes: ~7N+3 queries. Ahora: 2-3 queries fijas.
+    """
     _sincronizar_clientes_desde_prestamos()
 
-    filtros = _obtener_filtros_clientes()
-    clientes = _obtener_clientes_filtrados(filtros)
-    estadisticas = _obtener_estadisticas_clientes()
+    client_repo = get_client_repository()
+    estadisticas = client_repo.get_stats_summary()
 
     return render_template(
         "clients/clientes_avanzado.html",
-        clientes=clientes,
         estadisticas=estadisticas,
-        **filtros,
     )
+
+
+@bp.route("/api/lista")
+@login_required
+def api_lista_clientes():
+    """API endpoint para obtener clientes paginados con filtros.
+    
+    Query params:
+        page: Número de página (default 1)
+        per_page: Resultados por página (default 15, max 50)
+        search: Texto de búsqueda
+        category: Filtro categoría (all, bajo, medio-bajo, medio-alto, alto)
+        sort: Ordenamiento (score_desc, score_asc, name)
+    
+    Returns:
+        JSON con {clientes, total, page, pages, per_page}
+    """
+    client_repo = get_client_repository()
+
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(50, max(1, request.args.get("per_page", 15, type=int)))
+    search = request.args.get("search", "").strip()
+    category = request.args.get("category", "all").strip()
+    sort = request.args.get("sort", "score_desc").strip()
+
+    result = client_repo.get_all_paginated(
+        page=page,
+        per_page=per_page,
+        search=search,
+        category=category,
+        sort=sort,
+    )
+
+    return jsonify(result)
+
+
+@bp.route("/api/recomendaciones/<nombre>")
+@login_required
+def api_recomendaciones_cliente(nombre: str):
+    """API endpoint para obtener recomendaciones de un cliente (lazy load).
+    
+    Returns:
+        JSON con lista de recomendaciones
+    """
+    risk_svc = get_risk_service()
+    recoms = risk_svc.obtener_recomendaciones(nombre)
+    return jsonify({"recomendaciones": recoms[:2]})
 
 
 def _sincronizar_clientes_desde_prestamos():

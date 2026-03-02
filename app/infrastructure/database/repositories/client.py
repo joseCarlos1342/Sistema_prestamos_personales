@@ -223,6 +223,139 @@ class ClientRepository(BaseRepository[Cliente]):
             for row in rows
         ]
 
+    def get_all_paginated(
+        self,
+        page: int = 1,
+        per_page: int = 15,
+        search: str = "",
+        category: str = "all",
+        sort: str = "score_desc",
+    ) -> Dict[str, Any]:
+        """
+        Obtiene clientes paginados con filtros en una sola query SQL.
+
+        Args:
+            page: Número de página (1-indexed)
+            per_page: Resultados por página
+            search: Texto de búsqueda (nombre)
+            category: Filtro de categoría (all, bajo, medio-bajo, medio-alto, alto)
+            sort: Ordenamiento (score_desc, score_asc, name)
+
+        Returns:
+            Dict con clientes, total, page, pages
+        """
+        # Construir condiciones WHERE dinámico
+        conditions = []
+        params = []
+
+        if search:
+            conditions.append("LOWER(c.nombre) LIKE '%' || LOWER(?) || '%'")
+            params.append(search)
+
+        # Mapear categoría del frontend a valor de BD
+        category_map = {
+            "bajo": "BAJO",
+            "medio-bajo": "MEDIO-BAJO",
+            "medio-alto": "MEDIO-ALTO",
+            "alto": "ALTO",
+        }
+        if category and category != "all" and category in category_map:
+            conditions.append("c.categoria_riesgo = ?")
+            params.append(category_map[category])
+
+        where_clause = ""
+        if conditions:
+            where_clause = "WHERE " + " AND ".join(conditions)
+
+        # Ordenamiento
+        order_map = {
+            "score_desc": "c.puntaje_crediticio DESC",
+            "score_asc": "c.puntaje_crediticio ASC",
+            "name": "c.nombre ASC",
+        }
+        order_clause = order_map.get(sort, "c.puntaje_crediticio DESC")
+
+        # Count total para paginación
+        count_query = f"SELECT COUNT(*) FROM clientes c {where_clause}"
+        total = execute_query(count_query, tuple(params), one=True)[0]
+
+        # Query principal con LIMIT/OFFSET 
+        offset = (page - 1) * per_page
+        data_query = f"""
+            SELECT 
+                c.id, c.nombre, c.puntaje_crediticio, c.categoria_riesgo,
+                c.prestamos_activos, c.prestamos_finalizados,
+                c.total_abonado_historico, c.promedio_dias_pago,
+                c.ultimo_prestamo
+            FROM clientes c
+            {where_clause}
+            ORDER BY {order_clause}
+            LIMIT ? OFFSET ?
+        """
+        data_params = tuple(params) + (per_page, offset)
+        rows = execute_query(data_query, data_params)
+
+        clientes = []
+        for row in rows:
+            categoria = row[3] or "MEDIO"
+            clientes.append({
+                "id": row[0],
+                "nombre": row[1],
+                "puntaje": int(row[2] or 500),
+                "categoria": categoria,
+                "activos": int(row[4] or 0),
+                "finalizados": int(row[5] or 0),
+                "total_abonado": float(row[6] or 0),
+                "promedio_dias": float(row[7] or 0),
+                "ultimo_prestamo": str(row[8])[:10] if row[8] else None,
+            })
+
+        import math
+        total_pages = math.ceil(total / per_page) if total > 0 else 1
+
+        return {
+            "clientes": clientes,
+            "total": total,
+            "page": page,
+            "pages": total_pages,
+            "per_page": per_page,
+        }
+
+    def get_stats_summary(self) -> Dict[str, Any]:
+        """
+        Obtiene estadísticas resumidas de todos los clientes en una sola query.
+
+        Returns:
+            Dict con total, promedio, bajo, medio, alto riesgo
+        """
+        query = """
+            SELECT 
+                COUNT(*) as total,
+                ROUND(COALESCE(AVG(puntaje_crediticio), 0), 1) as promedio,
+                SUM(CASE WHEN categoria_riesgo = 'BAJO' THEN 1 ELSE 0 END) as bajo,
+                SUM(CASE WHEN categoria_riesgo IN ('MEDIO', 'MEDIO-BAJO', 'MEDIO-ALTO') THEN 1 ELSE 0 END) as medio,
+                SUM(CASE WHEN categoria_riesgo = 'ALTO' THEN 1 ELSE 0 END) as alto
+            FROM clientes
+        """
+        row = execute_query(query, one=True)
+
+        if not row or row[0] == 0:
+            return {
+                "total_clientes": 0,
+                "puntaje_promedio": 0,
+                "bajo_riesgo": 0,
+                "medio_riesgo": 0,
+                "alto_riesgo": 0,
+            }
+
+        return {
+            "total_clientes": row[0],
+            "puntaje_promedio": float(row[1] or 0),
+            "bajo_riesgo": int(row[2] or 0),
+            "medio_riesgo": int(row[3] or 0),
+            "alto_riesgo": int(row[4] or 0),
+        }
+
     def record_score_change(
         self, client_id: int, anterior: int, nuevo: int, motivo: str
     ) -> bool:

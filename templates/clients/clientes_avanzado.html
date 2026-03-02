@@ -197,146 +197,16 @@ endblock %} {% block extra_head %}
           </tr>
         </thead>
         <tbody id="clientsTableBody">
-          {% for cliente in clientes %}
-          <!-- DATA ATTRIBUTES FOR JS FILTERING -->
-          <tr
-            class="client-row"
-            data-name="{{ cliente.nombre|lower }}"
-            data-id="{{ cliente.id }}"
-            data-category="{% if cliente.categoria == 'BAJO' %}bajo{% elif cliente.categoria == 'MEDIO-BAJO' %}medio-bajo{% elif cliente.categoria == 'MEDIO-ALTO' %}medio-alto{% else %}alto{% endif %}"
-            data-score="{{ cliente.puntaje }}"
-            data-date="{{ cliente.ultimo_prestamo or '' }}"
-          >
-            <!-- Cliente -->
-            <td>
-              <div class="client-cell">
-                <span class="client-name">{{ cliente.nombre }}</span>
-                <span class="client-meta"
-                  >Registro: {{ cliente.ultimo_prestamo[:10] if
-                  cliente.ultimo_prestamo else 'N/A' }}</span
-                >
-              </div>
-            </td>
-
-            <!-- Puntaje -->
-            <td>
-              <div class="score-wrapper">
-                <div class="score-header">
-                  <span
-                    class="score-val {% if cliente.categoria == 'BAJO' %}text-emerald {% elif cliente.categoria == 'MEDIO-BAJO' %}text-teal {% elif cliente.categoria == 'MEDIO-ALTO' %}text-amber {% else %}text-red{% endif %}"
-                  >
-                    {{ cliente.puntaje }}
-                  </span>
-                </div>
-                <div class="progress-track">
-                  <div
-                    class="progress-fill {% if cliente.categoria == 'BAJO' %}bg-emerald {% elif cliente.categoria == 'MEDIO-BAJO' %}bg-teal {% elif cliente.categoria == 'MEDIO-ALTO' %}bg-amber {% else %}bg-red{% endif %}"
-                    style="width: {{ ((cliente.puntaje - 300) / 550 * 100)|round(1) }}%"
-                  ></div>
-                </div>
-              </div>
-            </td>
-
-            <!-- Categoría -->
-            <td>
-              <span
-                class="cat-pill {% if cliente.categoria == 'BAJO' %}low {% elif cliente.categoria == 'MEDIO-BAJO' %}good {% elif cliente.categoria == 'MEDIO-ALTO' %}medium {% else %}high{% endif %}"
-              >
-                {% if cliente.categoria == 'BAJO' %}Excelente {% elif
-                cliente.categoria == 'MEDIO-BAJO' %}Bueno {% elif
-                cliente.categoria == 'MEDIO-ALTO' %}Regular {% else %}Crítico{%
-                endif %}
-              </span>
-            </td>
-
-            <!-- Préstamos -->
-            <td class="col-center">
-              <div class="loans-cell">
-                <span class="loan-pill loan-active"
-                  >{{ cliente.activos }} Activos</span
-                >
-                <span class="loan-pill loan-finished"
-                  >{{ cliente.finalizados }} Fin.</span
-                >
-              </div>
-            </td>
-
-            <!-- Total Abonado -->
-            <td class="col-right">
-              <span style="font-weight: 500"
-                >${{ "{:,.0f}".format(cliente.total_abonado) }}</span
-              >
-            </td>
-
-            <!-- Promedio Días -->
-            <td class="col-center">
-              <div class="days-wrapper">
-                <span>{{ cliente.promedio_dias }} días</span>
-                <div
-                  class="status-dot {% if cliente.promedio_dias <= 20 %}bg-emerald {% elif cliente.promedio_dias <= 35 %}bg-amber {% else %}bg-red{% endif %}"
-                ></div>
-              </div>
-            </td>
-
-            <!-- Recomendaciones -->
-            <td>
-              <div
-                class="rec-wrapper"
-                {%
-                if
-                cliente.recomendaciones
-                %}title="{{ cliente.recomendaciones[0].mensaje }}"
-                {%
-                endif
-                %}
-              >
-                {% if cliente.recomendaciones %}
-                <span class="rec-icon"
-                  >{{ cliente.recomendaciones[0].icono }}</span
-                >
-                <span class="rec-text">
-                  {{ cliente.recomendaciones[0].tipo }}: {{
-                  cliente.recomendaciones[0].mensaje[:40] }}{% if
-                  cliente.recomendaciones[0].mensaje|length > 40 %}...{% endif
-                  %}
-                </span>
-                {% else %}
-                <span
-                  class="material-symbols-outlined"
-                  style="font-size: 18px; color: var(--premium-text-secondary)"
-                  >verified</span
-                >
-                <span class="rec-text">Sin alertas</span>
-                {% endif %}
-              </div>
-            </td>
-
-            <!-- Acciones -->
-            <td class="col-center">
-              <div class="actions-cell">
-                <!-- Refresh button removed as requested -->
-                <a
-                  href="{{ url_for('clients.cliente_detalle_avanzado', nombre=cliente.nombre) }}"
-                  class="btn-icon"
-                  title="Análisis"
-                >
-                  <span class="material-symbols-outlined text-[20px]"
-                    >bar_chart</span
-                  >
-                </a>
-                <a
-                  href="{{ url_for('clients.perfil_cliente', nombre=cliente.nombre) }}"
-                  class="btn-icon"
-                  title="Perfil"
-                >
-                  <span class="material-symbols-outlined text-[20px]"
-                    >person</span
-                  >
-                </a>
+        <tbody id="clientsTableBody">
+          <!-- Skeleton loader - se muestra mientras carga -->
+          <tr class="skeleton-row" id="skeletonLoader">
+            <td colspan="8">
+              <div class="skeleton-container">
+                <div class="skeleton-line skeleton-pulse" style="width: 60%; height: 18px; margin-bottom: 8px;"></div>
+                <div class="skeleton-line skeleton-pulse" style="width: 40%; height: 14px;"></div>
               </div>
             </td>
           </tr>
-          {% endfor %}
         </tbody>
       </table>
     </div>
@@ -367,96 +237,122 @@ endblock %} {% block extra_head %}
   </section>
 </main>
 
+<style>
+  .skeleton-container { padding: 12px 0; }
+  .skeleton-line { 
+    background: var(--premium-bg-tertiary, rgba(255,255,255,0.06)); 
+    border-radius: 6px; 
+    position: relative;
+    overflow: hidden;
+  }
+  .skeleton-pulse {
+    animation: skeletonPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes skeletonPulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 0.8; }
+  }
+  .fade-in-row {
+    animation: fadeInRow 0.25s ease-out both;
+  }
+  @keyframes fadeInRow {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    console.log("🚀 Inicializando Gestión de Clientes Premium...");
+    console.log("🚀 Inicializando Gestión de Clientes Premium (Optimized)...");
 
     // STATE
     const state = {
       currentPage: 1,
-      rowsPerPage: 10,
-      allRows: [], // Array of TR elements
-      filteredRows: [], // Currently matching TR elements
+      totalPages: 1,
+      totalClients: 0,
+      isLoading: false,
     };
+
+    // API BASE URL
+    const API_URL = "{{ url_for('clients.api_lista_clientes') }}";
+    const RECOM_BASE_URL = "{{ url_for('clients.lista_clientes') }}api/recomendaciones/";
 
     // DOM ELEMENTS
     const tableBody = document.getElementById("clientsTableBody");
-    const allRowsNodeList = document.querySelectorAll(".client-row");
     const searchInput = document.getElementById("searchInput");
     const categoryFilter = document.getElementById("categoryFilter");
     const sortFilter = document.getElementById("sortFilter");
-
-    // Pagination Elements
     const pageInfoStart = document.getElementById("pageInfoStart");
     const pageInfoEnd = document.getElementById("pageInfoEnd");
     const pageInfoTotal = document.getElementById("pageInfoTotal");
     const paginationButtons = document.getElementById("paginationButtons");
     const noResults = document.getElementById("noResults");
+    const skeletonLoader = document.getElementById("skeletonLoader");
 
-    // INITIALIZE
-    state.allRows = Array.from(allRowsNodeList);
-    state.filteredRows = [...state.allRows];
-
-    // Function to parse row data
-    function getRowData(row) {
-      return {
-        name: row.dataset.name,
-        category: row.dataset.category,
-        score: parseInt(row.dataset.score || 0),
-        element: row,
+    // DEBOUNCE UTILITY
+    function debounce(fn, delay) {
+      let timer = null;
+      return function (...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn.apply(this, args), delay);
       };
     }
 
-    // CORE LOGIC: FILTER & SORT
-    function applyFilters() {
-      const searchText = searchInput.value.toLowerCase().trim();
-      const categoryVal = categoryFilter.value;
-      const sortVal = sortFilter.value;
+    // CORE: FETCH DATA FROM API
+    async function fetchClients(page = 1) {
+      if (state.isLoading) return;
+      state.isLoading = true;
 
-      // 1. Filter
-      state.filteredRows = state.allRows.filter((row) => {
-        const data = getRowData(row);
+      // Show skeleton
+      tableBody.innerHTML = "";
+      for (let i = 0; i < 5; i++) {
+        const skRow = document.createElement("tr");
+        skRow.innerHTML = `<td colspan="8"><div class="skeleton-container">
+          <div class="skeleton-line skeleton-pulse" style="width: ${55 + Math.random() * 30}%; height: 16px; margin-bottom: 6px;"></div>
+          <div class="skeleton-line skeleton-pulse" style="width: ${30 + Math.random() * 25}%; height: 12px;"></div>
+        </div></td>`;
+        tableBody.appendChild(skRow);
+      }
+      noResults.classList.add("hidden");
 
-        // Text Match
-        const matchesText = data.name.includes(searchText);
-
-        // Category Match
-        let matchesCat = true;
-        if (categoryVal !== "all") {
-          matchesCat = data.category === categoryVal;
-        }
-
-        return matchesText && matchesCat;
+      const params = new URLSearchParams({
+        page: page,
+        per_page: 15,
+        search: searchInput.value.trim(),
+        category: categoryFilter.value,
+        sort: sortFilter.value,
       });
 
-      // 2. Sort
-      state.filteredRows.sort((a, b) => {
-        const dataA = getRowData(a);
-        const dataB = getRowData(b);
+      try {
+        const response = await fetch(`${API_URL}?${params}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
 
-        switch (sortVal) {
-          case "score_desc":
-            return dataB.score - dataA.score;
-          case "score_asc":
-            return dataA.score - dataB.score;
-          case "name":
-            return dataA.name.localeCompare(dataB.name);
-          default:
-            return 0; // Default order
-        }
-      });
+        state.currentPage = data.page;
+        state.totalPages = data.pages;
+        state.totalClients = data.total;
 
-      // 3. Reset to Page 1 and Render
-      state.currentPage = 1;
-      renderTable();
+        renderTable(data);
+      } catch (error) {
+        console.error("Error fetching clients:", error);
+        tableBody.innerHTML = `<tr><td colspan="8" class="text-center p-4" style="color: var(--premium-text-secondary)">
+          <span class="material-symbols-outlined" style="font-size: 2rem; display: block; margin-bottom: 8px;">error</span>
+          Error al cargar datos. Intente de nuevo.
+        </td></tr>`;
+      } finally {
+        state.isLoading = false;
+      }
     }
 
-    // RENDER FUNCTION
-    function renderTable() {
-      // Clear current body
+    // RENDER TABLE FROM API DATA
+    function renderTable(data) {
       tableBody.innerHTML = "";
 
-      const total = state.filteredRows.length;
+      const clientes = data.clientes;
+      const total = data.total;
+      const page = data.page;
+      const perPage = data.per_page;
+
       pageInfoTotal.textContent = total;
 
       if (total === 0) {
@@ -469,90 +365,201 @@ endblock %} {% block extra_head %}
 
       noResults.classList.add("hidden");
 
-      // Slice for Pagination
-      const start = (state.currentPage - 1) * state.rowsPerPage;
-      const end = Math.min(start + state.rowsPerPage, total);
-
-      const rowsToShow = state.filteredRows.slice(start, end);
-
-      // Append rows
-      rowsToShow.forEach((row) => tableBody.appendChild(row));
-
-      // Update Info
-      pageInfoStart.textContent = start + 1;
+      const start = (page - 1) * perPage + 1;
+      const end = Math.min(page * perPage, total);
+      pageInfoStart.textContent = start;
       pageInfoEnd.textContent = end;
 
-      // Render Pagination Controls
-      renderPaginationControls(Math.ceil(total / state.rowsPerPage));
+      // Render rows
+      clientes.forEach((c, idx) => {
+        const catLower = getCatLower(c.categoria);
+        const catLabel = getCatLabel(c.categoria);
+        const catPillClass = getCatPillClass(c.categoria);
+        const scoreColorClass = getScoreColorClass(c.categoria);
+        const bgColorClass = getBgColorClass(c.categoria);
+        const progressWidth = Math.max(0, Math.min(100, ((c.puntaje - 300) / 550 * 100))).toFixed(1);
+        const daysColorClass = c.promedio_dias <= 20 ? 'bg-emerald' : c.promedio_dias <= 35 ? 'bg-amber' : 'bg-red';
+
+        const tr = document.createElement("tr");
+        tr.className = "client-row fade-in-row";
+        tr.style.animationDelay = `${idx * 30}ms`;
+
+        tr.innerHTML = `
+          <td>
+            <div class="client-cell">
+              <span class="client-name">${escapeHtml(c.nombre)}</span>
+              <span class="client-meta">Registro: ${c.ultimo_prestamo || 'N/A'}</span>
+            </div>
+          </td>
+          <td>
+            <div class="score-wrapper">
+              <div class="score-header">
+                <span class="score-val ${scoreColorClass}">${c.puntaje}</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill ${bgColorClass}" style="width: ${progressWidth}%"></div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="cat-pill ${catPillClass}">${catLabel}</span>
+          </td>
+          <td class="col-center">
+            <div class="loans-cell">
+              <span class="loan-pill loan-active">${c.activos} Activos</span>
+              <span class="loan-pill loan-finished">${c.finalizados} Fin.</span>
+            </div>
+          </td>
+          <td class="col-right">
+            <span style="font-weight: 500">$${Number(c.total_abonado).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 0})}</span>
+          </td>
+          <td class="col-center">
+            <div class="days-wrapper">
+              <span>${c.promedio_dias} días</span>
+              <div class="status-dot ${daysColorClass}"></div>
+            </div>
+          </td>
+          <td>
+            <div class="rec-wrapper" id="rec-${c.id}" data-nombre="${encodeURIComponent(c.nombre)}">
+              <span class="material-symbols-outlined" style="font-size: 14px; opacity: 0.4; animation: skeletonPulse 1.5s ease-in-out infinite;">more_horiz</span>
+              <span class="rec-text" style="opacity: 0.5; font-size: 0.75rem;">Cargando...</span>
+            </div>
+          </td>
+          <td class="col-center">
+            <div class="actions-cell">
+              <a href="{{ url_for('clients.lista_clientes') }}${encodeURIComponent(c.nombre)}/detalle" class="btn-icon" title="Análisis">
+                <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+              </a>
+              <a href="{{ url_for('clients.lista_clientes') }}${encodeURIComponent(c.nombre)}" class="btn-icon" title="Perfil">
+                <span class="material-symbols-outlined text-[20px]">person</span>
+              </a>
+            </div>
+          </td>
+        `;
+        tableBody.appendChild(tr);
+      });
+
+      // Pagination
+      renderPaginationControls(data.pages);
+
+      // Lazy-load recommendations
+      lazyLoadRecommendations(clientes);
     }
 
+    // LAZY LOAD RECOMMENDATIONS
+    async function lazyLoadRecommendations(clientes) {
+      for (const c of clientes) {
+        const el = document.getElementById(`rec-${c.id}`);
+        if (!el) continue;
+
+        try {
+          const res = await fetch(`${RECOM_BASE_URL}${encodeURIComponent(c.nombre)}`);
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+
+          if (data.recomendaciones && data.recomendaciones.length > 0) {
+            const r = data.recomendaciones[0];
+            const msg = r.mensaje.length > 40 ? r.mensaje.substring(0, 40) + '...' : r.mensaje;
+            el.title = r.mensaje;
+            el.innerHTML = `
+              <span class="rec-icon">${r.icono}</span>
+              <span class="rec-text">${r.tipo}: ${msg}</span>
+            `;
+          } else {
+            el.innerHTML = `
+              <span class="material-symbols-outlined" style="font-size: 18px; color: var(--premium-text-secondary)">verified</span>
+              <span class="rec-text">Sin alertas</span>
+            `;
+          }
+        } catch {
+          el.innerHTML = `
+            <span class="material-symbols-outlined" style="font-size: 18px; color: var(--premium-text-secondary)">verified</span>
+            <span class="rec-text">Sin alertas</span>
+          `;
+        }
+      }
+    }
+
+    // HELPERS
+    function escapeHtml(text) {
+      const el = document.createElement("span");
+      el.textContent = text;
+      return el.innerHTML;
+    }
+
+    function getCatLower(cat) {
+      const map = { 'BAJO': 'bajo', 'MEDIO-BAJO': 'medio-bajo', 'MEDIO-ALTO': 'medio-alto', 'ALTO': 'alto' };
+      return map[cat] || 'medio';
+    }
+
+    function getCatLabel(cat) {
+      const map = { 'BAJO': 'Excelente', 'MEDIO-BAJO': 'Bueno', 'MEDIO-ALTO': 'Regular', 'ALTO': 'Crítico' };
+      return map[cat] || 'Regular';
+    }
+
+    function getCatPillClass(cat) {
+      const map = { 'BAJO': 'low', 'MEDIO-BAJO': 'good', 'MEDIO-ALTO': 'medium', 'ALTO': 'high' };
+      return map[cat] || 'medium';
+    }
+
+    function getScoreColorClass(cat) {
+      const map = { 'BAJO': 'text-emerald', 'MEDIO-BAJO': 'text-teal', 'MEDIO-ALTO': 'text-amber', 'ALTO': 'text-red' };
+      return map[cat] || 'text-amber';
+    }
+
+    function getBgColorClass(cat) {
+      const map = { 'BAJO': 'bg-emerald', 'MEDIO-BAJO': 'bg-teal', 'MEDIO-ALTO': 'bg-amber', 'ALTO': 'bg-red' };
+      return map[cat] || 'bg-amber';
+    }
+
+    // PAGINATION CONTROLS
     function renderPaginationControls(totalPages) {
       paginationButtons.innerHTML = "";
 
-      // Prev Button
+      // Prev
       const btnPrev = document.createElement("button");
       btnPrev.className = "btn-page";
-      btnPrev.innerHTML =
-        '<span class="material-symbols-outlined">chevron_left</span>';
+      btnPrev.innerHTML = '<span class="material-symbols-outlined">chevron_left</span>';
       btnPrev.disabled = state.currentPage === 1;
-      btnPrev.onclick = () => {
-        if (state.currentPage > 1) {
-          state.currentPage--;
-          renderTable();
-        }
-      };
+      btnPrev.onclick = () => { if (state.currentPage > 1) fetchClients(state.currentPage - 1); };
       paginationButtons.appendChild(btnPrev);
 
-      // Page Numbers (Simple logic: Show all if < 7, otherwise condensed)
-      // For simplicity in this iteration, we show a max of 5 buttons around current
+      // Page numbers
       let startPage = Math.max(1, state.currentPage - 2);
       let endPage = Math.min(totalPages, startPage + 4);
-
-      if (endPage - startPage < 4) {
-        startPage = Math.max(1, endPage - 4);
-      }
+      if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
 
       for (let i = startPage; i <= endPage; i++) {
         const btn = document.createElement("button");
         btn.className = `btn-page ${i === state.currentPage ? "active" : ""}`;
         btn.textContent = i;
-        btn.onclick = () => {
-          state.currentPage = i;
-          renderTable();
-        };
+        btn.onclick = () => fetchClients(i);
         paginationButtons.appendChild(btn);
       }
 
-      // Next Button
+      // Next
       const btnNext = document.createElement("button");
       btnNext.className = "btn-page";
-      btnNext.innerHTML =
-        '<span class="material-symbols-outlined">chevron_right</span>';
+      btnNext.innerHTML = '<span class="material-symbols-outlined">chevron_right</span>';
       btnNext.disabled = state.currentPage === totalPages;
-      btnNext.onclick = () => {
-        if (state.currentPage < totalPages) {
-          state.currentPage++;
-          renderTable();
-        }
-      };
+      btnNext.onclick = () => { if (state.currentPage < totalPages) fetchClients(state.currentPage + 1); };
       paginationButtons.appendChild(btnNext);
     }
 
-    // EVENT LISTENERS
-    searchInput.addEventListener("input", applyFilters);
-    categoryFilter.addEventListener("change", applyFilters);
-    sortFilter.addEventListener("change", applyFilters);
+    // EVENT LISTENERS with debounce
+    const debouncedFetch = debounce(() => fetchClients(1), 300);
+    searchInput.addEventListener("input", debouncedFetch);
+    categoryFilter.addEventListener("change", () => fetchClients(1));
+    sortFilter.addEventListener("change", () => fetchClients(1));
 
-    // INIT
-    applyFilters();
+    // INIT: Load first page
+    fetchClients(1);
     
     // GSAP ANIMATIONS FOR STATS
     if (typeof gsap !== 'undefined') {
         const statValues = document.querySelectorAll('.stat-value');
         statValues.forEach(stat => {
             const rawText = stat.textContent.trim();
-            // Check if it's a number (int or currency)
-            // Remove non-numeric except . and -
             const isCurrency = rawText.includes('$');
             const numericVal = parseFloat(rawText.replace(/[^0-9.-]+/g, ''));
             
@@ -572,9 +579,8 @@ endblock %} {% block extra_head %}
                                 maximumFractionDigits: 0
                             });
                         } else {
-                            // Integers mostly for client counts
                              formatted = Math.round(this.targets()[0].val);
-                             if (isFloat) { // If original had decimals (like average)
+                             if (isFloat) {
                                  formatted = this.targets()[0].val.toFixed(1);
                              }
                         }

@@ -101,6 +101,68 @@ Carga paginada de datos.
 
 ---
 
+### Clientes
+
+#### `GET /clientes/api/lista`
+
+Lista paginada de clientes con filtros y ordenamiento.
+
+| Parámetro  | Tipo   | Default      | Descripción                                     |
+| ---------- | ------ | ------------ | ----------------------------------------------- |
+| `page`     | int    | 1            | Número de página                                |
+| `per_page` | int    | 15           | Resultados por página (máx. 50)                 |
+| `search`   | string | ""           | Búsqueda por nombre                             |
+| `category` | string | "all"        | Filtro: all, bajo, medio-bajo, medio-alto, alto |
+| `sort`     | string | "score_desc" | Ordenamiento: score_desc, score_asc, name       |
+
+**Response:**
+
+```json
+{
+  "clientes": [
+    {
+      "id": 1,
+      "nombre": "Jorge Reyes",
+      "puntaje": 792,
+      "categoria": "BAJO",
+      "activos": 1,
+      "finalizados": 1,
+      "total_abonado": 3601755,
+      "promedio_dias": 16.7,
+      "ultimo_prestamo": "2026-01-21"
+    }
+  ],
+  "total": 27,
+  "page": 1,
+  "pages": 2,
+  "per_page": 15
+}
+```
+
+#### `GET /clientes/api/recomendaciones/<nombre>`
+
+Recomendaciones de riesgo para un cliente específico (lazy load).
+
+| Parámetro | Tipo   | Descripción        |
+| --------- | ------ | ------------------ |
+| `nombre`  | string | Nombre del cliente |
+
+**Response:**
+
+```json
+{
+  "recomendaciones": [
+    {
+      "tipo": "RESTRICCIÓN",
+      "icono": "🚫",
+      "mensaje": "CAPACIDAD EXCEDIDA: Detener nuevos créditos"
+    }
+  ]
+}
+```
+
+---
+
 ### Dashboard
 
 #### `GET /api/dashboard/stats`
