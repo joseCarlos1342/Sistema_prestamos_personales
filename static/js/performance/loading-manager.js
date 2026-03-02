@@ -319,8 +319,13 @@ class LoadingManager {
 
         window.fetch = (...args) => {
             // Only show loading for requests that might take time
-            const url = args[0];
-            const shouldShowLoading = !url?.includes('ping') && !url?.includes('health');
+            const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
+            // Skip loading overlay for health checks and API endpoints
+            // that handle their own loading states (AJAX pagination, lazy load, etc.)
+            const shouldShowLoading = !url.includes('ping') 
+                && !url.includes('health')
+                && !url.includes('/api/')
+                && !url.includes('/lazy/');
 
             if (shouldShowLoading && !this.isNavigationLoading) {
                 // Debounce rapid requests
