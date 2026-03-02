@@ -3,7 +3,7 @@ const sw_log = (...args) => SW_DEBUG && console.log(...args);
 const sw_error = (...args) => console.error(...args);
 const sw_warn = (...args) => console.warn(...args);
 
-const SW_VERSION = '3.2.0';
+const SW_VERSION = '3.2.5';
 const CACHE_NAMES = {
     APP_SHELL: `prestamos-shell-v${SW_VERSION}`,
     ASSETS: `prestamos-assets-v${SW_VERSION}`,
