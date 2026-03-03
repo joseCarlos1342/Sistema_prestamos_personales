@@ -287,9 +287,15 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
     payment_repo = get_payment_repository()
 
     prestamos_detalle = []
+    
+    # BATCH OPTIMIZATION: Obtener saldos y abonos en lote para evitar N+1
+    prestamo_ids = [p.id for p in prestamos_entities]
+    saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids) if prestamo_ids else {}
+    abonos_lote = payment_repo.get_by_loans_batch(prestamo_ids) if prestamo_ids else {}
+
     for p in prestamos_entities:
-        saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
-        abonos_entities = payment_repo.get_by_loan(p.id)
+        saldo_info = saldos_lote.get(p.id)
+        abonos_entities = abonos_lote.get(p.id, [])
 
         # Generar cronograma si tiene cuotas
         cuotas_proyectadas = []
