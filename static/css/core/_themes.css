@@ -30,6 +30,7 @@
 
 /* ===== LIGHT MODE (por defecto) ===== */
 :root[data-theme="light"] {
+  color-scheme: light;
   --color-bg: #fff;
   --color-fg: #121216;
   --color-surface: #f6f7fb;
@@ -60,6 +61,7 @@
 
 /* ===== DARK MODE PROFESIONAL ===== */
 :root[data-theme="dark"] {
+  color-scheme: dark;
   /* ===== COLORES BASE MEJORADOS ===== */
   --color-bg: #0a0b0d;
   --color-fg: #e4e6ea;

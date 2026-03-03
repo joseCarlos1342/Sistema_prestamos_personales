@@ -51,7 +51,7 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", _DEV_SECRET_KEY)
 
     # Versión de recursos estáticos para cache busting
-    STATIC_VERSION = "3.2.6"
+    STATIC_VERSION = "3.2.7"
 
     # Configuración de base de datos
     DATABASE_PATH = os.environ.get("DATABASE_PATH", "database.sqlite")
