@@ -339,21 +339,34 @@ def _calcular_resumen_mensual_informe() -> Dict[str, Any]:
 
 
 def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
-    """Helper para consolidar todos los datos del dashboard para web y PDF."""
-    stats_svc = get_statistics_service()
+    """Helper para consolidar todos los datos del dashboard para web y PDF.
+    
+    OPTIMIZADO: Usa funciones cacheadas (5 min TTL) para reducir queries.
+    Los datos de PDF se calculan solo al exportar (no en cada carga).
+    """
+    from app.domain.services.statistics import (
+        get_cached_kpis,
+        get_cached_ganancias_mensuales,
+        get_cached_rotacion_cartera,
+        get_cached_comparativa_clientes,
+        get_cached_ganancias_extras,
+        get_cached_total_condonaciones,
+        get_cached_top_deudores,
+        get_cached_alertas_vencidas,
+    )
+
     loan_repo = get_loan_repository()
 
-    # 1. KPIs y Estadísticas
-    kpis = stats_svc.obtener_kpis_dashboard()
-    ganancias_extras = stats_svc.obtener_ganancias_extras()
-    total_condonaciones = stats_svc.obtener_total_condonaciones()
-    ganancias_mensuales = stats_svc.obtener_ganancias_mensuales()
-    rotacion = stats_svc.obtener_rotacion_cartera()
-    comparativa_clientes = stats_svc.obtener_comparativa_clientes()
-    top_deudores = stats_svc.obtener_top_deudores(5)  # Top 5 para riesgo de concentración
+    # 1. KPIs y Estadísticas (CACHEADOS - 5 min TTL)
+    kpis = get_cached_kpis()
+    ganancias_extras = get_cached_ganancias_extras()
+    total_condonaciones = get_cached_total_condonaciones()
+    ganancias_mensuales = get_cached_ganancias_mensuales()
+    rotacion = get_cached_rotacion_cartera()
+    comparativa_clientes = get_cached_comparativa_clientes()
+    top_deudores = get_cached_top_deudores(5)
 
-
-    # 2. Proyección
+    # 2. Proyección (cómputo ligero, no necesita cache)
     inversion = kpis["inversion_total"]
     tasa_mensual = kpis.get("tasa_retorno", 0.05)
 
@@ -384,10 +397,10 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
         acumulado_calc += monto_val
         ganancias_mensuales_con_acumulado.append((m["mes"], monto_val, acumulado_calc))
 
-    # 4. Métricas de Cartera
+    # 4. Métricas de Cartera (CACHEADO - alertas vencidas)
     cartera_activa = kpis["cartera_activa"]
     total_recuperado = kpis["total_recuperado"]
-    vencidos = stats_svc.obtener_alertas_sistema(solo_proximas=False)
+    vencidos = get_cached_alertas_vencidas()
     cartera_vencida = sum(float(v[4] or 0) for v in vencidos)
     porcentaje_mora = (
         (cartera_vencida / cartera_activa * 100) if cartera_activa > 0 else 0
@@ -400,16 +413,6 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
 
     clientes_nombres = [c["cliente"] for c in comparativa_clientes]
     clientes_montos = [float(c["abonado"]) for c in comparativa_clientes]
-
-    # 6. Datos adicionales para informe PDF mejorado
-    try:
-        cashflow_svc = get_cashflow_service()
-        cashflow_summary = cashflow_svc.get_summary()
-    except Exception:
-        cashflow_summary = {"intereses_30d": 0, "saldo_final_proyectado": 0}
-    
-    prestamos_activos_detallados = _obtener_prestamos_activos_para_informe()
-    resumen_mensual = _calcular_resumen_mensual_informe()
 
     return {
         "inversion": inversion,
@@ -439,16 +442,7 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
         "clientes_montos": clientes_montos,
         "meses_rotacion": [m["mes"] for m in rotacion][::-1],
         "cantidad_rotacion": [m["cantidad"] for m in rotacion][::-1],
-        "top_deudores": top_deudores,  # Riesgo de concentración
-        # --- Nuevos datos para informe PDF mejorado ---
-        "cashflow_intereses_30d": cashflow_summary.get("intereses_30d", 0),
-        "cashflow_efectivo_esperado": cashflow_summary.get("saldo_final_proyectado", 0),
-        "prestamos_activos_detallados": prestamos_activos_detallados,
-        "total_prestamos_activos": resumen_mensual["total_prestamos_activos"],
-        "entregados_mes": resumen_mensual["entregados_mes"],
-        "recuperado_mes": resumen_mensual["recuperado_mes"],
-        "interes_pendiente_global": resumen_mensual["interes_pendiente_global"],
-        "prestamos_mes_detallados": resumen_mensual["prestamos_mes_detallados"],
+        "top_deudores": top_deudores,
     }
 
 
@@ -1100,20 +1094,40 @@ def exportar_informe_negocio():
         return redirect(url_for("dashboard.dashboard_unificado"))
 
     try:
-        # 1. Obtener los mismos datos que el dashboard
-        # Usamos 12 meses por defecto para el informe PDF
+        # 1. Obtener los mismos datos que el dashboard (cacheados)
         context = _preparar_contexto_dashboard(cantidad_meses=12)
 
-        # 2. Añadir metadatos para el PDF
+        # 2. Añadir datos pesados SOLO para el PDF (no se cargan en el dashboard)
+        try:
+            cashflow_svc = get_cashflow_service()
+            cashflow_summary = cashflow_svc.get_summary()
+        except Exception:
+            cashflow_summary = {"intereses_30d": 0, "saldo_final_proyectado": 0}
+
+        prestamos_activos_detallados = _obtener_prestamos_activos_para_informe()
+        resumen_mensual = _calcular_resumen_mensual_informe()
+
+        context.update({
+            "cashflow_intereses_30d": cashflow_summary.get("intereses_30d", 0),
+            "cashflow_efectivo_esperado": cashflow_summary.get("saldo_final_proyectado", 0),
+            "prestamos_activos_detallados": prestamos_activos_detallados,
+            "total_prestamos_activos": resumen_mensual["total_prestamos_activos"],
+            "entregados_mes": resumen_mensual["entregados_mes"],
+            "recuperado_mes": resumen_mensual["recuperado_mes"],
+            "interes_pendiente_global": resumen_mensual["interes_pendiente_global"],
+            "prestamos_mes_detallados": resumen_mensual["prestamos_mes_detallados"],
+        })
+
+        # 3. Añadir metadatos para el PDF
         context["fecha_generacion"] = datetime.now().strftime("%d/%m/%Y %H:%M")
 
-        # 3. Renderizar usando el template dedicado
+        # 4. Renderizar usando el template dedicado
         html_content = render_template("dashboard/informe_negocio_pdf.html", **context)
 
-        # 4. Generar nombre de archivo
+        # 5. Generar nombre de archivo
         filename = f"informe_ejecutivo_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
 
-        # 5. Retornar render_pdf
+        # 6. Retornar render_pdf
         return render_pdf(HTML(string=html_content), download_filename=filename)
 
     except Exception as e:

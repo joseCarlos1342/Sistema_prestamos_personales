@@ -44,6 +44,8 @@ class StatisticsService:
         """
         Obtiene todos los KPIs principales para el dashboard.
 
+        OPTIMIZADO: Usa calcular_saldo_lote() (2 queries) en vez de N loops.
+        
         Returns:
             Diccionario con KPIs calculados
         """
@@ -51,55 +53,32 @@ class StatisticsService:
 
         financial_svc = get_financial_service()
 
-        # CORRECCIÓN DEFINITIVA: El interés estimado debe sumar TODO en la DB,
-        # incluso refinanciados, si tienen saldo técnico > 0
-        ids_query = "SELECT id FROM prestamos"
-        todos_ids = [r[0] for r in execute_query(ids_query)]
+        # OPTIMIZADO: Obtener IDs y estados en una sola query
+        query_ids = """
+            SELECT id, COALESCE(estado, 'activo') as estado
+            FROM prestamos
+        """
+        todos = execute_query(query_ids)
+
+        # Filtrar IDs de préstamos no refinanciados/consolidados
+        ids_activos = [r[0] for r in todos if r[1] not in ('refinanciado', 'consolidado')]
+
+        # BATCH: Calcular todos los saldos en 2 queries (en vez de N)
+        saldos_lote = financial_svc.calcular_saldo_lote(ids_activos) if ids_activos else {}
 
         prestamos_activos_count = 0
         cartera_activa = Decimal("0")
         interes_estimado = Decimal("0")
 
-        for pid in todos_ids:
-            p = self.loan_repo.get_by_id(pid)
-            if not p:
+        for pid in ids_activos:
+            saldo = saldos_lote.get(pid)
+            if not saldo:
                 continue
 
-            estado_val = p.estado.value if hasattr(p.estado, "value") else p.estado
-
-            # Solo consideramos préstamos que NO estén refinanciados ni consolidados
-            if estado_val in ("refinanciado", "consolidado"):
-                continue
-
-            saldo = financial_svc.calcular_saldo_total(p.id)
-
-            # Umbral de paridad con monolítico: saldo > 1.0 = Activo
             if saldo.total > 1.0:
                 prestamos_activos_count += 1
                 cartera_activa += saldo.total
                 interes_estimado += saldo.interes_corriente
-
-        # Préstamos pagados (incluye los que tienen saldo = 0)
-        query_pagados = """
-            SELECT COUNT(*), COALESCE(SUM(monto), 0) 
-            FROM prestamos 
-            WHERE estado = 'pagado' 
-               OR (estado = 'activo' AND id NOT IN (
-                   SELECT p.id FROM prestamos p
-                   WHERE COALESCE(p.estado, 'activo') NOT IN ('refinanciado', 'consolidado', 'pagado')
-                   AND (p.monto - COALESCE((
-                       SELECT SUM(CASE 
-                           WHEN tipo = 'capital' THEN monto 
-                           WHEN tipo = 'total' THEN COALESCE(monto_capital, 0)
-                           ELSE 0 
-                       END)
-                       FROM abonos WHERE prestamo_id = p.id
-                   ), 0)) > 0
-               ))
-        """
-        row = execute_query(query_pagados, one=True)
-        prestamos_pagados = row[0] or 0
-        cartera_pagada = Decimal(str(row[1] or 0))
 
         # Total invertido (excluyendo refinanciados/consolidados)
         query_total = """
@@ -108,7 +87,7 @@ class StatisticsService:
         """
         inversion_total = Decimal(str(execute_query(query_total, one=True)[0] or 0))
 
-        # CORRECCIÓN: Total Recuperado = suma de abonos de préstamos NO refinanciados
+        # Total Recuperado = suma de abonos de préstamos NO refinanciados
         query_recuperado = """
             SELECT COALESCE(SUM(a.monto), 0) 
             FROM abonos a
@@ -122,7 +101,7 @@ class StatisticsService:
         # Ganancias totales
         ganancias = self.payment_repo.get_total_interest_collected()
 
-        # Abonos totales (conteo) - usar repositorio con lógica correcta del monolítico
+        # Abonos totales (conteo)
         total_abonos = self.payment_repo.count_payments()
 
         # Clientes únicos
@@ -134,7 +113,7 @@ class StatisticsService:
         # Recuperado este mes
         recuperado_mes = self.payment_repo.get_total_recovered_this_month()
 
-        # Tasa de recuperación (basada en capital recuperado vs invertido)
+        # Tasa de recuperación
         if inversion_total > 0:
             tasa_recuperacion = (total_recuperado / inversion_total * 100).quantize(
                 Decimal("0.1")
@@ -142,7 +121,7 @@ class StatisticsService:
         else:
             tasa_recuperacion = Decimal("0")
 
-        # Tasa de retorno (Promedio mensual real de intereses de préstamos activos/no ref)
+        # Tasa de retorno promedio
         query_tasa = """
             SELECT COALESCE(AVG(interes), 0.05) 
             FROM prestamos 
@@ -150,26 +129,25 @@ class StatisticsService:
         """
         tasa_retorno = Decimal(str(execute_query(query_tasa, one=True)[0] or 0.05))
 
-        # CORRECCIÓN PARA COINCIDIR CON DESPLIEGUE:
-        # Cartera Pagada = Inversión Total (Filtrada) - Cartera Activa (Saldos)
+        # Cartera Pagada = Inversión Total - Cartera Activa
         cartera_pagada = inversion_total - cartera_activa
 
         return {
             "prestamos_activos": prestamos_activos_count,
             "prestamos_activos_conteo": prestamos_activos_count,
-            "prestamos_pagados": 0,  # No calculamos este por ahora
+            "prestamos_pagados": 0,
             "cartera_activa": float(cartera_activa),
-            "capital_total": float(cartera_activa),  # Alias para el template
+            "capital_total": float(cartera_activa),
             "cartera_pagada": float(cartera_pagada),
             "cartera_total": float(inversion_total),
             "inversion_total": float(inversion_total),
             "ganancias_totales": float(ganancias),
-            "total_recuperado": float(total_recuperado),  # CORREGIDO
+            "total_recuperado": float(total_recuperado),
             "interes_estimado": float(interes_estimado),
             "total_abonos": total_abonos,
             "clientes_unicos": clientes,
             "prestamos_mes": prestamos_mes,
-            "entregados_mes": prestamos_mes,  # Alias para el template
+            "entregados_mes": prestamos_mes,
             "recuperado_mes": float(recuperado_mes),
             "tasa_recuperacion": float(tasa_recuperacion),
             "tasa_retorno": float(tasa_retorno),
@@ -448,27 +426,25 @@ class StatisticsService:
     def obtener_top_deudores(self, limite: int = 5) -> List[Dict[str, Any]]:
         """
         Obtiene los clientes con mayor saldo pendiente (deuda activa).
-        Útil para análisis de riesgo de concentración.
-
-        Args:
-            limite: Número de deudores a retornar
-
-        Returns:
-            Lista de deudores con nombre, saldo y porcentaje de concentración
+        OPTIMIZADO: Usa calcular_saldo_lote() en vez de N llamadas individuales.
         """
         from app.domain.services import get_financial_service
 
         financial_svc = get_financial_service()
 
-        # Obtener préstamos activos agrupados por cliente
+        # Obtener préstamos activos
         prestamos = self.loan_repo.get_active_loans()
+        prestamo_ids = [p.id for p in prestamos]
+
+        # BATCH: Calcular todos los saldos en 2 queries
+        saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids) if prestamo_ids else {}
 
         # Calcular saldo pendiente por cliente
         saldos_por_cliente: Dict[str, float] = {}
         cartera_total = 0.0
 
         for p in prestamos:
-            saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+            saldo_info = saldos_lote.get(p.id)
             saldo = float(saldo_info.total) if saldo_info else 0
 
             if saldo > 0:
@@ -654,6 +630,36 @@ def get_cached_ganancias_mensuales(meses: int = 12) -> List[Dict[str, Any]]:
 def get_cached_rotacion_cartera(meses: int = 12) -> List[Dict[str, Any]]:
     """Rotación de cartera cacheada por 10 minutos."""
     return get_statistics_service().obtener_rotacion_cartera(meses)
+
+
+@cached(timeout=300, key_prefix='dashboard')
+def get_cached_comparativa_clientes() -> List[Dict[str, Any]]:
+    """Comparativa clientes cacheada por 5 minutos."""
+    return get_statistics_service().obtener_comparativa_clientes()
+
+
+@cached(timeout=300, key_prefix='dashboard')
+def get_cached_ganancias_extras() -> float:
+    """Ganancias extras cacheadas por 5 minutos."""
+    return get_statistics_service().obtener_ganancias_extras()
+
+
+@cached(timeout=300, key_prefix='dashboard')
+def get_cached_total_condonaciones() -> Dict[str, Decimal]:
+    """Total condonaciones cacheado por 5 minutos."""
+    return get_statistics_service().obtener_total_condonaciones()
+
+
+@cached(timeout=300, key_prefix='dashboard')
+def get_cached_top_deudores(limite: int = 5) -> List[Dict[str, Any]]:
+    """Top deudores cacheado por 5 minutos."""
+    return get_statistics_service().obtener_top_deudores(limite)
+
+
+@cached(timeout=120, key_prefix='dashboard')
+def get_cached_alertas_vencidas() -> List:
+    """Alertas de vencimiento cacheadas por 2 minutos."""
+    return get_statistics_service().obtener_alertas_sistema(solo_proximas=False)
 
 
 def invalidar_cache_estadisticas():

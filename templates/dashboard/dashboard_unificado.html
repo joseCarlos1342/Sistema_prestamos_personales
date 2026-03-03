@@ -167,9 +167,7 @@
                    <p class="dash-subtitle" style="font-size: 0.875rem; margin-top: 0.25rem;">Simula el crecimiento con interés compuesto.</p>
                 </div>
 
-                <form method="post" action="{{ url_for('dashboard.dashboard_unificado') }}" id="formProyeccion" class="input-group" style="gap: 1rem;">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    
+                <div id="formProyeccion" class="input-group" style="gap: 1rem;">
                     <!-- Select Meses -->
                     <div class="input-group">
                         <label class="form-label">Meses a Proyectar</label>
@@ -183,7 +181,7 @@
                         </div>
                     </div>
 
-                    <!-- Readonly Input: Ganancias Actuales (Reference Design) -->
+                    <!-- Readonly Input: Capital Actual -->
                     <div class="input-group">
                         <label class="form-label">Capital Actual (Base)</label>
                         <div class="input-wrapper">
@@ -192,7 +190,7 @@
                         </div>
                     </div>
 
-                    <!-- Readonly Input: Tasa (Reference Design) -->
+                    <!-- Readonly Input: Tasa -->
                     <div class="input-group">
                         <label class="form-label">Tasa de Retorno Estimada (%)</label>
                         <div class="input-wrapper">
@@ -200,16 +198,16 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-calculate">
+                    <button type="button" class="btn-calculate" id="btnCalcularProyeccion">
                         Calcular Proyección
                     </button>
                     
-                    <!-- Proyección Final Result (Small text below btn) -->
+                    <!-- Proyección Final Result -->
                     <div style="margin-top: 0.5rem; text-align: center;">
-                         <p style="font-size: 0.75rem; color: var(--dash-text-muted);">Proyección Final Estimada: <strong style="color: var(--dash-primary);">${{ "{:,.2f}".format(proyeccion_capital[-1]) }}</strong></p>
+                         <p style="font-size: 0.75rem; color: var(--dash-text-muted);">Proyección Final Estimada: <strong id="proyeccionFinalText" style="color: var(--dash-primary);">${{ "{:,.2f}".format(proyeccion_capital[-1]) }}</strong></p>
                     </div>
 
-                </form>
+                </div>
             </div>
 
             <div class="projection-chart-wrapper">
@@ -356,155 +354,203 @@
 </main>
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
 <script>
-(function() {
+document.addEventListener('DOMContentLoaded', function() {
     'use strict';
     
-    // Strict Reference Colors
+    // === CONFIG ===
     const PRIMARY = '#7f13ec';
     const PRIMARY_LIGHT = '#efe7fb';
     const PURPLE_SOFT = '#a78bfa';
-    const SUCCESS = '#10b981'; // green-500
-    const ORANGE = '#f97316'; // orange-500
+    const SUCCESS = '#10b981';
+    const ORANGE = '#f97316';
     
-    // Detect dark mode for chart colors
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    
-    const TEXT_COLOR = isDark ? '#9ca3af' : '#756189'; // gray-400 / violet-muted
+    const TEXT_COLOR = isDark ? '#9ca3af' : '#756189';
     const GRID_COLOR = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
     const TOOLTIP_BG = isDark ? '#1c1926' : '#ffffff';
     const TOOLTIP_TEXT = isDark ? '#ffffff' : '#141118';
-
-    // Helper for currency
     const formatCurrency = (val) => '$' + val.toLocaleString();
 
-    // Chart Defaults
-    Chart.defaults.font.family = "'Inter', sans-serif";
-    Chart.defaults.color = TEXT_COLOR;
-    Chart.defaults.borderColor = GRID_COLOR;
-    
-    // Tooltip styles
-    Chart.defaults.plugins.tooltip.backgroundColor = TOOLTIP_BG;
-    Chart.defaults.plugins.tooltip.titleColor = TOOLTIP_TEXT;
-    Chart.defaults.plugins.tooltip.bodyColor = TOOLTIP_TEXT;
-    Chart.defaults.plugins.tooltip.borderColor = GRID_COLOR;
-    Chart.defaults.plugins.tooltip.borderWidth = 1;
-    Chart.defaults.plugins.tooltip.padding = 10;
-    Chart.defaults.plugins.tooltip.cornerRadius = 8;
-    Chart.defaults.plugins.tooltip.boxPadding = 4;
-
-    // === 1. CARTERA PIE ===
-    if (document.getElementById('pastelCartera')) {
-        const labels = {{ labels_pastel|tojson|safe }};
-        const data = {{ datos_pastel|tojson|safe }};
-        new Chart(document.getElementById('pastelCartera'), {
-            type: 'doughnut',
-            data: {
-                labels: labels,
-                datasets: [{
-                    data: data,
-                    backgroundColor: [PRIMARY, PURPLE_SOFT, ORANGE, SUCCESS],
-                    borderWidth: 0,
-                    hoverOffset: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '50%', // Standard thickness
-                plugins: {
-                    legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } },
-                    tooltip: { enabled: true }
-                }
-            }
+    // Wait for Chart.js to load (it's deferred)
+    function waitForChartJs(cb) {
+        if (typeof Chart !== 'undefined') { cb(); return; }
+        const observer = new MutationObserver(() => {
+            if (typeof Chart !== 'undefined') { observer.disconnect(); cb(); }
         });
+        observer.observe(document.head, { childList: true, subtree: true });
+        // Fallback timeout
+        setTimeout(() => { observer.disconnect(); if (typeof Chart !== 'undefined') cb(); }, 5000);
     }
 
-    // === 2. GANANCIAS (BARS) ===
-    if (document.getElementById('graficaGanancias')) {
-        const labels = {{ meses|tojson|safe }};
-        const data = {{ montos|tojson|safe }};
-        // Calculate dynamic colors based on value
-        const maxVal = Math.max(...data);
-        const dynamicColors = data.map(val => {
-             // Alpha ranges from 0.3 to 1.0
-             const alpha = 0.3 + (0.7 * (val / (maxVal || 1)));
-             // Use PRIMARY color r,g,b (127, 19, 236)
-             return `rgba(127, 19, 236, ${alpha})`;
-        });
+    waitForChartJs(function() {
+        // Chart Defaults
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.color = TEXT_COLOR;
+        Chart.defaults.borderColor = GRID_COLOR;
+        Chart.defaults.plugins.tooltip.backgroundColor = TOOLTIP_BG;
+        Chart.defaults.plugins.tooltip.titleColor = TOOLTIP_TEXT;
+        Chart.defaults.plugins.tooltip.bodyColor = TOOLTIP_TEXT;
+        Chart.defaults.plugins.tooltip.borderColor = GRID_COLOR;
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+        Chart.defaults.plugins.tooltip.padding = 10;
+        Chart.defaults.plugins.tooltip.cornerRadius = 8;
+        Chart.defaults.plugins.tooltip.boxPadding = 4;
 
-        new Chart(document.getElementById('graficaGanancias'), {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: 'Ganancia Mensual',
-                    data: data,
-                    backgroundColor: dynamicColors,
-                    borderRadius: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { 
-                        beginAtZero: true,
-                        grid: { borderDash: [4, 4] },
-                        ticks: { callback: val => formatCurrency(val) }
-                    },
-                    x: { grid: { display: false } }
+        // === 1. CARTERA PIE ===
+        const pastelEl = document.getElementById('pastelCartera');
+        if (pastelEl) {
+            new Chart(pastelEl, {
+                type: 'doughnut',
+                data: {
+                    labels: {{ labels_pastel|tojson|safe }},
+                    datasets: [{
+                        data: {{ datos_pastel|tojson|safe }},
+                        backgroundColor: [PRIMARY, PURPLE_SOFT, ORANGE, SUCCESS],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '50%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } },
+                        tooltip: { enabled: true }
+                    }
                 }
-            }
-        });
-    }
+            });
+        }
 
-    // === 3. PROYECCION (AREA) ===
-    if (document.getElementById('graficaProyeccion')) {
-         const labels = {{ proyeccion_meses|tojson|safe }};
-         const data = {{ proyeccion_capital|tojson|safe }};
-         const ctx = document.getElementById('graficaProyeccion').getContext('2d');
-         
-         const gradient = ctx.createLinearGradient(0, 0, 0, 400);
-         gradient.addColorStop(0, isDark ? 'rgba(127, 19, 236, 0.4)' : 'rgba(127, 19, 236, 0.2)');
-         gradient.addColorStop(1, 'rgba(127, 19, 236, 0)');
+        // === 2. GANANCIAS (BARS) ===
+        const ganEl = document.getElementById('graficaGanancias');
+        if (ganEl) {
+            const data = {{ montos|tojson|safe }};
+            const maxVal = Math.max(...data);
+            const dynamicColors = data.map(val => {
+                const alpha = 0.3 + (0.7 * (val / (maxVal || 1)));
+                return `rgba(127, 19, 236, ${alpha})`;
+            });
 
-         new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: 'Proyección',
-                    data: data,
-                    borderColor: PRIMARY,
-                    backgroundColor: gradient,
-                    fill: true,
-                    tension: 0.4,
-                    pointRadius: 3,
-                    pointBackgroundColor: isDark ? '#1c1926' : '#fff',
-                    pointBorderColor: PRIMARY,
-                    borderWidth: 2
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                     y: { 
-                        beginAtZero: false,
-                        grid: { borderDash: [4, 4] },
-                        ticks: { callback: val => '$' + (val/1000000).toFixed(1) + 'M' }
-                     },
-                     x: { grid: { display: false } }
+            new Chart(ganEl, {
+                type: 'bar',
+                data: {
+                    labels: {{ meses|tojson|safe }},
+                    datasets: [{
+                        label: 'Ganancia Mensual',
+                        data: data,
+                        backgroundColor: dynamicColors,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            grid: { borderDash: [4, 4] },
+                            ticks: { callback: val => formatCurrency(val) }
+                        },
+                        x: { grid: { display: false } }
+                    }
                 }
-            }
-         });
-    }
+            });
+        }
 
-})();
+        // === 3. PROYECCIÓN (CLIENT-SIDE CALCULATION) ===
+        const INVERSION = {{ inversion }};
+        const TASA = {{ tasa_mensual }};
+        let proyChart = null;
+
+        function calcularProyeccion(meses) {
+            const labels = [];
+            const data = [];
+            let capital = INVERSION;
+            for (let i = 1; i <= meses; i++) {
+                capital *= (1 + TASA);
+                labels.push('Mes ' + i);
+                data.push(Math.round(capital * 100) / 100);
+            }
+            return { labels, data };
+        }
+
+        function renderProyeccion(meses) {
+            const { labels, data } = calcularProyeccion(meses);
+            const finalText = document.getElementById('proyeccionFinalText');
+            if (finalText) {
+                finalText.textContent = '$' + data[data.length - 1].toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            }
+
+            const ctx = document.getElementById('graficaProyeccion');
+            if (!ctx) return;
+
+            const gradient = ctx.getContext('2d').createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, isDark ? 'rgba(127, 19, 236, 0.4)' : 'rgba(127, 19, 236, 0.2)');
+            gradient.addColorStop(1, 'rgba(127, 19, 236, 0)');
+
+            if (proyChart) {
+                // Update existing chart (fast, no re-creation)
+                proyChart.data.labels = labels;
+                proyChart.data.datasets[0].data = data;
+                proyChart.data.datasets[0].backgroundColor = gradient;
+                proyChart.update('none'); // Skip animations for instant update
+                return;
+            }
+
+            proyChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Proyección',
+                        data: data,
+                        borderColor: PRIMARY,
+                        backgroundColor: gradient,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointBackgroundColor: isDark ? '#1c1926' : '#fff',
+                        pointBorderColor: PRIMARY,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                         y: { 
+                            beginAtZero: false,
+                            grid: { borderDash: [4, 4] },
+                            ticks: { callback: val => '$' + (val/1000000).toFixed(1) + 'M' }
+                         },
+                         x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // Initial render
+        renderProyeccion({{ cantidad_meses }});
+
+        // Client-side recalculation (no server round-trip!)
+        const btnCalc = document.getElementById('btnCalcularProyeccion');
+        const selectMeses = document.getElementById('meses');
+        if (btnCalc && selectMeses) {
+            btnCalc.addEventListener('click', function() {
+                renderProyeccion(parseInt(selectMeses.value));
+            });
+            // Also recalculate on select change for instant feedback
+            selectMeses.addEventListener('change', function() {
+                renderProyeccion(parseInt(this.value));
+            });
+        }
+    });
+});
 </script>
 {% endblock %}
 
