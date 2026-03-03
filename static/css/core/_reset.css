@@ -153,7 +153,7 @@ body::-webkit-scrollbar,
 html::-webkit-scrollbar-track,
 body::-webkit-scrollbar-track,
 ::-webkit-scrollbar-track {
-  background: var(--color-surface);
+  background: transparent; /* Changed from var(--color-surface) to remove the visible line when empty */
 }
 
 html::-webkit-scrollbar-thumb,
@@ -172,7 +172,7 @@ body::-webkit-scrollbar-thumb:hover,
 /* Scrollbar personalizada para Firefox */
 html, body {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-border) var(--color-surface);
+  scrollbar-color: var(--color-border) transparent; /* Track is transparent to prevent the vertical line artifact */
 }
 
 /* Selection color */
