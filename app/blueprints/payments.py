@@ -128,8 +128,37 @@ def eliminar_abono_pago(abono_id: int):
     """Anula un abono registrado (histórico)."""
     payment_repo = get_payment_repository()
     try:
+        # Obtener el abono ANTES de eliminarlo para saber a qué préstamo pertenece
+        abono = payment_repo.get_by_id(abono_id)
+        prestamo_id = abono.prestamo_id if abono else None
+
         if payment_repo.delete(abono_id):
             flash("Abono eliminado correctamente", "success")
+
+            # Si el abono pertenecía a un préstamo, verificar si debe reactivarse
+            if prestamo_id:
+                from app.domain.services.financial import get_financial_service
+                from app.infrastructure.database.repositories.loan import (
+                    get_loan_repository,
+                )
+                from app.domain.entities import EstadoPrestamo
+
+                financial_svc = get_financial_service()
+                loan_repo = get_loan_repository()
+                prestamo = loan_repo.get_by_id(prestamo_id)
+
+                # Si el préstamo estaba pagado pero ya no está saldado, reactivarlo
+                if (
+                    prestamo
+                    and prestamo.estado == EstadoPrestamo.PAGADO
+                    and not financial_svc.esta_saldado_ignorando_estado(prestamo_id)
+                ):
+                    loan_repo.mark_as_active(prestamo_id)
+
+                from app.services.cache_service import invalidate_loan_cache
+
+                invalidate_loan_cache(prestamo_id)
+
             from app.services.cache_service import invalidate_dashboard_cache
 
             invalidate_dashboard_cache()

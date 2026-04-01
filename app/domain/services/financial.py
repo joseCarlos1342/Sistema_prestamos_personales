@@ -767,6 +767,15 @@ class FinancialService:
         # Tolerancia para redondeos
         return saldo.total < Decimal("0.10")
 
+    def esta_saldado_ignorando_estado(self, prestamo_id: int) -> bool:
+        """
+        Verifica si un préstamo está saldado ignorando su estado actual en BD.
+        Útil para decidir si reactivar un préstamo al eliminar un abono.
+        """
+        saldo = self.calcular_saldo_total(prestamo_id)
+        # Tolerancia para redondeos
+        return saldo.total < Decimal("0.10")
+
     def registrar_abono(
         self,
         prestamo_id: int,

@@ -606,6 +606,18 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         return self.update_status(loan_id, EstadoPrestamo.CONSOLIDADO)
 
+    def mark_as_active(self, loan_id: int) -> bool:
+        """
+        Reactiva un préstamo marcándolo como activo.
+
+        Args:
+            loan_id: ID del préstamo
+
+        Returns:
+            True si se actualizó
+        """
+        return self.update_status(loan_id, EstadoPrestamo.ACTIVO)
+
     def update_condonations(
         self,
         loan_id: int,

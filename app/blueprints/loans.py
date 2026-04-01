@@ -545,6 +545,22 @@ def eliminar_abono_route(abono_id: int, prestamo_id: int):
                 },
             )
             flash("Abono eliminado correctamente", "success")
+
+            # Si el préstamo estaba pagado pero ya no está saldado, reactivarlo
+            from app.domain.services.financial import get_financial_service
+            from app.domain.entities import EstadoPrestamo
+
+            financial_svc = get_financial_service()
+            if (
+                prestamo.estado == EstadoPrestamo.PAGADO
+                and not financial_svc.esta_saldado_ignorando_estado(prestamo_id)
+            ):
+                loan_repo.mark_as_active(prestamo_id)
+
+            from app.services.cache_service import invalidate_loan_cache, invalidate_dashboard_cache
+
+            invalidate_loan_cache(prestamo_id)
+            invalidate_dashboard_cache()
         else:
             flash("No se pudo eliminar el abono", "danger")
     except Exception as e:
