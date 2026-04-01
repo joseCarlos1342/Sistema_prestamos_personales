@@ -31,7 +31,7 @@ if PROJECT_ROOT not in sys.path:
 # ── Imports del proyecto ────────────────────────────────────────────
 try:
     from app.core.config import get_config
-    from app.infrastructure.database.pool import initialize_db_pool
+    from app.infrastructure.database.pool import initialize_db_pool, get_pooled_connection
     from app.infrastructure.database.repositories import (
         get_loan_repository,
         get_log_repository,
@@ -100,7 +100,11 @@ def reparar_prestamos(dry_run=False):
             print(info)
 
             if not dry_run:
-                loan_repo.mark_as_active(prestamo.id)
+                with get_pooled_connection() as conn:
+                    conn.execute(
+                        "UPDATE prestamos SET estado = ? WHERE id = ?",
+                        ("activo", prestamo.id),
+                    )
                 print(f"     ✅ Reactivado correctamente")
 
             reactivados.append(
