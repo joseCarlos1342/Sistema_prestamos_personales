@@ -715,3 +715,66 @@ def info_sistema():
         "admin/system_info.html", system=system_data, app=app_data, database=db_info
     )
 
+
+# =============================================================================
+# REPARACIÓN DE PRÉSTAMOS MARCADOS INCORRECTAMENTE COMO PAGADOS
+# =============================================================================
+
+
+@bp.route("/reparar_prestamos", methods=["POST"])
+@login_required
+@validate_csrf_token
+def reparar_prestamos_pagados():
+    """
+    Escanea todos los préstamos con estado 'pagado' y reactiva aquellos
+    que aún tienen saldo pendiente (calculado ignorando el estado en BD).
+
+    Esto corrige casos existentes donde se eliminó un abono pero el préstamo
+    no fue reactivado automáticamente (bug corregido para casos futuros).
+    """
+    log_repo = get_log_repository()
+    try:
+        from app.infrastructure.database.repositories import get_loan_repository
+        from app.domain.services import get_financial_service
+        from app.domain.entities import EstadoPrestamo
+        from app.services.cache_service import (
+            invalidate_loan_cache,
+            invalidate_dashboard_cache,
+        )
+
+        loan_repo = get_loan_repository()
+        financial_svc = get_financial_service()
+
+        prestamos_pagados = loan_repo.get_by_status(EstadoPrestamo.PAGADO)
+        reactivados = []
+
+        for prestamo in prestamos_pagados:
+            if not financial_svc.esta_saldado_ignorando_estado(prestamo.id):
+                loan_repo.mark_as_active(prestamo.id)
+                invalidate_loan_cache(prestamo.id)
+                reactivados.append(
+                    f"{prestamo.nombre_cliente} (ID: {prestamo.id})"
+                )
+
+        if reactivados:
+            detalle = ", ".join(reactivados)
+            flash(
+                f"Se reactivaron {len(reactivados)} préstamo(s): {detalle}",
+                "success",
+            )
+            log_repo.registrar(
+                "REPARAR_PRESTAMOS",
+                f"Reactivados: {len(reactivados)} — {detalle}",
+            )
+        else:
+            flash(
+                "No se encontraron préstamos que necesiten reparación.",
+                "info",
+            )
+
+        invalidate_dashboard_cache()
+    except Exception as e:
+        flash(f"Error al reparar préstamos: {e}", "danger")
+
+    return redirect(url_for("admin.admin_panel"))
+
