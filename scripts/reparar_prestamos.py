@@ -85,12 +85,14 @@ def reparar_prestamos(dry_run=False):
     reactivados = []
     correctos = []
 
+    from decimal import Decimal
+
     for prestamo in prestamos_pagados:
-        saldado = financial_svc.esta_saldado_ignorando_estado(prestamo.id)
+        saldo = financial_svc.calcular_saldo_total(prestamo.id)
+        saldado = saldo.total < Decimal("0.10")
 
         if not saldado:
             # Tiene saldo pendiente — debería estar activo
-            saldo = financial_svc.calcular_saldo_total(prestamo.id)
             info = (
                 f"  🔴 {prestamo.nombre_cliente} (ID: {prestamo.id}) "
                 f"— Saldo pendiente: ${saldo.total:,.2f}"
