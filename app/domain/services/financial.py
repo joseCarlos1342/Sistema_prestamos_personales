@@ -566,10 +566,11 @@ class FinancialService:
         num_cuotas: int,
         fecha_inicio: date,
         frecuencia: FrecuenciaPago = FrecuenciaPago.MENSUAL,
+        tipo: str = "linear",
     ) -> List[Dict[str, Any]]:
         """
-        Genera tabla de amortización usando el sistema de Capital Constante (Linear).
-        Calendario: Usa el mismo día del mes para frecuencias mensuales.
+        Genera tabla de amortización usando el sistema de Capital Constante (Linear)
+        o Cuota Fija (Francés).
         """
         tabla = []
         saldo = monto
@@ -577,16 +578,21 @@ class FinancialService:
         if num_cuotas <= 0:
             return []
 
-        capital_periodo = (monto / Decimal(str(num_cuotas))).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
-
         dias_periodo_fijo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
         tasa_mensual = tasa_interes
         tasa_periodo = (tasa_mensual * Decimal(str(dias_periodo_fijo))) / Decimal("30")
 
+        # Preparar cuota fija si es sistema francés
+        cuota_fija = None
+        if tipo == "francesa":
+            cuota_fija = self.calcular_cuota_fija(monto, tasa_interes, num_cuotas, frecuencia)
+        else:
+            capital_periodo = (monto / Decimal(str(num_cuotas))).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+
         for i in range(1, num_cuotas + 1):
-            # Calcular fecha de pago (Mismo día del mes para mensual)
+            # Calcular fecha de pago
             if frecuencia == FrecuenciaPago.MENSUAL or frecuencia == "mensual":
                 fecha_pago = self._sumar_meses(fecha_inicio, i)
             else:
@@ -596,12 +602,20 @@ class FinancialService:
                 Decimal("0.01"), rounding=ROUND_HALF_UP
             )
 
-            if i == num_cuotas:
-                capital = saldo
+            if tipo == "francesa":
+                if i == num_cuotas:
+                    capital = saldo
+                    cuota_total = capital + interes
+                else:
+                    capital = cuota_fija - interes
+                    cuota_total = cuota_fija
             else:
-                capital = capital_periodo
+                if i == num_cuotas:
+                    capital = saldo
+                else:
+                    capital = capital_periodo
+                cuota_total = capital + interes
 
-            cuota_total = capital + interes
             saldo -= capital
 
             tabla.append(

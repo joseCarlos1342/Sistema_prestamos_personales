@@ -1,4 +1,4 @@
-﻿{% extends 'base.html' %}
+{% extends 'base.html' %}
 {% block title %}Simulador de Préstamos{% endblock %}
 
 {% block extra_head %}
@@ -54,6 +54,7 @@
                             autocomplete="off"
                             aria-label="Nombre del cliente (opcional)" 
                             placeholder="Opcional - Para personalizar el PDF"
+                            value="{{ request.form.nombre_cliente or '' }}"
                             aria-describedby="nombre-cliente-help">
                     <small id="nombre-cliente-help" class="calc-help">
                         Este nombre aparecerá en el reporte PDF de la simulación
@@ -73,7 +74,8 @@
                             inputmode="numeric"
                             autocomplete="off"
                             aria-label="Monto del préstamo a simular" 
-                            placeholder="Ej: 500000"
+                            placeholder="Ej: 50.000"
+                            value="{{ request.form.monto or '' }}"
                             aria-describedby="monto-help">
                     <small id="monto-help" class="calc-help">
                         Cantidad de dinero que se prestará
@@ -112,6 +114,7 @@
                             required 
                             min="1"
                             autocomplete="off"
+                            value="{{ request.form.cuotas or '' }}"
                             aria-label="Número de cuotas" 
                             placeholder="Ej: 12"
                             aria-describedby="cuotas-help">
@@ -131,8 +134,8 @@
                             required 
                             aria-label="Frecuencia de pago"
                             aria-describedby="frecuencia-help">
-                        <option value="mensual">Mensual</option>
-                        <option value="quincenal">Quincenal</option>
+                        <option value="mensual" {{ 'selected' if request.form.frecuencia == 'mensual' }}>Mensual</option>
+                        <option value="quincenal" {{ 'selected' if request.form.frecuencia == 'quincenal' }}>Quincenal</option>
                     </select>
                     <small id="frecuencia-help" class="calc-help">
                         Con qué periodicidad se realizarán los pagos

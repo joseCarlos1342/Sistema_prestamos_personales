@@ -188,13 +188,15 @@ def simulador():
                 monto_dec = Decimal(str(monto))
                 tasa_dec = Decimal(str(interes))
 
+                # Calcular cuota mensual/quincenal (Sistema Francés)
                 cuota_calculada = financial.calcular_cuota_fija(
-                    monto_dec, tasa_dec, cuotas
+                    monto_dec, tasa_dec, cuotas, frecuencia
                 )
 
-                # Generar tabla de amortización
+                # Generar tabla de amortización (Sistema Francés para que coincida con la cuota)
+                # NOTA: Se cambia el sistema de amortización para que sea consistente con la cuota fija mostrada
                 tabla = financial.generar_tabla_amortizacion(
-                    monto_dec, tasa_dec, cuotas, date.today()
+                    monto_dec, tasa_dec, cuotas, date.today(), frecuencia, tipo="francesa"
                 )
 
                 # Calcular totales
@@ -273,9 +275,10 @@ def exportar_simulacion_pdf():
         monto_dec = Decimal(str(monto))
         tasa_dec = Decimal(str(interes))
 
-        cuota_calculada = financial.calcular_cuota_fija(monto_dec, tasa_dec, cuotas)
+        cuota_calculada = financial.calcular_cuota_fija(monto_dec, tasa_dec, cuotas, frecuencia)
+        # Generar tabla para el PDF (Sistema Francés para consistencia)
         tabla = financial.generar_tabla_amortizacion(
-            monto_dec, tasa_dec, cuotas, date.today()
+            monto_dec, tasa_dec, cuotas, date.today(), frecuencia, tipo="francesa"
         )
 
         total_interes = sum(float(fila["interes"]) for fila in tabla)
