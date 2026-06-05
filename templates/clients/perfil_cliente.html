@@ -26,7 +26,7 @@
                     <div class="premium-header-icon icon-premium animate-in">
                         <span class="material-symbols-outlined">receipt_long</span>
                     </div>
-                    <div class="animate-in">
+                    <div class="animate-in" style="flex: 1;">
                         <h1 class="section-header__title" style="margin-bottom: 0;">Préstamos Registrados</h1>
                         <p class="section-header__subtitle">Historial de transacciones y estado actual</p>
                     </div>
@@ -97,11 +97,23 @@
                         <div class="loan-card__amounts">
                             <div class="loan-card__amounts-group">
                                 <div class="loan-card__amount">
-                                    <span class="loan-card__amount-label">Monto</span>
+                                    <span class="loan-card__amount-label">Original</span>
                                     <span class="loan-card__amount-value">${{ "{:,.2f}".format(p.monto) }}</span>
                                 </div>
                                 <div class="loan-card__amount">
-                                    <span class="loan-card__amount-label">Saldo</span>
+                                    <span class="loan-card__amount-label" style="color: var(--color-primary);">Cap. Pend.</span>
+                                    <span class="loan-card__amount-value" style="color: var(--color-primary);">
+                                        ${{ "{:,.2f}".format(p.capital_pendiente) }}
+                                    </span>
+                                </div>
+                                <div class="loan-card__amount">
+                                    <span class="loan-card__amount-label" style="color: var(--color-warning);">Int. Pend.</span>
+                                    <span class="loan-card__amount-value" style="color: var(--color-warning);">
+                                        ${{ "{:,.2f}".format(p.interes_pendiente) }}
+                                    </span>
+                                </div>
+                                <div class="loan-card__amount">
+                                    <span class="loan-card__amount-label" style="font-weight: 600;">Total</span>
                                     <span class="loan-card__amount-value loan-card__amount-value--balance card-value {% if p.saldo == 0 %}loan-card__amount-value--zero{% endif %}">
                                         ${{ "{:,.2f}".format(p.saldo) }}
                                     </span>
@@ -298,6 +310,11 @@
                         {% endif %}
                     </div>
                 </div>
+
+                <a href="{{ url_for('clients.estado_cuenta', nombre=nombre) }}" class="btn-shimmer btn-press" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; margin-top: var(--space-4); border-radius: 12px; background: linear-gradient(135deg, var(--color-primary), #630db8); color: white; text-decoration: none; font-weight: 600; box-shadow: var(--shadow-sm); width: 100%;">
+                    <span class="material-symbols-outlined" style="font-size: 20px;">account_balance</span>
+                    Ver Estado de Cuenta
+                </a>
             </div>
         </aside>
     </div>

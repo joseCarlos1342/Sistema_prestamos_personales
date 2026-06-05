@@ -226,12 +226,10 @@
   z-index: 10;
 }
 
-/* ===== LOAN CARD HEADER ===== */
 .loan-card__header {
   display: flex;
-  flex-wrap: nowrap; /* Force side-by-side */
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column; /* Stack top details and bottom numbers */
+  align-items: stretch;
   padding: var(--space-5);
   gap: var(--space-4);
   cursor: pointer;
@@ -247,8 +245,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  flex: 1; /* Allow to take space but not push amounts out */
-  min-width: 0; /* Enable shrinking if title is long */
+  flex: 1;
+  min-width: 0;
 }
 
 .loan-card__icon {
@@ -336,24 +334,27 @@
 /* ===== LOAN CARD AMOUNTS ===== */
 .loan-card__amounts {
   display: flex;
-  align-items: center; /* Side-to-side with button */
+  align-items: center;
+  width: 100%;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: var(--space-3);
   gap: var(--space-4);
-  margin-left: auto;
   flex-shrink: 0;
 }
 
 .loan-card__amounts-group {
   display: flex;
-  flex-direction: column; /* Stack Monto and Saldo vertically */
-  align-items: flex-end;
-  gap: 2px;
+  flex-direction: row; /* Row of items on desktop */
+  align-items: center;
+  gap: 3rem;
 }
 
 .loan-card__amount {
   display: flex;
-  flex-direction: row; /* Label next to value */
-  align-items: baseline;
-  gap: var(--space-2);
+  flex-direction: column; /* Label on top of value */
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .loan-card__amount-label {
@@ -401,6 +402,7 @@
 
 .loan-card__action-btn--desktop {
   display: inline-flex;
+  margin-left: auto;
 }
 
 .loan-card__action-btn:hover {
@@ -1084,6 +1086,8 @@
   }
 
   .loan-card__info {
+    flex: none;
+    min-width: 0;
     gap: var(--space-3);
   }
 
@@ -1131,10 +1135,9 @@
 
   .loan-card__amounts-group {
     flex: 1;
-    flex-direction: row; /* Restore horizontal for mobile group */
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-4);
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-2) var(--space-4);
   }
 
   .loan-card__amount {
@@ -1586,4 +1589,31 @@
 
 :root[data-theme="dark"] .page-perfil .card-premium:hover {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* ===== DESKTOP OVERRIDES FOR LOAN CARDS ===== */
+@media (min-width: 768px) {
+  .loan-card__details {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+  }
+
+  .loan-card__title-row {
+    width: auto;
+  }
+
+  .loan-card__meta {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .loan-card__meta::before {
+    content: "•";
+    margin-right: var(--space-4);
+    color: var(--profile-text-muted);
+    opacity: 0.5;
+  }
 }

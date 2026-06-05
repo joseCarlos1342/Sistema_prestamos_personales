@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Estado de Cuenta - {{ nombre }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/estado_cuenta.css') }}?v={{ static_version }}">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<main class="page-estado-cuenta">
+    <div class="ec-container animate-in">
+        
+        <!-- Header -->
+        <header class="ec-header">
+            <div class="ec-header__left">
+                <h1 class="ec-title">Estado de Cuenta</h1>
+                <p class="ec-subtitle">Resumen detallado de créditos y pagos para <strong>{{ nombre }}</strong></p>
+            </div>
+            <div class="ec-header__right">
+                <button onclick="window.print()" class="btn-print">
+                    <span class="material-symbols-outlined">print</span>
+                    Imprimir Extracto
+                </button>
+            </div>
+        </header>
+
+        <!-- General Summary Cards -->
+        <section class="ec-summary-grid">
+            <!-- Global Debt -->
+            <div class="ec-card ec-card--primary">
+                <div class="ec-card__icon">
+                    <span class="material-symbols-outlined">account_balance</span>
+                </div>
+                <div class="ec-card__content">
+                    <p class="ec-card__label">Deuda Total Pendiente</p>
+                    <p class="ec-card__value">${{ "{:,.2f}".format(totales.total_pendiente + totales.total_interes_corriente_pendiente) }}</p>
+                    <div class="ec-card__split">
+                        <span>Capital: ${{ "{:,.2f}".format(totales.total_pendiente) }}</span>
+                        <span>Interés: ${{ "{:,.2f}".format(totales.total_interes_corriente_pendiente) }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Global Paid -->
+            <div class="ec-card ec-card--success">
+                <div class="ec-card__icon">
+                    <span class="material-symbols-outlined">payments</span>
+                </div>
+                <div class="ec-card__content">
+                    <p class="ec-card__label">Total Abonado (Histórico)</p>
+                    <p class="ec-card__value">${{ "{:,.2f}".format(totales.total_abonado) }}</p>
+                    <div class="ec-card__split">
+                        <span class="text-sm opacity-80">Incluye todos los pagos a créditos de este cliente.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loans Breakdown -->
+        <section class="ec-loans">
+            <h2 class="ec-section-title">Desglose por Préstamo</h2>
+            
+            {% if not prestamos %}
+            <div class="ec-empty-state">
+                <span class="material-symbols-outlined">receipt_long</span>
+                <p>Este cliente no tiene préstamos registrados.</p>
+            </div>
+            {% endif %}
+
+            {% for p in prestamos %}
+            <article class="ec-loan-card {% if p.estado == 'Pagado' %}ec-loan-card--paid{% endif %}">
+                <!-- Loan Header -->
+                <div class="ec-loan-header">
+                    <div class="ec-loan-header__info">
+                        <h3>Préstamo #{{ p.id }}</h3>
+                        <span class="ec-badge {% if p.estado == 'Pagado' %}ec-badge--paid{% else %}ec-badge--active{% endif %}">
+                            {{ p.estado|upper }}
+                        </span>
+                    </div>
+                    <div class="ec-loan-header__meta">
+                        <span><span class="material-symbols-outlined">calendar_today</span> Inicio: {{ p.fecha }}</span>
+                        <span><span class="material-symbols-outlined">percent</span> Tasa: {{ (p.interes * 100)|int }}% {{ p.frecuencia|capitalize }}</span>
+                    </div>
+                </div>
+
+                <!-- Loan Math -->
+                <div class="ec-loan-math">
+                    <div class="ec-math-column">
+                        <h4 class="ec-math-title">Análisis de Capital</h4>
+                        <div class="ec-math-row">
+                            <span>Monto Original Prestado:</span>
+                            <span>${{ "{:,.2f}".format(p.monto) }}</span>
+                        </div>
+                        <div class="ec-math-row ec-math-row--subtract">
+                            <span>Capital Abonado:</span>
+                            <span>- ${{ "{:,.2f}".format(p.capital_abonado) }}</span>
+                        </div>
+                        <div class="ec-math-row ec-math-row--result">
+                            <span>Capital Pendiente:</span>
+                            <span class="color-primary">${{ "{:,.2f}".format(p.capital_pendiente) }}</span>
+                        </div>
+                    </div>
+
+                    <div class="ec-math-column">
+                        <h4 class="ec-math-title">Análisis de Interés</h4>
+                        <div class="ec-math-row">
+                            <span>Interés Generado (Estimado):</span>
+                            <span>${{ "{:,.2f}".format(p.interes_pendiente + p.interes_abonado) }}</span>
+                        </div>
+                        <div class="ec-math-row ec-math-row--subtract">
+                            <span>Interés Abonado:</span>
+                            <span>- ${{ "{:,.2f}".format(p.interes_abonado) }}</span>
+                        </div>
+                        <div class="ec-math-row ec-math-row--result">
+                            <span>Interés Pendiente:</span>
+                            <span class="color-warning">${{ "{:,.2f}".format(p.interes_pendiente) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loan Total -->
+                <div class="ec-loan-total">
+                    <div class="ec-loan-total__label">Saldo Total Adeudado (Capital + Interés):</div>
+                    <div class="ec-loan-total__value {% if p.saldo == 0 %}color-success{% endif %}">
+                        ${{ "{:,.2f}".format(p.saldo) }}
+                    </div>
+                </div>
+
+                <!-- Payments History -->
+                <div class="ec-payments">
+                    <h4 class="ec-payments-title">Historial de Abonos Aplicados a este Préstamo</h4>
+                    {% if p.historial_abonos|length > 0 %}
+                    <div class="ec-table-container">
+                        <table class="ec-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>ID Abono</th>
+                                    <th>Tipo</th>
+                                    <th class="text-right">Capital</th>
+                                    <th class="text-right">Interés</th>
+                                    <th class="text-right">Total Pagado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for abono in p.historial_abonos %}
+                                <tr>
+                                    <td>{{ abono.fecha }}</td>
+                                    <td>#{{ abono.id }}</td>
+                                    <td><span class="ec-tag ec-tag--{{ abono.tipo|lower }}">{{ abono.tipo|capitalize }}</span></td>
+                                    <td class="text-right">${{ "{:,.2f}".format(abono.capital) }}</td>
+                                    <td class="text-right">${{ "{:,.2f}".format(abono.interes) }}</td>
+                                    <td class="text-right fw-bold">${{ "{:,.2f}".format(abono.monto) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="ec-no-payments">Aún no se han registrado abonos para este préstamo.</p>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </section>
+
+    </div>
+</main>
+{% endblock %}

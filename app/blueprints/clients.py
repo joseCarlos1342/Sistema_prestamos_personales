@@ -388,6 +388,18 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
                 "capital_abonado": capital_abonado,
                 "interes_abonado": interes_abonado,
                 "cuotas_proyectadas": cuotas_proyectadas,
+                "historial_abonos": [
+                    {
+                        "id": a.id,
+                        "fecha": a.fecha,
+                        "monto": float(a.monto),
+                        "tipo": a.tipo.value if hasattr(a.tipo, 'value') else a.tipo,
+                        "capital": float(a.monto_capital or 0),
+                        "interes": float(a.monto_interes or 0),
+                        "observaciones": a.observaciones or ""
+                    }
+                    for a in abonos_entities
+                ],
             }
         )
     return prestamos_detalle
@@ -729,3 +741,29 @@ def api_actualizar_puntajes():
             "success": False,
             "message": f"Error en actualización masiva: {str(e)}",
         }), 500
+
+
+@bp.route("/<nombre>/estado_cuenta")
+@login_required
+def estado_cuenta(nombre):
+    """Vista detallada tipo estado de cuenta del cliente y sus créditos."""
+    client_repo = get_client_repository()
+    loan_repo = get_loan_repository()
+    payment_repo = get_payment_repository()
+
+    cliente = client_repo.get_by_name(nombre)
+    if not cliente:
+        flash("Cliente no encontrado", "error")
+        return redirect(url_for("clients.lista_clientes"))
+
+    prestamos_entities = loan_repo.get_by_client(nombre)
+    prestamos_detalle = _procesar_prestamos_cliente(prestamos_entities)
+    totales = _calcular_totales_cliente(prestamos_detalle)
+
+    return render_template(
+        "clients/estado_cuenta.html",
+        cliente=cliente,
+        nombre=nombre,
+        prestamos=prestamos_detalle,
+        totales=totales,
+    )
