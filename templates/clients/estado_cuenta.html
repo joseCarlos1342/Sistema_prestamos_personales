@@ -58,7 +58,39 @@
 
         <!-- Loans Breakdown -->
         <section class="ec-loans">
-            <h2 class="ec-section-title">Desglose por Préstamo</h2>
+            <div class="ec-loans-header-bar">
+                <h2 class="ec-section-title">Desglose por Préstamo</h2>
+                
+                <!-- Controles de Filtros -->
+                <div class="ec-filters-wrapper">
+                    <!-- Desktop Tabs -->
+                    <div class="ec-filter-tabs select-desktop">
+                        <button class="ec-filter-tab ec-filter-tab--active" data-filter="activos">
+                            <span class="material-symbols-outlined">analytics</span>
+                            Activos
+                        </button>
+                        <button class="ec-filter-tab" data-filter="pagados">
+                            <span class="material-symbols-outlined">check_circle</span>
+                            Pagados
+                        </button>
+                        <button class="ec-filter-tab" data-filter="todos">
+                            <span class="material-symbols-outlined">list_alt</span>
+                            Todos
+                        </button>
+                    </div>
+                    <!-- Mobile Select Dropdown -->
+                    <div class="ec-filter-select select-mobile">
+                        <div class="ec-select-wrapper">
+                            <span class="material-symbols-outlined ec-select-icon">filter_list</span>
+                            <select id="mobile-loan-filter" class="ec-select-dropdown">
+                                <option value="activos" selected>Activos</option>
+                                <option value="pagados">Pagados</option>
+                                <option value="todos">Todos</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
             
             {% if not prestamos %}
             <div class="ec-empty-state">
@@ -67,8 +99,13 @@
             </div>
             {% endif %}
 
+            <div class="ec-empty-state ec-empty-state--filtered" style="display: none;">
+                <span class="material-symbols-outlined">filter_list_off</span>
+                <p>No se encontraron préstamos que coincidan con este filtro.</p>
+            </div>
+
             {% for p in prestamos %}
-            <article class="ec-loan-card {% if p.estado == 'Pagado' %}ec-loan-card--paid{% endif %}">
+            <article class="ec-loan-card {% if p.estado == 'Pagado' %}ec-loan-card--paid{% endif %}" data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'activo' }}">
                 <!-- Loan Header -->
                 <div class="ec-loan-header">
                     <div class="ec-loan-header__info">
@@ -166,4 +203,89 @@
 
     </div>
 </main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const desktopTabs = document.querySelectorAll('.ec-filter-tab');
+    const mobileSelect = document.getElementById('mobile-loan-filter');
+    const loanCards = document.querySelectorAll('.ec-loan-card');
+    const emptyStateFiltered = document.querySelector('.ec-empty-state--filtered');
+
+    function filterLoans(filterValue) {
+        let visibleCount = 0;
+        
+        loanCards.forEach(card => {
+            const estado = card.dataset.estado;
+            let show = false;
+            
+            if (filterValue === 'todos') {
+                show = true;
+            } else if (filterValue === 'activos' && estado === 'activo') {
+                show = true;
+            } else if (filterValue === 'pagados' && estado === 'pagado') {
+                show = true;
+            }
+            
+            if (show) {
+                card.style.display = '';
+                // Trigger animation frame to ensure the display change takes effect before transition
+                requestAnimationFrame(() => {
+                    card.classList.remove('ec-loan-card--hidden');
+                });
+                visibleCount++;
+            } else {
+                card.classList.add('ec-loan-card--hidden');
+                card.style.display = 'none';
+            }
+        });
+        
+        // Show/hide empty state
+        if (visibleCount === 0 && loanCards.length > 0) {
+            emptyStateFiltered.style.display = 'flex';
+        } else {
+            emptyStateFiltered.style.display = 'none';
+        }
+    }
+
+    // Sync desktop and mobile filters
+    desktopTabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            const filter = this.dataset.filter;
+            
+            // Update desktop active tab
+            desktopTabs.forEach(t => t.classList.remove('ec-filter-tab--active'));
+            this.classList.add('ec-filter-tab--active');
+            
+            // Sync mobile select
+            if (mobileSelect) {
+                mobileSelect.value = filter;
+            }
+            
+            filterLoans(filter);
+        });
+    });
+
+    if (mobileSelect) {
+        mobileSelect.addEventListener('change', function() {
+            const filter = this.value;
+            
+            // Sync desktop tabs
+            desktopTabs.forEach(tab => {
+                if (tab.dataset.filter === filter) {
+                    tab.classList.add('ec-filter-tab--active');
+                } else {
+                    tab.classList.remove('ec-filter-tab--active');
+                }
+            });
+            
+            filterLoans(filter);
+        });
+    }
+
+    // Run default filter on load (Activos)
+    filterLoans('activos');
+});
+</script>
 {% endblock %}
