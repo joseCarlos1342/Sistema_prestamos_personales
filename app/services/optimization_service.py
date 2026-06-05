@@ -9,11 +9,9 @@ from typing import Dict, List, Any
 from functools import wraps
 
 # Importar todos los módulos de optimización
-from cache_manager import (
-    smart_cache,
-)
-from db_pool import initialize_db_pool, get_db_pool, health_check
-from db_optimizer import optimize_database
+from app.services.cache_service import smart_cache
+from app.infrastructure.database.pool import initialize_db_pool, get_db_pool, health_check
+from app.infrastructure.database.optimizer import optimize_database
 
 
 class OptimizationManager:

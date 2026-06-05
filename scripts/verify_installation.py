@@ -81,7 +81,7 @@ def check_required_files():
 
     required_files = [
         ("app.py", "Punto de entrada"),
-        ("db.py", "Capa de base de datos"),
+        ("app/infrastructure/database/compat.py", "Compatibilidad Base de datos"),
         ("app/__init__.py", "Application Factory"),
         ("app/blueprints/__init__.py", "Registro de Blueprints"),
         ("app/infrastructure/security/auth.py", "Autenticación"),
@@ -180,7 +180,7 @@ def check_application_modules():
         ("app.core.config", "Configuración"),
         ("app.domain.validators", "Validadores"),
         ("app.services.audit_service", "Auditoría"),
-        ("db", "Base de datos"),
+        ("app.infrastructure.database.compat", "Compatibilidad Base de datos"),
     ]
 
     all_ok = True

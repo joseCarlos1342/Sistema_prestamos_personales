@@ -341,7 +341,7 @@ class DatabaseOptimizer:
             (
                 "Clientes con préstamos",
                 """
-                SELECT COUNT(DISTINCT p.cliente_id) 
+                SELECT COUNT(DISTINCT p.nombre_cliente) 
                 FROM prestamos p 
                 WHERE p.estado = 'activo'
             """,

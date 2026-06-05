@@ -145,12 +145,12 @@
                             <tbody>
                                 {% for abono in p.historial_abonos %}
                                 <tr>
-                                    <td>{{ abono.fecha }}</td>
-                                    <td>#{{ abono.id }}</td>
-                                    <td><span class="ec-tag ec-tag--{{ abono.tipo|lower }}">{{ abono.tipo|capitalize }}</span></td>
-                                    <td class="text-right">${{ "{:,.2f}".format(abono.capital) }}</td>
-                                    <td class="text-right">${{ "{:,.2f}".format(abono.interes) }}</td>
-                                    <td class="text-right fw-bold">${{ "{:,.2f}".format(abono.monto) }}</td>
+                                    <td data-label="Fecha">{{ abono.fecha }}</td>
+                                    <td data-label="ID Abono">#{{ abono.id }}</td>
+                                    <td data-label="Tipo"><span class="ec-tag ec-tag--{{ abono.tipo|lower }}">{{ abono.tipo|capitalize }}</span></td>
+                                    <td data-label="Capital" class="text-right">${{ "{:,.2f}".format(abono.capital) }}</td>
+                                    <td data-label="Interés" class="text-right">${{ "{:,.2f}".format(abono.interes) }}</td>
+                                    <td data-label="Total Pagado" class="text-right fw-bold">${{ "{:,.2f}".format(abono.monto) }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
