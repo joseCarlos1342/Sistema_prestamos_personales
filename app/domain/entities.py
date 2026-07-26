@@ -148,7 +148,8 @@ class Prestamo:
         Crea una instancia desde una fila de base de datos.
 
         Args:
-            row: Tupla con datos (id, cliente, monto, interes, fecha, obs, cuotas, freq, venc, estado)
+            row: Tupla con datos (id, cliente, monto, interes, fecha, obs, cuotas, freq,
+            venc, estado)
         """
         return cls(
             id=row[0],
@@ -256,7 +257,7 @@ class Abono:
                 if isinstance(row[3], date)
                 else datetime.strptime(row[3], "%Y-%m-%d").date()
             ),
-            tipo=TipoAbono(row[4]) if len(row) > 4 and row[4] else TipoAbono.TOTAL,
+            tipo=(TipoAbono(row[4]) if len(row) > 4 and row[4] else TipoAbono.TOTAL),
             observaciones=row[5] if len(row) > 5 else "",
             monto_capital=(
                 Decimal(str(row[6])) if len(row) > 6 and row[6] else Decimal("0")

@@ -251,10 +251,10 @@ TABLES = {
 
 INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_prestamos_estado ON prestamos(estado)",
-    "CREATE INDEX IF NOT EXISTS idx_prestamos_cliente ON prestamos(nombre_cliente)",  # Optimiza búsquedas por cliente
+    "CREATE INDEX IF NOT EXISTS idx_prestamos_cliente ON prestamos(nombre_cliente)",  # Optimiza búsquedas por cliente  # noqa: E501
     "CREATE INDEX IF NOT EXISTS idx_abonos_prestamo_id ON abonos(prestamo_id)",
     "CREATE INDEX IF NOT EXISTS idx_logs_fecha ON logs(fecha)",
-    "CREATE INDEX IF NOT EXISTS idx_active_sessions_token ON active_sessions(session_token)",
+    "CREATE INDEX IF NOT EXISTS idx_active_sessions_token ON active_sessions(session_token)",  # noqa: E501
     "CREATE INDEX IF NOT EXISTS idx_clientes_nombre ON clientes(nombre)",
 ]
 
@@ -315,9 +315,11 @@ def _run_auto_migrations(cursor):
             ("totp_enabled", "INTEGER DEFAULT 0"),
             ("totp_backup_codes", "TEXT DEFAULT NULL"),
             ("totp_verified_at", "TIMESTAMP DEFAULT NULL"),
-            ("totp_last_used_at", "INTEGER DEFAULT NULL"),  # Anti-replay: timestamp del último código
+            (
+                "totp_last_used_at",
+                "INTEGER DEFAULT NULL",
+            ),  # Anti-replay: timestamp del último código
         ],
-
     }
 
     for table, columns in critical_columns.items():
@@ -335,7 +337,10 @@ def _run_auto_migrations(cursor):
                     f"Migración: Agregando columna '{col_name}' a tabla '{table}'"
                 )
                 try:
-                    # nosemgrep: python.lang.security.audit.hardcoded-sql-expression, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+                    # nosemgrep: python.lang.security.audit.hardcoded-sql-expression,
+                    # python.lang.security.audit.formatted-sql-query.formatted-sql-
+                    # query, python.sqlalchemy.security.sqlalchemy-execute-raw-
+                    # query.sqlalchemy-execute-raw-query
                     cursor.execute(
                         f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"
                     )

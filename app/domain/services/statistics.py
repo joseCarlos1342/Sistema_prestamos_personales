@@ -18,11 +18,12 @@ from datetime import date, datetime, timedelta
 from typing import Dict, Any, List, Tuple
 import logging
 
-from app.infrastructure.database.connection import execute_query
+from app.infrastructure.database.connection import chunked, execute_query
 from app.infrastructure.database.repositories import (
     get_loan_repository,
     get_payment_repository,
 )
+from app.infrastructure.cache import cache, cached
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ class StatisticsService:
         Obtiene todos los KPIs principales para el dashboard.
 
         OPTIMIZADO: Usa calcular_saldo_lote() (2 queries) en vez de N loops.
-        
+
         Returns:
             Diccionario con KPIs calculados
         """
@@ -61,10 +62,14 @@ class StatisticsService:
         todos = execute_query(query_ids)
 
         # Filtrar IDs de préstamos no refinanciados/consolidados
-        ids_activos = [r[0] for r in todos if r[1] not in ('refinanciado', 'consolidado')]
+        ids_activos = [
+            r[0] for r in todos if r[1] not in ("refinanciado", "consolidado")
+        ]
 
         # BATCH: Calcular todos los saldos en 2 queries (en vez de N)
-        saldos_lote = financial_svc.calcular_saldo_lote(ids_activos) if ids_activos else {}
+        saldos_lote = (
+            financial_svc.calcular_saldo_lote(ids_activos) if ids_activos else {}
+        )
 
         prestamos_activos_count = 0
         cartera_activa = Decimal("0")
@@ -82,14 +87,14 @@ class StatisticsService:
 
         # Total invertido (excluyendo refinanciados/consolidados)
         query_total = """
-            SELECT COALESCE(SUM(monto), 0) FROM prestamos 
+            SELECT COALESCE(SUM(monto), 0) FROM prestamos
             WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
         """
         inversion_total = Decimal(str(execute_query(query_total, one=True)[0] or 0))
 
         # Total Recuperado = suma de abonos de préstamos NO refinanciados
         query_recuperado = """
-            SELECT COALESCE(SUM(a.monto), 0) 
+            SELECT COALESCE(SUM(a.monto), 0)
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE COALESCE(p.estado, 'activo') NOT IN ('refinanciado', 'consolidado')
@@ -123,8 +128,8 @@ class StatisticsService:
 
         # Tasa de retorno promedio
         query_tasa = """
-            SELECT COALESCE(AVG(interes), 0.05) 
-            FROM prestamos 
+            SELECT COALESCE(AVG(interes), 0.05)
+            FROM prestamos
             WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
         """
         tasa_retorno = Decimal(str(execute_query(query_tasa, one=True)[0] or 0.05))
@@ -180,9 +185,10 @@ class StatisticsService:
         - Condonaciones
         """
         query = """
-            SELECT 
+            SELECT
                 strftime('%Y-%m', fecha) as mes,
-                SUM(CASE WHEN tipo = 'interes' THEN monto ELSE 0 END) as interes_directo,
+                SUM(CASE WHEN tipo = 'interes'
+                    THEN monto ELSE 0 END) as interes_directo,
                 SUM(COALESCE(monto_interes, 0)) as interes_distribuido,
                 SUM(COALESCE(monto_interes_extra, 0)) as extras
             FROM abonos
@@ -218,9 +224,10 @@ class StatisticsService:
             Diccionario con capital e intereses condonados
         """
         query = """
-            SELECT 
+            SELECT
                 SUM(COALESCE(capital_condonado, 0)),
-                SUM(COALESCE(interes_corriente_condonado, 0)) + SUM(COALESCE(interes_mora_condonado, 0))
+                SUM(COALESCE(interes_corriente_condonado, 0)) +
+                SUM(COALESCE(interes_mora_condonado, 0))
             FROM prestamos
         """
         row = execute_query(query, one=True)
@@ -228,7 +235,11 @@ class StatisticsService:
         capital = Decimal(str(row[0] or 0))
         interes = Decimal(str(row[1] or 0))
 
-        return {"capital": capital, "interes": interes, "total": capital + interes}
+        return {
+            "capital": capital,
+            "interes": interes,
+            "total": capital + interes,
+        }
 
     def obtener_ganancias_extras(self) -> float:
         """
@@ -242,21 +253,46 @@ class StatisticsService:
         """
         Retorna alertas de pago (próximas o vencidas).
         """
+        proximas, vencidas = self.obtener_alertas_sistema_ambas()
+        return proximas if solo_proximas else vencidas
+
+    def obtener_alertas_sistema_ambas(self) -> Tuple[List[Tuple], List[Tuple]]:
+        """Calcula alertas próximas y vencidas con datos cargados en lote."""
         from app.domain.services import get_financial_service
         from app.utils.helpers import calcular_proxima_fecha_pago
 
         financial_svc = get_financial_service()
         hoy = date.today()
-        alertas = []
 
         # Obtener todos los préstamos activos
         prestamos = self.loan_repo.get_active_loans()
+        if not prestamos:
+            return [], []
+
+        prestamo_ids = [p.id for p in prestamos]
+        saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
+
+        ultimas_fechas = {}
+        for ids_chunk in chunked(prestamo_ids):
+            placeholders = ", ".join("?" for _ in ids_chunk)
+            query_ultimas = f"""
+                SELECT prestamo_id, MAX(fecha)
+                FROM abonos
+                WHERE prestamo_id IN ({placeholders})
+                GROUP BY prestamo_id
+            """
+            ultimas_fechas.update(
+                {
+                    row[0]: row[1]
+                    for row in execute_query(query_ultimas, tuple(ids_chunk))
+                }
+            )
+
+        alertas_proximas = []
+        alertas_vencidas = []
 
         for p in prestamos:
-            # Obtener última fecha significativa
-            query_ultima = "SELECT MAX(fecha) FROM abonos WHERE prestamo_id = ?"
-            row_ultima = execute_query(query_ultima, (p.id,), one=True)
-            ultima_fecha = row_ultima[0] if row_ultima and row_ultima[0] else p.fecha
+            ultima_fecha = ultimas_fechas.get(p.id) or p.fecha
 
             if isinstance(ultima_fecha, str):
                 ultima_fecha = datetime.strptime(ultima_fecha, "%Y-%m-%d").date()
@@ -271,40 +307,41 @@ class StatisticsService:
             )
             diferencia = (proximo - hoy).days
 
-            saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+            saldo_info = saldos_lote.get(p.id)
+            if not saldo_info:
+                continue
             saldo = float(saldo_info.total)
 
             if saldo <= 0:
                 continue
 
-            if solo_proximas:
-                # Alertas próximas (0 a 3 días)
-                if 0 <= diferencia <= 3:
-                    alertas.append(
-                        (
-                            p.id,
-                            p.nombre_cliente,
-                            proximo.strftime("%Y-%m-%d"),
-                            diferencia,
-                            saldo,
-                            float(p.monto),
-                        )
+            # Alertas próximas (0 a 3 días)
+            if 0 <= diferencia <= 3:
+                alertas_proximas.append(
+                    (
+                        p.id,
+                        p.nombre_cliente,
+                        proximo.strftime("%Y-%m-%d"),
+                        diferencia,
+                        saldo,
+                        float(p.monto),
                     )
-            else:
-                # Alertas vencidas
-                if diferencia < 0:
-                    alertas.append(
-                        (
-                            p.id,
-                            p.nombre_cliente,
-                            proximo.strftime("%Y-%m-%d"),
-                            abs(diferencia),
-                            saldo,
-                            float(p.monto),
-                        )
-                    )
+                )
 
-        return alertas
+            # Alertas vencidas
+            if diferencia < 0:
+                alertas_vencidas.append(
+                    (
+                        p.id,
+                        p.nombre_cliente,
+                        proximo.strftime("%Y-%m-%d"),
+                        abs(diferencia),
+                        saldo,
+                        float(p.monto),
+                    )
+                )
+
+        return alertas_proximas, alertas_vencidas
 
     # =========================================================================
     # ROTACIÓN DE CARTERA
@@ -324,7 +361,7 @@ class StatisticsService:
         # Usamos la fecha del último abono como aproximación
         query = """
             WITH prestamos_pagados AS (
-                SELECT 
+                SELECT
                     p.id,
                     p.nombre_cliente,
                     p.monto,
@@ -334,7 +371,7 @@ class StatisticsService:
                 WHERE p.estado = 'pagado'
                 GROUP BY p.id
             )
-            SELECT 
+            SELECT
                 strftime('%Y-%m', fecha_pago) as mes,
                 COUNT(*) as cantidad,
                 SUM(monto) as monto_total
@@ -365,7 +402,7 @@ class StatisticsService:
             Lista de clientes con sus totales
         """
         query = """
-            SELECT 
+            SELECT
                 p.nombre_cliente,
                 SUM(a.monto) as total_abonado,
                 COUNT(DISTINCT p.id) as num_prestamos
@@ -394,12 +431,13 @@ class StatisticsService:
             Lista de clientes con estadísticas
         """
         query = """
-            SELECT 
+            SELECT
                 p.nombre_cliente,
                 COUNT(DISTINCT p.id) as total_prestamos,
                 SUM(p.monto) as total_prestado,
                 COALESCE(SUM(a.monto), 0) as total_abonado,
-                COUNT(DISTINCT CASE WHEN p.estado = 'pagado' THEN p.id END) as prestamos_pagados,
+                COUNT(DISTINCT CASE WHEN p.estado = 'pagado' THEN p.id END) as
+                prestamos_pagados,
                 c.puntaje_crediticio
             FROM prestamos p
             LEFT JOIN abonos a ON a.prestamo_id = p.id
@@ -437,7 +475,9 @@ class StatisticsService:
         prestamo_ids = [p.id for p in prestamos]
 
         # BATCH: Calcular todos los saldos en 2 queries
-        saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids) if prestamo_ids else {}
+        saldos_lote = (
+            financial_svc.calcular_saldo_lote(prestamo_ids) if prestamo_ids else {}
+        )
 
         # Calcular saldo pendiente por cliente
         saldos_por_cliente: Dict[str, float] = {}
@@ -473,16 +513,17 @@ class StatisticsService:
                 color = "#10b981"  # Verde - Bajo riesgo
                 nivel = "bajo"
 
-            resultado.append({
-                "cliente": cliente,
-                "saldo": saldo,
-                "porcentaje": round(pct, 1),
-                "color": color,
-                "nivel_riesgo": nivel,
-            })
+            resultado.append(
+                {
+                    "cliente": cliente,
+                    "saldo": saldo,
+                    "porcentaje": round(pct, 1),
+                    "color": color,
+                    "nivel_riesgo": nivel,
+                }
+            )
 
         return resultado
-
 
     def obtener_kpis_alertas(self) -> Dict[str, Any]:
         """
@@ -491,10 +532,10 @@ class StatisticsService:
         Returns:
             Diccionario con métricas de alertas
         """
-        # Reutilizamos la lógica de alertas que ya calcula saldos pendientes correctamente
+        # Reutilizamos la lógica de alertas que ya calcula saldos pendientes
+        # correctamente
         # Esto evita sumar el monto original del préstamo com "mora"
-        vencidos_data = self.obtener_alertas_sistema(solo_proximas=False)
-        proximos_data = self.obtener_alertas_sistema(solo_proximas=True)
+        proximos_data, vencidos_data = self.obtener_alertas_sistema_ambas()
 
         # 1. Cartera en Mora (Suma de saldos pendientes de préstamos vencidos)
         prestamos_vencidos = len(vencidos_data)
@@ -504,15 +545,14 @@ class StatisticsService:
         proximos_vencimientos = len(proximos_data)
 
         # 3. Tasa de Recuperación Global
-        # (Total Capital Abonado / Total Capital Prestado en créditos cerrados o activos)
-        query_prestado = (
-            "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE estado != 'anulado'"
-        )
+        # (Total Capital Abonado / Total Capital Prestado en créditos cerrados o
+        # activos)
+        query_prestado = "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE estado != 'anulado'"  # noqa: E501
         total_prestado = Decimal(str(execute_query(query_prestado, one=True)[0] or 0))
 
         query_abonado = """
             SELECT COALESCE(SUM(
-                CASE 
+                CASE
                     WHEN tipo IN ('capital', 'abono_capital') THEN monto
                     WHEN tipo IN ('total', 'cuota') THEN monto_capital
                     ELSE 0
@@ -551,7 +591,7 @@ class StatisticsService:
         """
         # Obtener historial de nuevos préstamos por mes
         query = """
-            SELECT 
+            SELECT
                 strftime('%Y-%m', fecha) as mes,
                 SUM(monto) as total_prestado
             FROM prestamos
@@ -608,10 +648,8 @@ def get_statistics_service() -> StatisticsService:
 # FUNCIONES CACHEADAS PARA ALTO RENDIMIENTO
 # =============================================================================
 
-from app.infrastructure.cache import cached, cache
 
-
-@cached(timeout=300, key_prefix='dashboard')
+@cached(timeout=300, key_prefix="dashboard")
 def get_cached_kpis() -> Dict[str, Any]:
     """
     Obtiene KPIs del dashboard con caché de 5 minutos.
@@ -620,43 +658,43 @@ def get_cached_kpis() -> Dict[str, Any]:
     return get_statistics_service().obtener_kpis_dashboard()
 
 
-@cached(timeout=600, key_prefix='stats')
+@cached(timeout=600, key_prefix="stats")
 def get_cached_ganancias_mensuales(meses: int = 12) -> List[Dict[str, Any]]:
     """Ganancias mensuales cacheadas por 10 minutos."""
     return get_statistics_service().obtener_ganancias_mensuales(meses)
 
 
-@cached(timeout=600, key_prefix='stats')
+@cached(timeout=600, key_prefix="stats")
 def get_cached_rotacion_cartera(meses: int = 12) -> List[Dict[str, Any]]:
     """Rotación de cartera cacheada por 10 minutos."""
     return get_statistics_service().obtener_rotacion_cartera(meses)
 
 
-@cached(timeout=300, key_prefix='dashboard')
+@cached(timeout=300, key_prefix="dashboard")
 def get_cached_comparativa_clientes() -> List[Dict[str, Any]]:
     """Comparativa clientes cacheada por 5 minutos."""
     return get_statistics_service().obtener_comparativa_clientes()
 
 
-@cached(timeout=300, key_prefix='dashboard')
+@cached(timeout=300, key_prefix="dashboard")
 def get_cached_ganancias_extras() -> float:
     """Ganancias extras cacheadas por 5 minutos."""
     return get_statistics_service().obtener_ganancias_extras()
 
 
-@cached(timeout=300, key_prefix='dashboard')
+@cached(timeout=300, key_prefix="dashboard")
 def get_cached_total_condonaciones() -> Dict[str, Decimal]:
     """Total condonaciones cacheado por 5 minutos."""
     return get_statistics_service().obtener_total_condonaciones()
 
 
-@cached(timeout=300, key_prefix='dashboard')
+@cached(timeout=300, key_prefix="dashboard")
 def get_cached_top_deudores(limite: int = 5) -> List[Dict[str, Any]]:
     """Top deudores cacheado por 5 minutos."""
     return get_statistics_service().obtener_top_deudores(limite)
 
 
-@cached(timeout=120, key_prefix='dashboard')
+@cached(timeout=120, key_prefix="dashboard")
 def get_cached_alertas_vencidas() -> List:
     """Alertas de vencimiento cacheadas por 2 minutos."""
     return get_statistics_service().obtener_alertas_sistema(solo_proximas=False)
@@ -668,4 +706,3 @@ def invalidar_cache_estadisticas():
     Llamar después de operaciones que modifican préstamos o abonos.
     """
     cache.clear()
-

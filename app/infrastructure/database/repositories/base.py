@@ -15,6 +15,7 @@ from typing import TypeVar, Generic, List, Optional, Any, Dict
 import logging
 
 from app.infrastructure.database.connection import (
+    chunked,
     get_transaction,
     execute_query,
     execute_write,
@@ -311,10 +312,13 @@ class BaseRepository(ABC, Generic[T]):
         if not ids:
             return []
 
-        placeholders = ", ".join(["?" for _ in ids])
-        query = f"SELECT * FROM {self.table_name} WHERE id IN ({placeholders})"
-        rows = execute_query(query, tuple(ids))
-        return [self._row_to_entity(row) for row in rows]
+        entities = []
+        for ids_chunk in chunked(ids):
+            placeholders = ", ".join("?" for _ in ids_chunk)
+            query = f"SELECT * FROM {self.table_name} WHERE id IN ({placeholders})"
+            rows = execute_query(query, tuple(ids_chunk))
+            entities.extend(self._row_to_entity(row) for row in rows)
+        return entities
 
     # =========================================================================
     # CONSULTAS PERSONALIZADAS

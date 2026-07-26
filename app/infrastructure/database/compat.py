@@ -120,8 +120,12 @@ def obtener_prestamo(prestamo_id: int) -> Optional[Tuple]:
         prestamo.fecha.isoformat() if prestamo.fecha else None,
         prestamo.observaciones,
         prestamo.cuotas,
-        prestamo.frecuencia_pago.value if prestamo.frecuencia_pago else "mensual",
-        prestamo.fecha_vencimiento.isoformat() if prestamo.fecha_vencimiento else None,
+        (prestamo.frecuencia_pago.value if prestamo.frecuencia_pago else "mensual"),
+        (
+            prestamo.fecha_vencimiento.isoformat()
+            if prestamo.fecha_vencimiento
+            else None
+        ),
         prestamo.estado.value if prestamo.estado else "activo",
     )
 
@@ -193,8 +197,8 @@ def eliminar_abono(abono_id: int) -> bool:
     """
     Elimina un abono específico.
     """
-    repo = get_payment_repository()
-    return repo.delete(abono_id)
+    service = get_financial_service()
+    return service.eliminar_abono(abono_id)
 
 
 # =============================================================================
@@ -244,7 +248,11 @@ def calcular_nivel_riesgo(prestamo_id: int) -> Tuple[str, Decimal, str]:
     service = get_risk_service()
     resultado = service.evaluar_riesgo(prestamo_id)
 
-    return (resultado.nivel.value, resultado.probabilidad_impago, resultado.razon)
+    return (
+        resultado.nivel.value,
+        resultado.probabilidad_impago,
+        resultado.razon,
+    )
 
 
 def obtener_estadisticas_riesgo() -> Dict[str, Any]:
@@ -318,7 +326,9 @@ def obtener_comparativa_clientes() -> List[Tuple]:
 
 
 def registrar_log(
-    accion: str, detalle: str, datos_adicionales: Optional[Dict[str, Any]] = None
+    accion: str,
+    detalle: str,
+    datos_adicionales: Optional[Dict[str, Any]] = None,
 ) -> int:
     """
     Registra una acción en el log del sistema.

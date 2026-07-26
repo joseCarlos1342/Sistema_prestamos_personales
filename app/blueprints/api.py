@@ -5,7 +5,7 @@ API Blueprint - Endpoints REST API
 Endpoints para búsqueda, lazy loading y estadísticas del dashboard.
 """
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, Response, jsonify, request
 from markupsafe import escape
 
 # =============================================================================
@@ -82,7 +82,7 @@ def search_clients_api():
                 {
                     "id": c.nombre,
                     "title": c.nombre,
-                    "subtitle": f"Riesgo: {c.categoria_riesgo} • Score: {c.puntaje_crediticio}",
+                    "subtitle": f"Riesgo: {c.categoria_riesgo} • Score: {c.puntaje_crediticio}",  # noqa: E501
                     "type": "client",
                     "url": f"/cliente/{c.nombre}",
                 }
@@ -285,16 +285,33 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
 
     if last_id:
         query = """
-            SELECT id, fecha, cliente, total_prestamos_originales, prestamo_consolidado_id,
-                   saldo_original, nuevo_capital, nueva_tasa, ahorro_estimado, reduccion_cuota
-            FROM consolidaciones WHERE id < ? ORDER BY id DESC LIMIT ?
+            SELECT c.id, c.fecha_consolidacion AS fecha,
+                   p.nombre_cliente AS cliente,
+                   c.total_prestamos_originales, c.prestamo_consolidado_id,
+                   c.total_saldo_original AS saldo_original, c.nuevo_capital,
+                   c.nueva_tasa_interes AS nueva_tasa,
+                   c.ahorro_interes_estimado AS ahorro_estimado,
+                   c.reduccion_cuota_mensual AS reduccion_cuota
+            FROM consolidaciones c
+            LEFT JOIN prestamos p ON p.id = c.prestamo_consolidado_id
+            WHERE c.id < ?
+            ORDER BY c.id DESC
+            LIMIT ?
         """
         params = (last_id, limit)
     else:
         query = """
-            SELECT id, fecha, cliente, total_prestamos_originales, prestamo_consolidado_id,
-                   saldo_original, nuevo_capital, nueva_tasa, ahorro_estimado, reduccion_cuota
-            FROM consolidaciones ORDER BY id DESC LIMIT ? OFFSET ?
+            SELECT c.id, c.fecha_consolidacion AS fecha,
+                   p.nombre_cliente AS cliente,
+                   c.total_prestamos_originales, c.prestamo_consolidado_id,
+                   c.total_saldo_original AS saldo_original, c.nuevo_capital,
+                   c.nueva_tasa_interes AS nueva_tasa,
+                   c.ahorro_interes_estimado AS ahorro_estimado,
+                   c.reduccion_cuota_mensual AS reduccion_cuota
+            FROM consolidaciones c
+            LEFT JOIN prestamos p ON p.id = c.prestamo_consolidado_id
+            ORDER BY c.id DESC
+            LIMIT ? OFFSET ?
         """
         params = (limit, offset)
 
@@ -315,12 +332,19 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
             <tr data-consolidation-id="{c[0]}">
                 <td data-label="Fecha"><time datetime="{c[1]}">{c[1]}</time></td>
                 <td data-label="Cliente"><strong>{escape(c[2])}</strong></td>
-                <td data-label="Préstamos"><span class="badge badge--primary">{c[3]}</span></td>
-                <td data-label="ID Nuevo">
-                    <a href="/prestamo/{c[4]}/historial" class="link-prestamo">#{c[4]}</a>
+                <td data-label="Préstamos">
+                    <span class="badge badge--primary">{c[3]}</span>
                 </td>
-                <td data-label="Saldo Original"><span class="monto">${c[5]:,.2f}</span></td>
-                <td data-label="Nuevo Capital"><span class="monto">${c[6]:,.2f}</span></td>
+                <td data-label="ID Nuevo">
+                    <a href="/prestamo/{c[4]}/historial"
+                       class="link-prestamo">#{c[4]}</a>
+                </td>
+                <td data-label="Saldo Original">
+                    <span class="monto">${c[5]:,.2f}</span>
+                </td>
+                <td data-label="Nuevo Capital">
+                    <span class="monto">${c[6]:,.2f}</span>
+                </td>
                 <td data-label="Tasa">{(c[7] * 100):.2f}%</td>
                 <td data-label="Ahorro">
                     <span class="monto {ahorro_class}">${c[8]:,.2f}</span>
@@ -330,14 +354,34 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
                 </td>
                 <td data-label="Acciones">
                     <div class="btn-group btn-group--compact">
-                        <a href="/consolidacion/detalle/{c[0]}" class="btn-historial-action">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <a href="/consolidacion/detalle/{c[0]}"
+                           class="btn-historial-action">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 width="16" height="16"
+                                 viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2"
+                                 stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-
+                                    10-7Z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
                         </a>
-                        <button type="button" 
+                        <button type="button"
                                 data-client="{escape(c[2])}"
-                                onclick="confirmarDeshacerConsolidacion({c[0]}, this.dataset.client, {c[3]})" 
-                                class="btn-historial-action btn-historial-action--danger">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                                onclick="confirmarDeshacerConsolidacion(
+                                    {c[0]}, this.dataset.client, {c[3]}
+                                )"
+                                class="btn-historial-action
+                                       btn-historial-action--danger">
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 width="16" height="16"
+                                 viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2"
+                                 stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-
+                                    6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                            </svg>
                         </button>
                     </div>
                 </td>
@@ -349,10 +393,10 @@ def _lazy_load_consolidations(offset, limit, last_id=None):
 
 def _lazy_load_cashflow(offset, limit):
     """Cargar flujo de caja diario paginado."""
-    from app.domain.services import get_statistics_service
+    from app.domain.services import get_cashflow_service
 
-    stats_svc = get_statistics_service()
-    hoja_flujo = stats_svc.generar_flujo_caja_detallado(dias_proyeccion=180)
+    cashflow_service = get_cashflow_service()
+    hoja_flujo = cashflow_service.calcular_flujo_proyectado(dias_proyeccion=180)
 
     start = offset
     end = offset + limit
@@ -371,22 +415,31 @@ def _lazy_load_cashflow(offset, limit):
                     m_html += (
                         f'<span class="movimiento-badge '
                         f'movimiento-badge--{mov["tipo"].lower()}" '
-                        f'title="{escape(mov["concepto"])}">{escape(mov["concepto"][:20])}</span>'
+                        f'title="{escape(mov["concepto"])}">{escape(mov["concepto"][:20])}</span>'  # noqa: E501
                     )
                 if len(dia["movimientos"]) > 2:
-                    m_html += f'<span class="movimiento-badge movimiento-badge--more">+{len(dia["movimientos"]) - 2} más</span>'
+                    m_html += f'<span class="movimiento-badge movimiento-badge--more">+{len(dia["movimientos"]) - 2} más</span>'  # noqa: E501
             else:
                 m_html = '<span class="no-movimientos">—</span>'
 
+            ingresos_class = "text-success" if dia["ingresos"] > 0 else ""
+            egresos_class = "text-danger" if dia["egresos"] > 0 else ""
+            saldo_class = "text-danger" if dia["saldo_final"] < 0 else ""
             html_rows.append(
                 f"""
                 <tr class="{d_class}">
-                    <td class="col-fecha"><time datetime="{dia['fecha']}">{dia['fecha']}</time></td>
+                    <td class="col-fecha">
+                        <time datetime="{dia['fecha']}">{dia['fecha']}</time>
+                    </td>
                     <td class="col-monto">${dia['saldo_inicial']:,.2f}</td>
-                    <td class="col-monto {'text-success' if dia['ingresos'] > 0 else ''}">{ing_fmt}</td>
-                    <td class="col-monto {'text-danger' if dia['egresos'] > 0 else ''}">{egr_fmt}</td>
-                    <td class="col-monto col-saldo-final {'text-danger' if dia['saldo_final'] < 0 else ''}">${dia['saldo_final']:,.2f}</td>
-                    <td class="col-movimientos"><div class="movimientos-list">{m_html}</div></td>
+                    <td class="col-monto {ingresos_class}">{ing_fmt}</td>
+                    <td class="col-monto {egresos_class}">{egr_fmt}</td>
+                    <td class="col-monto col-saldo-final {saldo_class}">
+                        ${dia['saldo_final']:,.2f}
+                    </td>
+                    <td class="col-movimientos">
+                        <div class="movimientos-list">{m_html}</div>
+                    </td>
                 </tr>
             """
             )
@@ -404,9 +457,9 @@ def _lazy_load_calendar(offset, limit):
     eventos = _generar_datos_calendario_avanzado_v2()
     # Filtrado básico
     if filtro_cliente:
-        eventos = [e for e in eventos if filtro_cliente.lower() in e['cliente'].lower()]
+        eventos = [e for e in eventos if filtro_cliente.lower() in e["cliente"].lower()]
     if filtro_estado:
-        eventos = [e for e in eventos if e['estado'] == filtro_estado]
+        eventos = [e for e in eventos if e["estado"] == filtro_estado]
 
     start = offset
     end = offset + limit
@@ -420,25 +473,35 @@ def _lazy_load_calendar(offset, limit):
             if diff > 0
             else (f"Hace {abs(diff)} días" if diff < 0 else "Hoy")
         )
+        estado_icon = (
+            "🚨"
+            if e["estado"] == "vencido"
+            else ("⚠️" if e["estado"] == "proximo" else "📅")
+        )
 
         html_rows.append(
             f"""
             <tr class="fila-evento evento-{e['estado']}">
                 <td class="estado-cell" data-label="Estado">
                     <span class="estado-badge estado-{e['estado']}">
-                        {'🚨' if e['estado'] == 'vencido' else ('⚠️' if e['estado'] == 'proximo' else '📅')} {e['estado'].title()}
+                        {estado_icon} {e['estado'].title()}
                     </span>
                 </td>
                 <td class="fecha-cell" data-label="Fecha">
                     <time datetime="{e['fecha']}">{e['fecha_formateada']}</time>
                     <small class="dias-info">{d_info}</small>
                 </td>
-                <td class="cliente-cell" data-label="Cliente"><strong>{escape(e['cliente'])}</strong></td>
+                <td class="cliente-cell" data-label="Cliente">
+                    <strong>{escape(e['cliente'])}</strong>
+                </td>
                 <td class="prestamo-cell" data-label="Préstamo ID">
-                    <a href="/prestamo/{e['prestamo_id']}/historial" class="link-prestamo">#{e['prestamo_id']}</a>
+                    <a href="/prestamo/{e['prestamo_id']}/historial"
+                       class="link-prestamo">#{e['prestamo_id']}</a>
                 </td>
                 <td class="saldo-cell" data-label="Saldo">${e['saldo']:,.2f}</td>
-                <td class="td-frecuencia" data-label="Frecuencia">{e['frecuencia'].title()}</td>
+                <td class="td-frecuencia" data-label="Frecuencia">
+                    {e['frecuencia'].title()}
+                </td>
             </tr>
         """
         )
@@ -506,7 +569,10 @@ def api_cliente_tendencias(nombre: str):
         return jsonify(
             {
                 "evolucion_abonos": {"meses": meses, "montos": montos},
-                "puntualidad": {"meses": meses, "porcentajes": [100] * len(meses)},
+                "puntualidad": {
+                    "meses": meses,
+                    "porcentajes": [100] * len(meses),
+                },
             }
         )
 
@@ -532,12 +598,13 @@ def get_offline_loans():
     try:
         # Obtener préstamos activos
         loans = loan_repo.get_active_loans()
+        saldos_lote = financial_svc.calcular_saldo_lote([loan.id for loan in loans])
 
         loans_data = []
         for loan in loans:
             # Calcular saldo pendiente
             try:
-                saldo_info = financial_svc.calcular_saldo_pendiente(loan.id)
+                saldo_info = saldos_lote.get(loan.id)
                 saldo_pendiente = float(saldo_info.total) if saldo_info else 0
             except Exception:
                 saldo_pendiente = 0
@@ -630,7 +697,10 @@ def get_sync_status():
             {
                 "success": True,
                 "server_time": datetime.utcnow().isoformat() + "Z",
-                "data_counts": {"loans": loans_count, "clients": clients_count},
+                "data_counts": {
+                    "loans": loans_count,
+                    "clients": clients_count,
+                },
             }
         )
 
@@ -646,21 +716,39 @@ def sync_offline_loan():
     Sincroniza un préstamo creado offline.
     Recibe los datos del préstamo y lo crea en el servidor.
     """
+    return (
+        jsonify(
+            {
+                "success": False,
+                "error": (
+                    "La creación offline está deshabilitada; se requiere conexión."
+                ),
+            }
+        ),
+        410,
+    )
+
     import logging
 
     loan_repo = get_loan_repository()
 
     try:
         data = request.get_json()
-        
+
         # Sanitize data for logging to prevent Tainted Log Injection
         import json
+
         safe_data_log = json.dumps(data) if data else "None"
-        logging.info("[Offline Sync] Recibido datos: %s", safe_data_log)  # nosemgrep: python.flask.log.tainted-log-injection-stdlib-flask.tainted-log-injection-stdlib-flask
+        logging.info(
+            "[Offline Sync] Recibido datos: %s", safe_data_log
+        )  # nosemgrep: python.flask.log.tainted-log-injection-stdlib-flask.tainted-log-injection-stdlib-flask  # noqa: E501
 
         if not data:
             logging.warning("[Offline Sync] No se recibieron datos JSON")
-            return jsonify({"success": False, "error": "Datos requeridos"}), 400
+            return (
+                jsonify({"success": False, "error": "Datos requeridos"}),
+                400,
+            )
 
         # Validar campos requeridos con logging detallado
         required = ["nombre_cliente", "monto", "interes", "fecha"]
@@ -672,7 +760,8 @@ def sync_offline_loan():
                 missing_fields.append(f"{field} (vacío)")
 
         if missing_fields:
-            # Safe construction: missing_fields contains static strings or known field keys
+            # Safe construction: missing_fields contains static strings or known field
+            # keys
             error_msg = f"Campos faltantes: {', '.join(missing_fields)}"
             logging.warning("[Offline Sync] %s", error_msg)
             return jsonify({"success": False, "error": error_msg}), 400
@@ -743,19 +832,37 @@ def sync_offline_payment():
     """
     Sincroniza un abono creado offline.
     """
+    return (
+        jsonify(
+            {
+                "success": False,
+                "error": (
+                    "Los abonos offline están deshabilitados; se requiere conexión."
+                ),
+            }
+        ),
+        410,
+    )
+
     financial_svc = get_financial_service()
 
     try:
         data = request.get_json()
 
         if not data:
-            return jsonify({"success": False, "error": "Datos requeridos"}), 400
+            return (
+                jsonify({"success": False, "error": "Datos requeridos"}),
+                400,
+            )
 
         # Validar campos requeridos
         if not data.get("prestamo_id") or not data.get("monto"):
             return (
                 jsonify(
-                    {"success": False, "error": "prestamo_id y monto son requeridos"}
+                    {
+                        "success": False,
+                        "error": "prestamo_id y monto son requeridos",
+                    }
                 ),
                 400,
             )
@@ -845,8 +952,10 @@ def htmx_search():
     search_type = request.args.get("type", "all")  # all, clients, loans
 
     if len(query) < 2:
-        return Response("<div class='search-empty'>Escribe al menos 2 caracteres...</div>",
-                       mimetype="text/html")
+        return Response(
+            "<div class='search-empty'>Escribe al menos 2 caracteres...</div>",
+            mimetype="text/html",
+        )
 
     loan_repo = get_loan_repository()
     client_repo = get_client_repository()
@@ -864,19 +973,25 @@ def htmx_search():
         if search_type in ("all", "loans"):
             all_loans = loan_repo.get_all()
             filtered_loans = [
-                loan for loan in all_loans
-                if query.lower() in str(loan.id) or query.lower() in loan.nombre_cliente.lower()
+                loan
+                for loan in all_loans
+                if query.lower() in str(loan.id)
+                or query.lower() in loan.nombre_cliente.lower()
             ][:5]
 
-        return render_template("components/search_results.html", 
-                             clients=clients, 
-                             loans=filtered_loans, 
-                             query=query)
+        return render_template(
+            "components/search_results.html",
+            clients=clients,
+            loans=filtered_loans,
+            query=query,
+        )
 
     except Exception as e:
         print(f"Error en búsqueda HTMX: {e}")
-        return Response("<div class='search-empty'>Error en búsqueda</div>", mimetype="text/html")
-
+        return Response(
+            "<div class='search-empty'>Error en búsqueda</div>",
+            mimetype="text/html",
+        )
 
 
 @bp.route("/htmx/kpis")
@@ -888,14 +1003,18 @@ def htmx_dashboard_kpis():
     """
     from flask import render_template
     from app.domain.services.statistics import get_cached_kpis
-    
+
     try:
         kpis = get_cached_kpis()
         return render_template("components/dashboard_kpis.html", kpis=kpis)
-        
+
     except Exception as e:
         # Avoid Raw HTML with string formatting to prevent XSS (even if e is internal)
         from flask import escape
-        error_msg = escape(str(e))
-        return f"<div class='kpi-error'>Error cargando KPIs: {error_msg}</div>", 500, {'Content-Type': 'text/html'}
 
+        error_msg = escape(str(e))
+        return (
+            f"<div class='kpi-error'>Error cargando KPIs: {error_msg}</div>",
+            500,
+            {"Content-Type": "text/html"},
+        )

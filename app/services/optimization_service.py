@@ -10,7 +10,11 @@ from functools import wraps
 
 # Importar todos los módulos de optimización
 from app.services.cache_service import smart_cache
-from app.infrastructure.database.pool import initialize_db_pool, get_db_pool, health_check
+from app.infrastructure.database.pool import (
+    initialize_db_pool,
+    get_db_pool,
+    health_check,
+)
 from app.infrastructure.database.optimizer import optimize_database
 
 
@@ -217,7 +221,7 @@ class OptimizationManager:
                 {
                     "component": "database",
                     "success": db_result.get("success", False),
-                    "details": f"{db_result.get('indexes_created', 0)} índices verificados",
+                    "details": f"{db_result.get('indexes_created', 0)} índices verificados",  # noqa: E501
                     "time": db_result.get("optimization_time", 0),
                 }
             )
@@ -229,7 +233,7 @@ class OptimizationManager:
                 {
                     "component": "cache",
                     "success": True,
-                    "details": f"{expired_count} entradas expiradas limpiadas, {cache_stats.get('cache_size', 0)} activas",
+                    "details": f"{expired_count} entradas expiradas limpiadas, {cache_stats.get('cache_size', 0)} activas",  # noqa: E501
                     "time": 0.1,
                 }
             )
@@ -240,14 +244,19 @@ class OptimizationManager:
                 {
                     "component": "database_pool",
                     "success": health.get("status") == "healthy",
-                    "details": f"Pool: {health.get('stats', {}).get('active_connections', 0)} conexiones activas",
+                    "details": f"Pool: {health.get('stats', {}).get('active_connections', 0)} conexiones activas",  # noqa: E501
                     "time": 0.05,
                 }
             )
 
         except Exception as e:
             results.append(
-                {"component": "error", "success": False, "details": str(e), "time": 0}
+                {
+                    "component": "error",
+                    "success": False,
+                    "details": str(e),
+                    "time": 0,
+                }
             )
 
         total_time = round(time.time() - start_time, 2)
@@ -322,7 +331,7 @@ class OptimizationManager:
                 recommendations.append(
                     "Timeouts en BD detectados, verificar configuración"
                 )
-        except:
+        except Exception:
             recommendations.append("Pool de BD no disponible, verificar configuración")
 
         return recommendations

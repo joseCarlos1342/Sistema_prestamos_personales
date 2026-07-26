@@ -85,7 +85,11 @@ def abonar():
 
             # Audit y Cache
             LogManager.log_abono(
-                abono_id, prestamo_id, nombre_cliente, float(monto), request.form
+                abono_id,
+                prestamo_id,
+                nombre_cliente,
+                float(monto),
+                request.form,
             )
             logger.log_business_event(
                 "abono_registrado",
@@ -110,7 +114,7 @@ def abonar():
         except ValueError as e:
             flash(f"Error de validación: {str(e)}", "danger")
         except Exception as e:
-            logger.error(f"Error al registrar abono", {"error": str(e)}, exc_info=True)
+            logger.error("Error al registrar abono", {"error": str(e)}, exc_info=True)
             flash(f"Ocurrió un error: {e}", "danger")
 
     # GET: Listar préstamos activos para el select
@@ -127,12 +131,41 @@ def abonar():
 def eliminar_abono_pago(abono_id: int):
     """Anula un abono registrado (histórico)."""
     payment_repo = get_payment_repository()
-    try:
-        if payment_repo.delete(abono_id):
-            flash("Abono eliminado correctamente", "success")
-            from app.services.cache_service import invalidate_dashboard_cache
+    loan_repo = get_loan_repository()
+    financial_svc = get_financial_service()
 
-            invalidate_dashboard_cache()
+    # Import local para mantener limpias las dependencias
+    from app.infrastructure.database.repositories import get_log_repository
+
+    log_repo = get_log_repository()
+
+    try:
+        abono = payment_repo.get_by_id(abono_id)
+        if not abono:
+            flash("No se encontró información del abono", "danger")
+            from app.utils.helpers import is_safe_url
+
+            referrer = request.referrer
+            # noqa: E501  # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
+            return redirect(
+                referrer if is_safe_url(referrer) else url_for("dashboard.index")
+            )
+
+        prestamo_id = abono.prestamo_id
+        prestamo = loan_repo.get_by_id(prestamo_id)
+
+        if financial_svc.eliminar_abono(abono_id):
+            if prestamo:
+                log_repo.registrar(
+                    "Eliminación de abono",
+                    f"Cliente: {prestamo.nombre_cliente}, Préstamo ID: {prestamo_id}, Monto: ${abono.monto:,.2f}",  # noqa: E501
+                    {
+                        "abono_id": abono_id,
+                        "prestamo_id": prestamo_id,
+                        "monto": float(abono.monto),
+                    },
+                )
+            flash("Abono eliminado correctamente", "success")
         else:
             flash("No se pudo eliminar el abono", "danger")
     except Exception as e:
@@ -140,8 +173,9 @@ def eliminar_abono_pago(abono_id: int):
 
     # Validar referrer para prevenir Open Redirect
     from app.utils.helpers import is_safe_url
+
     referrer = request.referrer
-    # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
+    # noqa: E501  # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
     return redirect(referrer if is_safe_url(referrer) else url_for("dashboard.index"))
 
 
@@ -186,10 +220,13 @@ def _obtener_prestamos_activos_con_saldo():
     financial_svc = get_financial_service()
 
     todos = loan_repo.get_active_loans()
+    saldos_lote = financial_svc.calcular_saldo_lote([prestamo.id for prestamo in todos])
     activos = []
 
     for p in todos:
-        saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+        saldo_info = saldos_lote.get(p.id)
+        if not saldo_info:
+            continue
         if saldo_info.total > 0:
             activos.append((p.id, p.nombre_cliente, float(saldo_info.total)))
 

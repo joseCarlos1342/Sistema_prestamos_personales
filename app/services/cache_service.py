@@ -178,10 +178,6 @@ def invalidate_loan_cache(loan_id: int):
 
 
 # Limpieza automática cada 5 minutos
-import threading
-import time
-
-
 def auto_cleanup():
     """Limpieza automática del cache en background"""
     while True:

@@ -127,9 +127,16 @@ class CashflowService:
 
         # 3. Sumar movimientos manuales de flujo de caja (ingresos - egresos)
         query_movimientos = """
-            SELECT 
-                COALESCE(SUM(CASE WHEN tipo_movimiento = 'INGRESO' THEN monto ELSE 0 END), 0) -
-                COALESCE(SUM(CASE WHEN tipo_movimiento = 'EGRESO' THEN monto ELSE 0 END), 0)
+            SELECT
+                COALESCE(
+                    SUM(CASE WHEN tipo_movimiento = 'INGRESO'
+                        THEN monto ELSE 0 END),
+                    0
+                ) - COALESCE(
+                    SUM(CASE WHEN tipo_movimiento = 'EGRESO'
+                        THEN monto ELSE 0 END),
+                    0
+                )
             FROM movimientos_flujo_caja
             WHERE esta_obsoleto = 0
         """
@@ -150,7 +157,7 @@ class CashflowService:
 
         # Obtener préstamos activos
         query = """
-            SELECT id, nombre_cliente, monto, interes, fecha, 
+            SELECT id, nombre_cliente, monto, interes, fecha,
                    cuotas, frecuencia_pago
             FROM prestamos
             WHERE estado = 'activo'
@@ -160,7 +167,6 @@ class CashflowService:
         for p in prestamos:
             prestamo_id = p[0]
             cliente = p[1]
-            monto = Decimal(str(p[2]))
             interes = Decimal(str(p[3]))
             fecha_prestamo = self._parse_date(p[4])
             cuotas = p[5]
@@ -253,7 +259,7 @@ class CashflowService:
         """Obtiene movimientos manuales proyectados."""
         try:
             query = """
-                SELECT id, fecha_movimiento, tipo_movimiento, concepto, 
+                SELECT id, fecha_movimiento, tipo_movimiento, concepto,
                        monto, cliente_nombre
                 FROM movimientos_flujo_caja
                 WHERE fecha_movimiento BETWEEN ? AND ?
@@ -349,7 +355,9 @@ class CashflowService:
     # ALERTAS DE FLUJO DE CAJA
     # =========================================================================
 
-    def generar_alertas(self) -> List[Dict[str, Any]]:
+    def generar_alertas(
+        self, flujo: Optional[Dict[str, Any]] = None
+    ) -> List[Dict[str, Any]]:
         """
         Genera alertas basadas en el flujo de caja proyectado.
 
@@ -359,7 +367,8 @@ class CashflowService:
         alertas = []
         dias_config = self.get_config("dias_proyeccion")
         dias = int(dias_config) if dias_config else 90
-        flujo = self.calcular_flujo_proyectado(dias)
+        if flujo is None:
+            flujo = self.calcular_flujo_proyectado(dias)
 
         # Alerta de saldo negativo
         for dia in flujo["flujo_diario"]:
@@ -369,7 +378,7 @@ class CashflowService:
                         "tipo": "SALDO_NEGATIVO",
                         "prioridad": "ALTA",
                         "fecha": dia["fecha"],
-                        "mensaje": f"Saldo negativo proyectado: ${dia['saldo_final']:,.2f}",
+                        "mensaje": f"Saldo negativo proyectado: ${dia['saldo_final']:,.2f}",  # noqa: E501
                         "monto": dia["saldo_final"],
                     }
                 )
@@ -441,8 +450,8 @@ class CashflowService:
             ID del movimiento creado
         """
         query = """
-            INSERT INTO movimientos_flujo_caja 
-            (fecha_movimiento, tipo_movimiento, concepto, monto, 
+            INSERT INTO movimientos_flujo_caja
+            (fecha_movimiento, tipo_movimiento, concepto, monto,
              cliente_nombre, observaciones, es_automatico, esta_obsoleto)
             VALUES (?, ?, ?, ?, ?, ?, 0, 0)
         """
@@ -471,11 +480,12 @@ class CashflowService:
     def _obtener_saldo_prestamo(self, prestamo_id: int) -> Decimal:
         """Obtiene el saldo pendiente de un préstamo."""
         query = """
-            SELECT 
+            SELECT
                 p.monto - COALESCE(SUM(
-                    CASE 
+                    CASE
                         WHEN a.tipo = 'capital' THEN a.monto
-                        WHEN a.tipo IN ('total', 'capital_interes') THEN COALESCE(a.monto_capital, 0)
+                        WHEN a.tipo IN ('total', 'capital_interes')
+                            THEN COALESCE(a.monto_capital, 0)
                         WHEN a.tipo = 'condonacion_capital' THEN a.monto
                         ELSE 0
                     END
@@ -493,7 +503,7 @@ class CashflowService:
     def _obtener_fecha_ultimo_pago(self, prestamo_id: int) -> Optional[date]:
         """Obtiene la fecha del último pago."""
         query = """
-            SELECT MAX(fecha) FROM abonos 
+            SELECT MAX(fecha) FROM abonos
             WHERE prestamo_id = ?
             AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
         """
@@ -538,14 +548,15 @@ class CashflowService:
                 return None
         return None
 
-    def get_summary(self) -> Dict[str, Any]:
+    def get_summary(self, flujo: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
         Obtiene un resumen rápido del estado del flujo de caja.
         """
         # Leer días de proyección desde configuración (default: 90)
         dias_config = self.get_config("dias_proyeccion")
         dias_horizonte = int(dias_config) if dias_config else 90
-        flujo = self.calcular_flujo_proyectado(dias_horizonte)
+        if flujo is None:
+            flujo = self.calcular_flujo_proyectado(dias_horizonte)
         alertas_db = self.get_active_alerts()
 
         # Calcular intereses 30d y totales
@@ -594,13 +605,17 @@ class CashflowService:
             "monto_critico": float(saldo_minimo),
         }
 
-    def get_weekly_flow(self) -> List[Dict[str, Any]]:
+    def get_weekly_flow(
+        self, flujo: Optional[Dict[str, Any]] = None
+    ) -> List[Dict[str, Any]]:
         """
         Obtiene el flujo agrupado por semanas.
         """
         dias_config = self.get_config("dias_proyeccion")
         dias = int(dias_config) if dias_config else 60
-        flujo = self.calcular_flujo_proyectado(dias)["flujo_diario"]
+        if flujo is None:
+            flujo = self.calcular_flujo_proyectado(dias)
+        flujo = flujo["flujo_diario"]
         semanas = []
 
         for i in range(0, len(flujo), 7):
@@ -628,7 +643,8 @@ class CashflowService:
         Args:
             monto: Monto del préstamo a analizar
             fecha_entrega: Fecha propuesta para entregar el préstamo
-            solo_intereses: Si True, solo considera los intereses proyectados (no capital)
+            solo_intereses: Si True, solo considera los intereses
+                proyectados (no capital)
         """
         dias_config = self.get_config("dias_proyeccion")
         dias = int(dias_config) if dias_config else 90

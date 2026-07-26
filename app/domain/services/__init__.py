@@ -18,10 +18,13 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from app.domain.services.financial import FinancialService, get_financial_service
+from app.domain.services.financial import (
+    FinancialService,
+    get_financial_service,
+)
 from app.domain.services.risk import RiskService, get_risk_service
 from app.domain.services.statistics import (
-    StatisticsService, 
+    StatisticsService,
     get_statistics_service,
     get_cached_kpis,
     get_cached_ganancias_mensuales,
@@ -45,6 +48,10 @@ __all__ = [
     # Estadísticas
     "StatisticsService",
     "get_statistics_service",
+    "get_cached_kpis",
+    "get_cached_ganancias_mensuales",
+    "get_cached_rotacion_cartera",
+    "invalidar_cache_estadisticas",
     # Flujo de Caja
     "CashflowService",
     "get_cashflow_service",

@@ -210,7 +210,8 @@ def crear_portada_moderna(styles) -> List:
         [Paragraph("<b>DOCUMENTO CONFIDENCIAL</b>", info_style)],
         [
             Paragraph(
-                "Este informe contiene información financiera reservada", info_style
+                "Este informe contiene información financiera reservada",
+                info_style,
             )
         ],
     ]
@@ -499,9 +500,15 @@ def generar_seccion_performance_moderna(metricas: Dict[str, Any], styles) -> Lis
             "Ingresos Totales (Histórico)",
             f"${metricas.get('ingresos_totales', 0):,.2f}",
         ],
-        ["Ganancias Estimadas", f"${metricas.get('ganancias_estimadas', 0):,.2f}"],
+        [
+            "Ganancias Estimadas",
+            f"${metricas.get('ganancias_estimadas', 0):,.2f}",
+        ],
         ["ROI Promedio", f"{metricas.get('roi_promedio', 0):.2f}%"],
-        ["Rotación (Promedio/Mes)", f"{metricas.get('rotacion_cartera', 0):.1f}"],
+        [
+            "Rotación (Promedio/Mes)",
+            f"{metricas.get('rotacion_cartera', 0):.1f}",
+        ],
     ]
 
     table = crear_tabla_moderna(
@@ -529,7 +536,10 @@ def generar_seccion_clientes_moderna(metricas: Dict[str, Any], styles) -> List:
     story = []
 
     story.append(
-        Paragraph("■ TOP 10 CLIENTES POR SALDO PENDIENTE", styles["EncabezadoSeccion"])
+        Paragraph(
+            "■ TOP 10 CLIENTES POR SALDO PENDIENTE",
+            styles["EncabezadoSeccion"],
+        )
     )
     story.append(Spacer(1, 4 * mm))
 
@@ -566,7 +576,10 @@ def generar_seccion_operacional_moderna(metricas: Dict[str, Any], styles) -> Lis
 
     operacional_data = [
         ["Métrica", "Valor"],
-        ["Total de Transacciones", f"{metricas.get('total_transacciones', 0):,}"],
+        [
+            "Total de Transacciones",
+            f"{metricas.get('total_transacciones', 0):,}",
+        ],
         ["Total de Clientes Activos", str(metricas.get("total_clientes", 0))],
         [
             "Proyección Ingresos 30 Días",

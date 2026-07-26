@@ -118,13 +118,13 @@ class ConsolidationService:
 
             # Generar observación automática solo si no hay observaciones manuales
             if observaciones and observaciones.strip():
-                obs_final = f"Consolidación de préstamos #{', #'.join(str(p) for p in prestamo_ids)}. {observaciones}"
+                obs_final = f"Consolidación de préstamos #{', #'.join(str(p) for p in prestamo_ids)}. {observaciones}"  # noqa: E501
             else:
-                obs_final = f"Consolidación de préstamos #{', #'.join(str(p) for p in prestamo_ids)}"
+                obs_final = f"Consolidación de préstamos #{', #'.join(str(p) for p in prestamo_ids)}"  # noqa: E501
 
             cursor.execute(
                 """
-                INSERT INTO prestamos 
+                INSERT INTO prestamos
                 (nombre_cliente, monto, interes, fecha, observaciones,
                  cuotas, frecuencia_pago, estado)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 'activo')
@@ -163,9 +163,11 @@ class ConsolidationService:
                 """
                 INSERT INTO consolidaciones (
                     prestamo_consolidado_id, fecha_consolidacion, observaciones,
-                    total_prestamos_originales, total_capital_original, total_saldo_original,
+                    total_prestamos_originales, total_capital_original,
+                    total_saldo_original,
                     promedio_interes_original, nuevo_capital, nueva_tasa_interes,
-                    nuevas_cuotas, nueva_frecuencia, ahorro_interes_estimado, reduccion_cuota_mensual
+                    nuevas_cuotas, nueva_frecuencia, ahorro_interes_estimado,
+                    reduccion_cuota_mensual
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
@@ -214,7 +216,7 @@ class ConsolidationService:
                 (
                     datetime.now().isoformat(),
                     "CONSOLIDACION",
-                    f"Préstamos {prestamo_ids} consolidados en {nuevo_id} por ${monto_total:,.2f}",
+                    f"Préstamos {prestamo_ids} consolidados en {nuevo_id} por ${monto_total:,.2f}",  # noqa: E501
                 ),
             )
 
@@ -299,7 +301,9 @@ class ConsolidationService:
         cuota_nueva = None
         if nuevas_cuotas and nuevas_cuotas > 0:
             cuota_nueva = self.financial.calcular_cuota_fija(
-                Decimal(str(monto_total)), Decimal(str(nueva_tasa)), nuevas_cuotas
+                Decimal(str(monto_total)),
+                Decimal(str(nueva_tasa)),
+                nuevas_cuotas,
             )
             cuota_nueva = float(cuota_nueva)
         else:
@@ -413,7 +417,7 @@ class ConsolidationService:
 
             cursor.execute(
                 """
-                INSERT INTO prestamos 
+                INSERT INTO prestamos
                 (nombre_cliente, monto, interes, fecha, observaciones,
                  cuotas, frecuencia_pago, estado)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 'activo')
@@ -433,7 +437,8 @@ class ConsolidationService:
             # Liquidar préstamo original con un abono especial
             cursor.execute(
                 """
-                INSERT INTO abonos (prestamo_id, monto, fecha, tipo, observaciones, monto_capital)
+                INSERT INTO abonos (prestamo_id, monto, fecha, tipo, observaciones,
+                monto_capital)
                 VALUES (?, ?, ?, 'refinanciamiento', ?, ?)
             """,
                 (
@@ -449,7 +454,7 @@ class ConsolidationService:
             obs_refi = f"[REFINANCIADO el {fecha_hoy} en préstamo #{nuevo_id}]"
             cursor.execute(
                 """
-                UPDATE prestamos 
+                UPDATE prestamos
                 SET estado = 'refinanciado',
                     observaciones = COALESCE(observaciones || ' ', '') || ?
                 WHERE id = ?
@@ -461,10 +466,12 @@ class ConsolidationService:
             cursor.execute(
                 """
                 INSERT INTO refinanciamientos (
-                    prestamo_original_id, prestamo_refinanciado_id, fecha_refinanciamiento,
+                    prestamo_original_id, prestamo_refinanciado_id,
+                    fecha_refinanciamiento,
                     usuario, observaciones, saldo_pendiente_original, interes_original,
                     cuotas_restantes_original, capital_adicional,
-                    nuevo_capital_total, nueva_tasa_interes, nuevas_cuotas, nueva_frecuencia,
+                    nuevo_capital_total, nueva_tasa_interes, nuevas_cuotas,
+                    nueva_frecuencia,
                     ahorro_interes_estimado, diferencia_tasa, reduccion_cuota_estimada
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
@@ -497,7 +504,7 @@ class ConsolidationService:
                 (
                     datetime.now().isoformat(),
                     "REFINANCIAMIENTO",
-                    f"Préstamo {prestamo_id} refinanciado como {nuevo_id} por ${monto_nuevo:,.2f}",
+                    f"Préstamo {prestamo_id} refinanciado como {nuevo_id} por ${monto_nuevo:,.2f}",  # noqa: E501
                 ),
             )
 
@@ -547,7 +554,9 @@ class ConsolidationService:
         cuota_mensual = None
         if nuevas_cuotas and nuevas_cuotas > 0:
             cuota_mensual = self.financial.calcular_cuota_fija(
-                Decimal(str(monto_nuevo)), Decimal(str(nueva_tasa)), nuevas_cuotas
+                Decimal(str(monto_nuevo)),
+                Decimal(str(nueva_tasa)),
+                nuevas_cuotas,
             )
 
         return {
@@ -614,14 +623,15 @@ class ConsolidationService:
             for p_id, saldo in prestamos_originales:
                 # Reactivar préstamo (cambiando estado)
                 cursor.execute(
-                    "UPDATE prestamos SET estado = 'activo' WHERE id = ?", (p_id,)
+                    "UPDATE prestamos SET estado = 'activo' WHERE id = ?",
+                    (p_id,),
                 )
 
                 # Eliminar el abono 'virtual' que cerró el préstamo
                 cursor.execute(
                     """
-                    DELETE FROM abonos 
-                    WHERE prestamo_id = ? 
+                    DELETE FROM abonos
+                    WHERE prestamo_id = ?
                     AND observaciones LIKE ?
                     AND monto = ?
                 """,
@@ -636,8 +646,8 @@ class ConsolidationService:
                 # Limpiar observaciones
                 cursor.execute(
                     """
-                    UPDATE prestamos 
-                    SET observaciones = REPLACE(observaciones, 
+                    UPDATE prestamos
+                    SET observaciones = REPLACE(observaciones,
                         '[CONSOLIDADO el ' || ? || ' en préstamo #' || ? || ']', '')
                     WHERE id = ?
                 """,
@@ -661,7 +671,8 @@ class ConsolidationService:
             )
             if cursor.fetchone()[0] == 0:
                 cursor.execute(
-                    "DELETE FROM prestamos WHERE id = ?", (prestamo_consolidado_id,)
+                    "DELETE FROM prestamos WHERE id = ?",
+                    (prestamo_consolidado_id,),
                 )
             else:
                 # Si tiene pagos, mejor marcarlo como anulado o lanzar error
@@ -686,7 +697,7 @@ class ConsolidationService:
         ref = execute_query(query, (refinanciamiento_id,), one=True, dict_format=True)
         if not ref:
             return {
-                "error": f"No se encontró el refinanciamiento con ID {refinanciamiento_id}"
+                "error": f"No se encontró el refinanciamiento con ID {refinanciamiento_id}"  # noqa: E501
             }
 
         orig_id = ref["prestamo_original_id"]
@@ -705,19 +716,21 @@ class ConsolidationService:
 
             # 2. Eliminar registro de refinanciamiento (PRIMERO para liberar FKs)
             cursor.execute(
-                "DELETE FROM refinanciamientos WHERE id = ?", (refinanciamiento_id,)
+                "DELETE FROM refinanciamientos WHERE id = ?",
+                (refinanciamiento_id,),
             )
 
             # 3. Reactivar préstamo original
             cursor.execute(
-                "UPDATE prestamos SET estado = 'activo' WHERE id = ?", (orig_id,)
+                "UPDATE prestamos SET estado = 'activo' WHERE id = ?",
+                (orig_id,),
             )
 
             # 4. Eliminar abono de liquidación
             cursor.execute(
                 """
-                DELETE FROM abonos 
-                WHERE prestamo_id = ? 
+                DELETE FROM abonos
+                WHERE prestamo_id = ?
                 AND tipo = 'refinanciamiento'
                 AND monto = ?
             """,
@@ -728,7 +741,7 @@ class ConsolidationService:
             obs_refi = f"[REFINANCIADO el {fecha_refi} en préstamo #{nuevo_id}]"
             cursor.execute(
                 """
-                UPDATE prestamos 
+                UPDATE prestamos
                 SET observaciones = REPLACE(observaciones, ?, '')
                 WHERE id = ?
             """,
@@ -737,7 +750,8 @@ class ConsolidationService:
 
             # 6. Eliminar el nuevo préstamo (si no tiene abonos REALES) o anularlo
             cursor.execute(
-                "SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?", (nuevo_id,)
+                "SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?",
+                (nuevo_id,),
             )
             abonos_count = cursor.fetchone()[0]
 
@@ -750,7 +764,8 @@ class ConsolidationService:
                 cursor.execute("DELETE FROM prestamos WHERE id = ?", (nuevo_id,))
             else:
                 cursor.execute(
-                    "UPDATE prestamos SET estado = 'anulado' WHERE id = ?", (nuevo_id,)
+                    "UPDATE prestamos SET estado = 'anulado' WHERE id = ?",
+                    (nuevo_id,),
                 )
 
             # Registrar log de la reversión
@@ -762,7 +777,7 @@ class ConsolidationService:
                 (
                     datetime.now().isoformat(),
                     "REFINANCIAMIENTO_DESHECHO",
-                    f"Se deshizo el refinanciamiento {refinanciamiento_id}. Reactivado original #{orig_id}, anulado/borrado nuevo #{nuevo_id}",
+                    f"Se deshizo el refinanciamiento {refinanciamiento_id}. Reactivado original #{orig_id}, anulado/borrado nuevo #{nuevo_id}",  # noqa: E501
                 ),
             )
 
@@ -791,11 +806,14 @@ class ConsolidationService:
             params.append(nombre_cliente)
 
         rows = execute_query(query, tuple(params))
+        saldos_lote = self.financial.calcular_saldo_lote([row[0] for row in rows])
 
         resultado = []
         for r in rows:
             p_id = r[0]
-            saldo_info = self.financial.calcular_saldo_pendiente(p_id)
+            saldo_info = saldos_lote.get(p_id)
+            if not saldo_info:
+                continue
             resultado.append(
                 {
                     "id": p_id,
@@ -935,7 +953,8 @@ class ConsolidationService:
         Obtiene detalles de un refinanciamiento configurados para el template.
         """
         query = """
-            SELECT r.*, p_orig.monto as monto_orig_db, p_orig.interes as interes_orig_db, 
+            SELECT r.*, p_orig.monto as monto_orig_db,
+                   p_orig.interes as interes_orig_db,
                    p_orig.nombre_cliente, p_new.monto as monto_new_db
             FROM refinanciamientos r
             JOIN prestamos p_orig ON r.prestamo_original_id = p_orig.id
@@ -1003,7 +1022,7 @@ class ConsolidationService:
                     "nueva_frecuencia": row[14],
                     "ahorro_interes_estimado": row[15],
                     "reduccion_cuota_mensual": row[16],
-                    "nombre_cliente": row[17] if len(row) > 17 else "Desconocido",
+                    "nombre_cliente": (row[17] if len(row) > 17 else "Desconocido"),
                 }
             )
 

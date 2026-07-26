@@ -25,6 +25,7 @@ from typing import Dict, List, Any
 from app.domain.services import get_cashflow_service
 from app.infrastructure.database.repositories import get_log_repository
 from app.infrastructure.security.auth import login_required
+from app.utils.helpers import safe_float
 
 # Crear blueprint con prefijo /flujo_caja
 bp = Blueprint("cashflow", __name__)
@@ -35,15 +36,16 @@ bp = Blueprint("cashflow", __name__)
 # =============================================================================
 
 
-from app.utils.helpers import safe_float
-
 def _validar_datos_movimiento(form_data) -> Dict[str, Any]:
     """Valida y procesa datos de movimiento proyectado."""
     try:
         monto = safe_float(form_data.get("monto", 0))
 
         if monto <= 0:
-            return {"valido": False, "error": "El monto debe ser mayor que cero."}
+            return {
+                "valido": False,
+                "error": "El monto debe ser mayor que cero.",
+            }
 
         es_recurrente = "es_recurrente" in form_data
         frecuencia_recurrencia = None
@@ -79,7 +81,10 @@ def _validar_datos_analisis_prestamo(form_data) -> Dict[str, Any]:
         tipo_analisis = form_data.get("tipo_analisis", "liquidez")
 
         if monto_solicitado <= 0:
-            return {"valido": False, "error": "El monto debe ser mayor que cero."}
+            return {
+                "valido": False,
+                "error": "El monto debe ser mayor que cero.",
+            }
 
         if tipo_analisis not in ("liquidez", "interes"):
             tipo_analisis = "liquidez"
@@ -104,7 +109,10 @@ def _validar_configuracion_flujo(form_data) -> Dict[str, Any]:
         umbral_liquidez = safe_float(form_data.get("umbral_liquidez", 0))
 
         if saldo_inicial < 0:
-            return {"valido": False, "error": "El saldo inicial no puede ser negativo."}
+            return {
+                "valido": False,
+                "error": "El saldo inicial no puede ser negativo.",
+            }
 
         if not 30 <= dias_proyeccion <= 365:
             return {
@@ -127,7 +135,7 @@ def _validar_configuracion_flujo(form_data) -> Dict[str, Any]:
         if umbral_deficit <= umbral_liquidez:
             return {
                 "valido": False,
-                "error": "El umbral de déficit debe ser mayor al umbral de liquidez saludable.",
+                "error": "El umbral de déficit debe ser mayor al umbral de liquidez saludable.",  # noqa: E501
             }
 
         return {
@@ -227,11 +235,18 @@ def flujo_caja_inicio():
     cashflow_svc = get_cashflow_service()
 
     try:
-        cashflow_svc.generar_alertas()
+        dias_config = cashflow_svc.get_config("dias_proyeccion")
+        dias_proyeccion = int(dias_config) if dias_config else 90
+        dias_semanales = int(dias_config) if dias_config else 60
+        flujo_proyectado = cashflow_svc.calcular_flujo_proyectado(
+            max(dias_proyeccion, dias_semanales)
+        )
 
-        resumen = cashflow_svc.get_summary()
+        cashflow_svc.generar_alertas(flujo_proyectado)
+
+        resumen = cashflow_svc.get_summary(flujo_proyectado)
         alertas = cashflow_svc.get_active_alerts()
-        flujo_semanal = cashflow_svc.get_weekly_flow()
+        flujo_semanal = cashflow_svc.get_weekly_flow(flujo_proyectado)
 
         return render_template(
             "cashflow/flujo_caja_inicio.html",
@@ -264,7 +279,8 @@ def flujo_caja_detallado():
     # Filtrar solo días con actividad (ingresos > 0 o egresos > 0)
     # Esto resuelve el bug de visualización y conteo
     flujo_diario_filtrado = [
-        dia for dia in flujo_diario_bruto 
+        dia
+        for dia in flujo_diario_bruto
         if dia.get("ingresos", 0) > 0 or dia.get("egresos", 0) > 0
     ]
 
@@ -286,19 +302,20 @@ def flujo_caja_detallado():
         "per_page": per_page,
         "has_next": page < total_pages,
         "has_prev": page > 1,
-        "showing_start": min(start_idx + 1, total_items) if total_items > 0 else 0,
-        "showing_end": min(end_idx, total_items)
+        "showing_start": (min(start_idx + 1, total_items) if total_items > 0 else 0),
+        "showing_end": min(end_idx, total_items),
     }
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         from flask import jsonify
-        return jsonify({
-            "success": True,
-            "flujo": {
-                "flujo_diario": flujo["flujo_diario"]
-            },
-            "pagination": pagination
-        })
+
+        return jsonify(
+            {
+                "success": True,
+                "flujo": {"flujo_diario": flujo["flujo_diario"]},
+                "pagination": pagination,
+            }
+        )
 
     return render_template(
         "cashflow/flujo_caja_detallado.html",
@@ -321,7 +338,8 @@ def flujo_caja_movimiento():
                 flash(datos["error"], "danger")
                 return redirect(url_for("cashflow.flujo_caja_movimiento"))
 
-            # Filtrar argumentos que el servicio no acepta (recurrencia no implementada en backend aún)
+            # Filtrar argumentos que el servicio no acepta (recurrencia no implementada
+            # en backend aún)
             datos_servicio = {
                 "fecha": datos["datos"]["fecha"],
                 "tipo": datos["datos"]["tipo"],
@@ -346,9 +364,9 @@ def flujo_caja_movimiento():
     fecha_minima = date.today().strftime("%Y-%m-%d")
     resumen = cashflow_svc.get_summary()
     return render_template(
-        "cashflow/flujo_caja_movimiento.html", 
+        "cashflow/flujo_caja_movimiento.html",
         fecha_minima=fecha_minima,
-        resumen=resumen
+        resumen=resumen,
     )
 
 
@@ -395,7 +413,7 @@ def flujo_caja_analizar_prestamo():
                     "es_viable": fecha_objetivo is not None,
                     "nivel_riesgo": "BAJO" if fecha_objetivo else "CRITICO",
                     "mensaje": (
-                        f"Alcanzarás ${datos['monto_solicitado']:,.0f} para el {fecha_objetivo}"
+                        f"Alcanzarás ${datos['monto_solicitado']:,.0f} para el {fecha_objetivo}"  # noqa: E501
                         if fecha_objetivo
                         else "No se alcanza ese monto en el horizonte de proyección"
                     ),
@@ -463,7 +481,8 @@ def flujo_caja_alertas():
     """Muestra las alertas de flujo de caja."""
     cashflow_svc = get_cashflow_service()
     return render_template(
-        "cashflow/flujo_caja_alertas.html", alertas=cashflow_svc.get_active_alerts()
+        "cashflow/flujo_caja_alertas.html",
+        alertas=cashflow_svc.get_active_alerts(),
     )
 
 

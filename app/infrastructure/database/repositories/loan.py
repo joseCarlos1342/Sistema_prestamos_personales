@@ -65,7 +65,7 @@ class LoanRepository(BaseRepository[Prestamo]):
 
         return Prestamo(
             id=row["id"] if hasattr(row, "keys") else row[0],
-            nombre_cliente=row["nombre_cliente"] if hasattr(row, "keys") else row[1],
+            nombre_cliente=(row["nombre_cliente"] if hasattr(row, "keys") else row[1]),
             monto=to_decimal(row["monto"] if hasattr(row, "keys") else row[2]),
             interes=to_decimal(row["interes"] if hasattr(row, "keys") else row[3]),
             fecha=self._parse_date(row["fecha"] if hasattr(row, "keys") else row[4]),
@@ -156,7 +156,10 @@ class LoanRepository(BaseRepository[Prestamo]):
     # =========================================================================
 
     def get_all(
-        self, limit: int = 1000, offset: int = 0, include_all_states: bool = False
+        self,
+        limit: int = 1000,
+        offset: int = 0,
+        include_all_states: bool = False,
     ) -> List[Prestamo]:
         """
         Obtiene todos los préstamos con paginación, ordenados por ID descendente.
@@ -169,13 +172,13 @@ class LoanRepository(BaseRepository[Prestamo]):
         if include_all_states:
             # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
             query = f"""
-                SELECT * FROM {self.table_name} 
+                SELECT * FROM {self.table_name}
                 ORDER BY id DESC LIMIT ? OFFSET ?
             """
         else:
             # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
             query = f"""
-                SELECT * FROM {self.table_name} 
+                SELECT * FROM {self.table_name}
                 WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
                 ORDER BY id DESC LIMIT ? OFFSET ?
             """
@@ -233,7 +236,9 @@ class LoanRepository(BaseRepository[Prestamo]):
 
         # Búsqueda por nombre
         if search:
-            conditions.append("NORMALIZE(nombre_cliente) LIKE '%' || NORMALIZE(?) || '%'")
+            conditions.append(
+                "NORMALIZE(nombre_cliente) LIKE '%' || NORMALIZE(?) || '%'"
+            )
             params.append(search)
 
         # Filtro por frecuencia
@@ -260,9 +265,9 @@ class LoanRepository(BaseRepository[Prestamo]):
         # Query para obtener datos paginados
         # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
         data_query = f"""
-            SELECT * FROM {self.table_name} 
+            SELECT * FROM {self.table_name}
             {where_clause}
-            ORDER BY id DESC 
+            ORDER BY id DESC
             LIMIT ? OFFSET ?
         """
         data_params = tuple(params) + (per_page, offset)
@@ -274,13 +279,14 @@ class LoanRepository(BaseRepository[Prestamo]):
 
     def get_active_loans(self) -> List[Prestamo]:
         """
-        Obtiene todos los préstamos activos (excluyendo pagados, refinanciados y consolidados).
+        Obtiene todos los préstamos activos (excluyendo pagados, refinanciados y
+        consolidados).
 
         Returns:
             Lista de préstamos con estado 'activo' únicamente
         """
         query = """
-            SELECT * FROM prestamos 
+            SELECT * FROM prestamos
             WHERE estado = 'activo'
             ORDER BY fecha DESC
         """
@@ -302,14 +308,15 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         if include_refinanced:
             query = """
-                SELECT * FROM prestamos 
+                SELECT * FROM prestamos
                 WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
                 ORDER BY fecha DESC
             """
         else:
             query = """
-                SELECT * FROM prestamos 
-                WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado NOT IN ('refinanciado', 'consolidado')
+                SELECT * FROM prestamos
+                WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado NOT IN
+                ('refinanciado', 'consolidado')
                 ORDER BY fecha DESC
             """
 
@@ -341,7 +348,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             Lista de préstamos próximos a vencer
         """
         query = """
-            SELECT * FROM prestamos 
+            SELECT * FROM prestamos
             WHERE estado = 'activo'
             AND fecha_vencimiento IS NOT NULL
             AND fecha_vencimiento <= date('now', '+' || ? || ' days')
@@ -359,7 +366,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             Lista de préstamos vencidos
         """
         query = """
-            SELECT * FROM prestamos 
+            SELECT * FROM prestamos
             WHERE estado = 'activo'
             AND fecha_vencimiento IS NOT NULL
             AND fecha_vencimiento < date('now')
@@ -376,8 +383,8 @@ class LoanRepository(BaseRepository[Prestamo]):
             Lista de nombres de clientes
         """
         query = """
-            SELECT DISTINCT nombre_cliente 
-            FROM prestamos 
+            SELECT DISTINCT nombre_cliente
+            FROM prestamos
             ORDER BY nombre_cliente
         """
         rows = execute_query(query)
@@ -391,8 +398,8 @@ class LoanRepository(BaseRepository[Prestamo]):
             Diccionario con conteos por estado
         """
         query = """
-            SELECT estado, COUNT(*) as count 
-            FROM prestamos 
+            SELECT estado, COUNT(*) as count
+            FROM prestamos
             GROUP BY estado
         """
         rows = execute_query(query)
@@ -406,8 +413,8 @@ class LoanRepository(BaseRepository[Prestamo]):
             Suma total de montos
         """
         query = """
-            SELECT COALESCE(SUM(monto), 0) 
-            FROM prestamos 
+            SELECT COALESCE(SUM(monto), 0)
+            FROM prestamos
             WHERE estado IN ('activo', 'pagado')
         """
         row = execute_query(query, one=True)
@@ -421,7 +428,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             Número de préstamos
         """
         query = """
-            SELECT COUNT(*) FROM prestamos 
+            SELECT COUNT(*) FROM prestamos
             WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', 'now')
         """
         row = execute_query(query, one=True)
@@ -435,7 +442,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             Lista de préstamos creados este mes
         """
         query = """
-            SELECT * FROM prestamos 
+            SELECT * FROM prestamos
             WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', 'now')
             ORDER BY fecha DESC
         """
@@ -477,8 +484,8 @@ class LoanRepository(BaseRepository[Prestamo]):
         nombre_cliente = normalize_client_name(nombre_cliente)
 
         query = """
-            INSERT INTO prestamos 
-            (nombre_cliente, monto, interes, fecha, observaciones, 
+            INSERT INTO prestamos
+            (nombre_cliente, monto, interes, fecha, observaciones,
              cuotas, frecuencia_pago, fecha_vencimiento, estado)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'activo')
         """
@@ -500,7 +507,10 @@ class LoanRepository(BaseRepository[Prestamo]):
 
         # Invalidar caché de estadísticas
         try:
-            from app.domain.services.statistics import invalidar_cache_estadisticas
+            from app.domain.services.statistics import (
+                invalidar_cache_estadisticas,
+            )
+
             invalidar_cache_estadisticas()
         except ImportError:
             pass
@@ -646,11 +656,11 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         Obtiene los montos actuales de condonación.
         """
-        query = "SELECT interes_corriente_condonado, capital_condonado FROM prestamos WHERE id = ?"
+        query = "SELECT interes_corriente_condonado, capital_condonado FROM prestamos WHERE id = ?"  # noqa: E501
         row = execute_query(query, (loan_id,), one=True)
 
         return {
-            "interes_corriente": Decimal(str(row[0] or "0")) if row else Decimal("0"),
+            "interes_corriente": (Decimal(str(row[0] or "0")) if row else Decimal("0")),
             "capital": Decimal(str(row[1] or "0")) if row else Decimal("0"),
         }
 
@@ -683,15 +693,17 @@ class LoanRepository(BaseRepository[Prestamo]):
             for table, column in related_tables:
                 try:
                     # Verificar si la tabla existe antes de intentar borrar
-                    check_query = (
-                        "SELECT name FROM sqlite_master WHERE type='table' AND name=?"
-                    )
+                    check_query = "SELECT name FROM sqlite_master WHERE type='table' AND name=?"  # noqa: E501
                     table_exists = cursor.execute(check_query, (table,)).fetchone()
 
                     if table_exists:
-                        # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+                        # nosemgrep: python.lang.security.audit.formatted-sql-
+                        # query.formatted-sql-query,
+                        # python.sqlalchemy.security.sqlalchemy-execute-raw-
+                        # query.sqlalchemy-execute-raw-query
                         cursor.execute(
-                            f"DELETE FROM {table} WHERE {column} = ?", (loan_id,)
+                            f"DELETE FROM {table} WHERE {column} = ?",
+                            (loan_id,),
                         )
                 except Exception as e:
                     logger.warning(f"Error al limpiar tabla relacionada {table}: {e}")

@@ -1,7 +1,8 @@
 # utils.py
 
 """
-Módulo de utilidades para funciones comunes usadas en múltiples lugares de la aplicación.
+Módulo de utilidades para funciones comunes usadas en múltiples lugares de la
+aplicación.
 
 Este módulo proporciona funciones de utilidad que son usadas a través de la aplicación:
 
@@ -22,25 +23,25 @@ from urllib.parse import urlparse, urljoin
 def is_safe_url(target: str) -> bool:
     """
     Valida que la URL de destino sea segura (mismo host).
-    
+
     Previene ataques de Open Redirect validando que la URL
     de redirección pertenezca al mismo dominio de la aplicación.
-    
+
     Args:
         target: URL a validar
-        
+
     Returns:
         True si la URL es segura (interna), False en caso contrario
     """
     if not target:
         return False
-    
+
     # Importar request aquí para evitar import circular
     from flask import request
-    
+
     ref_url = urlparse(request.host_url)
     test_url = urlparse(urljoin(request.host_url, target))
-    return test_url.scheme in ('http', 'https') and ref_url.netloc == test_url.netloc
+    return test_url.scheme in ("http", "https") and ref_url.netloc == test_url.netloc
 
 
 def calcular_proxima_fecha_pago(ultima_fecha: date, frecuencia: str) -> date:
@@ -96,21 +97,21 @@ def formatear_moneda(valor: Union[float, int]) -> str:
 def safe_float(value: Union[str, float, int], default: float = 0.0) -> float:
     """
     Convierte un valor a float de forma segura, evitando NaN e Infinity.
-    
+
     Protege contra vulnerabilidades de inyección de NaN donde un atacante
     podría enviar "NaN" o "Inf" para corromper cálculos.
-    
+
     Args:
         value: Valor a convertir
         default: Valor por defecto si falla la conversión o es inválido
-        
+
     Returns:
         Float validado
     """
     try:
         result = float(value)
         # Rechazar NaN, Infinity, -Infinity
-        if result != result or result == float('inf') or result == float('-inf'):
+        if result != result or result == float("inf") or result == float("-inf"):
             return default
         return result
     except (ValueError, TypeError):

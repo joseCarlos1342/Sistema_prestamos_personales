@@ -129,7 +129,8 @@ def _obtener_estadisticas_clientes() -> Dict[str, Any]:
 
     promedio = sum(c.puntaje_crediticio for c in clientes) / total
     bajo = len([c for c in clientes if c.categoria_riesgo == "BAJO"])
-    # Agrupamos los nuevos niveles intermedios en la categoría 'Medio' para el resumen visual
+    # Agrupamos los nuevos niveles intermedios en la categoría 'Medio' para el resumen
+    # visual
     medio = len(
         [
             c
@@ -164,8 +165,10 @@ def _obtener_datos_cliente_completos(nombre: str) -> Optional[Dict]:
         "prestamos_activos": c.prestamos_activos or 0,
         "total_prestamos": c.total_prestamos_historicos or 0,
         "monto_pagado": float(c.total_abonado_historico or 0),
-        "fecha_registro": c.fecha_registro.isoformat() if c.fecha_registro else None,
-        "ultimo_prestamo": c.ultimo_prestamo.isoformat() if c.ultimo_prestamo else None,
+        "fecha_registro": (c.fecha_registro.isoformat() if c.fecha_registro else None),
+        "ultimo_prestamo": (
+            c.ultimo_prestamo.isoformat() if c.ultimo_prestamo else None
+        ),
     }
 
 
@@ -189,10 +192,15 @@ def _preparar_graficos_cliente(cliente_id: int, nombre: str) -> Dict[str, Any]:
     financial_svc = get_financial_service()
 
     prestamos_entities = loan_repo.get_by_client(nombre)
+    saldos_lote = financial_svc.calcular_saldo_lote(
+        [prestamo.id for prestamo in prestamos_entities]
+    )
 
     prestamos_detalle = []
     for p in prestamos_entities:
-        saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+        saldo_info = saldos_lote.get(p.id)
+        if not saldo_info:
+            continue
         prestamos_detalle.append(
             {
                 "id": p.id,
@@ -225,7 +233,9 @@ def _preparar_graficos_cliente(cliente_id: int, nombre: str) -> Dict[str, Any]:
     }
 
 
-def _calcular_metricas_rendimiento_cliente(estadisticas: Dict) -> Dict[str, Any]:
+def _calcular_metricas_rendimiento_cliente(
+    estadisticas: Dict,
+) -> Dict[str, Any]:
     """Calcula métricas de rendimiento del cliente."""
     total = estadisticas.get("total_prestamos", 0)
     finalizados = estadisticas.get("prestamos_finalizados", 0)
@@ -243,7 +253,10 @@ def actualizar_puntajes_todos_clientes() -> int:
     Sincroniza y actualiza puntajes de todos los clientes.
     Descubre clientes nuevos desde préstamos y limpia huérfanos.
     """
-    from app.infrastructure.database.connection import execute_query, execute_write
+    from app.infrastructure.database.connection import (
+        execute_query,
+        execute_write,
+    )
 
     risk_svc = get_risk_service()
     client_repo = get_client_repository()
@@ -258,7 +271,7 @@ def actualizar_puntajes_todos_clientes() -> int:
 
     # 3. Limpiar clientes que ya no existen en préstamos (huérfanos/borrados)
     # Identificar IDs primero para manejar las claves foráneas (como historial_puntajes)
-    query_ids = "SELECT id FROM clientes WHERE nombre NOT IN (SELECT DISTINCT nombre_cliente FROM prestamos)"
+    query_ids = "SELECT id FROM clientes WHERE nombre NOT IN (SELECT DISTINCT nombre_cliente FROM prestamos)"  # noqa: E501
     ids_a_borrar = [row[0] for row in execute_query(query_ids)]
 
     if ids_a_borrar:
@@ -269,7 +282,8 @@ def actualizar_puntajes_todos_clientes() -> int:
             tuple(ids_a_borrar),
         )
         execute_write(
-            f"DELETE FROM clientes WHERE id IN ({placeholders})", tuple(ids_a_borrar)
+            f"DELETE FROM clientes WHERE id IN ({placeholders})",
+            tuple(ids_a_borrar),
         )
 
     # 4. Actualizar puntajes de todos los que quedaron
@@ -281,16 +295,20 @@ def actualizar_puntajes_todos_clientes() -> int:
     return count
 
 
-def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str, Any]]:
+def _procesar_prestamos_cliente(
+    prestamos_entities: List[Any],
+) -> List[Dict[str, Any]]:
     """Procesa los préstamos de un cliente con información detallada."""
     financial_svc = get_financial_service()
     payment_repo = get_payment_repository()
 
     prestamos_detalle = []
-    
+
     # BATCH OPTIMIZATION: Obtener saldos y abonos en lote para evitar N+1
     prestamo_ids = [p.id for p in prestamos_entities]
-    saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids) if prestamo_ids else {}
+    saldos_lote = (
+        financial_svc.calcular_saldo_lote(prestamo_ids) if prestamo_ids else {}
+    )
     abonos_lote = payment_repo.get_by_loans_batch(prestamo_ids) if prestamo_ids else {}
 
     for p in prestamos_entities:
@@ -301,11 +319,16 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
         cuotas_proyectadas = []
         if p.cuotas and p.cuotas > 0:
             tabla = financial_svc.generar_tabla_amortizacion(
-                p.monto, p.interes, p.cuotas, p.fecha, frecuencia=p.frecuencia_pago
+                p.monto,
+                p.interes,
+                p.cuotas,
+                p.fecha,
+                frecuencia=p.frecuencia_pago,
             )
 
             # Si el préstamo está completamente pagado (saldo = 0 o estado = 'pagado'),
-            # todas las cuotas se marcan como pagadas para evitar inconsistencias visuales
+            # todas las cuotas se marcan como pagadas para evitar inconsistencias
+            # visuales
             prestamo_completamente_pagado = (
                 p.estado.value == "pagado"
                 or float(saldo_info.total) <= 0.01  # Tolerancia para redondeos
@@ -359,7 +382,7 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
         capital_abonado = 0.0
         interes_abonado = 0.0
         for a in abonos_entities:
-            tipo_val = a.tipo.value if hasattr(a.tipo, 'value') else str(a.tipo).lower()
+            tipo_val = a.tipo.value if hasattr(a.tipo, "value") else str(a.tipo).lower()
             if tipo_val == "capital":
                 capital_abonado += float(a.monto)
             elif tipo_val == "interes":
@@ -393,10 +416,10 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
                         "id": a.id,
                         "fecha": a.fecha,
                         "monto": float(a.monto),
-                        "tipo": a.tipo.value if hasattr(a.tipo, 'value') else a.tipo,
+                        "tipo": (a.tipo.value if hasattr(a.tipo, "value") else a.tipo),
                         "capital": float(a.monto_capital or 0),
                         "interes": float(a.monto_interes or 0),
-                        "observaciones": a.observaciones or ""
+                        "observaciones": a.observaciones or "",
                     }
                     for a in abonos_entities
                 ],
@@ -405,7 +428,9 @@ def _procesar_prestamos_cliente(prestamos_entities: List[Any]) -> List[Dict[str,
     return prestamos_detalle
 
 
-def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]:
+def _calcular_totales_cliente(
+    prestamos_detalle: List[Dict],
+) -> Dict[str, float]:
     """Calcula los totales para un cliente.
 
     La matemática es consistente:
@@ -438,7 +463,7 @@ def _calcular_totales_cliente(prestamos_detalle: List[Dict]) -> Dict[str, float]
 @login_required
 def lista_clientes():
     """Muestra la lista de clientes con sus puntajes y estadísticas.
-    
+
     OPTIMIZADO: La página carga solo las estadísticas (1 query).
     Los clientes se cargan dinámicamente via AJAX desde /api/lista.
     Antes: ~7N+3 queries. Ahora: 2-3 queries fijas.
@@ -458,14 +483,14 @@ def lista_clientes():
 @login_required
 def api_lista_clientes():
     """API endpoint para obtener clientes paginados con filtros.
-    
+
     Query params:
         page: Número de página (default 1)
         per_page: Resultados por página (default 15, max 50)
         search: Texto de búsqueda
         category: Filtro categoría (all, bajo, medio-bajo, medio-alto, alto)
         sort: Ordenamiento (score_desc, score_asc, name)
-    
+
     Returns:
         JSON con {clientes, total, page, pages, per_page}
     """
@@ -492,7 +517,7 @@ def api_lista_clientes():
 @login_required
 def api_recomendaciones_cliente(nombre: str):
     """API endpoint para obtener recomendaciones de un cliente (lazy load).
-    
+
     Returns:
         JSON con lista de recomendaciones
     """
@@ -502,15 +527,15 @@ def api_recomendaciones_cliente(nombre: str):
 
 
 def _sincronizar_clientes_desde_prestamos():
-    """Sincroniza clientes nuevos desde préstamos sin recalcular puntajes (operación liviana)."""
+    """Sincroniza clientes nuevos desde préstamos sin recalcular puntajes (operación liviana)."""  # noqa: E501
     from app.infrastructure.database.connection import execute_query
 
     client_repo = get_client_repository()
 
     # Solo descubrir nombres que aún no existen en la tabla clientes
     query_nuevos = """
-        SELECT DISTINCT p.nombre_cliente 
-        FROM prestamos p 
+        SELECT DISTINCT p.nombre_cliente
+        FROM prestamos p
         WHERE NOT EXISTS (SELECT 1 FROM clientes c WHERE c.nombre = p.nombre_cliente)
     """
     nuevos = [row[0] for row in execute_query(query_nuevos)]
@@ -600,10 +625,10 @@ def cliente_detalle_avanzado(nombre: str):
 @bp.route("/<nombre>/exportar_reporte_v2")
 @login_required
 def exportar_reporte_cliente_v2(nombre: str):
-    """Genera y descarga reporte premium detallado del cliente usando WeasyPrint (HTML)."""
+    """Genera y descarga reporte premium detallado del cliente usando WeasyPrint (HTML)."""  # noqa: E501
     if not WEASYPRINT_AVAILABLE:
         flash(
-            "El módulo de reportes PDF no está disponible. Contacte al administrador. (Falta WeasyPrint/Pango)",
+            "El módulo de reportes PDF no está disponible. Contacte al administrador. (Falta WeasyPrint/Pango)",  # noqa: E501
             "warning",
         )
         return redirect(url_for("clients.cliente_detalle_avanzado", nombre=nombre))
@@ -729,18 +754,25 @@ def api_actualizar_puntajes():
         client_repo = get_client_repository()
         estadisticas = client_repo.get_stats_summary()
 
-        return jsonify({
-            "success": True,
-            "message": f"Se actualizaron los puntajes de {cantidad_actualizados} clientes.",
-            "cantidad": cantidad_actualizados,
-            "estadisticas": estadisticas,
-        })
+        return jsonify(
+            {
+                "success": True,
+                "message": f"Se actualizaron los puntajes de {cantidad_actualizados} clientes.",  # noqa: E501
+                "cantidad": cantidad_actualizados,
+                "estadisticas": estadisticas,
+            }
+        )
 
     except Exception as e:
-        return jsonify({
-            "success": False,
-            "message": f"Error en actualización masiva: {str(e)}",
-        }), 500
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": f"Error en actualización masiva: {str(e)}",
+                }
+            ),
+            500,
+        )
 
 
 @bp.route("/<nombre>/estado_cuenta")
@@ -749,7 +781,6 @@ def estado_cuenta(nombre):
     """Vista detallada tipo estado de cuenta del cliente y sus créditos."""
     client_repo = get_client_repository()
     loan_repo = get_loan_repository()
-    payment_repo = get_payment_repository()
 
     cliente = client_repo.get_by_name(nombre)
     if not cliente:

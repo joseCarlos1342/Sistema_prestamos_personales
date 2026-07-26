@@ -19,7 +19,10 @@ from app.infrastructure.database.repositories import (
     get_log_repository,
     get_client_repository,
 )
-from app.domain.services import get_consolidation_service, get_financial_service
+from app.domain.services import (
+    get_consolidation_service,
+    get_financial_service,
+)
 from app.infrastructure.security.auth import login_required
 
 # Crear blueprint con prefijo /consolidacion
@@ -79,11 +82,14 @@ def _obtener_clientes_elegibles_consolidacion() -> List[Dict]:
 def _tiene_prestamos_en_atraso(prestamos_activos: List[Dict]) -> bool:
     """Verifica si al menos uno de los préstamos tiene pagos en atraso."""
     financial_svc = get_financial_service()
+    saldos_lote = financial_svc.calcular_saldo_lote(
+        [prestamo["id"] for prestamo in prestamos_activos]
+    )
 
     for prestamo in prestamos_activos:
-        saldo_info = financial_svc.calcular_saldo_pendiente(prestamo["id"])
+        saldo_info = saldos_lote.get(prestamo["id"])
 
-        if saldo_info.dias_atraso > 0:
+        if saldo_info and saldo_info.dias_atraso > 0:
             return True
 
     return False
@@ -101,7 +107,10 @@ def _validar_datos_consolidacion(data: Dict) -> Dict[str, Any]:
             nuevas_cuotas = int(nuevas_cuotas)
 
         if not prestamos_ids or len(prestamos_ids) < 2:
-            return {"valido": False, "error": "Debe seleccionar al menos 2 préstamos"}
+            return {
+                "valido": False,
+                "error": "Debe seleccionar al menos 2 préstamos",
+            }
 
         if nueva_tasa < 0:
             return {"valido": False, "error": "La tasa no puede ser negativa"}
@@ -214,7 +223,7 @@ def consolidacion_cliente(nombre_cliente: str):
 
     if len(prestamos_consolidables) < 2:
         flash(
-            f"El cliente {nombre_cliente} no tiene suficientes préstamos para consolidar.",
+            f"El cliente {nombre_cliente} no tiene suficientes préstamos para consolidar.",  # noqa: E501
             "warning",
         )
         return redirect(url_for("consolidation.consolidacion_inicio"))
@@ -271,9 +280,14 @@ def consolidacion_ejecutar():
             flash(datos["error"], "danger")
             # Validar referrer para prevenir Open Redirect
             from app.utils.helpers import is_safe_url
+
             referrer = request.referrer
-            # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
-            return redirect(referrer if is_safe_url(referrer) else url_for("consolidation.consolidacion_inicio"))
+            # noqa: E501  # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
+            return redirect(
+                referrer
+                if is_safe_url(referrer)
+                else url_for("consolidation.consolidacion_inicio")
+            )
 
         # Obtener nombre cliente del primer préstamo
         loan_repo = get_loan_repository()
@@ -292,7 +306,7 @@ def consolidacion_ejecutar():
         _registrar_log_consolidacion(resultado, datos)
 
         flash(
-            f"¡Consolidación exitosa! Nuevo préstamo #{resultado['nuevo_prestamo_id']} creado.",
+            f"¡Consolidación exitosa! Nuevo préstamo #{resultado['nuevo_prestamo_id']} creado.",  # noqa: E501
             "success",
         )
 
@@ -304,9 +318,14 @@ def consolidacion_ejecutar():
         flash(f"Error: {str(e)}", "danger")
         # Validar referrer para prevenir Open Redirect
         from app.utils.helpers import is_safe_url
+
         referrer = request.referrer
-        # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
-        return redirect(referrer if is_safe_url(referrer) else url_for("consolidation.consolidacion_inicio"))
+        # noqa: E501  # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
+        return redirect(
+            referrer
+            if is_safe_url(referrer)
+            else url_for("consolidation.consolidacion_inicio")
+        )
 
 
 @bp.route("/historial")
@@ -361,7 +380,7 @@ def consolidacion_deshacer(consolidacion_id: int):
         if "error" in resultado:
             flash(f"Error: {resultado['error']}", "danger")
         else:
-            flash(f"Consolidación deshecha exitosamente.", "success")
+            flash("Consolidación deshecha exitosamente.", "success")
 
             log_repo.registrar(
                 "Deshacer consolidación",

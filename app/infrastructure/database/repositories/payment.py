@@ -16,6 +16,7 @@ import logging
 
 from app.infrastructure.database.repositories.base import BaseRepository
 from app.infrastructure.database.connection import (
+    chunked,
     execute_query,
     execute_write,
 )
@@ -130,7 +131,7 @@ class PaymentRepository(BaseRepository[Abono]):
             Lista de abonos ordenados por fecha
         """
         query = """
-            SELECT * FROM abonos 
+            SELECT * FROM abonos
             WHERE prestamo_id = ?
             ORDER BY fecha DESC, id DESC
         """
@@ -151,18 +152,17 @@ class PaymentRepository(BaseRepository[Abono]):
         if not prestamo_ids:
             return {}
 
-        placeholders = ", ".join(["?" for _ in prestamo_ids])
-        query = f"""
-            SELECT * FROM abonos 
-            WHERE prestamo_id IN ({placeholders})
-            ORDER BY prestamo_id, fecha DESC, id DESC
-        """
-        rows = execute_query(query, tuple(prestamo_ids))
-
         result = {pid: [] for pid in prestamo_ids}
-        for row in rows:
-            abono = self._row_to_entity(row)
-            result[abono.prestamo_id].append(abono)
+        for ids_chunk in chunked(prestamo_ids):
+            placeholders = ", ".join("?" for _ in ids_chunk)
+            query = f"""
+                SELECT * FROM abonos
+                WHERE prestamo_id IN ({placeholders})
+                ORDER BY prestamo_id, fecha DESC, id DESC
+            """
+            for row in execute_query(query, tuple(ids_chunk)):
+                abono = self._row_to_entity(row)
+                result[abono.prestamo_id].append(abono)
 
         return result
 
@@ -177,8 +177,8 @@ class PaymentRepository(BaseRepository[Abono]):
             Suma total de abonos
         """
         query = """
-            SELECT COALESCE(SUM(monto), 0) 
-            FROM abonos 
+            SELECT COALESCE(SUM(monto), 0)
+            FROM abonos
             WHERE prestamo_id = ?
         """
         row = execute_query(query, (prestamo_id,), one=True)
@@ -197,7 +197,7 @@ class PaymentRepository(BaseRepository[Abono]):
         query = """
             SELECT COALESCE(SUM(monto_capital), 0) +
                    COALESCE(SUM(CASE WHEN tipo = 'capital' THEN monto ELSE 0 END), 0)
-            FROM abonos 
+            FROM abonos
             WHERE prestamo_id = ?
         """
         row = execute_query(query, (prestamo_id,), one=True)
@@ -216,7 +216,7 @@ class PaymentRepository(BaseRepository[Abono]):
         query = """
             SELECT COALESCE(SUM(monto_interes), 0) +
                    COALESCE(SUM(CASE WHEN tipo = 'interes' THEN monto ELSE 0 END), 0)
-            FROM abonos 
+            FROM abonos
             WHERE prestamo_id = ?
         """
         row = execute_query(query, (prestamo_id,), one=True)
@@ -233,7 +233,7 @@ class PaymentRepository(BaseRepository[Abono]):
             Fecha del último pago o None
         """
         query = """
-            SELECT MAX(fecha) FROM abonos 
+            SELECT MAX(fecha) FROM abonos
             WHERE prestamo_id = ?
         """
         row = execute_query(query, (prestamo_id,), one=True)
@@ -262,13 +262,13 @@ class PaymentRepository(BaseRepository[Abono]):
             # Cuenta individualmente los tipo 'total' y 'capital_interes'
             query = """
                 SELECT COUNT(*) FROM (
-                    SELECT prestamo_id, fecha 
-                    FROM abonos 
-                    WHERE tipo NOT IN ('total', 'capital_interes') 
+                    SELECT prestamo_id, fecha
+                    FROM abonos
+                    WHERE tipo NOT IN ('total', 'capital_interes')
                     GROUP BY prestamo_id, fecha
                     UNION ALL
-                    SELECT prestamo_id, fecha 
-                    FROM abonos 
+                    SELECT prestamo_id, fecha
+                    FROM abonos
                     WHERE tipo IN ('total', 'capital_interes')
                 )
             """
@@ -285,8 +285,11 @@ class PaymentRepository(BaseRepository[Abono]):
             Suma de abonos reales del mes actual
         """
         query = """
-            SELECT COALESCE(SUM(COALESCE(monto_capital, 0) + COALESCE(monto_interes, 0)), 0) 
-            FROM abonos 
+            SELECT COALESCE(
+                SUM(COALESCE(monto_capital, 0) + COALESCE(monto_interes, 0)),
+                0
+            )
+            FROM abonos
             WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', 'now')
             AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
         """
@@ -320,9 +323,9 @@ class PaymentRepository(BaseRepository[Abono]):
             Lista de diccionarios con mes y ganancias
         """
         query = """
-            SELECT 
+            SELECT
                 strftime('%Y-%m', fecha) as mes,
-                SUM(COALESCE(monto_interes, 0) + 
+                SUM(COALESCE(monto_interes, 0) +
                     COALESCE(monto_interes_extra, 0) +
                     CASE WHEN tipo = 'interes' THEN monto ELSE 0 END) as ganancias
             FROM abonos
@@ -356,7 +359,7 @@ class PaymentRepository(BaseRepository[Abono]):
             ID del abono creado
         """
         query = """
-            INSERT INTO abonos 
+            INSERT INTO abonos
             (prestamo_id, monto, fecha, tipo, observaciones,
              monto_capital, monto_interes, monto_interes_extra)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -403,10 +406,12 @@ class PaymentRepository(BaseRepository[Abono]):
             Diccionario con capital e intereses condonados
         """
         query = """
-            SELECT 
-                SUM(CASE WHEN tipo = 'condonacion_capital' THEN monto ELSE 0 END) as capital,
-                SUM(CASE WHEN tipo = 'condonacion_interes' THEN monto ELSE 0 END) as interes
-            FROM abonos 
+            SELECT
+                SUM(CASE WHEN tipo = 'condonacion_capital'
+                    THEN monto ELSE 0 END) as capital,
+                SUM(CASE WHEN tipo = 'condonacion_interes'
+                    THEN monto ELSE 0 END) as interes
+            FROM abonos
             WHERE prestamo_id = ?
         """
         row = execute_query(query, (prestamo_id,), one=True)

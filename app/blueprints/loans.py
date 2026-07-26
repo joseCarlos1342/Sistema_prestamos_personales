@@ -19,7 +19,10 @@ from datetime import date
 
 # Importar utilidades, validadores y seguridad
 from app.infrastructure.security.auth import login_required
-from app.infrastructure.security.middleware import rate_limit_forms, validate_csrf_token
+from app.infrastructure.security.middleware import (
+    rate_limit_forms,
+    validate_csrf_token,
+)
 from app.domain.validators import (
     validate_form,
     LoanValidator,
@@ -71,7 +74,8 @@ def nuevo_prestamo(validated_data=None):
             if not cuotas_result.is_valid:
                 flash(cuotas_result.error_message, "danger")
                 return render_template(
-                    "loans/nuevo.html", fecha_actual=date.today().strftime("%Y-%m-%d")
+                    "loans/nuevo.html",
+                    fecha_actual=date.today().strftime("%Y-%m-%d"),
                 )
 
             cuotas = cuotas_result.value
@@ -84,10 +88,12 @@ def nuevo_prestamo(validated_data=None):
 
             if not monto_result.is_valid or not interes_result.is_valid:
                 flash(
-                    monto_result.error_message or interes_result.error_message, "danger"
+                    monto_result.error_message or interes_result.error_message,
+                    "danger",
                 )
                 return render_template(
-                    "loans/nuevo.html", fecha_actual=date.today().strftime("%Y-%m-%d")
+                    "loans/nuevo.html",
+                    fecha_actual=date.today().strftime("%Y-%m-%d"),
                 )
 
             monto = monto_result.value
@@ -105,7 +111,7 @@ def nuevo_prestamo(validated_data=None):
                 fecha=validated_data["fecha"],
                 observaciones=request.form.get(
                     "observaciones", ""
-                ).strip(),  # Observaciones sanitizadas manualmente si no están en validador
+                ).strip(),  # Observaciones sanitizadas manualmente si no están en validador  # noqa: E501
                 cuotas=cuotas,
                 frecuencia_pago=validated_data["frecuencia"],
                 fecha_vencimiento=fecha_vencimiento,
@@ -137,7 +143,7 @@ def nuevo_prestamo(validated_data=None):
 
         except Exception as e:
             logger.error(
-                f"Error al registrar préstamo", {"error": str(e)}, exc_info=True
+                "Error al registrar préstamo", {"error": str(e)}, exc_info=True
             )
             flash(f"Ocurrió un error: {e}", "danger")
 
@@ -166,7 +172,8 @@ def simulador():
             def sanitize_currency(value: str) -> str:
                 if not value:
                     return "0"
-                # Remover símbolos de moneda, porcentaje, espacios (incluyendo \xa0), comas
+                # Remover símbolos de moneda, porcentaje, espacios (incluyendo \xa0),
+                # comas
                 cleaned = re.sub(r"[$%\s,\xa0]", "", str(value))
                 return cleaned if cleaned else "0"
 
@@ -193,19 +200,27 @@ def simulador():
                     monto_dec, tasa_dec, cuotas, frecuencia
                 )
 
-                # Generar tabla de amortización (Sistema Francés para que coincida con la cuota)
-                # NOTA: Se cambia el sistema de amortización para que sea consistente con la cuota fija mostrada
+                # Generar tabla de amortización (Sistema Francés para que coincida con
+                # la cuota)
+                # NOTA: Se cambia el sistema de amortización para que sea consistente
+                # con la cuota fija mostrada
                 tabla = financial.generar_tabla_amortizacion(
-                    monto_dec, tasa_dec, cuotas, date.today(), frecuencia, tipo="francesa"
+                    monto_dec,
+                    tasa_dec,
+                    cuotas,
+                    date.today(),
+                    frecuencia,
+                    tipo="francesa",
                 )
 
                 # Calcular totales
                 total_interes = sum(float(fila["interes"]) for fila in tabla)
                 total_pagar = monto + total_interes
 
-                frecuencia_texto = {"mensual": "Mensual", "quincenal": "Quincenal"}.get(
-                    frecuencia, frecuencia
-                )
+                frecuencia_texto = {
+                    "mensual": "Mensual",
+                    "quincenal": "Quincenal",
+                }.get(frecuencia, frecuencia)
 
                 resultado = {
                     "monto": monto,
@@ -275,10 +290,17 @@ def exportar_simulacion_pdf():
         monto_dec = Decimal(str(monto))
         tasa_dec = Decimal(str(interes))
 
-        cuota_calculada = financial.calcular_cuota_fija(monto_dec, tasa_dec, cuotas, frecuencia)
+        cuota_calculada = financial.calcular_cuota_fija(
+            monto_dec, tasa_dec, cuotas, frecuencia
+        )
         # Generar tabla para el PDF (Sistema Francés para consistencia)
         tabla = financial.generar_tabla_amortizacion(
-            monto_dec, tasa_dec, cuotas, date.today(), frecuencia, tipo="francesa"
+            monto_dec,
+            tasa_dec,
+            cuotas,
+            date.today(),
+            frecuencia,
+            tipo="francesa",
         )
 
         total_interes = sum(float(fila["interes"]) for fila in tabla)
@@ -316,7 +338,7 @@ def exportar_simulacion_pdf():
 
         # Nombre del archivo
         if nombre_cliente:
-            filename = f"simulacion_{nombre_cliente.replace(' ', '_')}_{date.today().isoformat()}.pdf"
+            filename = f"simulacion_{nombre_cliente.replace(' ', '_')}_{date.today().isoformat()}.pdf"  # noqa: E501
         else:
             filename = f"simulacion_prestamo_{date.today().isoformat()}.pdf"
 
@@ -354,13 +376,13 @@ def editar_prestamo(prestamo_id: int):
         prestamo.fecha.isoformat() if prestamo.fecha else "",
         prestamo.cuotas,
         prestamo.observaciones,
-        prestamo.frecuencia_pago.value if prestamo.frecuencia_pago else "mensual",
-        prestamo.fecha_vencimiento.isoformat() if prestamo.fecha_vencimiento else "",
+        (prestamo.frecuencia_pago.value if prestamo.frecuencia_pago else "mensual"),
+        (prestamo.fecha_vencimiento.isoformat() if prestamo.fecha_vencimiento else ""),
     )
 
     if request.method == "POST":
         try:
-            from app.utils.helpers import safe_float, is_safe_url
+            from app.utils.helpers import safe_float
 
             nombre = InputValidator.sanitize_string(request.form.get("nombre", ""), 100)
             monto = safe_float(request.form.get("monto", 0))
@@ -369,14 +391,14 @@ def editar_prestamo(prestamo_id: int):
             observaciones = InputValidator.sanitize_string(
                 request.form.get("observaciones", ""), 500
             )
-            
+
             # Validar que cuotas sea un entero válido
             try:
                 cuotas_raw = request.form.get("cuotas", "").strip()
                 cuotas = int(float(cuotas_raw)) if cuotas_raw else None
             except (ValueError, TypeError):
                 cuotas = None
-                
+
             frecuencia = request.form.get("frecuencia", "mensual")
             fecha_venc = request.form.get("fecha_vencimiento")
 
@@ -391,7 +413,8 @@ def editar_prestamo(prestamo_id: int):
                 frecuencia_pago=frecuencia,
                 fecha_vencimiento=fecha_venc,
             ):
-                # Verificar si el estado debe cambiar (ej: de pagado a activo si aumentó el monto)
+                # Verificar si el estado debe cambiar (ej: de pagado a activo si aumentó
+                # el monto)
                 from app.domain.services.financial import get_financial_service
 
                 financial_svc = get_financial_service()
@@ -406,7 +429,10 @@ def editar_prestamo(prestamo_id: int):
                 invalidate_loan_cache(prestamo_id)
                 return redirect(url_for("dashboard.index"))
             else:
-                flash("No se pudo encontrar el préstamo para actualizar", "danger")
+                flash(
+                    "No se pudo encontrar el préstamo para actualizar",
+                    "danger",
+                )
         except Exception as e:
             flash(f"Error al actualizar préstamo: {e}", "danger")
 
@@ -537,10 +563,11 @@ def eliminar_abono_route(abono_id: int, prestamo_id: int):
             flash("No se encontró información del abono o préstamo", "danger")
             return redirect(url_for("loans.historial", prestamo_id=prestamo_id))
 
-        if payment_repo.delete(abono_id):
+        financial_svc = get_financial_service()
+        if financial_svc.eliminar_abono(abono_id):
             log_repo.registrar(
                 "Eliminación de abono",
-                f"Cliente: {prestamo.nombre_cliente}, Préstamo ID: {prestamo_id}, Monto: ${abono.monto:,.2f}",
+                f"Cliente: {prestamo.nombre_cliente}, Préstamo ID: {prestamo_id}, Monto: ${abono.monto:,.2f}",  # noqa: E501
                 {
                     "abono_id": abono_id,
                     "prestamo_id": prestamo_id,
@@ -573,25 +600,27 @@ def condonar_interes_corriente_route(prestamo_id: int):
 
         monto_str = request.form.get("monto_condonar", "").strip()
         monto = Decimal(monto_str) if monto_str else None
+        monto_condonado = monto
+        if monto_condonado is None:
+            monto_condonado = financial_svc.calcular_saldo_pendiente(
+                prestamo_id
+            ).interes_corriente
 
         if financial_svc.condonar_interes(prestamo_id, monto):
-            # Obtener monto real si no se especificó
-            if monto is None:
-                saldo = financial_svc.calcular_saldo_pendiente(prestamo_id)
-                monto_real = (
-                    saldo.interes_corriente
-                )  # Aproximación si acabamos de condonar
-            else:
-                monto_real = monto
-
             log_repo.registrar(
                 "Condonación de intereses corrientes",
                 f"Cliente: {prestamo.nombre_cliente}, ID: {prestamo_id}",
-                {"prestamo_id": prestamo_id, "monto_condonado": float(monto or 0)},
+                {
+                    "prestamo_id": prestamo_id,
+                    "monto_condonado": float(monto_condonado or 0),
+                },
             )
             flash("Intereses condonados exitosamente", "success")
         else:
-            flash("Error al condonar intereses o no hay saldo pendiente", "danger")
+            flash(
+                "Error al condonar intereses o no hay saldo pendiente",
+                "danger",
+            )
     except Exception as e:
         flash(f"Error: {e}", "danger")
 
@@ -620,7 +649,10 @@ def condonar_capital_route(prestamo_id: int):
             log_repo.registrar(
                 "Condonación de capital",
                 f"Cliente: {prestamo.nombre_cliente}, ID: {prestamo_id}",
-                {"prestamo_id": prestamo_id, "monto_condonado": float(monto or 0)},
+                {
+                    "prestamo_id": prestamo_id,
+                    "monto_condonado": float(monto or 0),
+                },
             )
             flash("Capital condonado exitosamente", "success")
         else:

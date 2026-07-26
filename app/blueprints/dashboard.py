@@ -30,6 +30,7 @@ from app.infrastructure.database.repositories import (
     get_payment_repository,
     get_client_repository,
 )
+from app.infrastructure.database.connection import chunked, execute_query
 
 from app.domain.services import (
     get_financial_service,
@@ -37,12 +38,45 @@ from app.domain.services import (
     get_statistics_service,
 )
 from app.domain.services.cashflow import get_cashflow_service
-from app.domain.entities import EstadoPrestamo
 
 # Fin de Módulos (Arquitectura Refactorizada)
 
 # Crear blueprint
 bp = Blueprint("dashboard", __name__)
+
+
+def _calcular_dias_atraso_batch(
+    prestamos: List[Any], ultimas_fechas: Dict[int, Any], fecha_ref: date
+) -> Dict[int, int]:
+    """Calcula días de atraso para préstamos usando fechas ya cargadas."""
+    dias_por_frecuencia = {"mensual": 30, "quincenal": 15}
+    resultado = {}
+
+    for prestamo in prestamos:
+        fecha_vencimiento = prestamo.fecha_vencimiento
+        if isinstance(fecha_vencimiento, str):
+            fecha_vencimiento = datetime.strptime(
+                fecha_vencimiento, "%Y-%m-%d"
+            ).date()
+
+        if fecha_vencimiento:
+            resultado[prestamo.id] = max(
+                0, (fecha_ref - fecha_vencimiento).days
+            )
+            continue
+
+        fecha_base = ultimas_fechas.get(prestamo.id) or prestamo.fecha
+        if isinstance(fecha_base, str):
+            fecha_base = datetime.strptime(fecha_base, "%Y-%m-%d").date()
+
+        frecuencia = prestamo.frecuencia_pago
+        if hasattr(frecuencia, "value"):
+            frecuencia = frecuencia.value
+        dias_periodo = dias_por_frecuencia.get(frecuencia, 30)
+        fecha_esperada = fecha_base + timedelta(days=dias_periodo)
+        resultado[prestamo.id] = max(0, (fecha_ref - fecha_esperada).days)
+
+    return resultado
 
 # =============================================================================
 # RUTAS DEL BLUEPRINT
@@ -168,7 +202,9 @@ def index():
 
     # CORRECCIÓN: Calcular resumen desde préstamos procesados (igual que monolítico)
     # El monolítico calcula el resumen desde prestamos_filtrados, no de forma global
-    from app.infrastructure.database.repositories.payment import get_payment_repository
+    from app.infrastructure.database.repositories.payment import (
+        get_payment_repository,
+    )
 
     payment_repo = get_payment_repository()
 
@@ -179,7 +215,12 @@ def index():
         estado_val = p.estado.value if hasattr(p.estado, "value") else p.estado
         if estado_val in ("refinanciado", "consolidado"):
             continue
-        saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+        # Reutilizar el cálculo batch realizado antes de renderizar el listado.
+        # Volver a calcularlo aquí convertía el resumen en una consulta por
+        # préstamo aunque `saldos_lote` ya contenía exactamente esos datos.
+        saldo_info = saldos_lote.get(p.id)
+        if not saldo_info:
+            continue
         prestamos_para_resumen.append(
             {
                 "id": p.id,
@@ -247,46 +288,69 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
     Incluye saldo pendiente, interés pendiente y cuotas restantes.
     """
     loan_repo = get_loan_repository()
-    payment_repo = get_payment_repository()
     financial_svc = get_financial_service()
-    
+
     # Usar get_active_loans() que es más robusto
     prestamos_activos = loan_repo.get_active_loans()
+    prestamo_ids = [p.id for p in prestamos_activos]
+    saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
+    pagos_por_prestamo = {}
+    for ids_chunk in chunked(prestamo_ids):
+        placeholders = ", ".join("?" for _ in ids_chunk)
+        pagos_por_prestamo.update(
+            {
+                row[0]: row[1]
+                for row in execute_query(
+                    f"""
+                    SELECT prestamo_id, COUNT(*)
+                    FROM abonos
+                    WHERE prestamo_id IN ({placeholders})
+                    GROUP BY prestamo_id
+                    """,
+                    tuple(ids_chunk),
+                )
+            }
+        )
     resultado = []
-    
+
     for p in prestamos_activos:
         try:
-            saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+            saldo_info = saldos_lote.get(p.id)
             saldo_total = float(saldo_info.total if saldo_info else 0)
-            
+
             # Solo incluir préstamos con saldo > 0
             if saldo_total <= 0:
                 continue
-            
+
             # Obtener interés pendiente del cálculo
             interes_pendiente = float(saldo_info.interes_corriente if saldo_info else 0)
-            
+
             # Calcular cuotas restantes correctamente
             cuotas_restantes = None
             if p.cuotas is not None and p.cuotas > 0:
                 # Tiene cuotas definidas - contar pagos realizados
-                pagos = payment_repo.get_by_loan(p.id)
                 # Cada pago cuenta como una cuota
-                cuotas_pagadas = len(pagos) if pagos else 0
+                cuotas_pagadas = pagos_por_prestamo.get(p.id, 0)
                 cuotas_restantes = max(0, p.cuotas - cuotas_pagadas)
-            
-            resultado.append({
-                "id": p.id,
-                "cliente": p.nombre_cliente,
-                "capital": float(p.monto),
-                "saldo_pendiente": saldo_total,
-                "interes_pendiente": round(interes_pendiente, 2),
-                "cuotas_restantes": cuotas_restantes,  # None si no hay cuotas definidas
-                "frecuencia": p.frecuencia_pago.value if hasattr(p.frecuencia_pago, 'value') else str(p.frecuencia_pago),
-            })
+
+            resultado.append(
+                {
+                    "id": p.id,
+                    "cliente": p.nombre_cliente,
+                    "capital": float(p.monto),
+                    "saldo_pendiente": saldo_total,
+                    "interes_pendiente": round(interes_pendiente, 2),
+                    "cuotas_restantes": cuotas_restantes,  # None si no hay cuotas definidas  # noqa: E501
+                    "frecuencia": (
+                        p.frecuencia_pago.value
+                        if hasattr(p.frecuencia_pago, "value")
+                        else str(p.frecuencia_pago)
+                    ),
+                }
+            )
         except Exception:
             continue  # Saltar préstamos con errores
-    
+
     # Ordenar por saldo descendente
     resultado.sort(key=lambda x: x["saldo_pendiente"], reverse=True)
     return resultado
@@ -299,36 +363,45 @@ def _calcular_resumen_mensual_informe() -> Dict[str, Any]:
     loan_repo = get_loan_repository()
     payment_repo = get_payment_repository()
     financial_svc = get_financial_service()
-    
+
     # Préstamos entregados este mes (conteo)
     entregados_mes_count = loan_repo.get_loans_this_month()
-    
+
     # Préstamos entregados este mes (lista detallada)
     prestamos_mes_detallados = []
     for p in loan_repo.get_loans_this_month_detailed():
-        prestamos_mes_detallados.append({
-            "id": p.id,
-            "cliente": p.nombre_cliente,
-            "monto": float(p.monto),
-            "interes": float(p.interes) * 100,  # Convertir a porcentaje
-            "frecuencia": p.frecuencia_pago.value if hasattr(p.frecuencia_pago, 'value') else str(p.frecuencia_pago),
-            "fecha": p.fecha.strftime("%d/%m/%Y") if p.fecha else "-",
-        })
-    
+        prestamos_mes_detallados.append(
+            {
+                "id": p.id,
+                "cliente": p.nombre_cliente,
+                "monto": float(p.monto),
+                "interes": float(p.interes) * 100,  # Convertir a porcentaje
+                "frecuencia": (
+                    p.frecuencia_pago.value
+                    if hasattr(p.frecuencia_pago, "value")
+                    else str(p.frecuencia_pago)
+                ),
+                "fecha": p.fecha.strftime("%d/%m/%Y") if p.fecha else "-",
+            }
+        )
+
     # Total recuperado este mes
     recuperado_mes = float(payment_repo.get_total_recovered_this_month())
-    
+
     # Calcular interés pendiente global (suma de intereses de préstamos activos)
     prestamos_activos = loan_repo.get_active_loans()
+    saldos_lote = financial_svc.calcular_saldo_lote([p.id for p in prestamos_activos])
     interes_pendiente_global = 0.0
-    
+
     for p in prestamos_activos:
         try:
-            saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
-            interes_pendiente_global += float(saldo_info.interes_corriente if saldo_info else 0)
+            saldo_info = saldos_lote.get(p.id)
+            interes_pendiente_global += float(
+                saldo_info.interes_corriente if saldo_info else 0
+            )
         except Exception:
             continue
-    
+
     return {
         "entregados_mes": entregados_mes_count,
         "recuperado_mes": recuperado_mes,
@@ -340,7 +413,7 @@ def _calcular_resumen_mensual_informe() -> Dict[str, Any]:
 
 def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
     """Helper para consolidar todos los datos del dashboard para web y PDF.
-    
+
     OPTIMIZADO: Usa funciones cacheadas (5 min TTL) para reducir queries.
     Los datos de PDF se calculan solo al exportar (no en cada carga).
     """
@@ -452,8 +525,7 @@ def alertas():
     """Bandeja de alertas unificada."""
     stats_svc = get_statistics_service()
 
-    proximos_raw = stats_svc.obtener_alertas_sistema(solo_proximas=True)
-    vencidos_raw = stats_svc.obtener_alertas_sistema(solo_proximas=False)
+    proximos_raw, vencidos_raw = stats_svc.obtener_alertas_sistema_ambas()
     kpis = stats_svc.obtener_kpis_alertas()
 
     alertas_lista = []
@@ -489,7 +561,9 @@ def alertas():
         )
 
     return render_template(
-        "dashboard/alertas.html", alertas_lista=alertas_lista, estadisticas=kpis
+        "dashboard/alertas.html",
+        alertas_lista=alertas_lista,
+        estadisticas=kpis,
     )
 
 
@@ -509,7 +583,51 @@ def panel_riesgo():
     prestamos_activos = loan_repo.get_active_loans()
 
     # 2. Evaluar riesgo para todos (en lote para eficiencia si es posible, o individual)
-    evaluaciones = risk_svc.evaluar_riesgo_lote([p.id for p in prestamos_activos])
+    prestamo_ids = [p.id for p in prestamos_activos]
+
+    # Cargar una sola vez saldos y fechas de último pago para la tabla, el
+    # scoring y el gráfico. Antes se recalculaban por préstamo y luego se
+    # repetían los días de atraso para la distribución de mora.
+    saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
+    ultimas_fechas = {}
+    if prestamo_ids:
+        placeholders = ", ".join("?" for _ in prestamo_ids)
+        query_ultimos_pagos = f"""
+            SELECT prestamo_id, MAX(fecha)
+            FROM abonos
+            WHERE prestamo_id IN ({placeholders})
+              AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+            GROUP BY prestamo_id
+        """
+        ultimas_fechas = {
+            row[0]: row[1]
+            for row in execute_query(query_ultimos_pagos, tuple(prestamo_ids))
+        }
+    dias_atraso_lote = _calcular_dias_atraso_batch(
+        prestamos_activos, ultimas_fechas, date.today()
+    )
+
+    prestamos_precargados = {
+        p.id: {
+            "id": p.id,
+            "nombre_cliente": p.nombre_cliente,
+            "fecha": p.fecha,
+            "frecuencia_pago": (
+                p.frecuencia_pago.value
+                if hasattr(p.frecuencia_pago, "value")
+                else p.frecuencia_pago
+            ),
+            "fecha_vencimiento": p.fecha_vencimiento,
+            "estado": p.estado.value if hasattr(p.estado, "value") else p.estado,
+        }
+        for p in prestamos_activos
+    }
+    evaluaciones = risk_svc.evaluar_riesgo_lote(
+        prestamo_ids,
+        preloaded_loans=prestamos_precargados,
+        preloaded_saldos=saldos_lote,
+        preloaded_last_payments=ultimas_fechas,
+    )
 
     # 3. Preparar lista de préstamos para la tabla con sus datos de riesgo
     prestamos_data = []
@@ -532,17 +650,20 @@ def panel_riesgo():
         if nivel_filtro and nivel != nivel_filtro:
             continue
 
-        saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+        saldo_info = saldos_lote.get(p.id)
+        if not saldo_info:
+            continue
 
-        # MECANISMO DE AUTO-SANACIÓN: Si el saldo es 0 pero sigue 'activo', corregir en DB
+        # MECANISMO DE AUTO-SANACIÓN: Si el saldo es 0 pero sigue 'activo', corregir en
+        # DB
         if saldo_info.total < 1.0:
             loan_repo.mark_as_paid(p.id)
             continue  # No mostrar en tabla de mora reciente
 
-        dias_mora = risk_svc.calcular_dias_atraso(p.id)
-
-        # Obtener fecha último pago (podríamos extender el servicio para esto)
-        fecha_pago = risk_svc._obtener_fecha_ultimo_pago(p.id)
+        dias_mora = dias_atraso_lote.get(p.id, 0)
+        fecha_pago = ultimas_fechas.get(p.id)
+        if isinstance(fecha_pago, str):
+            fecha_pago = datetime.strptime(fecha_pago, "%Y-%m-%d").date()
 
         prestamos_data.append(
             {
@@ -617,7 +738,7 @@ def panel_riesgo():
     count_90_plus = 0
 
     for p in prestamos_activos:
-        dias = risk_svc.calcular_dias_atraso(p.id)
+        dias = dias_atraso_lote.get(p.id, 0)
         if dias <= 0:
             continue
         elif dias <= 30:
@@ -740,7 +861,7 @@ def _exportar_calendario_txt(datos: Dict) -> Response:
     output.write("RESUMEN GENERAL (PRÓXIMOS 30 DÍAS):\n")
     output.write(f"- Cobranza Total: ${resumen.get('total_esperado_30d', 0):,.0f}\n")
     output.write(
-        f"- Pagos Vencidos: {resumen.get('pagos_vencidos', 0)} (${resumen.get('monto_vencido', 0):,.0f})\n"
+        f"- Pagos Vencidos: {resumen.get('pagos_vencidos', 0)} (${resumen.get('monto_vencido', 0):,.0f})\n"  # noqa: E501
     )
     output.write(f"- Pagos Próximos: {resumen.get('pagos_proximos_7d', 0)}\n\n")
 
@@ -750,12 +871,12 @@ def _exportar_calendario_txt(datos: Dict) -> Response:
 
     for e in datos.get("eventos_detallados", []):
         output.write(
-            f"{e['fecha_formateada']:<12} | {e['cliente'][:20]:<20} | ${e['cuota']:>10,.0f} | {e['estado'].upper():<10}\n"
+            f"{e['fecha_formateada']:<12} | {e['cliente'][:20]:<20} | ${e['cuota']:>10,.0f} | {e['estado'].upper():<10}\n"  # noqa: E501
         )
 
     response = Response(output.getvalue(), mimetype="text/plain")
     response.headers["Content-Disposition"] = (
-        f"attachment; filename=proyeccion_cobranza_{date.today().strftime('%Y%m%d')}.txt"
+        f"attachment; filename=proyeccion_cobranza_{date.today().strftime('%Y%m%d')}.txt"  # noqa: E501
     )
     return response
 
@@ -793,7 +914,7 @@ def _exportar_calendario_csv(datos: Dict) -> Response:
 
     response = Response(output.getvalue(), mimetype="text/csv")
     response.headers["Content-Disposition"] = (
-        f"attachment; filename=proyeccion_cobranza_{date.today().strftime('%Y%m%d')}.csv"
+        f"attachment; filename=proyeccion_cobranza_{date.today().strftime('%Y%m%d')}.csv"  # noqa: E501
     )
     return response
 
@@ -803,7 +924,10 @@ def _exportar_calendario_pdf(datos: Dict) -> Response:
     try:
         from flask_weasyprint import HTML, render_pdf
     except (ImportError, OSError):
-        flash("El módulo de reportes PDF no está disponible en este sistema (Falta GTK+/WeasyPrint).", "warning")
+        flash(
+            "El módulo de reportes PDF no está disponible en este sistema (Falta GTK+/WeasyPrint).",  # noqa: E501
+            "warning",
+        )
         return redirect(url_for("dashboard.calendario"))
 
     datos["fecha_generacion"] = datetime.now().strftime("%d/%m/%Y %H:%M")
@@ -839,34 +963,47 @@ def _generar_datos_calendario_avanzado_v2(
 ) -> Dict[str, Any]:
     """Genera datos completos para el calendario avanzado usando repositorios."""
     loan_repo = get_loan_repository()
-    payment_repo = get_payment_repository()
     financial_svc = get_financial_service()
 
-    prestamos = loan_repo.get_all()
+    prestamos = [
+        p
+        for p in loan_repo.get_all()
+        if not (
+            p.estado.value == "pagado"
+            if hasattr(p.estado, "value")
+            else p.estado == "pagado"
+        )
+    ]
     eventos_detallados = []
     eventos_calendario = []
     hoy = date.today()
     clientes_activos = set()
 
-    for p in prestamos:
-        if (
-            p.estado.value == "pagado"
-            if hasattr(p.estado, "value")
-            else p.estado == "pagado"
-        ):
-            continue
+    prestamo_ids = [p.id for p in prestamos]
+    saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
+    ultimas_fechas = {}
+    for ids_chunk in chunked(prestamo_ids):
+        placeholders = ", ".join("?" for _ in ids_chunk)
+        query_ultimos_pagos = f"""
+            SELECT prestamo_id, MAX(fecha)
+            FROM abonos
+            WHERE prestamo_id IN ({placeholders})
+            GROUP BY prestamo_id
+        """
+        ultimas_fechas.update(
+            {
+                row[0]: row[1]
+                for row in execute_query(query_ultimos_pagos, tuple(ids_chunk))
+            }
+        )
 
+    for p in prestamos:
         clientes_activos.add(p.nombre_cliente)
         if filtro_cliente and p.nombre_cliente.lower() != filtro_cliente.lower():
             continue
 
-        # Calcular próxima fecha de pago usando repositorio de pagos
-        pagos = payment_repo.get_by_loan(p.id)
-        if pagos:
-            # Ordenar por fecha desc y agarrar el primero
-            ultima_fecha = max(pagos, key=lambda x: x.fecha).fecha
-        else:
-            ultima_fecha = p.fecha
+        # La última fecha y el saldo ya fueron cargados en lote.
+        ultima_fecha = ultimas_fechas.get(p.id) or p.fecha
 
         # Asegurar que sea date
         if isinstance(ultima_fecha, str):
@@ -881,12 +1018,15 @@ def _generar_datos_calendario_avanzado_v2(
         proxima = calcular_proxima_fecha_pago(ultima_fecha, frecuencia_str)
 
         dias_diferencia = (proxima - hoy).days
-        saldo_info = financial_svc.calcular_saldo_pendiente(p.id)
+        saldo_info = saldos_lote.get(p.id)
+        if not saldo_info:
+            continue
         saldo = float(saldo_info.total)
 
         # CORRECCIÓN: Calcular CUOTA esperada (no saldo total)
         # Para préstamos con cuotas definidas: (monto * (1 + interes)) / cuotas
-        # Para préstamos abiertos (sin cuotas): Solo el INTERÉS mensual (lo único seguro)
+        # Para préstamos abiertos (sin cuotas): Solo el INTERÉS mensual (lo único
+        # seguro)
         monto_decimal = Decimal(str(p.monto))
         interes_decimal = Decimal(str(p.interes)) / Decimal("100")
         cuotas_totales = p.cuotas or 0
@@ -1009,7 +1149,7 @@ def _generar_resumen_semanal_v2(eventos: List[Dict], hoy: date) -> List[Dict[str
                 eventos_importantes.append(
                     {
                         "tipo": "vencido",
-                        "descripcion": f"⚠️ {e['cliente']} - Vencido (${e.get('cuota', 0):,.0f})",
+                        "descripcion": f"⚠️ {e['cliente']} - Vencido (${e.get('cuota', 0):,.0f})",  # noqa: E501
                     }
                 )
             # Pago más grande de la semana
@@ -1019,7 +1159,7 @@ def _generar_resumen_semanal_v2(eventos: List[Dict], hoy: date) -> List[Dict[str
                     eventos_importantes.append(
                         {
                             "tipo": "grande",
-                            "descripcion": f"💰 {mayor['cliente']} - Cuota alta (${mayor.get('cuota', 0):,.0f})",
+                            "descripcion": f"💰 {mayor['cliente']} - Cuota alta (${mayor.get('cuota', 0):,.0f})",  # noqa: E501
                         }
                     )
 
@@ -1090,7 +1230,10 @@ def exportar_informe_negocio():
     try:
         from flask_weasyprint import HTML, render_pdf
     except (ImportError, OSError):
-        flash("El módulo de reportes PDF no está disponible en este sistema (Falta GTK+/WeasyPrint).", "warning")
+        flash(
+            "El módulo de reportes PDF no está disponible en este sistema (Falta GTK+/WeasyPrint).",  # noqa: E501
+            "warning",
+        )
         return redirect(url_for("dashboard.dashboard_unificado"))
 
     try:
@@ -1102,21 +1245,28 @@ def exportar_informe_negocio():
             cashflow_svc = get_cashflow_service()
             cashflow_summary = cashflow_svc.get_summary()
         except Exception:
-            cashflow_summary = {"intereses_30d": 0, "saldo_final_proyectado": 0}
+            cashflow_summary = {
+                "intereses_30d": 0,
+                "saldo_final_proyectado": 0,
+            }
 
         prestamos_activos_detallados = _obtener_prestamos_activos_para_informe()
         resumen_mensual = _calcular_resumen_mensual_informe()
 
-        context.update({
-            "cashflow_intereses_30d": cashflow_summary.get("intereses_30d", 0),
-            "cashflow_efectivo_esperado": cashflow_summary.get("saldo_final_proyectado", 0),
-            "prestamos_activos_detallados": prestamos_activos_detallados,
-            "total_prestamos_activos": resumen_mensual["total_prestamos_activos"],
-            "entregados_mes": resumen_mensual["entregados_mes"],
-            "recuperado_mes": resumen_mensual["recuperado_mes"],
-            "interes_pendiente_global": resumen_mensual["interes_pendiente_global"],
-            "prestamos_mes_detallados": resumen_mensual["prestamos_mes_detallados"],
-        })
+        context.update(
+            {
+                "cashflow_intereses_30d": cashflow_summary.get("intereses_30d", 0),
+                "cashflow_efectivo_esperado": cashflow_summary.get(
+                    "saldo_final_proyectado", 0
+                ),
+                "prestamos_activos_detallados": prestamos_activos_detallados,
+                "total_prestamos_activos": resumen_mensual["total_prestamos_activos"],
+                "entregados_mes": resumen_mensual["entregados_mes"],
+                "recuperado_mes": resumen_mensual["recuperado_mes"],
+                "interes_pendiente_global": resumen_mensual["interes_pendiente_global"],
+                "prestamos_mes_detallados": resumen_mensual["prestamos_mes_detallados"],
+            }
+        )
 
         # 3. Añadir metadatos para el PDF
         context["fecha_generacion"] = datetime.now().strftime("%d/%m/%Y %H:%M")
@@ -1180,7 +1330,11 @@ def _calcular_distribucion_plazos_v2(prestamos):
         count = counts[key]
         pct = round((count / total * 100), 1) if total > 0 else 0
         dist_list.append(
-            {"label": labels[key], "pct": pct, "color": colors.get(key, "#ccc")}
+            {
+                "label": labels[key],
+                "pct": pct,
+                "color": colors.get(key, "#ccc"),
+            }
         )
     return dist_list
 

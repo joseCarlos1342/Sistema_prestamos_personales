@@ -149,12 +149,11 @@ def refinanciamiento_inicio():
     per_page = 10
 
     todos_los_clientes = _obtener_clientes_elegibles_refinanciamiento()
-    
+
     # Filtrar por búsqueda si hay término
     if buscar:
         todos_los_clientes = [
-            c for c in todos_los_clientes 
-            if buscar in c["nombre"].lower()
+            c for c in todos_los_clientes if buscar in c["nombre"].lower()
         ]
 
     total_clientes = len(todos_los_clientes)
@@ -240,9 +239,14 @@ def refinanciamiento_ejecutar():
             flash(datos["error"], "danger")
             # Validar referrer para prevenir Open Redirect
             from app.utils.helpers import is_safe_url
+
             referrer = request.referrer
-            # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
-            return redirect(referrer if is_safe_url(referrer) else url_for("refinancing.refinanciamiento_inicio"))
+            # noqa: E501  # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
+            return redirect(
+                referrer
+                if is_safe_url(referrer)
+                else url_for("refinancing.refinanciamiento_inicio")
+            )
 
         # NUEVO: Usar servicio de consolidación para ejecutar
         resultado = svc.refinanciar_prestamo(
@@ -256,7 +260,7 @@ def refinanciamiento_ejecutar():
 
         _registrar_log_refinanciamiento(resultado, datos)
         flash(
-            f"¡Refinanciamiento exitoso! Nuevo préstamo #{resultado['nuevo_prestamo_id']} creado.",
+            f"¡Refinanciamiento exitoso! Nuevo préstamo #{resultado['nuevo_prestamo_id']} creado.",  # noqa: E501
             "success",
         )
         return redirect(
@@ -266,9 +270,14 @@ def refinanciamiento_ejecutar():
         flash(f"Error: {str(e)}", "danger")
         # Validar referrer para prevenir Open Redirect
         from app.utils.helpers import is_safe_url
+
         referrer = request.referrer
-        # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
-        return redirect(referrer if is_safe_url(referrer) else url_for("refinancing.refinanciamiento_inicio"))
+        # noqa: E501  # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
+        return redirect(
+            referrer
+            if is_safe_url(referrer)
+            else url_for("refinancing.refinanciamiento_inicio")
+        )
 
 
 @bp.route("/historial")
@@ -292,7 +301,7 @@ def refinanciamiento_historial():
     clientes = [
         r[0]
         for r in execute_query(
-            "SELECT DISTINCT p.nombre_cliente FROM refinanciamientos r JOIN prestamos p ON r.prestamo_original_id = p.id"
+            "SELECT DISTINCT p.nombre_cliente FROM refinanciamientos r JOIN prestamos p ON r.prestamo_original_id = p.id"  # noqa: E501
         )
     ]
 
@@ -319,7 +328,8 @@ def refinanciamiento_detalle(refinanciamiento_id: int):
         return redirect(url_for("refinancing.refinanciamiento_historial"))
 
     return render_template(
-        "refinancing/refinanciamiento_detalle.html", refinanciamiento=refinanciamiento
+        "refinancing/refinanciamiento_detalle.html",
+        refinanciamiento=refinanciamiento,
     )
 
 
@@ -370,7 +380,7 @@ def refinanciamiento_deshacer(refinanciamiento_id: int):
             flash(f"Error: {resultado['error']}", "danger")
         else:
             flash(
-                f"Refinanciamiento deshecho exitosamente. Préstamo original #{resultado['prestamo_original_id']} reactivado.",
+                f"Refinanciamiento deshecho exitosamente. Préstamo original #{resultado['prestamo_original_id']} reactivado.",  # noqa: E501
                 "success",
             )
 

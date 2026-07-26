@@ -80,7 +80,10 @@ class LogRepository(BaseRepository[LogEntry]):
     # =========================================================================
 
     def registrar(
-        self, accion: str, detalle: str, datos_adicionales: Dict[str, Any] = None
+        self,
+        accion: str,
+        detalle: str,
+        datos_adicionales: Dict[str, Any] = None,
     ) -> int:
         """
         Registra una nueva entrada de log.
@@ -161,7 +164,7 @@ class LogRepository(BaseRepository[LogEntry]):
         """
         # Total y por acción
         query_stats = """
-            SELECT 
+            SELECT
                 COUNT(*) as total,
                 COUNT(DISTINCT accion) as tipos_accion
             FROM logs

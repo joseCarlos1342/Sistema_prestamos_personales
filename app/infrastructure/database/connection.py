@@ -13,14 +13,40 @@ Versión: 2.0.0
 import os
 import sqlite3
 import logging
+import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional, Generator
+from typing import Generator, Iterator, Optional, Sequence, TypeVar
 from functools import wraps
 from app.utils.normalization import normalize_string
 
 # Configuración de logging
 logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
+
+def chunked(values: Sequence[T], size: int = 900) -> Iterator[Sequence[T]]:
+    """Divide parámetros para respetar el límite de variables de SQLite."""
+    if size <= 0:
+        raise ValueError("El tamaño del bloque debe ser positivo")
+    for start in range(0, len(values), size):
+        yield values[start : start + size]
+
+
+def _record_sql_metrics(started_at: float) -> None:
+    """Acumula métricas SQL solo cuando existe un request Flask activo."""
+    try:
+        from flask import g, has_request_context
+
+        if not has_request_context():
+            return
+        g.sql_query_count = getattr(g, "sql_query_count", 0) + 1
+        g.sql_query_time_ms = getattr(g, "sql_query_time_ms", 0.0) + (
+            time.perf_counter() - started_at
+        ) * 1000
+    except (ImportError, RuntimeError):
+        return
+
 
 # Ruta de la base de datos (dinámica para testing)
 _CUSTOM_DB_PATH: Optional[str] = None
@@ -204,42 +230,58 @@ def execute_query(
     Returns:
         Lista de resultados o resultado único (si one=True)
     """
-    # Intentar usar el pool si está disponible
+    started_at = time.perf_counter()
+    try:
+        return _execute_query_with_metrics(
+            query, params, one=one, dict_format=dict_format
+        )
+    finally:
+        _record_sql_metrics(started_at)
+
+
+def _execute_query_with_metrics(
+    query: str, params: tuple, *, one: bool, dict_format: bool
+):
+    """Ejecuta SELECT sin mezclar la medición con la lógica de acceso."""
+    # El pool es opcional. Solo se usa la conexión directa cuando el pool no
+    # está inicializado; los errores de SQL no deben ocultarse repitiendo la
+    # misma consulta por otra ruta de acceso.
     try:
         from app.infrastructure.database.pool import get_db_pool
-
-        pool = get_db_pool()
-        with pool.get_db_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute(query, params)
-            results = cursor.fetchall()
-
-            if dict_format:
-                if one:
-                    return dict(results[0]) if results else None
-                return [dict(row) for row in results]
-
-            if one:
-                return results[0] if results else None
-            return results
     except Exception:
-        # Fallback a conexión directa si el pool no está disponible
-        pass
+        get_db_pool = None
 
-    # Implementación original sin pool
+    if get_db_pool is not None:
+        try:
+            pool = get_db_pool()
+        except Exception:
+            pool = None
+
+        if pool is not None:
+            with pool.get_db_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute(query, params)
+                return _read_query_result(cursor, one=one, dict_format=dict_format)
+
+    # Conexión directa cuando el pool no está habilitado.
     with get_connection(readonly=True) as conn:
         cursor = conn.cursor()
         cursor.execute(query, params)
-        results = cursor.fetchall()
+        return _read_query_result(cursor, one=one, dict_format=dict_format)
 
+
+def _read_query_result(cursor, *, one: bool, dict_format: bool):
+    """Lee solo las filas necesarias y aplica el formato solicitado."""
+    if one:
+        result = cursor.fetchone()
         if dict_format:
-            if one:
-                return dict(results[0]) if results else None
-            return [dict(row) for row in results]
+            return dict(result) if result else None
+        return result
 
-        if one:
-            return results[0] if results else None
-        return results
+    results = cursor.fetchall()
+    if dict_format:
+        return [dict(row) for row in results]
+    return results
 
 
 def execute_write(query: str, params: tuple = ()) -> int:
@@ -253,10 +295,14 @@ def execute_write(query: str, params: tuple = ()) -> int:
     Returns:
         ID del último registro insertado o número de filas afectadas
     """
-    with get_transaction() as conn:
-        cursor = conn.cursor()
-        cursor.execute(query, params)
-        return cursor.lastrowid if cursor.lastrowid else cursor.rowcount
+    started_at = time.perf_counter()
+    try:
+        with get_transaction() as conn:
+            cursor = conn.cursor()
+            cursor.execute(query, params)
+            return cursor.lastrowid if cursor.lastrowid else cursor.rowcount
+    finally:
+        _record_sql_metrics(started_at)
 
 
 def execute_many(query: str, params_list: list) -> int:
@@ -270,10 +316,14 @@ def execute_many(query: str, params_list: list) -> int:
     Returns:
         Número total de filas afectadas
     """
-    with get_transaction() as conn:
-        cursor = conn.cursor()
-        cursor.executemany(query, params_list)
-        return cursor.rowcount
+    started_at = time.perf_counter()
+    try:
+        with get_transaction() as conn:
+            cursor = conn.cursor()
+            cursor.executemany(query, params_list)
+            return cursor.rowcount
+    finally:
+        _record_sql_metrics(started_at)
 
 
 # =============================================================================

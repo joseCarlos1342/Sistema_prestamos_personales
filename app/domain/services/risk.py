@@ -21,7 +21,8 @@ from app.domain.entities import (
     NivelRiesgo,
     ResultadoRiesgo,
 )
-from app.infrastructure.database.connection import execute_query
+from app.infrastructure.database.connection import chunked, execute_query
+from app.utils.normalization import normalize_string
 
 logger = logging.getLogger(__name__)
 
@@ -87,14 +88,20 @@ class RiskService:
 
         if saldo_info.total < Decimal("1.0"):
             return ResultadoRiesgo(
-                NivelRiesgo.BAJO, Decimal("0.0"), "Préstamo liquidado (Saldo $0)", 850
+                NivelRiesgo.BAJO,
+                Decimal("0.0"),
+                "Préstamo liquidado (Saldo $0)",
+                850,
             )
 
         # 3. Estados seguros
         status_safe = ["pagado", "refinanciado", "consolidado"]
         if prestamo["estado"] in status_safe:
             return ResultadoRiesgo(
-                NivelRiesgo.BAJO, Decimal("0.0"), f"Estado: {prestamo['estado']}", 850
+                NivelRiesgo.BAJO,
+                Decimal("0.0"),
+                f"Estado: {prestamo['estado']}",
+                850,
             )
 
         # 4. Obtener Score Histórico del Cliente (Factor 40%)
@@ -161,7 +168,11 @@ class RiskService:
         )
 
     def evaluar_riesgo_lote(
-        self, prestamo_ids: List[int]
+        self,
+        prestamo_ids: List[int],
+        preloaded_loans: Optional[Dict[int, Dict[str, Any]]] = None,
+        preloaded_saldos: Optional[Dict[int, Any]] = None,
+        preloaded_last_payments: Optional[Dict[int, Optional[date]]] = None,
     ) -> Dict[int, ResultadoRiesgo]:
         """
         Evalúa riesgo para múltiples préstamos.
@@ -172,7 +183,186 @@ class RiskService:
         Returns:
             Diccionario con ID -> ResultadoRiesgo
         """
-        return {pid: self.evaluar_riesgo(pid) for pid in prestamo_ids}
+        if not prestamo_ids:
+            return {}
+
+        unique_ids = list(dict.fromkeys(prestamo_ids))
+
+        if preloaded_loans is None:
+            prestamos = {}
+            for ids_chunk in chunked(unique_ids):
+                placeholders = ", ".join("?" for _ in ids_chunk)
+                query_prestamos = f"""
+                    SELECT id, nombre_cliente, fecha, frecuencia_pago,
+                           fecha_vencimiento, estado
+                    FROM prestamos
+                    WHERE id IN ({placeholders})
+                """
+                prestamos.update(
+                    {
+                        row[0]: {
+                            "id": row[0],
+                            "nombre_cliente": row[1],
+                            "fecha": row[2],
+                            "frecuencia_pago": row[3] or "mensual",
+                            "fecha_vencimiento": row[4],
+                            "estado": row[5] or "activo",
+                        }
+                        for row in execute_query(query_prestamos, tuple(ids_chunk))
+                    }
+                )
+        else:
+            prestamos = preloaded_loans
+
+        from app.domain.services.financial import get_financial_service
+
+        saldos = (
+            preloaded_saldos
+            if preloaded_saldos is not None
+            else get_financial_service().calcular_saldo_lote(unique_ids)
+        )
+
+        if preloaded_last_payments is None:
+            ultimas_fechas = {}
+            for ids_chunk in chunked(unique_ids):
+                placeholders = ", ".join("?" for _ in ids_chunk)
+                query_ultimos = f"""
+                    SELECT prestamo_id, MAX(fecha)
+                    FROM abonos
+                    WHERE prestamo_id IN ({placeholders})
+                      AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+                    GROUP BY prestamo_id
+                """
+                ultimas_fechas.update(
+                    {
+                        row[0]: self._parse_date(row[1])
+                        for row in execute_query(query_ultimos, tuple(ids_chunk))
+                    }
+                )
+        else:
+            ultimas_fechas = preloaded_last_payments
+
+        nombres = [
+            p["nombre_cliente"]
+            for p in prestamos.values()
+            if p.get("nombre_cliente")
+        ]
+        scores_clientes = {}
+        if nombres:
+            nombres_unicos = list(
+                dict.fromkeys(normalize_string(nombre) for nombre in nombres)
+            )
+            for nombres_chunk in chunked(nombres_unicos):
+                client_placeholders = ", ".join("?" for _ in nombres_chunk)
+                query_clientes = f"""
+                    SELECT nombre, puntaje_crediticio
+                    FROM clientes
+                    WHERE NORMALIZE(nombre) IN ({client_placeholders})
+                """
+                scores_clientes.update(
+                    {
+                        normalize_string(row[0]): int(row[1] or 500)
+                        for row in execute_query(query_clientes, tuple(nombres_chunk))
+                    }
+                )
+
+        client_repo = None
+        resultados = {}
+        fecha_ref = date.today()
+        for prestamo_id in unique_ids:
+            prestamo = prestamos.get(prestamo_id)
+            if prestamo is None:
+                resultados[prestamo_id] = ResultadoRiesgo(
+                    NivelRiesgo.ALTO,
+                    Decimal("1.0"),
+                    "Préstamo no encontrado",
+                    300,
+                )
+                continue
+
+            saldo_info = saldos.get(prestamo_id)
+            if not saldo_info or saldo_info.total < Decimal("1.0"):
+                resultados[prestamo_id] = ResultadoRiesgo(
+                    NivelRiesgo.BAJO,
+                    Decimal("0.0"),
+                    "Préstamo liquidado (Saldo $0)",
+                    850,
+                )
+                continue
+
+            if prestamo["estado"] in {"pagado", "refinanciado", "consolidado"}:
+                resultados[prestamo_id] = ResultadoRiesgo(
+                    NivelRiesgo.BAJO,
+                    Decimal("0.0"),
+                    f"Estado: {prestamo['estado']}",
+                    850,
+                )
+                continue
+
+            nombre = prestamo["nombre_cliente"]
+            score_historico = scores_clientes.get(normalize_string(nombre), 500)
+            if score_historico <= 0:
+                if client_repo is None:
+                    from app.infrastructure.database.repositories.client import (
+                        get_client_repository,
+                    )
+
+                    client_repo = get_client_repository()
+                self.actualizar_puntaje(nombre)
+                cliente = client_repo.get_by_name(nombre)
+                score_historico = cliente.puntaje_crediticio if cliente else 500
+
+            dias_atraso = self._calcular_dias_atraso_con_fecha(
+                prestamo, ultimas_fechas.get(prestamo_id), fecha_ref
+            )
+            resultados[prestamo_id] = self._resultado_desde_score(
+                score_historico, dias_atraso
+            )
+
+        return resultados
+
+    def _resultado_desde_score(
+        self, score_historico: int, dias_atraso: int
+    ) -> ResultadoRiesgo:
+        """Aplica las reglas vigentes de score a datos ya precargados."""
+        if dias_atraso <= 0:
+            score_mora = 850
+        elif dias_atraso <= 7:
+            score_mora = 700
+        elif dias_atraso <= 15:
+            score_mora = 500
+        elif dias_atraso <= 30:
+            score_mora = 350
+        elif dias_atraso <= 60:
+            score_mora = 200
+        elif dias_atraso <= 90:
+            score_mora = 100
+        else:
+            score_mora = 50
+
+        score_final = int((score_historico * 0.40) + (score_mora * 0.60))
+        score_final = max(300, min(850, score_final))
+
+        if score_final >= 650:
+            nivel = NivelRiesgo.BAJO
+            probabilidad = Decimal("0.15")
+            razon = f"Buen perfil (Score: {score_final})."
+            if dias_atraso > 0:
+                razon += f" Retraso menor de {dias_atraso}d."
+        elif score_final >= 450:
+            nivel = NivelRiesgo.MEDIO
+            probabilidad = Decimal("0.45")
+            razon = f"Monitorear (Score: {score_final})."
+            if dias_atraso > 0:
+                razon += f" {dias_atraso}d de atraso."
+        else:
+            nivel = NivelRiesgo.ALTO
+            probabilidad = Decimal("0.80")
+            razon = f"Riesgo Alto (Score: {score_final})."
+            if dias_atraso > 0:
+                razon += f" Mora de {dias_atraso} días."
+
+        return ResultadoRiesgo(nivel, probabilidad, razon, score_final)
 
     # =========================================================================
     # FACTORES DE RIESGO
@@ -211,9 +401,9 @@ class RiskService:
         """
         # Obtener historial de pagos
         query = """
-            SELECT fecha 
-            FROM abonos 
-            WHERE prestamo_id = ? 
+            SELECT fecha
+            FROM abonos
+            WHERE prestamo_id = ?
             AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
             ORDER BY fecha
         """
@@ -262,7 +452,7 @@ class RiskService:
         Considera préstamos anteriores y su cumplimiento.
         """
         query = """
-            SELECT 
+            SELECT
                 COUNT(*) as total_prestamos,
                 SUM(CASE WHEN estado = 'pagado' THEN 1 ELSE 0 END) as pagados
             FROM prestamos
@@ -295,7 +485,10 @@ class RiskService:
     # =========================================================================
 
     def calcular_dias_atraso(
-        self, prestamo_id: int, prestamo: Dict[str, Any] = None, fecha_ref: date = None
+        self,
+        prestamo_id: int,
+        prestamo: Dict[str, Any] = None,
+        fecha_ref: date = None,
     ) -> int:
         """
         Calcula los días de atraso de un préstamo respecto a una fecha.
@@ -373,10 +566,43 @@ class RiskService:
     # MÉTODOS AUXILIARES
     # =========================================================================
 
+    @staticmethod
+    def _parse_date(value) -> Optional[date]:
+        """Convierte fechas SQLite a objetos date."""
+        if value is None:
+            return None
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, date):
+            return value
+        if isinstance(value, str):
+            try:
+                return datetime.strptime(value, "%Y-%m-%d").date()
+            except ValueError:
+                return None
+        return None
+
+    def _calcular_dias_atraso_con_fecha(
+        self, prestamo: Dict[str, Any], fecha_ultimo: Optional[date], fecha_ref: date
+    ) -> int:
+        """Calcula mora con datos de préstamo y último pago ya precargados."""
+        fecha_vencimiento = self._parse_date(prestamo.get("fecha_vencimiento"))
+        if fecha_vencimiento:
+            return max(0, (fecha_ref - fecha_vencimiento).days)
+
+        fecha_base = fecha_ultimo or self._parse_date(prestamo.get("fecha"))
+        if not fecha_base:
+            return 0
+
+        frecuencia = prestamo.get("frecuencia_pago", "mensual")
+        dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
+        fecha_esperada = fecha_base + timedelta(days=dias_periodo)
+        return max(0, (fecha_ref - fecha_esperada).days)
+
     def _obtener_datos_prestamo(self, prestamo_id: int) -> Optional[Dict[str, Any]]:
         """Obtiene datos básicos de un préstamo."""
         query = """
-            SELECT id, nombre_cliente, monto, interes, fecha, 
+            SELECT id, nombre_cliente, monto, interes, fecha,
                    cuotas, frecuencia_pago, fecha_vencimiento, estado
             FROM prestamos WHERE id = ?
         """
@@ -398,10 +624,10 @@ class RiskService:
     def _obtener_fecha_ultimo_pago(
         self, prestamo_id: int, hasta_fecha: date = None
     ) -> Optional[date]:
-        """Obtiene la fecha del último pago, opcionalmente hasta una fecha de referencia."""
+        """Obtiene la fecha del último pago, opcionalmente hasta una fecha de referencia."""  # noqa: E501
         query = """
-            SELECT MAX(fecha) FROM abonos 
-            WHERE prestamo_id = ? 
+            SELECT MAX(fecha) FROM abonos
+            WHERE prestamo_id = ?
             AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
         """
         params = [prestamo_id]
@@ -535,8 +761,8 @@ class RiskService:
 
         # Obtener deuda activa actual
         query_deuda = """
-            SELECT COALESCE(SUM(monto), 0) 
-            FROM prestamos 
+            SELECT COALESCE(SUM(monto), 0)
+            FROM prestamos
             WHERE nombre_cliente = ? AND estado = 'activo'
         """
         deuda_activa = float(
@@ -581,7 +807,7 @@ class RiskService:
         # Estado de los últimos 3 préstamos
         # -----------------------------------------------------------------
         query_recientes = """
-            SELECT estado FROM prestamos 
+            SELECT estado FROM prestamos
             WHERE nombre_cliente = ?
             ORDER BY fecha DESC, id DESC
             LIMIT 3
@@ -633,8 +859,8 @@ class RiskService:
 
         # Penalización por consolidaciones (indica incumplimiento previo)
         query_cons = """
-            SELECT COUNT(*) FROM consolidaciones c 
-            JOIN prestamos p ON c.prestamo_consolidado_id = p.id 
+            SELECT COUNT(*) FROM consolidaciones c
+            JOIN prestamos p ON c.prestamo_consolidado_id = p.id
             WHERE p.nombre_cliente = ?
         """
         num_cons = execute_query(query_cons, (nombre_cliente,), one=True)[0] or 0
@@ -655,7 +881,10 @@ class RiskService:
 
         # Actualizar repositorio
         client_repo.update_score(
-            client_id=client.id, puntaje=puntaje, categoria=categoria, stats=stats
+            client_id=client.id,
+            puntaje=puntaje,
+            categoria=categoria,
+            stats=stats,
         )
 
         # Registrar en historial si hay cambio significativo
@@ -700,7 +929,7 @@ class RiskService:
             recoms.append(
                 {
                     "tipo": "RESTRICCIÓN",
-                    "mensaje": "CAPACIDAD EXCEDIDA. Detener nuevos créditos hasta reducir deuda actual.",
+                    "mensaje": "CAPACIDAD EXCEDIDA. Detener nuevos créditos hasta reducir deuda actual.",  # noqa: E501
                     "icono": "⛔",
                     "prioridad": 1,
                 }
@@ -727,7 +956,7 @@ class RiskService:
             recoms.append(
                 {
                     "tipo": "ESTRUCTURA",
-                    "mensaje": f"CONSOLIDAR: Posee {client.prestamos_activos} préstamos activos. Unificar para control.",
+                    "mensaje": f"CONSOLIDAR: Posee {client.prestamos_activos} préstamos activos. Unificar para control.",  # noqa: E501
                     "icono": "⚖️",
                     "prioridad": 3,
                 }
@@ -738,7 +967,7 @@ class RiskService:
             recoms.append(
                 {
                     "tipo": "SEGUIMIENTO",
-                    "mensaje": "ALERTA PREVENTIVA: Retrasos frecuentes. Acortar plazos o frecuencia de abono.",
+                    "mensaje": "ALERTA PREVENTIVA: Retrasos frecuentes. Acortar plazos o frecuencia de abono.",  # noqa: E501
                     "icono": "⏰",
                     "prioridad": 4,
                 }
@@ -747,7 +976,7 @@ class RiskService:
             recoms.append(
                 {
                     "tipo": "NUEVO",
-                    "mensaje": "HISTORIAL BREVE: Validar referencias antes de incrementos fuertes.",
+                    "mensaje": "HISTORIAL BREVE: Validar referencias antes de incrementos fuertes.",  # noqa: E501
                     "icono": "🌱",
                     "prioridad": 5,
                 }
@@ -796,7 +1025,7 @@ class RiskService:
 
         # 1. Calcular base (Máximo pagado anteriormente o promedio)
         # Consultamos el máximo monto pagado
-        query_max = "SELECT MAX(monto) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado = 'pagado'"
+        query_max = "SELECT MAX(monto) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado = 'pagado'"  # noqa: E501
         row_max = execute_query(query_max, (nombre_cliente,), one=True)
         max_pagado = float(row_max[0] or 100000)  # Base mínima si no hay historial
 
@@ -811,7 +1040,7 @@ class RiskService:
             factor = 0.5  # 50% (restricción)
 
         # 3. Ajuste por deuda activa
-        query_activa = "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado = 'activo'"
+        query_activa = "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado = 'activo'"  # noqa: E501
         deuda_activa = float(
             execute_query(query_activa, (nombre_cliente,), one=True)[0] or 0
         )
@@ -821,13 +1050,13 @@ class RiskService:
 
         # Generar justificación
         if puntaje >= 750:
-            just = f"Basado en su excelente historial y cumplimiento puntual ({stats['promedio_dias']} días promedio)."
+            just = f"Basado en su excelente historial y cumplimiento puntual ({stats['promedio_dias']} días promedio)."  # noqa: E501
         elif deuda_activa > sugerido:
-            just = "El cliente posee una carga de deuda activa elevada para su perfil actual."
+            just = "El cliente posee una carga de deuda activa elevada para su perfil actual."  # noqa: E501
         elif factor < 1.0:
             just = "Se sugiere cautela debido a retrasos puntuales o historial breve."
         else:
-            just = f"Monto calculado según su historial de pagos previos y capacidad demostrada."
+            just = "Monto calculado según su historial de pagos previos y capacidad demostrada."  # noqa: E501
 
         return {
             "sugerido": sugerido,
@@ -840,7 +1069,8 @@ class RiskService:
     def reconstruir_tendencia_mora(self) -> List[Dict[str, Any]]:
         """
         Reconstruye la tendencia histórica de mora basada en los datos actuales.
-        Simula el estado de todos los préstamos para cada fin de mes de los últimos 6 meses.
+        Simula el estado de todos los préstamos para cada fin de mes de los últimos 6
+        meses.
         """
         hoy = date.today()
         snapshots = []
@@ -863,16 +1093,37 @@ class RiskService:
             mes_label = fecha_ref.strftime("%Y-%m")
 
             # Obtener préstamos que estaban creados en esa fecha
-            query_historica = "SELECT id, nombre_cliente, monto, interes, fecha, cuotas, frecuencia_pago, fecha_vencimiento, estado FROM prestamos WHERE fecha <= ?"
+            from app.domain.services.financial import get_financial_service
+
+            financial_svc = get_financial_service()
+            query_historica = "SELECT id, nombre_cliente, monto, interes, fecha, cuotas, frecuencia_pago, fecha_vencimiento, estado FROM prestamos WHERE fecha <= ?"  # noqa: E501
             rows = execute_query(query_historica, (fecha_ref.strftime("%Y-%m-%d"),))
+            prestamo_ids = [row[0] for row in rows]
+            saldos_lote = financial_svc.calcular_saldo_lote(
+                prestamo_ids, fecha_hasta=fecha_ref
+            )
+            ultimas_fechas = {}
+            for ids_chunk in chunked(prestamo_ids):
+                placeholders = ", ".join("?" for _ in ids_chunk)
+                query_ultimos = f"""
+                    SELECT prestamo_id, MAX(fecha)
+                    FROM abonos
+                    WHERE prestamo_id IN ({placeholders}) AND fecha <= ?
+                    GROUP BY prestamo_id
+                """
+                ultimas_fechas.update(
+                    {
+                        row[0]: self._parse_date(row[1])
+                        for row in execute_query(
+                            query_ultimos,
+                            tuple(ids_chunk) + (fecha_ref.strftime("%Y-%m-%d"),),
+                        )
+                    }
+                )
 
             count_30 = 0
             count_60 = 0
             count_90 = 0
-
-            from app.domain.services.financial import get_financial_service
-
-            financial_svc = get_financial_service()
 
             for row in rows:
                 p_id = row[0]
@@ -888,13 +1139,18 @@ class RiskService:
                     "estado": row[8],
                 }
 
-                # Calcular saldo a esa fecha (esto es pesado, pero es para reconstrucción inicial)
-                saldo_a_fecha = financial_svc.calcular_saldo_pendiente(p_id, fecha_ref)
+                # Calcular saldo a esa fecha (esto es pesado, pero es para
+                # reconstrucción inicial)
+                saldo_a_fecha = saldos_lote.get(p_id)
+                if not saldo_a_fecha:
+                    continue
 
                 if saldo_a_fecha.total < Decimal("1.0"):
                     continue  # Estaba pagado o no existía deuda aún
 
-                dias = self.calcular_dias_atraso(p_id, p_data, fecha_ref)
+                dias = self._calcular_dias_atraso_con_fecha(
+                    p_data, ultimas_fechas.get(p_id), fecha_ref
+                )
 
                 if dias <= 0:
                     continue
@@ -921,7 +1177,7 @@ class RiskService:
         Obtiene los datos de tendencia, reconstruyendo historial si es necesario.
         """
         # 1. Intentar leer de la tabla de snapshots
-        query = "SELECT mes, count_30, count_60, count_90 FROM snapshots_mora ORDER BY mes ASC"
+        query = "SELECT mes, count_30, count_60, count_90 FROM snapshots_mora ORDER BY mes ASC"  # noqa: E501
         rows = execute_query(query)
 
         # 2. Si no hay 6 snapshots, reconstruir (o si el más reciente tiene > 1 día)
@@ -945,7 +1201,12 @@ class RiskService:
                 """
                 execute_write(
                     q_upsert,
-                    (snap["mes"], snap["dias_30"], snap["dias_60"], snap["dias_90"]),
+                    (
+                        snap["mes"],
+                        snap["dias_30"],
+                        snap["dias_60"],
+                        snap["dias_90"],
+                    ),
                 )
 
             # Re-leer

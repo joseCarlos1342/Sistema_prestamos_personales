@@ -28,7 +28,8 @@ def normalize_string(text: str) -> str:
     # Recomponer (opcional pero buena práctica)
     text = unicodedata.normalize("NFC", text)
 
-    # Opcional: eliminar cualquier cosa que no sea a-z o espacios simples si se desea máxima limpieza
+    # Opcional: eliminar cualquier cosa que no sea a-z o espacios simples si se desea
+    # máxima limpieza
     # Sin embargo, para nombres permitiremos espacios y ñ si se conservó bien
     # En este caso, simplificaremos a caracteres básicos y espacios
     return re.sub(r"\s+", " ", text).strip()
@@ -66,4 +67,3 @@ def normalize_client_name(name: str) -> str:
     # Colapsar espacios múltiples y aplicar Title Case
     text = re.sub(r"\s+", " ", text).strip()
     return text.title()
-

@@ -148,8 +148,9 @@ class ClientRepository(BaseRepository[Cliente]):
             cursor = conn.cursor()
             cursor.execute(
                 """
-                INSERT INTO clientes 
-                (nombre, puntaje_crediticio, total_prestamos_historicos, total_abonado_historico,
+                INSERT INTO clientes
+                (nombre, puntaje_crediticio, total_prestamos_historicos,
+                total_abonado_historico,
                  promedio_dias_pago, fecha_registro, ultimo_prestamo)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
@@ -177,7 +178,7 @@ class ClientRepository(BaseRepository[Cliente]):
         Returns:
             Cliente o None
         """
-        query = f"SELECT * FROM {self.table_name} WHERE NORMALIZE(nombre) = NORMALIZE(?) LIMIT 1"
+        query = f"SELECT * FROM {self.table_name} WHERE NORMALIZE(nombre) = NORMALIZE(?) LIMIT 1"  # noqa: E501
         row = execute_query(query, (nombre,), one=True)
         return self._row_to_entity(row) if row else None
 
@@ -189,13 +190,15 @@ class ClientRepository(BaseRepository[Cliente]):
             Lista de diccionarios con datos de clientes
         """
         query = """
-            SELECT 
+            SELECT
                 MIN(p.nombre_cliente) as nombre,
                 COUNT(DISTINCT p.id) as total_prestamos,
                 SUM(p.monto) as total_prestado,
                 COALESCE(SUM(a.monto), 0) as total_abonado,
-                COUNT(DISTINCT CASE WHEN p.estado = 'pagado' THEN p.id END) as prestamos_pagados,
-                COUNT(DISTINCT CASE WHEN p.estado = 'activo' THEN p.id END) as prestamos_activos,
+                COUNT(DISTINCT CASE WHEN p.estado = 'pagado' THEN p.id END) as
+                prestamos_pagados,
+                COUNT(DISTINCT CASE WHEN p.estado = 'activo' THEN p.id END) as
+                prestamos_activos,
                 MIN(p.fecha) as fecha_primer_prestamo,
                 MAX(p.fecha) as fecha_ultimo_prestamo
             FROM prestamos p
@@ -279,10 +282,10 @@ class ClientRepository(BaseRepository[Cliente]):
         count_query = f"SELECT COUNT(*) FROM clientes c {where_clause}"
         total = execute_query(count_query, tuple(params), one=True)[0]
 
-        # Query principal con LIMIT/OFFSET 
+        # Query principal con LIMIT/OFFSET
         offset = (page - 1) * per_page
         data_query = f"""
-            SELECT 
+            SELECT
                 c.id, c.nombre, c.puntaje_crediticio, c.categoria_riesgo,
                 c.prestamos_activos, c.prestamos_finalizados,
                 c.total_abonado_historico, c.promedio_dias_pago,
@@ -298,19 +301,22 @@ class ClientRepository(BaseRepository[Cliente]):
         clientes = []
         for row in rows:
             categoria = row[3] or "MEDIO"
-            clientes.append({
-                "id": row[0],
-                "nombre": row[1],
-                "puntaje": int(row[2] or 500),
-                "categoria": categoria,
-                "activos": int(row[4] or 0),
-                "finalizados": int(row[5] or 0),
-                "total_abonado": float(row[6] or 0),
-                "promedio_dias": float(row[7] or 0),
-                "ultimo_prestamo": str(row[8])[:10] if row[8] else None,
-            })
+            clientes.append(
+                {
+                    "id": row[0],
+                    "nombre": row[1],
+                    "puntaje": int(row[2] or 500),
+                    "categoria": categoria,
+                    "activos": int(row[4] or 0),
+                    "finalizados": int(row[5] or 0),
+                    "total_abonado": float(row[6] or 0),
+                    "promedio_dias": float(row[7] or 0),
+                    "ultimo_prestamo": str(row[8])[:10] if row[8] else None,
+                }
+            )
 
         import math
+
         total_pages = math.ceil(total / per_page) if total > 0 else 1
 
         return {
@@ -329,11 +335,14 @@ class ClientRepository(BaseRepository[Cliente]):
             Dict con total, promedio, bajo, medio, alto riesgo
         """
         query = """
-            SELECT 
+            SELECT
                 COUNT(*) as total,
                 ROUND(COALESCE(AVG(puntaje_crediticio), 0), 1) as promedio,
                 SUM(CASE WHEN categoria_riesgo = 'BAJO' THEN 1 ELSE 0 END) as bajo,
-                SUM(CASE WHEN categoria_riesgo IN ('MEDIO', 'MEDIO-BAJO', 'MEDIO-ALTO') THEN 1 ELSE 0 END) as medio,
+                SUM(CASE WHEN categoria_riesgo IN (
+                    'MEDIO', 'MEDIO-BAJO', 'MEDIO-ALTO'
+                ) THEN 1
+                ELSE 0 END) as medio,
                 SUM(CASE WHEN categoria_riesgo = 'ALTO' THEN 1 ELSE 0 END) as alto
             FROM clientes
         """
@@ -363,7 +372,8 @@ class ClientRepository(BaseRepository[Cliente]):
         Registra un cambio de puntaje en el historial.
         """
         query = """
-            INSERT INTO historial_puntajes (cliente_id, puntaje_anterior, puntaje_nuevo, motivo, fecha_cambio)
+            INSERT INTO historial_puntajes (cliente_id, puntaje_anterior, puntaje_nuevo,
+            motivo, fecha_cambio)
             VALUES (?, ?, ?, ?, ?)
         """
         return (
@@ -381,14 +391,18 @@ class ClientRepository(BaseRepository[Cliente]):
         )
 
     def update_score(
-        self, client_id: int, puntaje: int, categoria: str, stats: Dict[str, Any]
+        self,
+        client_id: int,
+        puntaje: int,
+        categoria: str,
+        stats: Dict[str, Any],
     ) -> bool:
         """
         Actualiza el puntaje y estadísticas del cliente.
         """
         query = """
-            UPDATE clientes 
-            SET puntaje_crediticio = ?, 
+            UPDATE clientes
+            SET puntaje_crediticio = ?,
                 categoria_riesgo = ?,
                 total_prestamos_historicos = ?,
                 total_abonado_historico = ?,
@@ -420,24 +434,26 @@ class ClientRepository(BaseRepository[Cliente]):
         """
         # Estadísticas básicas de préstamos
         query = """
-            SELECT 
+            SELECT
                 COUNT(*) as total,
                 SUM(CASE WHEN estado = 'pagado' THEN 1 ELSE 0 END) as pagados,
                 SUM(CASE WHEN estado = 'activo' THEN 1 ELSE 0 END) as activos,
                 MAX(fecha) as ultimo_prestamo,
                 MIN(fecha) as primer_prestamo,
                 COALESCE(SUM(monto), 0) as monto_total
-            FROM prestamos 
+            FROM prestamos
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
         """
         row = execute_query(query, (nombre,), one=True)
 
         # Obtener total abonado (capital + intereses)
         query_abono = """
-            SELECT 
+            SELECT
                 COALESCE(SUM(a.monto), 0) as total_abonado,
                 COALESCE(SUM(a.monto_capital), 0) as capital_pagado,
-                COALESCE(SUM(a.monto_interes), 0) + COALESCE(SUM(a.monto_interes_mora), 0) + COALESCE(SUM(a.monto_interes_extra), 0) as intereses_generados
+                COALESCE(SUM(a.monto_interes), 0)
+                + COALESCE(SUM(a.monto_interes_mora), 0)
+                COALESCE(SUM(a.monto_interes_extra), 0) as intereses_generados
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
@@ -499,7 +515,7 @@ class ClientRepository(BaseRepository[Cliente]):
 
         if success:
             logger.info(
-                f"Puntaje actualizado: {nombre} {cliente.puntaje_crediticio} -> {nuevo_puntaje} ({razon})"
+                f"Puntaje actualizado: {nombre} {cliente.puntaje_crediticio} -> {nuevo_puntaje} ({razon})"  # noqa: E501
             )
 
         return success
@@ -536,7 +552,7 @@ class ClientRepository(BaseRepository[Cliente]):
         """
         # Préstamos del cliente
         query_prestamos = """
-            SELECT 
+            SELECT
                 COUNT(*) as total,
                 MIN(fecha) as primer_prestamo,
                 MAX(fecha) as ultimo_prestamo
@@ -617,7 +633,7 @@ class ClientRepository(BaseRepository[Cliente]):
 
         # Obtener tasa de éxito
         query = """
-            SELECT 
+            SELECT
                 COUNT(*) as total,
                 SUM(CASE WHEN estado = 'pagado' THEN 1 ELSE 0 END) as pagados
             FROM prestamos
@@ -742,7 +758,7 @@ class ClientRepository(BaseRepository[Cliente]):
                    COALESCE(AVG(monto), 0) as monto_promedio,
                    MAX(fecha) as ultimo_prestamo,
                    MIN(fecha) as primer_prestamo
-            FROM prestamos 
+            FROM prestamos
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
         """
         row_p = execute_query(query_prestamos, (nombre,), one=True)
@@ -760,9 +776,9 @@ class ClientRepository(BaseRepository[Cliente]):
 
         # Préstamos finalizados vs activos
         query_status = """
-            SELECT estado, COUNT(*) 
-            FROM prestamos 
-            WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) 
+            SELECT estado, COUNT(*)
+            FROM prestamos
+            WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
             GROUP BY estado
         """
         rows_s = execute_query(query_status, (nombre,))
@@ -787,7 +803,7 @@ class ClientRepository(BaseRepository[Cliente]):
         """
         # Intereses cobrados
         query_ingresos = """
-            SELECT 
+            SELECT
                 SUM(COALESCE(a.monto_interes, 0) + COALESCE(a.monto_interes_extra, 0) +
                     CASE WHEN a.tipo = 'interes' THEN a.monto ELSE 0 END)
             FROM abonos a
@@ -800,7 +816,7 @@ class ClientRepository(BaseRepository[Cliente]):
 
         # Capital prestado y pagado
         query_capital = """
-            SELECT 
+            SELECT
                 SUM(monto) as prestado,
                 COUNT(*) as total
             FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
@@ -822,7 +838,9 @@ class ClientRepository(BaseRepository[Cliente]):
 
         # Fecha del primer préstamo para calcular meses de relación
         query_primer = """
-            SELECT MIN(fecha) FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
+            SELECT MIN(fecha)
+            FROM prestamos
+            WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
         """
         primer_row = execute_query(query_primer, (nombre,), one=True)
         meses_relacion = 0
@@ -840,13 +858,13 @@ class ClientRepository(BaseRepository[Cliente]):
                     (date.today().year - fecha_primer.year) * 12
                     + (date.today().month - fecha_primer.month),
                 )
-            except:
+            except (AttributeError, TypeError, ValueError):
                 meses_relacion = 1
 
         # Capital pendiente activo
         query_pendiente = """
-            SELECT SUM(p.monto) 
-            FROM prestamos p 
+            SELECT SUM(p.monto)
+            FROM prestamos p
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?) AND p.estado = 'activo'
         """
         capital_pendiente = float(

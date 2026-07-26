@@ -24,7 +24,7 @@ from app.domain.entities import (
     FrecuenciaPago,
     EstadoPrestamo,
 )
-from app.infrastructure.database.connection import execute_query
+from app.infrastructure.database.connection import chunked, execute_query
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +122,8 @@ class FinancialService:
         self, prestamo_id: int, fecha_hasta: date = None
     ) -> SaldoPendiente:
         """
-        Calcula el saldo total ignorando el estado del préstamo (Activo, Pagado, Refinanciado).
+        Calcula el saldo total ignorando el estado del préstamo (Activo, Pagado,
+        Refinanciado).
         Imita calcular_saldo_total_pendiente del monolítico.
         """
         if fecha_hasta is None:
@@ -145,10 +146,13 @@ class FinancialService:
         )
 
         return SaldoPendiente(
-            capital_pendiente=capital_pendiente, interes_corriente=interes_pendiente
+            capital_pendiente=capital_pendiente,
+            interes_corriente=interes_pendiente,
         )
 
-    def calcular_saldo_lote(self, prestamo_ids: List[int]) -> Dict[int, SaldoPendiente]:
+    def calcular_saldo_lote(
+        self, prestamo_ids: List[int], fecha_hasta: date = None
+    ) -> Dict[int, SaldoPendiente]:
         """
         Calcula saldos para múltiples préstamos eficientemente.
 
@@ -163,8 +167,18 @@ class FinancialService:
         if not prestamo_ids:
             return {}
 
+        # SQLite limita el número de variables enlazadas por sentencia. Los
+        # listados grandes se procesan por bloques sin cambiar el resultado.
+        if len(prestamo_ids) > 900:
+            resultado = {}
+            for ids_chunk in chunked(prestamo_ids):
+                resultado.update(
+                    self.calcular_saldo_lote(list(ids_chunk), fecha_hasta)
+                )
+            return resultado
+
         resultado = {}
-        fecha_hasta = date.today()
+        fecha_calculo = fecha_hasta or date.today()
 
         # Query 1: Obtener todos los préstamos en una sola consulta
         placeholders = ",".join(["?" for _ in prestamo_ids])
@@ -172,7 +186,7 @@ class FinancialService:
             SELECT id, nombre_cliente, monto, interes, fecha, observaciones,
                    cuotas, frecuencia_pago, fecha_vencimiento, estado,
                    capital_condonado, interes_corriente_condonado
-            FROM prestamos 
+            FROM prestamos
             WHERE id IN ({placeholders})
         """
         prestamos_raw = execute_query(query_prestamos, tuple(prestamo_ids))
@@ -205,9 +219,15 @@ class FinancialService:
             SELECT prestamo_id, tipo, fecha, monto, monto_capital, monto_interes
             FROM abonos
             WHERE prestamo_id IN ({placeholders})
+            {"AND fecha <= ?" if fecha_hasta else ""}
             ORDER BY prestamo_id, fecha, id
         """
-        abonos_raw = execute_query(query_abonos, tuple(prestamo_ids))
+        abonos_params = (
+            tuple(prestamo_ids) + (fecha_calculo,)
+            if fecha_hasta
+            else tuple(prestamo_ids)
+        )
+        abonos_raw = execute_query(query_abonos, abonos_params)
 
         # Agrupar abonos por préstamo
         abonos_map: Dict[int, List] = {pid: [] for pid in prestamo_ids}
@@ -232,7 +252,8 @@ class FinancialService:
         for pid in prestamo_ids:
             if pid not in prestamos_map:
                 resultado[pid] = SaldoPendiente(
-                    capital_pendiente=Decimal("0"), interes_corriente=Decimal("0")
+                    capital_pendiente=Decimal("0"),
+                    interes_corriente=Decimal("0"),
                 )
                 continue
 
@@ -241,7 +262,8 @@ class FinancialService:
             # Si está pagado, refinanciado o consolidado, saldo es 0
             if p["estado"] in ["pagado", "refinanciado", "consolidado"]:
                 resultado[pid] = SaldoPendiente(
-                    capital_pendiente=Decimal("0"), interes_corriente=Decimal("0")
+                    capital_pendiente=Decimal("0"),
+                    interes_corriente=Decimal("0"),
                 )
                 continue
 
@@ -257,7 +279,8 @@ class FinancialService:
                     capital_pagado += a["monto_capital"]
 
             capital_pendiente = max(
-                Decimal("0"), p["monto"] - capital_pagado - p["capital_condonado"]
+                Decimal("0"),
+                p["monto"] - capital_pagado - p["capital_condonado"],
             )
 
             # Calcular interés corriente
@@ -287,8 +310,8 @@ class FinancialService:
                 fecha_inicio = fecha_abono
 
             # Interés del último período
-            if fecha_hasta > fecha_inicio and capital_actual > 0:
-                dias = (fecha_hasta - fecha_inicio).days
+            if fecha_calculo > fecha_inicio and capital_actual > 0:
+                dias = (fecha_calculo - fecha_inicio).days
                 interes_total_generado += (
                     capital_actual * tasa_diaria * Decimal(str(dias))
                 )
@@ -301,7 +324,7 @@ class FinancialService:
             # Días de atraso
             dias_atraso = 0
             if p["fecha_vencimiento"]:
-                dias = (fecha_hasta - p["fecha_vencimiento"]).days
+                dias = (fecha_calculo - p["fecha_vencimiento"]).days
                 dias_atraso = max(0, dias)
 
             resultado[pid] = SaldoPendiente(
@@ -323,10 +346,11 @@ class FinancialService:
         Capital pendiente = Monto original - Abonos a capital - Condonaciones de capital
         """
         query = """
-            SELECT 
-                COALESCE(SUM(CASE 
+            SELECT
+                COALESCE(SUM(CASE
                     WHEN LOWER(tipo) = 'capital' THEN monto
-                    WHEN LOWER(tipo) IN ('total', 'mixto', 'capital_interes') THEN COALESCE(monto_capital, 0)
+                    WHEN LOWER(tipo) IN ('total', 'mixto', 'capital_interes') THEN
+                    COALESCE(monto_capital, 0)
                     ELSE 0
                 END), 0) as capital_pagado
             FROM abonos
@@ -336,7 +360,9 @@ class FinancialService:
         capital_pagado = Decimal(str(row[0] or 0))
 
         # Obtener capital condonado desde prestamos
-        from app.infrastructure.database.repositories.loan import get_loan_repository
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
 
         condonaciones = get_loan_repository().get_condonations(prestamo_id)
         capital_condonado = condonaciones.get("capital", Decimal("0"))
@@ -357,14 +383,16 @@ class FinancialService:
         Calcula el interés corriente pendiente con precisión por períodos.
 
         Lógica:
-        1. Por cada período entre abonos, calcular días × capital pendiente × tasa diaria.
+        1. Por cada período entre abonos, calcular días × capital pendiente × tasa
+        diaria.
         2. Sumar todos los intereses generados.
-        3. Restar intereses ya pagados y condonaciones registradas en la tabla préstamos.
+        3. Restar intereses ya pagados y condonaciones registradas en la tabla
+        préstamos.
         """
         # Obtener todos los abonos ordenados por fecha
         query_abonos = """
             SELECT fecha, tipo, monto, monto_capital, monto_interes
-            FROM abonos 
+            FROM abonos
             WHERE prestamo_id = ?
             ORDER BY fecha, id
         """
@@ -413,7 +441,9 @@ class FinancialService:
             interes_total_generado += capital_actual * tasa_diaria * Decimal(str(dias))
 
         # Obtener condonación desde la tabla prestamos (Centralizado en LoanRepository)
-        from app.infrastructure.database.repositories.loan import get_loan_repository
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
 
         condonaciones = get_loan_repository().get_condonations(prestamo_id)
         interes_condonado = condonaciones.get("interes_corriente", Decimal("0"))
@@ -423,7 +453,8 @@ class FinancialService:
             interes_total_generado - interes_total_pagado - interes_condonado
         )
 
-        # EDGE CASE DEL MONOLÍTICO: Si el interés calculado es <= 0 pero hay capital pendiente,
+        # EDGE CASE DEL MONOLÍTICO: Si el interés calculado es <= 0 pero hay capital
+        # pendiente,
         # significa que se pagó más interés del generado (prepago). En este caso,
         # calcular solo el interés desde el último pago.
         if interes_pendiente <= 0 and capital_actual > Decimal("0.10"):
@@ -453,8 +484,8 @@ class FinancialService:
         """
         # Obtener fecha del último abono de interés o total
         query = """
-            SELECT MAX(fecha) 
-            FROM abonos 
+            SELECT MAX(fecha)
+            FROM abonos
             WHERE prestamo_id = ? AND tipo IN ('interes', 'total', 'capital_interes')
         """
         row = execute_query(query, (prestamo_id,), one=True)
@@ -494,7 +525,9 @@ class FinancialService:
         """
         row = execute_query(query, (prestamo_id,), one=True)
         if row:
-            from app.infrastructure.database.repositories.loan import LoanRepository
+            from app.infrastructure.database.repositories.loan import (
+                LoanRepository,
+            )
 
             repo = LoanRepository()
             return repo._row_to_entity(row)
@@ -551,7 +584,8 @@ class FinancialService:
         month = month % 12 + 1
         day = fecha_base.day
 
-        # Ajustar si el mes destino tiene menos días (ej: 31 de enero -> 28/29 de febrero)
+        # Ajustar si el mes destino tiene menos días (ej: 31 de enero -> 28/29 de
+        # febrero)
         import calendar
 
         last_day = calendar.monthrange(year, month)[1]
@@ -585,7 +619,9 @@ class FinancialService:
         # Preparar cuota fija si es sistema francés
         cuota_fija = None
         if tipo == "francesa":
-            cuota_fija = self.calcular_cuota_fija(monto, tasa_interes, num_cuotas, frecuencia)
+            cuota_fija = self.calcular_cuota_fija(
+                monto, tasa_interes, num_cuotas, frecuencia
+            )
         else:
             capital_periodo = (monto / Decimal(str(num_cuotas))).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -676,7 +712,9 @@ class FinancialService:
         """
         Condona intereses corrientes de un préstamo.
         """
-        from app.infrastructure.database.repositories.loan import get_loan_repository
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
 
         repo = get_loan_repository()
 
@@ -704,7 +742,9 @@ class FinancialService:
         """
         Condona capital de un préstamo.
         """
-        from app.infrastructure.database.repositories.loan import get_loan_repository
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
 
         repo = get_loan_repository()
 
@@ -730,7 +770,9 @@ class FinancialService:
         """
         Elimina las condonaciones registradas.
         """
-        from app.infrastructure.database.repositories.loan import get_loan_repository
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
 
         repo = get_loan_repository()
 
@@ -795,7 +837,9 @@ class FinancialService:
         from app.infrastructure.database.repositories.payment import (
             get_payment_repository,
         )
-        from app.infrastructure.database.repositories.loan import get_loan_repository
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
 
         payment_repo = get_payment_repository()
         loan_repo = get_loan_repository()
@@ -809,7 +853,7 @@ class FinancialService:
         if tipo == "total" or tipo == "mixto":
             distribucion = self.distribuir_pago(prestamo_id, monto, fecha)
             if not observaciones:
-                observaciones = f"Distribución automática: Capital ${distribucion['capital']:,.2f}, Interés ${distribucion['interes']:,.2f}"
+                observaciones = f"Distribución automática: Capital ${distribucion['capital']:,.2f}, Interés ${distribucion['interes']:,.2f}"  # noqa: E501
         elif tipo == "capital":
             distribucion["capital"] = monto
         elif tipo == "interes":
@@ -828,7 +872,10 @@ class FinancialService:
 
         # Invalidar caché de estadísticas después de cada abono
         try:
-            from app.domain.services.statistics import invalidar_cache_estadisticas
+            from app.domain.services.statistics import (
+                invalidar_cache_estadisticas,
+            )
+
             invalidar_cache_estadisticas()
         except ImportError:
             pass  # Cache no disponible
@@ -838,6 +885,61 @@ class FinancialService:
             loan_repo.mark_as_paid(prestamo_id)
 
         return abono_id
+
+    def eliminar_abono(self, abono_id: int) -> bool:
+        """
+        Elimina un abono y reactiva el préstamo si es necesario.
+        """
+        from app.infrastructure.database.repositories.payment import (
+            get_payment_repository,
+        )
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
+
+        payment_repo = get_payment_repository()
+        loan_repo = get_loan_repository()
+
+        abono = payment_repo.get_by_id(abono_id)
+        if not abono:
+            return False
+
+        prestamo_id = abono.prestamo_id
+        prestamo = loan_repo.get_by_id(prestamo_id)
+
+        # Eliminar el abono
+        if payment_repo.delete(abono_id):
+            # Si el préstamo estaba en estado pagado y ahora tiene saldo pendiente,
+            # reactivarlo
+            if prestamo and prestamo.estado == EstadoPrestamo.PAGADO:
+                saldo = self.calcular_saldo_total(prestamo_id)
+                if saldo.total >= Decimal("0.10"):
+                    loan_repo.update_status(prestamo_id, EstadoPrestamo.ACTIVO)
+
+            # Invalidar cachés
+            try:
+                from app.services.cache_service import (
+                    invalidate_dashboard_cache,
+                    invalidate_loan_cache,
+                )
+
+                invalidate_dashboard_cache()
+                invalidate_loan_cache(prestamo_id)
+            except ImportError:
+                pass
+
+            try:
+                from app.domain.services.statistics import (
+                    invalidar_cache_estadisticas,
+                )
+
+                invalidar_cache_estadisticas()
+            except ImportError:
+                pass
+
+            return True
+
+        return False
 
 
 # =============================================================================
