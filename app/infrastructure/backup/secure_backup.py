@@ -206,7 +206,7 @@ class SecureBackupManager:
             for (table_name,) in tables:
                 try:
                     # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
-                    # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+                    # noqa: E501  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
                     cursor.execute(f"SELECT COUNT(*) FROM `{table_name}`")
                     count = cursor.fetchone()[0]
                     total_records += count
@@ -338,7 +338,7 @@ class SecureBackupManager:
                 "error": (
                     None
                     if is_valid
-                    else f"Integrity check failed: {result[0] if result else 'Unknown error'}"
+                    else f"Integrity check failed: {result[0] if result else 'Unknown error'}"  # noqa: E501
                 ),
             }
 
@@ -444,7 +444,7 @@ class SecureBackupManager:
                 "total_backups": len(backups),
                 "total_size_bytes": total_size,
                 "total_size_mb": round(total_size / (1024 * 1024), 2),
-                "oldest_backup": backups[-1]["created_at"] if backups else None,
+                "oldest_backup": (backups[-1]["created_at"] if backups else None),
                 "newest_backup": backups[0]["created_at"] if backups else None,
                 "average_size_mb": (
                     round(total_size / len(backups) / (1024 * 1024), 2)

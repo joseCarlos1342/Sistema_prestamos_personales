@@ -67,7 +67,11 @@ class SecurityMonitor:
         self._load_security_state()
 
     def analyze_login_attempt(
-        self, user_id: str, ip_address: str, success: bool, user_agent: str = None
+        self,
+        user_id: str,
+        ip_address: str,
+        success: bool,
+        user_agent: str = None,
     ) -> List[SecurityAlert]:
         """
         Analiza un intento de login y detecta anomalías.
@@ -153,7 +157,7 @@ class SecurityMonitor:
                     timestamp=now,
                     threat_level=ThreatLevel.HIGH,
                     alert_type="brute_force_attack",
-                    description=f"Ataque de fuerza bruta detectado desde IP {ip_address}",
+                    description=f"Ataque de fuerza bruta detectado desde IP {ip_address}",  # noqa: E501
                     details={
                         "failed_attempts": recent_failures_ip,
                         "time_window_minutes": self.config[
@@ -215,7 +219,7 @@ class SecurityMonitor:
                         timestamp=now,
                         threat_level=ThreatLevel.MEDIUM,
                         alert_type="user_agent_rotation",
-                        description=f"Rotación sospechosa de User Agents desde IP {ip_address}",
+                        description=f"Rotación sospechosa de User Agents desde IP {ip_address}",  # noqa: E501
                         details={
                             "unique_user_agents": len(user_agents_from_ip),
                             "user_agents": list(user_agents_from_ip)[
@@ -252,7 +256,7 @@ class SecurityMonitor:
                         timestamp=now,
                         threat_level=ThreatLevel.MEDIUM,
                         alert_type="excessive_concurrent_sessions",
-                        description=f"Usuario {user_id} tiene {active_sessions} sesiones activas",
+                        description=f"Usuario {user_id} tiene {active_sessions} sesiones activas",  # noqa: E501
                         details={
                             "active_sessions": active_sessions,
                             "session_ips": list(
@@ -293,8 +297,11 @@ class SecurityMonitor:
                         timestamp=now,
                         threat_level=ThreatLevel.LOW,
                         alert_type="unusual_time_login",
-                        description=f"Login fuera de horario habitual: {now.strftime('%H:%M')}",
-                        details={"login_hour": hour, "is_weekend": now.weekday() >= 5},
+                        description=f"Login fuera de horario habitual: {now.strftime('%H:%M')}",  # noqa: E501
+                        details={
+                            "login_hour": hour,
+                            "is_weekend": now.weekday() >= 5,
+                        },
                         user_id=user_id,
                         ip_address=ip_address,
                     )
@@ -303,7 +310,11 @@ class SecurityMonitor:
         return alerts
 
     def register_user_session(
-        self, user_id: str, session_token: str, ip_address: str, user_agent: str = None
+        self,
+        user_id: str,
+        session_token: str,
+        ip_address: str,
+        user_agent: str = None,
     ) -> None:
         """Registra una nueva sesión de usuario."""
         if user_id not in self.user_sessions:
@@ -338,10 +349,6 @@ class SecurityMonitor:
     ) -> List[SecurityAlert]:
         """Analiza la tasa de requests para detectar abuso."""
         alerts = []
-        now = datetime.now()
-
-        # Implementación básica - en producción usaríamos Redis o similar
-        rate_key = f"rate_{ip_address}_{user_id}"
 
         # Por simplicidad, solo alertar si detectamos patrones evidentemente sospechosos
         # En una implementación completa, mantendríamos contadores en tiempo real

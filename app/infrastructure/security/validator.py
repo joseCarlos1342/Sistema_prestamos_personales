@@ -7,6 +7,7 @@ import os
 import sys
 from datetime import datetime
 import secrets
+from app.core.config import get_config
 
 
 class SecurityValidator:
@@ -50,7 +51,13 @@ class SecurityValidator:
             )
 
         # Verificar si es predeterminada
-        weak_patterns = ["predeterminada", "cambiar", "default", "example", "123"]
+        weak_patterns = [
+            "predeterminada",
+            "cambiar",
+            "default",
+            "example",
+            "123",
+        ]
         if any(pattern in secret_key.lower() for pattern in weak_patterns):
             self.issues.append(
                 "SECRET_KEY usa valores por defecto - CAMBIAR INMEDIATAMENTE"
@@ -125,7 +132,7 @@ class SecurityValidator:
 
                 if file_name == ".env" and permissions not in ["600", "400"]:
                     self.warnings.append(
-                        f"Archivo {file_name} permisos: {permissions} (recomendado: 600)"
+                        f"Archivo {file_name} permisos: {permissions} (recomendado: 600)"  # noqa: E501
                     )
                 elif permissions.endswith("7"):  # Ejecutable para otros
                     self.warnings.append(
@@ -159,17 +166,15 @@ class SecurityValidator:
     def _get_config_secret(self):
         """Obtiene SECRET_KEY del archivo de configuración."""
         try:
-            import config
-
-            config_obj = config.get_config()
+            config_obj = get_config()
             return getattr(config_obj, "SECRET_KEY", None)
-        except:
+        except (ImportError, AttributeError, TypeError):
             return None
 
     def generate_secure_key(self):
         """Genera una SECRET_KEY segura."""
         secure_key = secrets.token_hex(32)
-        print(f"\n🔑 SECRET_KEY segura generada:")
+        print("\n🔑 SECRET_KEY segura generada:")
         print(f"SECRET_KEY={secure_key}")
         print("[WARN] Copiar esta clave a las variables de entorno")
         return secure_key
@@ -195,7 +200,7 @@ class SecurityValidator:
             for i, rec in enumerate(self.recommendations, 1):
                 print(f"  {i}. [REC] {rec}")
 
-        print(f"\n[SUMMARY] RESUMEN:")
+        print("\n[SUMMARY] RESUMEN:")
         print(f"  • Problemas críticos: {len(self.issues)}")
         print(f"  • Advertencias: {len(self.warnings)}")
         print(f"  • Recomendaciones: {len(self.recommendations)}")

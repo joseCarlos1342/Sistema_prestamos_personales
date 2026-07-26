@@ -5,6 +5,7 @@ Maneja login, logout y sesiones seguras.
 
 import bcrypt
 import sqlite3
+import time
 from datetime import datetime, timedelta
 from functools import wraps
 from typing import Tuple
@@ -38,7 +39,7 @@ class AuthManager:
             self._init_auth_tables(create_default_admin=create_default_admin)
 
     def _get_connection(self):
-        """Obtiene una conexión SQLite con configuración optimizada para concurrencia."""
+        """Obtiene una conexión SQLite optimizada para concurrencia."""
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.execute("PRAGMA busy_timeout = 30000")
         conn.execute(
@@ -243,7 +244,8 @@ class AuthManager:
                     )
                     return (
                         False,
-                        f"Cuenta bloqueada. Intente en {remaining.seconds // 60} minutos",
+                        f"Cuenta bloqueada. Intente en {remaining.seconds // 60} "
+                        "minutos",
                     )
 
             # Verificar contraseña
@@ -252,7 +254,8 @@ class AuthManager:
                 cursor.execute(
                     """
                     UPDATE usuarios
-                    SET failed_attempts = 0, locked_until = NULL, last_login = CURRENT_TIMESTAMP
+                    SET failed_attempts = 0, locked_until = NULL,
+                        last_login = CURRENT_TIMESTAMP
                     WHERE id = ?
                 """,
                     (user_id,),
@@ -303,7 +306,8 @@ class AuthManager:
                 else:
                     return (
                         False,
-                        f"Credenciales inválidas (intentos restantes: {5 - new_attempts})",
+                        f"Credenciales inválidas (intentos restantes: "
+                        f"{5 - new_attempts})",
                     )
         finally:
             conn.close()
@@ -706,26 +710,41 @@ def login_required(f):
                 if not result:
                     # Sesión desactivada remotamente
                     flash(
-                        f"DEBUG: Token buscado en BD no existe o está inactivo: {session_token[:15]}...",
+                        "DEBUG: Token buscado en BD no existe o está inactivo: "
+                        f"{session_token[:15]}...",
                         "warning",
                     )
                     session.clear()
                     flash(
-                        "Su sesión ha sido cerrada remotamente por motivos de seguridad",
+                        "Su sesión ha sido cerrada remotamente por motivos de "
+                        "seguridad",
                         "warning",
                     )
                     return redirect(url_for("auth.login"))
 
-                # Actualizar última actividad
-                now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                execute_write(
-                    """
-                    UPDATE active_sessions
-                    SET last_seen = ?
-                    WHERE session_token = ? AND is_active = 1
-                """,
-                    (now, session_token),
-                )
+                # La validación sigue ocurriendo en cada request, pero no es
+                # necesario escribir la actividad de sesión por cada asset o
+                # petición AJAX. Cinco minutos conservan una señal útil y
+                # reducen la contención del único escritor SQLite.
+                current_time = time.time()
+                try:
+                    last_activity_write = float(
+                        session.get("_last_activity_write", 0)
+                    )
+                except (TypeError, ValueError):
+                    last_activity_write = 0
+
+                if current_time - last_activity_write >= 300:
+                    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    execute_write(
+                        """
+                        UPDATE active_sessions
+                        SET last_seen = ?
+                        WHERE session_token = ? AND is_active = 1
+                    """,
+                        (now, session_token),
+                    )
+                    session["_last_activity_write"] = current_time
             except Exception as e:
                 print(f"[WARNING] Error verificando sesión activa: {e}")
 
@@ -750,7 +769,8 @@ def init_auth(app):
             initialize_tables=app.config.get("AUTO_INIT_DATABASE", True),
         )
         print(
-            f"[INFO] Sistema de autenticación inicializado correctamente con BD: {database_path}"
+            "[INFO] Sistema de autenticación inicializado correctamente con BD: "
+            f"{database_path}"
         )
         return auth_manager
     except Exception as e:

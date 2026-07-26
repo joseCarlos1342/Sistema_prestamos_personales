@@ -70,7 +70,7 @@ def check_python_version():
         return True
     else:
         print_error(
-            f"Python {version.major}.{version.minor}.{version.micro} - Se requiere Python 3.8+"
+            f"Python {version.major}.{version.minor}.{version.micro} - Se requiere Python 3.8+"  # noqa: E501
         )
         return False
 
@@ -81,7 +81,10 @@ def check_required_files():
 
     required_files = [
         ("app.py", "Punto de entrada"),
-        ("app/infrastructure/database/compat.py", "Compatibilidad Base de datos"),
+        (
+            "app/infrastructure/database/compat.py",
+            "Compatibilidad Base de datos",
+        ),
         ("app/__init__.py", "Application Factory"),
         ("app/blueprints/__init__.py", "Registro de Blueprints"),
         ("app/infrastructure/security/auth.py", "Autenticación"),
@@ -308,7 +311,7 @@ def get_module_version(module_name):
         if hasattr(module, "__version__"):
             return module.__version__
         return "instalado"
-    except:
+    except (ImportError, AttributeError):
         return "NO INSTALADO"
 
 

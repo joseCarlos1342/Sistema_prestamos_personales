@@ -3,10 +3,17 @@ Middleware de seguridad para agregar headers de protección y otras medidas.
 """
 
 from functools import wraps
-from flask import request
+from flask import current_app, request
 import sqlite3
+import threading
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta
+
+
+_DECORATOR_RATE_LIMITS = defaultdict(list)
+_DECORATOR_RATE_LIMITS_LOCK = threading.RLock()
+_SHARED_RATE_LIMIT_PATHS = set()
 
 
 class SecurityMiddleware:
@@ -35,16 +42,16 @@ class SecurityMiddleware:
             # Permite: Google Fonts, HTMX, Chart.js, PWA y Dropbox backups
             csp = (
                 "default-src 'self'; "
-                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com https://cdn.jsdelivr.net https://npmcdn.com; "
-                "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com https://cdn.jsdelivr.net https://npmcdn.com; "
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://npmcdn.com https://cdnjs.cloudflare.com; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com https://cdn.jsdelivr.net https://npmcdn.com; "  # noqa: E501
+                "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com https://cdn.jsdelivr.net https://npmcdn.com; "  # noqa: E501
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://npmcdn.com https://cdnjs.cloudflare.com; "  # noqa: E501
                 "img-src 'self' data: blob:; "
-                "font-src 'self' data: https://fonts.gstatic.com https://*.gstatic.com; "
+                "font-src 'self' data: https://fonts.gstatic.com https://*.gstatic.com; "  # noqa: E501
                 "connect-src 'self' "
-                    "https://fonts.googleapis.com https://*.googleapis.com "
-                    "https://fonts.gstatic.com https://*.gstatic.com "
-                    "https://unpkg.com https://cdn.jsdelivr.net https://npmcdn.com https://cdnjs.cloudflare.com "
-                    "https://api.dropboxapi.com https://content.dropboxapi.com; "
+                "https://fonts.googleapis.com https://*.googleapis.com "
+                "https://fonts.gstatic.com https://*.gstatic.com "
+                "https://unpkg.com https://cdn.jsdelivr.net https://npmcdn.com https://cdnjs.cloudflare.com "  # noqa: E501
+                "https://api.dropboxapi.com https://content.dropboxapi.com; "
                 "worker-src 'self' blob:; "
                 "manifest-src 'self'; "
                 "frame-ancestors 'none'; "
@@ -92,8 +99,30 @@ class SecurityMiddleware:
                     "max-age=31536000; includeSubDomains; preload"
                 )
 
-            # Prevenir caching de páginas sensibles
-            if request.endpoint and "login" not in request.endpoint:
+            # Los assets públicos deben poder reutilizarse entre navegaciones.
+            # Las respuestas HTML/API siguen siendo privadas porque pueden
+            # contener información financiera o dependiente de la sesión.
+            is_static_asset = request.endpoint == "static" or request.path.startswith(
+                "/static/"
+            )
+            is_pwa_metadata = request.path in {"/sw.js", "/manifest.json"}
+
+            if is_static_asset:
+                if request.args.get("v") or request.path.startswith("/static/dist/"):
+                    response.headers["Cache-Control"] = (
+                        "public, max-age=31536000, immutable"
+                    )
+                else:
+                    response.headers["Cache-Control"] = "public, max-age=3600"
+                response.headers.pop("Pragma", None)
+                response.headers.pop("Expires", None)
+            elif is_pwa_metadata:
+                # El navegador debe revalidar el SW y el manifest para detectar
+                # nuevas versiones, pero puede conservar la respuesta en caché.
+                response.headers["Cache-Control"] = "no-cache"
+                response.headers.pop("Pragma", None)
+                response.headers.pop("Expires", None)
+            else:
                 response.headers["Cache-Control"] = (
                     "no-cache, no-store, must-revalidate"
                 )
@@ -109,7 +138,7 @@ class SecurityMiddleware:
         def rate_limit():
             # Solo aplicar a rutas sensibles
             sensitive_endpoints = ["login", "forgot_password", "auth.login"]
-            
+
             if request.endpoint in sensitive_endpoints:
                 ip = request.environ.get("HTTP_X_REAL_IP", request.remote_addr)
                 now = datetime.now()
@@ -117,15 +146,15 @@ class SecurityMiddleware:
                 # Limpiar requests antiguos (más de 1 hora)
                 cutoff = now - timedelta(hours=1)
                 self.rate_limiter[ip] = [
-                    req_time for req_time in self.rate_limiter[ip] 
-                    if req_time > cutoff
+                    req_time for req_time in self.rate_limiter[ip] if req_time > cutoff
                 ]
 
                 # Rate limiting ESTRICTO para auth: 10 intentos cada 15 minutos
                 # Esto previene ataques de fuerza bruta
                 recent_cutoff = now - timedelta(minutes=15)
                 recent_requests = [
-                    req_time for req_time in self.rate_limiter[ip] 
+                    req_time
+                    for req_time in self.rate_limiter[ip]
                     if req_time > recent_cutoff
                 ]
 
@@ -138,12 +167,12 @@ class SecurityMiddleware:
                         oldest_req + timedelta(minutes=15) - now
                     ).total_seconds()
                     g.retry_after = max(int(time_remaining), 60)
-                    
+
                     # Log del intento bloqueado
                     self.log_security_event(
                         "RATE_LIMIT_EXCEEDED",
                         f"IP {ip} bloqueada por exceder límite de intentos",
-                        success=False
+                        success=False,
                     )
                     abort(429)  # Too Many Requests
 
@@ -160,20 +189,85 @@ class SecurityMiddleware:
                 cursor = conn.cursor()
                 cursor.execute(
                     """
-                    INSERT INTO security_logs (user_id, action, ip_address, user_agent, success, details)
+                    INSERT INTO security_logs (
+                        user_id, action, ip_address, user_agent, success,
+                        details
+                    )
                     VALUES (?, ?, ?, ?, ?, ?)
                 """,
                     (None, event_type, ip, user_agent, success, details),
                 )
                 conn.commit()
-        except Exception as e:
+        except (OSError, sqlite3.Error):
             # No fallar si no se puede registrar el log
             pass
 
 
-def rate_limit(max_requests=30, window_minutes=15, per_user=False):
+def _consume_shared_rate_limit(identifier, endpoint, max_requests, window_minutes):
+    """Consume un intento de rate limit en SQLite para endpoints de auth."""
+    database_path = current_app.config.get("DATABASE_PATH", "database.sqlite")
+    now = time.time()
+    cutoff = now - (window_minutes * 60)
+
+    if database_path not in _SHARED_RATE_LIMIT_PATHS:
+        with _DECORATOR_RATE_LIMITS_LOCK:
+            if database_path not in _SHARED_RATE_LIMIT_PATHS:
+                with sqlite3.connect(database_path, timeout=2) as connection:
+                    connection.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS rate_limit_events (
+                            identifier TEXT NOT NULL,
+                            endpoint TEXT NOT NULL,
+                            created_at REAL NOT NULL
+                        )
+                        """
+                    )
+                    connection.execute(
+                        """
+                        CREATE INDEX IF NOT EXISTS idx_rate_limit_events_lookup
+                        ON rate_limit_events (identifier, endpoint, created_at)
+                        """
+                    )
+                _SHARED_RATE_LIMIT_PATHS.add(database_path)
+
+    with sqlite3.connect(database_path, timeout=2) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute(
+            """
+            DELETE FROM rate_limit_events
+            WHERE identifier = ? AND endpoint = ? AND created_at <= ?
+            """,
+            (identifier, endpoint, cutoff),
+        )
+        row = connection.execute(
+            """
+            SELECT COUNT(*), MIN(created_at)
+            FROM rate_limit_events
+            WHERE identifier = ? AND endpoint = ?
+            """,
+            (identifier, endpoint),
+        ).fetchone()
+        if row[0] >= max_requests:
+            oldest = row[1] or now
+            return max(int(oldest + window_minutes * 60 - now), 10)
+
+        connection.execute(
+            """
+            INSERT INTO rate_limit_events (identifier, endpoint, created_at)
+            VALUES (?, ?, ?)
+            """,
+            (identifier, endpoint, now),
+        )
+    return None
+
+
+def rate_limit(max_requests=30, window_minutes=15, per_user=False, shared=False):
     """
     Decorador para rate limiting en rutas específicas.
+
+    El estado es local al worker para evitar I/O en cada request. El despliegue
+    objetivo usa un único worker; en múltiples workers debe colocarse un límite
+    compartido delante de la aplicación (proxy/WAF o almacenamiento central).
 
     Args:
         max_requests: Máximo número de requests
@@ -194,62 +288,50 @@ def rate_limit(max_requests=30, window_minutes=15, per_user=False):
                 ip = _obtener_ip_segura(request)
                 identifier = f"ip_{ip.replace('.', '_').replace(':', '_')}"
 
-            # Sistema de rate limiting mejorado
-            import os
-            import json
-            from datetime import datetime, timedelta
-
-            rate_limit_file = f"rate_limit_{identifier}_{f.__name__}.json"
-            rate_limit_path = os.path.join(
-                os.path.dirname(__file__), "temp", rate_limit_file
-            )
-
-            # Crear directorio temp si no existe
-            os.makedirs(os.path.dirname(rate_limit_path), exist_ok=True)
-
             now = datetime.now()
             cutoff = now - timedelta(minutes=window_minutes)
+            rate_limit_key = (identifier, f.__name__)
 
-            # Leer requests existentes
-            requests = []
-            if os.path.exists(rate_limit_path):
-                try:
-                    with open(rate_limit_path, "r") as file:
-                        data = json.load(file)
-                        requests = [
-                            datetime.fromisoformat(req_time)
-                            for req_time in data
-                            if datetime.fromisoformat(req_time) > cutoff
-                        ]
-                except:
-                    pass
-
-            # Verificar límite
-            if len(requests) >= max_requests:
+            if shared:
                 from flask import abort, g
 
-                # Calcular tiempo hasta que expire el primer request (el más viejo en la ventana)
-                if requests:
-                    oldest_request = min(requests)
-                    time_remaining = (
-                        oldest_request + timedelta(minutes=window_minutes) - now
-                    ).total_seconds()
-                    g.retry_after = max(
-                        int(time_remaining), 10
-                    )  # Al menos 10 segundos para evitar loops instantáneos
-                else:
-                    g.retry_after = 60
-                abort(429)
+                retry_after = _consume_shared_rate_limit(
+                    identifier, f.__name__, max_requests, window_minutes
+                )
+                if retry_after is not None:
+                    g.retry_after = retry_after
+                    abort(429)
+            else:
+                with _DECORATOR_RATE_LIMITS_LOCK:
+                    requests = [
+                        request_time
+                        for request_time in _DECORATOR_RATE_LIMITS[rate_limit_key]
+                        if request_time > cutoff
+                    ]
 
-            # Registrar este request
-            requests.append(now)
+                    if len(requests) >= max_requests:
+                        from flask import abort, g
 
-            # Guardar requests actualizados
-            try:
-                with open(rate_limit_path, "w") as file:
-                    json.dump([req.isoformat() for req in requests], file)
-            except:
-                pass
+                        oldest_request = min(requests)
+                        time_remaining = (
+                            oldest_request + timedelta(minutes=window_minutes) - now
+                        ).total_seconds()
+                        g.retry_after = max(int(time_remaining), 10)
+                        abort(429)
+
+                    requests.append(now)
+                    _DECORATOR_RATE_LIMITS[rate_limit_key] = requests
+
+                    # Evitar que IPs/usuarios efímeros acumulen claves indefinidamente.
+                    if len(_DECORATOR_RATE_LIMITS) > 1024:
+                        stale_before = now - timedelta(hours=1)
+                        stale_keys = [
+                            key
+                            for key, timestamps in _DECORATOR_RATE_LIMITS.items()
+                            if not timestamps or max(timestamps) <= stale_before
+                        ]
+                        for stale_key in stale_keys:
+                            del _DECORATOR_RATE_LIMITS[stale_key]
 
             return f(*args, **kwargs)
 
@@ -337,7 +419,9 @@ def _obtener_ip_segura(request) -> str:
 
 def rate_limit_auth(max_requests=5, window_minutes=5):
     """Rate limiting estricto para endpoints de autenticación."""
-    return rate_limit(max_requests, window_minutes, per_user=False)
+    return rate_limit(
+        max_requests, window_minutes, per_user=False, shared=True
+    )
 
 
 def rate_limit_api(max_requests=100, window_minutes=15):
@@ -384,7 +468,7 @@ def validate_csrf_token(f):
                 # Validar token usando Flask-WTF
                 validate_csrf(token)
 
-            except Exception as e:
+            except Exception:
                 flash(
                     "Sesión de seguridad inválida. Por favor, intente de nuevo.",
                     "danger",

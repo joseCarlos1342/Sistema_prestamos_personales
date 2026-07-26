@@ -173,7 +173,7 @@ class AuditSystem:
 
                 # Índices para performance
                 cursor.execute(
-                    "CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_events(timestamp)"
+                    "CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_events(timestamp)"  # noqa: E501
                 )
                 cursor.execute(
                     "CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_events(user_id)"
@@ -182,10 +182,10 @@ class AuditSystem:
                     "CREATE INDEX IF NOT EXISTS idx_audit_level ON audit_events(level)"
                 )
                 cursor.execute(
-                    "CREATE INDEX IF NOT EXISTS idx_audit_category ON audit_events(category)"
+                    "CREATE INDEX IF NOT EXISTS idx_audit_category ON audit_events(category)"  # noqa: E501
                 )
                 cursor.execute(
-                    "CREATE INDEX IF NOT EXISTS idx_audit_fingerprint ON audit_events(fingerprint)"
+                    "CREATE INDEX IF NOT EXISTS idx_audit_fingerprint ON audit_events(fingerprint)"  # noqa: E501
                 )
 
                 conn.commit()
@@ -292,9 +292,7 @@ class AuditSystem:
 
     def _generate_fingerprint(self, event: AuditEvent) -> str:
         """Genera un fingerprint único para el evento."""
-        fingerprint_data = (
-            f"{event.user_id}:{event.action}:{event.resource}:{event.ip_address}"
-        )
+        fingerprint_data = f"{event.user_id}:{event.action}:{event.resource}:{event.ip_address}"  # noqa: E501
         return hashlib.sha256(fingerprint_data.encode()).hexdigest()[:16]
 
     def log_event(
@@ -319,7 +317,7 @@ class AuditSystem:
         """
         try:
             # Crear evento
-            event_id = f"audit_{int(time.time() * 1000)}_{hashlib.md5(os.urandom(8)).hexdigest()[:8]}"
+            event_id = f"audit_{int(time.time() * 1000)}_{hashlib.md5(os.urandom(8)).hexdigest()[:8]}"  # noqa: E501
             now = datetime.now(timezone.utc)
 
             event = AuditEvent(
@@ -445,7 +443,7 @@ class AuditSystem:
                         (
                             date_str,
                             1 if event.level == AuditLevel.CRITICAL else 0,
-                            1 if event.category == ActionCategory.SECURITY else 0,
+                            (1 if event.category == ActionCategory.SECURITY else 0),
                             (
                                 1
                                 if "login" in event.action and event.result == "failure"
@@ -551,7 +549,13 @@ class AuditSystem:
                             occurrence_count, risk_level
                         ) VALUES (?, ?, ?, ?, 1, ?)
                     """,
-                        (pattern_type, encrypted_pattern, now, now, risk_level),
+                        (
+                            pattern_type,
+                            encrypted_pattern,
+                            now,
+                            now,
+                            risk_level,
+                        ),
                     )
 
                 conn.commit()
@@ -608,7 +612,9 @@ class AuditSystem:
                     LIMIT ?
                 """
 
-                cursor.execute(query, params)  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query
+                cursor.execute(
+                    query, params
+                )  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query  # noqa: E501
                 rows = cursor.fetchall()
 
                 # Procesar resultados
@@ -772,7 +778,7 @@ class AuditSystem:
             }
 
             print(
-                f"[INFO] Limpieza de auditoría completada - Eventos: {deleted_events}, Patrones: {deleted_patterns}"
+                f"[INFO] Limpieza de auditoría completada - Eventos: {deleted_events}, Patrones: {deleted_patterns}"  # noqa: E501
             )
             return result
 

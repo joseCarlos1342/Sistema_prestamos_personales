@@ -179,13 +179,17 @@ def gestion_usuarios():
 def security_backup_panel():
     """Panel de gestión de backups seguros cifrados."""
     try:
-        from app.infrastructure.backup.secure_backup import get_secure_backup_manager
+        from app.infrastructure.backup.secure_backup import (
+            get_secure_backup_manager,
+        )
 
         backup_manager = get_secure_backup_manager()
         secure_backups = backup_manager.list_secure_backups()
         stats = backup_manager.get_backup_statistics()
         return render_template(
-            "admin/secure_backup_panel.html", backups=secure_backups, stats=stats
+            "admin/secure_backup_panel.html",
+            backups=secure_backups,
+            stats=stats,
         )
     except Exception as e:
         flash(f"Error: {e}", "error")
@@ -199,7 +203,9 @@ def security_create_backup():
     """Crea un nuevo backup seguro."""
     log_repo = get_log_repository()
     try:
-        from app.infrastructure.backup.secure_backup import get_secure_backup_manager
+        from app.infrastructure.backup.secure_backup import (
+            get_secure_backup_manager,
+        )
 
         result = get_secure_backup_manager().create_secure_backup(
             include_metadata=request.form.get("include_metadata") == "on",
@@ -222,7 +228,9 @@ def restore_secure_backup():
     """Restaurar desde un backup seguro cifrado."""
     log_repo = get_log_repository()
     try:
-        from app.infrastructure.backup.secure_backup import get_secure_backup_manager
+        from app.infrastructure.backup.secure_backup import (
+            get_secure_backup_manager,
+        )
 
         backup_manager = get_secure_backup_manager()
 
@@ -231,7 +239,10 @@ def restore_secure_backup():
         confirm_restore = request.form.get("confirm_restore", "").strip().upper()
 
         if confirm_restore != "RESTAURAR":
-            flash("Confirmación incorrecta. Escriba RESTAURAR para confirmar", "error")
+            flash(
+                "Confirmación incorrecta. Escriba RESTAURAR para confirmar",
+                "error",
+            )
             return redirect(url_for("admin.security_backup_panel"))
 
         if not backup_filename:
@@ -259,7 +270,9 @@ def delete_secure_backup():
     """Eliminar un backup seguro cifrado."""
     log_repo = get_log_repository()
     try:
-        from app.infrastructure.backup.secure_backup import get_secure_backup_manager
+        from app.infrastructure.backup.secure_backup import (
+            get_secure_backup_manager,
+        )
 
         backup_manager = get_secure_backup_manager()
 
@@ -382,7 +395,10 @@ def audit_cleanup():
 
         if result:
             deleted = result.get("deleted_events", 0)
-            flash(f"Limpieza completada. Eventos eliminados: {deleted}", "success")
+            flash(
+                f"Limpieza completada. Eventos eliminados: {deleted}",
+                "success",
+            )
             log_repo.registrar("AUDIT_CLEANUP", f"Eliminados: {deleted}")
         else:
             flash("No se eliminaron elementos.", "warning")
@@ -399,7 +415,7 @@ def audit_cleanup():
 @bp.route("/security/logs")
 @login_required
 def security_logs():
-    """Centro de Auditoría Unificado - Fusiona logs de seguridad y acciones del sistema."""
+    """Centro de Auditoría Unificado - Fusiona logs de seguridad y acciones del sistema."""  # noqa: E501
     from app.infrastructure.security.auth import get_auth_manager
 
     page = int(request.args.get("page", 1))
@@ -593,7 +609,7 @@ def security_sessions():
                 ),
                 "created_friendly": created_friendly,
                 "is_current": s.get("session_token") == current_token,
-                "session_type": "Persistente" if s.get("remember_me") else "Normal",
+                "session_type": ("Persistente" if s.get("remember_me") else "Normal"),
                 "remember_me": s.get("remember_me", False),
             }
         )
@@ -616,7 +632,8 @@ def logout_remote_session(session_token):
 
         # Desactivar sesión (marcando como inactiva o eliminando)
         execute_write(
-            "DELETE FROM active_sessions WHERE session_token = ?", (session_token,)
+            "DELETE FROM active_sessions WHERE session_token = ?",
+            (session_token,),
         )
         flash("Sesión cerrada exitosamente", "success")
     except Exception as e:
@@ -712,6 +729,8 @@ def info_sistema():
         db_info["error"] = str(e)
 
     return render_template(
-        "admin/system_info.html", system=system_data, app=app_data, database=db_info
+        "admin/system_info.html",
+        system=system_data,
+        app=app_data,
+        database=db_info,
     )
-

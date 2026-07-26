@@ -20,7 +20,7 @@ from flask import (
 
 # Importar utilidades de seguridad y base de datos
 from app.infrastructure.security.auth import login_required, get_auth_manager
-from app.infrastructure.security.middleware import rate_limit_auth, rate_limit
+from app.infrastructure.security.middleware import rate_limit_auth
 from app.infrastructure.security.two_factor import get_two_factor_service
 from app.infrastructure.logging.logger import logger
 from app.infrastructure.database.connection import execute_write
@@ -276,7 +276,7 @@ def logout():
 
 
 @bp.route("/forgot_password", methods=["GET", "POST"])
-@rate_limit(max_requests=5, window_minutes=30)
+@rate_limit_auth(max_requests=5, window_minutes=30)
 def forgot_password():
     """Recuperar contraseña mediante 2FA (código TOTP o códigos de respaldo)."""
     two_factor = get_two_factor_service()
@@ -547,7 +547,7 @@ def setup_2fa():
 
 
 @bp.route("/verify_2fa", methods=["GET", "POST"])
-@rate_limit(max_requests=5, window_minutes=5)
+@rate_limit_auth(max_requests=5, window_minutes=5)
 def verify_2fa():
     """Verificar código 2FA después del login."""
     # Verificar que hay un usuario pendiente de 2FA

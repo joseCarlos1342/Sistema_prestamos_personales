@@ -48,11 +48,12 @@ class Config:
     )  # Default False para producción
     # IMPORTANTE: Cambiar en producción usando variable de entorno
     # Clave de desarrollo - EN PRODUCCIÓN SE REQUIERE SECRET_KEY EN .env
-    _DEV_SECRET_KEY = "b93d637ac3a4e532391573db339687e3d01b03ca627f80cfb7d43e060337a61254e19d8cf3d0909c31e3caef5addd4d66a881221eb2c0aef12bdcd404f4e0cb2"
+    _DEV_SECRET_KEY = "b93d637ac3a4e532391573db339687e3d01b03ca627f80cfb7d43e060337a61254e19d8cf3d0909c31e3caef5addd4d66a881221eb2c0aef12bdcd404f4e0cb2"  # noqa: E501
     SECRET_KEY = os.environ.get("SECRET_KEY", _DEV_SECRET_KEY)
 
     # Versión de recursos estáticos para cache busting
     STATIC_VERSION = "3.2.10"
+    ENABLE_PERFORMANCE_HEADERS = False
 
     # Configuración de base de datos
     PROJECT_ROOT = Path(__file__).resolve().parents[2]

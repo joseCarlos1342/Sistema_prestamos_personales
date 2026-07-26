@@ -40,7 +40,8 @@ class InitialSetup:
     def setup_admin_user(self, username, password):
         """
         Configura el usuario administrador.
-        ELIMINA TODOS LOS USUARIOS EXISTENTES y crea uno nuevo con las credenciales proporcionadas.
+        ELIMINA TODOS LOS USUARIOS EXISTENTES y crea uno nuevo con las credenciales
+        proporcionadas.
         Esto asegura que:
         1. No queden credenciales por defecto activas
         2. No queden usuarios antiguos que puedan ser una vulnerabilidad
@@ -78,15 +79,13 @@ class InitialSetup:
 
                 if old_users:
                     print(
-                        f"[SECURITY] Usuarios antiguos eliminados: {', '.join(old_users)}"
+                        f"[SECURITY] Usuarios antiguos eliminados: {', '.join(old_users)}"  # noqa: E501
                     )
                     print(
-                        f"[SECURITY] Preguntas de seguridad eliminadas: {questions_count}"
+                        f"[SECURITY] Preguntas de seguridad eliminadas: {questions_count}"  # noqa: E501
                     )
                     print(f"[SECURITY] Logs de seguridad eliminados: {logs_count}")
-                    print(
-                        f"[SECURITY] Base de datos limpia - estado inicial restaurado"
-                    )
+                    print("[SECURITY] Base de datos limpia - estado inicial restaurado")
             except Exception as e:
                 print(f"[ERROR] No se pudieron eliminar usuarios antiguos: {e}")
                 return False
@@ -95,7 +94,7 @@ class InitialSetup:
             # auth_manager.create_user() automáticamente hashea la contraseña con bcrypt
             self.auth_manager.create_user(username, password)
             print(
-                f"[SECURITY] Nuevo administrador creado: '{username}' (contraseña hasheada con bcrypt)"
+                f"[SECURITY] Nuevo administrador creado: '{username}' (contraseña hasheada con bcrypt)"  # noqa: E501
             )
 
             return True
