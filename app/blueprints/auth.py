@@ -112,20 +112,23 @@ def initial_setup():
 @rate_limit_auth(max_requests=8, window_minutes=15)
 def login():
     """Página de inicio de sesión con validaciones de seguridad."""
-    # Verificar si necesita setup inicial
-    try:
-        from scripts.initial_setup import InitialSetup
+    # El chequeo de setup implica bcrypt y no debe ejecutarse en cada GET de
+    # producción. La preparación de la BD se realiza fuera de los workers web.
+    if current_app.config.get("AUTO_INIT_DATABASE", True):
+        try:
+            from scripts.initial_setup import InitialSetup
 
-        setup = InitialSetup(current_app.config.get("DATABASE_PATH", "database.sqlite"))
-        if setup.should_force_setup():
-            flash(
-                "⚠️ ALERTA DE SEGURIDAD: Se detectaron credenciales por defecto. Debe cambiarlas inmediatamente.",
-                "warning",
+            setup = InitialSetup(
+                current_app.config.get("DATABASE_PATH", "database.sqlite")
             )
-            return redirect(url_for("auth.initial_setup"))
-    except (ImportError, Exception):
-        if get_auth_manager().is_using_default_credentials():
-            flash("⚠️ ALERTA CRÍTICA: Credenciales por defecto activas.", "danger")
+            if setup.should_force_setup():
+                flash(
+                    "⚠️ ALERTA DE SEGURIDAD: Se detectaron credenciales por defecto. Debe cambiarlas inmediatamente.",
+                    "warning",
+                )
+                return redirect(url_for("auth.initial_setup"))
+        except Exception:
+            pass
 
     # Si ya está autenticado, redirigir al dashboard
     if "user_id" in session:
@@ -658,4 +661,3 @@ def regenerate_backup_codes():
     else:
         flash("Error al regenerar códigos.", "danger")
         return redirect(url_for("admin.admin_panel"))
-
