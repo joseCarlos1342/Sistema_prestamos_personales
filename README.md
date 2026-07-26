@@ -60,7 +60,7 @@ El proyecto cuenta con una estrategia de respaldo de "Defensa en Profundidad":
 
 1.  **Cifrado Local (AES-256)**: Antes de cualquier operación, se genera una copia local de la base de datos, cifrada con una clave derivada del `SECRET_KEY` del proyecto.
 2.  **Nube (Dropbox)**: Posteriormente, el archivo cifrado se comprime y se sube a Dropbox usando una conexión segura OAuth con Refresh Tokens (sin expiración).
-3.  **Optimización Automática**: El mismo script ejecuta `VACUUM` en SQLite y limpia logs antiguos antes del backup.
+3.  **Mantenimiento Seguro**: El mismo script crea el backup y limpia logs antiguos. La optimización de índices/estadísticas queda desactivada por defecto porque puede bloquear SQLite durante el uso web; solo se habilita en una ventana sin tráfico con `RUN_DATABASE_OPTIMIZATION=true`.
 
 ### ⚙️ Configuración de Tarea Programada (PythonAnywhere)
 
@@ -122,6 +122,16 @@ cd /home/TuUsuario/Sistema_prestamos_personales && /home/TuUsuario/.local/bin/py
     ```bash
     python app.py
     ```
+
+### WSGI en PythonAnywhere
+
+En el archivo WSGI usa la factory explícitamente para evitar inicializar la aplicación al importar módulos auxiliares:
+
+```python
+from app import create_app
+
+application = create_app("production")
+```
 
 ---
 

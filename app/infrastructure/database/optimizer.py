@@ -119,7 +119,7 @@ class DatabaseOptimizer:
         for index in indexes:
             try:
                 self._create_index_if_not_exists(conn, index)
-            except Exception as e:
+            except sqlite3.DatabaseError as e:
                 print(f"Error creando índice {index['name']}: {e}")
 
     def _create_index_if_not_exists(self, conn: sqlite3.Connection, index_config: Dict):
@@ -128,7 +128,7 @@ class DatabaseOptimizer:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT name FROM sqlite_master 
+            SELECT name FROM sqlite_master
             WHERE type='index' AND name=?
         """,
             (index_config["name"],),
@@ -140,7 +140,7 @@ class DatabaseOptimizer:
         # Verificar si la tabla existe
         cursor.execute(
             """
-            SELECT name FROM sqlite_master 
+            SELECT name FROM sqlite_master
             WHERE type='table' AND name=?
         """,
             (index_config["table"],),
@@ -152,11 +152,11 @@ class DatabaseOptimizer:
         # Crear el índice
         columns_str = ", ".join(index_config["columns"])
         sql = f"""
-            CREATE INDEX IF NOT EXISTS {index_config['name']} 
+            CREATE INDEX IF NOT EXISTS {index_config['name']}
             ON {index_config['table']} ({columns_str})
         """
         # Safe: index_config comes from internal trusted configuration, not user input
-        # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+        # noqa: E501  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         cursor.execute(sql)
         conn.commit()
 
@@ -174,7 +174,6 @@ class DatabaseOptimizer:
     def optimize_sqlite_settings(self, conn: sqlite3.Connection):
         """Optimizar configuración de SQLite"""
         optimizations = [
-            "PRAGMA journal_mode=WAL",  # Write-Ahead Logging
             "PRAGMA synchronous=NORMAL",  # Balance entre velocidad y seguridad
             "PRAGMA cache_size=-64000",  # 64MB de cache
             "PRAGMA temp_store=MEMORY",  # Usar memoria para temp
@@ -189,7 +188,7 @@ class DatabaseOptimizer:
             try:
                 cursor.execute(pragma)
                 # Pragma aplicado silenciosamente
-            except Exception as e:
+            except sqlite3.DatabaseError:
                 # Error aplicando pragma silenciosamente
                 pass
 
@@ -203,7 +202,7 @@ class DatabaseOptimizer:
         # Obtener información de tablas
         cursor.execute(
             """
-            SELECT name FROM sqlite_master 
+            SELECT name FROM sqlite_master
             WHERE type='table' AND name NOT LIKE 'sqlite_%'
         """
         )
@@ -213,7 +212,9 @@ class DatabaseOptimizer:
         table_stats = {}
         for table in tables:
             try:
-                cursor.execute("SELECT COUNT(*) FROM `{}` ".format(table))  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query
+                cursor.execute(
+                    "SELECT COUNT(*) FROM `{}` ".format(table)
+                )  # noqa: E501  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query
                 count = cursor.fetchone()[0]
                 table_stats[table] = count
                 print(f"📊 Tabla {table}: {count} registros")
@@ -232,22 +233,22 @@ class DatabaseOptimizer:
         try:
             cursor.execute(
                 """
-                DELETE FROM logs 
+                DELETE FROM logs
                 WHERE fecha < date('now', '-6 months')
             """
             )
             deleted_logs = cursor.rowcount
             if deleted_logs > 0:
                 cleanup_operations.append(f"Eliminados {deleted_logs} logs antiguos")
-        except Exception as e:
+        except sqlite3.DatabaseError:
             pass  # Tabla logs puede no existir
 
         # Limpiar alertas resueltas muy antiguas (> 1 año)
         try:
             cursor.execute(
                 """
-                DELETE FROM alertas 
-                WHERE estado = 'resuelta' 
+                DELETE FROM alertas
+                WHERE estado = 'resuelta'
                 AND fecha_creacion < date('now', '-1 year')
             """
             )
@@ -256,12 +257,8 @@ class DatabaseOptimizer:
                 cleanup_operations.append(
                     f"Eliminadas {deleted_alerts} alertas antiguas"
                 )
-        except Exception as e:
+        except sqlite3.DatabaseError:
             pass
-
-        # VACUUM para recuperar espacio
-        cursor.execute("VACUUM")
-        cleanup_operations.append("Base de datos compactada (VACUUM)")
 
         conn.commit()
 
@@ -295,7 +292,7 @@ class DatabaseOptimizer:
         # Verificar tablas sin índices
         cursor.execute(
             """
-            SELECT name FROM sqlite_master 
+            SELECT name FROM sqlite_master
             WHERE type='table' AND name NOT LIKE 'sqlite_%'
         """
         )
@@ -315,14 +312,16 @@ class DatabaseOptimizer:
         # Verificar tablas muy grandes sin particionado
         for table in tables:
             try:
-                cursor.execute("SELECT COUNT(*) FROM `{}` ".format(table))  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query
+                cursor.execute(
+                    "SELECT COUNT(*) FROM `{}` ".format(table)
+                )  # noqa: E501  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query
                 count = cursor.fetchone()[0]
 
                 if count > 100000:  # Más de 100k registros
                     suggestions.append(
                         f"Tabla '{table}' tiene {count} registros, considerar archivado"
                     )
-            except:
+            except sqlite3.DatabaseError:
                 pass
 
         return suggestions
@@ -336,13 +335,13 @@ class DatabaseOptimizer:
             ),
             (
                 "Abonos del mes",
-                "SELECT COUNT(*) FROM abonos WHERE fecha >= date('now', 'start of month')",
+                "SELECT COUNT(*) FROM abonos WHERE fecha >= date('now', 'start of month')",  # noqa: E501
             ),
             (
                 "Clientes con préstamos",
                 """
-                SELECT COUNT(DISTINCT p.nombre_cliente) 
-                FROM prestamos p 
+                SELECT COUNT(DISTINCT p.nombre_cliente)
+                FROM prestamos p
                 WHERE p.estado = 'activo'
             """,
             ),

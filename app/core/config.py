@@ -16,6 +16,7 @@ Versión optimizada: Mantiene flexibilidad para diferentes entornos.
 """
 
 import os
+from pathlib import Path
 from typing import Dict, Any, Type
 from dotenv import load_dotenv
 
@@ -54,7 +55,13 @@ class Config:
     STATIC_VERSION = "3.2.10"
 
     # Configuración de base de datos
-    DATABASE_PATH = os.environ.get("DATABASE_PATH", "database.sqlite")
+    PROJECT_ROOT = Path(__file__).resolve().parents[2]
+    DATABASE_PATH = os.path.abspath(
+        os.environ.get("DATABASE_PATH", str(PROJECT_ROOT / "database.sqlite"))
+    )
+    AUTO_INIT_DATABASE = True
+    ENABLE_DB_POOL = False
+    ENABLE_RUNTIME_OPTIMIZATIONS = False
 
     # Configuración de negocio
     DIAS_ALERTA = _get_env_int("DIAS_ALERTA", 3)  # Días para alertas de pagos próximos
@@ -102,7 +109,12 @@ class ProductionConfig(Config):
     """Configuración para entorno de producción."""
 
     DEBUG = False
-    
+    # Las operaciones de esquema, pool y mantenimiento se ejecutan fuera de
+    # los workers web para no competir por locks SQLite.
+    AUTO_INIT_DATABASE = False
+    ENABLE_DB_POOL = False
+    ENABLE_RUNTIME_OPTIMIZATIONS = False
+
     # Usar bundles minificados
     USE_BUNDLES = os.environ.get("USE_BUNDLES", "False").lower() == "true"
 
@@ -126,10 +138,13 @@ class ProductionConfig(Config):
         SECRET_KEY = Config._DEV_SECRET_KEY
 
     # Configuraciones de seguridad adicionales para producción
-    # Se usa 'Lax' en lugar de 'Strict' para mejor compatibilidad con PWA y redirecciones
+    # Se usa 'Lax' en lugar de 'Strict' para mejor compatibilidad con PWA y
+    # redirecciones
     # Configuraciones de seguridad adicionales para producción
     # IMPORTANTE: SESSION_COOKIE_SECURE debe ser False si se accede por HTTP (LAN)
-    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "False").lower() == "true"
+    SESSION_COOKIE_SECURE = (
+        os.environ.get("SESSION_COOKIE_SECURE", "False").lower() == "true"
+    )  # noqa: E501
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
 

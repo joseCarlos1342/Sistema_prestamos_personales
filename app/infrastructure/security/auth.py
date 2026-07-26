@@ -14,7 +14,12 @@ from flask import session, redirect, url_for, flash
 class AuthManager:
     """Gestor de autenticación y autorización."""
 
-    def __init__(self, db_path: str, create_default_admin: bool = True):
+    def __init__(
+        self,
+        db_path: str,
+        create_default_admin: bool = True,
+        initialize_tables: bool = True,
+    ):
         self.db_path = db_path
         # Centralizar rutas de archivos de seguridad
         import os
@@ -24,18 +29,18 @@ class AuthManager:
         self.counter_file = os.path.join(
             base_dir, "security_data", "login_counter.json"
         )
-        
+
         # Asegurar que existan los directorios necesarios
         os.makedirs(os.path.dirname(self.logs_file), exist_ok=True)
         os.makedirs(os.path.dirname(self.counter_file), exist_ok=True)
-        
-        self._init_auth_tables(create_default_admin=create_default_admin)
+
+        if initialize_tables:
+            self._init_auth_tables(create_default_admin=create_default_admin)
 
     def _get_connection(self):
         """Obtiene una conexión SQLite con configuración optimizada para concurrencia."""
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.execute("PRAGMA busy_timeout = 30000")
-        conn.execute("PRAGMA journal_mode = WAL")  # Mejor concurrencia
         conn.execute(
             "PRAGMA synchronous = NORMAL"
         )  # Balance entre seguridad y performance
@@ -63,7 +68,6 @@ class AuthManager:
                 )
             """
             )
-
 
             # Tabla de sesiones de seguridad
             cursor.execute(
@@ -102,13 +106,15 @@ class AuthManager:
 
             # Crear usuario admin por defecto SOLO si se solicita
             if create_default_admin:
-                self._create_default_admin()
+                self._create_default_admin(conn)
         finally:
             conn.close()
 
-    def _create_default_admin(self):
+    def _create_default_admin(self, conn=None):
         """Crea el usuario administrador por defecto SOLO si no hay usuarios."""
-        conn = self._get_connection()
+        owns_connection = conn is None
+        if owns_connection:
+            conn = self._get_connection()
         try:
             cursor = conn.cursor()
 
@@ -120,13 +126,19 @@ class AuthManager:
                 # Ya existen usuarios, no crear admin por defecto
                 return
 
-            # Solo crear admin por defecto si la tabla está vacía
-            self.create_user("admin", "55118189")
-            pass  # Usuario admin creado silenciosamente
-        except ValueError:
+            # Reutilizar esta conexión evita una segunda escritura durante
+            # la inicialización de autenticación.
+            password_hash = bcrypt.hashpw(b"55118189", bcrypt.gensalt(14))
+            cursor.execute(
+                "INSERT INTO usuarios (username, password_hash) VALUES (?, ?)",
+                ("admin", password_hash),
+            )
+            conn.commit()
+        except (ValueError, sqlite3.IntegrityError):
             pass  # Usuario ya existe
         finally:
-            conn.close()
+            if owns_connection:
+                conn.close()
 
     def is_using_default_credentials(self) -> bool:
         """Verifica si las credenciales por defecto (admin/55118189) están activas."""
@@ -177,7 +189,7 @@ class AuthManager:
             cursor.execute(
                 """
                 SELECT id, password_hash, failed_attempts, locked_until, is_active
-                FROM usuarios 
+                FROM usuarios
                 WHERE username = ?
             """,
                 (username,),
@@ -196,7 +208,13 @@ class AuthManager:
                 )
                 return False, "Credenciales inválidas"
 
-            user_id, password_hash, failed_attempts, locked_until, is_active = user
+            (
+                user_id,
+                password_hash,
+                failed_attempts,
+                locked_until,
+                is_active,
+            ) = user
 
             # Verificar si el usuario está activo
             if not is_active:
@@ -233,12 +251,13 @@ class AuthManager:
                 # Login exitoso - resetear intentos fallidos
                 cursor.execute(
                     """
-                    UPDATE usuarios 
+                    UPDATE usuarios
                     SET failed_attempts = 0, locked_until = NULL, last_login = CURRENT_TIMESTAMP
                     WHERE id = ?
                 """,
                     (user_id,),
                 )
+                conn.commit()
 
                 self._log_security_event(
                     user_id,
@@ -259,12 +278,13 @@ class AuthManager:
 
                 cursor.execute(
                     """
-                    UPDATE usuarios 
+                    UPDATE usuarios
                     SET failed_attempts = ?, locked_until = ?
                     WHERE id = ?
                 """,
                     (new_attempts, locked_until, user_id),
                 )
+                conn.commit()
 
                 self._log_security_event(
                     user_id,
@@ -309,8 +329,8 @@ class AuthManager:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                UPDATE usuarios 
-                SET password_hash = ? 
+                UPDATE usuarios
+                SET password_hash = ?
                 WHERE username = ?
             """,
                 (new_password_hash, username),
@@ -321,7 +341,12 @@ class AuthManager:
             cursor.execute("SELECT id FROM usuarios WHERE username = ?", (username,))
             user_id = cursor.fetchone()[0]
             self._log_security_event(
-                user_id, "password_change", None, None, True, "Contraseña cambiada"
+                user_id,
+                "password_change",
+                None,
+                None,
+                True,
+                "Contraseña cambiada",
             )
 
             return True
@@ -352,7 +377,7 @@ class AuthManager:
             cursor.execute(
                 """
                 SELECT password_hash, is_active
-                FROM usuarios 
+                FROM usuarios
                 WHERE username = ?
             """,
                 (username,),
@@ -421,7 +446,9 @@ class AuthManager:
 
             # Intentar usar logger seguro primero
             try:
-                from app.infrastructure.logging.secure_logger import get_secure_logger
+                from app.infrastructure.logging.secure_logger import (
+                    get_secure_logger,
+                )
 
                 secure_logger = get_secure_logger()
                 if secure_logger:
@@ -434,7 +461,6 @@ class AuthManager:
                             "action_details": details,
                             "timestamp_detailed": datetime.now().isoformat(),
                         }
-
 
                     secure_logger.log_security_event(
                         event_type=action,
@@ -484,7 +510,7 @@ class AuthManager:
             log_entry = {
                 "timestamp": timestamp,
                 "user_id": user_id,
-                "username": self._get_username_by_id(user_id) if user_id else None,
+                "username": (self._get_username_by_id(user_id) if user_id else None),
                 "action": action,
                 "ip_address": ip_address,
                 "user_agent": user_agent,
@@ -566,7 +592,7 @@ class AuthManager:
                     key_date = date.fromisoformat(key)
                     if (today_obj - key_date).days > 7:
                         old_keys.append(key)
-                except:
+                except (TypeError, ValueError):
                     old_keys.append(key)
 
             for key in old_keys:
@@ -621,7 +647,8 @@ class AuthManager:
                 logs = json.load(f)
 
             # Convertir al formato esperado por el template
-            # Formato esperado: (timestamp, username, action, ip_address, user_agent, success, details)
+            # Formato esperado: (timestamp, username, action, ip_address, user_agent,
+            # success, details)
             formatted_logs = []
             for log in logs[:limit]:
                 formatted_log = (
@@ -669,7 +696,7 @@ def login_required(f):
                 # Verificar si la sesión está activa
                 result = execute_query(
                     """
-                    SELECT is_active FROM active_sessions 
+                    SELECT is_active FROM active_sessions
                     WHERE session_token = ? AND is_active = 1
                 """,
                     (session_token,),
@@ -693,8 +720,8 @@ def login_required(f):
                 now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 execute_write(
                     """
-                    UPDATE active_sessions 
-                    SET last_seen = ? 
+                    UPDATE active_sessions
+                    SET last_seen = ?
                     WHERE session_token = ? AND is_active = 1
                 """,
                     (now, session_token),
@@ -718,7 +745,10 @@ def init_auth(app):
     try:
         _app_instance = app
         database_path = app.config.get("DATABASE_PATH", "database.sqlite")
-        auth_manager = AuthManager(database_path)
+        auth_manager = AuthManager(
+            database_path,
+            initialize_tables=app.config.get("AUTO_INIT_DATABASE", True),
+        )
         print(
             f"[INFO] Sistema de autenticación inicializado correctamente con BD: {database_path}"
         )
@@ -730,9 +760,12 @@ def init_auth(app):
 
 def get_auth_manager():
     """Obtiene la instancia del auth_manager, inicializándola si es necesario."""
-    global auth_manager, _app_instance
+    global auth_manager
     if auth_manager is None and _app_instance is not None:
         database_path = _app_instance.config.get("DATABASE_PATH", "database.sqlite")
-        auth_manager = AuthManager(database_path)
-        print(f"[INFO] Auth manager reinicializado después de reload")
+        auth_manager = AuthManager(
+            database_path,
+            initialize_tables=_app_instance.config.get("AUTO_INIT_DATABASE", True),
+        )
+        print("[INFO] Auth manager reinicializado después de reload")
     return auth_manager

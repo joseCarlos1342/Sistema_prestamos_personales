@@ -58,32 +58,38 @@ def create_app(config_name=None):
         from app.services.audit_service import init_audit_system
 
         init_audit_system(app)
-        from app.infrastructure.backup.secure_backup import init_secure_backup_manager
+        from app.infrastructure.backup.secure_backup import (
+            init_secure_backup_manager,
+        )
 
         init_secure_backup_manager(app.config.get("DATABASE_PATH", "database.sqlite"))
     except Exception as e:
         app.logger.error(f"Error inicializando sistemas de seguridad: {e}")
 
     # 3. Inicializar optimizaciones (opcional)
-    try:
-        from app.services.optimization_service import init_optimizations
+    if app.config.get("ENABLE_RUNTIME_OPTIMIZATIONS", False):
+        try:
+            from app.services.optimization_service import init_optimizations
 
-        init_optimizations(app)
-    except (ImportError, Exception):
-        pass
+            init_optimizations(app)
+        except Exception as e:
+            app.logger.warning(f"Optimizaciones de runtime no disponibles: {e}")
 
     # 3.5. Inicializar Pool de Conexiones a BD
-    try:
-        from app.infrastructure.database.pool import initialize_db_pool
+    if app.config.get("ENABLE_DB_POOL", False):
+        try:
+            from app.infrastructure.database.pool import initialize_db_pool
 
-        db_path = app.config.get("DATABASE_PATH", "database.sqlite")
-        initialize_db_pool(db_path, max_connections=10)
-        app.logger.info("Pool de conexiones de BD inicializado")
-    except Exception as e:
-        app.logger.warning(f"Pool de conexiones no disponible: {e}")
+            db_path = app.config.get("DATABASE_PATH", "database.sqlite")
+            initialize_db_pool(db_path, max_connections=10)
+            app.logger.info("Pool de conexiones de BD inicializado")
+        except Exception as e:
+            app.logger.warning(f"Pool de conexiones no disponible: {e}")
 
     # 4. Middleware de Seguridad
-    security = SecurityMiddleware(app, app.config.get("DATABASE_PATH", "database.sqlite"))
+    security = SecurityMiddleware(
+        app, app.config.get("DATABASE_PATH", "database.sqlite")
+    )  # noqa: E501
     security.setup_security_headers()
     security.setup_rate_limiting()
     app.logger.info("Middleware de seguridad inicializado correctamente")
@@ -101,12 +107,13 @@ def create_app(config_name=None):
         app.logger.warning(f"Error registrando exenciones CSRF: {e}")
 
     # 6. Inicializar Base de Datos (Esquema y Migraciones)
-    try:
-        from app.infrastructure.database.schema import init_database
+    if app.config.get("AUTO_INIT_DATABASE", True):
+        try:
+            from app.infrastructure.database.schema import init_database
 
-        init_database()
-    except Exception as e:
-        app.logger.error(f"Error inicializando base de datos: {e}")
+            init_database()
+        except Exception as e:
+            app.logger.error(f"Error inicializando base de datos: {e}")
 
     # 7. Registrar manejadores de errores
     register_error_handlers(app)
@@ -156,7 +163,7 @@ def register_context_processors(app):
 
         return {
             "cantidad_alertas": _alertas_cache["cantidad"],
-            "static_version": f"{app.config.get('STATIC_VERSION', '1.0.0')}_{int(time.time() // 3600)}",  # Refresh daily/hourly salt
+            "static_version": f"{app.config.get('STATIC_VERSION', '1.0.0')}_{int(time.time() // 3600)}",  # Refresh daily/hourly salt  # noqa: E501
             "debug_mode": app.debug,
         }
 
@@ -251,7 +258,10 @@ def register_error_handlers(app):
     def internal_error(error):
         logger.critical("500 Internal Server Error", exc_info=True)
         if request.path.startswith("/api/"):
-            return jsonify({"error": "Internal Server Error", "status": 500}), 500
+            return (
+                jsonify({"error": "Internal Server Error", "status": 500}),
+                500,
+            )
         return render_template("errors/500.html", error=error), 500
 
 
@@ -265,8 +275,3 @@ def _check_initial_setup(app):
             print("[WARNING] SETUP INICIAL REQUERIDO. Ejecute: python initial_setup.py")
     except Exception:
         pass
-
-
-# Exponer instancia global para WSGI containers (PythonAnywhere)
-# que esperan 'from app import app'
-app = create_app()

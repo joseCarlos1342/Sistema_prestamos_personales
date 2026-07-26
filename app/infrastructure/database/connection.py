@@ -89,7 +89,7 @@ def _configure_connection(conn: sqlite3.Connection) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
 
     # Optimizaciones de rendimiento
-    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("PRAGMA synchronous = NORMAL")
     conn.execute("PRAGMA cache_size = -64000")  # 64MB cache
 
@@ -100,7 +100,9 @@ def _configure_connection(conn: sqlite3.Connection) -> sqlite3.Connection:
 
 
 @contextmanager
-def get_connection(readonly: bool = False) -> Generator[sqlite3.Connection, None, None]:
+def get_connection(
+    readonly: bool = False,
+) -> Generator[sqlite3.Connection, None, None]:
     """
     Context manager para obtener una conexión a la base de datos.
 
@@ -182,7 +184,10 @@ def get_transaction() -> Generator[sqlite3.Connection, None, None]:
 
 
 def execute_query(
-    query: str, params: tuple = (), one: bool = False, dict_format: bool = False
+    query: str,
+    params: tuple = (),
+    one: bool = False,
+    dict_format: bool = False,
 ):
     """
     Ejecuta una consulta SELECT de forma segura.
@@ -348,7 +353,7 @@ def get_database_stats() -> dict:
                 if not table.startswith("sqlite_"):
                     # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
                     # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
-                    # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+                    # noqa: E501  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
                     cursor.execute(f"SELECT COUNT(*) FROM `{table}`")
                     stats["total_rows"] += cursor.fetchone()[0]
 

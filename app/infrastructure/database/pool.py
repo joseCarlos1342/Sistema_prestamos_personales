@@ -69,7 +69,7 @@ class DatabasePool:
         )
 
         # Optimizaciones SQLite
-        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute("PRAGMA cache_size=-64000")  # 64MB cache
         conn.execute("PRAGMA temp_store=MEMORY")
@@ -268,7 +268,6 @@ def initialize_db_pool(database_path: str, max_connections: int = 10):
 
 def get_db_pool() -> DatabasePool:
     """Obtener instancia del pool de base de datos"""
-    global _db_pool
     if _db_pool is None:
         raise Exception("Pool de base de datos no inicializado")
     return _db_pool
@@ -289,7 +288,7 @@ def health_check() -> dict:
 
         # Probar conexión
         with pool.get_db_connection() as conn:
-            result = conn.execute("SELECT 1").fetchone()
+            conn.execute("SELECT 1").fetchone()
 
         return {"status": "healthy", "stats": stats, "test_query": "success"}
     except Exception as e:

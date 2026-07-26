@@ -8,7 +8,7 @@ como una tarea programada (Scheduled Task) en PythonAnywhere o mediante cron.
 Realiza las siguientes tareas críticas:
 1. 🛡️ Crea un backup seguro y cifrado de la base de datos.
 2. 🧹 Limpia backups antiguos (retiene los últimos 30 días).
-3. ⚡ Optimiza la base de datos (índices, VACUUM).
+3. ⚡ Optimiza la base de datos (índices y estadísticas).
 4. 🔍 Limpia logs de seguridad antiguos y datos temporales.
 5. 📊 Genera un reporte de ejecución.
 
@@ -29,7 +29,10 @@ LOG_FILE = os.path.join(BASE_DIR, "maintenance.log")
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - [%(levelname)s] - %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(LOG_FILE)],
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        logging.FileHandler(LOG_FILE),
+    ],
 )
 logger = logging.getLogger(__name__)
 
@@ -39,7 +42,9 @@ sys.path.append(BASE_DIR)
 try:
     # Imports actualizados a la estructura "app/"
     from app.core.config import get_config
-    from app.infrastructure.backup.secure_backup import init_secure_backup_manager
+    from app.infrastructure.backup.secure_backup import (
+        init_secure_backup_manager,
+    )
     from app.infrastructure.database.optimizer import optimize_database
     from app.infrastructure.security.monitor import init_security_monitor
     from app.infrastructure.database.pool import initialize_db_pool
@@ -56,16 +61,19 @@ def run_daily_maintenance():
     config = get_config()
     db_path = config.DATABASE_PATH
 
-    # Inicializar pool de base de datos (necesario para optimización)
-    initialize_db_pool(db_path)
+    # La optimización puede bloquear la aplicación web y queda desactivada
+    # por defecto. Solo habilitarla en una ventana sin tráfico.
+    run_db_optimization = (
+        os.environ.get("RUN_DATABASE_OPTIMIZATION", "false").lower() == "true"
+    )
 
     # 1. Backup de Base de Datos
     logger.info("📦 Ejecutando backup de base de datos...")
-    
+
     # Definir directorio de backups en el root del proyecto
     project_root = os.path.dirname(BASE_DIR)
     backup_dir = os.path.join(project_root, "secure_backups")
-    
+
     backup_manager = init_secure_backup_manager(db_path, backup_dir)
     if backup_manager:
         result = backup_manager.create_secure_backup()
@@ -81,21 +89,31 @@ def run_daily_maintenance():
     else:
         logger.error("❌ No se pudo inicializar el gestor de backups")
 
-    # 2. Optimización de Base de Datos
-    logger.info("⚡ Optimizando base de datos...")
-    try:
-        opt_result = optimize_database()
-        if opt_result.get("success"):
-            logger.info(
-                f"✅ Optimización completada en {opt_result.get('optimization_time')}s"
-            )
-            logger.info(
-                f"   Índices creados/verificados: {opt_result.get('indexes_created')}"
-            )
-        else:
-            logger.warning("⚠️ La optimización finalizó con advertencias")
-    except Exception as e:
-        logger.error(f"❌ Error durante la optimización: {e}")
+    # 2. Optimización de Base de Datos (solo ventana controlada)
+    if run_db_optimization:
+        logger.info("⚡ Optimizando base de datos...")
+        db_pool = initialize_db_pool(db_path, max_connections=3)
+        try:
+            opt_result = optimize_database()
+            if opt_result.get("success"):
+                logger.info(
+                    "✅ Optimización completada en "
+                    f"{opt_result.get('optimization_time')}s"
+                )
+                logger.info(
+                    "   Índices creados/verificados: "
+                    f"{opt_result.get('indexes_created')}"
+                )
+            else:
+                logger.warning("⚠️ La optimización finalizó con advertencias")
+        except Exception as e:
+            logger.error(f"❌ Error durante la optimización: {e}")
+        finally:
+            db_pool.close_all()
+    else:
+        logger.info(
+            "ℹ️ Optimización de BD omitida para evitar locks durante tráfico web"
+        )
 
     # 3. Limpieza de Logs de Seguridad
     logger.info("🔍 Limpiando datos de seguridad antiguos...")
@@ -134,7 +152,7 @@ def cleanup_old_backups(backup_manager, retention_days=30):
 
         if deleted_count > 0:
             logger.info(
-                f"✅ Se eliminaron {deleted_count} backups antiguos (>{retention_days} días)"
+                f"✅ Se eliminaron {deleted_count} backups antiguos (>{retention_days} días)"  # noqa: E501
             )
         else:
             logger.info("ℹ️ No hay backups antiguos para eliminar")
