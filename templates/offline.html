@@ -225,7 +225,7 @@
             <span class="material-symbols-outlined" style="font-size: 40px;">wifi_off</span>
         </div>
         <h1>Sin Conexión a Internet</h1>
-        <p>No tienes conexión en este momento, pero puedes seguir trabajando. Tus cambios se guardarán localmente y se sincronizarán al recuperar la señal.</p>
+        <p>No tienes conexión en este momento. Puedes consultar los datos guardados, pero las operaciones financieras requieren internet.</p>
     </div>
 
     <div class="offline-content">
@@ -234,34 +234,34 @@
             <div class="offline-card">
                 <h2>
                     <span class="material-symbols-outlined">bolt</span>
-                    Acciones Offline
+                    Consultas disponibles
                 </h2>
                 <div class="quick-actions-list">
-                    <a href="/nuevo" class="quick-action-link">
+                    <a href="/" class="quick-action-link">
                         <div class="quick-action-icon">
                             <span class="material-symbols-outlined">add_card</span>
                         </div>
                         <div class="quick-action-text">
-                            <div style="font-weight: 600;">Nuevo Préstamo</div>
-                            <div style="font-size: 0.75rem; color: #94a3b8;">Registra préstamos sin conexión</div>
+                            <div style="font-weight: 600;">Dashboard</div>
+                            <div style="font-size: 0.75rem; color: #94a3b8;">Consulta el resumen disponible</div>
                         </div>
                     </a>
-                    <a href="/abonar" class="quick-action-link">
+                    <a href="/calendario" class="quick-action-link">
                         <div class="quick-action-icon">
                             <span class="material-symbols-outlined">payments</span>
                         </div>
                         <div class="quick-action-text">
-                            <div style="font-weight: 600;">Registrar Abono</div>
-                            <div style="font-size: 0.75rem; color: #94a3b8;">Registra pagos y actualiza saldos</div>
+                            <div style="font-weight: 600;">Calendario</div>
+                            <div style="font-size: 0.75rem; color: #94a3b8;">Consulta pagos proyectados</div>
                         </div>
                     </a>
-                    <a href="/dashboard_unificado" class="quick-action-link">
+                    <a href="/clientes" class="quick-action-link">
                         <div class="quick-action-icon">
                             <span class="material-symbols-outlined">dashboard</span>
                         </div>
                         <div class="quick-action-text">
-                            <div style="font-weight: 600;">Dashboard</div>
-                            <div style="font-size: 0.75rem; color: #94a3b8;">Ver resumen de datos guardados</div>
+                            <div style="font-weight: 600;">Clientes</div>
+                            <div style="font-size: 0.75rem; color: #94a3b8;">Consulta perfiles disponibles</div>
                         </div>
                     </a>
                 </div>
@@ -271,10 +271,10 @@
             <div class="offline-card">
                 <h2>
                     <span class="material-symbols-outlined">sync_alt</span>
-                    Pendientes de Sincronizar
+                    Operaciones financieras
                 </h2>
                 <div id="pending-list" class="data-list">
-                    <div class="empty-data">Cargando operaciones...</div>
+                        <div class="empty-data">Las operaciones financieras requieren conexión</div>
                 </div>
             </div>
 
@@ -306,30 +306,12 @@
             }
 
             try {
-                // 1. Cargar operaciones pendientes
+                // Solo se conservan datos para consulta. Las operaciones
+                // financieras no se guardan ni se sincronizan offline.
                 const pendingList = document.getElementById('pending-list');
-                const operations = await OfflineStore.getPendingOperations();
-                
-                if (operations && operations.length > 0) {
-                    pendingList.innerHTML = operations.map(op => `
-                        <div class="data-item">
-                            <div class="data-item-title">
-                                <span>${op.type === 'CREATE_LOAN' ? 'Nuevo Préstamo' : 'Nuevo Abono'}</span>
-                                <span class="status-badge badge-pending">Pendiente</span>
-                            </div>
-                            <div class="data-item-detail">
-                                ${op.data.nombre_cliente} - $${op.data.monto.toLocaleString()}
-                            </div>
-                            <div style="font-size: 0.65rem; color: #475569; margin-top: 0.25rem;">
-                                ${new Date(op.timestamp).toLocaleString()}
-                            </div>
-                        </div>
-                    `).join('');
-                } else {
-                    pendingList.innerHTML = '<div class="empty-data">No hay operaciones pendientes</div>';
-                }
+                pendingList.innerHTML = '<div class="empty-data">Las operaciones financieras requieren conexión</div>';
 
-                // 2. Cargar préstamos del cache
+                // Cargar préstamos del cache
                 const loansList = document.getElementById('loans-list');
                 const loans = await OfflineStore.getLoans();
 

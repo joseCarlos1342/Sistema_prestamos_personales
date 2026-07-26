@@ -6,7 +6,6 @@
  * Stores:
  * - loans: Préstamos cacheados para consulta offline
  * - clients: Clientes con préstamos activos
- * - pendingOperations: Cola de operaciones pendientes de sincronización
  * - syncMeta: Metadatos de sincronización (versiones, timestamps)
  */
 
@@ -14,7 +13,7 @@ const OfflineStore = (function () {
     'use strict';
 
     const DB_NAME = 'prestamos-offline-db';
-    const DB_VERSION = 2;
+    const DB_VERSION = 3;
 
     // Configuración de stores
     const STORES_CONFIG = {
@@ -33,38 +32,9 @@ const OfflineStore = (function () {
                 { name: 'last_sync', keyPath: 'last_sync', unique: false }
             ]
         },
-        pendingOperations: {
-            keyPath: 'id',
-            indexes: [
-                { name: 'type', keyPath: 'type', unique: false },
-                { name: 'timestamp', keyPath: 'timestamp', unique: false },
-                { name: 'status', keyPath: 'status', unique: false }
-            ]
-        },
-        pendingRequests: {
-            keyPath: 'id',
-            indexes: [
-                { name: 'timestamp', keyPath: 'timestamp', unique: false }
-            ]
-        },
         syncMeta: {
             keyPath: 'key'
         }
-    };
-
-    // Tipos de operaciones
-    const OPERATION_TYPES = {
-        CREATE_LOAN: 'CREATE_LOAN',
-        CREATE_PAYMENT: 'CREATE_PAYMENT',
-        UPDATE_LOAN: 'UPDATE_LOAN'
-    };
-
-    // Estados de operaciones
-    const OPERATION_STATUS = {
-        PENDING: 'pending',
-        SYNCING: 'syncing',
-        SYNCED: 'synced',
-        FAILED: 'failed'
     };
 
     let dbInstance = null;
@@ -105,6 +75,14 @@ const OfflineStore = (function () {
                                 store.createIndex(idx.name, idx.keyPath, { unique: idx.unique });
                             }
                         });
+                    }
+                });
+
+                // Eliminar colas de escritura de versiones anteriores. Las
+                // operaciones financieras offline ya no se reintentan.
+                ['pendingOperations', 'pendingRequests'].forEach(storeName => {
+                    if (db.objectStoreNames.contains(storeName)) {
+                        db.deleteObjectStore(storeName);
                     }
                 });
             };
@@ -289,107 +267,6 @@ const OfflineStore = (function () {
     }
 
     // =========================================================================
-    // COLA DE OPERACIONES PENDIENTES
-    // =========================================================================
-
-    /**
-     * Genera un ID único para operaciones pendientes
-     */
-    function generateOperationId() {
-        return `op_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    }
-
-    /**
-     * Encola una operación para sincronización posterior
-     */
-    async function queueOperation(type, data, metadata = {}) {
-        const operation = {
-            id: generateOperationId(),
-            type: type,
-            data: data,
-            metadata: metadata,
-            timestamp: Date.now(),
-            status: OPERATION_STATUS.PENDING,
-            retries: 0,
-            createdAt: new Date().toISOString()
-        };
-
-        await put('pendingOperations', operation);
-        // nosemgrep: javascript.browser.security.audit.console-log-format-string.console-log-format-string
-        if (window.__DEBUG__) console.log(`[OfflineStore] Operación encolada: ${type}`, operation.id);
-
-        // Disparar evento para actualizar UI
-        window.dispatchEvent(new CustomEvent('offlineOperationQueued', {
-            detail: operation
-        }));
-
-        return operation;
-    }
-
-    /**
-     * Obtiene todas las operaciones pendientes
-     */
-    async function getPendingOperations() {
-        const all = await getAll('pendingOperations');
-        return all.filter(op => op.status === OPERATION_STATUS.PENDING);
-    }
-
-    /**
-     * Obtiene el conteo de operaciones pendientes
-     */
-    async function getPendingCount() {
-        const pending = await getPendingOperations();
-        return pending.length;
-    }
-
-    /**
-     * Actualiza el estado de una operación
-     */
-    async function updateOperationStatus(operationId, status, error = null) {
-        const operation = await get('pendingOperations', operationId);
-        if (operation) {
-            operation.status = status;
-            operation.lastUpdated = new Date().toISOString();
-            if (error) operation.error = error;
-            if (status === OPERATION_STATUS.SYNCING) operation.retries++;
-
-            await put('pendingOperations', operation);
-        }
-        return operation;
-    }
-
-    /**
-     * Marca una operación como sincronizada y la elimina
-     */
-    async function markOperationSynced(operationId, serverResponse = null) {
-        const operation = await get('pendingOperations', operationId);
-        if (operation) {
-            // Si la operación creó un préstamo, actualizar el ID temporal con el real
-            if (operation.type === OPERATION_TYPES.CREATE_LOAN && serverResponse?.loan_id) {
-                // El préstamo ahora tiene un ID real del servidor
-                if (window.__DEBUG__) console.log(`[OfflineStore] Préstamo sincronizado con ID real: ${serverResponse.loan_id}`);
-            }
-
-            await remove('pendingOperations', operationId);
-
-            window.dispatchEvent(new CustomEvent('offlineOperationSynced', {
-                detail: { operation, serverResponse }
-            }));
-        }
-    }
-
-    /**
-     * Marca una operación como fallida
-     */
-    async function markOperationFailed(operationId, error) {
-        await updateOperationStatus(operationId, OPERATION_STATUS.FAILED, error);
-
-        window.dispatchEvent(new CustomEvent('offlineOperationFailed', {
-            detail: { operationId, error }
-        }));
-    }
-
-    // =========================================================================
     // SINCRONIZACIÓN
     // =========================================================================
 
@@ -415,14 +292,12 @@ const OfflineStore = (function () {
     async function getStats() {
         const loans = await getLoans();
         const clients = await getClients();
-        const pending = await getPendingOperations();
         const loansSync = await getLastSyncTime('loans');
         const clientsSync = await getLastSyncTime('clients');
 
         return {
             loansCount: loans.length,
             clientsCount: clients.length,
-            pendingCount: pending.length,
             loansLastSync: loansSync,
             clientsLastSync: clientsSync,
             isOnline: navigator.onLine
@@ -454,22 +329,11 @@ const OfflineStore = (function () {
         saveClients,
         getClients,
 
-        // Cola de operaciones
-        queueOperation,
-        getPendingOperations,
-        getPendingCount,
-        updateOperationStatus,
-        markOperationSynced,
-        markOperationFailed,
-
         // Sincronización
         getLastSyncTime,
         hasOfflineData,
         getStats,
 
-        // Constantes
-        OPERATION_TYPES,
-        OPERATION_STATUS
     };
 })();
 

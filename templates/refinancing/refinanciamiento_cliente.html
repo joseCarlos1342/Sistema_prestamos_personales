@@ -2,8 +2,8 @@
 {% block title %}Simulador de Refinanciamiento - {{ cliente }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/refinanciamiento_base.css') }}?v={{ static_version }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/refinanciamiento_cliente.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ static_asset('css/pages/refinanciamiento_base.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ static_asset('css/pages/refinanciamiento_cliente.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block content %}

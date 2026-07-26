@@ -177,12 +177,16 @@
       rel="stylesheet"
     />
 
-    <!-- GSAP - Professional Animation Library -->
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-
-    <!-- HTMX - Interacciones dinámicas sin JavaScript pesado (12KB gzipped) -->
-    <script src="https://unpkg.com/htmx.org@1.9.10" defer></script>
+    <!-- GSAP se mantiene diferido para no bloquear el parser. ScrollTrigger y
+         HTMX no forman parte del shell: no hay usos activos en las plantillas. -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"
+      defer
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"
+      defer
+    ></script>
 
     <!-- Sistema de estilos ITCSS + BEM -->
     {% if config.get('USE_BUNDLES', false) %}
@@ -196,26 +200,6 @@
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
-    />
-    <!-- Offline UI Styles -->
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}"
-    />
-    {% endif %}
-
-    <!-- Precargar recursos críticos -->
-    {% if config.get('USE_BUNDLES', false) %}
-    <link
-      rel="preload"
-      href="{{ url_for('static', filename='dist/app.bundle.css') }}?v={{ static_version }}"
-      as="style"
-    />
-    {% else %}
-    <link
-      rel="preload"
-      href="{{ url_for('static', filename='css/app.css') }}?v={{ static_version }}"
-      as="style"
     />
     {% endif %}
 
@@ -307,13 +291,13 @@
 
     <!-- Sistema de Logs Inteligente (Debug vs Prod) -->
 
-    {% block scripts %} {% endblock %}
-
     <!-- Sidebar Toggle Script -->
 
     <!-- Core UI & Logic Bundle -->
     <script src="{{ url_for('static', filename='js/core/ui.js') }}?v={{ static_version }}"></script>
     {% endif %}
+
+    {% block scripts %} {% endblock %}
     <!-- JavaScript de PWA -->
     <script>
       // ============================================================================
@@ -362,16 +346,6 @@
             "⚠️ PWA Offline deshabilitado: Requiere HTTPS o localhost.",
           );
         }
-      }
-
-      // Escuchar mensajes del Service Worker
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.addEventListener("message", (event) => {
-          if (event.data && event.data.type === "SYNC_SUCCESS") {
-            console.log("✅ Datos sincronizados exitosamente");
-            mostrarMensajeSync("Datos sincronizados exitosamente");
-          }
-        });
       }
 
       // Mostrar prompt de instalación personalizado
@@ -640,24 +614,12 @@
       // Manejar cambios en el estado de conexión
       window.addEventListener("online", () => {
         console.log("🌐 Conexión restaurada");
-        mostrarMensajeSync("Conexión restaurada - Sincronizando...");
+        mostrarMensajeSync("Conexión restaurada");
 
-        // Intentar sincronizar datos pendientes y actualizar datos offline
+        // Actualizar el estado del service worker sin reintentar escrituras.
         if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.ready.then((registration) => {
-            // Sincronizar peticiones pendientes
-            registration.active.postMessage({ type: "ONLINE_RESTORED" });
-
-            // Intentar registrar Background Sync si está disponible
-            if ("sync" in registration) {
-              registration.sync
-                .register("sync-pending-operations")
-                .catch(() => {
-                  console.log(
-                    "[PWA] Background Sync no disponible, usando fallback",
-                  );
-                });
-            }
+            navigator.serviceWorker.ready.then((registration) => {
+              registration.active.postMessage({ type: "ONLINE_RESTORED" });
           });
         }
       });
@@ -665,7 +627,7 @@
       window.addEventListener("offline", () => {
         console.log("📡 Sin conexión");
         mostrarMensajeSync(
-          "Sin conexión - Los datos se guardarán para sincronizar después",
+          "Sin conexión - Las operaciones de escritura requieren internet",
         );
       });
 
@@ -754,34 +716,6 @@
       defer
       id="script-validation"
     ></script>
-    <script
-      src="/static/js/components/keyboard-shortcuts.js?v={{ static_version }}"
-      defer
-      id="script-shortcuts"
-    ></script>
-    <script
-      src="/static/js/performance/lazy-loading.js?v={{ static_version }}"
-      defer
-      id="script-lazy"
-    ></script>
-    <script
-      src="/static/js/performance/performance-optimizer.js?v={{ static_version }}"
-      defer
-      id="script-optimizer"
-    ></script>
-
-    <!-- Offline Store y UI Components -->
-    <script
-      src="/static/js/core/offline-store.js?v={{ static_version }}"
-      defer
-      id="script-offline-store"
-    ></script>
-    <script
-      src="/static/js/components/offline-ui.js?v={{ static_version }}"
-      defer
-      id="script-offline-ui"
-    ></script>
-
     <!-- GSAP Premium Animations -->
     <script
       src="/static/js/core/gsap-premium.js?v={{ static_version }}"
@@ -851,75 +785,12 @@
     <script>
       // Inicialización de optimizaciones
       document.addEventListener("DOMContentLoaded", function () {
-        console.log("🚀 Inicializando sistema de optimizaciones...");
-
-        // Verificar que keyboard shortcuts se haya cargado
-        setTimeout(() => {
-          if (
-            typeof window.keyboardShortcuts !== "undefined" &&
-            typeof window.Shortcuts !== "undefined"
-          ) {
-            console.log("✅ Keyboard shortcuts cargado correctamente");
-            console.log("Shortcuts disponibles:", window.Shortcuts);
-          } else {
-            console.error("❌ ERROR: Keyboard shortcuts no cargó");
-            console.log(
-              "Debug - keyboardShortcuts:",
-              typeof window.keyboardShortcuts,
-            );
-            console.log("Debug - Shortcuts:", typeof window.Shortcuts);
-          }
-        }, 500);
-
         // Configurar validación en tiempo real para formularios de préstamos
         if (document.querySelector(".loan-form, .simulador")) {
           if (typeof Validator !== "undefined") {
             Validator.setupLoanCalculator();
-            console.log("✅ Calculadora de préstamos optimizada");
           }
         }
-
-        // Mostrar mensaje de atajos solo una vez por sesión (solo en desktop)
-        if (
-          window.location.pathname === "/" ||
-          window.location.pathname === "/dashboard_unificado"
-        ) {
-          // Detectar si es dispositivo móvil
-          const isMobile =
-            /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i.test(
-              navigator.userAgent,
-            ) ||
-            "ontouchstart" in window ||
-            navigator.maxTouchPoints > 0 ||
-            window.innerWidth <= 768;
-
-          const keyboardTipShown = sessionStorage.getItem("keyboardTipShown");
-
-          // Solo mostrar en desktop (no móviles)
-          if (!isMobile && !keyboardTipShown) {
-            setTimeout(() => {
-              if (typeof Alerts !== "undefined") {
-                Alerts.info(
-                  "💡 Usa <kbd>Ctrl</kbd> + <kbd>/</kbd> para ver todos los atajos de teclado",
-                  4000,
-                );
-                sessionStorage.setItem("keyboardTipShown", "true");
-              }
-            }, 1500);
-          } else if (isMobile) {
-            // En móviles, marcar como mostrado para no molestar
-            sessionStorage.setItem("keyboardTipShown", "true");
-            console.log(
-              "📱 Mobile device detected - keyboard shortcuts alert disabled",
-            );
-          }
-        }
-
-        console.log("✅ Optimizaciones inicializadas correctamente");
-
-        console.log(
-          "✅ Optimizaciones inicializadas con sistema unificado de alertas",
-        );
       });
     </script>
 
@@ -943,14 +814,14 @@
               <span
                 class="material-symbols-outlined status-icon"
                 id="mobile-status-icon"
-                >cloud_sync</span
+                >cloud_done</span
               >
               <div class="status-info">
                 <span class="status-title" id="mobile-status-text"
                   >Conectado</span
                 >
                 <span class="status-subtitle" id="mobile-status-subtext"
-                  >Sincronización activa</span
+                  >Escrituras requieren internet</span
                 >
               </div>
             </div>
@@ -958,12 +829,6 @@
               <span class="ping-dot"></span>
               <span class="badge-text">Online</span>
             </div>
-            <span
-              class="badge pending-badge"
-              id="mobile-pending-badge"
-              style="display: none"
-              >0</span
-            >
           </div>
         </section>
 

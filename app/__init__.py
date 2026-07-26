@@ -17,7 +17,11 @@ Best Practice:
     con diferentes configuraciones, ideal para testing y diferentes entornos.
 """
 
-from flask import Flask, jsonify, render_template, request
+import hashlib
+import os
+from pathlib import Path
+
+from flask import Flask, jsonify, render_template, request, url_for
 from flask_wtf.csrf import CSRFProtect
 from flask_compress import Compress
 
@@ -38,6 +42,9 @@ def create_app(config_name=None):
     # 1. Cargar configuración
     config_obj = get_config(config_name)
     app.config.from_object(config_obj)
+    app.config["STATIC_VERSION"] = _resolve_static_version(
+        app.static_folder, app.config.get("STATIC_VERSION", "1.0.0")
+    )
 
     # 1.1 Configurar persistencia de sesiones (Flask Standard)
     from datetime import timedelta
@@ -48,6 +55,7 @@ def create_app(config_name=None):
 
     # 1.2 Habilitar compresión gzip (reduce transferencia ~70%)
     Compress(app)
+    _register_performance_headers(app)
 
     # 2. Inicializar extensiones
     csrf = CSRFProtect(app)
@@ -130,6 +138,50 @@ def create_app(config_name=None):
     return app
 
 
+def _resolve_static_version(static_folder, fallback):
+    """Obtiene una versión estable a partir de bundles generados."""
+    configured = os.environ.get("STATIC_VERSION")
+    if configured:
+        return configured
+
+    dist_path = Path(static_folder) / "dist"
+    bundle_files = sorted(dist_path.rglob("*.bundle.*"))
+    if not bundle_files:
+        return fallback
+
+    digest = hashlib.sha256()
+    for bundle_file in bundle_files:
+        digest.update(bundle_file.name.encode("utf-8"))
+        digest.update(bundle_file.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+def _register_performance_headers(app):
+    """Registra medición de duración HTTP cuando se habilita explícitamente."""
+    if not app.config.get("ENABLE_PERFORMANCE_HEADERS", False):
+        return
+
+    import time
+    from flask import g
+
+    @app.before_request
+    def start_request_timer():
+        g.request_started_at = time.perf_counter()
+
+    @app.after_request
+    def add_server_timing(response):
+        started_at = getattr(g, "request_started_at", None)
+        if started_at is not None:
+            elapsed_ms = (time.perf_counter() - started_at) * 1000
+            sql_count = getattr(g, "sql_query_count", 0)
+            sql_time_ms = getattr(g, "sql_query_time_ms", 0.0)
+            timing = f"app;dur={elapsed_ms:.1f}"
+            if sql_count:
+                timing += f', sql;dur={sql_time_ms:.1f};desc="{sql_count} queries"'
+            response.headers["Server-Timing"] = timing
+        return response
+
+
 def register_context_processors(app):
     """Registra procesadores de contexto para inyectar variables en plantillas."""
 
@@ -163,9 +215,23 @@ def register_context_processors(app):
 
         return {
             "cantidad_alertas": _alertas_cache["cantidad"],
-            "static_version": f"{app.config.get('STATIC_VERSION', '1.0.0')}_{int(time.time() // 3600)}",  # Refresh daily/hourly salt  # noqa: E501
+            # La versión solo cambia cuando cambia el despliegue. Un salt horario
+            # invalida el caché de todos los assets aunque su contenido no cambie.
+            "static_version": app.config.get("STATIC_VERSION", "1.0.0"),
             "debug_mode": app.debug,
         }
+
+    @app.template_global("static_asset")
+    def static_asset(filename):
+        """Devuelve bundle de página en producción o fuente en desarrollo."""
+        if app.config.get("USE_BUNDLES", False) and filename.startswith(
+            "css/pages/"
+        ):
+            page_name = Path(filename).stem
+            bundle = f"dist/pages/{page_name}.bundle.css"
+            if (Path(app.static_folder) / bundle).exists():
+                return url_for("static", filename=bundle)
+        return url_for("static", filename=filename)
 
 
 def register_template_filters(app):

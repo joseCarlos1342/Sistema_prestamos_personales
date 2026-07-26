@@ -4,7 +4,7 @@
 {% block wrapper_class %}no-sidebar{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/login.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ static_asset('css/pages/login.css') }}?v={{ static_version }}">
 {% endblock %}
 
 

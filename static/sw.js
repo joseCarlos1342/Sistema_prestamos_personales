@@ -3,7 +3,7 @@ const sw_log = (...args) => SW_DEBUG && console.log(...args);
 const sw_error = (...args) => console.error(...args);
 const sw_warn = (...args) => console.warn(...args);
 
-const SW_VERSION = '3.2.5';
+const SW_VERSION = '3.2.6';
 const CACHE_NAMES = {
     APP_SHELL: `prestamos-shell-v${SW_VERSION}`,
     ASSETS: `prestamos-assets-v${SW_VERSION}`,
@@ -11,11 +11,10 @@ const CACHE_NAMES = {
     IMAGES: `prestamos-images-v${SW_VERSION}`
 };
 
-const OFFLINE_URL = '/offline.html';
+const OFFLINE_URL = '/offline';
 
 // App Shell - Archivos críticos del nuevo sistema de diseño
 const APP_SHELL_FILES = [
-    '/',
     '/static/css/app.css', // Nuevo sistema ITCSS
     '/static/manifest.json',
     '/static/favicon.ico',
@@ -29,19 +28,7 @@ const DESIGN_SYSTEM_ASSETS = [
     '/static/css/core/_themes.css',
     '/static/css/components/offline-ui.css',
     '/static/js/core/validacion.js',
-    '/static/js/core/offline-store.js',
-    '/static/js/components/offline-ui.js'
-];
-
-// Páginas importantes para offline
-const CRITICAL_PAGES = [
-    '/',
-    '/dashboard_unificado',
-    '/alertas',
-    '/clientes',
-    '/calendario',
-    '/nuevo',
-    '/abonar'
+    '/static/js/core/offline-store.js'
 ];
 
 // Iconos y recursos gráficos del PWA
@@ -72,22 +59,9 @@ self.addEventListener('install', event => {
                 return cache.addAll([...DESIGN_SYSTEM_ASSETS, ...PWA_ASSETS]);
             }),
 
-            // Cache páginas críticas
-            caches.open(CACHE_NAMES.API).then(cache => {
-                sw_log('[SW] Pre-cacheando páginas críticas');
-                // Solo cachear las páginas más importantes
-                return Promise.allSettled(
-                    CRITICAL_PAGES.slice(0, 3).map(url =>
-                        fetch(url).then(response => {
-                            if (response.ok) {
-                                return cache.put(url, response);
-                            }
-                        }).catch(() => {
-                            sw_log(`[SW] No se pudo pre-cachear: ${url}`);
-                        })
-                    )
-                );
-            })
+            // No precachear HTML autenticado. La respuesta puede contener datos
+            // financieros de otro usuario y además quedar obsoleta tras logout.
+            Promise.resolve()
         ])
             .then(() => {
                 sw_log('[SW] Instalación completada exitosamente');
@@ -228,64 +202,22 @@ self.addEventListener('fetch', event => {
     }
 
     // Estrategia Network First para páginas dinámicas
-    if (request.method === 'GET' && request.headers.get('accept').includes('text/html')) {
+    if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) {
         event.respondWith(
             fetch(request)
-                .then(response => {
-                    // Si la respuesta es exitosa y segura, actualizar cache
-                    if (response.status === 200 && _esSegurosCache(response)) {
-                        const responseClone = response.clone();
-                        caches.open(CACHE_NAMES.API)
-                            .then(cache => {
-                                cache.put(request, responseClone);
-                            });
-                    }
-                    return response;
-                })
+                .then(response => response)
                 .catch(() => {
-                    sw_log('[SW] Sin conexión, sirviendo desde cache:', request.url);
-
-                    // Intentar servir desde cache
-                    return caches.match(request)
-                        .then(response => {
-                            if (response) {
-                                return response;
-                            }
-
-                            // Si no hay cache, mostrar página offline
-                            return caches.match(OFFLINE_URL);
-                        });
+                    sw_log('[SW] Sin conexión, mostrando página offline');
+                    return caches.match(OFFLINE_URL);
                 })
         );
         return;
     }
 
-    // Para peticiones POST (registrar abonos, préstamos, etc.)
-    if (request.method === 'POST') {
-        event.respondWith(
-            fetch(request)
-                .then(response => {
-                    return response;
-                })
-                .catch(() => {
-                    sw_log('[SW] POST falló, guardando para sincronizar después');
-
-                    // Guardar en IndexedDB para sincronizar después
-                    return saveForLaterSync(request)
-                        .then(() => {
-                            return new Response(
-                                JSON.stringify({
-                                    success: false,
-                                    message: 'Guardado para sincronizar cuando haya conexión',
-                                    offline: true
-                                }), {
-                                status: 202, // Accepted
-                                headers: { 'Content-Type': 'application/json' }
-                            }
-                            );
-                        });
-                })
-        );
+    // Las escrituras financieras deben llegar directamente al servidor. No
+    // persistir formularios genéricos: podrían contener contraseñas, CSRF o
+    // registrar dos veces un préstamo/abono al reintentar.
+    if (request.method !== 'GET') {
         return;
     }
 
@@ -298,154 +230,6 @@ self.addEventListener('fetch', event => {
             })
     );
 });
-
-// Función para guardar peticiones POST para sincronizar después
-async function saveForLaterSync(request) {
-    try {
-        const formData = await request.formData();
-        const data = {};
-
-        for (let [key, value] of formData.entries()) {
-            data[key] = value;
-        }
-
-        const pendingRequest = {
-            url: request.url,
-            method: request.method,
-            data: data,
-            timestamp: Date.now(),
-            id: 'pending_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9)
-        };
-
-        // Guardar en IndexedDB
-        return saveToIndexedDB('pendingRequests', pendingRequest);
-
-    } catch (error) {
-        console.error('[SW] Error guardando petición para sincronizar:', error);
-        throw error;
-    }
-}
-
-// Función auxiliar para IndexedDB
-function saveToIndexedDB(storeName, data) {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open('prestamos-offline-db', 2);
-
-        request.onerror = () => reject(request.error);
-
-        request.onupgradeneeded = () => {
-            const db = request.result;
-
-            if (!db.objectStoreNames.contains('pendingRequests')) {
-                const store = db.createObjectStore('pendingRequests', { keyPath: 'id' });
-                store.createIndex('timestamp', 'timestamp');
-            }
-
-            if (!db.objectStoreNames.contains('offlineData')) {
-                const store = db.createObjectStore('offlineData', { keyPath: 'key' });
-            }
-        };
-
-        request.onsuccess = () => {
-            const db = request.result;
-            const transaction = db.transaction([storeName], 'readwrite');
-            const store = transaction.objectStore(storeName);
-
-            const addRequest = store.add(data);
-
-            addRequest.onsuccess = () => {
-                sw_log('[SW] Datos guardados en IndexedDB para sincronizar');
-                resolve();
-            };
-
-            addRequest.onerror = () => reject(addRequest.error);
-        };
-    });
-}
-
-// Sincronizar peticiones pendientes cuando vuelva la conexión
-async function syncPendingRequests() {
-    try {
-        const pendingRequests = await getPendingRequests();
-
-        for (const pendingRequest of pendingRequests) {
-            try {
-                const formData = new FormData();
-
-                for (const [key, value] of Object.entries(pendingRequest.data)) {
-                    formData.append(key, value);
-                }
-
-                const response = await fetch(pendingRequest.url, {
-                    method: pendingRequest.method,
-                    body: formData
-                });
-
-                if (response.ok) {
-                    sw_log('[SW] Petición sincronizada exitosamente:', pendingRequest.id);
-                    await removePendingRequest(pendingRequest.id);
-
-                    // Notificar a la aplicación
-                    self.clients.matchAll().then(clients => {
-                        clients.forEach(client => {
-                            client.postMessage({
-                                type: 'SYNC_SUCCESS',
-                                requestId: pendingRequest.id
-                            });
-                        });
-                    });
-                }
-
-            } catch (syncError) {
-                console.error('[SW] Error sincronizando petición:', pendingRequest.id, syncError);
-            }
-        }
-
-    } catch (error) {
-        console.error('[SW] Error durante sincronización:', error);
-    }
-}
-
-// Obtener peticiones pendientes de IndexedDB
-function getPendingRequests() {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open('prestamos-offline-db', 2);
-
-        request.onsuccess = () => {
-            const db = request.result;
-            const transaction = db.transaction(['pendingRequests'], 'readonly');
-            const store = transaction.objectStore('pendingRequests');
-            const getAllRequest = store.getAll();
-
-            getAllRequest.onsuccess = () => {
-                resolve(getAllRequest.result);
-            };
-
-            getAllRequest.onerror = () => reject(getAllRequest.error);
-        };
-
-        request.onerror = () => reject(request.error);
-    });
-}
-
-// Eliminar petición pendiente de IndexedDB
-function removePendingRequest(requestId) {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open('prestamos-offline-db', 2);
-
-        request.onsuccess = () => {
-            const db = request.result;
-            const transaction = db.transaction(['pendingRequests'], 'readwrite');
-            const store = transaction.objectStore('pendingRequests');
-            const deleteRequest = store.delete(requestId);
-
-            deleteRequest.onsuccess = () => resolve();
-            deleteRequest.onerror = () => reject(deleteRequest.error);
-        };
-
-        request.onerror = () => reject(request.error);
-    });
-}
 
 // Función de validación de seguridad para cache
 function _esSegurosCache(response) {
@@ -486,91 +270,6 @@ function _esSegurosCache(response) {
 
 // Log de estado
 sw_log('[SW] Service Worker del Sistema de Préstamos cargado exitosamente');
-
-// ============================================================================
-// BACKGROUND SYNC API
-// ============================================================================
-
-// Registrar para background sync
-self.addEventListener('sync', event => {
-    sw_log('[SW] Background Sync activado:', event.tag);
-
-    if (event.tag === 'sync-pending-operations') {
-        event.waitUntil(syncPendingOperations());
-    }
-
-    if (event.tag === 'sync-offline-data') {
-        event.waitUntil(refreshOfflineData());
-    }
-});
-
-// Sincronizar operaciones pendientes del OfflineStore
-async function syncPendingOperations() {
-    sw_log('[SW] Sincronizando operaciones pendientes...');
-
-    try {
-        const db = await openDB();
-        const operations = await getAllFromStore(db, 'pendingOperations');
-
-        for (const op of operations) {
-            if (op.status !== 'pending') continue;
-
-            try {
-                let endpoint;
-                let body = op.data;
-
-                switch (op.type) {
-                    case 'CREATE_LOAN':
-                        endpoint = '/api/offline/sync/loan';
-                        break;
-                    case 'CREATE_PAYMENT':
-                        endpoint = '/api/offline/sync/payment';
-                        break;
-                    default:
-                        sw_log('[SW] Tipo de operación no soportado:', op.type);
-                        continue;
-                }
-
-                const response = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ ...body, offline_id: op.id }),
-                    credentials: 'same-origin'
-                });
-
-                if (response.ok) {
-                    const result = await response.json();
-                    sw_log('[SW] Operación sincronizada:', op.id, result);
-
-                    // Eliminar de pendientes
-                    await deleteFromStore(db, 'pendingOperations', op.id);
-
-                    // Notificar a los clientes
-                    notifyClients('OPERATION_SYNCED', {
-                        operationId: op.id,
-                        type: op.type,
-                        result: result
-                    });
-                } else {
-                    console.error('[SW] Error sincronizando:', response.status);
-                }
-
-            } catch (syncError) {
-                console.error('[SW] Error sincronizando operación:', op.id, syncError);
-            }
-        }
-
-        // Notificar que la sincronización terminó
-        notifyClients('SYNC_COMPLETE', {
-            timestamp: new Date().toISOString()
-        });
-
-    } catch (error) {
-        console.error('[SW] Error en sync de operaciones:', error);
-    }
-}
 
 // Actualizar datos offline (préstamos y clientes)
 async function refreshOfflineData() {
@@ -652,7 +351,7 @@ async function refreshOfflineData() {
 
 function openDB() {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('prestamos-offline-db', 2);
+        const request = indexedDB.open('prestamos-offline-db', 3);
 
         request.onupgradeneeded = (event) => {
             const db = event.target.result;
@@ -667,14 +366,12 @@ function openDB() {
                 db.createObjectStore('clients', { keyPath: 'nombre' });
             }
 
-            if (!db.objectStoreNames.contains('pendingOperations')) {
-                const store = db.createObjectStore('pendingOperations', { keyPath: 'id' });
-                store.createIndex('status', 'status', { unique: false });
-            }
-
-            if (!db.objectStoreNames.contains('pendingRequests')) {
-                const store = db.createObjectStore('pendingRequests', { keyPath: 'id' });
-                store.createIndex('timestamp', 'timestamp', { unique: false });
+            // Eliminar colas de escritura de versiones anteriores. Nunca se
+            // deben reintentar formularios financieros automáticamente.
+            for (const storeName of ['pendingOperations', 'pendingRequests']) {
+                if (db.objectStoreNames.contains(storeName)) {
+                    db.deleteObjectStore(storeName);
+                }
             }
 
             if (!db.objectStoreNames.contains('syncMeta')) {
@@ -684,21 +381,6 @@ function openDB() {
 
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
-    });
-}
-
-function getAllFromStore(db, storeName) {
-    return new Promise((resolve, reject) => {
-        try {
-            const transaction = db.transaction([storeName], 'readonly');
-            const store = transaction.objectStore(storeName);
-            const request = store.getAll();
-
-            request.onsuccess = () => resolve(request.result || []);
-            request.onerror = () => reject(request.error);
-        } catch (e) {
-            resolve([]);
-        }
     });
 }
 
@@ -713,21 +395,6 @@ function putToStore(db, storeName, data) {
             request.onerror = () => reject(request.error);
         } catch (e) {
             resolve(null);
-        }
-    });
-}
-
-function deleteFromStore(db, storeName, key) {
-    return new Promise((resolve, reject) => {
-        try {
-            const transaction = db.transaction([storeName], 'readwrite');
-            const store = transaction.objectStore(storeName);
-            const request = store.delete(key);
-
-            request.onsuccess = () => resolve(true);
-            request.onerror = () => reject(request.error);
-        } catch (e) {
-            resolve(false);
         }
     });
 }
@@ -769,9 +436,10 @@ function notifyClients(type, data) {
 // Escuchar cuando el navegador vuelve a estar online (delegado desde clientes)
 self.addEventListener('message', event => {
     if (event.data && event.data.type === 'SYNC_PENDING_REQUESTS') {
-        sw_log('[SW] Solicitada sincronización de peticiones pendientes');
-        syncPendingRequests();
-        syncPendingOperations();
+        sw_log('[SW] Sincronización de escrituras offline desactivada');
+        notifyClients('SYNC_DISABLED', {
+            reason: 'Las operaciones financieras requieren conexión'
+        });
     }
 
     if (event.data && event.data.type === 'CHECK_UPDATE') {
@@ -785,7 +453,7 @@ self.addEventListener('message', event => {
     }
 
     if (event.data && event.data.type === 'ONLINE_RESTORED') {
-        sw_log('[SW] Conexión restaurada - iniciando sincronización');
-        syncPendingOperations().then(() => refreshOfflineData());
+        sw_log('[SW] Conexión restaurada - actualizando datos de solo lectura');
+        refreshOfflineData();
     }
 });

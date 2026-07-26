@@ -2,7 +2,11 @@
 endblock %} {% block head %}
 <link
   rel="stylesheet"
-  href="{{ url_for('static', filename='css/pages/consolidacion_historial.css') }}?v={{ static_version }}"
+  href="{{ static_asset('css/pages/consolidacion_historial.css') }}?v={{ static_version }}"
+/>
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/components/lazy-loading.css') }}?v={{ static_version }}"
 />
 {% endblock %} {% block content %}
 
@@ -69,13 +73,7 @@ endblock %} {% block head %}
               {% for cliente_nombre in clientes %}
               <option
                 value="{{ cliente_nombre }}"
-                {%
-                if
-                cliente_filtro=""
-                ="cliente_nombre"
-                %}selected{%
-                endif
-                %}
+                {% if cliente_filtro == cliente_nombre %}selected{% endif %}
               >
                 {{ cliente_nombre }}
               </option>
@@ -694,13 +692,7 @@ endblock %} {% block head %}
           {% for cliente_nombre in clientes %}
           <option
             value="{{ cliente_nombre }}"
-            {%
-            if
-            cliente_filtro=""
-            ="cliente_nombre"
-            %}selected{%
-            endif
-            %}
+            {% if cliente_filtro == cliente_nombre %}selected{% endif %}
           >
             {{ cliente_nombre }}
           </option>
@@ -752,4 +744,11 @@ endblock %} {% block head %}
     </form>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script
+  src="{{ url_for('static', filename='js/performance/lazy-loading.js') }}?v={{ static_version }}"
+  defer
+></script>
 {% endblock %}

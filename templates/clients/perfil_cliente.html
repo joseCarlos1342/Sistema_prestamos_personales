@@ -2,13 +2,10 @@
 {% block title %}Perfil de {{ nombre }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/perfil_cliente.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ static_asset('css/pages/perfil_cliente.css') }}?v={{ static_version }}">
 <!-- Core Premium Resources -->
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/premium-effects.css') }}?v={{ static_version }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/core/_motion.css') }}?v={{ static_version }}">
-<!-- GSAP & Orchestrator -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="{{ url_for('static', filename='js/core/gsap-premium.js') }}?v={{ static_version }}" defer></script>
 {% endblock %}
 
 {% block content %}

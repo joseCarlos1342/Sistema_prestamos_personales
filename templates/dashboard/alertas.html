@@ -2,7 +2,7 @@
 Riesgo{% endblock %} {% block extra_head %}
 <link
   rel="stylesheet"
-  href="{{ url_for('static', filename='css/pages/alertas.css') }}?v={{ static_version }}"
+  href="{{ static_asset('css/pages/alertas.css') }}?v={{ static_version }}"
 />
 {% endblock %} {% block content %}
 <main class="alerts-page">

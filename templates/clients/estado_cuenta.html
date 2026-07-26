@@ -2,7 +2,7 @@
 {% block title %}Estado de Cuenta - {{ nombre }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/estado_cuenta.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ static_asset('css/pages/estado_cuenta.css') }}?v={{ static_version }}">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 

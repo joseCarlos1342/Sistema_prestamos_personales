@@ -2,7 +2,7 @@
 {% block title %}Simulador de Préstamos{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/simulador.css') }}?v={{ static_version }}">
+<link rel="stylesheet" href="{{ static_asset('css/pages/simulador.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block head %}
@@ -544,6 +544,5 @@
 </script>
 
 {% endblock %}
-
 
 

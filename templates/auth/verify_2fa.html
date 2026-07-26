@@ -3,7 +3,7 @@ Préstamos{% endblock %} {% block sidebar %}{% endblock %} {% block wrapper_clas
 %}no-sidebar{% endblock %} {% block head %}
 <link
   rel="stylesheet"
-  href="{{ url_for('static', filename='css/pages/two_factor.css') }}?v={{ static_version }}"
+  href="{{ static_asset('css/pages/two_factor.css') }}?v={{ static_version }}"
 />
 {% endblock %} {% block content %}
 <!-- Contenedor de Alertas -->

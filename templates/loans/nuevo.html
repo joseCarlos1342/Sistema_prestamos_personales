@@ -3,7 +3,11 @@ head %}
 <!-- Custom Design for New Loan Page -->
 <link
   rel="stylesheet"
-  href="{{ url_for('static', filename='css/pages/nuevo.css') }}?v={{ static_version }}"
+  href="{{ static_asset('css/pages/nuevo.css') }}?v={{ static_version }}"
+/>
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}"
 />
 <link
   href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
@@ -615,7 +619,7 @@ head %}
                     <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
                     <circle cx="12" cy="20" r="1"/>
                 </svg>
-                <span><strong>Modo Offline:</strong> El préstamo se guardará localmente y se sincronizará cuando vuelva la conexión.</span>
+                <span><strong>Sin conexión:</strong> Para crear un préstamo necesita conexión a internet.</span>
             `;
 
       const header = document.querySelector(".loan-header");
@@ -643,154 +647,14 @@ head %}
     if (loanForm) loanForm.classList.remove("form-offline-mode");
     checkRealConnection();
 
-    // Interceptar envío del formulario cuando está offline
-    loanForm.addEventListener("submit", async function (e) {
-      // Si está online, dejar que el formulario se envíe normalmente
-      if (navigator.onLine) {
-        return true;
+    // Las escrituras financieras requieren conexión. El navegador no debe
+    // guardar ni reintentar datos de un préstamo fuera del servidor.
+    loanForm.addEventListener("submit", function (event) {
+      if (!navigator.onLine) {
+        event.preventDefault();
+        alert("Para crear un préstamo necesita conexión a internet.");
       }
-
-      // Prevenir envío normal
-      e.preventDefault();
-
-      // Verificar que OfflineStore esté disponible
-      if (typeof OfflineStore === "undefined") {
-        alert(
-          "Error: Sistema offline no disponible. Intente recargar la página.",
-        );
-        return false;
-      }
-
-      // Recoger datos del formulario
-      const formData = {
-        nombre_cliente: document.getElementById("nombre").value.trim(),
-        monto: parseFloat(document.getElementById("monto").value) || 0,
-        interes: parseFloat(document.getElementById("interes").value) || 0,
-        fecha: document.getElementById("fecha").value,
-        fecha_vencimiento:
-          document.getElementById("fecha_vencimiento").value || null,
-        frecuencia_pago: document.getElementById("frecuencia").value,
-        cuotas: parseInt(document.getElementById("cuotas").value) || 0,
-        observaciones: document.getElementById("observaciones").value.trim(),
-      };
-
-      // Validar campos requeridos
-      if (!formData.nombre_cliente) {
-        if (typeof OfflineUI !== "undefined") {
-          OfflineUI.showToast(
-            "Por favor ingrese el nombre del cliente",
-            "error",
-          );
-        } else {
-          alert("Por favor ingrese el nombre del cliente");
-        }
-        document.getElementById("nombre").focus();
-        return false;
-      }
-
-      if (formData.monto <= 0) {
-        if (typeof OfflineUI !== "undefined") {
-          OfflineUI.showToast("Por favor ingrese un monto válido", "error");
-        } else {
-          alert("Por favor ingrese un monto válido");
-        }
-        document.getElementById("monto").focus();
-        return false;
-      }
-
-      if (formData.interes < 0) {
-        if (typeof OfflineUI !== "undefined") {
-          OfflineUI.showToast(
-            "La tasa de interés no puede ser negativa",
-            "error",
-          );
-        } else {
-          alert("La tasa de interés no puede ser negativa");
-        }
-        document.getElementById("interes").focus();
-        return false;
-      }
-
-      if (!formData.fecha) {
-        if (typeof OfflineUI !== "undefined") {
-          OfflineUI.showToast(
-            "Por favor seleccione la fecha del préstamo",
-            "error",
-          );
-        } else {
-          alert("Por favor seleccione la fecha del préstamo");
-        }
-        document.getElementById("fecha").focus();
-        return false;
-      }
-
-      try {
-        // Encolar la operación para sincronización
-        const operation = await OfflineStore.queueOperation(
-          OfflineStore.OPERATION_TYPES.CREATE_LOAN,
-          formData,
-          { formUrl: window.location.pathname },
-        );
-
-        console.log(
-          "[Offline] Préstamo encolado para sincronización:",
-          operation,
-        );
-
-        // Mostrar confirmación
-        showOfflineSavedConfirmation(formData);
-      } catch (error) {
-        console.error("[Offline] Error guardando préstamo:", error);
-        if (typeof OfflineUI !== "undefined") {
-          OfflineUI.showToast("Error guardando el préstamo offline", "error");
-        } else {
-          alert("Error guardando el préstamo. Por favor intente de nuevo.");
-        }
-      }
-
-      return false;
     });
-
-    // Mostrar confirmación de guardado offline
-    function showOfflineSavedConfirmation(data) {
-      const container = document.querySelector(".loan-container");
-      if (!container) return;
-
-      // Ocultar el formulario
-      const formCard = document.querySelector(".loan-form-card");
-      const summaryCard = document.querySelector(".loan-summary-column");
-      if (formCard) formCard.style.display = "none";
-      if (summaryCard) summaryCard.style.display = "none";
-
-      // Crear confirmación
-      const confirmation = document.createElement("div");
-      confirmation.className = "offline-saved-notice";
-      confirmation.style.maxWidth = "500px";
-      confirmation.style.margin = "2rem auto";
-      confirmation.innerHTML = `
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                    <polyline points="22 4 12 14.01 9 11.01"/>
-                </svg>
-                <h4>Préstamo Guardado para Sincronizar</h4>
-                <p>El préstamo para <strong>${data.nombre_cliente}</strong> por <strong>$${data.monto.toLocaleString()}</strong> ha sido guardado localmente.</p>
-                <p style="font-size: 0.8rem; opacity: 0.7; margin-top: 0.5rem;">
-                    Se sincronizará automáticamente cuando se restablezca la conexión a internet.
-                </p>
-                <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-                    <a href="${window.location.pathname}" class="btn-cancel" style="flex: 1; text-align: center;">Crear Otro</a>
-                    <a href="/" class="btn-register" style="flex: 1; text-align: center; text-decoration: none;">
-                        <span class="material-symbols-outlined" style="vertical-align: middle;">home</span>
-                        Ir al Inicio
-                    </a>
-                </div>
-            `;
-
-      container.appendChild(confirmation);
-
-      // Scroll a la confirmación
-      confirmation.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
   });
 </script>
 
