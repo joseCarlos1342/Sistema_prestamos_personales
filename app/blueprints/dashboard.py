@@ -277,7 +277,8 @@ def index():
 @login_required
 def dashboard_unificado():
     """Vista unificada de métricas y proyecciones de negocio."""
-    cantidad_meses = int(request.form.get("meses", 12))
+    cantidad_meses = request.form.get("meses", 12, type=int) or 12
+    cantidad_meses = max(1, min(cantidad_meses, 36))
     context = _preparar_contexto_dashboard(cantidad_meses)
     return render_template("dashboard/dashboard_unificado.html", **context)
 
@@ -311,11 +312,13 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
                 )
             }
         )
-    resultado = []
+    resultado: List[Dict[str, Any]] = []
 
     for p in prestamos_activos:
         try:
             saldo_info = saldos_lote.get(p.id)
+            if not saldo_info:
+                continue
             saldo_total = float(saldo_info.total if saldo_info else 0)
 
             # Solo incluir préstamos con saldo > 0
@@ -348,7 +351,12 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
                     ),
                 }
             )
-        except Exception:
+        except Exception as exc:
+            current_app.logger.warning(
+                "No se pudo calcular el préstamo %s para el informe: %s",
+                p.id,
+                exc,
+            )
             continue  # Saltar préstamos con errores
 
     # Ordenar por saldo descendente
@@ -441,11 +449,12 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
 
     # 2. Proyección (cómputo ligero, no necesita cache)
     inversion = kpis["inversion_total"]
-    tasa_mensual = kpis.get("tasa_retorno", 0.05)
+    capital_proyeccion = kpis["cartera_activa"]
+    tasa_mensual = kpis.get("tasa_retorno", 0)
 
     labels_proy = []
     valores_proy = []
-    capital = inversion
+    capital = capital_proyeccion
     for i in range(1, cantidad_meses + 1):
         capital *= 1 + tasa_mensual
         labels_proy.append(f"Mes {i}")
@@ -474,10 +483,19 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
     cartera_activa = kpis["cartera_activa"]
     total_recuperado = kpis["total_recuperado"]
     vencidos = get_cached_alertas_vencidas()
+    ganancias_tendencia = None
+    if len(ganancias_mensuales) >= 2:
+        ganancia_actual = float(ganancias_mensuales[0]["ganancia"])
+        ganancia_anterior = float(ganancias_mensuales[1]["ganancia"])
+        if ganancia_anterior:
+            ganancias_tendencia = round(
+                (ganancia_actual - ganancia_anterior) / ganancia_anterior * 100,
+                1,
+            )
+
     cartera_vencida = sum(float(v[4] or 0) for v in vencidos)
-    porcentaje_mora = (
-        (cartera_vencida / cartera_activa * 100) if cartera_activa > 0 else 0
-    )
+    base_mora = cartera_activa + cartera_vencida
+    porcentaje_mora = (cartera_vencida / base_mora * 100) if base_mora > 0 else 0
 
     # 5. Distribución y Tops
     prestamos_all = loan_repo.get_all()
@@ -494,7 +512,9 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
         "ganancias_mensuales_con_acumulado": ganancias_mensuales_con_acumulado,
         "ganancias_extras": ganancias_extras,
         "total_condonaciones": total_condonaciones,
-        "balance_neto": ganancias_extras - float(total_condonaciones.get("total", 0)),
+        "capital_proyeccion": cartera_activa,
+        "ganancias_tendencia": ganancias_tendencia,
+        "interes_pendiente": kpis["interes_pendiente"],
         "proyeccion_meses": labels_proy,
         "proyeccion_capital": valores_proy,
         "cantidad_meses": cantidad_meses,
@@ -505,10 +525,18 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
         "cartera_activa": cartera_activa,
         "total_recuperado": total_recuperado,
         "cartera_vencida": cartera_vencida,
-        "cartera_pagada": total_recuperado,
+        "cartera_pagada": kpis["capital_recuperado"],
         "porcentaje_mora": porcentaje_mora,
-        "labels_pastel": ["Activa", "Vencida", "Pagada"],
-        "datos_pastel": [cartera_activa, cartera_vencida, total_recuperado],
+        "labels_pastel": [
+            "Capital pendiente",
+            "Capital recuperado",
+            "Intereses cobrados",
+        ],
+        "datos_pastel": [
+            cartera_activa,
+            kpis["capital_recuperado"],
+            kpis["ganancias_totales"],
+        ],
         "distribucion_plazos": dist_plazos,
         "top_clientes_processed": top_clientes,
         "clientes_nombres": clientes_nombres,
@@ -1352,7 +1380,8 @@ def _procesar_top_clientes_v2(comparativa):
         key=lambda x: (x.get("puntaje", 300) or 300, x["abonado"]),
         reverse=True,
     )[:5]
-    max_abonado = top[0]["abonado"] if top and top[0]["abonado"] > 0 else 1
+    max_abonado = max((cliente["abonado"] for cliente in top), default=0)
+    max_abonado = max_abonado if max_abonado > 0 else 1
 
     processed = []
     for c in top:

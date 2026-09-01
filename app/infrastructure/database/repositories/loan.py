@@ -27,6 +27,16 @@ from app.utils.normalization import normalize_client_name
 logger = logging.getLogger(__name__)
 
 
+def _invalidate_statistics_cache() -> None:
+    """Invalida los KPIs cuando cambia un préstamo."""
+    try:
+        from app.domain.services.statistics import invalidar_cache_estadisticas
+
+        invalidar_cache_estadisticas()
+    except ImportError:
+        pass
+
+
 class LoanRepository(BaseRepository[Prestamo]):
     """
     Repositorio para operaciones con préstamos.
@@ -68,7 +78,8 @@ class LoanRepository(BaseRepository[Prestamo]):
             nombre_cliente=(row["nombre_cliente"] if hasattr(row, "keys") else row[1]),
             monto=to_decimal(row["monto"] if hasattr(row, "keys") else row[2]),
             interes=to_decimal(row["interes"] if hasattr(row, "keys") else row[3]),
-            fecha=self._parse_date(row["fecha"] if hasattr(row, "keys") else row[4]),
+            fecha=self._parse_date(row["fecha"] if hasattr(row, "keys") else row[4])
+            or date.today(),
             observaciones=(
                 row["observaciones"] if hasattr(row, "keys") else row[5] or ""
             ),
@@ -565,7 +576,15 @@ class LoanRepository(BaseRepository[Prestamo]):
         affected = execute_write(query, params)
         if affected:
             logger.info(f"Préstamo actualizado: ID={loan_id}")
+            _invalidate_statistics_cache()
         return affected > 0
+
+    def update(self, entity_id: int, **kwargs) -> bool:
+        """Actualiza un préstamo e invalida las métricas derivadas."""
+        affected = super().update(entity_id, **kwargs)
+        if affected:
+            _invalidate_statistics_cache()
+        return affected
 
     def update_status(self, loan_id: int, estado: EstadoPrestamo) -> bool:
         """
@@ -591,7 +610,6 @@ class LoanRepository(BaseRepository[Prestamo]):
             True si se actualizó
         """
         return self.update_status(loan_id, EstadoPrestamo.PAGADO)
-
     def mark_as_refinanced(self, loan_id: int) -> bool:
         """
         Marca un préstamo como refinanciado.
@@ -650,7 +668,10 @@ class LoanRepository(BaseRepository[Prestamo]):
         query = f"UPDATE prestamos SET {', '.join(updates)} WHERE id = ?"
         params.append(loan_id)
 
-        return execute_write(query, params) > 0
+        affected = execute_write(query, tuple(params)) > 0
+        if affected:
+            _invalidate_statistics_cache()
+        return affected
 
     def get_condonations(self, loan_id: int) -> Dict[str, Decimal]:
         """

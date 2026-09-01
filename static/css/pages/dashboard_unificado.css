@@ -315,6 +315,13 @@
     text-overflow: ellipsis;
 }
 
+.kpi-help {
+    color: var(--dash-text-muted);
+    font-size: 0.7rem;
+    font-weight: 500;
+    margin-top: 0.2rem;
+}
+
 @media (max-width: 639px) {
     .kpi-card {
         padding: 0.65rem 0.5rem;

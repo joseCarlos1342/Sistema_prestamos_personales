@@ -313,38 +313,28 @@
       </div>
     </div>
 
-    <!-- Estado de Cartera -->
-    <div class="section-title">Estado de Cartera</div>
+    <!-- Resumen financiero -->
+    <div class="section-title">Resumen Financiero</div>
     <div class="cartera-grid">
       <div class="cartera-item active">
-        <div class="kpi-label">Activa</div>
+        <div class="kpi-label">Capital pendiente</div>
         <div class="kpi-value" style="color: #10b981">
           ${{ "{:,.0f}".format(cartera_activa) }}
         </div>
-        <div style="font-size: 8pt; color: #6b7280">
-          {{ "{:.1f}".format((cartera_activa / (cartera_activa + cartera_vencida
-          + total_recuperado) * 100) if (cartera_activa + cartera_vencida +
-          total_recuperado) > 0 else 0) }}%
-        </div>
       </div>
       <div class="cartera-item overdue">
-        <div class="kpi-label">Vencida</div>
+        <div class="kpi-label">Cuotas vencidas</div>
         <div class="kpi-value" style="color: #ef4444">
           ${{ "{:,.0f}".format(cartera_vencida) }}
         </div>
         <div style="font-size: 8pt; color: #6b7280">
-          {{ "{:.1f}".format(porcentaje_mora) }}% mora
+          {{ "{:.1f}".format(porcentaje_mora) }}% de exposición
         </div>
       </div>
       <div class="cartera-item paid">
-        <div class="kpi-label">Pagada</div>
+        <div class="kpi-label">Capital recuperado</div>
         <div class="kpi-value" style="color: #3b82f6">
-          ${{ "{:,.0f}".format(total_recuperado) }}
-        </div>
-        <div style="font-size: 8pt; color: #6b7280">
-          {{ "{:.1f}".format((total_recuperado / (cartera_activa +
-          cartera_vencida + total_recuperado) * 100) if (cartera_activa +
-          cartera_vencida + total_recuperado) > 0 else 0) }}%
+          ${{ "{:,.0f}".format(cartera_pagada) }}
         </div>
       </div>
     </div>
@@ -357,7 +347,7 @@
         ${{ "{:,.0f}".format(proyeccion_capital[-1]) }}
       </div>
       <p style="font-size: 8pt; margin-top: 5px; opacity: 0.8">
-        Basado en capital de ${{ "{:,.0f}".format(inversion) }} y tasa del {{
+        Basado en capital de ${{ "{:,.0f}".format(capital_proyeccion) }} y tasa del {{
         "{:.1f}".format(tasa_mensual * 100) }}% mensual.
       </p>
     </div>

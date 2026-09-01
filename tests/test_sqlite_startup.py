@@ -587,3 +587,133 @@ def test_financial_batch_chunks_large_sqlite_parameter_lists(monkeypatch):
     assert len(result) == len(prestamo_ids)
     assert len(calls) == 4
     assert max(len(params) for _, params in calls) <= 900
+
+def test_ganancias_no_duplica_abonos_de_interes(monkeypatch, tmp_path):
+    """Un pago directo de interés debe contar una sola vez como ganancia."""
+    from app.infrastructure.database.repositories import payment
+
+    database_path = tmp_path / "payments.sqlite"
+    with sqlite3.connect(database_path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE abonos (
+                id INTEGER PRIMARY KEY,
+                prestamo_id INTEGER,
+                monto REAL,
+                fecha TEXT,
+                tipo TEXT,
+                monto_capital REAL,
+                monto_interes REAL,
+                monto_interes_extra REAL,
+                monto_interes_mora REAL
+            );
+            INSERT INTO abonos VALUES
+                (1, 1, 100, '2026-08-01', 'interes', 0, 100, 0, 0),
+                (2, 1, 150, '2026-08-02', 'total', 130, 15, 5, 0),
+                (3, 1, 999, '2026-08-03', 'refinanciamiento', 999, 0, 0, 0);
+            """
+        )
+
+    def execute_query_local(query, params=(), one=False, dict_format=False):
+        with sqlite3.connect(database_path) as connection:
+            cursor = connection.execute(query, params)
+            rows = cursor.fetchone() if one else cursor.fetchall()
+        return rows
+
+    monkeypatch.setattr(payment, "execute_query", execute_query_local)
+    repository = payment.PaymentRepository()
+
+    assert repository.get_total_interest_collected() == Decimal("120")
+    assert repository.get_monthly_earnings(12) == [
+        {"mes": "2026-08", "ganancia": Decimal("120")}
+    ]
+
+
+def test_recuperacion_separa_capital_de_efectivo(monkeypatch, tmp_path):
+    """La cartera pagada debe ser capital, no el total de efectivo cobrado."""
+    from app.infrastructure.database.repositories import payment
+
+    database_path = tmp_path / "recoveries.sqlite"
+    with sqlite3.connect(database_path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE abonos (
+                id INTEGER PRIMARY KEY,
+                prestamo_id INTEGER,
+                monto REAL,
+                fecha TEXT,
+                tipo TEXT,
+                monto_capital REAL,
+                monto_interes REAL,
+                monto_interes_extra REAL,
+                monto_interes_mora REAL
+            );
+            INSERT INTO abonos VALUES
+                (1, 1, 150, '2026-08-01', 'total', 130, 15, 5, 0),
+                (2, 1, 100, '2026-08-02', 'interes', 0, 100, 0, 0),
+                (3, 1, 999, '2026-08-03', 'refinanciamiento', 999, 0, 0, 0);
+            """
+        )
+
+    def execute_query_local(query, params=(), one=False, dict_format=False):
+        with sqlite3.connect(database_path) as connection:
+            cursor = connection.execute(query, params)
+            rows = cursor.fetchone() if one else cursor.fetchall()
+        return rows
+
+    monkeypatch.setattr(payment, "execute_query", execute_query_local)
+    repository = payment.PaymentRepository()
+
+    assert repository.get_total_recovered() == Decimal("250")
+    assert repository.get_total_capital_recovered() == Decimal("130")
+
+
+def test_comparativa_clientes_no_multiplica_monto_por_cada_abono(monkeypatch):
+    """El ranking debe sumar cada préstamo una sola vez."""
+    from app.domain.services import statistics
+
+    def execute_query_local(query, params=(), one=False, dict_format=False):
+        assert "WITH prestamos_resumen" in query
+        return [("Cliente", 1, 100, 150, 0, 700)]
+
+    monkeypatch.setattr(statistics, "execute_query", execute_query_local)
+    service = statistics.StatisticsService.__new__(statistics.StatisticsService)
+
+    assert service.obtener_comparativa_clientes() == [
+        {
+            "cliente": "Cliente",
+            "prestamos": 1,
+            "prestado": 100.0,
+            "abonado": 150.0,
+            "pagados": 0,
+            "puntaje": 700,
+        }
+    ]
+
+
+def test_top_clientes_escala_barras_con_el_mayor_abonado():
+    """Ninguna barra del top debe superar el 100 %."""
+    from app.blueprints.dashboard import _procesar_top_clientes_v2
+
+    top = _procesar_top_clientes_v2(
+        [
+            {"cliente": "A", "abonado": 1000, "puntaje": 850},
+            {"cliente": "B", "abonado": 2000, "puntaje": 700},
+        ]
+    )
+
+    assert max(item["pct"] for item in top) == 100
+
+
+def test_payment_repository_alinea_tuplas_con_el_schema_sqlite():
+    """Las filas tuple respetan observaciones, tipo, mora y extra."""
+    from app.infrastructure.database.repositories.payment import PaymentRepository
+
+    payment = PaymentRepository()._row_to_entity(
+        (1, 7, 100, "2026-08-01", "nota", "total", 80, 15, 3, 2)
+    )
+
+    assert payment.observaciones == "nota"
+    assert payment.tipo.value == "total"
+    assert payment.monto_interes_mora == Decimal("3")
+    assert payment.monto_interes_extra == Decimal("2")

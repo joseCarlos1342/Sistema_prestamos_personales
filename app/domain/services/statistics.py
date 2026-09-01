@@ -61,9 +61,12 @@ class StatisticsService:
         """
         todos = execute_query(query_ids)
 
-        # Filtrar IDs de préstamos no refinanciados/consolidados
+        # Excluir únicamente anulados de la cartera operativa. Los préstamos
+        # refinanciados/consolidados no son activos por su estado.
         ids_activos = [
-            r[0] for r in todos if r[1] not in ("refinanciado", "consolidado")
+            r[0]
+            for r in todos
+            if r[1] not in ("refinanciado", "consolidado", "anulado")
         ]
 
         # BATCH: Calcular todos los saldos en 2 queries (en vez de N)
@@ -73,7 +76,7 @@ class StatisticsService:
 
         prestamos_activos_count = 0
         cartera_activa = Decimal("0")
-        interes_estimado = Decimal("0")
+        interes_pendiente = Decimal("0")
 
         for pid in ids_activos:
             saldo = saldos_lote.get(pid)
@@ -82,26 +85,29 @@ class StatisticsService:
 
             if saldo.total > 1.0:
                 prestamos_activos_count += 1
-                cartera_activa += saldo.total
-                interes_estimado += saldo.interes_corriente
+                cartera_activa += saldo.capital_pendiente
+                interes_pendiente += saldo.interes_corriente
 
-        # Total invertido (excluyendo refinanciados/consolidados)
+        # Total histórico sin duplicar préstamos derivados de reestructuraciones.
         query_total = """
-            SELECT COALESCE(SUM(monto), 0) FROM prestamos
-            WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
+            SELECT COALESCE(SUM(p.monto), 0)
+            FROM prestamos p
+            WHERE COALESCE(p.estado, 'activo') <> 'anulado'
+              AND NOT EXISTS (
+                  SELECT 1 FROM refinanciamientos r
+                  WHERE r.prestamo_refinanciado_id = p.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM consolidaciones c
+                  WHERE c.prestamo_consolidado_id = p.id
+              )
         """
         inversion_total = Decimal(str(execute_query(query_total, one=True)[0] or 0))
 
-        # Total Recuperado = suma de abonos de préstamos NO refinanciados
-        query_recuperado = """
-            SELECT COALESCE(SUM(a.monto), 0)
-            FROM abonos a
-            JOIN prestamos p ON a.prestamo_id = p.id
-            WHERE COALESCE(p.estado, 'activo') NOT IN ('refinanciado', 'consolidado')
-        """
-        total_recuperado = Decimal(
-            str(execute_query(query_recuperado, one=True)[0] or 0)
-        )
+        # Recuperación histórica: los pagos reales no dejan de ser cobros
+        # porque el préstamo se haya refinanciado o consolidado después.
+        total_recuperado = self.payment_repo.get_total_recovered()
+        capital_recuperado = self.payment_repo.get_total_capital_recovered()
 
         # Ganancias totales
         ganancias = self.payment_repo.get_total_interest_collected()
@@ -120,7 +126,7 @@ class StatisticsService:
 
         # Tasa de recuperación
         if inversion_total > 0:
-            tasa_recuperacion = (total_recuperado / inversion_total * 100).quantize(
+            tasa_recuperacion = (capital_recuperado / inversion_total * 100).quantize(
                 Decimal("0.1")
             )
         else:
@@ -128,27 +134,32 @@ class StatisticsService:
 
         # Tasa de retorno promedio
         query_tasa = """
-            SELECT COALESCE(AVG(interes), 0.05)
+            SELECT COALESCE(
+                SUM(monto * interes) / NULLIF(SUM(monto), 0),
+                0
+            )
             FROM prestamos
-            WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
+            WHERE COALESCE(estado, 'activo') = 'activo' AND monto > 0
         """
-        tasa_retorno = Decimal(str(execute_query(query_tasa, one=True)[0] or 0.05))
+        tasa_retorno = Decimal(str(execute_query(query_tasa, one=True)[0] or 0))
 
         # Cartera Pagada = Inversión Total - Cartera Activa
-        cartera_pagada = inversion_total - cartera_activa
+        prestamos_pagados = sum(1 for row in todos if row[1] == "pagado")
 
         return {
             "prestamos_activos": prestamos_activos_count,
             "prestamos_activos_conteo": prestamos_activos_count,
-            "prestamos_pagados": 0,
+            "prestamos_pagados": prestamos_pagados,
             "cartera_activa": float(cartera_activa),
             "capital_total": float(cartera_activa),
-            "cartera_pagada": float(cartera_pagada),
+            "cartera_pagada": float(capital_recuperado),
             "cartera_total": float(inversion_total),
             "inversion_total": float(inversion_total),
             "ganancias_totales": float(ganancias),
             "total_recuperado": float(total_recuperado),
-            "interes_estimado": float(interes_estimado),
+            "capital_recuperado": float(capital_recuperado),
+            "interes_pendiente": float(interes_pendiente),
+            "interes_estimado": float(interes_pendiente),
             "total_abonos": total_abonos,
             "clientes_unicos": clientes,
             "prestamos_mes": prestamos_mes,
@@ -188,15 +199,17 @@ class StatisticsService:
             SELECT
                 strftime('%Y-%m', fecha) as mes,
                 SUM(CASE WHEN tipo = 'interes'
-                    THEN monto ELSE 0 END) as interes_directo,
-                SUM(COALESCE(monto_interes, 0)) as interes_distribuido,
+                    THEN monto ELSE COALESCE(monto_interes, 0) END) as interes_directo,
+                SUM(COALESCE(monto_interes_mora, 0)) as interes_mora,
                 SUM(COALESCE(monto_interes_extra, 0)) as extras
             FROM abonos
+            WHERE tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
             GROUP BY strftime('%Y-%m', fecha)
             ORDER BY mes DESC
             LIMIT ?
         """
-        rows = execute_query(query, (meses,))
+        rows = execute_query(query, (date.today().isoformat(), meses))
 
         resultado = []
         for row in rows:
@@ -208,7 +221,8 @@ class StatisticsService:
             resultado.append(
                 {
                     "mes": row[0],
-                    "interes_corriente": float(row[1] or 0) + float(row[2] or 0),
+                    "interes_corriente": float(row[1] or 0),
+                    "interes_mora": float(row[2] or 0),
                     "extras": float(row[3] or 0),
                     "total": float(total),
                 }
@@ -245,8 +259,13 @@ class StatisticsService:
         """
         Calcula el total de ganancias extras (sobrepagos) realizadas por clientes.
         """
-        query = "SELECT COALESCE(SUM(monto_interes_extra), 0) FROM abonos"
-        row = execute_query(query, one=True)
+        query = """
+            SELECT COALESCE(SUM(monto_interes_extra), 0)
+            FROM abonos
+            WHERE tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
+        """
+        row = execute_query(query, (date.today().isoformat(),), one=True)
         return float(row[0] or 0)
 
     def obtener_alertas_sistema(self, solo_proximas: bool = True) -> List[Tuple]:
@@ -257,9 +276,14 @@ class StatisticsService:
         return proximas if solo_proximas else vencidas
 
     def obtener_alertas_sistema_ambas(self) -> Tuple[List[Tuple], List[Tuple]]:
-        """Calcula alertas próximas y vencidas con datos cargados en lote."""
+        """Calcula alertas según cuotas contractuales y pagos aplicados.
+
+        Cuando un préstamo tiene cuotas, la deuda vencida es la suma de las
+        cuotas cuyo vencimiento ya pasó menos los pagos que pueden cubrirlas.
+        Para préstamos sin cuotas solo se puede determinar vencimiento si
+        existe una fecha de vencimiento explícita.
+        """
         from app.domain.services import get_financial_service
-        from app.utils.helpers import calcular_proxima_fecha_pago
 
         financial_svc = get_financial_service()
         hoy = date.today()
@@ -270,21 +294,28 @@ class StatisticsService:
             return [], []
 
         prestamo_ids = [p.id for p in prestamos]
-        saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
+        pagos_por_prestamo = self.payment_repo.get_by_loans_batch(prestamo_ids)
+        saldos_lote = {}
+        if any(not p.cuotas and p.fecha_vencimiento for p in prestamos):
+            saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
 
-        ultimas_fechas = {}
+        condonaciones = {}
         for ids_chunk in chunked(prestamo_ids):
             placeholders = ", ".join("?" for _ in ids_chunk)
-            query_ultimas = f"""
-                SELECT prestamo_id, MAX(fecha)
-                FROM abonos
-                WHERE prestamo_id IN ({placeholders})
-                GROUP BY prestamo_id
+            query_condonaciones = f"""
+                SELECT id,
+                       COALESCE(capital_condonado, 0),
+                       COALESCE(interes_corriente_condonado, 0),
+                       COALESCE(interes_mora_condonado, 0)
+                FROM prestamos
+                WHERE id IN ({placeholders})
             """
-            ultimas_fechas.update(
+            condonaciones.update(
                 {
-                    row[0]: row[1]
-                    for row in execute_query(query_ultimas, tuple(ids_chunk))
+                    row[0]: Decimal(str(row[1] or 0))
+                    + Decimal(str(row[2] or 0))
+                    + Decimal(str(row[3] or 0))
+                    for row in execute_query(query_condonaciones, tuple(ids_chunk))
                 }
             )
 
@@ -292,54 +323,104 @@ class StatisticsService:
         alertas_vencidas = []
 
         for p in prestamos:
-            ultima_fecha = ultimas_fechas.get(p.id) or p.fecha
+            pagos = pagos_por_prestamo.get(p.id, [])
+            pagos_reales = []
+            for pago in pagos:
+                tipo = pago.tipo.value if hasattr(pago.tipo, "value") else pago.tipo
+                if tipo in self.payment_repo.REAL_PAYMENT_TYPES:
+                    pagos_reales.append(pago)
 
-            if isinstance(ultima_fecha, str):
-                ultima_fecha = datetime.strptime(ultima_fecha, "%Y-%m-%d").date()
+            if p.cuotas and p.cuotas > 0:
+                calendario = financial_svc.generar_tabla_amortizacion(
+                    monto=Decimal(str(p.monto)),
+                    tasa_interes=Decimal(str(p.interes)),
+                    num_cuotas=p.cuotas,
+                    fecha_inicio=p.fecha,
+                    frecuencia=p.frecuencia_pago,
+                )
+                cuotas_vencidas = [
+                    cuota
+                    for cuota in calendario
+                    if datetime.strptime(cuota["fecha"], "%Y-%m-%d").date() <= hoy
+                ]
+                cuotas_futuras = [
+                    cuota
+                    for cuota in calendario
+                    if datetime.strptime(cuota["fecha"], "%Y-%m-%d").date() > hoy
+                ]
+                total_cuotas_vencidas = sum(
+                    (Decimal(str(cuota["cuota"])) for cuota in cuotas_vencidas),
+                    Decimal("0"),
+                )
+                total_pagado = sum(
+                    (pago.monto for pago in pagos_reales), Decimal("0")
+                )
+                credito_condonaciones = condonaciones.get(p.id, Decimal("0"))
+                deuda_vencida = max(
+                    Decimal("0"),
+                    total_cuotas_vencidas
+                    - min(
+                        total_cuotas_vencidas,
+                        total_pagado + credito_condonaciones,
+                    ),
+                )
 
-            proximo = calcular_proxima_fecha_pago(
-                ultima_fecha,
-                (
-                    p.frecuencia_pago.value
-                    if hasattr(p.frecuencia_pago, "value")
-                    else p.frecuencia_pago
-                ),
-            )
-            diferencia = (proximo - hoy).days
-
-            saldo_info = saldos_lote.get(p.id)
-            if not saldo_info:
+                if deuda_vencida > 0 and cuotas_vencidas:
+                    primera_vencida = cuotas_vencidas[0]["fecha"]
+                    dias = (
+                        hoy
+                        - datetime.strptime(primera_vencida, "%Y-%m-%d").date()
+                    ).days
+                    alertas_vencidas.append(
+                        (
+                            p.id,
+                            p.nombre_cliente,
+                            primera_vencida,
+                            dias,
+                            float(deuda_vencida),
+                            float(p.monto),
+                        )
+                    )
+                elif cuotas_futuras:
+                    proxima = cuotas_futuras[0]
+                    proxima_fecha = datetime.strptime(
+                        proxima["fecha"], "%Y-%m-%d"
+                    ).date()
+                    diferencia = (proxima_fecha - hoy).days
+                    if 0 <= diferencia <= 3:
+                        alertas_proximas.append(
+                            (
+                                p.id,
+                                p.nombre_cliente,
+                                proxima["fecha"],
+                                diferencia,
+                                float(proxima["cuota"]),
+                                float(p.monto),
+                            )
+                        )
                 continue
-            saldo = float(saldo_info.total)
 
+            if not p.fecha_vencimiento:
+                continue
+
+            proxima_fecha = p.fecha_vencimiento
+            diferencia = (proxima_fecha - hoy).days
+            saldo_info = saldos_lote.get(p.id)
+            saldo = saldo_info.total if saldo_info else Decimal("0")
             if saldo <= 0:
                 continue
-
-            # Alertas próximas (0 a 3 días)
+            alerta = (
+                p.id,
+                p.nombre_cliente,
+                proxima_fecha.isoformat(),
+                abs(diferencia),
+                float(saldo),
+                float(p.monto),
+            )
             if 0 <= diferencia <= 3:
-                alertas_proximas.append(
-                    (
-                        p.id,
-                        p.nombre_cliente,
-                        proximo.strftime("%Y-%m-%d"),
-                        diferencia,
-                        saldo,
-                        float(p.monto),
-                    )
-                )
-
-            # Alertas vencidas
-            if diferencia < 0:
-                alertas_vencidas.append(
-                    (
-                        p.id,
-                        p.nombre_cliente,
-                        proximo.strftime("%Y-%m-%d"),
-                        abs(diferencia),
-                        saldo,
-                        float(p.monto),
-                    )
-                )
+                alertas_proximas.append(alerta)
+            elif diferencia < 0:
+                alertas_vencidas.append(alerta)
 
         return alertas_proximas, alertas_vencidas
 
@@ -431,20 +512,40 @@ class StatisticsService:
             Lista de clientes con estadísticas
         """
         query = """
+            WITH prestamos_resumen AS (
+                SELECT
+                    nombre_cliente,
+                    COUNT(*) AS total_prestamos,
+                    SUM(monto) AS total_prestado,
+                    SUM(CASE WHEN estado = 'pagado' THEN 1 ELSE 0 END)
+                        AS prestamos_pagados
+                FROM prestamos
+                WHERE estado IN ('activo', 'pagado')
+                GROUP BY nombre_cliente
+            ), pagos_resumen AS (
+                SELECT
+                    p.nombre_cliente,
+                    COALESCE(SUM(a.monto), 0) AS total_abonado
+                FROM prestamos p
+                LEFT JOIN abonos a
+                    ON a.prestamo_id = p.id
+                   AND a.tipo IN (
+                       'capital', 'interes', 'total', 'mixto', 'capital_interes'
+                   )
+                WHERE p.estado IN ('activo', 'pagado')
+                GROUP BY p.nombre_cliente
+            )
             SELECT
-                p.nombre_cliente,
-                COUNT(DISTINCT p.id) as total_prestamos,
-                SUM(p.monto) as total_prestado,
-                COALESCE(SUM(a.monto), 0) as total_abonado,
-                COUNT(DISTINCT CASE WHEN p.estado = 'pagado' THEN p.id END) as
-                prestamos_pagados,
+                pr.nombre_cliente,
+                pr.total_prestamos,
+                pr.total_prestado,
+                COALESCE(pa.total_abonado, 0),
+                pr.prestamos_pagados,
                 c.puntaje_crediticio
-            FROM prestamos p
-            LEFT JOIN abonos a ON a.prestamo_id = p.id
-            LEFT JOIN clientes c ON c.nombre = p.nombre_cliente
-            WHERE p.estado IN ('activo', 'pagado')
-            GROUP BY p.nombre_cliente
-            ORDER BY total_prestado DESC
+            FROM prestamos_resumen pr
+            LEFT JOIN pagos_resumen pa ON pa.nombre_cliente = pr.nombre_cliente
+            LEFT JOIN clientes c ON c.nombre = pr.nombre_cliente
+            ORDER BY pr.total_prestado DESC
             LIMIT 20
         """
         rows = execute_query(query)
@@ -487,7 +588,7 @@ class StatisticsService:
             saldo_info = saldos_lote.get(p.id)
             saldo = float(saldo_info.total) if saldo_info else 0
 
-            if saldo > 0:
+            if saldo > 1.0:
                 cliente = p.nombre_cliente
                 saldos_por_cliente[cliente] = saldos_por_cliente.get(cliente, 0) + saldo
                 cartera_total += saldo
@@ -547,7 +648,19 @@ class StatisticsService:
         # 3. Tasa de Recuperación Global
         # (Total Capital Abonado / Total Capital Prestado en créditos cerrados o
         # activos)
-        query_prestado = "SELECT COALESCE(SUM(monto), 0) FROM prestamos WHERE estado != 'anulado'"  # noqa: E501
+        query_prestado = """
+            SELECT COALESCE(SUM(p.monto), 0)
+            FROM prestamos p
+            WHERE COALESCE(p.estado, 'activo') <> 'anulado'
+              AND NOT EXISTS (
+                  SELECT 1 FROM refinanciamientos r
+                  WHERE r.prestamo_refinanciado_id = p.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM consolidaciones c
+                  WHERE c.prestamo_consolidado_id = p.id
+              )
+        """
         total_prestado = Decimal(str(execute_query(query_prestado, one=True)[0] or 0))
 
         query_abonado = """
@@ -595,6 +708,15 @@ class StatisticsService:
                 strftime('%Y-%m', fecha) as mes,
                 SUM(monto) as total_prestado
             FROM prestamos
+            WHERE estado <> 'anulado'
+              AND NOT EXISTS (
+                  SELECT 1 FROM refinanciamientos r
+                  WHERE r.prestamo_refinanciado_id = prestamos.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM consolidaciones c
+                  WHERE c.prestamo_consolidado_id = prestamos.id
+              )
             GROUP BY strftime('%Y-%m', fecha)
             ORDER BY mes DESC
             LIMIT 12
@@ -620,7 +742,7 @@ class StatisticsService:
                 {
                     "mes": mes_str,
                     "proyectado": float(
-                        promedio * Decimal(str(1 + i * 0.02))
+                        Decimal(str(promedio)) * Decimal(str(1 + i * 0.02))
                     ),  # 2% crecimiento
                     "tipo": "proyeccion",
                 }

@@ -32,6 +32,13 @@ class PaymentRepository(BaseRepository[Abono]):
 
     table_name = "abonos"
     entity_class = Abono
+    REAL_PAYMENT_TYPES = (
+        "capital",
+        "interes",
+        "total",
+        "mixto",
+        "capital_interes",
+    )
 
     def _row_to_entity(self, row: Any) -> Abono:
         """Convierte una fila de BD a entidad Abono."""
@@ -50,12 +57,12 @@ class PaymentRepository(BaseRepository[Abono]):
             tipo=self._parse_tipo(
                 row["tipo"]
                 if hasattr(row, "keys")
-                else (row[4] if len(row) > 4 else None)
+                else (row[5] if len(row) > 5 else None)
             ),
             observaciones=(
                 row["observaciones"]
                 if hasattr(row, "keys")
-                else (row[5] if len(row) > 5 else "") or ""
+                else (row[4] if len(row) > 4 else "") or ""
             ),
             monto_capital=to_decimal(
                 row["monto_capital"]
@@ -67,10 +74,15 @@ class PaymentRepository(BaseRepository[Abono]):
                 if hasattr(row, "keys")
                 else (row[7] if len(row) > 7 else 0)
             ),
+            monto_interes_mora=to_decimal(
+                row["monto_interes_mora"]
+                if hasattr(row, "keys")
+                else (row[8] if len(row) > 8 else 0)
+            ),
             monto_interes_extra=to_decimal(
                 row["monto_interes_extra"]
                 if hasattr(row, "keys")
-                else (row[8] if len(row) > 8 else 0)
+                else (row[9] if len(row) > 9 else 0)
             ),
         )
 
@@ -85,6 +97,7 @@ class PaymentRepository(BaseRepository[Abono]):
             "observaciones": entity.observaciones,
             "monto_capital": float(entity.monto_capital),
             "monto_interes": float(entity.monto_interes),
+            "monto_interes_mora": float(entity.monto_interes_mora),
             "monto_interes_extra": float(entity.monto_interes_extra),
         }
 
@@ -152,7 +165,7 @@ class PaymentRepository(BaseRepository[Abono]):
         if not prestamo_ids:
             return {}
 
-        result = {pid: [] for pid in prestamo_ids}
+        result: Dict[int, List[Abono]] = {pid: [] for pid in prestamo_ids}
         for ids_chunk in chunked(prestamo_ids):
             placeholders = ", ".join("?" for _ in ids_chunk)
             query = f"""
@@ -180,6 +193,10 @@ class PaymentRepository(BaseRepository[Abono]):
             SELECT COALESCE(SUM(monto), 0)
             FROM abonos
             WHERE prestamo_id = ?
+              AND tipo NOT IN (
+                  'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                  'condonacion_interes'
+              )
         """
         row = execute_query(query, (prestamo_id,), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
@@ -199,6 +216,10 @@ class PaymentRepository(BaseRepository[Abono]):
                    COALESCE(SUM(CASE WHEN tipo = 'capital' THEN monto ELSE 0 END), 0)
             FROM abonos
             WHERE prestamo_id = ?
+              AND tipo NOT IN (
+                  'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                  'condonacion_interes'
+              )
         """
         row = execute_query(query, (prestamo_id,), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
@@ -214,10 +235,18 @@ class PaymentRepository(BaseRepository[Abono]):
             Total de interés pagado
         """
         query = """
-            SELECT COALESCE(SUM(monto_interes), 0) +
-                   COALESCE(SUM(CASE WHEN tipo = 'interes' THEN monto ELSE 0 END), 0)
+            SELECT COALESCE(SUM(
+                CASE
+                    WHEN tipo = 'interes' THEN monto
+                    WHEN tipo IN ('total', 'mixto', 'capital_interes')
+                        THEN COALESCE(monto_interes, 0)
+                    ELSE 0
+                END
+                + COALESCE(monto_interes_mora, 0)
+            ), 0)
             FROM abonos
             WHERE prestamo_id = ?
+              AND tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
         """
         row = execute_query(query, (prestamo_id,), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
@@ -235,13 +264,17 @@ class PaymentRepository(BaseRepository[Abono]):
         query = """
             SELECT MAX(fecha) FROM abonos
             WHERE prestamo_id = ?
+              AND tipo NOT IN (
+                  'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                  'condonacion_interes'
+              )
         """
         row = execute_query(query, (prestamo_id,), one=True)
         if row and row[0]:
             return self._parse_date(row[0])
         return None
 
-    def count_payments(self, prestamo_id: int = None) -> int:
+    def count_payments(self, prestamo_id: Optional[int] = None) -> int:
         """
         Cuenta el total de abonos.
         Agrupa los abonos que son del mismo día y mismo préstamo (capital e interés)
@@ -254,7 +287,14 @@ class PaymentRepository(BaseRepository[Abono]):
             Número de abonos
         """
         if prestamo_id:
-            query = "SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?"
+            query = """
+                SELECT COUNT(*) FROM abonos
+                WHERE prestamo_id = ?
+                  AND tipo NOT IN (
+                       'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                      'condonacion_interes'
+                  )
+            """
             row = execute_query(query, (prestamo_id,), one=True)
         else:
             # CORRECCIÓN: Replicar lógica del monolítico
@@ -264,12 +304,16 @@ class PaymentRepository(BaseRepository[Abono]):
                 SELECT COUNT(*) FROM (
                     SELECT prestamo_id, fecha
                     FROM abonos
-                    WHERE tipo NOT IN ('total', 'capital_interes')
+                     WHERE tipo NOT IN (
+                          'total', 'capital_interes', 'refinanciamiento',
+                          'consolidacion',
+                         'condonacion_capital', 'condonacion_interes'
+                     )
                     GROUP BY prestamo_id, fecha
                     UNION ALL
                     SELECT prestamo_id, fecha
                     FROM abonos
-                    WHERE tipo IN ('total', 'capital_interes')
+                     WHERE tipo IN ('total', 'capital_interes')
                 )
             """
             row = execute_query(query, one=True)
@@ -277,23 +321,45 @@ class PaymentRepository(BaseRepository[Abono]):
         return row[0] if row else 0
 
     def get_total_recovered_this_month(self) -> Decimal:
-        """
-        Obtiene el total recuperado este mes.
-        Excluye condonaciones para reflejar flujo de caja real.
-
-        Returns:
-            Suma de abonos reales del mes actual
-        """
+        """Obtiene el efectivo cobrado en pagos reales durante este mes."""
         query = """
-            SELECT COALESCE(
-                SUM(COALESCE(monto_capital, 0) + COALESCE(monto_interes, 0)),
-                0
-            )
+            SELECT COALESCE(SUM(monto), 0)
             FROM abonos
-            WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', 'now')
-            AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+            WHERE strftime('%Y-%m', fecha) = strftime('%Y-%m', ?)
+            AND tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
         """
-        row = execute_query(query, one=True)
+        today = date.today().isoformat()
+        row = execute_query(query, (today, today), one=True)
+        return Decimal(str(row[0])) if row else Decimal("0")
+
+    def get_total_recovered(self) -> Decimal:
+        """Obtiene todo el efectivo cobrado en pagos reales."""
+        query = """
+            SELECT COALESCE(SUM(monto), 0)
+            FROM abonos
+            WHERE tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
+        """
+        row = execute_query(query, (date.today().isoformat(),), one=True)
+        return Decimal(str(row[0])) if row else Decimal("0")
+
+    def get_total_capital_recovered(self) -> Decimal:
+        """Obtiene el capital aplicado a pagos reales, sin intereses."""
+        query = """
+            SELECT COALESCE(SUM(
+                CASE
+                    WHEN tipo = 'capital' THEN monto
+                    WHEN tipo IN ('total', 'mixto', 'capital_interes')
+                        THEN COALESCE(monto_capital, 0)
+                    ELSE 0
+                END
+            ), 0)
+            FROM abonos
+            WHERE tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
+        """
+        row = execute_query(query, (date.today().isoformat(),), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
 
     def get_total_interest_collected(self) -> Decimal:
@@ -304,12 +370,21 @@ class PaymentRepository(BaseRepository[Abono]):
             Total de ganancias por intereses
         """
         query = """
-            SELECT COALESCE(SUM(monto_interes), 0) +
-                   COALESCE(SUM(CASE WHEN tipo = 'interes' THEN monto ELSE 0 END), 0) +
-                   COALESCE(SUM(monto_interes_extra), 0)
+            SELECT COALESCE(SUM(
+                CASE
+                    WHEN tipo = 'interes' THEN monto
+                    WHEN tipo IN ('total', 'mixto', 'capital_interes')
+                        THEN COALESCE(monto_interes, 0)
+                    ELSE 0
+                END
+                + COALESCE(monto_interes_extra, 0)
+                + COALESCE(monto_interes_mora, 0)
+            ), 0)
             FROM abonos
+            WHERE tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
         """
-        row = execute_query(query, one=True)
+        row = execute_query(query, (date.today().isoformat(),), one=True)
         return Decimal(str(row[0])) if row else Decimal("0")
 
     def get_monthly_earnings(self, months: int = 12) -> List[Dict[str, Any]]:
@@ -325,16 +400,24 @@ class PaymentRepository(BaseRepository[Abono]):
         query = """
             SELECT
                 strftime('%Y-%m', fecha) as mes,
-                SUM(COALESCE(monto_interes, 0) +
-                    COALESCE(monto_interes_extra, 0) +
-                    CASE WHEN tipo = 'interes' THEN monto ELSE 0 END) as ganancias
+                SUM(
+                    CASE
+                        WHEN tipo = 'interes' THEN monto
+                        WHEN tipo IN ('total', 'mixto', 'capital_interes')
+                            THEN COALESCE(monto_interes, 0)
+                        ELSE 0
+                    END
+                    + COALESCE(monto_interes_extra, 0)
+                    + COALESCE(monto_interes_mora, 0)
+                ) as ganancias
             FROM abonos
-            WHERE tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+            WHERE tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
             GROUP BY strftime('%Y-%m', fecha)
             ORDER BY mes DESC
             LIMIT ?
         """
-        rows = execute_query(query, (months,))
+        rows = execute_query(query, (date.today().isoformat(), months))
         return [{"mes": row[0], "ganancia": Decimal(str(row[1]))} for row in rows]
 
     # =========================================================================
@@ -351,6 +434,7 @@ class PaymentRepository(BaseRepository[Abono]):
         monto_capital: float = 0,
         monto_interes: float = 0,
         monto_interes_extra: float = 0,
+        monto_interes_mora: float = 0,
     ) -> int:
         """
         Crea un nuevo abono.
@@ -361,8 +445,8 @@ class PaymentRepository(BaseRepository[Abono]):
         query = """
             INSERT INTO abonos
             (prestamo_id, monto, fecha, tipo, observaciones,
-             monto_capital, monto_interes, monto_interes_extra)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             monto_capital, monto_interes, monto_interes_extra, monto_interes_mora)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """
         params = (
             prestamo_id,
@@ -373,6 +457,7 @@ class PaymentRepository(BaseRepository[Abono]):
             monto_capital,
             monto_interes,
             monto_interes_extra,
+            monto_interes_mora,
         )
 
         payment_id = execute_write(query, params)

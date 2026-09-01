@@ -39,9 +39,22 @@
             <div class="kpi-content">
                 <p class="kpi-label">Cartera Activa</p>
                 <p class="kpi-value">${{ "{:,.2f}".format(cartera_activa) }}</p>
+                <small class="kpi-help">Capital pendiente</small>
             </div>
             <div class="kpi-icon-box">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+            </div>
+        </div>
+
+        <!-- Interés pendiente, separado del capital -->
+        <div class="kpi-card card-violet">
+            <div class="kpi-content">
+                <p class="kpi-label">Interés Pendiente</p>
+                <p class="kpi-value">${{ "{:,.2f}".format(interes_pendiente) }}</p>
+                <small class="kpi-help">Interés corriente acumulado</small>
+            </div>
+            <div class="kpi-icon-box">
+                <span class="material-symbols-outlined">percent</span>
             </div>
         </div>
 
@@ -50,6 +63,7 @@
             <div class="kpi-content">
                 <p class="kpi-label">Cartera Pagada</p>
                 <p class="kpi-value">${{ "{:,.0f}".format(cartera_pagada) }}</p>
+                <small class="kpi-help">Capital recuperado</small>
             </div>
             <div class="kpi-icon-box">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
@@ -83,6 +97,7 @@
             <div class="kpi-content">
                 <p class="kpi-label">Total Recuperado</p>
                 <p class="kpi-value">${{ "{:,.0f}".format(total_recuperado) }}</p>
+                <small class="kpi-help">Efectivo cobrado</small>
             </div>
             <div class="kpi-icon-box">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><polyline points="9 14 11 16 15 12"></polyline></svg>
@@ -122,23 +137,13 @@
             </div>
         </div>
 
-         <!-- 9. Balance Neto (Green) -->
-         <div class="kpi-card card-green">
-            <div class="kpi-content">
-                <p class="kpi-label">Balance Neto</p>
-                <p class="kpi-value">${{ "{:,.0f}".format(balance_neto) }}</p>
-            </div>
-            <div class="kpi-icon-box">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-            </div>
-        </div>
     </section>
 
     <section class="analysis-grid">
-        <!-- Estado de la Cartera (Chart.js) -->
+        <!-- Resumen Financiero (Chart.js) -->
         <div class="chart-card">
             <div class="chart-header">
-                <h3 class="chart-title">Estado de la Cartera</h3>
+                 <h3 class="chart-title">Resumen Financiero</h3>
             </div>
             <div class="chart-container" style="height: 300px; position: relative;">
                 <canvas id="pastelCartera"></canvas>
@@ -149,7 +154,11 @@
         <div class="chart-card">
              <div class="card-header-flex">
                 <h3 class="chart-title">Ganancias Mensuales</h3>
-                <span class="badge-trend">+1.8%</span>
+                 {% if ganancias_tendencia is not none %}
+                 <span class="badge-trend">{{ "%+.1f"|format(ganancias_tendencia) }}%</span>
+                 {% else %}
+                 <span class="badge-trend">Sin comparación</span>
+                 {% endif %}
             </div>
             <div class="chart-container" style="height: 300px; position: relative;">
                 <canvas id="graficaGanancias"></canvas>
@@ -186,7 +195,7 @@
                         <label class="form-label">Capital Actual (Base)</label>
                         <div class="input-wrapper">
                             <span class="input-icon">$</span>
-                            <input type="text" class="form-input has-icon" value="{{ "{:,.2f}".format(inversion) }}" readonly style="opacity: 0.8;">
+                            <input type="text" class="form-input has-icon" value="{{ "{:,.2f}".format(capital_proyeccion) }}" readonly style="opacity: 0.8;">
                         </div>
                     </div>
 
@@ -220,9 +229,12 @@
 
     <!-- CHARTS GRID SECTION (Rotation & Top Clients) -->
     <section class="charts-grid-secondary">
-        <!-- 1. Rotación de Cartera (Custom Progress Bars) -->
+        <!-- 1. Distribución por plazo (Custom Progress Bars) -->
         <div class="chart-card">
-            <h3 class="chart-title">Rotación de Cartera</h3>
+            <h3 class="chart-title">Distribución por Plazo</h3>
+            <p class="dash-subtitle" style="font-size: 0.75rem; margin: -0.5rem 0 1rem 0; color: var(--dash-text-muted);">
+                Préstamos no refinanciados ni consolidados
+            </p>
              <div class="rotation-list">
                 {% for item in distribucion_plazos %}
                 <div class="rotation-item">
@@ -354,7 +366,7 @@
 </main>
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     'use strict';
@@ -398,27 +410,33 @@ document.addEventListener('DOMContentLoaded', function() {
         Chart.defaults.plugins.tooltip.cornerRadius = 8;
         Chart.defaults.plugins.tooltip.boxPadding = 4;
 
-        // === 1. CARTERA PIE ===
+        // === 1. RESUMEN FINANCIERO ===
         const pastelEl = document.getElementById('pastelCartera');
         if (pastelEl) {
             new Chart(pastelEl, {
-                type: 'doughnut',
+                type: 'bar',
                 data: {
                     labels: {{ labels_pastel|tojson|safe }},
                     datasets: [{
                         data: {{ datos_pastel|tojson|safe }},
                         backgroundColor: [PRIMARY, PURPLE_SOFT, ORANGE, SUCCESS],
-                        borderWidth: 0,
-                        hoverOffset: 4
+                         borderWidth: 0,
+                         borderRadius: 4
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    cutout: '50%',
                     plugins: {
-                        legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } },
+                        legend: { display: false },
                         tooltip: { enabled: true }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: val => formatCurrency(val) }
+                        },
+                        x: { grid: { display: false } }
                     }
                 }
             });
@@ -462,7 +480,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // === 3. PROYECCIÓN (CLIENT-SIDE CALCULATION) ===
-        const INVERSION = {{ inversion }};
+        const INVERSION = {{ capital_proyeccion }};
         const TASA = {{ tasa_mensual }};
         let proyChart = null;
 
