@@ -8,7 +8,7 @@ import re
 import html
 from typing import Any, Dict, Union
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 
 # ============================================================================
@@ -483,31 +483,32 @@ class PaymentValidator:
             ValidationResult with validated amount or error
         """
         try:
-            # Convert to float
             if isinstance(amount, str):
                 amount = amount.strip().replace(",", "").replace("$", "")
 
-            amount_float = float(amount)
+            amount_decimal = Decimal(str(amount))
 
-            # Check if positive
-            if amount_float <= 0:
+            if not amount_decimal.is_finite() or amount_decimal <= 0:
                 return ValidationResult.error(
                     "El monto del abono debe ser mayor a cero"
                 )
 
-            # Check reasonable limits (minimum $1)
-            if amount_float < 1:
-                return ValidationResult.error("El monto del abono debe ser al menos $1")
+            amount_decimal = amount_decimal.quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if amount_decimal < Decimal("0.01"):
+                return ValidationResult.error(
+                    "El monto del abono debe ser al menos $0.01"
+                )
 
-            # Check maximum (no payment should exceed 100 million)
-            if amount_float > 100_000_000:
+            if amount_decimal > Decimal("100000000"):
                 return ValidationResult.error(
                     "El monto del abono no puede exceder $100,000,000"
                 )
 
-            return ValidationResult.success(amount_float)
+            return ValidationResult.success(amount_decimal)
 
-        except (ValueError, TypeError):
+        except (InvalidOperation, ValueError, TypeError):
             return ValidationResult.error(
                 "El monto del abono debe ser un número válido"
             )

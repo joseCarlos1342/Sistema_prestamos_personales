@@ -35,7 +35,12 @@ block head %}
   <div class="pay-grid">
     <!-- LEFT COLUMN: FORM -->
     <div class="pay-form-card animate-in">
-      <form method="post" autocomplete="off" id="paymentForm" novalidate>
+      <form
+        method="post"
+        autocomplete="off"
+        id="paymentForm"
+        data-preview-url="{{ url_for('payments.previsualizar_abono') }}"
+      >
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
         <!-- Search & Select Section -->
@@ -82,6 +87,7 @@ block head %}
                   value="{{ p[0] }}"
                   data-balance="{{ p[2] }}"
                   data-client="{{ p[1] }}"
+                  {% if prestamo_seleccionado == p[0] %}selected{% endif %}
                 >
                   {{ p[1] }} - Saldo: ${{ "{:,.2f}".format(p[2]) }} (ID: {{ p[0]
                   }})
@@ -127,31 +133,21 @@ block head %}
                   id="fecha"
                   name="fecha"
                   required
-                  value="{{ fecha_hoy }}"
+                  max="{{ fecha_actual }}"
+                  value="{{ fecha_actual }}"
                 />
               </div>
             </div>
           </div>
 
-          <div class="pay-row-2" style="margin-top: 1.5rem">
+          <div class="payment-policy" aria-label="Política de aplicación del pago">
+            <span class="material-symbols-outlined">account_balance</span>
             <div>
-              <label class="pay-field-label" for="tipo">Tipo de Abono</label>
-              <div class="input-wrapper">
-                <span class="material-symbols-outlined field-icon right"
-                  >expand_more</span
-                >
-                <select
-                  id="tipo"
-                  name="tipo"
-                  required
-                  class="pay-input has-icon-right"
-                  style="appearance: none; cursor: pointer"
-                >
-                  <option value="capital">Capital</option>
-                  <option value="interes">Interés corriente</option>
-                  <option value="total">Total (capital + interés)</option>
-                </select>
-              </div>
+              <strong>Aplicación automática</strong>
+              <p>
+                El sistema cubre primero el interés pendiente, luego el capital.
+                Cualquier sobrepago queda como excedente registrado.
+              </p>
             </div>
           </div>
         </div>
@@ -167,6 +163,7 @@ block head %}
             name="observaciones"
             class="pay-input"
             placeholder="Notas adicionales..."
+            maxlength="500"
           />
         </div>
 
@@ -175,7 +172,7 @@ block head %}
           <a href="{{ url_for('dashboard.index') }}" class="btn-cancel"
             >Cancelar</a
           >
-          <button type="submit" class="btn-submit btn-shimmer">
+          <button type="submit" class="btn-submit btn-shimmer" disabled>
             <span class="material-symbols-outlined">save</span>
             Registrar Abono
           </button>
@@ -206,11 +203,35 @@ block head %}
             </div>
           </div>
 
-          <!-- New Balance Preview -->
+          <div class="payment-breakdown" aria-live="polite">
+            <div class="breakdown-row">
+              <span>Interés pendiente</span>
+              <strong id="summary-interest-pending">---</strong>
+            </div>
+            <div class="breakdown-row">
+              <span>Capital pendiente</span>
+              <strong id="summary-capital-pending">---</strong>
+            </div>
+            <div class="breakdown-divider"></div>
+            <div class="breakdown-row applied-interest">
+              <span>Aplicado a interés</span>
+              <strong id="summary-applied-interest">---</strong>
+            </div>
+            <div class="breakdown-row applied-capital">
+              <span>Aplicado a capital</span>
+              <strong id="summary-applied-capital">---</strong>
+            </div>
+            <div class="breakdown-row applied-extra">
+              <span>Excedente registrado</span>
+              <strong id="summary-applied-extra">---</strong>
+            </div>
+          </div>
+
           <div class="new-balance-preview animate-in">
-            <span class="new-balance-label">Nuevo Saldo Est.</span>
+            <span class="new-balance-label">Saldo después del pago</span>
             <span class="new-balance-amount" id="summary-new-balance">---</span>
           </div>
+          <p id="preview-status" class="preview-status" aria-live="polite"></p>
         </div>
 
         <div id="summary-empty" class="empty-state">
@@ -483,6 +504,135 @@ block head %}
         event.preventDefault();
         alert("Para registrar un abono necesita conexión a internet.");
       }
+    });
+  });
+</script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("paymentForm");
+    const loanSelect = document.getElementById("prestamo_id");
+    const amountInput = document.getElementById("monto");
+    const dateInput = document.getElementById("fecha");
+    const submitButton = form.querySelector('button[type="submit"]');
+    const csrfToken = form.querySelector('[name="csrf_token"]').value;
+    const status = document.getElementById("preview-status");
+    const fields = {
+      interestPending: document.getElementById("summary-interest-pending"),
+      capitalPending: document.getElementById("summary-capital-pending"),
+      appliedInterest: document.getElementById("summary-applied-interest"),
+      appliedCapital: document.getElementById("summary-applied-capital"),
+      appliedExtra: document.getElementById("summary-applied-extra"),
+    };
+    let timer;
+    let requestController;
+    let currentPreviewKey = "";
+    let latestPreview = null;
+
+    const money = (value) => `$${Number(value || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+    const previewKey = () => [loanSelect.value, amountInput.value, dateInput.value].join("|");
+
+    function resetPreview(message = "Ingrese un monto para calcular la distribución.") {
+      latestPreview = null;
+      currentPreviewKey = "";
+      submitButton.disabled = true;
+      Object.values(fields).forEach((field) => { field.textContent = "---"; });
+      document.getElementById("summary-new-balance").textContent = "---";
+      status.textContent = message;
+      status.className = "preview-status";
+    }
+
+    function renderPreview(preview, key) {
+      if (key !== previewKey()) return;
+      latestPreview = preview;
+      currentPreviewKey = key;
+      submitButton.disabled = false;
+      fields.interestPending.textContent = money(preview.interes_pendiente);
+      fields.capitalPending.textContent = money(preview.capital_pendiente);
+      fields.appliedInterest.textContent = money(preview.interes);
+      fields.appliedCapital.textContent = money(preview.capital);
+      fields.appliedExtra.textContent = money(preview.interes_extra);
+      document.getElementById("summary-new-balance").textContent = money(preview.saldo_final);
+      if (preview.interes_extra > 0) {
+        status.textContent = "El sobrepago se guardará como excedente registrado.";
+        status.className = "preview-status preview-status-extra";
+      } else {
+        status.textContent = "Distribución calculada automáticamente.";
+        status.className = "preview-status preview-status-ready";
+      }
+    }
+
+    async function loadPreview() {
+      const key = previewKey();
+      if (!loanSelect.value || !amountInput.value || Number(amountInput.value) <= 0 || !dateInput.value) {
+        resetPreview();
+        return;
+      }
+      if (requestController) requestController.abort();
+      requestController = new AbortController();
+      latestPreview = null;
+      currentPreviewKey = "";
+      submitButton.disabled = true;
+      status.textContent = "Calculando distribución...";
+      status.className = "preview-status preview-status-loading";
+      try {
+        const response = await fetch(form.dataset.previewUrl, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({
+            prestamo_id: loanSelect.value,
+            monto: amountInput.value,
+            fecha: dateInput.value,
+          }),
+          signal: requestController.signal,
+        });
+        const contentType = response.headers.get("content-type") || "";
+        const payload = contentType.includes("application/json") ? await response.json() : {};
+        if (!response.ok || !payload.success) {
+          throw new Error(payload.error || "No se pudo calcular el abono.");
+        }
+        renderPreview(payload.preview, key);
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        resetPreview(error.message);
+      }
+    }
+
+    function schedulePreview() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(loadPreview, 250);
+    }
+
+    loanSelect.addEventListener("change", schedulePreview);
+    amountInput.addEventListener("input", schedulePreview);
+    dateInput.addEventListener("change", schedulePreview);
+    schedulePreview();
+
+    form.addEventListener("submit", function (event) {
+      if (!navigator.onLine) {
+        event.preventDefault();
+        alert("Para registrar un abono necesita conexión a internet.");
+        return;
+      }
+      if (!latestPreview || currentPreviewKey !== previewKey()) {
+        event.preventDefault();
+        status.textContent = "Espere a que el sistema confirme la distribución del pago.";
+        status.className = "preview-status preview-status-error";
+        schedulePreview();
+        return;
+      }
+      if (latestPreview.interes_extra > 0 && !window.confirm(
+        `Este pago incluye ${money(latestPreview.interes_extra)} de excedente. ¿Desea registrarlo?`
+      )) {
+        event.preventDefault();
+        return;
+      }
+      submitButton.disabled = true;
+      submitButton.querySelector("span").textContent = "progress_activity";
     });
   });
 </script>

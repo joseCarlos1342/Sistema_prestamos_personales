@@ -237,6 +237,35 @@
     color: var(--color-primary);
 }
 
+.payment-policy {
+    display: flex;
+    gap: 0.9rem;
+    align-items: flex-start;
+    margin-top: 1.5rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 24%, transparent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+    color: var(--color-text-main);
+}
+
+.payment-policy .material-symbols-outlined {
+    color: var(--color-primary);
+}
+
+.payment-policy strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.9rem;
+}
+
+.payment-policy p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.84rem;
+    line-height: 1.5;
+}
+
 /* Button Group */
 .pay-actions {
     display: flex;
@@ -306,6 +335,20 @@
 
 .btn-submit:active {
     transform: translateY(-1px) scale(0.98);
+}
+
+.btn-submit:disabled {
+    cursor: wait;
+    opacity: 0.7;
+    transform: none;
+}
+
+.btn-submit.is-submitting .material-symbols-outlined {
+    animation: payment-spin 0.9s linear infinite;
+}
+
+@keyframes payment-spin {
+    to { transform: rotate(360deg); }
 }
 
 /* --- Right Column: Summary Widget --- */
@@ -410,6 +453,33 @@
     font-style: italic;
 }
 
+.payment-breakdown {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.breakdown-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.86rem;
+}
+
+.breakdown-row strong {
+    color: var(--color-text-main);
+    font-variant-numeric: tabular-nums;
+}
+
+.breakdown-divider {
+    height: 1px;
+    background: var(--color-border);
+}
+
+.applied-interest strong { color: var(--color-warning, #d97706); }
+.applied-capital strong { color: var(--color-success, #059669); }
+.applied-extra strong { color: var(--color-primary); }
+
 .new-balance-preview {
     display: flex;
     justify-content: space-between;
@@ -437,6 +507,32 @@
 
 .amount-positive {
     color: var(--color-success, #10b981);
+}
+
+.preview-status {
+    min-height: 2.5rem;
+    margin: 0;
+    padding: 0.75rem;
+    border-radius: var(--radius-md, 10px);
+    background: color-mix(in srgb, var(--color-text-muted) 8%, transparent);
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+}
+
+.preview-status-ready {
+    color: var(--color-success, #047857);
+    background: color-mix(in srgb, var(--color-success, #10b981) 10%, transparent);
+}
+
+.preview-status-extra {
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.preview-status-error {
+    color: var(--color-danger, #dc2626);
+    background: color-mix(in srgb, var(--color-danger, #ef4444) 10%, transparent);
 }
 
 /* Removed manual keyframes - using global _motion.css */

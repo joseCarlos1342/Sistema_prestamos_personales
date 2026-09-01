@@ -13,7 +13,7 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from datetime import date, datetime, timedelta
 from typing import Dict, Any, Optional, List
 import logging
@@ -24,7 +24,11 @@ from app.domain.entities import (
     FrecuenciaPago,
     EstadoPrestamo,
 )
-from app.infrastructure.database.connection import chunked, execute_query
+from app.infrastructure.database.connection import (
+    chunked,
+    execute_query,
+    get_transaction,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +48,9 @@ class FinancialService:
         "mensual": 30,
         "quincenal": 15,
     }
+    CENTAVOS = Decimal("0.01")
+    TOLERANCIA_SALDO = Decimal("0.00")
+    TIPO_ABONO_AUTOMATICO = "total"
 
     def __init__(self):
         pass
@@ -93,7 +100,7 @@ class FinancialService:
 
         # Calcular capital pendiente
         capital_pendiente = self._calcular_capital_pendiente(
-            prestamo_id, prestamo.monto
+            prestamo_id, prestamo.monto, fecha_hasta
         )
 
         # Calcular interés corriente pendiente
@@ -134,7 +141,7 @@ class FinancialService:
             return SaldoPendiente()
 
         capital_pendiente = self._calcular_capital_pendiente(
-            prestamo_id, prestamo.monto
+            prestamo_id, prestamo.monto, fecha_hasta
         )
         interes_pendiente = self._calcular_interes_corriente_pendiente(
             prestamo_id,
@@ -172,9 +179,7 @@ class FinancialService:
         if len(prestamo_ids) > 900:
             resultado = {}
             for ids_chunk in chunked(prestamo_ids):
-                resultado.update(
-                    self.calcular_saldo_lote(list(ids_chunk), fecha_hasta)
-                )
+                resultado.update(self.calcular_saldo_lote(list(ids_chunk), fecha_hasta))
             return resultado
 
         resultado = {}
@@ -338,7 +343,7 @@ class FinancialService:
         return resultado
 
     def _calcular_capital_pendiente(
-        self, prestamo_id: int, monto_total: Decimal
+        self, prestamo_id: int, monto_total: Decimal, fecha_hasta: date
     ) -> Decimal:
         """
         Calcula el capital pendiente de un préstamo.
@@ -355,8 +360,9 @@ class FinancialService:
                 END), 0) as capital_pagado
             FROM abonos
             WHERE prestamo_id = ?
+              AND fecha <= ?
         """
-        row = execute_query(query, (prestamo_id,), one=True)
+        row = execute_query(query, (prestamo_id, fecha_hasta.isoformat()), one=True)
         capital_pagado = Decimal(str(row[0] or 0))
 
         # Obtener capital condonado desde prestamos
@@ -394,9 +400,10 @@ class FinancialService:
             SELECT fecha, tipo, monto, monto_capital, monto_interes
             FROM abonos
             WHERE prestamo_id = ?
+              AND fecha <= ?
             ORDER BY fecha, id
         """
-        abonos = execute_query(query_abonos, (prestamo_id,))
+        abonos = execute_query(query_abonos, (prestamo_id, fecha_hasta.isoformat()))
 
         interes_total_generado = Decimal("0")
         interes_total_pagado = Decimal("0")
@@ -797,22 +804,72 @@ class FinancialService:
         """
         Calcula la distribución de un pago entre interés y capital.
         """
+        preview = self.previsualizar_abono(prestamo_id, monto, fecha)
+        return {
+            "capital": preview["capital"],
+            "interes": preview["interes"],
+            "interes_extra": preview["interes_extra"],
+        }
+
+    def previsualizar_abono(
+        self, prestamo_id: int, monto: Decimal, fecha: date
+    ) -> Dict[str, Decimal]:
+        """Valida y calcula la aplicación automática de un abono."""
+        from app.infrastructure.database.repositories.loan import (
+            get_loan_repository,
+        )
+        from app.infrastructure.database.repositories.payment import (
+            get_payment_repository,
+        )
+
+        if not isinstance(prestamo_id, int) or prestamo_id <= 0:
+            raise ValueError("El préstamo no es válido")
+        if isinstance(fecha, datetime):
+            fecha = fecha.date()
+        if not isinstance(fecha, date):
+            raise ValueError("La fecha del abono no es válida")
+        if fecha > date.today():
+            raise ValueError("No se pueden registrar abonos futuros")
+
+        try:
+            monto = Decimal(str(monto))
+            monto = monto.quantize(self.CENTAVOS, rounding=ROUND_HALF_UP)
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise ValueError("El monto del abono no es válido") from exc
+        if not monto.is_finite() or monto <= 0:
+            raise ValueError("El monto del abono debe ser mayor a cero")
+        if monto > Decimal("100000000.00"):
+            raise ValueError("El monto del abono no puede exceder $100,000,000")
+
+        prestamo = get_loan_repository().get_by_id(prestamo_id)
+        if prestamo is None:
+            raise ValueError("El préstamo no existe")
+        if prestamo.estado != EstadoPrestamo.ACTIVO:
+            raise ValueError("Solo se pueden abonar préstamos activos")
+        if fecha < prestamo.fecha:
+            raise ValueError("La fecha del abono no puede ser anterior al préstamo")
+        ultima_fecha = get_payment_repository().get_last_payment_date(prestamo_id)
+        if ultima_fecha and fecha < ultima_fecha:
+            raise ValueError(
+                "La fecha del abono no puede ser anterior al último pago registrado"
+            )
+
         saldo = self.calcular_saldo_pendiente(prestamo_id, fecha_hasta=fecha)
-
         monto_restante = monto
-        interes_a_pagar = min(monto_restante, saldo.interes_corriente)
-        monto_restante -= interes_a_pagar
-
-        capital_a_pagar = min(monto_restante, saldo.capital_pendiente)
-        monto_restante -= capital_a_pagar
-
-        # El excedente se considera interés extra (ganancia)
-        interes_extra = monto_restante
+        interes = min(monto_restante, saldo.interes_corriente)
+        monto_restante -= interes
+        capital = min(monto_restante, saldo.capital_pendiente)
+        monto_restante -= capital
 
         return {
-            "capital": capital_a_pagar,
-            "interes": interes_a_pagar,
-            "interes_extra": interes_extra,
+            "monto": monto,
+            "capital_pendiente": saldo.capital_pendiente,
+            "interes_pendiente": saldo.interes_corriente,
+            "saldo_inicial": saldo.total,
+            "capital": capital,
+            "interes": interes,
+            "interes_extra": monto_restante,
+            "saldo_final": max(Decimal("0"), saldo.total - monto),
         }
 
     def esta_saldado(self, prestamo_id: int) -> bool:
@@ -821,54 +878,81 @@ class FinancialService:
         """
         saldo = self.calcular_saldo_pendiente(prestamo_id)
         # Tolerancia para redondeos
-        return saldo.total < Decimal("0.10")
+        return saldo.total == Decimal("0.00")
 
     def registrar_abono(
         self,
         prestamo_id: int,
         monto: Decimal,
         fecha: date,
-        tipo: str,
+        tipo: Optional[str] = None,
         observaciones: str = "",
     ) -> int:
         """
-        Registra un abono procesando la distribución si es necesario.
+        Registra un abono con distribución automática y acepta sobrepagos.
         """
-        from app.infrastructure.database.repositories.payment import (
-            get_payment_repository,
-        )
-        from app.infrastructure.database.repositories.loan import (
-            get_loan_repository,
-        )
+        if not isinstance(observaciones, str):
+            raise ValueError("Las observaciones no son válidas")
+        observaciones = observaciones.strip()
+        if len(observaciones) > 500:
+            raise ValueError("Las observaciones no pueden exceder 500 caracteres")
 
-        payment_repo = get_payment_repository()
-        loan_repo = get_loan_repository()
+        with get_transaction() as connection:
+            distribucion = self.previsualizar_abono(
+                prestamo_id=prestamo_id,
+                monto=monto,
+                fecha=fecha,
+            )
+            monto = distribucion["monto"]
+            total_distribuido = (
+                distribucion["capital"]
+                + distribucion["interes"]
+                + distribucion["interes_extra"]
+            )
+            if total_distribuido != monto:
+                raise RuntimeError("La distribución del abono no coincide con el monto")
 
-        distribucion = {
-            "capital": Decimal("0"),
-            "interes": Decimal("0"),
-            "interes_extra": Decimal("0"),
-        }
-
-        if tipo == "total" or tipo == "mixto":
-            distribucion = self.distribuir_pago(prestamo_id, monto, fecha)
             if not observaciones:
-                observaciones = f"Distribución automática: Capital ${distribucion['capital']:,.2f}, Interés ${distribucion['interes']:,.2f}"  # noqa: E501
-        elif tipo == "capital":
-            distribucion["capital"] = monto
-        elif tipo == "interes":
-            distribucion["interes"] = monto
+                observaciones = (
+                    "Distribución automática: "
+                    f"Interés ${distribucion['interes']:,.2f}, "
+                    f"Capital ${distribucion['capital']:,.2f}, "
+                    f"Excedente ${distribucion['interes_extra']:,.2f}"
+                )
 
-        abono_id = payment_repo.create_payment(
-            prestamo_id=prestamo_id,
-            monto=float(monto),
-            fecha=fecha.isoformat(),
-            tipo=tipo,
-            observaciones=observaciones,
-            monto_capital=float(distribucion["capital"]),
-            monto_interes=float(distribucion["interes"]),
-            monto_interes_extra=float(distribucion["interes_extra"]),
-        )
+            cursor = connection.execute(
+                """
+                INSERT INTO abonos
+                (prestamo_id, monto, fecha, tipo, observaciones,
+                 monto_capital, monto_interes, monto_interes_extra)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    prestamo_id,
+                    float(monto),
+                    fecha.isoformat(),
+                    self.TIPO_ABONO_AUTOMATICO,
+                    observaciones,
+                    float(distribucion["capital"]),
+                    float(distribucion["interes"]),
+                    float(distribucion["interes_extra"]),
+                ),
+            )
+            abono_id = cursor.lastrowid
+
+            if distribucion["saldo_final"] == Decimal("0.00"):
+                connection.execute(
+                    """
+                    UPDATE prestamos
+                    SET estado = ?
+                    WHERE id = ? AND estado = ?
+                    """,
+                    (
+                        EstadoPrestamo.PAGADO.value,
+                        prestamo_id,
+                        EstadoPrestamo.ACTIVO.value,
+                    ),
+                )
 
         # Invalidar caché de estadísticas después de cada abono
         try:
@@ -879,10 +963,6 @@ class FinancialService:
             invalidar_cache_estadisticas()
         except ImportError:
             pass  # Cache no disponible
-
-        # Verificar si el préstamo se saldó con este pago
-        if self.esta_saldado(prestamo_id):
-            loan_repo.mark_as_paid(prestamo_id)
 
         return abono_id
 
