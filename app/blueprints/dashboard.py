@@ -687,11 +687,15 @@ def panel_riesgo():
               AND tipo IN (
                   'capital', 'interes', 'total', 'mixto', 'capital_interes'
               )
+              AND fecha <= ?
             GROUP BY prestamo_id
         """
         ultimas_fechas = {
             row[0]: row[1]
-            for row in execute_query(query_ultimos_pagos, tuple(prestamo_ids))
+            for row in execute_query(
+                query_ultimos_pagos,
+                tuple(prestamo_ids) + (date.today().isoformat(),),
+            )
         }
     dias_atraso_lote = _calcular_dias_atraso_batch(
         prestamos_activos, ultimas_fechas, date.today()

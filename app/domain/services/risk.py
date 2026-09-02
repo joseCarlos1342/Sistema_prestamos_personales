@@ -648,7 +648,7 @@ class RiskService:
         query = """
             SELECT MAX(fecha) FROM abonos
             WHERE prestamo_id = ?
-            AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+            AND tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
         """
         params = [prestamo_id]
         if hasta_fecha:
