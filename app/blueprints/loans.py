@@ -16,6 +16,7 @@ from flask import (
     flash,
 )
 from datetime import date
+import re
 
 # Importar utilidades, validadores y seguridad
 from app.infrastructure.security.auth import login_required
@@ -40,7 +41,8 @@ from app.infrastructure.database.repositories import (
     get_log_repository,
 )
 from app.domain.services import get_financial_service
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Any, Dict
 
 # Crear blueprint
 bp = Blueprint("loans", __name__)
@@ -48,6 +50,127 @@ bp = Blueprint("loans", __name__)
 # =============================================================================
 # RUTAS DEL BLUEPRINT
 # =============================================================================
+
+
+def _normalizar_numero_simulacion(value: Any, es_monto: bool = False) -> Decimal:
+    """Convierte números monetarios o porcentajes escritos con formato local."""
+    if value is None:
+        raise ValueError("El valor es requerido")
+
+    cleaned = re.sub(r"[$%\s\xa0]", "", str(value))
+    if not cleaned:
+        raise ValueError("El valor es requerido")
+
+    # La interfaz usa punto para miles y coma para decimales. También acepta
+    # el formato internacional con punto decimal.
+    if "," in cleaned and "." in cleaned:
+        if cleaned.rfind(",") > cleaned.rfind("."):
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        else:
+            cleaned = cleaned.replace(",", "")
+    elif "," in cleaned:
+        cleaned = cleaned.replace(",", ".")
+    elif cleaned.count(".") > 1:
+        cleaned = cleaned.replace(".", "")
+    elif es_monto and re.fullmatch(r"\d+\.\d{3}", cleaned):
+        # Un monto escrito como 1.000 usa el punto como separador de miles.
+        cleaned = cleaned.replace(".", "")
+
+    try:
+        number = Decimal(cleaned)
+    except InvalidOperation as exc:
+        raise ValueError("El valor debe ser numérico") from exc
+
+    if not number.is_finite():
+        raise ValueError("El valor debe ser finito")
+    return number
+
+
+def _calcular_simulacion(
+    monto_raw: Any,
+    interes_raw: Any,
+    cuotas_raw: Any,
+    frecuencia_raw: Any,
+) -> Dict[str, Any]:
+    """Calcula el simulador con capital constante e interés sobre saldo."""
+    monto = _normalizar_numero_simulacion(monto_raw, es_monto=True).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    interes_porcentaje = _normalizar_numero_simulacion(interes_raw)
+
+    try:
+        cuotas_decimal = _normalizar_numero_simulacion(cuotas_raw)
+        if cuotas_decimal != cuotas_decimal.to_integral_value():
+            raise ValueError("El número de cuotas debe ser entero")
+        cuotas = int(cuotas_decimal)
+    except (TypeError, ValueError, InvalidOperation) as exc:
+        raise ValueError("El número de cuotas debe ser entero") from exc
+
+    frecuencia = (frecuencia_raw or "mensual").strip().lower()
+    if monto <= 0:
+        raise ValueError("El monto y las cuotas deben ser mayores a 0")
+    if interes_porcentaje < 0 or interes_porcentaje > 100:
+        raise ValueError("La tasa de interés debe estar entre 0% y 100%")
+    if cuotas <= 0 or cuotas > 360:
+        raise ValueError("El número de cuotas debe estar entre 1 y 360")
+    if frecuencia not in ("mensual", "quincenal"):
+        raise ValueError("La frecuencia debe ser mensual o quincenal")
+
+    financial = get_financial_service()
+    tasa = interes_porcentaje / Decimal("100")
+    tabla = financial.generar_tabla_amortizacion(
+        monto,
+        tasa,
+        cuotas,
+        date.today(),
+        frecuencia,
+        tipo="linear",
+    )
+
+    detalle = []
+    for fila in tabla:
+        capital = Decimal(str(fila["capital"])).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        interes = Decimal(str(fila["interes"])).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        saldo_final = Decimal(str(fila["saldo"])).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        detalle.append(
+            {
+                "nro": fila["numero"],
+                "saldo_inicial": saldo_final + capital,
+                "capital": capital,
+                "interes": interes,
+                "total": capital + interes,
+                "saldo_final": saldo_final,
+            }
+        )
+
+    total_interes = sum(
+        (fila["interes"] for fila in detalle), Decimal("0.00")
+    ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    total_pagar = (monto + total_interes).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    cuota_inicial = detalle[0]["total"] if detalle else Decimal("0.00")
+
+    return {
+        "monto": monto,
+        "interes_mensual": interes_porcentaje,
+        "cuotas": cuotas,
+        "frecuencia": frecuencia,
+        "frecuencia_texto": {
+            "mensual": "Mensual",
+            "quincenal": "Quincenal",
+        }[frecuencia],
+        "cuota_inicial": cuota_inicial,
+        "total_interes": total_interes,
+        "total_pagar": total_pagar,
+        "detalle": detalle,
+    }
 
 
 @bp.route("/nuevo", methods=["GET", "POST"])
@@ -165,87 +288,16 @@ def simulador():
 
     if request.method == "POST":
         try:
-            from decimal import Decimal
-            import re
+            simulacion = _calcular_simulacion(
+                request.form.get("monto"),
+                request.form.get("interes"),
+                request.form.get("cuotas"),
+                request.form.get("frecuencia", "mensual"),
+            )
+            detalle = simulacion.pop("detalle")
+            resultado = simulacion
 
-            # Sanitizar valores monetarios (remover $, %, espacios, comas)
-            def sanitize_currency(value: str) -> str:
-                if not value:
-                    return "0"
-                # Remover símbolos de moneda, porcentaje, espacios (incluyendo \xa0),
-                # comas
-                cleaned = re.sub(r"[$%\s,\xa0]", "", str(value))
-                return cleaned if cleaned else "0"
-
-            monto_raw = request.form.get("monto", "0")
-            interes_raw = request.form.get("interes", "0")
-
-            monto = float(sanitize_currency(monto_raw))
-            interes = float(sanitize_currency(interes_raw)) / 100  # Convertir a decimal
-            cuotas = int(request.form.get("cuotas", 1))
-            frecuencia = request.form.get("frecuencia", "mensual")
-
-            if monto <= 0 or cuotas <= 0:
-                resultado = {"error": "El monto y las cuotas deben ser mayores a 0"}
-            else:
-                # NUEVO: Usar FinancialService para cálculos
-                financial = get_financial_service()
-
-                # Calcular cuota fija
-                monto_dec = Decimal(str(monto))
-                tasa_dec = Decimal(str(interes))
-
-                # Calcular cuota mensual/quincenal (Sistema Francés)
-                cuota_calculada = financial.calcular_cuota_fija(
-                    monto_dec, tasa_dec, cuotas, frecuencia
-                )
-
-                # Generar tabla de amortización (Sistema Francés para que coincida con
-                # la cuota)
-                # NOTA: Se cambia el sistema de amortización para que sea consistente
-                # con la cuota fija mostrada
-                tabla = financial.generar_tabla_amortizacion(
-                    monto_dec,
-                    tasa_dec,
-                    cuotas,
-                    date.today(),
-                    frecuencia,
-                    tipo="francesa",
-                )
-
-                # Calcular totales
-                total_interes = sum(float(fila["interes"]) for fila in tabla)
-                total_pagar = monto + total_interes
-
-                frecuencia_texto = {
-                    "mensual": "Mensual",
-                    "quincenal": "Quincenal",
-                }.get(frecuencia, frecuencia)
-
-                resultado = {
-                    "monto": monto,
-                    "interes_mensual": interes * 100,
-                    "cuotas": cuotas,
-                    "frecuencia_texto": frecuencia_texto,
-                    "total_interes": total_interes,
-                    "total_pagar": total_pagar,
-                    "cuota_aprox": float(cuota_calculada),
-                }
-
-                # Convertir tabla a formato de template
-                detalle = [
-                    {
-                        "nro": fila["numero"],
-                        "saldo_inicial": float(fila["saldo"]) + float(fila["capital"]),
-                        "capital": float(fila["capital"]),
-                        "interes": float(fila["interes"]),
-                        "total": float(fila["cuota"]),
-                        "saldo_final": float(fila["saldo"]),
-                    }
-                    for fila in tabla
-                ]
-
-        except ValueError as e:
+        except (ValueError, InvalidOperation) as e:
             resultado = {"error": f"Error en los datos: {str(e)}"}
         except Exception as e:
             resultado = {"error": f"Error calculando: {str(e)}"}
@@ -261,65 +313,20 @@ def exportar_simulacion_pdf():
 
     Usa Flask-WeasyPrint para una integración más limpia.
     """
-    import re
     from datetime import datetime
     from flask_weasyprint import HTML, render_pdf
 
     try:
-        # Sanitizar valores
-        def sanitize_currency(value: str) -> str:
-            if not value:
-                return "0"
-            cleaned = re.sub(r"[$%\s,\xa0]", "", str(value))
-            return cleaned if cleaned else "0"
-
-        # Obtener datos del formulario
-        monto = float(sanitize_currency(request.form.get("monto", "0")))
-        interes_raw = float(sanitize_currency(request.form.get("interes", "0")))
-        interes = interes_raw / 100
-        cuotas = int(request.form.get("cuotas", 1))
-        frecuencia = request.form.get("frecuencia", "mensual")
+        simulacion = _calcular_simulacion(
+            request.form.get("monto"),
+            request.form.get("interes"),
+            request.form.get("cuotas"),
+            request.form.get("frecuencia", "mensual"),
+        )
+        monto = simulacion["monto"]
+        interes_raw = simulacion["interes_mensual"]
+        cuotas = simulacion["cuotas"]
         nombre_cliente = request.form.get("nombre_cliente", "").strip()
-
-        if monto <= 0 or cuotas <= 0:
-            flash("Datos de simulación inválidos", "danger")
-            return redirect(url_for("loans.simulador"))
-
-        # Calcular usando FinancialService
-        financial = get_financial_service()
-        monto_dec = Decimal(str(monto))
-        tasa_dec = Decimal(str(interes))
-
-        cuota_calculada = financial.calcular_cuota_fija(
-            monto_dec, tasa_dec, cuotas, frecuencia
-        )
-        # Generar tabla para el PDF (Sistema Francés para consistencia)
-        tabla = financial.generar_tabla_amortizacion(
-            monto_dec,
-            tasa_dec,
-            cuotas,
-            date.today(),
-            frecuencia,
-            tipo="francesa",
-        )
-
-        total_interes = sum(float(fila["interes"]) for fila in tabla)
-        total_pagar = monto + total_interes
-
-        frecuencias_texto = {"mensual": "Mensual", "quincenal": "Quincenal"}
-
-        # Preparar detalle para el template
-        detalle = [
-            {
-                "nro": fila["numero"],
-                "saldo_inicial": float(fila["saldo"]) + float(fila["capital"]),
-                "capital": float(fila["capital"]),
-                "interes": float(fila["interes"]),
-                "total": float(fila["cuota"]),
-                "saldo_final": float(fila["saldo"]),
-            }
-            for fila in tabla
-        ]
 
         # Renderizar HTML usando el template dedicado para PDF
         html = render_template(
@@ -327,11 +334,11 @@ def exportar_simulacion_pdf():
             monto=monto,
             interes_mensual=interes_raw,
             cuotas=cuotas,
-            frecuencia_texto=frecuencias_texto.get(frecuencia, "Mensual"),
-            cuota_aprox=float(cuota_calculada),
-            total_interes=total_interes,
-            total_pagar=total_pagar,
-            detalle=detalle,
+            frecuencia_texto=simulacion["frecuencia_texto"],
+            cuota_inicial=simulacion["cuota_inicial"],
+            total_interes=simulacion["total_interes"],
+            total_pagar=simulacion["total_pagar"],
+            detalle=simulacion["detalle"],
             nombre_cliente=nombre_cliente,
             fecha_generacion=datetime.now().strftime("%d/%m/%Y %H:%M"),
         )
@@ -392,11 +399,23 @@ def editar_prestamo(prestamo_id: int):
                 request.form.get("observaciones", ""), 500
             )
 
-            # Validar que cuotas sea un entero válido
-            try:
-                cuotas_raw = request.form.get("cuotas", "").strip()
-                cuotas = int(float(cuotas_raw)) if cuotas_raw else None
-            except (ValueError, TypeError):
+            # Validar que cuotas sea un entero válido sin truncar fracciones.
+            cuotas_raw = request.form.get("cuotas", "").strip()
+            if cuotas_raw:
+                cuotas_decimal = _normalizar_numero_simulacion(cuotas_raw)
+                if cuotas_decimal == 0:
+                    cuotas = None
+                elif (
+                    cuotas_decimal < 0
+                    or cuotas_decimal > 360
+                    or cuotas_decimal != cuotas_decimal.to_integral_value()
+                ):
+                    raise ValueError(
+                        "El número de cuotas debe ser un entero entre 1 y 360"
+                    )
+                else:
+                    cuotas = int(cuotas_decimal)
+            else:
                 cuotas = None
 
             frecuencia = request.form.get("frecuencia", "mensual")
@@ -413,16 +432,6 @@ def editar_prestamo(prestamo_id: int):
                 frecuencia_pago=frecuencia,
                 fecha_vencimiento=fecha_venc,
             ):
-                # Verificar si el estado debe cambiar (ej: de pagado a activo si aumentó
-                # el monto)
-                from app.domain.services.financial import get_financial_service
-
-                financial_svc = get_financial_service()
-                if not financial_svc.esta_saldado(prestamo_id):
-                    from app.domain.entities import EstadoPrestamo
-
-                    loan_repo.update_status(prestamo_id, EstadoPrestamo.ACTIVO)
-
                 flash("Préstamo actualizado correctamente", "success")
                 from app.services.cache_service import invalidate_loan_cache
 
@@ -541,7 +550,11 @@ def eliminar_prestamo(prestamo_id: int):
         else:
             flash("No se pudo eliminar el préstamo", "danger")
     except Exception as e:
-        flash(f"Error al eliminar: {e}", "danger")
+        logger.error("Error eliminando préstamo", {"error": str(e)}, exc_info=True)
+        flash(
+            "No se pudo eliminar el préstamo. Revise su estado e historial.",
+            "danger",
+        )
 
     return redirect(url_for("dashboard.index"))
 

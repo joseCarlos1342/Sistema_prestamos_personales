@@ -377,7 +377,6 @@ class PaymentRepository(BaseRepository[Abono]):
                         THEN COALESCE(monto_interes, 0)
                     ELSE 0
                 END
-                + COALESCE(monto_interes_extra, 0)
                 + COALESCE(monto_interes_mora, 0)
             ), 0)
             FROM abonos

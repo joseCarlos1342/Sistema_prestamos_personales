@@ -394,7 +394,7 @@
             <tr>
                 <td>{{ p.fecha }}</td>
                 <td>${{ "{:,.0f}".format(p.monto) }}</td>
-                <td>{{ p.interes }}%</td>
+                <td>{{ (p.interes * 100)|round(2) }}%</td>
                 <td class="text-right font-mono">${{ "{:,.2f}".format(p.saldo) }}</td>
                 <td class="text-center">
                     <span class="tag tag-{{ 'paid' if p.estado == 'Pagado' else 'active' }}">

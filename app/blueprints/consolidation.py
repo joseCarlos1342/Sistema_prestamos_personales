@@ -8,7 +8,15 @@ Actualizado para usar la nueva arquitectura modular.
 El ConsolidationService proporciona la lógica de consolidación y refinanciamiento.
 """
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from typing import Dict, List, Any
 
 # =============================================================================
@@ -259,12 +267,14 @@ def consolidacion_simular():
             datos["prestamos_ids"],
             nueva_tasa=datos["nueva_tasa"],
             nuevas_cuotas=datos["nuevas_cuotas"],
+            frecuencia_pago=datos["nueva_frecuencia"],
         )
 
         return analisis
 
     except Exception as e:
-        return {"error": str(e)}, 500
+        current_app.logger.exception("Error simulando consolidación: %s", e)
+        return {"error": "No se pudo calcular la simulación"}, 500
 
 
 @bp.route("/ejecutar", methods=["POST"])

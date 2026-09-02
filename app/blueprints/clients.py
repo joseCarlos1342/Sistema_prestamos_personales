@@ -199,8 +199,15 @@ def _preparar_graficos_cliente(cliente_id: int, nombre: str) -> Dict[str, Any]:
     prestamos_detalle = []
     for p in prestamos_entities:
         saldo_info = saldos_lote.get(p.id)
-        if not saldo_info:
+        if saldo_info is None:
             continue
+        estado = {
+            "pagado": "Pagado",
+            "refinanciado": "Refinanciado",
+            "consolidado": "Consolidado",
+            "anulado": "Anulado",
+        }.get(p.estado.value, "Activo")
+
         prestamos_detalle.append(
             {
                 "id": p.id,
@@ -208,7 +215,7 @@ def _preparar_graficos_cliente(cliente_id: int, nombre: str) -> Dict[str, Any]:
                 "interes": float(p.interes),
                 "fecha": p.fecha,
                 "saldo": float(saldo_info.total),
-                "estado": "Pagado" if p.estado.value == "pagado" else "Activo",
+                "estado": estado,
             }
         )
 
@@ -314,6 +321,8 @@ def _procesar_prestamos_cliente(
     for p in prestamos_entities:
         saldo_info = saldos_lote.get(p.id)
         abonos_entities = abonos_lote.get(p.id, [])
+        if saldo_info is None:
+            continue
 
         # Generar cronograma si tiene cuotas
         cuotas_proyectadas = []
@@ -324,6 +333,7 @@ def _procesar_prestamos_cliente(
                 p.cuotas,
                 p.fecha,
                 frecuencia=p.frecuencia_pago,
+                fecha_primer_pago=p.fecha_vencimiento,
             )
 
             # Si el préstamo está completamente pagado (saldo = 0 o estado = 'pagado'),
@@ -379,10 +389,21 @@ def _procesar_prestamos_cliente(
                     )
 
         # Calcular desglose de abonos: capital vs interés
+        total_abonado = 0.0
         capital_abonado = 0.0
         interes_abonado = 0.0
         for a in abonos_entities:
-            tipo_val = a.tipo.value if hasattr(a.tipo, "value") else str(a.tipo).lower()
+            tipo_val = (
+                a.tipo.value if hasattr(a.tipo, "value") else str(a.tipo).lower()
+            )
+            if tipo_val in (
+                "capital",
+                "interes",
+                "total",
+                "mixto",
+                "capital_interes",
+            ):
+                total_abonado += float(a.monto)
             if tipo_val == "capital":
                 capital_abonado += float(a.monto)
             elif tipo_val == "interes":
@@ -406,8 +427,13 @@ def _procesar_prestamos_cliente(
                 "saldo": float(saldo_info.total),
                 "capital_pendiente": float(saldo_info.capital_pendiente),
                 "interes_pendiente": float(saldo_info.interes_corriente),
-                "estado": "Pagado" if p.estado.value == "pagado" else "Activo",
-                "total_abonado": float(sum(a.monto for a in abonos_entities)),
+                "estado": {
+                    "pagado": "Pagado",
+                    "refinanciado": "Refinanciado",
+                    "consolidado": "Consolidado",
+                    "anulado": "Anulado",
+                }.get(p.estado.value, "Activo"),
+                "total_abonado": total_abonado,
                 "capital_abonado": capital_abonado,
                 "interes_abonado": interes_abonado,
                 "cuotas_proyectadas": cuotas_proyectadas,
@@ -433,16 +459,11 @@ def _calcular_totales_cliente(
 ) -> Dict[str, float]:
     """Calcula los totales para un cliente.
 
-    La matemática es consistente:
-        Total Prestado - Total Abonado = Saldo Pendiente
-    porque:
-        - Total Prestado = suma de montos originales (capital)
-        - Total Abonado  = suma de capital pagado (sin intereses)
-        - Saldo Pendiente = suma de capital pendiente (sin intereses)
-        - Intereses se muestran por separado
+    Total abonado representa efectivo recibido en pagos reales. El capital
+    abonado se mantiene separado para calcular el saldo de capital pendiente.
     """
     total_prestado = sum(p["monto"] for p in prestamos_detalle)
-    total_abonado = sum(p["capital_abonado"] for p in prestamos_detalle)
+    total_abonado = sum(p["total_abonado"] for p in prestamos_detalle)
     total_pendiente = sum(p["capital_pendiente"] for p in prestamos_detalle)
     total_interes = sum(p["interes_pendiente"] for p in prestamos_detalle)
 
@@ -559,7 +580,7 @@ def perfil_cliente(nombre: str):
 
     prestamo_id_principal = None
     if prestamos_detalle:
-        activos = [p for p in prestamos_detalle if p["estado"] != "Pagado"]
+        activos = [p for p in prestamos_detalle if p["estado"] == "Activo"]
         if activos:
             prestamo_id_principal = max(activos, key=lambda p: p["id"])["id"]
         else:
@@ -581,7 +602,6 @@ def cliente_detalle_avanzado(nombre: str):
     risk_svc = get_risk_service()
     client_repo = get_client_repository()
 
-    risk_svc.actualizar_puntaje(nombre)
     datos_cliente = _obtener_datos_cliente_completos(nombre)
 
     if not datos_cliente:

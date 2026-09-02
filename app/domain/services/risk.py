@@ -109,9 +109,6 @@ class RiskService:
         score_historico = 500  # Default neutral para clientes nuevos
 
         if cliente:
-            if cliente.puntaje_crediticio <= 0:
-                self.actualizar_puntaje(cliente.nombre)
-                cliente = client_repo.get_by_name(prestamo["nombre_cliente"])
             score_historico = cliente.puntaje_crediticio if cliente else 500
 
         # 5. Calcular Factor de Mora Actual (Factor 60%)
@@ -230,7 +227,9 @@ class RiskService:
                     SELECT prestamo_id, MAX(fecha)
                     FROM abonos
                     WHERE prestamo_id IN ({placeholders})
-                      AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+                      AND tipo IN (
+                          'capital', 'interes', 'total', 'mixto', 'capital_interes'
+                      )
                     GROUP BY prestamo_id
                 """
                 ultimas_fechas.update(
@@ -243,9 +242,7 @@ class RiskService:
             ultimas_fechas = preloaded_last_payments
 
         nombres = [
-            p["nombre_cliente"]
-            for p in prestamos.values()
-            if p.get("nombre_cliente")
+            p["nombre_cliente"] for p in prestamos.values() if p.get("nombre_cliente")
         ]
         scores_clientes = {}
         if nombres:
@@ -308,7 +305,6 @@ class RiskService:
                     )
 
                     client_repo = get_client_repository()
-                self.actualizar_puntaje(nombre)
                 cliente = client_repo.get_by_name(nombre)
                 score_historico = cliente.puntaje_crediticio if cliente else 500
 
@@ -501,17 +497,24 @@ class RiskService:
             if prestamo is None:
                 return 0
 
-        # Si tiene fecha de vencimiento, comparar con ella
-        if prestamo.get("fecha_vencimiento"):
-            fecha_venc = prestamo["fecha_vencimiento"]
-            if isinstance(fecha_venc, str):
-                fecha_venc = datetime.strptime(fecha_venc, "%Y-%m-%d").date()
-
-            dias = (fecha_ref - fecha_venc).days
-            return max(0, dias)
-
-        # Calcular basado en cronograma de pagos
-        return self._calcular_dias_atraso_cronograma(prestamo_id, prestamo, fecha_ref)
+        ultimo_pago_row = execute_query(
+            """
+            SELECT MAX(fecha)
+            FROM abonos
+            WHERE prestamo_id = ?
+              AND tipo IN (
+                  'capital', 'interes', 'total', 'mixto', 'capital_interes'
+              )
+              AND fecha <= ?
+            """,
+            (prestamo_id, fecha_ref.isoformat()),
+            one=True,
+        )
+        fecha_ultimo = ultimo_pago_row[0] if ultimo_pago_row else None
+        fecha_ultimo = self._parse_date(fecha_ultimo)
+        return self._calcular_dias_atraso_con_fecha(
+            prestamo, fecha_ultimo, fecha_ref
+        )
 
     def _calcular_dias_atraso_cronograma(
         self, prestamo_id: int, prestamo: Dict[str, Any], fecha_ref: date
@@ -520,7 +523,7 @@ class RiskService:
         Calcula días de atraso basado en el cronograma esperado.
         """
         frecuencia = prestamo.get("frecuencia_pago", "mensual")
-        dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
+        dias_periodo = self._dias_por_frecuencia(frecuencia)
 
         # Fecha del préstamo
         fecha_prestamo = prestamo["fecha"]
@@ -582,22 +585,39 @@ class RiskService:
                 return None
         return None
 
+    @classmethod
+    def _dias_por_frecuencia(cls, frecuencia: Any) -> int:
+        """Normaliza una frecuencia y devuelve días de período seguros."""
+        frecuencia_value = (
+            frecuencia.value if hasattr(frecuencia, "value") else frecuencia
+        )
+        if isinstance(frecuencia_value, str):
+            frecuencia_value = frecuencia_value.strip().lower()
+
+        dias_periodo = cls.DIAS_POR_FRECUENCIA.get(frecuencia_value, 30)
+        try:
+            return int(dias_periodo)
+        except (TypeError, ValueError):
+            return 30
+
     def _calcular_dias_atraso_con_fecha(
         self, prestamo: Dict[str, Any], fecha_ultimo: Optional[date], fecha_ref: date
     ) -> int:
         """Calcula mora con datos de préstamo y último pago ya precargados."""
-        fecha_vencimiento = self._parse_date(prestamo.get("fecha_vencimiento"))
-        if fecha_vencimiento:
-            return max(0, (fecha_ref - fecha_vencimiento).days)
-
-        fecha_base = fecha_ultimo or self._parse_date(prestamo.get("fecha"))
-        if not fecha_base:
+        fecha_prestamo = self._parse_date(prestamo.get("fecha"))
+        if not fecha_prestamo:
             return 0
+        from app.domain.services.financial import FinancialService
 
+        fecha_primer_pago = self._parse_date(prestamo.get("fecha_vencimiento"))
         frecuencia = prestamo.get("frecuencia_pago", "mensual")
-        dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
-        fecha_esperada = fecha_base + timedelta(days=dias_periodo)
-        return max(0, (fecha_ref - fecha_esperada).days)
+        return FinancialService().calcular_dias_atraso(
+            fecha_prestamo=fecha_prestamo,
+            fecha_primer_pago=fecha_primer_pago,
+            fecha_ultimo_pago=fecha_ultimo,
+            frecuencia=frecuencia,
+            fecha_referencia=fecha_ref,
+        )
 
     def _obtener_datos_prestamo(self, prestamo_id: int) -> Optional[Dict[str, Any]]:
         """Obtiene datos básicos de un préstamo."""
@@ -1108,7 +1128,11 @@ class RiskService:
                 query_ultimos = f"""
                     SELECT prestamo_id, MAX(fecha)
                     FROM abonos
-                    WHERE prestamo_id IN ({placeholders}) AND fecha <= ?
+                    WHERE prestamo_id IN ({placeholders})
+                      AND tipo IN (
+                          'capital', 'interes', 'total', 'mixto', 'capital_interes'
+                      )
+                      AND fecha <= ?
                     GROUP BY prestamo_id
                 """
                 ultimas_fechas.update(
@@ -1174,7 +1198,7 @@ class RiskService:
 
     def obtener_datos_tendencia(self) -> Dict[str, List[Any]]:
         """
-        Obtiene los datos de tendencia, reconstruyendo historial si es necesario.
+        Obtiene los datos de tendencia sin escribir durante una lectura.
         """
         # 1. Intentar leer de la tabla de snapshots
         query = "SELECT mes, count_30, count_60, count_90 FROM snapshots_mora ORDER BY mes ASC"  # noqa: E501
@@ -1182,35 +1206,19 @@ class RiskService:
 
         # 2. Si no hay 6 snapshots, reconstruir (o si el más reciente tiene > 1 día)
         # Para simplificar: si está vacío, reconstruir.
-        if not rows:
+        ultimo_mes = rows[-1][0] if rows else None
+        mes_actual = date.today().strftime("%Y-%m")
+        if not rows or ultimo_mes < mes_actual:
             logger.info("Reconstruyendo tendencia histórica de mora...")
-            snapshots = self.reconstruir_tendencia_mora()
-
-            # Guardar en DB (UPSERT manual)
-            from app.infrastructure.database.connection import execute_write
-
-            for snap in snapshots:
-                q_upsert = """
-                    INSERT INTO snapshots_mora (mes, count_30, count_60, count_90)
-                    VALUES (?, ?, ?, ?)
-                    ON CONFLICT(mes) DO UPDATE SET
-                        count_30 = excluded.count_30,
-                        count_60 = excluded.count_60,
-                        count_90 = excluded.count_90,
-                        fecha_registro = CURRENT_TIMESTAMP
-                """
-                execute_write(
-                    q_upsert,
-                    (
-                        snap["mes"],
-                        snap["dias_30"],
-                        snap["dias_60"],
-                        snap["dias_90"],
-                    ),
+            rows = [
+                (
+                    snap["mes"],
+                    snap["dias_30"],
+                    snap["dias_60"],
+                    snap["dias_90"],
                 )
-
-            # Re-leer
-            rows = execute_query(query)
+                for snap in self.reconstruir_tendencia_mora()
+            ]
 
         # 3. Formatear para el gráfico
         return {

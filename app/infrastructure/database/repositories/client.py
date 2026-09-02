@@ -10,7 +10,7 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from typing import List, Optional, Dict, Any
+from typing import Any, Dict, List, Optional, Tuple
 from decimal import Decimal
 from datetime import date, datetime
 import logging
@@ -194,7 +194,7 @@ class ClientRepository(BaseRepository[Cliente]):
                 MIN(p.nombre_cliente) as nombre,
                 COUNT(DISTINCT p.id) as total_prestamos,
                 SUM(p.monto) as total_prestado,
-                COALESCE(SUM(a.monto), 0) as total_abonado,
+                COALESCE(SUM(a.total_abonado), 0) as total_abonado,
                 COUNT(DISTINCT CASE WHEN p.estado = 'pagado' THEN p.id END) as
                 prestamos_pagados,
                 COUNT(DISTINCT CASE WHEN p.estado = 'activo' THEN p.id END) as
@@ -202,7 +202,15 @@ class ClientRepository(BaseRepository[Cliente]):
                 MIN(p.fecha) as fecha_primer_prestamo,
                 MAX(p.fecha) as fecha_ultimo_prestamo
             FROM prestamos p
-            LEFT JOIN abonos a ON a.prestamo_id = p.id
+            LEFT JOIN (
+                SELECT prestamo_id, SUM(monto) AS total_abonado
+                FROM abonos
+                WHERE tipo NOT IN (
+                    'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                    'condonacion_interes'
+                )
+                GROUP BY prestamo_id
+            ) a ON a.prestamo_id = p.id
             WHERE p.estado IN ('activo', 'pagado')
             GROUP BY NORMALIZE(p.nombre_cliente)
             ORDER BY total_prestado DESC
@@ -225,6 +233,63 @@ class ClientRepository(BaseRepository[Cliente]):
             }
             for row in rows
         ]
+
+    def get_active_with_stats_page(
+        self, limit: int = 500, offset: int = 0
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """Obtiene estadísticas de clientes activos en una página acotada."""
+        limit = max(1, min(limit, 1000))
+        offset = max(0, offset)
+        query = """
+            SELECT
+                MIN(p.nombre_cliente) as nombre,
+                COUNT(DISTINCT p.id) as total_prestamos,
+                SUM(p.monto) as total_prestado,
+                COALESCE(SUM(a.total_abonado), 0) as total_abonado,
+                COUNT(DISTINCT CASE WHEN p.estado = 'pagado' THEN p.id END),
+                COUNT(DISTINCT CASE WHEN p.estado = 'activo' THEN p.id END),
+                MIN(p.fecha), MAX(p.fecha)
+            FROM prestamos p
+            LEFT JOIN (
+                SELECT prestamo_id, SUM(monto) AS total_abonado
+                FROM abonos
+                WHERE tipo NOT IN (
+                    'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                    'condonacion_interes'
+                )
+                GROUP BY prestamo_id
+            ) a ON a.prestamo_id = p.id
+            WHERE p.estado IN ('activo', 'pagado')
+            GROUP BY NORMALIZE(p.nombre_cliente)
+            ORDER BY total_prestado DESC
+            LIMIT ? OFFSET ?
+        """
+        rows = execute_query(query, (limit, offset))
+        total_row = execute_query(
+            """
+            SELECT COUNT(DISTINCT NORMALIZE(nombre_cliente))
+            FROM prestamos
+            WHERE estado IN ('activo', 'pagado')
+            """,
+            one=True,
+        )
+        data = [
+            {
+                "nombre": row[0],
+                "total_prestamos": row[1],
+                "total_prestado": float(row[2] or 0),
+                "total_abonado": float(row[3] or 0),
+                "prestamos_pagados": row[4],
+                "prestamos_activos": row[5],
+                "fecha_primer_prestamo": row[6],
+                "fecha_ultimo_prestamo": row[7],
+                "tasa_cumplimiento": (
+                    round((row[4] / max(1, row[1])) * 100, 1) if row[1] else 0
+                ),
+            }
+            for row in rows
+        ]
+        return data, int(total_row[0] or 0)
 
     def get_all_paginated(
         self,
@@ -443,20 +508,30 @@ class ClientRepository(BaseRepository[Cliente]):
                 COALESCE(SUM(monto), 0) as monto_total
             FROM prestamos
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
+              AND estado <> 'anulado'
         """
         row = execute_query(query, (nombre,), one=True)
 
         # Obtener total abonado (capital + intereses)
         query_abono = """
             SELECT
-                COALESCE(SUM(a.monto), 0) as total_abonado,
-                COALESCE(SUM(a.monto_capital), 0) as capital_pagado,
+                COALESCE(SUM(CASE WHEN a.tipo NOT IN (
+                    'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                    'condonacion_interes'
+                ) THEN a.monto ELSE 0 END), 0) as total_abonado,
+                COALESCE(SUM(CASE WHEN a.tipo = 'capital' THEN a.monto
+                    ELSE COALESCE(a.monto_capital, 0) END), 0) as capital_pagado,
                 COALESCE(SUM(a.monto_interes), 0)
                 + COALESCE(SUM(a.monto_interes_mora), 0)
-                COALESCE(SUM(a.monto_interes_extra), 0) as intereses_generados
+                + COALESCE(SUM(a.monto_interes_mora), 0) as intereses_generados
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
+              AND p.estado <> 'anulado'
+              AND a.tipo NOT IN (
+                  'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                  'condonacion_interes'
+              )
         """
         abonado_row = execute_query(query_abono, (nombre,), one=True)
 
@@ -558,6 +633,7 @@ class ClientRepository(BaseRepository[Cliente]):
                 MAX(fecha) as ultimo_prestamo
             FROM prestamos
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
+              AND estado <> 'anulado'
         """
         row = execute_query(query_prestamos, (nombre,), one=True)
 
@@ -571,6 +647,7 @@ class ClientRepository(BaseRepository[Cliente]):
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
+              AND p.estado <> 'anulado'
         """
         row = execute_query(query_abonos, (nombre,), one=True)
         total_abonos = float(row[0] or 0)
@@ -599,7 +676,10 @@ class ClientRepository(BaseRepository[Cliente]):
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
-            AND a.tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+            AND a.tipo NOT IN (
+                'refinanciamiento', 'consolidacion',
+                'condonacion_capital', 'condonacion_interes'
+            )
             ORDER BY a.fecha
         """
         rows = execute_query(query, (nombre,))
@@ -770,7 +850,7 @@ class ClientRepository(BaseRepository[Cliente]):
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
-              AND a.tipo IN ('capital', 'interes', 'total')
+              AND a.tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
         """
         row_a = execute_query(query_abonos, (nombre,), one=True)
 
@@ -804,11 +884,16 @@ class ClientRepository(BaseRepository[Cliente]):
         # Intereses cobrados
         query_ingresos = """
             SELECT
-                SUM(COALESCE(a.monto_interes, 0) + COALESCE(a.monto_interes_extra, 0) +
+                SUM(COALESCE(a.monto_interes, 0) +
                     CASE WHEN a.tipo = 'interes' THEN a.monto ELSE 0 END)
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
+              AND p.estado <> 'anulado'
+              AND a.tipo NOT IN (
+                  'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                  'condonacion_interes'
+              )
         """
         intereses_cobrados = float(
             execute_query(query_ingresos, (nombre,), one=True)[0] or 0
@@ -819,7 +904,9 @@ class ClientRepository(BaseRepository[Cliente]):
             SELECT
                 SUM(monto) as prestado,
                 COUNT(*) as total
-            FROM prestamos WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
+            FROM prestamos
+            WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
+              AND estado <> 'anulado'
         """
         cap_row = execute_query(query_capital, (nombre,), one=True)
         prestado = float(cap_row[0] or 0)
@@ -827,10 +914,21 @@ class ClientRepository(BaseRepository[Cliente]):
 
         # Capital recuperado (abonos a capital)
         query_capital_recuperado = """
-            SELECT COALESCE(SUM(a.monto_capital), 0)
+            SELECT COALESCE(
+                SUM(
+                    CASE WHEN a.tipo = 'capital' THEN a.monto
+                         ELSE COALESCE(a.monto_capital, 0)
+                    END
+                ), 0
+            )
             FROM abonos a
             JOIN prestamos p ON a.prestamo_id = p.id
             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?)
+              AND p.estado <> 'anulado'
+              AND a.tipo NOT IN (
+                  'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                  'condonacion_interes'
+              )
         """
         capital_recuperado = float(
             execute_query(query_capital_recuperado, (nombre,), one=True)[0] or 0
@@ -841,6 +939,7 @@ class ClientRepository(BaseRepository[Cliente]):
             SELECT MIN(fecha)
             FROM prestamos
             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?)
+              AND estado <> 'anulado'
         """
         primer_row = execute_query(query_primer, (nombre,), one=True)
         meses_relacion = 0
@@ -861,14 +960,21 @@ class ClientRepository(BaseRepository[Cliente]):
             except (AttributeError, TypeError, ValueError):
                 meses_relacion = 1
 
-        # Capital pendiente activo
+        # Saldos activos calculados con la fuente financiera canónica.
         query_pendiente = """
-            SELECT SUM(p.monto)
-            FROM prestamos p
-            WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?) AND p.estado = 'activo'
+            SELECT id
+            FROM prestamos
+            WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado = 'activo'
         """
+        prestamo_ids = [row[0] for row in execute_query(query_pendiente, (nombre,))]
+        from app.domain.services.financial import get_financial_service
+
+        saldos = get_financial_service().calcular_saldo_lote(prestamo_ids)
         capital_pendiente = float(
-            execute_query(query_pendiente, (nombre,), one=True)[0] or 0
+            sum((saldo.capital_pendiente for saldo in saldos.values()), Decimal("0"))
+        )
+        interes_pendiente = float(
+            sum((saldo.interes_corriente for saldo in saldos.values()), Decimal("0"))
         )
 
         roi = (intereses_cobrados / prestado * 100) if prestado > 0 else 0
@@ -880,8 +986,7 @@ class ClientRepository(BaseRepository[Cliente]):
             (intereses_cobrados / meses_relacion) if meses_relacion > 0 else 0
         )
 
-        # Intereses pendientes proyectados (estimación simple)
-        intereses_pendientes = capital_pendiente * 0.10  # Estimación 10%
+        intereses_pendientes = interes_pendiente
         rentabilidad_potencial = intereses_cobrados + intereses_pendientes
 
         # Eficiencia (ROI ajustado por tiempo)

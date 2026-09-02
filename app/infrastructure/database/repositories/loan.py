@@ -10,8 +10,8 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from typing import List, Optional, Dict, Any
-from decimal import Decimal
+from typing import Dict, Any, List, Optional, Tuple
+from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
 import logging
 
@@ -159,8 +159,8 @@ class LoanRepository(BaseRepository[Prestamo]):
             return value
         try:
             return EstadoPrestamo(value)
-        except ValueError:
-            return EstadoPrestamo.ACTIVO
+        except ValueError as exc:
+            raise ValueError(f"Estado de préstamo no reconocido: {value}") from exc
 
     # =========================================================================
     # OPERACIONES ESPECIALIZADAS DE LECTURA
@@ -190,7 +190,9 @@ class LoanRepository(BaseRepository[Prestamo]):
             # nosemgrep: python.lang.security.audit.hardcoded-sql-expression
             query = f"""
                 SELECT * FROM {self.table_name}
-                WHERE COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')
+                WHERE COALESCE(estado, 'activo') NOT IN (
+                    'refinanciado', 'consolidado', 'anulado'
+                )
                 ORDER BY id DESC LIMIT ? OFFSET ?
             """
         rows = execute_query(query, (limit, offset))
@@ -232,7 +234,8 @@ class LoanRepository(BaseRepository[Prestamo]):
             "refinanciados",
         ):
             conditions.append(
-                "COALESCE(estado, 'activo') NOT IN ('refinanciado', 'consolidado')"
+                "COALESCE(estado, 'activo') NOT IN "
+                "('refinanciado', 'consolidado', 'anulado')"
             )
 
         # Filtro por estado específico
@@ -244,6 +247,8 @@ class LoanRepository(BaseRepository[Prestamo]):
             conditions.append("estado = 'consolidado'")
         elif estado_filtro == "refinanciados":
             conditions.append("estado = 'refinanciado'")
+        elif estado_filtro == "anulados":
+            conditions.append("estado = 'anulado'")
 
         # Búsqueda por nombre
         if search:
@@ -304,6 +309,26 @@ class LoanRepository(BaseRepository[Prestamo]):
         rows = execute_query(query)
         return [self._row_to_entity(row) for row in rows]
 
+    def get_active_loans_page(
+        self, limit: int = 500, offset: int = 0
+    ) -> Tuple[List[Prestamo], int]:
+        """Obtiene una página de préstamos activos para sincronización offline."""
+        limit = max(1, min(limit, 1000))
+        offset = max(0, offset)
+        total_row = execute_query(
+            "SELECT COUNT(*) FROM prestamos WHERE estado = 'activo'", one=True
+        )
+        rows = execute_query(
+            """
+            SELECT * FROM prestamos
+            WHERE estado = 'activo'
+            ORDER BY fecha DESC, id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (limit, offset),
+        )
+        return [self._row_to_entity(row) for row in rows], int(total_row[0] or 0)
+
     def get_by_client(
         self, nombre_cliente: str, include_refinanced: bool = False
     ) -> List[Prestamo]:
@@ -327,7 +352,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             query = """
                 SELECT * FROM prestamos
                 WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?) AND estado NOT IN
-                ('refinanciado', 'consolidado')
+                ('refinanciado', 'consolidado', 'anulado')
                 ORDER BY fecha DESC
             """
 
@@ -546,6 +571,40 @@ class LoanRepository(BaseRepository[Prestamo]):
         Returns:
             True si se actualizó, False si no existía
         """
+        current = execute_query(
+            "SELECT estado FROM prestamos WHERE id = ?", (loan_id,), one=True
+        )
+        if not current:
+            return False
+        if current[0] != EstadoPrestamo.ACTIVO.value:
+            raise ValueError(
+                "Los préstamos cerrados solo pueden cambiarse mediante reversión"
+            )
+        payment_count = execute_query(
+            "SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?", (loan_id,), one=True
+        )
+        if payment_count and payment_count[0] > 0:
+            raise ValueError(
+                "No se pueden modificar las condiciones de un préstamo con abonos"
+            )
+        derived = execute_query(
+            """
+            SELECT EXISTS(
+                SELECT 1 FROM refinanciamientos
+                WHERE prestamo_refinanciado_id = ?
+                UNION ALL
+                SELECT 1 FROM consolidaciones
+                WHERE prestamo_consolidado_id = ?
+            )
+            """,
+            (loan_id, loan_id),
+            one=True,
+        )
+        if derived and derived[0]:
+            raise ValueError(
+                "Los préstamos derivados solo se modifican mediante reversión"
+            )
+
         # Normalizar nombre: quitar acentos, espacios extra, capitalizar
         nombre_cliente = normalize_client_name(nombre_cliente)
 
@@ -581,6 +640,23 @@ class LoanRepository(BaseRepository[Prestamo]):
 
     def update(self, entity_id: int, **kwargs) -> bool:
         """Actualiza un préstamo e invalida las métricas derivadas."""
+        current = execute_query(
+            "SELECT estado FROM prestamos WHERE id = ?", (entity_id,), one=True
+        )
+        if not current:
+            return False
+        closed_states = {
+            EstadoPrestamo.PAGADO.value,
+            EstadoPrestamo.REFINANCIADO.value,
+            EstadoPrestamo.CONSOLIDADO.value,
+            EstadoPrestamo.ANULADO.value,
+        }
+        if current[0] in closed_states and any(
+            key != "estado" for key in kwargs
+        ):
+            raise ValueError(
+                "Los préstamos cerrados solo cambian mediante reversión"
+            )
         affected = super().update(entity_id, **kwargs)
         if affected:
             _invalidate_statistics_cache()
@@ -597,6 +673,15 @@ class LoanRepository(BaseRepository[Prestamo]):
         Returns:
             True si se actualizó
         """
+        current = execute_query(
+            "SELECT estado FROM prestamos WHERE id = ?", (loan_id,), one=True
+        )
+        if not current:
+            return False
+        if current[0] != estado.value:
+            raise ValueError(
+                "Los estados solo cambian mediante una operación financiera explícita"
+            )
         return self.update(loan_id, estado=estado.value)
 
     def mark_as_paid(self, loan_id: int) -> bool:
@@ -610,6 +695,7 @@ class LoanRepository(BaseRepository[Prestamo]):
             True si se actualizó
         """
         return self.update_status(loan_id, EstadoPrestamo.PAGADO)
+
     def mark_as_refinanced(self, loan_id: int) -> bool:
         """
         Marca un préstamo como refinanciado.
@@ -654,6 +740,16 @@ class LoanRepository(BaseRepository[Prestamo]):
         updates = []
         params = []
 
+        for value in (interes_condonado, capital_condonado):
+            if value is None:
+                continue
+            try:
+                decimal_value = Decimal(str(value))
+            except (InvalidOperation, ValueError, TypeError) as exc:
+                raise ValueError("El monto de condonación no es válido") from exc
+            if not decimal_value.is_finite() or decimal_value < 0:
+                raise ValueError("El monto de condonación no puede ser negativo")
+
         if interes_condonado is not None:
             updates.append("interes_corriente_condonado = ?")
             params.append(interes_condonado)
@@ -665,7 +761,10 @@ class LoanRepository(BaseRepository[Prestamo]):
         if not updates:
             return False
 
-        query = f"UPDATE prestamos SET {', '.join(updates)} WHERE id = ?"
+        query = (
+            f"UPDATE prestamos SET {', '.join(updates)} "
+            "WHERE id = ? AND estado = 'activo'"
+        )
         params.append(loan_id)
 
         affected = execute_write(query, tuple(params)) > 0
@@ -699,6 +798,39 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         with get_transaction() as conn:
             cursor = conn.cursor()
+
+            state_row = cursor.execute(
+                "SELECT estado FROM prestamos WHERE id = ?", (loan_id,)
+            ).fetchone()
+            if not state_row:
+                return False
+            if state_row[0] != EstadoPrestamo.ACTIVO.value:
+                raise ValueError(
+                    "Solo se pueden eliminar préstamos activos; use una reversión"
+                )
+            payment_row = cursor.execute(
+                "SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?", (loan_id,)
+            ).fetchone()
+            if payment_row and payment_row[0] > 0:
+                raise ValueError(
+                    "No se pueden eliminar préstamos con historial de abonos"
+                )
+            derived_row = cursor.execute(
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM refinanciamientos
+                    WHERE prestamo_refinanciado_id = ?
+                    UNION ALL
+                    SELECT 1 FROM consolidaciones
+                    WHERE prestamo_consolidado_id = ?
+                )
+                """,
+                (loan_id, loan_id),
+            ).fetchone()
+            if derived_row and derived_row[0]:
+                raise ValueError(
+                    "Los préstamos derivados solo se eliminan mediante reversión"
+                )
 
             # Tablas relacionadas a limpiar (orden importa)
             related_tables = [

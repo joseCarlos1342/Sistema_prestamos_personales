@@ -22,6 +22,7 @@ from app.infrastructure.database.connection import (
     execute_query,
     execute_write,
 )
+from app.domain.services.financial import get_financial_service
 
 logger = logging.getLogger(__name__)
 
@@ -111,14 +112,26 @@ class CashflowService:
 
         # 2. Calcular saldo basado en préstamos y abonos
         query_prestamos = """
-            SELECT COALESCE(SUM(monto), 0) FROM prestamos
-            WHERE estado IN ('activo', 'pagado')
+            SELECT COALESCE(SUM(p.monto), 0)
+            FROM prestamos p
+            WHERE NOT EXISTS (
+                SELECT 1 FROM refinanciamientos r
+                WHERE r.prestamo_refinanciado_id = p.id
+            )
+              AND NOT EXISTS (
+                SELECT 1 FROM consolidaciones c
+                WHERE c.prestamo_consolidado_id = p.id
+            )
         """
         row = execute_query(query_prestamos, one=True)
         capital_prestado = Decimal(str(row[0] or 0))
 
         query_abonos = """
             SELECT COALESCE(SUM(monto), 0) FROM abonos
+            WHERE tipo NOT IN (
+                'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                'condonacion_interes'
+            )
         """
         row = execute_query(query_abonos, one=True)
         total_abonado = Decimal(str(row[0] or 0))
@@ -157,25 +170,56 @@ class CashflowService:
 
         # Obtener préstamos activos
         query = """
-            SELECT id, nombre_cliente, monto, interes, fecha,
-                   cuotas, frecuencia_pago
-            FROM prestamos
-            WHERE estado = 'activo'
+            SELECT p.id, p.nombre_cliente, p.monto, p.interes, p.fecha,
+                   p.cuotas, p.frecuencia_pago,
+                   MAX(CASE
+                       WHEN a.tipo NOT IN (
+                            'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                           'condonacion_interes'
+                       ) THEN a.fecha
+                   END) AS ultima_fecha,
+                   COUNT(CASE
+                       WHEN a.tipo NOT IN (
+                            'refinanciamiento', 'consolidacion', 'condonacion_capital',
+                           'condonacion_interes'
+                       ) THEN 1
+                   END) AS cantidad_pagos
+            FROM prestamos p
+            LEFT JOIN abonos a ON a.prestamo_id = p.id
+            WHERE p.estado = 'activo'
+            GROUP BY p.id
         """
         prestamos = execute_query(query)
+        financial_svc = get_financial_service()
+        saldos = financial_svc.calcular_saldo_lote([p[0] for p in prestamos])
 
         for p in prestamos:
             prestamo_id = p[0]
             cliente = p[1]
             interes = Decimal(str(p[3]))
-            fecha_prestamo = self._parse_date(p[4])
+            fecha_prestamo = self._parse_date(p[4]) or fecha_inicio
             cuotas = p[5]
             frecuencia = p[6] or "mensual"
 
-            # Calcular saldo pendiente
-            saldo = self._obtener_saldo_prestamo(prestamo_id)
+            saldo_info = saldos.get(prestamo_id)
+            saldo = (
+                max(Decimal("0"), saldo_info.capital_pendiente)
+                if saldo_info
+                else Decimal("0")
+            )
             if saldo <= 0:
                 continue
+
+            cantidad_pagos = p[8] or 0
+            prob_pago = (
+                0.95
+                if cantidad_pagos >= 6
+                else 0.85
+                if cantidad_pagos >= 3
+                else 0.70
+                if cantidad_pagos >= 1
+                else 0.50
+            )
 
             # Proyectar pagos
             pagos = self._proyectar_pagos_prestamo(
@@ -186,8 +230,11 @@ class CashflowService:
                 fecha_prestamo,
                 frecuencia,
                 cuotas,
+                Decimal(str(p[2] or 0)),
                 fecha_inicio,
                 fecha_fin,
+                self._parse_date(p[7]) if p[7] else None,
+                prob_pago,
             )
             ingresos.extend(pagos)
 
@@ -202,37 +249,43 @@ class CashflowService:
         fecha_prestamo: date,
         frecuencia: str,
         cuotas: Optional[int],
+        monto_original: Decimal,
         fecha_inicio: date,
         fecha_fin: date,
+        fecha_ultimo_pago: Optional[date] = None,
+        prob_pago: Optional[float] = None,
     ) -> List[Dict[str, Any]]:
         """Proyecta pagos futuros de un préstamo."""
         pagos = []
         dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
 
         # Obtener última fecha de pago
-        fecha_ultimo_pago = self._obtener_fecha_ultimo_pago(prestamo_id)
+        if fecha_ultimo_pago is None and prob_pago is None:
+            fecha_ultimo_pago = self._obtener_fecha_ultimo_pago(prestamo_id)
         if fecha_ultimo_pago is None:
             fecha_ultimo_pago = fecha_prestamo
 
         # Calcular probabilidad de pago basada en historial
-        prob_pago = self._calcular_probabilidad_pago(prestamo_id)
+        if prob_pago is None:
+            prob_pago = self._calcular_probabilidad_pago(prestamo_id)
 
         # Proyectar hasta que se agote el saldo o llegue a fecha_fin
         fecha_pago = fecha_ultimo_pago + timedelta(days=dias_periodo)
         saldo_restante = saldo
+        financial_svc = get_financial_service()
 
         while fecha_pago <= fecha_fin and saldo_restante > 0:
             if fecha_pago >= fecha_inicio:
-                # Calcular cuota esperada
-                tasa_periodo = (interes * Decimal(str(dias_periodo))) / Decimal("30")
-                interes_periodo = saldo_restante * tasa_periodo
-
-                if cuotas and cuotas > 0:
-                    capital_cuota = saldo / Decimal(str(cuotas))
-                else:
-                    capital_cuota = saldo_restante * Decimal("0.1")  # 10% estimado
-
-                monto_esperado = capital_cuota + interes_periodo
+                pago = financial_svc.calcular_pago_lineal(
+                    monto=monto_original,
+                    tasa_interes=interes,
+                    saldo_capital=saldo_restante,
+                    num_cuotas=cuotas,
+                    frecuencia=frecuencia,
+                )
+                capital_cuota = pago["capital"]
+                interes_periodo = pago["interes"]
+                monto_esperado = pago["total"]
 
                 pagos.append(
                     {
@@ -479,33 +532,19 @@ class CashflowService:
 
     def _obtener_saldo_prestamo(self, prestamo_id: int) -> Decimal:
         """Obtiene el saldo pendiente de un préstamo."""
-        query = """
-            SELECT
-                p.monto - COALESCE(SUM(
-                    CASE
-                        WHEN a.tipo = 'capital' THEN a.monto
-                        WHEN a.tipo IN ('total', 'capital_interes')
-                            THEN COALESCE(a.monto_capital, 0)
-                        WHEN a.tipo = 'condonacion_capital' THEN a.monto
-                        ELSE 0
-                    END
-                ), 0) as saldo
-            FROM prestamos p
-            LEFT JOIN abonos a ON a.prestamo_id = p.id
-            WHERE p.id = ?
-            GROUP BY p.id
-        """
-        row = execute_query(query, (prestamo_id,), one=True)
-        if row:
-            return max(Decimal("0"), Decimal(str(row[0] or 0)))
-        return Decimal("0")
+        return get_financial_service().calcular_saldo_pendiente(
+            prestamo_id
+        ).capital_pendiente
 
     def _obtener_fecha_ultimo_pago(self, prestamo_id: int) -> Optional[date]:
         """Obtiene la fecha del último pago."""
         query = """
             SELECT MAX(fecha) FROM abonos
             WHERE prestamo_id = ?
-            AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+            AND tipo NOT IN (
+                'refinanciamiento', 'consolidacion',
+                'condonacion_capital', 'condonacion_interes'
+            )
         """
         row = execute_query(query, (prestamo_id,), one=True)
         if row and row[0]:
@@ -517,7 +556,10 @@ class CashflowService:
         query = """
             SELECT COUNT(*) FROM abonos
             WHERE prestamo_id = ?
-            AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+            AND tipo NOT IN (
+                'refinanciamiento', 'consolidacion',
+                'condonacion_capital', 'condonacion_interes'
+            )
         """
         row = execute_query(query, (prestamo_id,), one=True)
         num_pagos = row[0] or 0

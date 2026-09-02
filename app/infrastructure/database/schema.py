@@ -21,6 +21,13 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 
 TABLES = {
+    "schema_meta": """
+        CREATE TABLE IF NOT EXISTS schema_meta (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            version INTEGER NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """,
     "prestamos": """
         CREATE TABLE IF NOT EXISTS prestamos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -145,9 +152,10 @@ TABLES = {
         CREATE TABLE IF NOT EXISTS historial_puntajes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             cliente_id INTEGER NOT NULL,
-            puntaje INTEGER NOT NULL,
-            fecha TEXT NOT NULL,
-            razon TEXT,
+            puntaje_anterior INTEGER NOT NULL,
+            puntaje_nuevo INTEGER NOT NULL,
+            motivo TEXT,
+            fecha_cambio TEXT NOT NULL,
             FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
         )
     """,
@@ -253,10 +261,23 @@ INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_prestamos_estado ON prestamos(estado)",
     "CREATE INDEX IF NOT EXISTS idx_prestamos_cliente ON prestamos(nombre_cliente)",  # Optimiza búsquedas por cliente  # noqa: E501
     "CREATE INDEX IF NOT EXISTS idx_abonos_prestamo_id ON abonos(prestamo_id)",
+    (
+        "CREATE INDEX IF NOT EXISTS idx_abonos_prestamo_fecha_id "
+        "ON abonos(prestamo_id, fecha, id)"
+    ),
     "CREATE INDEX IF NOT EXISTS idx_logs_fecha ON logs(fecha)",
     "CREATE INDEX IF NOT EXISTS idx_active_sessions_token ON active_sessions(session_token)",  # noqa: E501
     "CREATE INDEX IF NOT EXISTS idx_clientes_nombre ON clientes(nombre)",
+    (
+        "CREATE INDEX IF NOT EXISTS idx_refinanciamientos_nuevo "
+        "ON refinanciamientos(prestamo_refinanciado_id)"
+    ),
+    (
+        "CREATE INDEX IF NOT EXISTS idx_consolidaciones_nuevo "
+        "ON consolidaciones(prestamo_consolidado_id)"
+    ),
 ]
+SCHEMA_VERSION = 1
 
 # =============================================================================
 # LÓGICA DE INICIALIZACIÓN Y MIGRACIÓN
@@ -283,6 +304,16 @@ def init_database():
 
         # 3. Verificar y agregar columnas faltantes (Migraciones Automáticas)
         _run_auto_migrations(cursor)
+        cursor.execute(
+            """
+            INSERT INTO schema_meta (id, version)
+            VALUES (1, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                version = excluded.version,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (SCHEMA_VERSION,),
+        )
 
     logger.info("Base de datos inicializada y esquema verificado exitosamente.")
 
@@ -309,6 +340,12 @@ def _run_auto_migrations(cursor):
         ],
         "logs": [("datos_json", "TEXT")],
         "active_sessions": [("remember_me", "INTEGER DEFAULT 0")],
+        "historial_puntajes": [
+            ("puntaje_anterior", "INTEGER DEFAULT 0"),
+            ("puntaje_nuevo", "INTEGER DEFAULT 0"),
+            ("motivo", "TEXT"),
+            ("fecha_cambio", "TEXT"),
+        ],
         "usuarios": [
             # Sistema 2FA (Two-Factor Authentication)
             ("totp_secret", "TEXT DEFAULT NULL"),
@@ -346,6 +383,9 @@ def _run_auto_migrations(cursor):
                     )
                 except sqlite3.OperationalError as e:
                     logger.error(f"Error agregando columna {col_name} a {table}: {e}")
+                    raise RuntimeError(
+                        f"Migración incompleta en {table}.{col_name}"
+                    ) from e
 
 
 if __name__ == "__main__":

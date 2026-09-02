@@ -15,7 +15,7 @@ Versión: 2.0.0
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from datetime import date, datetime, timedelta
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Union
 import logging
 
 from app.domain.entities import (
@@ -60,7 +60,7 @@ class FinancialService:
     # =========================================================================
 
     def calcular_saldo_pendiente(
-        self, prestamo_id: int, fecha_hasta: date = None
+        self, prestamo_id: int, fecha_hasta: Optional[date] = None
     ) -> SaldoPendiente:
         """
         Calcula el saldo pendiente total de un préstamo.
@@ -93,6 +93,7 @@ class FinancialService:
             EstadoPrestamo.PAGADO,
             EstadoPrestamo.REFINANCIADO,
             EstadoPrestamo.CONSOLIDADO,
+            EstadoPrestamo.ANULADO,
         ]:
             return SaldoPendiente(
                 capital_pendiente=Decimal("0"), interes_corriente=Decimal("0")
@@ -113,11 +114,35 @@ class FinancialService:
             fecha_hasta,
         )
 
-        # Calcular días de atraso (si hay fecha de vencimiento)
-        dias_atraso = 0
+        # Calcular días de atraso desde el último pago real.
         if prestamo.fecha_vencimiento:
-            dias = (date.today() - prestamo.fecha_vencimiento).days
-            dias_atraso = max(0, dias)
+            fecha_primer_pago = prestamo.fecha_vencimiento
+        else:
+            fecha_primer_pago = None
+
+        ultimo_pago_row = execute_query(
+            """
+            SELECT MAX(fecha)
+            FROM abonos
+            WHERE prestamo_id = ?
+              AND tipo IN (
+                  'capital', 'interes', 'total', 'mixto', 'capital_interes'
+              )
+              AND fecha <= ?
+            """,
+            (prestamo_id, fecha_hasta.isoformat()),
+            one=True,
+        )
+        ultimo_pago = ultimo_pago_row[0] if ultimo_pago_row else None
+        if isinstance(ultimo_pago, str):
+            ultimo_pago = datetime.strptime(ultimo_pago, "%Y-%m-%d").date()
+        dias_atraso = self.calcular_dias_atraso(
+            fecha_prestamo=prestamo.fecha,
+            fecha_primer_pago=fecha_primer_pago,
+            fecha_ultimo_pago=ultimo_pago,
+            frecuencia=prestamo.frecuencia_pago,
+            fecha_referencia=fecha_hasta,
+        )
 
         return SaldoPendiente(
             capital_pendiente=capital_pendiente,
@@ -126,7 +151,7 @@ class FinancialService:
         )
 
     def calcular_saldo_total(
-        self, prestamo_id: int, fecha_hasta: date = None
+        self, prestamo_id: int, fecha_hasta: Optional[date] = None
     ) -> SaldoPendiente:
         """
         Calcula el saldo total ignorando el estado del préstamo (Activo, Pagado,
@@ -138,7 +163,10 @@ class FinancialService:
 
         prestamo = self._obtener_prestamo(prestamo_id)
         if not prestamo:
-            return SaldoPendiente()
+            return SaldoPendiente(
+                capital_pendiente=Decimal("0"),
+                interes_corriente=Decimal("0"),
+            )
 
         capital_pendiente = self._calcular_capital_pendiente(
             prestamo_id, prestamo.monto, fecha_hasta
@@ -158,7 +186,7 @@ class FinancialService:
         )
 
     def calcular_saldo_lote(
-        self, prestamo_ids: List[int], fecha_hasta: date = None
+        self, prestamo_ids: List[int], fecha_hasta: Optional[date] = None
     ) -> Dict[int, SaldoPendiente]:
         """
         Calcula saldos para múltiples préstamos eficientemente.
@@ -176,9 +204,10 @@ class FinancialService:
 
         # SQLite limita el número de variables enlazadas por sentencia. Los
         # listados grandes se procesan por bloques sin cambiar el resultado.
-        if len(prestamo_ids) > 900:
+        max_ids_por_consulta = 899
+        if len(prestamo_ids) > max_ids_por_consulta:
             resultado = {}
-            for ids_chunk in chunked(prestamo_ids):
+            for ids_chunk in chunked(prestamo_ids, max_ids_por_consulta):
                 resultado.update(self.calcular_saldo_lote(list(ids_chunk), fecha_hasta))
             return resultado
 
@@ -201,7 +230,9 @@ class FinancialService:
         for row in prestamos_raw:
             prestamos_map[row[0]] = {
                 "id": row[0],
-                "monto": Decimal(str(row[2] or 0)),
+                "monto": Decimal(str(row[2] or 0)).quantize(
+                    self.CENTAVOS, rounding=ROUND_HALF_UP
+                ),
                 "interes": float(row[3] or 0),
                 "fecha": (
                     datetime.strptime(row[4], "%Y-%m-%d").date()
@@ -215,8 +246,12 @@ class FinancialService:
                     else row[8]
                 ),
                 "estado": row[9] or "activo",
-                "capital_condonado": Decimal(str(row[10] or 0)),
-                "interes_condonado": Decimal(str(row[11] or 0)),
+                "capital_condonado": Decimal(str(row[10] or 0)).quantize(
+                    self.CENTAVOS, rounding=ROUND_HALF_UP
+                ),
+                "interes_condonado": Decimal(str(row[11] or 0)).quantize(
+                    self.CENTAVOS, rounding=ROUND_HALF_UP
+                ),
             }
 
         # Query 2: Obtener todos los abonos agrupados por préstamo
@@ -224,14 +259,10 @@ class FinancialService:
             SELECT prestamo_id, tipo, fecha, monto, monto_capital, monto_interes
             FROM abonos
             WHERE prestamo_id IN ({placeholders})
-            {"AND fecha <= ?" if fecha_hasta else ""}
+            AND fecha <= ?
             ORDER BY prestamo_id, fecha, id
         """
-        abonos_params = (
-            tuple(prestamo_ids) + (fecha_calculo,)
-            if fecha_hasta
-            else tuple(prestamo_ids)
-        )
+        abonos_params = tuple(prestamo_ids) + (fecha_calculo.isoformat(),)
         abonos_raw = execute_query(query_abonos, abonos_params)
 
         # Agrupar abonos por préstamo
@@ -247,9 +278,15 @@ class FinancialService:
                             if isinstance(row[2], str)
                             else row[2]
                         ),
-                        "monto": Decimal(str(row[3] or 0)),
-                        "monto_capital": Decimal(str(row[4] or 0)),
-                        "monto_interes": Decimal(str(row[5] or 0)),
+                        "monto": Decimal(str(row[3] or 0)).quantize(
+                            self.CENTAVOS, rounding=ROUND_HALF_UP
+                        ),
+                        "monto_capital": Decimal(str(row[4] or 0)).quantize(
+                            self.CENTAVOS, rounding=ROUND_HALF_UP
+                        ),
+                        "monto_interes": Decimal(str(row[5] or 0)).quantize(
+                            self.CENTAVOS, rounding=ROUND_HALF_UP
+                        ),
                     }
                 )
 
@@ -265,7 +302,11 @@ class FinancialService:
             p = prestamos_map[pid]
 
             # Si está pagado, refinanciado o consolidado, saldo es 0
-            if p["estado"] in ["pagado", "refinanciado", "consolidado"]:
+            if (
+                fecha_hasta is None
+                and p["estado"]
+                in ["pagado", "refinanciado", "consolidado", "anulado"]
+            ):
                 resultado[pid] = SaldoPendiente(
                     capital_pendiente=Decimal("0"),
                     interes_corriente=Decimal("0"),
@@ -286,51 +327,34 @@ class FinancialService:
             capital_pendiente = max(
                 Decimal("0"),
                 p["monto"] - capital_pagado - p["capital_condonado"],
+            ).quantize(self.CENTAVOS, rounding=ROUND_HALF_UP)
+
+            interes_pendiente = self._calcular_interes_con_abonos(
+                monto=p["monto"],
+                tasa_interes=Decimal(str(p["interes"])),
+                frecuencia=p["frecuencia"],
+                fecha_prestamo=p["fecha"],
+                fecha_hasta=fecha_calculo,
+                abonos=abonos,
+                interes_condonado=p["interes_condonado"],
             )
 
-            # Calcular interés corriente
-            interes_total_generado = Decimal("0")
-            interes_total_pagado = Decimal("0")
-            fecha_inicio = p["fecha"]
-            capital_actual = p["monto"]
-            tasa_diaria = Decimal(str(p["interes"])) / Decimal("30")
-
-            for a in abonos:
-                fecha_abono = a["fecha"]
-                if fecha_abono > fecha_inicio and capital_actual > 0:
-                    dias = (fecha_abono - fecha_inicio).days
-                    interes_total_generado += (
-                        capital_actual * tasa_diaria * Decimal(str(dias))
-                    )
-
-                tipo_str = str(a["tipo"]).lower()
-                if tipo_str == "capital":
-                    capital_actual -= a["monto"]
-                elif tipo_str == "interes":
-                    interes_total_pagado += a["monto"]
-                elif tipo_str in ("total", "mixto", "capital_interes"):
-                    capital_actual -= a["monto_capital"]
-                    interes_total_pagado += a["monto_interes"]
-
-                fecha_inicio = fecha_abono
-
-            # Interés del último período
-            if fecha_calculo > fecha_inicio and capital_actual > 0:
-                dias = (fecha_calculo - fecha_inicio).days
-                interes_total_generado += (
-                    capital_actual * tasa_diaria * Decimal(str(dias))
-                )
-
-            interes_pendiente = max(
-                Decimal("0"),
-                interes_total_generado - interes_total_pagado - p["interes_condonado"],
+            ultima_fecha_pago = max(
+                (
+                    abono["fecha"]
+                    for abono in abonos
+                    if str(abono["tipo"]).lower()
+                    in ("capital", "interes", "total", "mixto", "capital_interes")
+                ),
+                default=None,
             )
-
-            # Días de atraso
-            dias_atraso = 0
-            if p["fecha_vencimiento"]:
-                dias = (fecha_calculo - p["fecha_vencimiento"]).days
-                dias_atraso = max(0, dias)
+            dias_atraso = self.calcular_dias_atraso(
+                fecha_prestamo=p["fecha"],
+                fecha_primer_pago=p["fecha_vencimiento"],
+                fecha_ultimo_pago=ultima_fecha_pago,
+                frecuencia=p["frecuencia"],
+                fecha_referencia=fecha_calculo,
+            )
 
             resultado[pid] = SaldoPendiente(
                 capital_pendiente=capital_pendiente,
@@ -363,7 +387,9 @@ class FinancialService:
               AND fecha <= ?
         """
         row = execute_query(query, (prestamo_id, fecha_hasta.isoformat()), one=True)
-        capital_pagado = Decimal(str(row[0] or 0))
+        capital_pagado = Decimal(str(row[0] or 0)).quantize(
+            self.CENTAVOS, rounding=ROUND_HALF_UP
+        )
 
         # Obtener capital condonado desde prestamos
         from app.infrastructure.database.repositories.loan import (
@@ -371,10 +397,16 @@ class FinancialService:
         )
 
         condonaciones = get_loan_repository().get_condonations(prestamo_id)
-        capital_condonado = condonaciones.get("capital", Decimal("0"))
+        capital_condonado = condonaciones.get("capital", Decimal("0")).quantize(
+            self.CENTAVOS, rounding=ROUND_HALF_UP
+        )
 
-        capital_pendiente = monto_total - capital_pagado - capital_condonado
-        return max(Decimal("0"), capital_pendiente)
+        capital_pendiente = monto_total.quantize(
+            self.CENTAVOS, rounding=ROUND_HALF_UP
+        ) - capital_pagado - capital_condonado
+        return max(Decimal("0"), capital_pendiente).quantize(
+            self.CENTAVOS, rounding=ROUND_HALF_UP
+        )
 
     def _calcular_interes_corriente_pendiente(
         self,
@@ -404,48 +436,20 @@ class FinancialService:
             ORDER BY fecha, id
         """
         abonos = execute_query(query_abonos, (prestamo_id, fecha_hasta.isoformat()))
-
-        interes_total_generado = Decimal("0")
-        interes_total_pagado = Decimal("0")
-
-        fecha_inicio = fecha_prestamo
-        capital_actual = monto_total
-        tasa_diaria = Decimal(str(tasa_interes)) / Decimal("30")
-
-        # Procesar cada período entre abonos
-        for abono in abonos:
-            fecha_abono = (
-                datetime.strptime(abono[0], "%Y-%m-%d").date()
-                if isinstance(abono[0], str)
-                else abono[0]
-            )
-
-            # Calcular interés generado para este período
-            if fecha_abono > fecha_inicio and capital_actual > 0:
-                dias = (fecha_abono - fecha_inicio).days
-                interes_periodo = capital_actual * tasa_diaria * Decimal(str(dias))
-                interes_total_generado += interes_periodo
-
-            # Actualizar capital y contabilizar interés pagado según el tipo de abono
-            tipo = str(abono[1]).lower()
-            monto_abono = Decimal(str(abono[2] or 0))
-
-            if tipo == "capital":
-                capital_actual -= monto_abono
-            elif tipo == "interes":
-                interes_total_pagado += monto_abono
-            elif tipo in ("total", "mixto", "capital_interes"):
-                m_cap = Decimal(str(abono[3] or 0))
-                m_int = Decimal(str(abono[4] or 0))
-                capital_actual -= m_cap
-                interes_total_pagado += m_int
-
-            fecha_inicio = fecha_abono
-
-        # Calcular interés del último período hasta fecha_hasta
-        if fecha_hasta > fecha_inicio and capital_actual > 0:
-            dias = (fecha_hasta - fecha_inicio).days
-            interes_total_generado += capital_actual * tasa_diaria * Decimal(str(dias))
+        abonos_normalizados = [
+            {
+                "fecha": (
+                    datetime.strptime(abono[0], "%Y-%m-%d").date()
+                    if isinstance(abono[0], str)
+                    else abono[0]
+                ),
+                "tipo": abono[1],
+                "monto": Decimal(str(abono[2] or 0)),
+                "monto_capital": Decimal(str(abono[3] or 0)),
+                "monto_interes": Decimal(str(abono[4] or 0)),
+            }
+            for abono in abonos
+        ]
 
         # Obtener condonación desde la tabla prestamos (Centralizado en LoanRepository)
         from app.infrastructure.database.repositories.loan import (
@@ -455,69 +459,87 @@ class FinancialService:
         condonaciones = get_loan_repository().get_condonations(prestamo_id)
         interes_condonado = condonaciones.get("interes_corriente", Decimal("0"))
 
-        # Interés pendiente = generado - pagado - condonado
-        interes_pendiente = (
-            interes_total_generado - interes_total_pagado - interes_condonado
+        return self._calcular_interes_con_abonos(
+            monto=monto_total,
+            tasa_interes=Decimal(str(tasa_interes)),
+            frecuencia=frecuencia_pago,
+            fecha_prestamo=fecha_prestamo,
+            fecha_hasta=fecha_hasta,
+            abonos=abonos_normalizados,
+            interes_condonado=interes_condonado,
         )
 
-        # EDGE CASE DEL MONOLÍTICO: Si el interés calculado es <= 0 pero hay capital
-        # pendiente,
-        # significa que se pagó más interés del generado (prepago). En este caso,
-        # calcular solo el interés desde el último pago.
-        if interes_pendiente <= 0 and capital_actual > Decimal("0.10"):
-            interes_pendiente = self._calcular_interes_desde_ultimo_pago(
-                prestamo_id, capital_actual, tasa_interes
+    def _calcular_interes_con_abonos(
+        self,
+        monto: Decimal,
+        tasa_interes: Decimal,
+        frecuencia: FrecuenciaPago,
+        fecha_prestamo: date,
+        fecha_hasta: date,
+        abonos: List[Dict[str, Any]],
+        interes_condonado: Decimal = Decimal("0"),
+    ) -> Decimal:
+        """Calcula interés por período contractual sobre el capital pendiente."""
+        monto = monto.quantize(self.CENTAVOS, rounding=ROUND_HALF_UP)
+        interes_condonado = interes_condonado.quantize(
+            self.CENTAVOS, rounding=ROUND_HALF_UP
+        )
+        dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
+        tasa_periodo = (tasa_interes * Decimal(str(dias_periodo))) / Decimal("30")
+        fecha_inicio = fecha_prestamo
+        capital_actual = monto
+        interes_generado = Decimal("0")
+        interes_pagado = Decimal("0")
+
+        for abono in abonos:
+            fecha_abono = abono["fecha"]
+            if fecha_abono < fecha_prestamo or fecha_abono > fecha_hasta:
+                continue
+            tipo = str(abono["tipo"]).lower()
+            if tipo in (
+                "refinanciamiento",
+                "consolidacion",
+                "condonacion_capital",
+                "condonacion_interes",
+            ):
+                continue
+
+            if fecha_abono > fecha_inicio and capital_actual > 0:
+                dias = (fecha_abono - fecha_inicio).days
+                interes_generado += (
+                    capital_actual
+                    * tasa_periodo
+                    * Decimal(str(dias))
+                    / Decimal(str(dias_periodo))
+                )
+
+            if tipo == "capital":
+                capital_actual = max(Decimal("0"), capital_actual - abono["monto"])
+            elif tipo == "interes":
+                interes_pagado += abono["monto"]
+            elif tipo in ("total", "mixto", "capital_interes"):
+                capital_actual = max(
+                    Decimal("0"), capital_actual - abono["monto_capital"]
+                )
+                interes_pagado += abono["monto_interes"]
+
+            fecha_inicio = max(fecha_inicio, fecha_abono)
+
+        if fecha_hasta > fecha_inicio and capital_actual > 0:
+            dias = (fecha_hasta - fecha_inicio).days
+            interes_generado += (
+                capital_actual
+                * tasa_periodo
+                * Decimal(str(dias))
+                / Decimal(str(dias_periodo))
             )
 
         return max(
             Decimal("0"),
-            interes_pendiente.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+            (interes_generado - interes_pagado - interes_condonado).quantize(
+                self.CENTAVOS, rounding=ROUND_HALF_UP
+            ),
         )
-
-    def _calcular_interes_desde_ultimo_pago(
-        self, prestamo_id: int, capital_pendiente: Decimal, tasa_interes: float
-    ) -> Decimal:
-        """
-        Calcula interés solo desde el último pago de interés.
-        Útil para casos de prepago o cuando interés pagado >= generado.
-
-        Args:
-            prestamo_id: ID del préstamo
-            capital_pendiente: Capital pendiente actual
-            tasa_interes: Tasa de interés mensual (decimal)
-
-        Returns:
-            Interés acumulado desde el último pago
-        """
-        # Obtener fecha del último abono de interés o total
-        query = """
-            SELECT MAX(fecha)
-            FROM abonos
-            WHERE prestamo_id = ? AND tipo IN ('interes', 'total', 'capital_interes')
-        """
-        row = execute_query(query, (prestamo_id,), one=True)
-        ultima_fecha_str = row[0] if row else None
-
-        if not ultima_fecha_str:
-            # Si no hay abonos de interés, usar fecha del préstamo
-            query_prestamo = "SELECT fecha FROM prestamos WHERE id = ?"
-            row_prestamo = execute_query(query_prestamo, (prestamo_id,), one=True)
-            ultima_fecha_str = row_prestamo[0] if row_prestamo else None
-
-        if not ultima_fecha_str:
-            return Decimal("0")
-
-        fecha_inicio = datetime.strptime(ultima_fecha_str, "%Y-%m-%d").date()
-        hoy = date.today()
-
-        if hoy <= fecha_inicio:
-            return Decimal("0")
-
-        dias = (hoy - fecha_inicio).days
-        tasa_diaria = Decimal(str(tasa_interes)) / Decimal("30")
-        interes = capital_pendiente * tasa_diaria * Decimal(str(dias))
-
-        return interes.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     # =========================================================================
     # MÉTODOS AUXILIARES DE CONSULTA
@@ -549,7 +571,7 @@ class FinancialService:
         monto: Decimal,
         tasa_interes: Decimal,
         num_cuotas: int,
-        frecuencia: FrecuenciaPago = FrecuenciaPago.MENSUAL,
+        frecuencia: Union[FrecuenciaPago, str] = FrecuenciaPago.MENSUAL,
     ) -> Decimal:
         """
         Calcula el monto de cuota fija usando fórmula de amortización francesa.
@@ -584,6 +606,47 @@ class FinancialService:
 
         return cuota.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
+    def calcular_pago_lineal(
+        self,
+        monto: Decimal,
+        tasa_interes: Decimal,
+        saldo_capital: Decimal,
+        num_cuotas: Optional[int],
+        frecuencia: Union[FrecuenciaPago, str] = FrecuenciaPago.MENSUAL,
+    ) -> Dict[str, Decimal]:
+        """Calcula un pago de capital constante sobre el saldo actual."""
+        monto = monto.quantize(self.CENTAVOS, rounding=ROUND_HALF_UP)
+        saldo_capital = saldo_capital.quantize(self.CENTAVOS, rounding=ROUND_HALF_UP)
+        if saldo_capital <= 0:
+            return {
+                "capital": Decimal("0.00"),
+                "interes": Decimal("0.00"),
+                "total": Decimal("0.00"),
+            }
+
+        dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
+        tasa_periodo = (tasa_interes * Decimal(str(dias_periodo))) / Decimal("30")
+        interes = (saldo_capital * tasa_periodo).quantize(
+            self.CENTAVOS, rounding=ROUND_HALF_UP
+        )
+
+        if num_cuotas and num_cuotas > 0:
+            capital_periodo = (monto / Decimal(str(num_cuotas))).quantize(
+                self.CENTAVOS, rounding=ROUND_HALF_UP
+            )
+            capital = min(capital_periodo, saldo_capital)
+        else:
+            capital = Decimal("0.00")
+
+        capital = capital.quantize(self.CENTAVOS, rounding=ROUND_HALF_UP)
+        return {
+            "capital": capital,
+            "interes": interes,
+            "total": (capital + interes).quantize(
+                self.CENTAVOS, rounding=ROUND_HALF_UP
+            ),
+        }
+
     def _sumar_meses(self, fecha_base: date, meses: int) -> date:
         """Suma meses a una fecha manteniendo el mismo día del mes si es posible."""
         month = fecha_base.month - 1 + meses
@@ -606,15 +669,18 @@ class FinancialService:
         tasa_interes: Decimal,
         num_cuotas: int,
         fecha_inicio: date,
-        frecuencia: FrecuenciaPago = FrecuenciaPago.MENSUAL,
+        frecuencia: Union[FrecuenciaPago, str] = FrecuenciaPago.MENSUAL,
         tipo: str = "linear",
+        fecha_primer_pago: Optional[date] = None,
+        saldo_inicial: Optional[Decimal] = None,
+        capital_periodo: Optional[Decimal] = None,
     ) -> List[Dict[str, Any]]:
         """
         Genera tabla de amortización usando el sistema de Capital Constante (Linear)
         o Cuota Fija (Francés).
         """
         tabla = []
-        saldo = monto
+        saldo = saldo_inicial if saldo_inicial is not None else monto
 
         if num_cuotas <= 0:
             return []
@@ -630,13 +696,22 @@ class FinancialService:
                 monto, tasa_interes, num_cuotas, frecuencia
             )
         else:
-            capital_periodo = (monto / Decimal(str(num_cuotas))).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
+            capital_periodo = (
+                capital_periodo
+                if capital_periodo is not None
+                else monto / Decimal(str(num_cuotas))
+            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
         for i in range(1, num_cuotas + 1):
             # Calcular fecha de pago
-            if frecuencia == FrecuenciaPago.MENSUAL or frecuencia == "mensual":
+            if fecha_primer_pago:
+                if frecuencia == FrecuenciaPago.MENSUAL or frecuencia == "mensual":
+                    fecha_pago = self._sumar_meses(fecha_primer_pago, i - 1)
+                else:
+                    fecha_pago = fecha_primer_pago + timedelta(
+                        days=dias_periodo_fijo * (i - 1)
+                    )
+            elif frecuencia == FrecuenciaPago.MENSUAL or frecuencia == "mensual":
                 fecha_pago = self._sumar_meses(fecha_inicio, i)
             else:
                 fecha_pago = fecha_inicio + timedelta(days=dias_periodo_fijo * i)
@@ -646,6 +721,7 @@ class FinancialService:
             )
 
             if tipo == "francesa":
+                assert cuota_fija is not None
                 if i == num_cuotas:
                     capital = saldo
                     cuota_total = capital + interes
@@ -709,6 +785,38 @@ class FinancialService:
         dias = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
         return fecha_ultimo_pago + timedelta(days=dias)
 
+    def calcular_proximo_vencimiento(
+        self,
+        fecha_prestamo: date,
+        fecha_primer_pago: Optional[date],
+        fecha_ultimo_pago: Optional[date],
+        frecuencia: Union[FrecuenciaPago, str],
+    ) -> date:
+        """Obtiene el siguiente vencimiento contractual de un préstamo."""
+        if fecha_ultimo_pago:
+            return self.calcular_proxima_fecha_pago(fecha_ultimo_pago, frecuencia)
+        if fecha_primer_pago:
+            return fecha_primer_pago
+        dias_periodo = self.DIAS_POR_FRECUENCIA.get(frecuencia, 30)
+        return fecha_prestamo + timedelta(days=dias_periodo)
+
+    def calcular_dias_atraso(
+        self,
+        fecha_prestamo: date,
+        fecha_primer_pago: Optional[date],
+        fecha_ultimo_pago: Optional[date],
+        frecuencia: Union[FrecuenciaPago, str],
+        fecha_referencia: date,
+    ) -> int:
+        """Calcula mora desde el siguiente vencimiento contractual."""
+        proximo_vencimiento = self.calcular_proximo_vencimiento(
+            fecha_prestamo,
+            fecha_primer_pago,
+            fecha_ultimo_pago,
+            frecuencia,
+        )
+        return max(0, (fecha_referencia - proximo_vencimiento).days)
+
     # =========================================================================
     # CONDONACIONES
     # =========================================================================
@@ -724,19 +832,34 @@ class FinancialService:
         )
 
         repo = get_loan_repository()
+        prestamo = repo.get_by_id(prestamo_id)
+        if prestamo is None or prestamo.estado != EstadoPrestamo.ACTIVO:
+            return False
 
         saldo = self.calcular_saldo_pendiente(prestamo_id)
         if saldo.interes_corriente <= 0:
             return False
 
-        monto_final = (
-            min(monto, saldo.interes_corriente) if monto else saldo.interes_corriente
+        monto_final = self._normalizar_monto_condonacion(
+            monto, saldo.interes_corriente
         )
+        if monto_final <= 0:
+            return False
         condonaciones = repo.get_condonations(prestamo_id)
-
-        nuevo_total = float(condonaciones["interes_corriente"] + monto_final)
-
-        exito = repo.update_condonations(prestamo_id, interes_condonado=nuevo_total)
+        anterior = condonaciones["interes_corriente"]
+        nuevo_total = anterior + monto_final
+        with get_transaction() as connection:
+            exito = connection.execute(
+                """
+                UPDATE prestamos
+                SET interes_corriente_condonado = ?
+                WHERE id = ? AND estado = 'activo'
+                  AND interes_corriente_condonado = ?
+                """,
+                (float(nuevo_total), prestamo_id, float(anterior)),
+            ).rowcount > 0
+            if not exito:
+                raise RuntimeError("La condonación cambió durante la operación")
         if exito:
             from app.services.cache_service import invalidate_loan_cache
 
@@ -754,19 +877,33 @@ class FinancialService:
         )
 
         repo = get_loan_repository()
+        prestamo = repo.get_by_id(prestamo_id)
+        if prestamo is None or prestamo.estado != EstadoPrestamo.ACTIVO:
+            return False
 
         saldo = self.calcular_saldo_pendiente(prestamo_id)
         if saldo.capital_pendiente <= 0:
             return False
 
-        monto_final = (
-            min(monto, saldo.capital_pendiente) if monto else saldo.capital_pendiente
+        monto_final = self._normalizar_monto_condonacion(
+            monto, saldo.capital_pendiente
         )
+        if monto_final <= 0:
+            return False
         condonaciones = repo.get_condonations(prestamo_id)
-
-        nuevo_total = float(condonaciones["capital"] + monto_final)
-
-        exito = repo.update_condonations(prestamo_id, capital_condonado=nuevo_total)
+        anterior = condonaciones["capital"]
+        nuevo_total = anterior + monto_final
+        with get_transaction() as connection:
+            exito = connection.execute(
+                """
+                UPDATE prestamos
+                SET capital_condonado = ?
+                WHERE id = ? AND estado = 'activo' AND capital_condonado = ?
+                """,
+                (float(nuevo_total), prestamo_id, float(anterior)),
+            ).rowcount > 0
+            if not exito:
+                raise RuntimeError("La condonación cambió durante la operación")
         if exito:
             from app.services.cache_service import invalidate_loan_cache
 
@@ -783,20 +920,53 @@ class FinancialService:
 
         repo = get_loan_repository()
 
-        if tipo == "interes":
-            exito = repo.update_condonations(prestamo_id, interes_condonado=0.0)
-        elif tipo == "capital":
-            exito = repo.update_condonations(prestamo_id, capital_condonado=0.0)
-        else:
-            exito = repo.update_condonations(
-                prestamo_id, interes_condonado=0.0, capital_condonado=0.0
-            )
+        prestamo = repo.get_by_id(prestamo_id)
+        if prestamo is None or prestamo.estado != EstadoPrestamo.ACTIVO:
+            return False
+
+        if tipo not in ("interes", "capital", "todas"):
+            raise ValueError("Tipo de condonación inválido")
+
+        with get_transaction() as connection:
+            if tipo == "interes":
+                query = """
+                    UPDATE prestamos SET interes_corriente_condonado = 0
+                    WHERE id = ? AND estado = 'activo'
+                """
+            elif tipo == "capital":
+                query = """
+                    UPDATE prestamos SET capital_condonado = 0
+                    WHERE id = ? AND estado = 'activo'
+                """
+            else:
+                query = """
+                    UPDATE prestamos
+                    SET interes_corriente_condonado = 0, capital_condonado = 0
+                    WHERE id = ? AND estado = 'activo'
+                """
+            exito = connection.execute(query, (prestamo_id,)).rowcount > 0
 
         if exito:
             from app.services.cache_service import invalidate_loan_cache
 
             invalidate_loan_cache(prestamo_id)
         return exito
+
+    @staticmethod
+    def _normalizar_monto_condonacion(
+        monto: Optional[Decimal], limite: Decimal
+    ) -> Decimal:
+        """Valida y limita una condonación a su saldo disponible."""
+        if monto is None:
+            return limite
+        try:
+            valor = Decimal(str(monto))
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise ValueError("El monto de condonación no es válido") from exc
+        if not valor.is_finite() or valor < 0:
+            raise ValueError("El monto de condonación no puede ser negativo")
+        valor = valor.quantize(FinancialService.CENTAVOS, rounding=ROUND_HALF_UP)
+        return min(valor, limite)
 
     def distribuir_pago(
         self, prestamo_id: int, monto: Decimal, fecha: date
@@ -838,6 +1008,8 @@ class FinancialService:
             raise ValueError("El monto del abono no es válido") from exc
         if not monto.is_finite() or monto <= 0:
             raise ValueError("El monto del abono debe ser mayor a cero")
+        if monto <= 0:
+            raise ValueError("El monto del abono debe ser al menos un centavo")
         if monto > Decimal("100000000.00"):
             raise ValueError("El monto del abono no puede exceder $100,000,000")
 
@@ -878,14 +1050,13 @@ class FinancialService:
         """
         saldo = self.calcular_saldo_pendiente(prestamo_id)
         # Tolerancia para redondeos
-        return saldo.total == Decimal("0.00")
+        return saldo.total <= self.TOLERANCIA_SALDO
 
     def registrar_abono(
         self,
         prestamo_id: int,
         monto: Decimal,
         fecha: date,
-        tipo: Optional[str] = None,
         observaciones: str = "",
     ) -> int:
         """
@@ -940,7 +1111,7 @@ class FinancialService:
             )
             abono_id = cursor.lastrowid
 
-            if distribucion["saldo_final"] == Decimal("0.00"):
+            if distribucion["saldo_final"] <= self.TOLERANCIA_SALDO:
                 connection.execute(
                     """
                     UPDATE prestamos
@@ -961,14 +1132,19 @@ class FinancialService:
             )
 
             invalidar_cache_estadisticas()
-        except ImportError:
-            pass  # Cache no disponible
+        except Exception as cache_error:
+            logger.warning(
+                "Abono registrado, pero no se invalidó el caché estadístico: %s",
+                cache_error,
+            )
 
+        if abono_id is None:
+            raise RuntimeError("No se pudo identificar el abono creado")
         return abono_id
 
     def eliminar_abono(self, abono_id: int) -> bool:
         """
-        Elimina un abono y reactiva el préstamo si es necesario.
+        Elimina un abono real sin modificar el estado del préstamo.
         """
         from app.infrastructure.database.repositories.payment import (
             get_payment_repository,
@@ -976,7 +1152,6 @@ class FinancialService:
         from app.infrastructure.database.repositories.loan import (
             get_loan_repository,
         )
-
         payment_repo = get_payment_repository()
         loan_repo = get_loan_repository()
 
@@ -986,16 +1161,22 @@ class FinancialService:
 
         prestamo_id = abono.prestamo_id
         prestamo = loan_repo.get_by_id(prestamo_id)
+        if prestamo is None:
+            raise ValueError("El préstamo no existe")
+        if prestamo.estado != EstadoPrestamo.ACTIVO:
+            raise ValueError(
+                "Los abonos de préstamos cerrados solo se revierten desde su operación"
+            )
+        tipo_abono = (
+            abono.tipo.value if hasattr(abono.tipo, "value") else str(abono.tipo)
+        )
+        if tipo_abono in ("refinanciamiento", "consolidacion"):
+            raise ValueError(
+                "Los asientos de reestructuración solo se revierten desde su operación"
+            )
 
         # Eliminar el abono
         if payment_repo.delete(abono_id):
-            # Si el préstamo estaba en estado pagado y ahora tiene saldo pendiente,
-            # reactivarlo
-            if prestamo and prestamo.estado == EstadoPrestamo.PAGADO:
-                saldo = self.calcular_saldo_total(prestamo_id)
-                if saldo.total >= Decimal("0.10"):
-                    loan_repo.update_status(prestamo_id, EstadoPrestamo.ACTIVO)
-
             # Invalidar cachés
             try:
                 from app.services.cache_service import (

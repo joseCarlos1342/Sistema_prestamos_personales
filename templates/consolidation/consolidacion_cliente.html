@@ -187,7 +187,8 @@
                                         id="nuevas_cuotas" 
                                         class="input-focus"
                                         min="1" 
-                                        max="120" 
+                                        max="360"
+                                        step="1"
                                         placeholder="Dejar vacío para pago único"
                                         onchange="simularConsolidacion()"
                                         aria-describedby="nuevas-cuotas-help">
@@ -518,7 +519,14 @@ function simularConsolidacion() {
     // Recopilar datos
     const prestamosIds = Array.from(seleccionados).map(cb => parseInt(cb.value));
     const nuevasCuotas = document.getElementById('nuevas_cuotas').value;
+    const nuevasCuotasNumero = nuevasCuotas ? Number(nuevasCuotas) : null;
     const nuevaFrecuencia = document.getElementById('nueva_frecuencia').value;
+
+    if (nuevasCuotasNumero !== null &&
+        (!Number.isInteger(nuevasCuotasNumero) || nuevasCuotasNumero < 1 || nuevasCuotasNumero > 360)) {
+        document.getElementById('nuevas_cuotas').focus();
+        return;
+    }
     
     const btnSimular = document.getElementById('btn-simular');
     btnSimular.disabled = true;
@@ -537,7 +545,7 @@ function simularConsolidacion() {
         body: JSON.stringify({
             prestamos_ids: prestamosIds,
             nueva_tasa: parseFloat(nuevaTasa),
-            nuevas_cuotas: nuevasCuotas ? parseInt(nuevasCuotas) : null,
+            nuevas_cuotas: nuevasCuotasNumero,
             nueva_frecuencia: nuevaFrecuencia,
             csrf_token: csrfToken
         })
@@ -642,7 +650,7 @@ function mostrarResultadoSimulacion(data) {
                         <li><span class="label">Préstamos:</span> <span class="value">1 (consolidado)</span></li>
                         <li><span class="label">Capital:</span> <span class="value">$${data.situacion_nueva.capital.toLocaleString()}</span></li>
                         <li><span class="label">Nueva tasa:</span> <span class="value">${(data.situacion_nueva.tasa_interes * 100).toFixed(2)}%</span></li>
-                        <li><span class="label">Cuota estimada:</span> <span class="value">$${data.situacion_nueva.cuota_estimada.toLocaleString()}</span></li>
+                        <li><span class="label">Primera cuota:</span> <span class="value">$${data.situacion_nueva.cuota_estimada.toLocaleString()}</span></li>
                     </ul>
                 </div>
             </div>

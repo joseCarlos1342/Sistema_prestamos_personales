@@ -13,7 +13,7 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 from datetime import date, datetime, timedelta
 from typing import Dict, Any, List, Tuple
 import logging
@@ -214,9 +214,7 @@ class StatisticsService:
         resultado = []
         for row in rows:
             total = (
-                Decimal(str(row[1] or 0))
-                + Decimal(str(row[2] or 0))
-                + Decimal(str(row[3] or 0))
+                Decimal(str(row[1] or 0)) + Decimal(str(row[2] or 0))
             )
             resultado.append(
                 {
@@ -287,6 +285,7 @@ class StatisticsService:
 
         financial_svc = get_financial_service()
         hoy = date.today()
+        ventana_proxima = self._obtener_ventana_alerta()
 
         # Obtener todos los préstamos activos
         prestamos = self.loan_repo.get_active_loans()
@@ -295,9 +294,7 @@ class StatisticsService:
 
         prestamo_ids = [p.id for p in prestamos]
         pagos_por_prestamo = self.payment_repo.get_by_loans_batch(prestamo_ids)
-        saldos_lote = {}
-        if any(not p.cuotas and p.fecha_vencimiento for p in prestamos):
-            saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
+        saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
 
         condonaciones = {}
         for ids_chunk in chunked(prestamo_ids):
@@ -331,12 +328,40 @@ class StatisticsService:
                     pagos_reales.append(pago)
 
             if p.cuotas and p.cuotas > 0:
+                ultima_fecha_pago = max(
+                    (pago.fecha for pago in pagos_reales),
+                    default=None,
+                )
+                saldo_info = saldos_lote.get(p.id)
+                cuotas_calendario = p.cuotas
+                fecha_calendario = p.fecha
+                fecha_primer_pago = p.fecha_vencimiento
+                if ultima_fecha_pago and saldo_info:
+                    capital_periodo = Decimal(str(p.monto)) / Decimal(str(p.cuotas))
+                    cuotas_calendario = int(
+                        (
+                            saldo_info.capital_pendiente / capital_periodo
+                        ).to_integral_value(rounding=ROUND_CEILING)
+                    )
+                    if cuotas_calendario <= 0:
+                        continue
+                    fecha_calendario = ultima_fecha_pago
+                    fecha_primer_pago = None
                 calendario = financial_svc.generar_tabla_amortizacion(
                     monto=Decimal(str(p.monto)),
                     tasa_interes=Decimal(str(p.interes)),
-                    num_cuotas=p.cuotas,
-                    fecha_inicio=p.fecha,
+                    num_cuotas=cuotas_calendario,
+                    fecha_inicio=fecha_calendario,
                     frecuencia=p.frecuencia_pago,
+                    fecha_primer_pago=fecha_primer_pago,
+                    saldo_inicial=(
+                        saldo_info.capital_pendiente if ultima_fecha_pago else None
+                    ),
+                    capital_periodo=(
+                        Decimal(str(p.monto)) / Decimal(str(p.cuotas))
+                        if ultima_fecha_pago
+                        else None
+                    ),
                 )
                 cuotas_vencidas = [
                     cuota
@@ -352,8 +377,12 @@ class StatisticsService:
                     (Decimal(str(cuota["cuota"])) for cuota in cuotas_vencidas),
                     Decimal("0"),
                 )
-                total_pagado = sum(
-                    (pago.monto for pago in pagos_reales), Decimal("0")
+                total_pagado = (
+                    Decimal("0")
+                    if ultima_fecha_pago
+                    else sum(
+                        (pago.monto for pago in pagos_reales), Decimal("0")
+                    )
                 )
                 credito_condonaciones = condonaciones.get(p.id, Decimal("0"))
                 deuda_vencida = max(
@@ -387,7 +416,7 @@ class StatisticsService:
                         proxima["fecha"], "%Y-%m-%d"
                     ).date()
                     diferencia = (proxima_fecha - hoy).days
-                    if 0 <= diferencia <= 3:
+                    if 0 <= diferencia <= ventana_proxima:
                         alertas_proximas.append(
                             (
                                 p.id,
@@ -400,10 +429,16 @@ class StatisticsService:
                         )
                 continue
 
-            if not p.fecha_vencimiento:
-                continue
-
-            proxima_fecha = p.fecha_vencimiento
+            ultima_fecha = max(
+                (pago.fecha for pago in pagos_reales),
+                default=None,
+            )
+            proxima_fecha = financial_svc.calcular_proximo_vencimiento(
+                fecha_prestamo=p.fecha,
+                fecha_primer_pago=p.fecha_vencimiento,
+                fecha_ultimo_pago=ultima_fecha,
+                frecuencia=p.frecuencia_pago,
+            )
             diferencia = (proxima_fecha - hoy).days
             saldo_info = saldos_lote.get(p.id)
             saldo = saldo_info.total if saldo_info else Decimal("0")
@@ -417,12 +452,22 @@ class StatisticsService:
                 float(saldo),
                 float(p.monto),
             )
-            if 0 <= diferencia <= 3:
+            if 0 <= diferencia <= ventana_proxima:
                 alertas_proximas.append(alerta)
             elif diferencia < 0:
                 alertas_vencidas.append(alerta)
 
         return alertas_proximas, alertas_vencidas
+
+    @staticmethod
+    def _obtener_ventana_alerta() -> int:
+        """Obtiene la ventana de próximos vencimientos configurada."""
+        try:
+            from flask import current_app
+
+            return max(7, int(current_app.config.get("DIAS_ALERTA", 7)))
+        except RuntimeError:
+            return 7
 
     # =========================================================================
     # ROTACIÓN DE CARTERA

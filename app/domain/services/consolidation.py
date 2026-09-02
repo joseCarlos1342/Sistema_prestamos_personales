@@ -12,7 +12,7 @@ Autor: Sistema de Gestión de Préstamos
 Versión: 2.0.0
 """
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from datetime import date, datetime
 from typing import Dict, Any, Optional, List
 import logging
@@ -63,8 +63,13 @@ class ConsolidationService:
         Returns:
             Diccionario con resultado de la consolidación
         """
+        self._validar_condiciones_nuevas(
+            nueva_tasa, nuevas_cuotas, frecuencia_pago
+        )
         if len(prestamo_ids) < 2:
             raise ValueError("Se requieren al menos 2 préstamos para consolidar")
+        if len(set(prestamo_ids)) != len(prestamo_ids):
+            raise ValueError("No se pueden repetir préstamos en una consolidación")
 
         # Calcular saldos de cada préstamo
         saldos = []
@@ -89,6 +94,8 @@ class ConsolidationService:
                 monto_consolidar = saldo.total
             else:
                 monto_consolidar = saldo.capital_pendiente
+            if monto_consolidar <= self.financial.TOLERANCIA_SALDO:
+                raise ValueError(f"Préstamo {pid} no tiene saldo para consolidar")
 
             saldos.append(
                 {
@@ -96,6 +103,9 @@ class ConsolidationService:
                     "capital": float(saldo.capital_pendiente),
                     "interes": float(saldo.interes_corriente),
                     "total": float(monto_consolidar),
+                    "monto_original": float(prestamo["monto"]),
+                    "cuotas": prestamo.get("cuotas"),
+                    "frecuencia": prestamo.get("frecuencia_pago", "mensual"),
                 }
             )
             tasas.append(float(prestamo["interes"]))
@@ -109,9 +119,24 @@ class ConsolidationService:
             suma_ponderada = sum(s["total"] * t for s, t in zip(saldos, tasas))
             nueva_tasa = suma_ponderada / monto_total if monto_total > 0 else 0.03
 
+        versiones_abonos = self._capturar_versiones_abonos(prestamo_ids)
+
         # Crear nuevo préstamo y cerrar los anteriores
         with get_transaction() as conn:
             cursor = conn.cursor()
+
+            for pid in prestamo_ids:
+                row = cursor.execute(
+                    "SELECT estado FROM prestamos WHERE id = ?", (pid,)
+                ).fetchone()
+                if not row or row[0] != "activo":
+                    raise ValueError(f"Préstamo {pid} dejó de estar activo")
+                version_actual = self._obtener_huella_abonos(cursor, pid)
+                if version_actual != versiones_abonos[pid]:
+                    raise RuntimeError(
+                        f"El préstamo {pid} cambió mientras se preparaba "
+                        "la consolidación"
+                    )
 
             # Crear nuevo préstamo consolidado
             fecha_hoy = date.today().isoformat()
@@ -154,8 +179,26 @@ class ConsolidationService:
             total_capital_original = sum(s["capital"] for s in saldos)
             total_saldo_original = sum(s["total"] for s in saldos)
             promedio_interes_original = sum(tasas) / len(tasas) if tasas else 0
-            ahorro_interes_estimado = (
-                (promedio_interes_original - nueva_tasa) * monto_total * 12
+            costo_actual = sum(
+                self._calcular_total_plan_lineal(
+                    monto=Decimal(str(saldo["monto_original"])),
+                    tasa=Decimal(str(tasa)),
+                    saldo=Decimal(str(saldo["capital"])),
+                    cuotas=saldo["cuotas"],
+                    frecuencia=saldo["frecuencia"],
+                )
+                + (Decimal(str(saldo["interes"])) if incluir_intereses else 0)
+                for saldo, tasa in zip(saldos, tasas)
+            )
+            costo_nuevo = self._calcular_total_plan_lineal(
+                monto=Decimal(str(monto_total)),
+                tasa=Decimal(str(nueva_tasa)),
+                saldo=Decimal(str(monto_total)),
+                cuotas=nuevas_cuotas,
+                frecuencia=frecuencia_pago,
+            )
+            ahorro_interes_estimado = float(
+                max(Decimal("0"), costo_actual - costo_nuevo)
             )
 
             # Registrar en tabla consolidaciones
@@ -191,6 +234,23 @@ class ConsolidationService:
             # Registrar cada préstamo original en consolidacion_prestamos
             for saldo_item in saldos:
                 prestamo_orig = self._obtener_prestamo(saldo_item["prestamo_id"])
+                cursor.execute(
+                    """
+                    INSERT INTO abonos (
+                        prestamo_id, monto, fecha, tipo, observaciones,
+                        monto_capital, monto_interes
+                    ) VALUES (?, ?, ?, 'consolidacion', ?, ?, ?)
+                    """,
+                    (
+                        saldo_item["prestamo_id"],
+                        saldo_item["total"],
+                        fecha_hoy,
+                        f"Transferencia de consolidación #{consolidacion_id} "
+                        f"al préstamo #{nuevo_id}",
+                        saldo_item["capital"],
+                        saldo_item["interes"] if incluir_intereses else 0,
+                    ),
+                )
                 cursor.execute(
                     """
                     INSERT INTO consolidacion_prestamos (
@@ -237,6 +297,7 @@ class ConsolidationService:
         nueva_tasa: float = None,
         nuevas_cuotas: int = None,
         incluir_intereses: bool = True,
+        frecuencia_pago: str = "mensual",
     ) -> Dict[str, Any]:
         """
         Simula una consolidación sin ejecutarla.
@@ -267,21 +328,21 @@ class ConsolidationService:
                     "capital": float(saldo.capital_pendiente),
                     "interes": float(saldo.interes_corriente),
                     "total": float(monto_consolidar),
+                    "monto_original": float(prestamo["monto"]),
+                    "cuotas": prestamo.get("cuotas"),
+                    "frecuencia": prestamo.get("frecuencia_pago", "mensual"),
                 }
             )
             tasas.append(float(prestamo["interes"]))
 
-            # Estimar cuota mensual actual de cada préstamo
-            cuota_est = float(saldo.capital_pendiente) * (
-                1 + float(prestamo["interes"])
+            pago_actual = self.financial.calcular_pago_lineal(
+                monto=Decimal(str(prestamo["monto"])),
+                tasa_interes=Decimal(str(prestamo["interes"])),
+                saldo_capital=saldo.capital_pendiente,
+                num_cuotas=prestamo.get("cuotas"),
+                frecuencia=prestamo.get("frecuencia_pago", "mensual"),
             )
-            if prestamo.get("cuotas") and prestamo["cuotas"] > 0:
-                cuota_est = (
-                    float(saldo.capital_pendiente)
-                    / prestamo["cuotas"]
-                    * (1 + float(prestamo["interes"]))
-                )
-            cuotas_mensuales_actuales.append(cuota_est)
+            cuotas_mensuales_actuales.append(float(pago_actual["total"]))
 
         monto_total = sum(s["total"] for s in saldos)
         saldo_pendiente_total = sum(s["capital"] for s in saldos)
@@ -300,12 +361,14 @@ class ConsolidationService:
         # Calcular cuota del nuevo préstamo
         cuota_nueva = None
         if nuevas_cuotas and nuevas_cuotas > 0:
-            cuota_nueva = self.financial.calcular_cuota_fija(
+            pago_nuevo = self.financial.calcular_pago_lineal(
                 Decimal(str(monto_total)),
                 Decimal(str(nueva_tasa)),
+                Decimal(str(monto_total)),
                 nuevas_cuotas,
+                frecuencia_pago,
             )
-            cuota_nueva = float(cuota_nueva)
+            cuota_nueva = float(pago_nuevo["total"])
         else:
             # Pago único: capital + un mes de intereses
             cuota_nueva = monto_total * (1 + nueva_tasa)
@@ -320,8 +383,27 @@ class ConsolidationService:
         # Diferencia de tasa (negativo = ahorro)
         diferencia_tasa = nueva_tasa - tasa_promedio_actual
 
-        # Ahorro total estimado (12 meses)
-        ahorro_total = (tasa_promedio_actual - nueva_tasa) * monto_total * 12
+        # Comparar el costo futuro de ambos cronogramas con capital constante.
+        costo_actual = sum(
+            self._calcular_total_plan_lineal(
+                monto=Decimal(str(saldo["monto_original"])),
+                tasa=Decimal(str(tasa)),
+                saldo=Decimal(str(saldo["capital"])),
+                cuotas=saldo["cuotas"],
+                frecuencia=saldo["frecuencia"],
+            )
+            + (Decimal(str(saldo["interes"])) if incluir_intereses else 0)
+            for saldo, tasa in zip(saldos, tasas)
+        )
+        costo_nuevo = self._calcular_total_plan_lineal(
+            monto=Decimal(str(monto_total)),
+            tasa=Decimal(str(nueva_tasa)),
+            saldo=Decimal(str(monto_total)),
+            cuotas=nuevas_cuotas,
+            frecuencia=frecuencia_pago,
+        )
+
+        ahorro_total = float(max(Decimal("0"), costo_actual - costo_nuevo))
 
         # Determinar si es beneficiosa
         es_beneficiosa = nueva_tasa <= tasa_promedio_actual
@@ -377,6 +459,12 @@ class ConsolidationService:
         Returns:
             Diccionario con resultado
         """
+        self._validar_condiciones_nuevas(
+            nueva_tasa, nuevas_cuotas, frecuencia_pago or "mensual"
+        )
+        if monto_adicional < 0:
+            raise ValueError("El capital adicional no puede ser negativo")
+
         prestamo = self._obtener_prestamo(prestamo_id)
         if prestamo is None:
             raise ValueError(f"Préstamo {prestamo_id} no encontrado")
@@ -391,6 +479,8 @@ class ConsolidationService:
             monto_base = float(saldo.total)
         else:
             monto_base = float(saldo.capital_pendiente)
+        if monto_base <= float(self.financial.TOLERANCIA_SALDO):
+            raise ValueError(f"Préstamo {prestamo_id} no tiene saldo para refinanciar")
 
         monto_nuevo = monto_base + monto_adicional
 
@@ -400,6 +490,8 @@ class ConsolidationService:
         if frecuencia_pago is None:
             frecuencia_pago = prestamo["frecuencia_pago"] or "mensual"
 
+        version_abonos = self._capturar_versiones_abonos([prestamo_id])[prestamo_id]
+
         # Simular para obtener beneficios y métricas
         simulacion = self.simular_refinanciamiento(
             prestamo_id=prestamo_id,
@@ -407,10 +499,22 @@ class ConsolidationService:
             nuevas_cuotas=nuevas_cuotas,
             monto_adicional=monto_adicional,
             incluir_intereses=incluir_intereses,
+            frecuencia_pago=frecuencia_pago,
         )
 
         with get_transaction() as conn:
             cursor = conn.cursor()
+
+            row = cursor.execute(
+                "SELECT estado FROM prestamos WHERE id = ?", (prestamo_id,)
+            ).fetchone()
+            if not row or row[0] != "activo":
+                raise ValueError(f"Préstamo {prestamo_id} dejó de estar activo")
+            version_actual = self._obtener_huella_abonos(cursor, prestamo_id)
+            if version_actual != version_abonos:
+                raise RuntimeError(
+                    "El préstamo cambió mientras se preparaba el refinanciamiento"
+                )
 
             # Crear nuevo préstamo
             fecha_hoy = date.today().isoformat()
@@ -528,6 +632,7 @@ class ConsolidationService:
         nuevas_cuotas: int = None,
         monto_adicional: float = 0,
         incluir_intereses: bool = True,
+        frecuencia_pago: str = "mensual",
     ) -> Dict[str, Any]:
         """
         Simula un refinanciamiento sin ejecutarlo.
@@ -535,6 +640,12 @@ class ConsolidationService:
         Returns:
             Diccionario con simulación
         """
+        self._validar_condiciones_nuevas(
+            nueva_tasa, nuevas_cuotas, frecuencia_pago
+        )
+        if monto_adicional < 0:
+            raise ValueError("El capital adicional no puede ser negativo")
+
         prestamo = self._obtener_prestamo(prestamo_id)
         if prestamo is None:
             return {"error": "Préstamo no encontrado"}
@@ -553,11 +664,31 @@ class ConsolidationService:
 
         cuota_mensual = None
         if nuevas_cuotas and nuevas_cuotas > 0:
-            cuota_mensual = self.financial.calcular_cuota_fija(
+            pago_nuevo = self.financial.calcular_pago_lineal(
                 Decimal(str(monto_nuevo)),
                 Decimal(str(nueva_tasa)),
+                Decimal(str(monto_nuevo)),
                 nuevas_cuotas,
+                frecuencia_pago,
             )
+            cuota_mensual = pago_nuevo["total"]
+
+        costo_actual = self._calcular_total_plan_lineal(
+            monto=Decimal(str(prestamo["monto"])),
+            tasa=Decimal(str(prestamo["interes"])),
+            saldo=saldo.capital_pendiente,
+            cuotas=prestamo.get("cuotas"),
+            frecuencia=prestamo.get("frecuencia_pago", "mensual"),
+        )
+        if incluir_intereses:
+            costo_actual += saldo.interes_corriente
+        costo_nuevo = self._calcular_total_plan_lineal(
+            monto=Decimal(str(monto_nuevo)),
+            tasa=Decimal(str(nueva_tasa)),
+            saldo=Decimal(str(monto_nuevo)),
+            cuotas=nuevas_cuotas,
+            frecuencia=frecuencia_pago,
+        )
 
         return {
             "prestamo_id": prestamo_id,
@@ -575,7 +706,7 @@ class ConsolidationService:
             "cuota_mensual": float(cuota_mensual) if cuota_mensual else None,
             "beneficios": {
                 "diferencia_tasa": float(prestamo["interes"]) - nueva_tasa,
-                "ahorro_total": 0,  # Simplificado por ahora
+                "ahorro_total": float(max(Decimal("0"), costo_actual - costo_nuevo)),
             },
         }
 
@@ -623,24 +754,60 @@ class ConsolidationService:
             for p_id, saldo in prestamos_originales:
                 # Reactivar préstamo (cambiando estado)
                 cursor.execute(
-                    "UPDATE prestamos SET estado = 'activo' WHERE id = ?",
+                    """
+                    UPDATE prestamos SET estado = 'activo'
+                    WHERE id = ? AND estado = 'consolidado'
+                    """,
                     (p_id,),
                 )
+                if cursor.rowcount != 1:
+                    raise RuntimeError(
+                        f"El préstamo {p_id} ya no está consolidado"
+                    )
 
                 # Eliminar el abono 'virtual' que cerró el préstamo
+                asiento_count = cursor.execute(
+                    """
+                    SELECT COUNT(*) FROM abonos
+                    WHERE prestamo_id = ?
+                      AND tipo = 'consolidacion'
+                      AND observaciones LIKE ?
+                      AND monto = ?
+                    """,
+                    (
+                        p_id,
+                        f"%Transferencia de consolidación #{consolidacion_id} "
+                        f"al préstamo #{prestamo_consolidado_id}%",
+                        saldo,
+                    ),
+                ).fetchone()[0]
+                if asiento_count > 1:
+                    raise RuntimeError(
+                        "Se encontraron varios asientos de consolidación "
+                        "para un préstamo"
+                    )
+
+                # Las consolidaciones históricas no tenían asiento virtual; la
+                # relación consolidacion_prestamos actúa como su trazabilidad.
                 cursor.execute(
                     """
                     DELETE FROM abonos
                     WHERE prestamo_id = ?
+                    AND tipo = 'consolidacion'
                     AND observaciones LIKE ?
                     AND monto = ?
                 """,
                     (
                         p_id,
-                        f"%consolidado en préstamo #{prestamo_consolidado_id}%",
+                        f"%Transferencia de consolidación #{consolidacion_id} "
+                        f"al préstamo #{prestamo_consolidado_id}%",
                         saldo,
                     ),
                 )
+                if asiento_count == 1 and cursor.rowcount != 1:
+                    raise RuntimeError(
+                        "No se pudo eliminar el asiento de consolidación esperado"
+                    )
                 abonos_eliminados += cursor.rowcount
 
                 # Limpiar observaciones
@@ -714,6 +881,18 @@ class ConsolidationService:
         with get_transaction() as conn:
             cursor = conn.cursor()
 
+            asiento_count = cursor.execute(
+                """
+                SELECT COUNT(*) FROM abonos
+                WHERE prestamo_id = ? AND tipo = 'refinanciamiento' AND monto = ?
+                """,
+                (orig_id, saldo_liquidado),
+            ).fetchone()[0]
+            if asiento_count != 1:
+                raise RuntimeError(
+                    "El asiento de refinanciamiento esperado no es único"
+                )
+
             # 2. Eliminar registro de refinanciamiento (PRIMERO para liberar FKs)
             cursor.execute(
                 "DELETE FROM refinanciamientos WHERE id = ?",
@@ -722,9 +901,14 @@ class ConsolidationService:
 
             # 3. Reactivar préstamo original
             cursor.execute(
-                "UPDATE prestamos SET estado = 'activo' WHERE id = ?",
+                """
+                UPDATE prestamos SET estado = 'activo'
+                WHERE id = ? AND estado = 'refinanciado'
+                """,
                 (orig_id,),
             )
+            if cursor.rowcount != 1:
+                raise RuntimeError(f"El préstamo {orig_id} ya no está refinanciado")
 
             # 4. Eliminar abono de liquidación
             cursor.execute(
@@ -736,6 +920,10 @@ class ConsolidationService:
             """,
                 (orig_id, saldo_liquidado),
             )
+            if cursor.rowcount != 1:
+                raise RuntimeError(
+                    "No se pudo eliminar el asiento de refinanciamiento esperado"
+                )
 
             # 5. Limpiar observaciones del préstamo original
             obs_refi = f"[REFINANCIADO el {fecha_refi} en préstamo #{nuevo_id}]"
@@ -1044,6 +1232,120 @@ class ConsolidationService:
             }
         return None
 
+    def _calcular_total_plan_lineal(
+        self,
+        monto: Decimal,
+        tasa: Decimal,
+        saldo: Decimal,
+        cuotas: Optional[int],
+        frecuencia: str = "mensual",
+    ) -> Decimal:
+        """Calcula el total futuro de un plan de capital constante."""
+        if saldo <= 0:
+            return Decimal("0.00")
+
+        if not cuotas or cuotas <= 0:
+            pago = self.financial.calcular_pago_lineal(
+                monto, tasa, saldo, None, frecuencia
+            )
+            return (saldo + pago["interes"]).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+
+        total = Decimal("0.00")
+        saldo_restante = saldo
+        for _ in range(cuotas):
+            pago = self.financial.calcular_pago_lineal(
+                monto, tasa, saldo_restante, cuotas, frecuencia
+            )
+            total += pago["total"]
+            saldo_restante -= pago["capital"]
+            if saldo_restante <= 0:
+                break
+
+        return total.quantize(Decimal("0.01"))
+
+    @staticmethod
+    def _capturar_versiones_abonos(
+        prestamo_ids: List[int],
+    ) -> Dict[int, tuple[int, str, str, str, str, str]]:
+        """Captura una huella de abonos para detectar cambios concurrentes."""
+        if not prestamo_ids:
+            return {}
+        placeholders = ", ".join("?" for _ in prestamo_ids)
+        rows = execute_query(
+            f"""
+            SELECT prestamo_id, COUNT(*),
+                   COALESCE(SUM(monto), 0),
+                   COALESCE(SUM(monto_capital), 0),
+                   COALESCE(SUM(monto_interes), 0),
+                   COALESCE(SUM(monto_interes_extra), 0),
+                   COALESCE(MAX(id), 0)
+            FROM abonos
+            WHERE prestamo_id IN ({placeholders})
+            GROUP BY prestamo_id
+            """,
+            tuple(prestamo_ids),
+        )
+        versions = {
+            prestamo_id: (0, "0", "0", "0", "0", "0")
+            for prestamo_id in prestamo_ids
+        }
+        versions.update(
+            {
+                row[0]: tuple(str(value) for value in row[1:])
+                for row in rows
+            }
+        )
+        return versions
+
+    @staticmethod
+    def _obtener_huella_abonos(cursor, prestamo_id: int) -> tuple:
+        """Obtiene la misma huella de abonos desde una transacción abierta."""
+        row = cursor.execute(
+            """
+            SELECT COUNT(*),
+                   COALESCE(SUM(monto), 0),
+                   COALESCE(SUM(monto_capital), 0),
+                   COALESCE(SUM(monto_interes), 0),
+                   COALESCE(SUM(monto_interes_extra), 0),
+                   COALESCE(MAX(id), 0)
+            FROM abonos
+            WHERE prestamo_id = ?
+            """,
+            (prestamo_id,),
+        ).fetchone()
+        return (row[0], *(str(value) for value in row[1:]))
+
+    @staticmethod
+    def _validar_condiciones_nuevas(
+        tasa: Optional[float], cuotas: Optional[int], frecuencia: str
+    ) -> None:
+        """Valida condiciones comunes de consolidación y refinanciación."""
+        if frecuencia not in ("mensual", "quincenal"):
+            raise ValueError("La frecuencia debe ser mensual o quincenal")
+
+        if tasa is not None:
+            try:
+                tasa_decimal = Decimal(str(tasa))
+            except (InvalidOperation, ValueError, TypeError) as exc:
+                raise ValueError("La tasa de interés no es válida") from exc
+            if not tasa_decimal.is_finite() or not 0 <= tasa_decimal <= 1:
+                raise ValueError("La tasa de interés debe estar entre 0% y 100%")
+
+        if cuotas is not None:
+            try:
+                cuotas_decimal = Decimal(str(cuotas))
+            except (InvalidOperation, ValueError, TypeError) as exc:
+                raise ValueError("El número de cuotas no es válido") from exc
+            if (
+                not cuotas_decimal.is_finite()
+                or cuotas_decimal < 0
+                or cuotas_decimal > 360
+                or cuotas_decimal != cuotas_decimal.to_integral_value()
+            ):
+                raise ValueError("El número de cuotas debe ser entero entre 1 y 360")
+
     def _obtener_prestamo(self, prestamo_id: int) -> Optional[Dict[str, Any]]:
         """Obtiene datos de un préstamo."""
         query = """
@@ -1064,18 +1366,6 @@ class ConsolidationService:
                 "estado": row[7],
             }
         return None
-
-    def _calcular_ahorro_consolidacion(
-        self, saldos: List[Dict], nueva_tasa: float
-    ) -> float:
-        """Calcula el ahorro estimado por consolidar a una tasa menor."""
-        # Estimación simple: diferencia de intereses en 12 meses
-        monto_total = sum(s["total"] for s in saldos)
-        intereses_actuales = sum(s["total"] * 0.03 for s in saldos)  # Estimado 3%
-        intereses_nuevos = monto_total * (nueva_tasa or 0.03)
-
-        return max(0, intereses_actuales - intereses_nuevos) * 12
-
 
 # =============================================================================
 # SINGLETON

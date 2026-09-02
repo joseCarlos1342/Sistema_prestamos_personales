@@ -420,6 +420,7 @@ def simular_consolidacion(
     nueva_tasa: float = None,
     nuevas_cuotas: int = None,
     incluir_intereses: bool = True,
+    frecuencia_pago: str = "mensual",
 ) -> Dict[str, Any]:
     """
     Simula una consolidación sin ejecutarla.
@@ -432,6 +433,7 @@ def simular_consolidacion(
         nueva_tasa=nueva_tasa,
         nuevas_cuotas=nuevas_cuotas,
         incluir_intereses=incluir_intereses,
+        frecuencia_pago=frecuencia_pago,
     )
 
 
@@ -468,6 +470,7 @@ def simular_refinanciamiento(
     nuevas_cuotas: int = None,
     monto_adicional: float = 0,
     incluir_intereses: bool = True,
+    frecuencia_pago: str = "mensual",
 ) -> Dict[str, Any]:
     """
     Simula un refinanciamiento sin ejecutarlo.
@@ -481,6 +484,7 @@ def simular_refinanciamiento(
         nuevas_cuotas=nuevas_cuotas,
         monto_adicional=monto_adicional,
         incluir_intereses=incluir_intereses,
+        frecuencia_pago=frecuencia_pago,
     )
 
 

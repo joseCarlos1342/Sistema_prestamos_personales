@@ -19,6 +19,7 @@ from datetime import date, datetime
 
 # Importar utilidades, validadores y seguridad
 from app.infrastructure.security.auth import login_required
+from app.infrastructure.security.middleware import rate_limit_api, rate_limit_forms
 from app.domain.validators import PaymentValidator
 from app.infrastructure.logging.logger import logger
 from app.services.audit_manager import LogManager
@@ -142,6 +143,7 @@ def abonar():
 
 @bp.route("/abonar/previsualizar", methods=["POST"])
 @login_required
+@rate_limit_api(max_requests=120, window_minutes=15)
 def previsualizar_abono():
     """Devuelve el desglose automático de un abono antes de registrarlo."""
     data = request.get_json(silent=True)
@@ -215,7 +217,8 @@ def eliminar_abono_pago(abono_id: int):
         else:
             flash("No se pudo eliminar el abono", "danger")
     except Exception as e:
-        flash(f"Error: {e}", "danger")
+        logger.error("Error eliminando abono", {"error": str(e)}, exc_info=True)
+        flash("No se pudo eliminar el abono. Use una reversión autorizada.", "danger")
 
     # Validar referrer para prevenir Open Redirect
     from app.utils.helpers import is_safe_url
@@ -227,6 +230,7 @@ def eliminar_abono_pago(abono_id: int):
 
 @bp.route("/registrar_abono", methods=["POST"])
 @login_required
+@rate_limit_forms(max_requests=30, window_minutes=10)
 def registrar_abono_api():
     """Endpoint simplificado para registro rápido (ej. desde calendario)."""
     financial_svc = get_financial_service()

@@ -12,8 +12,9 @@ from flask import (
     current_app,
     Response,
 )
+from werkzeug.wrappers import Response as WerkzeugResponse
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 from typing import Dict, List, Any
 import io
 import csv
@@ -31,6 +32,7 @@ from app.infrastructure.database.repositories import (
     get_client_repository,
 )
 from app.infrastructure.database.connection import chunked, execute_query
+from app.domain.entities import FrecuenciaPago
 
 from app.domain.services import (
     get_financial_service,
@@ -38,6 +40,7 @@ from app.domain.services import (
     get_statistics_service,
 )
 from app.domain.services.cashflow import get_cashflow_service
+
 
 # Fin de Módulos (Arquitectura Refactorizada)
 
@@ -49,34 +52,74 @@ def _calcular_dias_atraso_batch(
     prestamos: List[Any], ultimas_fechas: Dict[int, Any], fecha_ref: date
 ) -> Dict[int, int]:
     """Calcula días de atraso para préstamos usando fechas ya cargadas."""
-    dias_por_frecuencia = {"mensual": 30, "quincenal": 15}
+    financial_svc = get_financial_service()
     resultado = {}
 
     for prestamo in prestamos:
-        fecha_vencimiento = prestamo.fecha_vencimiento
-        if isinstance(fecha_vencimiento, str):
-            fecha_vencimiento = datetime.strptime(
-                fecha_vencimiento, "%Y-%m-%d"
-            ).date()
-
-        if fecha_vencimiento:
-            resultado[prestamo.id] = max(
-                0, (fecha_ref - fecha_vencimiento).days
-            )
-            continue
-
-        fecha_base = ultimas_fechas.get(prestamo.id) or prestamo.fecha
-        if isinstance(fecha_base, str):
-            fecha_base = datetime.strptime(fecha_base, "%Y-%m-%d").date()
-
         frecuencia = prestamo.frecuencia_pago
         if hasattr(frecuencia, "value"):
             frecuencia = frecuencia.value
-        dias_periodo = dias_por_frecuencia.get(frecuencia, 30)
-        fecha_esperada = fecha_base + timedelta(days=dias_periodo)
-        resultado[prestamo.id] = max(0, (fecha_ref - fecha_esperada).days)
+
+        fecha_primer_pago = prestamo.fecha_vencimiento
+        if isinstance(fecha_primer_pago, str):
+            fecha_primer_pago = datetime.strptime(
+                fecha_primer_pago, "%Y-%m-%d"
+            ).date()
+        fecha_base = ultimas_fechas.get(prestamo.id)
+        if fecha_base:
+            if isinstance(fecha_base, str):
+                fecha_base = datetime.strptime(fecha_base, "%Y-%m-%d").date()
+        resultado[prestamo.id] = financial_svc.calcular_dias_atraso(
+            fecha_prestamo=prestamo.fecha,
+            fecha_primer_pago=fecha_primer_pago,
+            fecha_ultimo_pago=fecha_base,
+            frecuencia=frecuencia,
+            fecha_referencia=fecha_ref,
+        )
 
     return resultado
+
+
+_PRIORIDAD_ESTADO = {
+    "Vencido": 0,
+    "Activo": 1,
+    "Pagado": 2,
+    "Refinanciado": 3,
+    "Consolidado": 4,
+    "Anulado": 5,
+}
+
+
+def _priorizar_prestamos(prestamos: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Ordena la cartera por urgencia operativa sin mutar la lista original."""
+    return sorted(
+        prestamos,
+        key=lambda prestamo: (
+            _PRIORIDAD_ESTADO.get(prestamo.get("estado", ""), 6),
+            -int(prestamo.get("dias_atraso") or 0),
+            int(prestamo.get("id") or 0),
+        ),
+    )
+
+
+def _calcular_resumen_atencion(
+    prestamos: List[Dict[str, Any]],
+) -> Dict[str, float | int]:
+    """Resume los préstamos vencidos para la primera acción del dashboard."""
+    vencidos = [
+        prestamo for prestamo in prestamos if prestamo.get("estado") == "Vencido"
+    ]
+    return {
+        "vencidos": len(vencidos),
+        "saldo_vencido": sum(
+            float(prestamo.get("saldo") or 0) for prestamo in vencidos
+        ),
+        "max_dias_atraso": max(
+            (int(prestamo.get("dias_atraso") or 0) for prestamo in vencidos),
+            default=0,
+        ),
+    }
+
 
 # =============================================================================
 # RUTAS DEL BLUEPRINT
@@ -101,7 +144,7 @@ def index():
 
     # Obtener préstamos usando repositorio
     # Incluir todos los estados si el filtro los requiere
-    include_all = filtro in ("todos", "consolidados", "refinanciados")
+    include_all = filtro in ("todos", "consolidados", "refinanciados", "anulados")
     prestamos_entities = loan_repo.get_all(include_all_states=include_all)
 
     # OPTIMIZACIÓN: Calcular saldos en lote (2 queries en lugar de N queries)
@@ -110,6 +153,7 @@ def index():
 
     # Procesar con saldo y filtrar
     prestamos_con_saldo = []
+    prestamos_operativos = []
     for p in prestamos_entities:
         saldo_info = saldos_lote.get(p.id)
         if not saldo_info:
@@ -118,17 +162,11 @@ def index():
         # Obtener estado real del préstamo
         estado_db = p.estado.value if hasattr(p.estado, "value") else p.estado
 
-        # Filtrar por búsqueda
-        if buscar and buscar.lower() not in p.nombre_cliente.lower():
-            continue
-
         freq_val = (
             p.frecuencia_pago.value
             if hasattr(p.frecuencia_pago, "value")
             else p.frecuencia_pago
         )
-        if frecuencia and freq_val != frecuencia:
-            continue
 
         # Convertir fechas string a date para comparación
         fecha_prestamo = (
@@ -148,21 +186,14 @@ def index():
             except ValueError:
                 return None
 
-        if fecha_inicio:
-            fecha_inicio_date = parse_fecha(fecha_inicio)
-            if fecha_inicio_date and fecha_prestamo < fecha_inicio_date:
-                continue
-        if fecha_fin:
-            fecha_fin_date = parse_fecha(fecha_fin)
-            if fecha_fin_date and fecha_prestamo > fecha_fin_date:
-                continue
-
         # Determinar estado para mostrar
         saldo_total = float(saldo_info.total)
         dias_atraso = getattr(saldo_info, "dias_atraso", 0)
 
-        # Prioridad de estados: consolidado/refinanciado > pagado > vencido > activo
-        if estado_db == "consolidado":
+        # Prioridad de estados cerrados > pagado > vencido > activo.
+        if estado_db == "anulado":
+            estado_desc = "Anulado"
+        elif estado_db == "consolidado":
             estado_desc = "Consolidado"
         elif estado_db == "refinanciado":
             estado_desc = "Refinanciado"
@@ -173,6 +204,35 @@ def index():
         else:
             estado_desc = "Activo"
 
+        prestamo_view = {
+            "id": p.id,
+            "cliente": p.nombre_cliente,
+            "monto": p.monto,
+            "interes": p.interes,
+            "fecha": p.fecha,
+            "cuotas": p.cuotas,
+            "observaciones": p.observaciones,
+            "estado": estado_desc,
+            "frecuencia": freq_val,
+            "saldo": float(saldo_info.total),
+            "dias_atraso": dias_atraso,
+        }
+        prestamos_operativos.append(prestamo_view)
+
+        # Aplicar filtros de exploración después de conservar el resumen global.
+        if buscar and buscar.lower() not in p.nombre_cliente.lower():
+            continue
+        if frecuencia and freq_val != frecuencia:
+            continue
+        if fecha_inicio:
+            fecha_inicio_date = parse_fecha(fecha_inicio)
+            if fecha_inicio_date and fecha_prestamo < fecha_inicio_date:
+                continue
+        if fecha_fin:
+            fecha_fin_date = parse_fecha(fecha_fin)
+            if fecha_fin_date and fecha_prestamo > fecha_fin_date:
+                continue
+
         # Aplicar filtros de estado
         if filtro == "activos" and estado_desc not in ("Activo", "Vencido"):
             continue
@@ -182,23 +242,22 @@ def index():
             continue
         if filtro == "refinanciados" and estado_desc != "Refinanciado":
             continue
+        if filtro == "anulados" and estado_desc != "Anulado":
+            continue
+        if filtro in ("vencidos", "mora") and estado_desc != "Vencido":
+            continue
         # 'todos' - no filtra nada
 
-        prestamos_con_saldo.append(
-            {
-                "id": p.id,
-                "cliente": p.nombre_cliente,
-                "monto": p.monto,
-                "interes": p.interes,
-                "fecha": p.fecha,
-                "cuotas": p.cuotas,
-                "observaciones": p.observaciones,
-                "estado": estado_desc,
-                "frecuencia": freq_val,
-                "saldo": float(saldo_info.total),
-                "dias_atraso": dias_atraso,
-            }
-        )
+        prestamos_con_saldo.append(prestamo_view)
+
+    prestamos_con_saldo = _priorizar_prestamos(prestamos_con_saldo)
+    prestamos_operativos = _priorizar_prestamos(prestamos_operativos)
+    prestamos_atencion = [
+        prestamo
+        for prestamo in prestamos_operativos
+        if prestamo.get("estado") == "Vencido"
+    ]
+    resumen_atencion = _calcular_resumen_atencion(prestamos_operativos)
 
     # CORRECCIÓN: Calcular resumen desde préstamos procesados (igual que monolítico)
     # El monolítico calcula el resumen desde prestamos_filtrados, no de forma global
@@ -267,7 +326,9 @@ def index():
     return render_template(
         "dashboard/index.html",
         prestamos=prestamos_paginados,
+        prestamos_atencion=prestamos_atencion,
         resumen=resumen,
+        resumen_atencion=resumen_atencion,
         filtro=filtro,
         pagination=pagination,
     )
@@ -295,23 +356,6 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
     prestamos_activos = loan_repo.get_active_loans()
     prestamo_ids = [p.id for p in prestamos_activos]
     saldos_lote = financial_svc.calcular_saldo_lote(prestamo_ids)
-    pagos_por_prestamo = {}
-    for ids_chunk in chunked(prestamo_ids):
-        placeholders = ", ".join("?" for _ in ids_chunk)
-        pagos_por_prestamo.update(
-            {
-                row[0]: row[1]
-                for row in execute_query(
-                    f"""
-                    SELECT prestamo_id, COUNT(*)
-                    FROM abonos
-                    WHERE prestamo_id IN ({placeholders})
-                    GROUP BY prestamo_id
-                    """,
-                    tuple(ids_chunk),
-                )
-            }
-        )
     resultado: List[Dict[str, Any]] = []
 
     for p in prestamos_activos:
@@ -331,10 +375,15 @@ def _obtener_prestamos_activos_para_informe() -> List[Dict[str, Any]]:
             # Calcular cuotas restantes correctamente
             cuotas_restantes = None
             if p.cuotas is not None and p.cuotas > 0:
-                # Tiene cuotas definidas - contar pagos realizados
-                # Cada pago cuenta como una cuota
-                cuotas_pagadas = pagos_por_prestamo.get(p.id, 0)
-                cuotas_restantes = max(0, p.cuotas - cuotas_pagadas)
+                # Derivar cuotas restantes del capital pendiente, no del número
+                # de filas de abonos (un pago puede ser parcial o mixto).
+                capital_periodo = Decimal(str(p.monto)) / Decimal(str(p.cuotas))
+                cuotas_restantes = int(
+                    (
+                        saldo_info.capital_pendiente / capital_periodo
+                    ).to_integral_value(rounding=ROUND_CEILING)
+                )
+                cuotas_restantes = min(p.cuotas, max(0, cuotas_restantes))
 
             resultado.append(
                 {
@@ -479,10 +528,6 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
         acumulado_calc += monto_val
         ganancias_mensuales_con_acumulado.append((m["mes"], monto_val, acumulado_calc))
 
-    # 4. Métricas de Cartera (CACHEADO - alertas vencidas)
-    cartera_activa = kpis["cartera_activa"]
-    total_recuperado = kpis["total_recuperado"]
-    vencidos = get_cached_alertas_vencidas()
     ganancias_tendencia = None
     if len(ganancias_mensuales) >= 2:
         ganancia_actual = float(ganancias_mensuales[0]["ganancia"])
@@ -493,6 +538,10 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
                 1,
             )
 
+    # 4. Métricas de Cartera (CACHEADO - alertas vencidas)
+    cartera_activa = kpis["cartera_activa"]
+    total_recuperado = kpis["total_recuperado"]
+    vencidos = get_cached_alertas_vencidas()
     cartera_vencida = sum(float(v[4] or 0) for v in vencidos)
     base_mora = cartera_activa + cartera_vencida
     porcentaje_mora = (cartera_vencida / base_mora * 100) if base_mora > 0 else 0
@@ -508,13 +557,13 @@ def _preparar_contexto_dashboard(cantidad_meses: int = 12) -> Dict[str, Any]:
     return {
         "inversion": inversion,
         "total_ganancias": kpis["ganancias_totales"],
+        "interes_pendiente": kpis["interes_pendiente"],
         "ganancia_mes": ganancia_mes,
         "ganancias_mensuales_con_acumulado": ganancias_mensuales_con_acumulado,
         "ganancias_extras": ganancias_extras,
         "total_condonaciones": total_condonaciones,
         "capital_proyeccion": cartera_activa,
         "ganancias_tendencia": ganancias_tendencia,
-        "interes_pendiente": kpis["interes_pendiente"],
         "proyeccion_meses": labels_proy,
         "proyeccion_capital": valores_proy,
         "cantidad_meses": cantidad_meses,
@@ -588,10 +637,21 @@ def alertas():
             }
         )
 
+    total_alertas = len(alertas_lista)
+    alertas_lista.sort(
+        key=lambda alerta: (
+            not alerta["vencido"],
+            -alerta["dias"] if alerta["vencido"] else alerta["dias"],
+        )
+    )
+    max_alertas = max(1, current_app.config.get("MAX_ALERTS_DISPLAY", 200))
+    alertas_lista = alertas_lista[:max_alertas]
+
     return render_template(
         "dashboard/alertas.html",
         alertas_lista=alertas_lista,
         estadisticas=kpis,
+        total_alertas=total_alertas,
     )
 
 
@@ -624,7 +684,9 @@ def panel_riesgo():
             SELECT prestamo_id, MAX(fecha)
             FROM abonos
             WHERE prestamo_id IN ({placeholders})
-              AND tipo NOT IN ('condonacion_capital', 'condonacion_interes')
+              AND tipo IN (
+                  'capital', 'interes', 'total', 'mixto', 'capital_interes'
+              )
             GROUP BY prestamo_id
         """
         ultimas_fechas = {
@@ -682,10 +744,8 @@ def panel_riesgo():
         if not saldo_info:
             continue
 
-        # MECANISMO DE AUTO-SANACIÓN: Si el saldo es 0 pero sigue 'activo', corregir en
-        # DB
-        if saldo_info.total < 1.0:
-            loan_repo.mark_as_paid(p.id)
+        # Un GET solo diagnostica; nunca cambia estados financieros.
+        if saldo_info.total <= financial_svc.TOLERANCIA_SALDO:
             continue  # No mostrar en tabla de mora reciente
 
         dias_mora = dias_atraso_lote.get(p.id, 0)
@@ -947,7 +1007,7 @@ def _exportar_calendario_csv(datos: Dict) -> Response:
     return response
 
 
-def _exportar_calendario_pdf(datos: Dict) -> Response:
+def _exportar_calendario_pdf(datos: Dict) -> Response | WerkzeugResponse:
     """Genera exportación en formato PDF premium."""
     try:
         from flask_weasyprint import HTML, render_pdf
@@ -1041,7 +1101,12 @@ def _generar_datos_calendario_avanzado_v2(
         frecuencia_str = (
             p.frecuencia_pago.value
             if hasattr(p.frecuencia_pago, "value")
-            else p.frecuencia_pago
+            else str(p.frecuencia_pago)
+        )
+        frecuencia_enum = (
+            FrecuenciaPago(frecuencia_str)
+            if frecuencia_str in {frecuencia.value for frecuencia in FrecuenciaPago}
+            else FrecuenciaPago.MENSUAL
         )
         proxima = calcular_proxima_fecha_pago(ultima_fecha, frecuencia_str)
 
@@ -1051,22 +1116,14 @@ def _generar_datos_calendario_avanzado_v2(
             continue
         saldo = float(saldo_info.total)
 
-        # CORRECCIÓN: Calcular CUOTA esperada (no saldo total)
-        # Para préstamos con cuotas definidas: (monto * (1 + interes)) / cuotas
-        # Para préstamos abiertos (sin cuotas): Solo el INTERÉS mensual (lo único
-        # seguro)
-        monto_decimal = Decimal(str(p.monto))
-        interes_decimal = Decimal(str(p.interes)) / Decimal("100")
-        cuotas_totales = p.cuotas or 0
-
-        if cuotas_totales > 0:
-            # Préstamo con cuotas definidas
-            cuota_calculada = float(
-                (monto_decimal * (1 + interes_decimal)) / cuotas_totales
-            )
-        else:
-            # Préstamo abierto/volátil: Solo interés mensual (lo que siempre pagan)
-            cuota_calculada = float(monto_decimal * interes_decimal)
+        pago_periodo = financial_svc.calcular_pago_lineal(
+            monto=p.monto,
+            tasa_interes=p.interes,
+            saldo_capital=saldo_info.capital_pendiente,
+            num_cuotas=p.cuotas,
+            frecuencia=frecuencia_enum,
+        )
+        cuota_calculada = float(pago_periodo["total"])
 
         estado = (
             "vencido"
@@ -1081,7 +1138,7 @@ def _generar_datos_calendario_avanzado_v2(
             "fecha_formateada": proxima.strftime("%d/%m/%Y"),
             "cliente": p.nombre_cliente,
             "prestamo_id": p.id,
-            "cuota": cuota_calculada,  # NUEVO: Cuota real esperada
+            "cuota": cuota_calculada,
             "saldo": saldo,  # Mantener saldo para referencia
             "dias_mora": abs(dias_diferencia) if dias_diferencia < 0 else 0,
             "frecuencia": frecuencia_str,
@@ -1096,7 +1153,7 @@ def _generar_datos_calendario_avanzado_v2(
                 "fecha": proxima.strftime("%Y-%m-%d"),
                 "cliente": p.nombre_cliente,
                 "prestamo_id": p.id,
-                "cuota": cuota_calculada,  # NUEVO
+                "cuota": cuota_calculada,
                 "saldo": saldo,
                 "estado": estado,
             }
@@ -1132,15 +1189,15 @@ def _calcular_resumen_calendario_v2(eventos: List[Dict], hoy: date) -> Dict[str,
         fecha_e = datetime.strptime(e["fecha"], "%Y-%m-%d").date()
         if e["estado"] == "vencido":
             res["pagos_vencidos"] += 1
-            res["monto_vencido"] += e["saldo"]
+            res["monto_vencido"] += e["cuota"]
         elif e["estado"] == "proximo":
             res["pagos_proximos_7d"] += 1
-            res["monto_proximo_7d"] += e["saldo"]
+            res["monto_proximo_7d"] += e["cuota"]
         else:
             res["pagos_al_dia"] += 1
         if fecha_e <= fecha_limite_30d:
             res["pagos_esperados_30d"] += 1
-            res["total_esperado_30d"] += e["saldo"]
+            res["total_esperado_30d"] += e["cuota"]
     return res
 
 

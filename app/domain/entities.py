@@ -24,6 +24,7 @@ class EstadoPrestamo(Enum):
     PAGADO = "pagado"
     REFINANCIADO = "refinanciado"
     CONSOLIDADO = "consolidado"
+    ANULADO = "anulado"
 
 
 class FrecuenciaPago(Enum):
@@ -44,6 +45,8 @@ class TipoAbono(Enum):
     CAPITAL_INTERES = "capital_interes"
     CONDONACION_CAPITAL = "condonacion_capital"
     CONDONACION_INTERES = "condonacion_interes"
+    REFINANCIAMIENTO = "refinanciamiento"
+    CONSOLIDACION = "consolidacion"
 
 
 class NivelRiesgo(Enum):
