@@ -38,18 +38,25 @@ const OfflineStore = (function () {
     };
 
     let dbInstance = null;
+    let dbOpenGeneration = 0;
+    let dbOpening = null;
 
     /**
      * Inicializa o abre la base de datos IndexedDB
      */
     async function initDB() {
+        if (!canInitializeOfflineStore()) {
+            throw new Error('Almacenamiento offline no disponible');
+        }
         if (dbInstance) return dbInstance;
+        if (dbOpening) return dbOpening;
 
-        return new Promise((resolve, reject) => {
+        const openGeneration = ++dbOpenGeneration;
+        const opening = new Promise((resolve, reject) => {
             const request = indexedDB.open(DB_NAME, DB_VERSION);
 
             request.onerror = () => {
-                console.error('[OfflineStore] Error abriendo DB:', request.error);
+                if (window.__DEBUG__) console.error('[OfflineStore] Error abriendo DB:', request.error);
                 reject(request.error);
             };
 
@@ -88,10 +95,19 @@ const OfflineStore = (function () {
             };
 
             request.onsuccess = () => {
+                if (openGeneration !== dbOpenGeneration) {
+                    request.result.close();
+                    reject(new Error('Apertura de almacenamiento cancelada'));
+                    return;
+                }
                 dbInstance = request.result;
                 if (window.__DEBUG__) console.log('[OfflineStore] DB inicializada correctamente');
                 resolve(dbInstance);
             };
+        });
+        dbOpening = opening;
+        return opening.finally(() => {
+            if (dbOpening === opening) dbOpening = null;
         });
     }
 
@@ -304,6 +320,14 @@ const OfflineStore = (function () {
         };
     }
 
+    function close() {
+        dbOpenGeneration += 1;
+        dbOpening = null;
+        if (!dbInstance) return;
+        dbInstance.close();
+        dbInstance = null;
+    }
+
     // =========================================================================
     // API PÚBLICA
     // =========================================================================
@@ -333,15 +357,31 @@ const OfflineStore = (function () {
         getLastSyncTime,
         hasOfflineData,
         getStats,
+        close,
 
     };
 })();
 
-// Inicializar automáticamente cuando el DOM esté listo
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => OfflineStore.initDB());
-} else {
-    OfflineStore.initDB();
+function canInitializeOfflineStore() {
+    try {
+        if (localStorage.getItem('prestamos-offline-invalidated') === 'true') return false;
+        const probeKey = '__prestamos_offline_probe__';
+        localStorage.setItem(probeKey, 'ok');
+        const writable = localStorage.getItem(probeKey) === 'ok';
+        localStorage.removeItem(probeKey);
+        return writable;
+    } catch (error) {
+        return false;
+    }
+}
+
+// Inicializar automáticamente solo cuando el almacenamiento es seguro.
+if (canInitializeOfflineStore()) {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => OfflineStore.initDB());
+    } else {
+        OfflineStore.initDB();
+    }
 }
 
 // Exportar para uso en módulos

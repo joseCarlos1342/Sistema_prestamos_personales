@@ -594,10 +594,12 @@ def get_offline_loans():
     """
     loan_repo = get_loan_repository()
     financial_svc = get_financial_service()
+    limit = max(1, min(request.args.get("limit", 500, type=int), 1000))
+    offset = max(0, request.args.get("offset", 0, type=int))
 
     try:
         # Obtener préstamos activos
-        loans = loan_repo.get_active_loans()
+        loans, total = loan_repo.get_active_loans_page(limit=limit, offset=offset)
         saldos_lote = financial_svc.calcular_saldo_lote([loan.id for loan in loans])
 
         loans_data = []
@@ -641,6 +643,10 @@ def get_offline_loans():
                 "version": datetime.utcnow().isoformat() + "Z",
                 "loans": loans_data,
                 "count": len(loans_data),
+                "total": total,
+                "offset": offset,
+                "limit": limit,
+                "has_more": offset + len(loans_data) < total,
             }
         )
 
@@ -655,15 +661,14 @@ def get_offline_clients():
     Retorna clientes con préstamos activos para consulta offline.
     """
     client_repo = get_client_repository()
+    limit = max(1, min(request.args.get("limit", 500, type=int), 1000))
+    offset = max(0, request.args.get("offset", 0, type=int))
 
     try:
         # Usar el método que ya calcula estadísticas en tiempo real
-        clients_data = client_repo.get_all_with_stats()
-
-        # Filtrar solo clientes con préstamos activos (como antes)
-        filtered_clients = [
-            c for c in clients_data if c.get("prestamos_activos", 0) > 0
-        ]
+        filtered_clients, total = client_repo.get_active_with_stats_page(
+            limit=limit, offset=offset
+        )
 
         from datetime import datetime
 
@@ -673,6 +678,10 @@ def get_offline_clients():
                 "version": datetime.utcnow().isoformat() + "Z",
                 "clients": filtered_clients,
                 "count": len(filtered_clients),
+                "total": total,
+                "offset": offset,
+                "limit": limit,
+                "has_more": offset + len(filtered_clients) < total,
             }
         )
 
@@ -884,7 +893,6 @@ def sync_offline_payment():
             monto=Decimal(str(data["monto"])),
             fecha=fecha,
             observaciones=data.get("observaciones", "Sincronizado desde modo offline"),
-            tipo=data.get("tipo", "capital"),
         )
 
         # Audit log

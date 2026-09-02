@@ -3,7 +3,7 @@ const sw_log = (...args) => SW_DEBUG && console.log(...args);
 const sw_error = (...args) => console.error(...args);
 const sw_warn = (...args) => console.warn(...args);
 
-const SW_VERSION = '3.2.6';
+const SW_VERSION = '3.2.11';
 const CACHE_NAMES = {
     APP_SHELL: `prestamos-shell-v${SW_VERSION}`,
     ASSETS: `prestamos-assets-v${SW_VERSION}`,
@@ -274,75 +274,133 @@ sw_log('[SW] Service Worker del Sistema de Préstamos cargado exitosamente');
 // Actualizar datos offline (préstamos y clientes)
 async function refreshOfflineData() {
     sw_log('[SW] Actualizando datos offline...');
+    const refreshed = { loans: false, clients: false };
+    let sessionInvalid = false;
 
     try {
         const db = await openDB();
 
         // Actualizar préstamos
         try {
-            const loansResponse = await fetch('/api/offline/loans', {
-                credentials: 'same-origin'
-            });
+            const loansData = await fetchAllOfflinePages('/api/offline/loans', 'loans');
 
-            if (loansResponse.ok) {
-                const loansData = await loansResponse.json();
+            if (loansData) {
+                await replaceStoreAtomically(
+                    db,
+                    'loans',
+                    loansData.items,
+                    'loans_last_sync',
+                    loansData.version
+                );
+                refreshed.loans = true;
 
-                if (loansData.success && loansData.loans) {
-                    // Limpiar préstamos antiguos y guardar nuevos
-                    await clearStore(db, 'loans');
-
-                    for (const loan of loansData.loans) {
-                        await putToStore(db, 'loans', loan);
-                    }
-
-                    // Guardar metadata de sincronización
-                    await putToStore(db, 'syncMeta', {
-                        key: 'loans_last_sync',
-                        value: loansData.version
-                    });
-
-                    sw_log(`[SW] ${loansData.loans.length} préstamos actualizados`);
-                }
+                sw_log(`[SW] ${loansData.items.length} préstamos actualizados`);
             }
         } catch (e) {
+            sessionInvalid = sessionInvalid || isSessionInvalidError(e);
             console.error('[SW] Error actualizando préstamos:', e);
         }
 
         // Actualizar clientes
         try {
-            const clientsResponse = await fetch('/api/offline/clients', {
-                credentials: 'same-origin'
-            });
+            if (sessionInvalid) throw new Error('Sesión inválida');
+            const clientsData = await fetchAllOfflinePages('/api/offline/clients', 'clients');
 
-            if (clientsResponse.ok) {
-                const clientsData = await clientsResponse.json();
+            if (clientsData) {
+                await replaceStoreAtomically(
+                    db,
+                    'clients',
+                    clientsData.items,
+                    'clients_last_sync',
+                    clientsData.version
+                );
+                refreshed.clients = true;
 
-                if (clientsData.success && clientsData.clients) {
-                    await clearStore(db, 'clients');
-
-                    for (const client of clientsData.clients) {
-                        await putToStore(db, 'clients', client);
-                    }
-
-                    await putToStore(db, 'syncMeta', {
-                        key: 'clients_last_sync',
-                        value: clientsData.version
-                    });
-
-                    sw_log(`[SW] ${clientsData.clients.length} clientes actualizados`);
-                }
+                sw_log(`[SW] ${clientsData.items.length} clientes actualizados`);
             }
         } catch (e) {
+            sessionInvalid = sessionInvalid || isSessionInvalidError(e);
             console.error('[SW] Error actualizando clientes:', e);
         }
 
-        notifyClients('DATA_REFRESHED', {
-            timestamp: new Date().toISOString()
-        });
+        if (sessionInvalid) {
+            const clientsClosed = await requestClientsToCloseOfflineStorage();
+            let storageCleared = clientsClosed && await clearOfflineDataAtomically(db);
+            if (!storageCleared) {
+                storageCleared = await deleteOfflineDatabase(db);
+            }
+            notifyClients('SESSION_INVALID', {
+                timestamp: new Date().toISOString(),
+                storageCleared
+            });
+        } else {
+            const refreshedCount = Object.values(refreshed).filter(Boolean).length;
+            const eventType = refreshedCount === 2
+                ? 'DATA_REFRESHED'
+                : refreshedCount === 1
+                    ? 'DATA_REFRESH_PARTIAL'
+                    : 'DATA_REFRESH_FAILED';
+            notifyClients(eventType, {
+                timestamp: new Date().toISOString(),
+                refreshed
+            });
+        }
 
     } catch (error) {
         console.error('[SW] Error actualizando datos offline:', error);
     }
+}
+
+async function fetchAllOfflinePages(endpoint, collectionKey) {
+    const pageSize = 500;
+    const items = [];
+    let offset = 0;
+    let version = new Date().toISOString();
+
+    while (true) {
+        const url = new URL(endpoint, self.location.origin);
+        url.searchParams.set('limit', pageSize);
+        url.searchParams.set('offset', offset);
+        const response = await fetch(url, { credentials: 'same-origin' });
+        const responseUrl = new URL(response.url || url.toString(), self.location.origin);
+        const responseType = response.headers.get('content-type') || '';
+
+        if (response.redirected && responseUrl.pathname.includes('/login')) {
+            const error = new Error('Sesión inválida');
+            error.name = 'OfflineSessionInvalid';
+            throw error;
+        }
+
+        if (!response.ok) {
+            const error = new Error(`No se pudo sincronizar ${collectionKey}: ${response.status}`);
+            if (response.status === 401 || response.status === 403) {
+                error.name = 'OfflineSessionInvalid';
+            }
+            throw error;
+        }
+
+        if (!responseType.includes('application/json')) {
+            throw new Error(`Respuesta inválida al sincronizar ${collectionKey}`);
+        }
+
+        const data = await response.json();
+        const pageItems = Array.isArray(data[collectionKey]) ? data[collectionKey] : [];
+        if (!data.success || (!Array.isArray(data[collectionKey]) && data.success)) {
+            throw new Error(`Respuesta inválida al sincronizar ${collectionKey}`);
+        }
+
+        items.push(...pageItems);
+        version = data.version || version;
+        offset += pageItems.length;
+
+        if (!data.has_more || pageItems.length === 0) break;
+    }
+
+    return { items, version };
+}
+
+function isSessionInvalidError(error) {
+    return error?.name === 'OfflineSessionInvalid';
 }
 
 // ============================================================================
@@ -384,18 +442,71 @@ function openDB() {
     });
 }
 
-function putToStore(db, storeName, data) {
+function replaceStoreAtomically(db, storeName, items, syncKey, version) {
     return new Promise((resolve, reject) => {
+        let transaction;
         try {
-            const transaction = db.transaction([storeName], 'readwrite');
+            transaction = db.transaction([storeName, 'syncMeta'], 'readwrite');
             const store = transaction.objectStore(storeName);
-            const request = store.put(data);
+            const metadata = transaction.objectStore('syncMeta');
 
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        } catch (e) {
-            resolve(null);
+            transaction.oncomplete = () => resolve(true);
+            transaction.onerror = () => reject(transaction.error || new Error('Error de transacción'));
+            transaction.onabort = () => reject(transaction.error || new Error('Transacción abortada'));
+
+            store.clear();
+            for (const item of items) store.put(item);
+            metadata.put({ key: syncKey, value: version });
+        } catch (error) {
+            reject(error);
         }
+    });
+}
+
+function clearOfflineDataAtomically(db) {
+    return new Promise((resolve) => {
+        let transaction;
+        try {
+            transaction = db.transaction(['loans', 'clients', 'syncMeta'], 'readwrite');
+            transaction.oncomplete = () => resolve(true);
+            transaction.onerror = () => resolve(false);
+            transaction.onabort = () => resolve(false);
+            transaction.objectStore('loans').clear();
+            transaction.objectStore('clients').clear();
+            transaction.objectStore('syncMeta').clear();
+        } catch (error) {
+            resolve(false);
+        }
+    });
+}
+
+function deleteOfflineDatabase(db) {
+    return new Promise((resolve) => {
+        try {
+            db.close();
+            const request = indexedDB.deleteDatabase('prestamos-offline-db');
+            request.onsuccess = () => resolve(true);
+            request.onerror = () => resolve(false);
+            request.onblocked = () => resolve(false);
+        } catch (error) {
+            resolve(false);
+        }
+    });
+}
+
+function requestClientsToCloseOfflineStorage() {
+    return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        if (clients.length === 0) return true;
+
+        return Promise.all(clients.map((client) => new Promise((resolve) => {
+            const channel = new MessageChannel();
+            const timeout = setTimeout(() => resolve(false), 1000);
+            channel.port1.onmessage = () => {
+                clearTimeout(timeout);
+                resolve(true);
+            };
+            client.postMessage({ type: 'SESSION_INVALID_PENDING' }, [channel.port2]);
+        }))).then((results) => results.every(Boolean));
     });
 }
 
@@ -449,11 +560,11 @@ self.addEventListener('message', event => {
 
     if (event.data && event.data.type === 'REFRESH_OFFLINE_DATA') {
         sw_log('[SW] Solicitada actualización de datos offline');
-        refreshOfflineData();
+        event.waitUntil(refreshOfflineData());
     }
 
     if (event.data && event.data.type === 'ONLINE_RESTORED') {
         sw_log('[SW] Conexión restaurada - actualizando datos de solo lectura');
-        refreshOfflineData();
+        event.waitUntil(refreshOfflineData());
     }
 });
