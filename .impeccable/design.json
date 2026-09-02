@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-31T16:04:45-10:00",
+  "title": "Design System: Sistema de Gestión de Préstamos",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Azul de operación",
+        "canonical": "#2b6cb0",
+        "tonalRamp": ["#102a43", "#163d5f", "#1f507c", "#2b6cb0", "#4a89c2", "#75a9d5", "#a7c9e5", "#dcebf7"]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Violeta de énfasis",
+        "canonical": "#8b5cf6",
+        "tonalRamp": ["#26124d", "#3b1c73", "#5b2fa8", "#8b5cf6", "#a982f8", "#c0a8fb", "#ddd0fd", "#f2edff"]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Verde de resultado",
+        "canonical": "#10b981",
+        "tonalRamp": ["#063b2b", "#075d43", "#087f5b", "#10b981", "#37c995", "#72ddb5", "#aceed3", "#def9ed"]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Ámbar de advertencia",
+        "canonical": "#f59e0b",
+        "tonalRamp": ["#4b2802", "#754003", "#ad6205", "#f59e0b", "#f7ad38", "#f9c76f", "#fbdca7", "#fff1d5"]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Rojo de riesgo",
+        "canonical": "#ef4444",
+        "tonalRamp": ["#4a0909", "#761010", "#b31f1f", "#ef4444", "#f26b6b", "#f59494", "#f9bcbc", "#fee8e8"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta principal",
+        "canonical": "#121216",
+        "tonalRamp": ["#121216", "#26262c", "#414149", "#5b5b64", "#7b7b84", "#9b9ba2", "#c1c1c6", "#ededee"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Superficie fría",
+        "canonical": "#f6f7fb",
+        "tonalRamp": ["#1b1d25", "#343741", "#50535e", "#6d707b", "#8e919c", "#b2b5bf", "#d6d8e0", "#f6f7fb"]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Borde pizarra",
+        "canonical": "#e2e8f0",
+        "tonalRamp": ["#26303d", "#3b4654", "#566171", "#727d8d", "#929dab", "#b6bec9", "#d1d7df", "#e2e8f0"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Space Grotesk",
+        "purpose": "Firma visible de marca en encabezados y navegación."
+      },
+      "body": {
+        "displayName": "System Sans",
+        "purpose": "Lectura funcional de datos, formularios y contenido operativo."
+      },
+      "mono": {
+        "displayName": "Operational Mono",
+        "purpose": "Importes, KPIs y valores que se benefician de alineación numérica."
+      }
+    },
+    "shadows": [
+      { "name": "base", "value": "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)", "purpose": "Tarjetas y controles en reposo." },
+      { "name": "intermediate", "value": "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)", "purpose": "Hover y elementos ligeramente elevados." },
+      { "name": "high", "value": "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)", "purpose": "Navegación, tarjetas elevadas y overlays." },
+      { "name": "inner", "value": "inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)", "purpose": "Profundidad interna de campos y superficies." }
+    ],
+    "motion": [
+      { "name": "standard", "value": "cubic-bezier(0.2, 0, 0, 1)", "purpose": "Transiciones habituales de estado." },
+      { "name": "fast", "value": "120ms", "purpose": "Feedback breve en inputs y controles." },
+      { "name": "base", "value": "200ms", "purpose": "Cambios de color, borde y sombra." },
+      { "name": "slow", "value": "320ms", "purpose": "Entradas y cambios de superficies." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "480px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "2xl", "value": "1536px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal de registro y confirmación.",
+      "html": "<button class=\"ds-btn-primary\">Registrar pago</button>",
+      "css": ".ds-btn-primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; padding: 12px 20px; min-height: 44px; border: 1.5px solid rgba(16, 185, 129, .3); border-radius: 9999px; font: 500 0.95rem/1.2 ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: transform 200ms cubic-bezier(.2,0,0,1), box-shadow 200ms cubic-bezier(.2,0,0,1); } .ds-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16, 185, 129, .35); } .ds-btn-primary:focus-visible { outline: 2px solid rgba(139, 92, 246, .3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción secundaria de navegación u operación.",
+      "html": "<button class=\"ds-btn-secondary\">Ver detalles</button>",
+      "css": ".ds-btn-secondary { background: linear-gradient(135deg, #2b6cb0 0%, #2c5aa0 100%); color: #fff; padding: 12px 20px; min-height: 44px; border: 1.5px solid rgba(43, 108, 176, .3); border-radius: 9999px; font: 500 0.95rem/1.2 ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: transform 200ms cubic-bezier(.2,0,0,1), box-shadow 200ms cubic-bezier(.2,0,0,1); } .ds-btn-secondary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(43, 108, 176, .35); } .ds-btn-secondary:focus-visible { outline: 2px solid rgba(139, 92, 246, .3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de entrada con foco y lectura operativa.",
+      "html": "<label class=\"ds-field\"><span>Cliente</span><input class=\"ds-input\" placeholder=\"Buscar cliente\" /></label>",
+      "css": ".ds-field { display: grid; gap: 8px; color: #121216; font: 500 .95rem/1.2 ui-sans-serif, system-ui, sans-serif; } .ds-input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 12px; color: #121216; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; font: 400 1rem/1.5 ui-sans-serif, system-ui, sans-serif; transition: border-color 120ms cubic-bezier(.2,0,0,1), box-shadow 120ms cubic-bezier(.2,0,0,1); } .ds-input::placeholder { color: #64748b; } .ds-input:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, .3); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Contenedor para información de cartera y operaciones.",
+      "html": "<article class=\"ds-card\"><h3>Saldo pendiente</h3><strong>$12,450</strong><p>Actualizado hoy</p></article>",
+      "css": ".ds-card { padding: 20px 24px; color: #121216; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06); } .ds-card h3 { margin: 0 0 8px; font: 600 1.25rem/1.2 ui-sans-serif, system-ui, sans-serif; } .ds-card strong { display: block; color: #8b5cf6; font: 700 1.5rem/1 ui-monospace, Menlo, monospace; } .ds-card p { margin: 8px 0 0; color: #64748b; font: 400 .95rem/1.5 ui-sans-serif, system-ui, sans-serif; }"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Navegación activa con tratamiento de escritorio y móvil.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link is-active\" href=\"#cartera\">Cartera</a><a class=\"ds-nav-link\" href=\"#clientes\">Clientes</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 16px; padding: 16px 24px; background: #fff; border-bottom: 1px solid #e2e8f0; } .ds-nav-link { padding: 12px 16px; color: #121216; border-radius: 8px; text-decoration: none; font: 500 .95rem/1.2 ui-sans-serif, system-ui, sans-serif; transition: color 120ms cubic-bezier(.2,0,0,1), background-color 120ms cubic-bezier(.2,0,0,1); } .ds-nav-link:hover { color: #2b6cb0; background: rgba(43, 108, 176, .05); } .ds-nav-link.is-active { color: #8b5cf6; background: rgba(139, 92, 246, .1); font-weight: 600; } .ds-nav-link:focus-visible { outline: 2px solid rgba(139, 92, 246, .3); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Centro de control financiero",
+    "overview": "La interfaz existente está construida para operar una cartera, no para presentar una campaña. Su lenguaje visual combina una base clara y funcional con un modo oscuro equivalente, usando color y profundidad para hacer visibles las acciones, los estados de riesgo y los resultados financieros.\n\nEl tono es preciso y operativo. Las superficies, tarjetas, formularios y navegación crean una consola modular; los gradientes, sombras y microinteracciones aportan acabado sin cambiar la prioridad de los datos. La identidad se adapta al contexto mediante temas claro/oscuro y estados de crisis bajo, medio y alto.",
+    "keyCharacteristics": [
+      "Azul de confianza para la operación principal.",
+      "Violeta como acento de énfasis y métricas destacadas.",
+      "Verde, ámbar, rojo y azul para estados semánticos.",
+      "Controles táctiles, redondeados y con estados de foco visibles.",
+      "Navegación lateral en escritorio y navegación compacta en móvil."
+    ],
+    "rules": [
+      { "name": "The Semantic Signal Rule", "body": "El color debe comunicar una acción, estado o prioridad financiera; no sustituir la jerarquía de contenido.", "section": "colors" },
+      { "name": "The Numeric Clarity Rule", "body": "Los valores monetarios y KPIs deben conservar contraste, peso y alineación suficientes para escanearlos rápidamente.", "section": "typography" },
+      { "name": "The Layered Surface Rule", "body": "La elevación debe reforzar la relación entre contexto, contenido y acción; no convertir cada bloque en una isla.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do usar los roles semánticos azul, violeta, verde, ámbar, rojo e informativo según su función existente.",
+      "Do conservar los modos data-theme=\"light\" y data-theme=\"dark\" como dos expresiones del mismo sistema.",
+      "Do mantener controles interactivos con objetivos mínimos cercanos a 44px.",
+      "Do respetar prefers-reduced-motion y eliminar desplazamientos o transiciones innecesarias cuando el usuario lo solicita.",
+      "Do mantener el ritmo basado en múltiplos de 4px y las adaptaciones bajo 768px y 480px."
+    ],
+    "donts": [
+      "Don't introducir colores decorativos que contradigan los estados financieros semánticos.",
+      "Don't reemplazar la jerarquía de datos por gradientes, brillos o sombras más intensos.",
+      "Don't crear una tercera familia tipográfica sin justificar su relación con Space Grotesk y la pila sans existente.",
+      "Don't perder la navegación móvil, la legibilidad de importes o los estados de foco al ajustar una superficie."
+    ]
+  }
+}

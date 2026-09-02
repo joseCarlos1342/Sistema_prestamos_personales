@@ -113,6 +113,8 @@
                             class="calc-input"
                             required 
                             min="1"
+                            max="360"
+                            step="1"
                             autocomplete="off"
                             value="{{ request.form.cuotas or '' }}"
                             aria-label="Número de cuotas" 
@@ -174,9 +176,9 @@
                 
                 <!-- Payment Highlight Box -->
                 <div class="payment-highlight">
-                    <div class="payment-label">Cuota Aproximada</div>
+                    <div class="payment-label">Primera cuota</div>
                     <div class="payment-amount value-premium" data-counter="true">
-                        <span class="currency">$</span>{{ "{:,.0f}".format(resultado.cuota_aprox) }}
+                        <span class="currency">$</span>{{ "{:,.0f}".format(resultado.cuota_inicial) }}
                     </div>
                 </div>
                 
@@ -233,7 +235,7 @@
             
             <!-- Payment Highlight Box (Preview) -->
             <div class="payment-highlight">
-                <div class="payment-label">Cuota Aproximada</div>
+                <div class="payment-label">Primera cuota</div>
                 <div class="payment-amount">
                     <span class="currency">$</span>0
                 </div>
@@ -380,34 +382,58 @@
         }
         
         // Función para limpiar formato y dejar solo números
-        function limpiarFormato(valor) {
+        function limpiarFormato(valor, esMonto = false) {
             if (!valor) return '';
             // Quitar $ y espacios al inicio
-            valor = valor.toString().replace(/^\$\s*/, '');
-            // Quitar todos los puntos (separadores de miles) y reemplazar coma por punto
-            return valor.replace(/\./g, '').replace(',', '.');
+            valor = valor.toString().replace(/^\$\s*/, '').replace(/\s/g, '');
+
+            const ultimoPunto = valor.lastIndexOf('.');
+            const ultimaComa = valor.lastIndexOf(',');
+
+            if (ultimoPunto >= 0 && ultimaComa >= 0) {
+                // El separador que aparece al final es el decimal.
+                if (ultimaComa > ultimoPunto) {
+                    valor = valor.replace(/\./g, '').replace(',', '.');
+                } else {
+                    valor = valor.replace(/,/g, '');
+                }
+            } else if (ultimaComa >= 0) {
+                valor = valor.replace(',', '.');
+            } else if ((valor.match(/\./g) || []).length > 1) {
+                valor = valor.replace(/\./g, '');
+            } else if (esMonto && ultimoPunto >= 0 && /^\d+\.\d{3}$/.test(valor)) {
+                // Tras perder el foco, 1.000 representa mil pesos.
+                valor = valor.replace('.', '');
+            }
+
+            return valor;
         }
         
-        function normalizeDecimal(val) {
+        function normalizeDecimal(val, esMonto = false) {
             if (typeof val !== 'string') return '';
             // Solo limpiar sin formatear
-            return limpiarFormato(val);
+            return limpiarFormato(val, esMonto);
+        }
+
+        function redondearCentavos(numero) {
+            return Math.round((numero + Number.EPSILON) * 100) / 100;
         }
         
         function updateDisplay() {
-            const monto = normalizeDecimal(document.getElementById('monto').value);
+            const monto = normalizeDecimal(document.getElementById('monto').value, true);
             const interes = normalizeDecimal(document.getElementById('interes').value);
             const cuotas = document.getElementById('cuotas').value;
+            const frecuencia = document.getElementById('frecuencia').value;
             
             // Si algún campo está vacío, mostrar mensaje de entrada
-            if (!monto || !interes || !cuotas) {
+            if (!monto || interes === '' || !cuotas) {
                 display.textContent = 'Ingrese los datos del préstamo';
                 return;
             }
             
             const montoNum = parseFloat(monto);
             const interesNum = parseFloat(interes) / 100;
-            const cuotasNum = parseInt(cuotas);
+            const cuotasNum = Number(cuotas);
             
             // Validar valores
             if (isNaN(montoNum) || montoNum <= 0) {
@@ -418,17 +444,45 @@
                 display.textContent = 'Complete la tasa de interés';
                 return;
             }
+            if (interesNum > 1) {
+                display.textContent = 'La tasa de interés no puede superar 100%';
+                return;
+            }
             if (isNaN(cuotasNum) || cuotasNum <= 0) {
                 display.textContent = 'Complete el número de cuotas';
                 return;
             }
+            if (!Number.isInteger(cuotasNum)) {
+                display.textContent = 'El número de cuotas debe ser entero';
+                return;
+            }
+            if (cuotasNum > 360) {
+                display.textContent = 'El número de cuotas no puede exceder 360';
+                return;
+            }
             
-            // Cálculo simple de cuota
-            const totalInteres = montoNum * interesNum * cuotasNum;
-            const totalPagar = montoNum + totalInteres;
-            const cuotaAprox = totalPagar / cuotasNum;
+            // Capital constante e interés sobre el saldo pendiente.
+            const tasaPeriodo = interesNum * (frecuencia === 'quincenal' ? 0.5 : 1);
+            const capitalBase = redondearCentavos(montoNum / cuotasNum);
+            let saldo = redondearCentavos(montoNum);
+            let totalInteres = 0;
+            let primeraCuota = 0;
+
+            for (let numero = 1; numero <= cuotasNum; numero++) {
+                const capital = numero === cuotasNum
+                    ? saldo
+                    : Math.min(capitalBase, saldo);
+                const interesCuota = redondearCentavos(saldo * tasaPeriodo);
+                const totalCuota = redondearCentavos(capital + interesCuota);
+
+                if (numero === 1) primeraCuota = totalCuota;
+                totalInteres = redondearCentavos(totalInteres + interesCuota);
+                saldo = redondearCentavos(saldo - capital);
+            }
+
+            const totalPagar = redondearCentavos(montoNum + totalInteres);
             
-            display.textContent = `Cuota ≈ $${cuotaAprox.toLocaleString('es-CO', {maximumFractionDigits: 0})} | Total ≈ $${totalPagar.toLocaleString('es-CO', {maximumFractionDigits: 0})}`;
+            display.textContent = `Primera cuota $${primeraCuota.toLocaleString('es-CO', {maximumFractionDigits: 0})} | Total $${totalPagar.toLocaleString('es-CO', {maximumFractionDigits: 0})}`;
         }
         
         // Manejar input de monto e interés
@@ -465,7 +519,7 @@
         
         // Formatear con miles SOLO cuando el campo pierde el foco
         montoInput.addEventListener('blur', function(e) {
-            const valorLimpio = limpiarFormato(e.target.value);
+            const valorLimpio = limpiarFormato(e.target.value, true);
             if (valorLimpio) {
                 const numero = parseFloat(valorLimpio);
                 if (!isNaN(numero)) {
@@ -478,7 +532,7 @@
         
         // Al hacer foco, quitar formato para edición fácil
         montoInput.addEventListener('focus', function(e) {
-            const valorLimpio = limpiarFormato(e.target.value);
+            const valorLimpio = limpiarFormato(e.target.value, true);
             if (valorLimpio) {
                 e.target.value = valorLimpio;
             }
@@ -525,7 +579,7 @@
         // Antes de enviar el formulario, limpiar formato
         formSimulador.addEventListener('submit', function(e) {
             // Limpiar formato del monto antes de enviar
-            montoInput.value = limpiarFormato(montoInput.value);
+            montoInput.value = limpiarFormato(montoInput.value, true);
             interesInput.value = limpiarFormato(interesInput.value);
         });
         
@@ -544,5 +598,3 @@
 </script>
 
 {% endblock %}
-
-

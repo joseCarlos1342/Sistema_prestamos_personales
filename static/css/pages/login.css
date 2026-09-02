@@ -36,6 +36,8 @@ main.container {
     min-height: 100vh;
     display: flex;
     align-items: center;
+    min-width: 24px;
+    min-height: 24px;
     justify-content: center;
     background: var(--login-bg-page) !important;
 }
@@ -530,7 +532,7 @@ main.container {
 }
 
 :root[data-theme="dark"] .auth-link {
-    color: var(--login-primary);
+    color: #c4b5fd;
 }
 
 /* ============================================================================

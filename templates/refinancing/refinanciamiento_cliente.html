@@ -92,7 +92,7 @@
                             </div>
                             <div class="premium-input-group" style="margin-bottom: 0;">
                                 <label>Nueva Cantidad Cuotas</label>
-                                <input type="number" name="nuevas_cuotas" id="nuevas_cuotas" placeholder="12" oninput="actualizarSimulacion()" required>
+                                <input type="number" name="nuevas_cuotas" id="nuevas_cuotas" placeholder="12" min="1" max="360" step="1" oninput="actualizarSimulacion()" required>
                             </div>
                         </div>
 
@@ -102,7 +102,7 @@
                                 <span id="res-nuevo-total" class="simulation-results__value">$0.00</span>
                             </div>
                             <div class="simulation-results__item">
-                                <span class="simulation-results__label">Cuota Estimada</span>
+                                <span class="simulation-results__label">Primera cuota</span>
                                 <span id="res-nueva-cuota" class="simulation-results__value" style="color: var(--refi-success);">$0.00</span>
                             </div>
                             <div class="simulation-results__item">
@@ -181,27 +181,43 @@
     }
 
     function actualizarSimulacion() {
+        const prestamoId = document.getElementById('input-prestamo-id').value;
         const saldoActual = parseFloat(document.getElementById('input-saldo-actual').value) || 0;
         const nuevoCapital = parseFloat(document.getElementById('nuevo_capital').value) || 0;
-        const tasaAnual = parseFloat(document.getElementById('nueva_tasa').value) || 0;
-        const cuotas = parseInt(document.getElementById('nuevas_cuotas').value) || 0;
+        const nuevaTasa = parseFloat(document.getElementById('nueva_tasa').value) || 0;
+        const cuotas = Number(document.getElementById('nuevas_cuotas').value) || 0;
 
-        if (saldoActual > 0) {
-            const importeTotal = saldoActual + nuevoCapital;
-            document.getElementById('res-nuevo-total').innerText = '$' + importeTotal.toLocaleString('en-US', {minimumFractionDigits: 2});
-
-            if (tasaAnual > 0 && cuotas > 0) {
-                // Cálculo simple de cuota fija (EMI)
-                const tasaMensual = (tasaAnual / 100); 
-                const cuota = (importeTotal / cuotas) + (importeTotal * tasaMensual);
-                
-                document.getElementById('res-nueva-cuota').innerText = '$' + cuota.toLocaleString('en-US', {minimumFractionDigits: 2});
-                
-                // Simulación de ahorro (valor ilustrativo basado en reducción de tasa vs original)
-                const ahorroEstimado = (nuevoCapital * 0.05) + (saldoActual * 0.02);
-                document.getElementById('res-ahorro').innerText = '$' + ahorroEstimado.toLocaleString('en-US', {minimumFractionDigits: 2});
-            }
+        if (!prestamoId || saldoActual <= 0 || nuevaTasa <= 0 ||
+            !Number.isInteger(cuotas) || cuotas <= 0 || cuotas > 360) {
+            return;
         }
+
+        const csrfToken = document.querySelector('input[name="csrf_token"]').value;
+        fetch('{{ url_for("refinancing.refinanciamiento_simular") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                prestamo_id: Number(prestamoId),
+                capital_adicional: nuevoCapital,
+                nueva_tasa: nuevaTasa,
+                nuevas_cuotas: cuotas,
+                nueva_frecuencia: 'mensual'
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) return;
+
+            document.getElementById('res-nuevo-total').innerText = '$' +
+                Number(data.monto_nuevo_total).toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('res-nueva-cuota').innerText = '$' +
+                Number(data.cuota_mensual || 0).toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('res-ahorro').innerText = '$' +
+                Number(data.beneficios?.ahorro_total || 0).toLocaleString('en-US', {minimumFractionDigits: 2});
+        });
     }
 
     function confirmarRefinanciamiento(e) {

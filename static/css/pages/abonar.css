@@ -476,9 +476,17 @@
     background: var(--color-border);
 }
 
-.applied-interest strong { color: var(--color-warning, #d97706); }
-.applied-capital strong { color: var(--color-success, #059669); }
-.applied-extra strong { color: var(--color-primary); }
+.applied-interest strong {
+    color: var(--color-warning, #d97706);
+}
+
+.applied-capital strong {
+    color: var(--color-success, #059669);
+}
+
+.applied-extra strong {
+    color: var(--color-primary);
+}
 
 .new-balance-preview {
     display: flex;

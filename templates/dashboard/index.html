@@ -1,403 +1,405 @@
 {% extends 'base.html' %}
-{% block title %}Lista de Préstamos{% endblock %}
+{% block title %}Cartera · Préstamos{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="{{ static_asset('css/pages/index.css') }}?v={{ static_version }}">
 {% endblock %}
 
 {% block content %}
-<main class="main-container">
+<div class="portfolio-home">
+  <header class="portfolio-hero">
+    <div class="portfolio-heading">
+      <div class="portfolio-heading-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V21h14V9.5" />
+          <path d="M9 21v-6h6v6" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="portfolio-title">Cartera</h1>
+        <p class="portfolio-subtitle">Una vista clara de lo que necesita atención hoy.</p>
+      </div>
+    </div>
+    <div class="portfolio-hero-actions" aria-label="Acciones de cartera">
+      <a href="{{ url_for('payments.abonar') }}" class="portfolio-button portfolio-button--secondary">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v20" />
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+        Registrar abono
+      </a>
+      <a href="{{ url_for('loans.nuevo_prestamo') }}" class="portfolio-button portfolio-button--primary">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Nuevo préstamo
+      </a>
+    </div>
+  </header>
 
-    <!-- Header Section -->
-    <header class="page-header">
-        <div class="header-content premium-header-layout">
-            <div class="premium-header-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-            </div>
+  <section class="attention-panel" aria-labelledby="attention-title">
+    <div class="attention-intro">
+      <div class="attention-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.3 3.3 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0Z" />
+          <path d="M12 9v4" />
+          <path d="M12 17h.01" />
+        </svg>
+      </div>
+      <div>
+        <h2 id="attention-title">Requieren atención</h2>
+        {% if resumen_atencion.vencidos %}
+          <p>{{ resumen_atencion.vencidos }} préstamo{{ '' if resumen_atencion.vencidos == 1 else 's' }} vencido{{ '' if resumen_atencion.vencidos == 1 else 's' }} necesita{{ '' if resumen_atencion.vencidos == 1 else 'n' }} seguimiento.</p>
+        {% else %}
+          <p>No hay préstamos vencidos en la cartera.</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="attention-metrics">
+      <a class="attention-metric attention-metric--urgent" href="{{ url_for('dashboard.index', filtro='vencidos') }}">
+        <span class="attention-metric-label">Vencidos</span>
+        <strong>{{ resumen_atencion.vencidos }}</strong>
+      </a>
+      <div class="attention-metric">
+        <span class="attention-metric-label">Atraso máximo</span>
+        <strong>{{ resumen_atencion.max_dias_atraso }} <small>días</small></strong>
+      </div>
+      <div class="attention-metric attention-metric--balance">
+        <span class="attention-metric-label">Saldo vencido</span>
+        <strong>${{ "{:,.0f}".format(resumen_atencion.saldo_vencido) }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <div class="portfolio-workspace">
+    <section class="action-queue" aria-labelledby="queue-title">
+      <header class="section-heading">
+        <div>
+          <h2 id="queue-title">Cola de atención</h2>
+          <p>Empieza por los préstamos con mayor atraso.</p>
+        </div>
+        <a href="{{ url_for('dashboard.alertas') }}" class="section-link">
+          Ver alertas
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+      </header>
+
+      {% if prestamos_atencion %}
+      <div class="attention-list">
+        {% for p in prestamos_atencion[:4] %}
+        <article class="attention-row">
+          <div class="attention-client">
+            <span class="client-avatar" aria-hidden="true">{{ p.cliente[:2]|upper }}</span>
             <div>
-                <h1 class="page-title" style="margin-bottom: 0;">Lista de Préstamos</h1>
-                <p class="page-subtitle">Gestión integral de cartera y créditos activos.</p>
+              <a class="client-name" href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">{{ p.cliente }}</a>
+              <span class="client-loan">Préstamo #{{ p.id }} · {{ p.frecuencia|capitalize }}</span>
             </div>
-        </div>
-        <div class="header-actions">
-            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn btn-primary">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                <span class="btn-label">Nuevo Préstamo</span>
+          </div>
+          <div class="attention-row-data">
+            <span class="late-copy">{{ p.dias_atraso }} días de atraso</span>
+            <strong>${{ "{:,.2f}".format(p.saldo) }}</strong>
+          </div>
+          <div class="attention-row-actions">
+            <a href="{{ url_for('payments.abonar', prestamo_id=p.id) }}" class="row-action row-action--primary">Abonar</a>
+            <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}" class="row-action row-action--quiet" aria-label="Ver historial de {{ p.cliente }}">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v6h6" /><path d="M12 7v5l3 2" />
+              </svg>
             </a>
-            <a href="{{ url_for('payments.abonar') }}" class="btn btn-secondary">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                <span class="btn-label">Registrar Abono</span>
-            </a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="queue-empty">
+        <div class="queue-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m5 12 4 4L19 6" />
+          </svg>
         </div>
+        <div>
+          <strong>Cartera al día</strong>
+          <p>Los préstamos activos no tienen atraso registrado.</p>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <aside class="portfolio-snapshot" aria-labelledby="snapshot-title">
+      <header class="section-heading section-heading--compact">
+        <div>
+          <h2 id="snapshot-title">Panorama</h2>
+          <p>Resumen de la operación.</p>
+        </div>
+        <a href="{{ url_for('dashboard.dashboard_unificado') }}" class="section-link" aria-label="Abrir dashboard completo">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+      </header>
+      <dl class="snapshot-list">
+        <div class="snapshot-item">
+          <dt>Préstamos activos</dt>
+          <dd>{{ resumen.prestamos_activos }}</dd>
+        </div>
+        <div class="snapshot-item snapshot-item--accent">
+          <dt>Capital pendiente</dt>
+          <dd>${{ "{:,.0f}".format(resumen.capital_total) }}</dd>
+        </div>
+        <div class="snapshot-item">
+          <dt>Interés pendiente</dt>
+          <dd>${{ "{:,.0f}".format(resumen.interes_estimado) }}</dd>
+        </div>
+        <div class="snapshot-item">
+          <dt>Recuperado este mes</dt>
+          <dd>${{ "{:,.0f}".format(resumen.recuperado_mes) }}</dd>
+        </div>
+      </dl>
+      <div class="snapshot-footer">
+        <span>{{ resumen.total_abonos }} abonos registrados</span>
+        <span>{{ resumen.entregados_mes }} entregados este mes</span>
+      </div>
+    </aside>
+  </div>
+
+  <section class="portfolio-explorer" aria-labelledby="explorer-title">
+    <header class="section-heading explorer-heading">
+      <div>
+        <h2 id="explorer-title">Explorar préstamos</h2>
+        <p>Busca un cliente o filtra la cartera por estado y frecuencia.</p>
+      </div>
+      <span class="results-count">{{ pagination.total_items }} resultado{{ '' if pagination.total_items == 1 else 's' }}</span>
     </header>
 
-    <!-- Summary Cards Section -->
-    <section class="grid-summary" aria-labelledby="resumen-operativo">
-        <article class="summary-card">
-            <div class="card-icon icon-purple">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12m18 0l-4 4H7l-4-4m18 0h-4a2 2 0 0 0-2 2v2H7a2 2 0 0 1-2-2v-2"></path></svg>
-            </div>
-            <p class="card-label">Préstamos Activos</p>
-            <span class="card-value">{{ resumen.prestamos_activos }}</span>
-        </article>
+    <div class="mobile-search-bar mobile-only-view">
+      <label class="visually-hidden" for="mobile-search-input">Buscar cliente</label>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
+      </svg>
+      <input type="search" id="mobile-search-input" placeholder="Buscar cliente" value="{{ request.args.get('buscar','') }}" autocomplete="off" data-search="disabled">
+      <button id="mobile-filter-toggle" type="button" class="filter-trigger" aria-label="Abrir filtros" aria-controls="mobile-filters-drawer" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6h16M7 12h10M10 18h4" />
+        </svg>
+      </button>
+    </div>
 
-        <article class="summary-card">
-            <div class="card-icon icon-purple">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-            </div>
-            <p class="card-label">Capital Pendiente</p>
-            <span class="card-value text-accent-green" title="${{ '{:,.2f}'.format(resumen.capital_total) }}">${{ "{:,.0f}".format(resumen.capital_total) }}</span>
-        </article>
-
-        <article class="summary-card">
-            <div class="card-icon icon-purple">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>
-            </div>
-            <p class="card-label">Interés Pendiente</p>
-            <span class="card-value" title="${{ '{:,.2f}'.format(resumen.interes_estimado) }}">${{ "{:,.0f}".format(resumen.interes_estimado) }}</span>
-        </article>
-
-        <article class="summary-card">
-            <div class="card-icon icon-purple">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-            </div>
-            <p class="card-label">Abonos Registrados</p>
-            <span class="card-value">{{ resumen.total_abonos }}</span>
-        </article>
-
-        <article class="summary-card">
-            <div class="card-icon icon-purple">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-            </div>
-            <p class="card-label">Entregados Mes</p>
-            <span class="card-value">{{ resumen.entregados_mes }}</span>
-        </article>
-
-        <article class="summary-card">
-            <div class="card-icon icon-purple">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
-            </div>
-            <p class="card-label">Recuperado Mes</p>
-            <span class="card-value truncate">${{ "{:,.0f}".format(resumen.recuperado_mes) }}</span>
-        </article>
-    </section>
-
-    <!-- Filters Section -->
-    <section class="filters-section">
-        <!-- New Mobile Search + Filter Layout -->
-        <!-- Mobile Search & Filter Bar (Persistent) -->
-        <div class="mobile-search-container mobile-only-view">
-            <div class="mobile-search-wrapper">
-                <svg xmlns="http://www.w3.org/2000/svg" class="mobile-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <input type="text" id="mobile-search-input" class="mobile-search-input" placeholder="Buscar cliente..." value="{{ request.args.get('buscar','') }}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-search="disabled">
-            </div>
-            <button id="mobile-filter-toggle" class="mobile-filter-btn" type="button" aria-label="Toggle Filters">
-                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
-            </button>
+    <form method="get" class="portfolio-filters" id="filtros-form" autocomplete="off" data-no-loading="true">
+      <div class="filter-field filter-field--search">
+        <label for="buscar">Buscar cliente</label>
+        <div class="filter-input-wrap">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
+          </svg>
+          <input type="search" name="buscar" id="buscar" placeholder="Nombre del cliente" value="{{ request.args.get('buscar','') }}" data-search="disabled">
         </div>
-
-        <!-- Mobile Filters Drawer (Hidden by default) -->
-        <!-- Mobile Filters Drawer (Hidden by default) -->
-        <div id="mobile-filters-drawer" class="mobile-filters-drawer" style="display: none;">
-            <div class="drawer-container">
-                <div class="drawer-header">
-                    <h3>Filtros</h3>
-                    <button type="button" class="drawer-close" aria-label="Cerrar filtros">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                    </button>
-                </div>
-                <div class="drawer-content">
-                    <div class="filter-group">
-                        <label for="mobile-filtro" class="filter-label">Estado</label>
-                        <select id="mobile-filtro" class="mobile-control">
-                            <option value="todos">Todos</option>
-                            <option value="activos">Activos</option>
-                            <option value="pagados">Pagados</option>
-                            <option value="vencidos">Vencidos</option>
-                            <option value="mora">En Mora</option>
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label for="mobile-frecuencia" class="filter-label">Frecuencia</label>
-                        <select id="mobile-frecuencia" class="mobile-control">
-                            <option value="">Todas</option>
-                            <option value="diario">Diario</option>
-                            <option value="semanal">Semanal</option>
-                            <option value="quincenal">Quincenal</option>
-                            <option value="mensual">Mensual</option>
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label class="filter-label">Rango de fechas</label>
-                        <div class="date-inputs vertical">
-                            <input type="date" id="mobile-fecha-inicio" class="mobile-control" placeholder="Desde">
-                            <input type="date" id="mobile-fecha-fin" class="mobile-control" placeholder="Hasta">
-                        </div>
-                    </div>
-                    <button type="button" id="mobile-clear-filters" class="btn-clear-all">Limpiar todo</button>
-                </div>
-            </div>
+      </div>
+      <div class="filter-field">
+        <label for="filtro">Estado</label>
+        <select name="filtro" id="filtro">
+          <option value="activos" {% if filtro == 'activos' %}selected{% endif %}>Activos</option>
+          <option value="vencidos" {% if filtro in ('vencidos', 'mora') %}selected{% endif %}>Vencidos</option>
+          <option value="todos" {% if filtro == 'todos' %}selected{% endif %}>Todos</option>
+          <option value="pagados" {% if filtro == 'pagados' %}selected{% endif %}>Pagados</option>
+          <option value="consolidados" {% if filtro == 'consolidados' %}selected{% endif %}>Consolidados</option>
+          <option value="refinanciados" {% if filtro == 'refinanciados' %}selected{% endif %}>Refinanciados</option>
+          <option value="anulados" {% if filtro == 'anulados' %}selected{% endif %}>Anulados</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="frecuencia">Frecuencia</label>
+        <select name="frecuencia" id="frecuencia">
+          <option value="">Todas</option>
+          <option value="diario" {% if request.args.get('frecuencia') == 'diario' %}selected{% endif %}>Diario</option>
+          <option value="semanal" {% if request.args.get('frecuencia') == 'semanal' %}selected{% endif %}>Semanal</option>
+          <option value="quincenal" {% if request.args.get('frecuencia') == 'quincenal' %}selected{% endif %}>Quincenal</option>
+          <option value="mensual" {% if request.args.get('frecuencia') == 'mensual' %}selected{% endif %}>Mensual</option>
+        </select>
+      </div>
+      <div class="filter-field filter-field--dates">
+        <label>Rango de fechas</label>
+        <div class="date-range">
+          <input type="date" name="fecha_inicio" aria-label="Fecha desde" value="{{ request.args.get('fecha_inicio','') }}">
+          <span aria-hidden="true">—</span>
+          <input type="date" name="fecha_fin" aria-label="Fecha hasta" value="{{ request.args.get('fecha_fin','') }}">
         </div>
-
-        <button class="filtros-toggle desktop-only-view" type="button" aria-expanded="false" aria-controls="filtros-form">
-           🔍 Filtros <span class="toggle-icon">▼</span>
+      </div>
+      <div class="filter-actions-container">
+        <button type="submit" class="filter-submit">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.3-4.3" /><circle cx="11" cy="11" r="6.5" /></svg>
+          Filtrar
         </button>
-
-        <form method="get" class="filtro-form desktop-only-view" id="filtros-form" autocomplete="off" data-no-loading="true">
-            <div class="filters-grid">
-                <div class="filter-group search-group desktop-only-view">
-                    <label for="buscar" class="filter-label">Buscar</label>
-                    <div class="input-wrapper">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        <input type="text" name="buscar" id="buscar" class="filter-input" 
-                               placeholder="Cliente..." value="{{ request.args.get('buscar','') }}" data-search="disabled">
-                    </div>
-                </div>
-
-                <div class="filter-group">
-                    <label for="filtro" class="filter-label">Estado</label>
-                    <select name="filtro" id="filtro" class="filter-select">
-                        <optgroup label="Estados">
-                            <option value="todos" {% if filtro == 'todos' %}selected{% endif %}>Todos</option>
-                            <option value="activos" {% if filtro == 'activos' %}selected{% endif %}>Activos</option>
-                            <option value="pagados" {% if filtro == 'pagados' %}selected{% endif %}>Pagados</option>
-                        </optgroup>
-                        <optgroup label="Otros">
-                            <option value="consolidados" {% if filtro == 'consolidados' %}selected{% endif %}>Consolidados</option>
-                            <option value="refinanciados" {% if filtro == 'refinanciados' %}selected{% endif %}>Refinanciados</option>
-                        </optgroup>
-                    </select>
-                </div>
-
-                <div class="filter-group">
-                    <label for="frecuencia" class="filter-label">Frecuencia</label>
-                    <select name="frecuencia" id="frecuencia" class="filter-select">
-                        <option value="">Todas</option>
-                        <option value="mensual" {% if request.args.get('frecuencia') == 'mensual' %}selected{% endif %}>Mensual</option>
-                        <option value="quincenal" {% if request.args.get('frecuencia') == 'quincenal' %}selected{% endif %}>Quincenal</option>
-                    </select>
-                </div>
-
-                <div class="filter-group date-range-group">
-                    <label class="filter-label">Rango de fechas</label>
-                    <div class="date-inputs">
-                        <input type="date" name="fecha_inicio" title="Fecha Inicio" class="filter-input date-input" value="{{ request.args.get('fecha_inicio','') }}">
-                        <span class="date-separator">-</span>
-                        <input type="date" name="fecha_fin" title="Fecha Fin" class="filter-input date-input" value="{{ request.args.get('fecha_fin','') }}">
-                    </div>
-                </div>
-
-                <div class="filter-actions-container">
-                    <button type="submit" class="btn btn-filter">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                        Filtrar
-                    </button>
-                     {% if request.args.get('buscar') or (request.args.get('filtro') and request.args.get('filtro') != 'todos') or (request.args.get('frecuencia') and request.args.get('frecuencia') != '') or request.args.get('fecha_inicio') %}
-                        <a href="{{ url_for('dashboard.index') }}" class="btn btn-clear" title="Limpiar filtros">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                            <span class="btn-text-mobile">Limpiar</span>
-                        </a>
-                    {% endif %}
-                </div>
-            </div>
-        </form>
-    </section>
-
-    <!-- Table Section (Desktop) -->
-    <section class="table-section desktop-only-view">
-        <div class="table-responsive">
-            <table class="modern-table">
-                <thead>
-                    <tr>
-                        <th class="text-center">ID</th>
-                        <th class="text-center">Cliente</th>
-                        <th class="text-center">Monto</th>
-                        <th class="text-center">Interés</th>
-                        <th class="text-center">Cuotas</th>
-                        <th class="text-center">Fecha</th>
-                        <th class="text-center">Saldo Pendiente</th>
-                        <th class="text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for p in prestamos %}
-                        <tr class="{% if p.estado == 'Pagado' or p.saldo <= 0 %}loan-completed{% else %}loan-active{% endif %}">
-                            <td class="font-medium text-center">#{{ p.id }}</td>
-                            <td>
-                                <div class="client-info justify-center"> <!-- Center client info -->
-                                    <div class="client-details text-center">
-                                        <span class="client-name">{{ p.cliente }}</span>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="font-medium text-center">${{ "{:,.2f}".format(p.monto) }}</td>
-                            <td class="text-center">{{ p.interes * 100 }}%</td>
-                            <td class="text-center">
-                                <span class="font-medium">{{ p.cuotas }}</span>
-                                {% if p.frecuencia %}
-                                    <span class="text-xs text-muted">({{ p.frecuencia }})</span>
-                                {% endif %}
-                            </td>
-                            <td class="text-muted text-center">{{ p.fecha }}</td>
-                            <td class="text-center">
-                                <span class="status-badge {% if p.saldo <= 0 %}badge-success{% else %}badge-warning{% endif %}">
-                                    ${{ "{:,.2f}".format(p.saldo) }}
-                                </span>
-                            </td>
-                            <td class="text-center">
-                                <div class="action-buttons-group">
-                                    <a href="{{ url_for('loans.editar_prestamo', prestamo_id=p.id) }}" class="icon-btn" title="Editar">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    </a>
-                                    <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}" class="icon-btn" title="Ver Perfil">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                                    </a>
-                                    <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}" class="icon-btn" title="Ver Historial">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>
-                                    </a>
-                                    <form action="{{ url_for('loans.eliminar_prestamo', prestamo_id=p.id) }}" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar préstamo de {{ p.cliente }}?');">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="icon-btn btn-delete" title="Eliminar">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                                        </button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        
-        <!-- Pagination Controls (Legacy) -->
-        {% if pagination and pagination.total_pages > 1 %}
-        <div class="pagination-container">
-            <div class="pagination-info">
-                Mostrando <span class="font-medium">{{ pagination.start_index }} - {{ pagination.end_index }}</span> de <span class="font-medium">{{ pagination.total_items }}</span> resultados
-            </div>
-            
-            <div class="pagination-controls">
-                {# Prev Button #}
-                {% if pagination.has_prev %}
-                    <a href="{{ url_for('dashboard.index', page=pagination.current_page - 1, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}" class="page-link prev-next">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                    </a>
-                {% else %}
-                    <span class="page-link prev-next disabled">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                    </span>
-                {% endif %}
-
-                {# Page Numbers #}
-                {% for p in range(1, pagination.total_pages + 1) %}
-                    {% if p == 1 or p == pagination.total_pages or (p >= pagination.current_page - 1 and p <= pagination.current_page + 1) %}
-                        <a href="{{ url_for('dashboard.index', page=p, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}" class="page-link {% if p == pagination.current_page %}active{% endif %}">
-                            {{ p }}
-                        </a>
-                    {% elif p == pagination.current_page - 2 or p == pagination.current_page + 2 %}
-                        <span class="page-ellipsis">...</span>
-                    {% endif %}
-                {% endfor %}
-
-                {# Next Button #}
-                {% if pagination.has_next %}
-                    <a href="{{ url_for('dashboard.index', page=pagination.current_page + 1, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}" class="page-link prev-next">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </a>
-                {% else %}
-                    <span class="page-link prev-next disabled">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </span>
-                {% endif %}
-            </div>
-        </div>
-        {% elif pagination and pagination.total_items > 0 %}
-             <div class="table-footer">
-                <p class="text-muted text-sm">
-                    Mostrando <span class="font-medium">{{ pagination.total_items }}</span> resultados
-                </p>
-             </div>
+        {% if request.args.get('buscar') or (request.args.get('filtro') and request.args.get('filtro') != 'activos') or request.args.get('frecuencia') or request.args.get('fecha_inicio') or request.args.get('fecha_fin') %}
+        <a href="{{ url_for('dashboard.index') }}" class="filter-clear">Limpiar</a>
         {% endif %}
-    </section>
+      </div>
+    </form>
 
-    <!-- Mobile Loan Cards List (New Mobile Design) -->
-    <section class="mobile-only-view mobile-loans-list">
-        <div class="mobile-loans-container">
-            {% for p in prestamos %}
-                <article class="loan-mobile-card {% if p.estado == 'Pagado' or p.saldo <= 0 %}loan-status-paid{% elif p.estado == 'Vencido' %}loan-status-late{% endif %}">
-                    <div class="loan-mobile-card-header">
-                        <div class="loan-mobile-client">
-                            <div class="client-initials-avatar">
-                                {{ p.cliente[:2]|upper }}
-                            </div>
-                            <h3 class="loan-mobile-title">#{{ p.id }} {{ p.cliente }}</h3>
-                        </div>
-                        <div class="loan-mobile-actions">
-                            <button class="loan-mobile-more-btn" onclick="toggleLoanActions('{{ p.id }}')">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-                            </button>
-                            <!-- Hidden actions menu for mobile -->
-                            <div id="actions-{{ p.id }}" class="loan-mobile-actions-menu">
-                                <a href="{{ url_for('loans.editar_prestamo', prestamo_id=p.id) }}">✏️ Editar</a>
-                                <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">👤 Ver Perfil</a>
-                                <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}">🕒 Historial</a>
-                                <form action="{{ url_for('loans.eliminar_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Eliminar?');">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="text-danger">🗑️ Eliminar</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="loan-mobile-card-body">
-                        <div class="loan-detail-item">
-                            <span class="detail-label">Monto</span>
-                            <span class="detail-value font-semibold">${{ "{:,.2f}".format(p.monto) }}</span>
-                        </div>
-                        <div class="loan-detail-item">
-                            <span class="detail-label">Cuotas</span>
-                            <span class="detail-value">{{ p.cuotas }} ({{ p.frecuencia|default('N/A') }})</span>
-                        </div>
-                        <div class="loan-detail-item">
-                            <span class="detail-label">Fecha</span>
-                            <span class="detail-value">{{ p.fecha }}</span>
-                        </div>
-                        <div class="loan-detail-item">
-                            <span class="detail-label">Interés</span>
-                            <span class="detail-value">{{ (p.interes * 100)|round(1) }}%</span>
-                        </div>
-                    </div>
-                    
-                    <div class="loan-mobile-card-footer">
-                        <span class="footer-label">SALDO PENDIENTE</span>
-                        <span class="footer-value">${{ "{:,.2f}".format(p.saldo) }}</span>
-                    </div>
-                </article>
-            {% else %}
-                <div class="empty-state-mobile">
-                    <p>No se encontraron préstamos.</p>
+    <div id="mobile-filters-drawer" class="mobile-filters-drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-filters-title" hidden>
+      <div class="drawer-card">
+        <div class="drawer-header">
+          <h2 id="mobile-filters-title">Filtros</h2>
+          <button type="button" class="drawer-close" aria-label="Cerrar filtros">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <div class="drawer-fields">
+          <div class="filter-field">
+            <label for="mobile-filtro">Estado</label>
+            <select id="mobile-filtro">
+              <option value="activos" {% if filtro == 'activos' %}selected{% endif %}>Activos</option>
+              <option value="vencidos" {% if filtro in ('vencidos', 'mora') %}selected{% endif %}>Vencidos</option>
+              <option value="todos" {% if filtro == 'todos' %}selected{% endif %}>Todos</option>
+              <option value="pagados" {% if filtro == 'pagados' %}selected{% endif %}>Pagados</option>
+              <option value="consolidados" {% if filtro == 'consolidados' %}selected{% endif %}>Consolidados</option>
+              <option value="refinanciados" {% if filtro == 'refinanciados' %}selected{% endif %}>Refinanciados</option>
+              <option value="anulados" {% if filtro == 'anulados' %}selected{% endif %}>Anulados</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="mobile-frecuencia">Frecuencia</label>
+            <select id="mobile-frecuencia">
+              <option value="">Todas</option>
+              <option value="diario" {% if request.args.get('frecuencia') == 'diario' %}selected{% endif %}>Diario</option>
+              <option value="semanal" {% if request.args.get('frecuencia') == 'semanal' %}selected{% endif %}>Semanal</option>
+              <option value="quincenal" {% if request.args.get('frecuencia') == 'quincenal' %}selected{% endif %}>Quincenal</option>
+              <option value="mensual" {% if request.args.get('frecuencia') == 'mensual' %}selected{% endif %}>Mensual</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label>Rango de fechas</label>
+            <div class="drawer-date-range">
+              <input type="date" id="mobile-fecha-inicio" aria-label="Fecha desde" value="{{ request.args.get('fecha_inicio','') }}">
+              <input type="date" id="mobile-fecha-fin" aria-label="Fecha hasta" value="{{ request.args.get('fecha_fin','') }}">
+            </div>
+          </div>
+        </div>
+        <button type="button" id="mobile-clear-filters" class="drawer-clear">Restablecer filtros</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="table-section portfolio-results" aria-labelledby="results-title">
+    <div class="results-header">
+      <div>
+        <h2 id="results-title">Listado de préstamos</h2>
+        <p>Ordenado por prioridad operativa.</p>
+      </div>
+      <span class="results-state">{{ filtro|capitalize }}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="modern-table">
+        <caption class="visually-hidden">Préstamos de la cartera filtrada</caption>
+        <thead>
+          <tr>
+            <th scope="col">Préstamo</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Saldo</th>
+            <th scope="col">Atraso</th>
+            <th scope="col">Frecuencia</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in prestamos %}
+          <tr class="loan-row loan-row--{{ p.estado|lower }}">
+            <td class="loan-id">#{{ p.id }}</td>
+            <td class="loan-client-cell">
+              <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">{{ p.cliente }}</a>
+              <span>{{ p.fecha }}</span>
+            </td>
+            <td class="loan-balance">${{ "{:,.2f}".format(p.saldo) }}</td>
+            <td>{% if p.dias_atraso %}<span class="late-pill">{{ p.dias_atraso }} días</span>{% else %}<span class="no-late">Al día</span>{% endif %}</td>
+            <td>{{ p.frecuencia|capitalize }}</td>
+            <td><span class="status-pill status-pill--{{ p.estado|lower }}">{{ p.estado }}</span></td>
+            <td>
+              <div class="table-actions">
+                <a href="{{ url_for('payments.abonar', prestamo_id=p.id) }}" class="table-action table-action--primary">Abonar</a>
+                <a href="{{ url_for('loans.editar_prestamo', prestamo_id=p.id) }}" class="table-action" aria-label="Editar préstamo #{{ p.id }}">Editar</a>
+                <button type="button" class="table-more" data-actions-toggle="actions-{{ p.id }}" aria-controls="actions-{{ p.id }}" aria-expanded="false" aria-label="Más acciones para préstamo #{{ p.id }}">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+                </button>
+                <div id="actions-{{ p.id }}" class="loan-actions-menu" hidden>
+                  <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">Ver perfil</a>
+                  <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}">Ver historial</a>
+                  <form action="{{ url_for('loans.eliminar_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Eliminar este préstamo?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Eliminar préstamo</button>
+                  </form>
                 </div>
-            {% endfor %}
-        </div>
-        
-        <!-- Mobile Pagination -->
-        {% if pagination and pagination.total_pages > 1 %}
-        <div class="mobile-pagination">
-             {% if pagination.has_prev %}
-                <a href="{{ url_for('dashboard.index', page=pagination.current_page - 1, filtro=filtro) }}" class="mobile-page-btn">Anterior</a>
-             {% endif %}
-             <span class="mobile-page-info">Pág. {{ pagination.current_page }} de {{ pagination.total_pages }}</span>
-             {% if pagination.has_next %}
-                <a href="{{ url_for('dashboard.index', page=pagination.current_page + 1, filtro=filtro) }}" class="mobile-page-btn">Siguiente</a>
-             {% endif %}
-        </div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr class="empty-row"><td colspan="7"><strong>No se encontraron préstamos</strong><span>Prueba con otros filtros o registra un nuevo préstamo.</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if pagination and pagination.total_pages > 1 %}
+    <div class="pagination-container">
+      <span class="pagination-info">{{ pagination.start_index }}–{{ pagination.end_index }} de {{ pagination.total_items }}</span>
+      <div class="pagination-controls">
+        {% if pagination.has_prev %}
+        <a href="{{ url_for('dashboard.index', page=pagination.current_page - 1, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}" aria-label="Página anterior">Anterior</a>
         {% endif %}
-    </section>
+        <span>Página {{ pagination.current_page }} de {{ pagination.total_pages }}</span>
+        {% if pagination.has_next %}
+        <a href="{{ url_for('dashboard.index', page=pagination.current_page + 1, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}" aria-label="Página siguiente">Siguiente</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
 
-
-
-</main>
-
+  <section class="mobile-loans-list portfolio-mobile-results" aria-label="Préstamos en móvil">
+    {% for p in prestamos %}
+    <article class="mobile-loan-card mobile-loan-card--{{ p.estado|lower }}">
+      <div class="mobile-loan-topline">
+        <div class="attention-client">
+          <span class="client-avatar" aria-hidden="true">{{ p.cliente[:2]|upper }}</span>
+          <div><a class="client-name" href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">{{ p.cliente }}</a><span class="client-loan">#{{ p.id }} · {{ p.fecha }}</span></div>
+        </div>
+        <span class="status-pill status-pill--{{ p.estado|lower }}">{{ p.estado }}</span>
+      </div>
+      <div class="mobile-loan-grid">
+        <div><span>Saldo pendiente</span><strong>${{ "{:,.2f}".format(p.saldo) }}</strong></div>
+        <div><span>Atraso</span><strong>{% if p.dias_atraso %}{{ p.dias_atraso }} días{% else %}Al día{% endif %}</strong></div>
+        <div><span>Frecuencia</span><strong>{{ p.frecuencia|capitalize }}</strong></div>
+        <div><span>Cuotas</span><strong>{{ p.cuotas }}</strong></div>
+      </div>
+      <div class="mobile-loan-actions">
+        <a href="{{ url_for('payments.abonar', prestamo_id=p.id) }}" class="table-action table-action--primary">Registrar abono</a>
+        <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}" class="table-action">Historial</a>
+        <button type="button" class="table-more" data-actions-toggle="mobile-actions-{{ p.id }}" aria-controls="mobile-actions-{{ p.id }}" aria-expanded="false" aria-label="Más acciones para {{ p.cliente }}">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+        </button>
+        <div id="mobile-actions-{{ p.id }}" class="loan-actions-menu" hidden>
+          <a href="{{ url_for('loans.editar_prestamo', prestamo_id=p.id) }}">Editar préstamo</a>
+          <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">Ver perfil</a>
+          <form action="{{ url_for('loans.eliminar_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Eliminar este préstamo?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">Eliminar préstamo</button>
+          </form>
+        </div>
+      </div>
+    </article>
+    {% else %}
+    <div class="mobile-empty-state"><strong>No se encontraron préstamos</strong><span>Prueba con otros filtros o registra un nuevo préstamo.</span></div>
+    {% endfor %}
+    {% if pagination and pagination.total_pages > 1 %}
+    <div class="mobile-pagination">
+      {% if pagination.has_prev %}<a href="{{ url_for('dashboard.index', page=pagination.current_page - 1, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}">Anterior</a>{% endif %}
+      <span>Página {{ pagination.current_page }} de {{ pagination.total_pages }}</span>
+      {% if pagination.has_next %}<a href="{{ url_for('dashboard.index', page=pagination.current_page + 1, filtro=filtro, buscar=request.args.get('buscar', ''), frecuencia=request.args.get('frecuencia', ''), fecha_inicio=request.args.get('fecha_inicio', ''), fecha_fin=request.args.get('fecha_fin', '')) }}">Siguiente</a>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
 
 {% block scripts %}

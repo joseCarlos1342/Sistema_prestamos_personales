@@ -1,6 +1,5 @@
 {% extends "base.html" %} {% block title %}Nuevo Préstamo{% endblock %} {% block
 head %}
-<!-- Custom Design for New Loan Page -->
 <link
   rel="stylesheet"
   href="{{ static_asset('css/pages/nuevo.css') }}?v={{ static_version }}"
@@ -9,26 +8,19 @@ head %}
   rel="stylesheet"
   href="{{ url_for('static', filename='css/components/offline-ui.css') }}?v={{ static_version }}"
 />
-<link
-  href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-  rel="stylesheet"
-/>
-<link
-  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-  rel="stylesheet"
-/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/formularios.css') }}?v={{ static_version }}">
 {% endblock %} {% block content %}
 
-<main class="loan-container">
+<div class="loan-container">
   {% from "_mensajes_flash.html" import mostrar_mensajes %} {{
   mostrar_mensajes() }}
 
   <!-- Header -->
-  <div class="loan-header premium-header-layout animate-in">
-    <div class="premium-header-icon icon-premium animate-in">
-      <span class="material-symbols-outlined">add_circle</span>
+  <div class="loan-header premium-header-layout">
+    <div class="premium-header-icon icon-premium">
+      <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg></span>
     </div>
-    <div class="animate-in">
+    <div>
       <h1 class="loan-title" style="margin-bottom: 0">
         Registrar Nuevo Préstamo
       </h1>
@@ -46,9 +38,9 @@ head %}
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
         <!-- Section 1: Client Info -->
-        <div class="loan-fields-group animate-in">
+        <div class="loan-fields-group">
           <h3 class="loan-section-title">
-            <span class="material-symbols-outlined">person</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3" /><path d="M4 21a8 8 0 0 1 16 0" /></svg></span>
             Información del Cliente
           </h3>
 
@@ -70,9 +62,9 @@ head %}
         </div>
 
         <!-- Section 2: Loan Details -->
-        <div class="loan-fields-group animate-in">
+        <div class="loan-fields-group">
           <h3 class="loan-section-title">
-            <span class="material-symbols-outlined">payments</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
             Detalles del Préstamo
           </h3>
 
@@ -82,9 +74,7 @@ head %}
                 >Monto del Préstamo</label
               >
               <div class="menu-field-wrapper">
-                <span class="material-symbols-outlined loan-field-icon left"
-                  >attach_money</span
-                >
+                <span class="material-symbols-outlined loan-field-icon left" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
                 <input
                   type="number"
                   id="monto"
@@ -103,9 +93,7 @@ head %}
                 >Tasa de Interés %</label
               >
               <div class="menu-field-wrapper">
-                <span class="material-symbols-outlined loan-field-icon right"
-                  >percent</span
-                >
+                <span class="material-symbols-outlined loan-field-icon right" aria-hidden="true"><span class="form-inline-percent">%</span></span>
                 <input
                   type="number"
                   id="interes"
@@ -155,9 +143,9 @@ head %}
         </div>
 
         <!-- Section 3: Payment Terms -->
-        <div class="loan-fields-group animate-in">
+        <div class="loan-fields-group">
           <h3 class="loan-section-title">
-            <span class="material-symbols-outlined">update</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.8-4L3 10" /><path d="M3 4v6h6M4 13a8 8 0 0 0 14.8 4L21 14" /><path d="M21 20v-6h-6" /></svg></span>
             Términos de Pago
           </h3>
 
@@ -167,9 +155,7 @@ head %}
                 >Frecuencia de Pago</label
               >
               <div class="menu-field-wrapper">
-                <span class="material-symbols-outlined loan-field-icon right"
-                  >expand_more</span
-                >
+                <span class="material-symbols-outlined loan-field-icon right" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
                 <select
                   id="frecuencia"
                   name="frecuencia"
@@ -198,6 +184,8 @@ head %}
                   class="loan-input"
                   placeholder="Ej: 12 (Vacío = solo interés)"
                   min="0"
+                  max="360"
+                  step="1"
                   value="{{ request.form.cuotas if request.form.cuotas is defined else '' }}"
                 />
               </div>
@@ -206,7 +194,7 @@ head %}
         </div>
 
         <!-- Section 4: Notes -->
-        <div class="loan-fields-group animate-in">
+        <div class="loan-fields-group">
           <label class="loan-field-label" for="observaciones"
             >Observaciones / Notas</label
           >
@@ -221,12 +209,12 @@ head %}
         </div>
 
         <!-- Actions -->
-        <div class="loan-actions animate-in">
+        <div class="loan-actions">
           <a href="{{ url_for('dashboard.index') }}" class="btn-cancel"
             >Cancelar</a
           >
           <button type="submit" class="btn-register btn-shimmer">
-            <span class="material-symbols-outlined">check</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6" /></svg></span>
             Registrar Préstamo
           </button>
         </div>
@@ -234,7 +222,7 @@ head %}
     </div>
 
     <!-- RIGHT COLUMN: SUMMARY WIDGET -->
-    <div class="loan-summary-column animate-in">
+    <div class="loan-summary-column">
       <div class="loan-summary-card">
         <div class="summary-header">
           <h3>Resumen del Préstamo</h3>
@@ -242,9 +230,9 @@ head %}
         </div>
 
         <!-- Payment Highlight -->
-        <div class="payment-highlight dark-always animate-in">
+        <div class="payment-highlight dark-always" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="projection-modal">
           <div class="payment-glow"></div>
-          <p class="payment-label">Cuota Estimada</p>
+          <p class="payment-label">Primera cuota</p>
           <div class="payment-amount">
             <span class="currency">$</span>
             <span id="summary-payment">0.00</span>
@@ -253,14 +241,14 @@ head %}
 
         <!-- Breakdown -->
         <div class="summary-breakdown">
-          <div class="breakdown-row animate-in">
+          <div class="breakdown-row">
             <div class="breakdown-label">
               <div class="dot capital"></div>
               <span class="breakdown-text">Capital Total</span>
             </div>
             <span class="breakdown-value" id="summary-capital">$0.00</span>
           </div>
-          <div class="breakdown-row animate-in">
+          <div class="breakdown-row">
             <div class="breakdown-label">
               <div class="dot interest"></div>
               <span class="breakdown-text">Interés Estimado</span>
@@ -269,15 +257,15 @@ head %}
               >+$0.00</span
             >
           </div>
-          <div class="breakdown-row total-row animate-in">
+          <div class="breakdown-row total-row">
             <span class="label">Total a Pagar</span>
             <span class="value" id="summary-total">$0.00</span>
           </div>
         </div>
 
         <!-- Info Box -->
-        <div class="info-box animate-in">
-          <span class="material-symbols-outlined">info</span>
+        <div class="info-box">
+          <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg></span>
           <p class="info-text">
             Los cálculos son estimaciones. Los términos finales pueden variar
             según la fecha exacta de aprobación.
@@ -286,17 +274,17 @@ head %}
       </div>
     </div>
   </div>
-</main>
+</div>
 <!-- Projection Modal -->
-<div id="projection-modal" class="modal-overlay">
+  <div id="projection-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="projection-title" aria-hidden="true" tabindex="-1">
   <div class="modal-content glass-premium">
     <div class="modal-header">
       <div class="modal-title-wrapper">
-        <span class="material-symbols-outlined modal-icon">calendar_month</span>
-        <h2 class="modal-title">Proyección de Cuotas</h2>
+        <span class="material-symbols-outlined modal-icon" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
+        <h2 class="modal-title" id="projection-title">Proyección de Cuotas</h2>
       </div>
       <button class="modal-close" aria-label="Cerrar modal">
-        <span class="material-symbols-outlined">close</span>
+        <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg></span>
       </button>
     </div>
     <div class="modal-body">
@@ -320,7 +308,7 @@ head %}
     </div>
     <div class="modal-footer">
       <p class="projection-disclaimer">
-        <span class="material-symbols-outlined">info</span>
+        <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg></span>
         Esta proyección es informativa y puede variar según la fecha real de
         desembolso.
       </p>
@@ -340,6 +328,8 @@ head %}
       interes: document.getElementById("interes"),
       cuotas: document.getElementById("cuotas"),
       frecuencia: document.getElementById("frecuencia"),
+      fecha: document.getElementById("fecha"),
+      fechaVencimiento: document.getElementById("fecha_vencimiento"),
     };
 
     const display = {
@@ -353,12 +343,15 @@ head %}
     const modal = document.getElementById("projection-modal");
     const modalBody = modal.querySelector(".modal-body"); // Select body for scrolling
     const closeBtn = modal.querySelector(".modal-close");
+    let lastFocusedElement = null;
 
     // Expose close function globally for the new button
     window.closeModal = () => {
       modal.classList.remove("active");
+      modal.setAttribute("aria-hidden", "true");
       const content = modal.querySelector(".modal-content");
       if (content) content.classList.remove("active-scale");
+      if (lastFocusedElement instanceof HTMLElement) lastFocusedElement.focus();
     };
 
     function formatMoney(amount) {
@@ -372,10 +365,10 @@ head %}
       const monto = parseFloat(inputs.monto.value) || 0;
       const tasaMensual = parseFloat(inputs.interes.value) || 0;
       const cuotasInput = inputs.cuotas.value.trim();
-      const cuotas = parseInt(cuotasInput) || 0;
+      const cuotas = Number(cuotasInput) || 0;
 
-      // Si no hay monto o tasa, no calculamos nada
-      if (monto === 0 || tasaMensual === 0) {
+      // Sin monto o con cuotas inválidas no se puede proyectar.
+      if (monto === 0 || !Number.isInteger(cuotas) || cuotas < 0 || cuotas > 360) {
         updateDisplay(0, monto, 0, 0, cuotas);
         return;
       }
@@ -392,29 +385,25 @@ head %}
       // Interés = Saldo * Tasa
       // Cuota = Capital Fijo + Interés (Decreciente)
 
-      if (cuotas > 1) {
-        const capitalFijo = monto / cuotas;
-        let saldoSimulado = monto;
+      if (cuotas > 0) {
+        const capitalFijo = Math.round((monto / cuotas + Number.EPSILON) * 100) / 100;
+        let saldoSimulado = Math.round((monto + Number.EPSILON) * 100) / 100;
         totalInteres = 0;
 
-        // Simular toda la tabla para obtener el interés exacto total
-        for (let i = 0; i < cuotas; i++) {
-          const interesPeriodo = saldoSimulado * r;
+        // Simular toda la tabla para obtener el interés exacto total.
+        for (let i = 1; i <= cuotas; i++) {
+          const interesPeriodo = Math.round((saldoSimulado * r + Number.EPSILON) * 100) / 100;
+          const capital = i === cuotas ? saldoSimulado : Math.min(capitalFijo, saldoSimulado);
           totalInteres += interesPeriodo;
-          saldoSimulado -= capitalFijo;
+          if (i === 1) pagoPeriodico = capital + interesPeriodo;
+          saldoSimulado = Math.round((saldoSimulado - capital + Number.EPSILON) * 100) / 100;
         }
 
+        totalInteres = Math.round((totalInteres + Number.EPSILON) * 100) / 100;
         totalPagar = monto + totalInteres;
-        // Cuota Promedio para el Resumen = Total / N
-        pagoPeriodico = totalPagar / cuotas;
-      } else if (cuotas === 1) {
-        // UN PAGO ÚNICO: El total es monto + 1 periodo de interés
-        totalInteres = monto * r;
-        totalPagar = monto + totalInteres;
-        pagoPeriodico = totalPagar;
       } else {
         // SOLO INTERÉS (Cuotas = 0)
-        pagoPeriodico = monto * r;
+        pagoPeriodico = Math.round((monto * r + Number.EPSILON) * 100) / 100;
         totalInteres = 0; // Indeterminado total
         totalPagar = monto;
       }
@@ -437,7 +426,7 @@ head %}
 
       if (labelEl) {
         if (nCuotas >= 2) {
-          labelEl.textContent = "Cuota Estimada";
+          labelEl.textContent = "Primera cuota";
           highlightBox.classList.remove("solo-interes");
           highlightBox.style.cursor = "pointer";
           highlightBox.title = "Ver cronograma de pagos";
@@ -491,28 +480,37 @@ head %}
       const periodosPorMes = frecuencia === "quincenal" ? 2 : 1;
       const r = tasaMensual / 100 / periodosPorMes;
 
-      // Capital fijo por cuota
-      const capitalFijo = monto / nCuotas;
-
-      let saldo = monto;
+      let saldo = Math.round((monto + Number.EPSILON) * 100) / 100;
+      const capitalFijo = Math.round((monto / nCuotas + Number.EPSILON) * 100) / 100;
+      const fechaPrimerPago = document.getElementById("fecha_vencimiento").value;
       let fechaBase = new Date(
-        document.getElementById("fecha").value || new Date(),
+        fechaPrimerPago || document.getElementById("fecha").value || new Date(),
       );
 
       for (let i = 1; i <= nCuotas; i++) {
-        const interes = saldo * r;
-        const cuotaReal = capitalFijo + interes; // Cuota decreciente
-        const capital = capitalFijo;
-        saldo -= capital;
+        const interes = Math.round((saldo * r + Number.EPSILON) * 100) / 100;
+        const capital = i === nCuotas ? saldo : Math.min(capitalFijo, saldo);
+        const cuotaReal = Math.round((capital + interes + Number.EPSILON) * 100) / 100;
+        saldo = Math.round((saldo - capital + Number.EPSILON) * 100) / 100;
 
         // Asegurar saldo 0 al final por redondeo
         if (i === nCuotas && Math.abs(saldo) < 1) saldo = 0;
 
         // Calcular fecha siguiente
-        if (frecuencia === "quincenal") {
-          fechaBase.setDate(fechaBase.getDate() + 15);
-        } else {
-          fechaBase.setMonth(fechaBase.getMonth() + 1);
+        if (!(i === 1 && fechaPrimerPago)) {
+          if (frecuencia === "quincenal") {
+            fechaBase.setDate(fechaBase.getDate() + 15);
+          } else {
+          const diaOriginal = fechaBase.getDate();
+          const siguienteMes = new Date(
+            fechaBase.getFullYear(), fechaBase.getMonth() + 2, 0
+          );
+          fechaBase = new Date(
+            fechaBase.getFullYear(),
+            fechaBase.getMonth() + 1,
+            Math.min(diaOriginal, siguienteMes.getDate())
+          );
+          }
         }
 
         const tr = document.createElement("tr");
@@ -533,29 +531,41 @@ head %}
     // Variables modal, modalBody, closeBtn are already defined above.
     const highlightBox = document.querySelector(".payment-highlight");
 
-    highlightBox.addEventListener("click", () => {
+    const openProjection = () => {
       const nCuotas = parseInt(inputs.cuotas.value) || 0;
       if (nCuotas >= 2) {
+        lastFocusedElement = document.activeElement;
         modal.classList.add("active");
+        modal.removeAttribute("aria-hidden");
         const content = modal.querySelector(".modal-content");
         if (content) content.classList.add("active-scale");
 
         // Ensure scroll to top happens after activation
         setTimeout(() => {
           if (modalBody) modalBody.scrollTop = 0;
+          modal.focus();
         }, 50);
+      }
+    };
+
+    highlightBox.addEventListener("click", openProjection);
+    highlightBox.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openProjection();
       }
     });
 
     const closeModal = () => {
-      modal.classList.remove("active");
-      const content = modal.querySelector(".modal-content");
-      if (content) content.classList.remove("active-scale");
+      window.closeModal();
     };
 
     closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => {
       if (e.target === modal) closeModal();
+    });
+    modal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeModal();
     });
 
     // Listeners

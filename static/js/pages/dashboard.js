@@ -1,354 +1,260 @@
-document.addEventListener("DOMContentLoaded", function () {
-    const buscarInput = document.getElementById('buscar');
-    // Solo enfocar en escritorio para evitar que se despliegue el teclado o haya saltos en móvil
-    if (buscarInput && !buscarInput.value && window.matchMedia("(min-width: 769px)").matches) {
-        buscarInput.focus({ preventScroll: true });
+document.addEventListener("DOMContentLoaded", () => {
+  const filterForm = document.getElementById("filtros-form");
+  const filterRoot = document.querySelector(".portfolio-home");
+  const mobileSearch = document.getElementById("mobile-search-input");
+  const desktopSearch = document.getElementById("buscar");
+  const drawer = document.getElementById("mobile-filters-drawer");
+  const drawerToggle = document.getElementById("mobile-filter-toggle");
+  const drawerClose = drawer?.querySelector(".drawer-close");
+  let debounceTimer;
+  let lastFocusedElement;
+  let activeController;
+  let requestSequence = 0;
+
+  const get = (id) => document.getElementById(id);
+
+  const buildFilterUrl = () => {
+    if (!filterForm) return window.location.pathname;
+
+    const params = new URLSearchParams();
+    for (const [key, value] of new FormData(filterForm).entries()) {
+      if (typeof value === "string" && value) params.set(key, value);
     }
 
-    // Scroll horizontal en la tabla con la rueda del mouse (Solo Header)
-    const tableHeader = document.querySelector('.tabla-contenedor thead');
-    const tableContainer = document.querySelector('.tabla-contenedor');
+    const query = params.toString();
+    return query ? `${window.location.pathname}?${query}` : window.location.pathname;
+  };
 
-    if (tableHeader && tableContainer) {
-        tableHeader.addEventListener('wheel', (evt) => {
-            if (evt.deltaY !== 0) {
-                evt.preventDefault();
-                tableContainer.scrollLeft += evt.deltaY;
-            }
-        });
-    }
-
-    // --- AJAX FILTERING ---
-    const filterForm = document.getElementById('filtros-form');
-    const tableSection = document.querySelector('.table-section');
-    const mobileSection = document.querySelector('.mobile-loans-list');
-
-    // Function to update table content via AJAX
-    async function updateTable(url) {
-        // AbortController para timeout de 15 segundos
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-        try {
-            // Show loading state
-            if (tableSection) tableSection.style.opacity = '0.5';
-            if (mobileSection) mobileSection.style.opacity = '0.5';
-
-            const response = await fetch(url, { signal: controller.signal });
-            clearTimeout(timeoutId);
-
-            if (!response.ok) throw new Error('Network response was not ok');
-
-            const html = await response.text();
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(html, 'text/html');
-
-            // 1. Replace Table Content (Desktop)
-            const newTableSection = doc.querySelector('.table-section');
-            if (tableSection && newTableSection) {
-                // nosemgrep: javascript.browser.security.improper-innerhtml
-                tableSection.innerHTML = newTableSection.innerHTML;
-            }
-
-            // 2. Replace Mobile List Content
-            const newMobileSection = doc.querySelector('.mobile-loans-list');
-            const currentMobileSection = document.querySelector('.mobile-loans-list');
-            
-            // Mobile update debugging removed
-
-            if (currentMobileSection && newMobileSection) {
-                // nosemgrep: javascript.browser.security.improper-innerhtml
-                currentMobileSection.innerHTML = newMobileSection.innerHTML;
-                
-                // Force container visibility
-                currentMobileSection.style.opacity = '1';
-                currentMobileSection.style.display = 'block'; // Ensure it's not hidden
-                
-                // Force immediate visibility of children to prevent "blank" state
-                // This acts as a fallback if GSAP is missing or fails
-                const newCards = currentMobileSection.querySelectorAll('.loan-mobile-card');
-                newCards.forEach(card => {
-                    card.style.opacity = '1';
-                    card.style.visibility = 'visible';
-                });
-
-                // Re-trigger premium animations if available
-                if (window.GSAPPremium && typeof window.GSAPPremium.animateMobileCards === 'function') {
-                    // Slight delay to allow DOM paint, then animate
-                    setTimeout(() => {
-                        window.GSAPPremium.animateMobileCards();
-                    }, 50);
-                }
-            } else {
-                console.error('Mobile Search Error: Could not find sections to update', {
-                    new: newMobileSection,
-                    current: currentMobileSection
-                });
-            }
-
-            // 3. Replace Filter Actions (to show/hide Clear button)
-            const currentActions = document.querySelector('.filter-actions-container');
-            const newActions = doc.querySelector('.filter-actions-container');
-            if (currentActions && newActions) {
-                // nosemgrep: javascript.browser.security.improper-innerhtml
-                currentActions.innerHTML = newActions.innerHTML;
-            }
-
-            // Update URL without reload
-            window.history.pushState({}, '', url);
-
-            // Re-attach event listeners
-            attachPaginationListeners();
-
-        } catch (error) {
-            clearTimeout(timeoutId);
-            if (error.name === 'AbortError') {
-                console.warn('Request timeout - redirecting to page');
-            } else {
-                console.error('Error fetching data:', error);
-            }
-            // Fallback: Reload page if AJAX fails or times out
-            window.location.href = url;
-        } finally {
-            // Restore opacity
-            if (tableSection) tableSection.style.opacity = '1';
-            if (mobileSection) mobileSection.style.opacity = '1';
-        }
-    }
-
-    // Handle Form Submit
-    if (filterForm) {
-        filterForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const formData = new FormData(filterForm);
-            const params = new URLSearchParams(formData);
-
-            // Filter out empty params to keep URL clean
-            const cleanParams = new URLSearchParams();
-            for (const [key, value] of params.entries()) {
-                if (value) cleanParams.append(key, value);
-            }
-
-            const url = `${window.location.origin}${window.location.pathname}?${cleanParams.toString()}`;
-            updateTable(url);
-        });
-    }
-
-    // --- SEARCH & FILTER SYNC (Redesigned) ---
-    // --- SEARCH & FILTER SYNC (Redesigned) ---
-    // Helper to get fresh elements (handles DOM replacements)
-    const getElements = () => ({
-        mobileSearch: document.getElementById('mobile-search-input'),
-        desktopSearch: document.getElementById('buscar'),
-        filterForm: document.getElementById('filtros-form')
+  const setLoadingState = (isLoading) => {
+    [
+      document.querySelector(".portfolio-results"),
+      document.querySelector(".portfolio-mobile-results"),
+    ].forEach((section) => {
+      if (section) section.setAttribute("aria-busy", String(isLoading));
     });
+  };
 
-    // 1. Search Debounce (Both Mobile AND Desktop)
-    let debounceTimer;
-    
-    function handleSearchInput(e, isMobile) {
-        const val = e.target.value;
-        const els = getElements();
-        
-        // Sync values
-        if (isMobile && els.desktopSearch) {
-            els.desktopSearch.value = val;
-        } else if (!isMobile && els.mobileSearch) {
-            els.mobileSearch.value = val;
-        }
+  const updateSummaryCopy = (doc) => {
+    const currentCount = filterRoot?.querySelector(".results-count");
+    const nextCount = doc.querySelector(".results-count");
+    const currentState = filterRoot?.querySelector(".results-state");
+    const nextState = doc.querySelector(".results-state");
 
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            triggerFilterUpdate();
-        }, 400);
+    if (currentCount && nextCount) currentCount.textContent = nextCount.textContent;
+    if (currentState && nextState) currentState.textContent = nextState.textContent;
+  };
+
+  const updateSections = async (url) => {
+    const currentTable = document.querySelector(".portfolio-results");
+    const currentMobile = document.querySelector(".portfolio-mobile-results");
+    if (!currentTable && !currentMobile) return;
+
+    const requestId = ++requestSequence;
+    activeController?.abort();
+    const controller = new AbortController();
+    activeController = controller;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
+    setLoadingState(true);
+
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      if (!response.ok) throw new Error("No se pudo actualizar la cartera");
+      if (requestId !== requestSequence) return;
+
+      const html = await response.text();
+      if (requestId !== requestSequence) return;
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const nextTable = doc.querySelector(".portfolio-results");
+      const nextMobile = doc.querySelector(".portfolio-mobile-results");
+
+      if (currentTable && nextTable) currentTable.innerHTML = nextTable.innerHTML;
+      if (currentMobile && nextMobile) {
+        currentMobile.innerHTML = nextMobile.innerHTML;
+      }
+
+      const nextActions = doc.querySelector(".filter-actions-container");
+      const currentActions = document.querySelector(".filter-actions-container");
+      if (currentActions && nextActions) currentActions.innerHTML = nextActions.innerHTML;
+
+      updateSummaryCopy(doc);
+      window.history.pushState({}, "", url);
+      syncFilterControls();
+    } catch (error) {
+      if ((error.name !== "AbortError" || timedOut) && requestId === requestSequence) {
+        window.location.assign(url);
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (requestId === requestSequence) {
+        activeController = undefined;
+        setLoadingState(false);
+      }
     }
+  };
 
-    // Attach listener to BODY to handle replaced elements (event delegation)
-    document.body.addEventListener('input', (e) => {
-        if (e.target.id === 'mobile-search-input') {
-            handleSearchInput(e, true);
-        } else if (e.target.id === 'buscar') {
-            handleSearchInput(e, false);
-        }
-    });
+  const submitFilters = () => updateSections(buildFilterUrl());
 
-    // 2. Mobile Drawer Controls (Auto-Filter)
-    const mobileControls = {
-        'mobile-filtro': 'filtro',
-        'mobile-frecuencia': 'frecuencia',
-        'mobile-fecha-inicio': 'fecha_inicio',
-        'mobile-fecha-fin': 'fecha_fin'
+  const syncFilterControls = () => {
+    if (!filterForm) return;
+    const values = new FormData(filterForm);
+    const syncMap = {
+      filtro: "mobile-filtro",
+      frecuencia: "mobile-frecuencia",
+      fecha_inicio: "mobile-fecha-inicio",
+      fecha_fin: "mobile-fecha-fin",
     };
 
-    Object.keys(mobileControls).forEach(mobileId => {
-        const mobileEl = document.getElementById(mobileId);
-        if (mobileEl) {
-            mobileEl.addEventListener('change', () => {
-                const targetName = mobileControls[mobileId];
-                // Find desktop input by name
-                const desktopEl = filterForm.querySelector(`[name="${targetName}"]`);
-                if (desktopEl) {
-                    desktopEl.value = mobileEl.value;
-                    triggerFilterUpdate();
-                }
-            });
-        }
+    Object.entries(syncMap).forEach(([name, id]) => {
+      const element = get(id);
+      if (element) element.value = values.get(name) || "";
     });
+    if (mobileSearch && desktopSearch) mobileSearch.value = desktopSearch.value;
+  };
 
-    // 3. Desktop Controls (Auto-Filter) - Estado, Frecuencia, Fechas
-    const desktopControls = ['filtro', 'frecuencia', 'fecha_inicio', 'fecha_fin'];
-    
-    desktopControls.forEach(name => {
-        const el = filterForm?.querySelector(`[name="${name}"]`);
-        if (el) {
-            el.addEventListener('change', () => {
-                // Sync to mobile if exists
-                const mobileId = Object.keys(mobileControls).find(k => mobileControls[k] === name);
-                if (mobileId) {
-                    const mobileEl = document.getElementById(mobileId);
-                    if (mobileEl) mobileEl.value = el.value;
-                }
-                triggerFilterUpdate();
-            });
-        }
+  const openDrawer = () => {
+    if (!drawer || !drawerToggle) return;
+    lastFocusedElement = document.activeElement;
+    drawer.hidden = false;
+    drawerToggle.setAttribute("aria-expanded", "true");
+    document.body.classList.add("no-scroll");
+    drawerClose?.focus();
+  };
+
+  const closeDrawer = () => {
+    if (!drawer || !drawerToggle) return;
+    drawer.hidden = true;
+    drawerToggle.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("no-scroll");
+    if (lastFocusedElement instanceof HTMLElement) lastFocusedElement.focus();
+  };
+
+  const closeActionMenus = (except) => {
+    document.querySelectorAll(".loan-actions-menu:not([hidden])").forEach((menu) => {
+      if (menu !== except) {
+        menu.hidden = true;
+        const trigger = document.querySelector(`[aria-controls="${menu.id}"]`);
+        trigger?.setAttribute("aria-expanded", "false");
+      }
     });
+  };
 
-    // Helper to submit the desktop form via AJAX
-    function triggerFilterUpdate() {
-        const formData = new FormData(filterForm);
-        const params = new URLSearchParams(formData);
-        const cleanParams = new URLSearchParams();
-        for (const [key, value] of params.entries()) {
-            if (value) cleanParams.append(key, value);
+  filterForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitFilters();
+  });
+
+  document.addEventListener("input", (event) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const isMobile = event.target.id === "mobile-search-input";
+    const isDesktop = event.target.id === "buscar";
+    if (!isMobile && !isDesktop) return;
+
+    if (isMobile && desktopSearch) desktopSearch.value = event.target.value;
+    if (isDesktop && mobileSearch) mobileSearch.value = event.target.value;
+
+    window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(submitFilters, 450);
+  });
+
+  document.addEventListener("change", (event) => {
+    if (!(event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement)) return;
+    const mobileMap = {
+      "mobile-filtro": "filtro",
+      "mobile-frecuencia": "frecuencia",
+      "mobile-fecha-inicio": "fecha_inicio",
+      "mobile-fecha-fin": "fecha_fin",
+    };
+    const desktopMap = {
+      filtro: "mobile-filtro",
+      frecuencia: "mobile-frecuencia",
+      fecha_inicio: "mobile-fecha-inicio",
+      fecha_fin: "mobile-fecha-fin",
+    };
+
+    if (mobileMap[event.target.id]) {
+      const desktopField = filterForm?.elements.namedItem(mobileMap[event.target.id]);
+      if (desktopField && "value" in desktopField) desktopField.value = event.target.value;
+      submitFilters();
+      return;
+    }
+
+    if (desktopMap[event.target.id]) {
+      const mobileField = get(desktopMap[event.target.id]);
+      if (mobileField) mobileField.value = event.target.value;
+      submitFilters();
+    }
+  });
+
+  drawerToggle?.addEventListener("click", openDrawer);
+  drawerClose?.addEventListener("click", closeDrawer);
+  drawer?.addEventListener("click", (event) => {
+    if (event.target === drawer) closeDrawer();
+  });
+
+  get("mobile-clear-filters")?.addEventListener("click", () => {
+    filterForm?.reset();
+    if (mobileSearch) mobileSearch.value = "";
+    if (desktopSearch) desktopSearch.value = "";
+    syncFilterControls();
+    closeDrawer();
+    updateSections(window.location.pathname);
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const toggle = event.target.closest("[data-actions-toggle]");
+    if (toggle) {
+      const menu = get(toggle.getAttribute("data-actions-toggle"));
+      if (!menu) return;
+      const shouldOpen = menu.hidden;
+      closeActionMenus(menu);
+      menu.hidden = !shouldOpen;
+      toggle.setAttribute("aria-expanded", String(shouldOpen));
+      return;
+    }
+
+    if (!event.target.closest(".loan-actions-menu")) closeActionMenus();
+
+    const paginationLink = event.target.closest(".pagination-container a, .mobile-pagination a");
+    if (paginationLink) {
+      event.preventDefault();
+      updateSections(paginationLink.href);
+      document.querySelector(".portfolio-explorer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (drawer && !drawer.hidden && event.key === "Tab") {
+      const focusable = drawer.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (first && last) {
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
         }
-        const url = `${window.location.origin}${window.location.pathname}?${cleanParams.toString()}`;
-        updateTable(url);
+      }
     }
 
-    // 3. Drawer Toggle Logic
-    const drawerToggle = document.getElementById('mobile-filter-toggle');
-    const drawer = document.getElementById('mobile-filters-drawer');
-    const drawerCloseBtn = document.querySelector('.drawer-close');
-
-    // Debug log removed
-
-    // Move drawer to body to ensure fixed positioning works correctly (avoids transform contexts)
-    if (drawer && drawer.parentNode !== document.body) {
-        // Moving drawer to body root
-        document.body.appendChild(drawer);
+    if (event.key === "Escape") {
+      if (drawer && !drawer.hidden) closeDrawer();
+      closeActionMenus();
     }
+  });
 
-    function closeDrawer() {
-        // Closing Drawer
-        if (drawer) {
-            drawer.style.display = 'none';
-            document.body.classList.remove('no-scroll');
-        }
-    }
-
-    function openDrawer() {
-        // Opening Drawer
-        if (drawer) {
-            drawer.style.display = 'flex'; // Use flex for centering overlay
-            document.body.classList.add('no-scroll');
-        }
-    }
-
-    if (drawerToggle && drawer) {
-        drawerToggle.addEventListener('click', openDrawer);
-
-        // Close on backdrop click
-        drawer.addEventListener('click', (e) => {
-            if (e.target === drawer) {
-                closeDrawer();
-            }
-        });
-
-        // Close button listener
-        if (drawerCloseBtn) {
-            drawerCloseBtn.onclick = closeDrawer; // Override existing onclick attribute
-        }
-    }
-
-    // 4. Clear Filters
-    const clearBtn = document.getElementById('mobile-clear-filters');
-    if (clearBtn) {
-        clearBtn.addEventListener('click', () => {
-            // Reset mobile inputs
-            document.querySelectorAll('.mobile-control').forEach(el => el.value = '');
-            if (mobileSearchInput) mobileSearchInput.value = '';
-
-            // Reset desktop inputs
-            if (filterForm) filterForm.reset();
-
-            // Create default URL (no params)
-            const url = window.location.pathname;
-            updateTable(url);
-
-            closeDrawer();
-        });
-    }
-
-    // Desktop Toggle (Legacy support if needed)
-    const toggleBtns = document.querySelectorAll('.filtros-toggle.desktop-only-view');
-    toggleBtns.forEach(btn => {
-        btn.addEventListener('click', function () {
-            const isExpanded = this.getAttribute('aria-expanded') === 'true';
-            this.setAttribute('aria-expanded', !isExpanded);
-            filterForm.classList.toggle('expanded');
-        });
-    });
-
-    // Handle Pagination Clicks
-    function attachPaginationListeners() {
-        const paginationLinks = document.querySelectorAll('.pagination-container a, .mobile-pagination a');
-        paginationLinks.forEach(link => {
-            link.addEventListener('click', function (e) {
-                e.preventDefault();
-                const url = this.getAttribute('href');
-                updateTable(url);
-                // Scroll to top of results on mobile
-                if (window.innerWidth < 1024) {
-                    const scrollTarget = filterForm || tableSection;
-                    if (scrollTarget) scrollTarget.scrollIntoView({ behavior: 'smooth' });
-                }
-            });
-        });
-    }
-
-    // Initial attachment
-    attachPaginationListeners();
-
-    // Handle Browser Back/Forward
-    window.addEventListener('popstate', function () {
-        window.location.reload();
-    });
+  window.addEventListener("popstate", () => window.location.reload());
+  syncFilterControls();
 });
-
-// Mobile Action Menu Toggles (Global)
-function toggleLoanActions(loanId) {
-    const actionsMenu = document.getElementById(`actions-${loanId}`);
-    if (!actionsMenu) return;
-
-    // Close all other menus
-    document.querySelectorAll('.loan-mobile-actions-menu').forEach(menu => {
-        if (menu.id !== `actions-${loanId}`) {
-            menu.classList.remove('show');
-        }
-    });
-
-    const isShowing = actionsMenu.classList.contains('show');
-    actionsMenu.classList.toggle('show');
-
-    // Close menu on click outside
-    if (!isShowing) {
-        const closeMenu = (e) => {
-            if (!actionsMenu.contains(e.target) && !e.target.closest('.loan-mobile-more-btn')) {
-                actionsMenu.classList.remove('show');
-                document.removeEventListener('click', closeMenu);
-            }
-        };
-        setTimeout(() => document.addEventListener('click', closeMenu), 10);
-    }
-}
-

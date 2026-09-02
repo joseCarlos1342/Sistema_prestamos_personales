@@ -1,30 +1,22 @@
 {% extends "base.html" %} {% block title %}Editar Préstamo{% endblock %} {%
 block head %}
-<!-- Reusing New Loan Design for Consistency -->
 <link
   rel="stylesheet"
   href="{{ static_asset('css/pages/nuevo.css') }}?v={{ static_version }}"
 />
-<link
-  href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-  rel="stylesheet"
-/>
-<link
-  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-  rel="stylesheet"
-/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/formularios.css') }}?v={{ static_version }}">
 {% endblock %} {% block content %}
 
-<main class="loan-container">
+<div class="loan-container">
   {% from "_mensajes_flash.html" import mostrar_mensajes %} {{
   mostrar_mensajes() }}
 
   <!-- Header -->
-  <div class="loan-header premium-header-layout animate-in">
-    <div class="premium-header-icon icon-premium animate-in">
-      <span class="material-symbols-outlined">edit_document</span>
+  <div class="loan-header premium-header-layout">
+    <div class="premium-header-icon icon-premium">
+      <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z" /><path d="M14 3v5h5M8 13h6M8 17h4" /><path d="m16 16 4-4 2 2-4 4-3 1z" /></svg></span>
     </div>
-    <div class="animate-in">
+    <div>
       <h1 class="loan-title" style="margin-bottom: 0">
         Editar Préstamo #{{ prestamo[0] }}
       </h1>
@@ -37,14 +29,14 @@ block head %}
 
   <div class="loan-grid">
     <!-- LEFT COLUMN: FORM -->
-    <div class="loan-form-card animate-in">
+    <div class="loan-form-card">
       <form method="post" autocomplete="off" id="loanForm" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
         <!-- Section 1: Client Info -->
         <div class="loan-fields-group">
           <h3 class="loan-section-title">
-            <span class="material-symbols-outlined">person</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3" /><path d="M4 21a8 8 0 0 1 16 0" /></svg></span>
             Información del Cliente
           </h3>
 
@@ -68,7 +60,7 @@ block head %}
         <!-- Section 2: Loan Details -->
         <div class="loan-fields-group">
           <h3 class="loan-section-title">
-            <span class="material-symbols-outlined">payments</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
             Detalles del Préstamo
           </h3>
 
@@ -78,9 +70,7 @@ block head %}
                 >Monto del Préstamo</label
               >
               <div class="menu-field-wrapper">
-                <span class="material-symbols-outlined loan-field-icon left"
-                  >attach_money</span
-                >
+                <span class="material-symbols-outlined loan-field-icon left" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
                 <input
                   type="number"
                   id="monto"
@@ -99,9 +89,7 @@ block head %}
                 >Tasa de Interés %</label
               >
               <div class="menu-field-wrapper">
-                <span class="material-symbols-outlined loan-field-icon right"
-                  >percent</span
-                >
+                <span class="material-symbols-outlined loan-field-icon right" aria-hidden="true"><span class="form-inline-percent">%</span></span>
                 <input
                   type="number"
                   id="interes"
@@ -153,7 +141,7 @@ block head %}
         <!-- Section 3: Payment Terms -->
         <div class="loan-fields-group">
           <h3 class="loan-section-title">
-            <span class="material-symbols-outlined">update</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.8-4L3 10" /><path d="M3 4v6h6M4 13a8 8 0 0 0 14.8 4L21 14" /><path d="M21 20v-6h-6" /></svg></span>
             Términos de Pago
           </h3>
 
@@ -163,9 +151,7 @@ block head %}
                 >Frecuencia de Pago</label
               >
               <div class="menu-field-wrapper">
-                <span class="material-symbols-outlined loan-field-icon right"
-                  >expand_more</span
-                >
+                <span class="material-symbols-outlined loan-field-icon right" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
                 <select
                   id="frecuencia"
                   name="frecuencia"
@@ -191,9 +177,11 @@ block head %}
                   type="number"
                   id="cuotas"
                   name="cuotas"
-                  class="loan-input"
-                  placeholder="Ej: 12 (Vacío = solo interés)"
-                  min="0"
+                   class="loan-input"
+                   placeholder="Ej: 12 (Vacío = solo interés)"
+                   min="0"
+                   max="360"
+                   step="1"
                   value="{{ request.form.cuotas if request.form.cuotas is defined else (prestamo[5] or '') }}"
                 />
               </div>
@@ -217,12 +205,12 @@ block head %}
         </div>
 
         <!-- Actions -->
-        <div class="loan-actions animate-in">
+        <div class="loan-actions">
           <a href="{{ url_for('dashboard.index') }}" class="btn-cancel"
             >Cancelar</a
           >
           <button type="submit" class="btn-register btn-shimmer">
-            <span class="material-symbols-outlined">save</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l2 2v16H5z" /><path d="M8 3v6h8V3M8 21v-7h8v7" /></svg></span>
             Guardar Cambios
           </button>
         </div>
@@ -230,7 +218,7 @@ block head %}
     </div>
 
     <!-- RIGHT COLUMN: SUMMARY WIDGET -->
-    <div class="loan-summary-column animate-in">
+    <div class="loan-summary-column">
       <div class="loan-summary-card">
         <div class="summary-header">
           <h3>Resumen del Préstamo</h3>
@@ -238,9 +226,9 @@ block head %}
         </div>
 
         <!-- Payment Highlight -->
-        <div class="payment-highlight dark-always animate-in">
+        <div class="payment-highlight dark-always">
           <div class="payment-glow"></div>
-          <p class="payment-label">Cuota Estimada</p>
+          <p class="payment-label">Primera cuota</p>
           <div class="payment-amount value-premium">
             <span class="currency">$</span>
             <span id="summary-payment" class="kpi-value">0.00</span>
@@ -249,14 +237,14 @@ block head %}
 
         <!-- Breakdown -->
         <div class="summary-breakdown">
-          <div class="breakdown-row animate-in">
+          <div class="breakdown-row">
             <div class="breakdown-label">
               <div class="dot capital"></div>
               <span class="breakdown-text">Capital Total</span>
             </div>
             <span class="breakdown-value" id="summary-capital">$0.00</span>
           </div>
-          <div class="breakdown-row animate-in">
+          <div class="breakdown-row">
             <div class="breakdown-label">
               <div class="dot interest"></div>
               <span class="breakdown-text">Interés Estimado</span>
@@ -265,15 +253,15 @@ block head %}
               >+$0.00</span
             >
           </div>
-          <div class="breakdown-row total-row animate-in">
+          <div class="breakdown-row total-row">
             <span class="label">Total a Pagar</span>
             <span class="value" id="summary-total">$0.00</span>
           </div>
         </div>
 
         <!-- Info Box -->
-        <div class="info-box animate-in">
-          <span class="material-symbols-outlined">info</span>
+        <div class="info-box">
+          <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg></span>
           <p class="info-text">
             Esta es una simulación basada en los nuevos datos. Los abonos
             anteriores no se recalcularán automáticamente.
@@ -282,7 +270,7 @@ block head %}
       </div>
     </div>
   </div>
-</main>
+</div>
 
 <script>
   document.addEventListener("DOMContentLoaded", function () {
@@ -312,10 +300,10 @@ block head %}
       const monto = parseFloat(inputs.monto.value) || 0;
       const tasaMensual = parseFloat(inputs.interes.value) || 0;
       const cuotasInput = inputs.cuotas.value.trim();
-      const cuotas = parseInt(cuotasInput) || 0;
+      const cuotas = Number(cuotasInput) || 0;
 
-      // Si no hay monto o tasa, no calculamos nada
-      if (monto === 0 || tasaMensual === 0) {
+      // Sin monto o con cuotas inválidas no se puede proyectar.
+      if (monto === 0 || !Number.isInteger(cuotas) || cuotas < 0 || cuotas > 360) {
         updateDisplay(0, monto, 0, 0);
         return;
       }
@@ -324,26 +312,27 @@ block head %}
       let totalInteres = 0;
       let totalPagar = 0;
 
-      // Lógica de cálculo
+      // Capital constante e interés sobre el saldo pendiente.
       if (cuotas > 0) {
-        let periodosPorMes = 1;
-        if (inputs.frecuencia.value === "quincenal") periodosPorMes = 2;
+        const periodosPorMes = inputs.frecuencia.value === "quincenal" ? 2 : 1;
+        const tasaPeriodo = tasaMensual / 100 / periodosPorMes;
+        const capitalFijo = Math.round((monto / cuotas + Number.EPSILON) * 100) / 100;
+        let saldo = Math.round((monto + Number.EPSILON) * 100) / 100;
 
-        let r = tasaMensual / 100 / periodosPorMes;
-        let n = cuotas;
+        for (let numero = 1; numero <= cuotas; numero++) {
+          const interes = Math.round((saldo * tasaPeriodo + Number.EPSILON) * 100) / 100;
+          const capital = numero === cuotas ? saldo : Math.min(capitalFijo, saldo);
+          const cuota = Math.round((capital + interes + Number.EPSILON) * 100) / 100;
 
-        if (r > 0) {
-          pagoPeriodico =
-            (monto * (r * Math.pow(1 + r, n))) / (Math.pow(1 + r, n) - 1);
-          totalPagar = pagoPeriodico * n;
-          totalInteres = totalPagar - monto;
-        } else {
-          pagoPeriodico = monto / n;
-          totalPagar = monto;
-          totalInteres = 0;
+          if (numero === 1) pagoPeriodico = cuota;
+          totalInteres += interes;
+          saldo = Math.round((saldo - capital + Number.EPSILON) * 100) / 100;
         }
+        totalInteres = Math.round((totalInteres + Number.EPSILON) * 100) / 100;
+        totalPagar = Math.round((monto + totalInteres + Number.EPSILON) * 100) / 100;
       } else {
-        pagoPeriodico = 0;
+        const periodosPorMes = inputs.frecuencia.value === "quincenal" ? 2 : 1;
+        pagoPeriodico = Math.round((monto * tasaMensual / 100 / periodosPorMes + Number.EPSILON) * 100) / 100;
         totalInteres = 0;
         totalPagar = monto;
       }

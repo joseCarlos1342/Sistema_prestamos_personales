@@ -1,30 +1,22 @@
 {% extends "base.html" %} {% block title %}Registrar Abono{% endblock %} {%
 block head %}
-<!-- Custom Design for Payment Page -->
 <link
   rel="stylesheet"
   href="{{ static_asset('css/pages/abonar.css') }}?v={{ static_version }}"
 />
-<link
-  href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-  rel="stylesheet"
-/>
-<link
-  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-  rel="stylesheet"
-/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/formularios.css') }}?v={{ static_version }}">
 {% endblock %} {% block content %}
 
-<main class="pay-container">
+<div class="pay-container">
   {% from "_mensajes_flash.html" import mostrar_mensajes %} {{
   mostrar_mensajes() }}
 
   <!-- Header -->
-  <div class="pay-header premium-header-layout animate-in">
-    <div class="premium-header-icon icon-premium animate-in">
-      <span class="material-symbols-outlined">payments</span>
+  <div class="pay-header premium-header-layout">
+    <div class="premium-header-icon icon-premium">
+      <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
     </div>
-    <div class="animate-in">
+    <div>
       <h1 class="pay-title" style="margin-bottom: 0">Registrar Abono</h1>
       <p class="pay-subtitle">
         Busca un cliente y registra el pago para actualizar su saldo.
@@ -34,7 +26,7 @@ block head %}
 
   <div class="pay-grid">
     <!-- LEFT COLUMN: FORM -->
-    <div class="pay-form-card animate-in">
+    <div class="pay-form-card">
       <form
         method="post"
         autocomplete="off"
@@ -44,9 +36,9 @@ block head %}
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
         <!-- Search & Select Section -->
-        <div class="pay-fields-group animate-in">
+        <div class="pay-fields-group">
           <h3 class="pay-section-title">
-            <span class="material-symbols-outlined">person_search</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0M17 17l4 4M19 13a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" /></svg></span>
             Seleccionar Préstamo
           </h3>
 
@@ -55,7 +47,7 @@ block head %}
               >Buscar Cliente</label
             >
             <div class="search-input-wrapper">
-              <span class="material-symbols-outlined search-icon">search</span>
+              <span class="material-symbols-outlined search-icon" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></span>
               <input
                 type="text"
                 id="buscar_cliente"
@@ -72,9 +64,7 @@ block head %}
               >Préstamo Activo</label
             >
             <div class="input-wrapper">
-              <span class="material-symbols-outlined field-icon right"
-                >expand_more</span
-              >
+              <span class="material-symbols-outlined field-icon right" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
               <select
                 id="prestamo_id"
                 name="prestamo_id"
@@ -99,9 +89,9 @@ block head %}
         </div>
 
         <!-- Payment Details Section -->
-        <div class="pay-fields-group animate-in">
+        <div class="pay-fields-group">
           <h3 class="pay-section-title">
-            <span class="material-symbols-outlined">payments</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
             Detalles del Pago
           </h3>
 
@@ -109,9 +99,7 @@ block head %}
             <div>
               <label class="pay-field-label" for="monto">Monto Abonado</label>
               <div class="input-wrapper">
-                <span class="material-symbols-outlined field-icon left"
-                  >attach_money</span
-                >
+                <span class="material-symbols-outlined field-icon left" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span>
                 <input
                   type="number"
                   id="monto"
@@ -141,7 +129,7 @@ block head %}
           </div>
 
           <div class="payment-policy" aria-label="Política de aplicación del pago">
-            <span class="material-symbols-outlined">account_balance</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-5 9 5M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18" /></svg></span>
             <div>
               <strong>Aplicación automática</strong>
               <p>
@@ -153,7 +141,7 @@ block head %}
         </div>
 
         <!-- Notes Section -->
-        <div class="pay-fields-group animate-in">
+        <div class="pay-fields-group">
           <label class="pay-field-label" for="observaciones"
             >Observaciones (Opcional)</label
           >
@@ -168,12 +156,12 @@ block head %}
         </div>
 
         <!-- Actions -->
-        <div class="pay-actions animate-in">
+        <div class="pay-actions">
           <a href="{{ url_for('dashboard.index') }}" class="btn-cancel"
             >Cancelar</a
           >
           <button type="submit" class="btn-submit btn-shimmer" disabled>
-            <span class="material-symbols-outlined">save</span>
+            <span class="material-symbols-outlined" aria-hidden="true"><svg class="form-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l2 2v16H5z" /><path d="M8 3v6h8V3M8 21v-7h8v7" /></svg></span>
             Registrar Abono
           </button>
         </div>
@@ -181,18 +169,18 @@ block head %}
     </div>
 
     <!-- RIGHT COLUMN: SUMMARY WIDGET -->
-    <div class="pay-summary-column animate-in">
+    <div class="pay-summary-column">
       <div class="pay-summary-card">
         <div class="summary-header">
           <h3>Resumen del Préstamo</h3>
           <p>Estado actual del préstamo seleccionado.</p>
         </div>
 
-        <div id="summary-content" style="display: none" class="animate-in">
+        <div id="summary-content" style="display: none">
           <div class="client-name" id="summary-client">Cliente Ejemplo</div>
 
           <!-- Balance Box -->
-          <div class="balance-box animate-in">
+          <div class="balance-box">
             <div class="balance-glow"></div>
             <p class="balance-label">Saldo Actual</p>
             <div class="balance-amount value-premium-static">
@@ -227,7 +215,7 @@ block head %}
             </div>
           </div>
 
-          <div class="new-balance-preview animate-in">
+          <div class="new-balance-preview">
             <span class="new-balance-label">Saldo después del pago</span>
             <span class="new-balance-amount" id="summary-new-balance">---</span>
           </div>
@@ -240,45 +228,72 @@ block head %}
       </div>
     </div>
   </div>
-</main>
+</div>
 
 <script>
   document.addEventListener("DOMContentLoaded", function () {
+    const paymentForm = document.getElementById("paymentForm");
     const searchInput = document.getElementById("buscar_cliente");
     const selectElement = document.getElementById("prestamo_id");
     const montoInput = document.getElementById("monto");
+    const fechaInput = document.getElementById("fecha");
+    const submitButton = paymentForm.querySelector('button[type="submit"]');
+    const csrfToken = paymentForm.querySelector('[name="csrf_token"]').value;
 
-    // UI Elements for Summary
     const summaryContent = document.getElementById("summary-content");
     const summaryEmpty = document.getElementById("summary-empty");
     const summaryClient = document.getElementById("summary-client");
     const summaryBalance = document.getElementById("summary-balance");
     const summaryNewBalance = document.getElementById("summary-new-balance");
+    const previewStatus = document.getElementById("preview-status");
+    const previewFields = {
+      interestPending: document.getElementById("summary-interest-pending"),
+      capitalPending: document.getElementById("summary-capital-pending"),
+      appliedInterest: document.getElementById("summary-applied-interest"),
+      appliedCapital: document.getElementById("summary-applied-capital"),
+      appliedExtra: document.getElementById("summary-applied-extra"),
+    };
+    let previewTimer;
+    let previewController;
+    let latestPreview = null;
+    let latestPreviewKey = "";
 
-    // Store original options for filtering
     const allOptions = Array.from(selectElement.options).map((opt) => ({
-      value: opt.value,
-      text: opt.text,
-      balance: parseFloat(opt.getAttribute("data-balance") || 0),
-      client: opt.getAttribute("data-client") || "",
       element: opt,
     }));
 
-    // Search Logic
+    function formatMoney(value) {
+      return "$" + Number(value || 0).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+
+    function resetPreview() {
+      latestPreview = null;
+      latestPreviewKey = "";
+      submitButton.disabled = true;
+      Object.values(previewFields).forEach((field) => {
+        field.textContent = "---";
+      });
+      summaryNewBalance.textContent = "---";
+      previewStatus.textContent = "Ingrese un monto para calcular la distribución.";
+      previewStatus.className = "preview-status";
+    }
+
     searchInput.addEventListener("input", function () {
       const filter = this.value.toLowerCase().trim();
       selectElement.innerHTML = "";
 
-      const filtered = allOptions.filter((opt) =>
-        opt.text.toLowerCase().includes(filter),
+      const filtered = allOptions.filter(({ element }) =>
+        element.text.toLowerCase().includes(filter),
       );
 
-      filtered.forEach((opt) => {
-        selectElement.appendChild(opt.element);
+      filtered.forEach(({ element }) => {
+        selectElement.appendChild(element);
       });
 
       if (filtered.length > 0) {
-        // Solo auto-seleccionar si el usuario NO ha seleccionado nada manualmente o si la lista cambió
         selectElement.selectedIndex = 0;
         updateSummary();
       } else {
@@ -287,7 +302,6 @@ block head %}
       }
     });
 
-    // Summary Update Logic
     function updateSummary() {
       const selectedOption = selectElement.options[selectElement.selectedIndex];
 
@@ -300,347 +314,134 @@ block head %}
       summaryContent.style.display = "block";
       summaryEmpty.style.display = "none";
 
-      // Robust parsing of balance
-      let rawBalance = selectedOption.getAttribute("data-balance");
-      console.log("[Debug] Selected Option:", selectedOption.text);
-      console.log("[Debug] Raw Data-Balance:", rawBalance);
-
-      // Handle potential formatting issues (though python float shouldn't have commas)
-      if (typeof rawBalance === "string") {
-        rawBalance = rawBalance.replace(/,/g, "");
-      }
-
-      const balance = parseFloat(rawBalance) || 0;
+      const balance = Number(selectedOption.getAttribute("data-balance")) || 0;
       const client = selectedOption.getAttribute("data-client") || "Cliente";
 
-      console.log("[Debug] Parsed Balance:", balance);
-
       summaryClient.textContent = client;
-
-      // GSAP Counter Animation - DISABLED LOCALLY TO PREVENT BUGS
-      summaryBalance.textContent = balance.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-
-      updateNewBalance(balance);
+      summaryBalance.textContent = formatMoney(balance).slice(1);
+      resetPreview();
+      schedulePreview();
     }
 
-    function updateNewBalance(currentBalance) {
-      const payment = parseFloat(montoInput.value) || 0;
-      const newBal = currentBalance - payment;
-
-      if (payment > 0) {
-        summaryNewBalance.textContent =
-          "$" +
-          newBal.toLocaleString("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          });
-        if (newBal < 0) {
-          summaryNewBalance.classList.add("amount-negative");
-          summaryNewBalance.classList.remove("amount-positive");
-        } else {
-          summaryNewBalance.classList.remove("amount-negative");
-          summaryNewBalance.classList.add("amount-positive");
-        }
-      } else {
-        summaryNewBalance.textContent = "---";
-        summaryNewBalance.classList.remove("amount-negative");
-        summaryNewBalance.classList.remove("amount-positive");
-      }
-    }
-
-    // Listeners
-    selectElement.addEventListener("change", updateSummary);
-    montoInput.addEventListener("input", () => {
-      const selectedOption = selectElement.options[selectElement.selectedIndex];
-      if (selectedOption) {
-        const balance = parseFloat(
-          selectedOption.getAttribute("data-balance") || 0,
-        );
-        updateNewBalance(balance);
-      }
-    });
-
-    // Init
-    if (selectElement.options.length > 0) {
-      updateSummary();
-    }
-
-    // ==================================================================
-    // OFFLINE FUNCTIONALITY
-    // ==================================================================
-
-    const paymentForm = document.getElementById("paymentForm");
-
-    // Función para mostrar aviso de modo offline
-    function showOfflineNotice() {
-      if (document.querySelector(".offline-notice")) return;
-
-      const notice = document.createElement("div");
-      notice.className = "offline-notice";
-      notice.innerHTML = `
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="1" y1="1" x2="23" y2="23"/>
-                    <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
-                    <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
-                    <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
-                    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
-                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
-                    <circle cx="12" cy="20" r="1"/>
-                </svg>
-                <span><strong>Sin conexión:</strong> Para registrar un abono necesita conexión a internet.</span>
-            `;
-
-      const header = document.querySelector(".pay-header");
-      if (header) {
-        header.after(notice);
-      }
-    }
-
-    function hideOfflineNotice() {
-      const notices = document.querySelectorAll(".offline-notice");
-      notices.forEach((n) => n.remove());
-    }
-
-    // Cargar préstamos desde IndexedDB cuando está offline
-    async function loadOfflineLoans() {
-      if (typeof OfflineStore === "undefined") {
-        console.warn("[Offline] OfflineStore no disponible");
-        return;
-      }
-
-      try {
-        const loans = await OfflineStore.getLoans();
-
-        if (loans.length === 0) {
-          console.log("[Offline] No hay préstamos en cache local");
-          return;
-        }
-
-        console.log(`[Offline] Cargando ${loans.length} préstamos desde cache`);
-
-        // Limpiar select y repoblar con datos offline
-        selectElement.innerHTML = "";
-        allOptions.length = 0;
-
-        loans.forEach((loan) => {
-          if (loan.saldo_pendiente > 0) {
-            const option = document.createElement("option");
-            option.value = loan.id;
-            option.setAttribute("data-balance", loan.saldo_pendiente);
-            option.setAttribute("data-client", loan.nombre_cliente);
-            option.textContent = `${loan.nombre_cliente} - Saldo: $${loan.saldo_pendiente.toLocaleString()} (ID: ${loan.id})`;
-            selectElement.appendChild(option);
-
-            allOptions.push({
-              value: loan.id,
-              text: option.textContent,
-              balance: loan.saldo_pendiente,
-              client: loan.nombre_cliente,
-              element: option,
-            });
-          }
-        });
-
-        if (selectElement.options.length > 0) {
-          updateSummary();
-        }
-      } catch (error) {
-        console.error("[Offline] Error cargando préstamos:", error);
-      }
-    }
-
-    // Variable para controlar estado offline verificado
-    let isVerifiedOffline = false;
-
-    // Función REAL para verificar conexión (hace un fetch)
-    async function checkRealConnection() {
-      try {
-        const response = await fetch("/api/ping", {
-          method: "GET",
-          cache: "no-store",
-          headers: { "Cache-Control": "no-cache" },
-        });
-
-        if (response.ok) {
-          console.log("[Offline Form] Conexión REAL verificada");
-          isVerifiedOffline = false;
-          hideOfflineNotice();
-          if (paymentForm) paymentForm.classList.remove("form-offline-mode");
-          return true;
-        }
-      } catch (e) {
-        console.log("[Offline Form] Sin conexión REAL:", e.message);
-        isVerifiedOffline = true;
-        showOfflineNotice();
-        if (paymentForm) paymentForm.classList.add("form-offline-mode");
-        loadOfflineLoans();
-        return false;
-      }
-      return false;
-    }
-
-    // Listeners de conexión - re-verificar cuando cambie
-    window.addEventListener("online", () =>
-      setTimeout(checkRealConnection, 500),
-    );
-    window.addEventListener("offline", () => {
-      isVerifiedOffline = true;
-      showOfflineNotice();
-      if (paymentForm) paymentForm.classList.add("form-offline-mode");
-      loadOfflineLoans();
-    });
-
-    // Limpiar cualquier barra residual y verificar conexión real
-    hideOfflineNotice();
-    if (paymentForm) paymentForm.classList.remove("form-offline-mode");
-    checkRealConnection();
-
-    // Los abonos requieren conexión para evitar duplicados o saldos parciales.
-    paymentForm.addEventListener("submit", function (event) {
-      if (!navigator.onLine) {
-        event.preventDefault();
-        alert("Para registrar un abono necesita conexión a internet.");
-      }
-    });
-  });
-</script>
-
-<script>
-  document.addEventListener("DOMContentLoaded", function () {
-    const form = document.getElementById("paymentForm");
-    const loanSelect = document.getElementById("prestamo_id");
-    const amountInput = document.getElementById("monto");
-    const dateInput = document.getElementById("fecha");
-    const submitButton = form.querySelector('button[type="submit"]');
-    const csrfToken = form.querySelector('[name="csrf_token"]').value;
-    const status = document.getElementById("preview-status");
-    const fields = {
-      interestPending: document.getElementById("summary-interest-pending"),
-      capitalPending: document.getElementById("summary-capital-pending"),
-      appliedInterest: document.getElementById("summary-applied-interest"),
-      appliedCapital: document.getElementById("summary-applied-capital"),
-      appliedExtra: document.getElementById("summary-applied-extra"),
-    };
-    let timer;
-    let requestController;
-    let currentPreviewKey = "";
-    let latestPreview = null;
-
-    const money = (value) => `$${Number(value || 0).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
-    const previewKey = () => [loanSelect.value, amountInput.value, dateInput.value].join("|");
-
-    function resetPreview(message = "Ingrese un monto para calcular la distribución.") {
-      latestPreview = null;
-      currentPreviewKey = "";
-      submitButton.disabled = true;
-      Object.values(fields).forEach((field) => { field.textContent = "---"; });
-      document.getElementById("summary-new-balance").textContent = "---";
-      status.textContent = message;
-      status.className = "preview-status";
-    }
-
-    function renderPreview(preview, key) {
-      if (key !== previewKey()) return;
+    function renderPreview(preview, requestKey) {
       latestPreview = preview;
-      currentPreviewKey = key;
+      latestPreviewKey = requestKey;
       submitButton.disabled = false;
-      fields.interestPending.textContent = money(preview.interes_pendiente);
-      fields.capitalPending.textContent = money(preview.capital_pendiente);
-      fields.appliedInterest.textContent = money(preview.interes);
-      fields.appliedCapital.textContent = money(preview.capital);
-      fields.appliedExtra.textContent = money(preview.interes_extra);
-      document.getElementById("summary-new-balance").textContent = money(preview.saldo_final);
+      summaryBalance.textContent = formatMoney(preview.saldo_inicial).slice(1);
+      previewFields.interestPending.textContent = formatMoney(preview.interes_pendiente);
+      previewFields.capitalPending.textContent = formatMoney(preview.capital_pendiente);
+      previewFields.appliedInterest.textContent = formatMoney(preview.interes);
+      previewFields.appliedCapital.textContent = formatMoney(preview.capital);
+      previewFields.appliedExtra.textContent = formatMoney(preview.interes_extra);
+      summaryNewBalance.textContent = formatMoney(preview.saldo_final);
+      summaryNewBalance.className = "new-balance-amount amount-positive";
+
       if (preview.interes_extra > 0) {
-        status.textContent = "El sobrepago se guardará como excedente registrado.";
-        status.className = "preview-status preview-status-extra";
+        previewStatus.textContent =
+          "El sobrepago se guardará como excedente y el préstamo quedará saldado.";
+        previewStatus.className = "preview-status preview-status-extra";
       } else {
-        status.textContent = "Distribución calculada automáticamente.";
-        status.className = "preview-status preview-status-ready";
+        previewStatus.textContent = "Distribución calculada por el sistema.";
+        previewStatus.className = "preview-status preview-status-ready";
       }
     }
 
-    async function loadPreview() {
-      const key = previewKey();
-      if (!loanSelect.value || !amountInput.value || Number(amountInput.value) <= 0 || !dateInput.value) {
+    async function requestPreview() {
+      const prestamoId = selectElement.value;
+      const monto = montoInput.value;
+      const fecha = fechaInput.value;
+      const requestKey = currentPreviewKey();
+      if (!prestamoId || !monto || Number(monto) <= 0 || !fecha) {
         resetPreview();
         return;
       }
-      if (requestController) requestController.abort();
-      requestController = new AbortController();
+
+      if (previewController) previewController.abort();
+      previewController = new AbortController();
       latestPreview = null;
-      currentPreviewKey = "";
+      latestPreviewKey = "";
       submitButton.disabled = true;
-      status.textContent = "Calculando distribución...";
-      status.className = "preview-status preview-status-loading";
+      previewStatus.textContent = "Calculando distribución...";
+      previewStatus.className = "preview-status preview-status-loading";
+
       try {
-        const response = await fetch(form.dataset.previewUrl, {
+        const response = await fetch(paymentForm.dataset.previewUrl, {
           method: "POST",
           credentials: "same-origin",
-          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
           body: JSON.stringify({
-            prestamo_id: loanSelect.value,
-            monto: amountInput.value,
-            fecha: dateInput.value,
+            prestamo_id: prestamoId,
+            monto: monto,
+            fecha: fecha,
           }),
-          signal: requestController.signal,
+          signal: previewController.signal,
         });
         const contentType = response.headers.get("content-type") || "";
-        const payload = contentType.includes("application/json") ? await response.json() : {};
+        const payload = contentType.includes("application/json")
+          ? await response.json()
+          : {};
         if (!response.ok || !payload.success) {
-          throw new Error(payload.error || "No se pudo calcular el abono.");
+          throw new Error(
+            payload.error || "No se pudo calcular el abono. Recargue la página.",
+          );
         }
-        renderPreview(payload.preview, key);
+        if (requestKey !== currentPreviewKey()) return;
+        renderPreview(payload.preview, requestKey);
       } catch (error) {
         if (error.name === "AbortError") return;
-        resetPreview(error.message);
+        resetPreview();
+        previewStatus.textContent = error.message;
+        previewStatus.className = "preview-status preview-status-error";
       }
     }
 
     function schedulePreview() {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(loadPreview, 250);
+      window.clearTimeout(previewTimer);
+      previewTimer = window.setTimeout(requestPreview, 250);
     }
 
-    loanSelect.addEventListener("change", schedulePreview);
-    amountInput.addEventListener("input", schedulePreview);
-    dateInput.addEventListener("change", schedulePreview);
-    schedulePreview();
+    function currentPreviewKey() {
+      return [selectElement.value, montoInput.value, fechaInput.value].join("|");
+    }
 
-    form.addEventListener("submit", function (event) {
+    selectElement.addEventListener("change", updateSummary);
+    montoInput.addEventListener("input", schedulePreview);
+    fechaInput.addEventListener("change", schedulePreview);
+
+    if (selectElement.options.length > 0) updateSummary();
+
+    paymentForm.addEventListener("submit", function (event) {
       if (!navigator.onLine) {
         event.preventDefault();
         alert("Para registrar un abono necesita conexión a internet.");
         return;
       }
-      if (!latestPreview || currentPreviewKey !== previewKey()) {
+      if (!latestPreview || latestPreviewKey !== currentPreviewKey()) {
         event.preventDefault();
-        status.textContent = "Espere a que el sistema confirme la distribución del pago.";
-        status.className = "preview-status preview-status-error";
+        previewStatus.textContent =
+          "Espere a que el sistema confirme la distribución del pago.";
+        previewStatus.className = "preview-status preview-status-error";
         schedulePreview();
         return;
       }
-      if (latestPreview.interes_extra > 0 && !window.confirm(
-        `Este pago incluye ${money(latestPreview.interes_extra)} de excedente. ¿Desea registrarlo?`
-      )) {
+      if (
+        latestPreview.interes_extra > 0 &&
+        !window.confirm(
+          `Este pago incluye ${formatMoney(latestPreview.interes_extra)} de excedente. ¿Desea registrarlo?`,
+        )
+      ) {
         event.preventDefault();
         return;
       }
       submitButton.disabled = true;
-      submitButton.querySelector("span").textContent = "progress_activity";
+      submitButton.classList.add("is-submitting");
     });
   });
 </script>
 
 {% endblock %}
 
-{% block scripts %}
-<script
-  src="{{ url_for('static', filename='js/core/offline-store.js') }}?v={{ static_version }}"
-></script>
-{% endblock %}
+{% block scripts %}{% endblock %}

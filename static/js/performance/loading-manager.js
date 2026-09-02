@@ -91,6 +91,7 @@ class LoadingManager {
         const container = document.createElement('div');
         container.id = this.toastContainerId;
         container.className = 'toast-container';
+        container.setAttribute('role', 'status');
         container.setAttribute('aria-live', 'polite');
         container.setAttribute('aria-label', 'Notifications');
 
