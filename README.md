@@ -119,9 +119,13 @@ cd /home/TuUsuario/Sistema_prestamos_personales && /home/TuUsuario/.local/bin/py
     ```
 
 6.  **Iniciar Servidor:**
-    ```bash
-    python app.py
-    ```
+     ```bash
+     .venv/bin/python scripts/start_dev.py
+     ```
+
+     El lanzador prepara el entorno de desarrollo, libera el puerto 5000 si
+     está ocupado, inicia Flask y verifica `/api/ping` antes de terminar.
+     Para ejecutarlo en primer plano usa `--foreground`.
 
 ### WSGI en PythonAnywhere
 
