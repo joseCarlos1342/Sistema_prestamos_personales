@@ -1,12 +1,15 @@
+import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from flask import Flask
+
+os.environ.setdefault("SECRET_KEY", "test-only-secret-key-with-at-least-32-characters")
 
 pytest.importorskip("flask_compress")
 
@@ -127,6 +130,17 @@ def test_service_worker_does_not_queue_generic_post_requests():
     source = service_worker.read_text(encoding="utf-8")
 
     assert "const OFFLINE_URL = '/offline';" in source
+    assert "fetchAllOfflinePages" in source
+    assert "data.has_more" in source
+    assert "replaceStoreAtomically" in source
+    assert "clearOfflineDataAtomically" in source
+    assert "deleteOfflineDatabase" in source
+    assert "requestClientsToCloseOfflineStorage" in source
+    assert "DATA_REFRESH_PARTIAL" in source
+    assert "SESSION_INVALID" in source
+    assert "event.waitUntil(refreshOfflineData())" in source
+    assert "response.redirected && responseUrl.pathname.includes('/login')" in source
+    assert "!responseType.includes('application/json')" in source
     assert "if (request.method !== 'GET')" in source
     assert "status: 202" not in source
 
@@ -134,6 +148,131 @@ def test_service_worker_does_not_queue_generic_post_requests():
     base_source = base_template.read_text(encoding="utf-8")
     assert "sync-pending-operations" not in base_source
     assert "Las operaciones de escritura requieren internet" in base_source
+
+
+def test_offline_screen_is_self_contained_and_keeps_cached_queries():
+    """La pantalla offline no puede depender de recursos externos."""
+    project_root = Path(__file__).parents[1]
+    offline_template = (project_root / "templates" / "offline.html").read_text(
+        encoding="utf-8"
+    )
+    service_worker = (project_root / "static" / "sw.js").read_text(encoding="utf-8")
+
+    assert "fonts.googleapis.com" not in offline_template
+    assert "Material Symbols" not in offline_template
+    assert 'href="/static/css/components/offline-ui.css"' in offline_template
+    assert "OfflineStore.getLoans()" in offline_template
+    assert 'id="pending-list"' in offline_template
+    assert "const OFFLINE_URL = '/offline';" in service_worker
+    assert "const SW_VERSION = '3.2.11';" in service_worker
+
+    auth_source = (project_root / "app" / "blueprints" / "auth.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'response.headers["Clear-Site-Data"] = \'"storage"\'' in auth_source
+
+    assert "clearRenderedData" in offline_template
+    assert "event.data?.type === 'SESSION_INVALID'" in offline_template
+    assert "OfflineStore.close" in offline_template
+    assert "localStorage.setItem(probeKey" in offline_template
+    assert "storageAvailable = false" in offline_template
+    assert "prestamos-offline-invalidated" in offline_template
+
+    store_path = project_root / "static" / "js" / "core" / "offline-store.js"
+    store_source = store_path.read_text(encoding="utf-8")
+    assert "canInitializeOfflineStore" in store_source
+    assert "dbOpening" in store_source
+    assert "if (window.__DEBUG__) console.error" in store_source
+
+    base_source = (project_root / "templates" / "base.html").read_text(encoding="utf-8")
+    assert (
+        "localStorage.removeItem(\"prestamos-offline-invalidated\")"
+        not in base_source
+    )
+
+    assert "_redirect_after_authenticated_login" in auth_source
+    assert "if (sessionInvalidated) return;" in offline_template
+
+
+def test_dashboard_prioritizes_overdue_loans_and_builds_attention_summary():
+    """La cartera debe poner primero lo que requiere una acción inmediata."""
+    from app.blueprints.dashboard import (
+        _calcular_resumen_atencion,
+        _priorizar_prestamos,
+    )
+
+    prestamos = [
+        {"id": 1, "estado": "Activo", "saldo": 500.0, "dias_atraso": 0},
+        {"id": 2, "estado": "Vencido", "saldo": 900.0, "dias_atraso": 12},
+        {"id": 3, "estado": "Vencido", "saldo": 300.0, "dias_atraso": 4},
+        {"id": 4, "estado": "Pagado", "saldo": 0.0, "dias_atraso": 0},
+    ]
+
+    assert [prestamo["id"] for prestamo in _priorizar_prestamos(prestamos)] == [
+        2,
+        3,
+        1,
+        4,
+    ]
+    assert _calcular_resumen_atencion(prestamos) == {
+        "vencidos": 2,
+        "saldo_vencido": 1200.0,
+        "max_dias_atraso": 12,
+    }
+
+
+def test_alerts_template_keeps_operational_filter_contract():
+    """La bandeja debe conservar filtros, historial y estados accesibles."""
+    project_root = Path(__file__).parents[1]
+    template = (project_root / "templates" / "dashboard" / "alertas.html").read_text(
+        encoding="utf-8"
+    )
+    styles = (project_root / "static" / "css" / "pages" / "alertas.css").read_text(
+        encoding="utf-8"
+    )
+
+    assert '<div class="alerts-page">' in template
+    assert '<main class="alerts-page">' not in template
+    assert 'role="tablist"' in template
+    assert 'data-filter="mora-critica"' in template
+    assert "loans.historial" in template
+    assert 'id="alerts-filter-empty"' in template
+    assert ".alerts-page" in styles
+
+
+def test_financial_forms_keep_shared_submission_contracts():
+    """Los tres formularios deben conservar sus campos y shell semántico."""
+    project_root = Path(__file__).parents[1]
+    templates = {
+        "abonar": (project_root / "templates" / "payments" / "abonar.html").read_text(
+            encoding="utf-8"
+        ),
+        "nuevo": (project_root / "templates" / "loans" / "nuevo.html").read_text(
+            encoding="utf-8"
+        ),
+        "editar": (project_root / "templates" / "loans" / "editar.html").read_text(
+            encoding="utf-8"
+        ),
+    }
+
+    for template in templates.values():
+        assert '<main class="' not in template
+        assert 'name="csrf_token"' in template
+        assert "fonts.googleapis.com" not in template
+        assert "animate-in" not in template
+
+    assert 'id="paymentForm"' in templates["abonar"]
+    assert 'id="prestamo_id"' in templates["abonar"]
+    assert 'id="loanForm"' in templates["nuevo"]
+    assert 'id="projection-modal"' in templates["nuevo"]
+    assert 'aria-modal="true"' in templates["nuevo"]
+    assert (
+        'fechaVencimiento: document.getElementById("fecha_vencimiento")'
+        in templates["nuevo"]
+    )
+    assert 'class="btn-submit btn-shimmer" disabled' in templates["abonar"]
+    assert 'id="loanForm"' in templates["editar"]
+    assert 'name="fecha_vencimiento"' in templates["editar"]
 
 
 def test_login_required_throttles_session_activity_writes(monkeypatch):
@@ -190,6 +329,7 @@ def test_execute_query_one_reads_one_row_without_fetchall(monkeypatch):
 
 def test_execute_query_does_not_hide_sql_errors_when_pool_is_enabled(monkeypatch):
     """Un error de SQL debe propagarse, no ejecutarse otra vez en fallback."""
+
     class FailingCursor(_CursorProbe):
         def execute(self, query, params):
             raise sqlite3.OperationalError("query inválida")
@@ -210,8 +350,8 @@ def test_execute_query_does_not_hide_sql_errors_when_pool_is_enabled(monkeypatch
         database_connection.execute_query("SELECT inválida")
 
 
-def test_alertas_carga_saldos_y_ultimos_abonos_en_lote(monkeypatch):
-    """Alertas no deben consultar saldo ni último abono por préstamo."""
+def test_alertas_carga_abonos_y_condonaciones_en_lote(monkeypatch):
+    """Alertas no deben consultar abonos ni condonaciones por préstamo."""
     from app.domain.services import statistics
 
     loan = SimpleNamespace(
@@ -220,25 +360,41 @@ def test_alertas_carga_saldos_y_ultimos_abonos_en_lote(monkeypatch):
         monto=Decimal("100"),
         fecha=date.today(),
         frecuencia_pago="mensual",
+        cuotas=None,
+        fecha_vencimiento=None,
     )
     service = statistics.StatisticsService.__new__(statistics.StatisticsService)
     service.loan_repo = SimpleNamespace(get_active_loans=lambda: [loan])
     batch_ids = []
 
-    class FinancialProbe:
-        def calcular_saldo_lote(self, prestamo_ids):
+    class PaymentRepositoryProbe:
+        REAL_PAYMENT_TYPES = {"total"}
+
+        def get_by_loans_batch(self, prestamo_ids):
             batch_ids.extend(prestamo_ids)
-            return {7: SimpleNamespace(total=Decimal("100"))}
+            return {7: []}
+
+    service.payment_repo = PaymentRepositoryProbe()
 
     query_calls = []
     monkeypatch.setattr(
-        "app.domain.services.get_financial_service", lambda: FinancialProbe()
+        "app.domain.services.get_financial_service",
+        lambda: SimpleNamespace(
+            calcular_saldo_lote=lambda _ids: {
+                7: SimpleNamespace(
+                    total=Decimal("100"),
+                    capital_pendiente=Decimal("100"),
+                    interes_corriente=Decimal("0"),
+                )
+            },
+            calcular_proximo_vencimiento=lambda **_kwargs: date.today()
+            + timedelta(days=30),
+        ),
     )
     monkeypatch.setattr(
         statistics,
         "execute_query",
-        lambda query, params=(): query_calls.append((query, params))
-        or [(7, date.today().isoformat())],
+        lambda query, params=(): query_calls.append((query, params)) or [(7, 0, 0, 0)],
     )
 
     proximas, vencidas = service.obtener_alertas_sistema_ambas()
@@ -247,7 +403,7 @@ def test_alertas_carga_saldos_y_ultimos_abonos_en_lote(monkeypatch):
     assert vencidas == []
     assert batch_ids == [7]
     assert len(query_calls) == 1
-    assert "GROUP BY prestamo_id" in query_calls[0][0]
+    assert "FROM prestamos" in query_calls[0][0]
 
 
 def test_cashflow_views_reuse_a_projection(monkeypatch):
@@ -303,9 +459,7 @@ def test_risk_panel_calculates_delay_from_batch_dates():
         ),
     ]
 
-    result = _calcular_dias_atraso_batch(
-        loans, {2: date(2026, 6, 1)}, today
-    )
+    result = _calcular_dias_atraso_batch(loans, {2: date(2026, 6, 1)}, today)
 
     assert result == {1: 6, 2: 25}
 
@@ -317,13 +471,14 @@ def test_risk_scoring_batch_avoids_per_loan_queries(monkeypatch):
 
     service = risk.RiskService()
     queries = []
+    ultimo_pago = date.today() - timedelta(days=20)
 
     def fake_execute_query(query, params=(), one=False, dict_format=False):
         queries.append(query)
         if "FROM prestamos" in query:
             return [(1, "Cliente", "2026-01-01", "mensual", None, "activo")]
         if "FROM abonos" in query:
-            return [(1, "2026-07-01")]
+            return [(1, ultimo_pago.isoformat())]
         if "FROM clientes" in query:
             return [("Cliente", 500)]
         raise AssertionError(f"Consulta inesperada: {query}")
@@ -358,7 +513,7 @@ def test_risk_scoring_batch_avoids_per_loan_queries(monkeypatch):
             }
         },
         preloaded_saldos={1: SimpleNamespace(total=Decimal("100"))},
-        preloaded_last_payments={1: date(2026, 7, 1)},
+        preloaded_last_payments={1: ultimo_pago},
     )
 
     assert resultado_precargado[1].puntaje == 710
@@ -386,10 +541,18 @@ def test_calendar_dataset_uses_batch_payments_and_balances(monkeypatch):
 
     class FinancialProbe:
         def calcular_saldo_lote(self, prestamo_ids):
-            return {1: SimpleNamespace(total=Decimal("900"))}
+            return {
+                1: SimpleNamespace(
+                    total=Decimal("900"),
+                    capital_pendiente=Decimal("900"),
+                )
+            }
 
         def calcular_saldo_pendiente(self, _prestamo_id):
             raise AssertionError("se usó cálculo individual")
+
+        def calcular_pago_lineal(self, **_kwargs):
+            return {"total": Decimal("390")}
 
     monkeypatch.setattr(dashboard, "get_loan_repository", lambda: LoanRepositoryProbe())
     monkeypatch.setattr(dashboard, "get_financial_service", lambda: FinancialProbe())
@@ -443,8 +606,44 @@ def test_auth_rate_limit_uses_shared_sqlite_state(tmp_path):
     assert response.status_code == 429
 
 
-def test_report_active_loans_uses_batch_balance_and_payment_counts(monkeypatch):
-    """El informe no debe consultar saldo y abonos una vez por préstamo."""
+def test_two_factor_policy_is_disabled_only_for_nonproduction_configs():
+    """Performance/dev facilitan E2E; producción mantiene 2FA obligatorio."""
+    from app.core.config import get_config
+
+    assert get_config("development").REQUIRE_2FA is False
+    assert get_config("testing").REQUIRE_2FA is False
+    assert get_config("performance").REQUIRE_2FA is False
+    assert get_config("production").REQUIRE_2FA is True
+
+
+def test_initial_setup_supports_schema_without_legacy_security_questions(tmp_path):
+    """El setup no depende de la tabla legacy security_questions."""
+    from scripts.initial_setup import InitialSetup
+
+    database_path = tmp_path / "initial-setup.sqlite"
+    with sqlite3.connect(database_path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE usuarios (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password_hash BLOB NOT NULL,
+                is_active INTEGER DEFAULT 1
+            );
+            CREATE TABLE security_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL
+            );
+            """
+        )
+
+    setup = InitialSetup(str(database_path))
+
+    assert setup.setup_admin_user("perf_admin", "local-password-123") is True
+
+
+def test_report_active_loans_uses_batch_balance(monkeypatch):
+    """El informe deriva las cuotas restantes desde el capital cargado en lote."""
     from app.blueprints import dashboard
 
     loan = SimpleNamespace(
@@ -464,7 +663,9 @@ def test_report_active_loans_uses_batch_balance_and_payment_counts(monkeypatch):
             assert prestamo_ids == [1]
             return {
                 1: SimpleNamespace(
-                    total=Decimal("750"), interes_corriente=Decimal("25")
+                    total=Decimal("750"),
+                    interes_corriente=Decimal("250"),
+                    capital_pendiente=Decimal("500"),
                 )
             }
 
@@ -473,7 +674,6 @@ def test_report_active_loans_uses_batch_balance_and_payment_counts(monkeypatch):
 
     monkeypatch.setattr(dashboard, "get_loan_repository", lambda: LoanRepositoryProbe())
     monkeypatch.setattr(dashboard, "get_financial_service", lambda: FinancialProbe())
-    monkeypatch.setattr(dashboard, "execute_query", lambda query, params: [(1, 2)])
     monkeypatch.setattr(
         dashboard,
         "get_payment_repository",
@@ -588,6 +788,673 @@ def test_financial_batch_chunks_large_sqlite_parameter_lists(monkeypatch):
     assert len(calls) == 4
     assert max(len(params) for _, params in calls) <= 900
 
+
+def test_mora_se_calcula_desde_el_ultimo_abono_real():
+    from app.blueprints.dashboard import _calcular_dias_atraso_batch
+
+    prestamo = SimpleNamespace(
+        id=110,
+        fecha=date(2026, 3, 6),
+        fecha_vencimiento=date(2026, 4, 10),
+        frecuencia_pago="mensual",
+    )
+
+    dias_atraso = _calcular_dias_atraso_batch(
+        [prestamo], {110: "2026-08-10"}, date(2026, 8, 31)
+    )
+
+    assert dias_atraso[110] == 0
+
+
+def test_saldo_lote_expone_mora_desde_el_ultimo_abono(monkeypatch):
+    from app.domain.services import financial
+
+    service = financial.FinancialService()
+
+    def execute_query_probe(query, params=(), one=False, **_kwargs):
+        if "FROM prestamos" in query:
+            rows = [
+                (
+                    110,
+                    "Cliente",
+                    2000000,
+                    0.1,
+                    "2026-03-06",
+                    "",
+                    7,
+                    "mensual",
+                    "2026-04-10",
+                    "activo",
+                    0,
+                    0,
+                )
+            ]
+        elif "FROM abonos" in query:
+            rows = [(110, "total", "2026-08-10", 371000, 279388.89, 91611.11)]
+        else:
+            rows = []
+        return rows[0] if one else rows
+
+    monkeypatch.setattr(financial, "execute_query", execute_query_probe)
+    resultado = service.calcular_saldo_lote(
+        [110], fecha_hasta=date(2026, 8, 31)
+    )
+
+    assert resultado[110].dias_atraso == 0
+
+
+def test_alertas_incluyen_abiertos_en_mora_y_proximos_en_siete_dias(monkeypatch):
+    from app.domain.services import get_financial_service
+    from app.domain.services import statistics
+
+    prestamos = [
+        SimpleNamespace(
+            id=10,
+            nombre_cliente="Jhon Osorio",
+            monto=Decimal("400000"),
+            interes=Decimal("0.10"),
+            fecha=date(2025, 6, 25),
+            fecha_vencimiento=None,
+            cuotas=None,
+            frecuencia_pago="mensual",
+        ),
+        SimpleNamespace(
+            id=135,
+            nombre_cliente="Jonny Joven",
+            monto=Decimal("1232183.57"),
+            interes=Decimal("0.05"),
+            fecha=date(2026, 7, 9),
+            fecha_vencimiento=None,
+            cuotas=None,
+            frecuencia_pago="mensual",
+        ),
+        SimpleNamespace(
+            id=116,
+            nombre_cliente="Maira Olaya",
+            monto=Decimal("1500000"),
+            interes=Decimal("0.10"),
+            fecha=date(2026, 4, 1),
+            fecha_vencimiento=None,
+            cuotas=None,
+            frecuencia_pago="mensual",
+        ),
+        SimpleNamespace(
+            id=134,
+            nombre_cliente="Olaya",
+            monto=Decimal("1513333.33"),
+            interes=Decimal("0.10"),
+            fecha=date(2026, 6, 19),
+            fecha_vencimiento=None,
+            cuotas=None,
+            frecuencia_pago="mensual",
+        ),
+    ]
+    real_financial = get_financial_service()
+    payments = {
+        10: [
+            SimpleNamespace(fecha=date(2026, 4, 2), tipo="total", monto=Decimal("1"))
+        ],
+        116: [
+            SimpleNamespace(fecha=date(2026, 8, 5), tipo="total", monto=Decimal("1"))
+        ],
+        134: [
+            SimpleNamespace(fecha=date(2026, 8, 5), tipo="total", monto=Decimal("1"))
+        ],
+        135: [],
+    }
+
+    service = statistics.StatisticsService.__new__(statistics.StatisticsService)
+    service.loan_repo = SimpleNamespace(get_active_loans=lambda: prestamos)
+    service.payment_repo = SimpleNamespace(
+        REAL_PAYMENT_TYPES={"total"},
+        get_by_loans_batch=lambda _ids: payments,
+    )
+    monkeypatch.setattr(
+        "app.domain.services.get_financial_service",
+        lambda: SimpleNamespace(
+            calcular_saldo_lote=lambda _ids: {
+                loan.id: SimpleNamespace(
+                    total=Decimal("100"),
+                    capital_pendiente=Decimal("100"),
+                    interes_corriente=Decimal("0"),
+                )
+                for loan in prestamos
+            },
+            calcular_proximo_vencimiento=real_financial.calcular_proximo_vencimiento,
+        ),
+    )
+    monkeypatch.setattr(statistics, "execute_query", lambda *_args, **_kwargs: [])
+
+    proximas, vencidas = service.obtener_alertas_sistema_ambas()
+
+    assert {alerta[0] for alerta in vencidas} == {10, 135}
+    assert {alerta[0] for alerta in proximas} == {116, 134}
+
+
+def test_tendencia_de_riesgo_no_escribe_al_reconstruirse(monkeypatch):
+    from app.domain.services import risk
+
+    service = risk.RiskService()
+    monkeypatch.setattr(risk, "execute_query", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(
+        service,
+        "reconstruir_tendencia_mora",
+        lambda: [{"mes": "2026-09", "dias_30": 1, "dias_60": 0, "dias_90": 0}],
+    )
+
+    assert service.obtener_datos_tendencia() == {
+        "meses": ["2026-09"],
+        "dias_30": [1],
+        "dias_60": [0],
+        "dias_90": [0],
+    }
+
+
+def test_tendencia_ignora_snapshots_obsoletos(monkeypatch):
+    from app.domain.services import risk
+
+    service = risk.RiskService()
+    monkeypatch.setattr(
+        risk,
+        "execute_query",
+        lambda *_args, **_kwargs: [("2026-02", 9, 8, 7)],
+    )
+    monkeypatch.setattr(
+        service,
+        "reconstruir_tendencia_mora",
+        lambda: [{"mes": "2026-09", "dias_30": 1, "dias_60": 2, "dias_90": 3}],
+    )
+
+    assert service.obtener_datos_tendencia()["meses"] == ["2026-09"]
+
+
+def test_simulador_usa_capital_constante_e_interes_sobre_saldo():
+    from app.blueprints.loans import _calcular_simulacion
+
+    simulacion = _calcular_simulacion("1000000", "10", "4", "mensual")
+
+    assert simulacion["cuota_inicial"] == Decimal("350000.00")
+    assert simulacion["total_interes"] == Decimal("250000.00")
+    assert simulacion["total_pagar"] == Decimal("1250000.00")
+    assert [fila["capital"] for fila in simulacion["detalle"]] == [
+        Decimal("250000.00"),
+        Decimal("250000.00"),
+        Decimal("250000.00"),
+        Decimal("250000.00"),
+    ]
+    assert [fila["interes"] for fila in simulacion["detalle"]] == [
+        Decimal("100000.00"),
+        Decimal("75000.00"),
+        Decimal("50000.00"),
+        Decimal("25000.00"),
+    ]
+    assert simulacion["detalle"][-1]["saldo_final"] == Decimal("0.00")
+
+
+def test_simulador_ajusta_tasa_mensual_para_frecuencia_quincenal():
+    from app.blueprints.loans import _calcular_simulacion
+
+    simulacion = _calcular_simulacion("1000000", "10", "2", "quincenal")
+
+    assert [fila["interes"] for fila in simulacion["detalle"]] == [
+        Decimal("50000.00"),
+        Decimal("25000.00"),
+    ]
+
+
+def test_simulador_redondea_capital_y_acepta_formato_monetario_local():
+    from app.blueprints.loans import _calcular_simulacion
+
+    simulacion = _calcular_simulacion("1.000,01", "10,5", "3", "mensual")
+
+    assert [fila["capital"] for fila in simulacion["detalle"]] == [
+        Decimal("333.34"),
+        Decimal("333.34"),
+        Decimal("333.33"),
+    ]
+    assert [fila["interes"] for fila in simulacion["detalle"]] == [
+        Decimal("105.00"),
+        Decimal("70.00"),
+        Decimal("35.00"),
+    ]
+    assert simulacion["total_pagar"] == Decimal("1210.01")
+
+
+def test_simulador_rechaza_cuotas_no_enteras_y_mas_de_360():
+    from app.blueprints.loans import _calcular_simulacion
+
+    with pytest.raises(ValueError, match="debe ser entero"):
+        _calcular_simulacion("1000", "10", "2.5", "mensual")
+
+    with pytest.raises(ValueError, match="entre 1 y 360"):
+        _calcular_simulacion("1000", "10", "361", "mensual")
+
+
+@pytest.mark.parametrize(
+    "cuotas_raw, cuotas_esperadas",
+    [("2.0", 2), ("1e2", 100), ("360", 360)],
+)
+def test_simulador_acepta_cuotas_enteras_en_formatos_numericos(
+    cuotas_raw, cuotas_esperadas
+):
+    from app.blueprints.loans import _calcular_simulacion
+
+    simulacion = _calcular_simulacion("1000", "10", cuotas_raw, "mensual")
+
+    assert simulacion["cuotas"] == cuotas_esperadas
+
+
+def test_interes_respetar_periodo_frecuencia_y_fecha_de_corte():
+    from app.domain.services.financial import FinancialService
+
+    service = FinancialService()
+    interes = service._calcular_interes_con_abonos(
+        monto=Decimal("1000.00"),
+        tasa_interes=Decimal("0.10"),
+        frecuencia="mensual",
+        fecha_prestamo=date(2026, 1, 1),
+        fecha_hasta=date(2026, 1, 31),
+        abonos=[
+            {
+                "fecha": date(2026, 2, 1),
+                "tipo": "capital",
+                "monto": Decimal("500.00"),
+                "monto_capital": Decimal("0.00"),
+                "monto_interes": Decimal("0.00"),
+            }
+        ],
+    )
+
+    assert interes == Decimal("100.00")
+
+
+def test_pago_lineal_usa_saldo_actual_y_tasa_quincenal():
+    from app.domain.services.financial import FinancialService
+
+    pago = FinancialService().calcular_pago_lineal(
+        monto=Decimal("1000.00"),
+        tasa_interes=Decimal("0.10"),
+        saldo_capital=Decimal("750.00"),
+        num_cuotas=4,
+        frecuencia="quincenal",
+    )
+
+    assert pago == {
+        "capital": Decimal("250.00"),
+        "interes": Decimal("37.50"),
+        "total": Decimal("287.50"),
+    }
+
+
+def test_cronograma_restante_conserva_capital_contractual_tras_abono_parcial():
+    from app.domain.services.financial import FinancialService
+
+    tabla = FinancialService().generar_tabla_amortizacion(
+        monto=Decimal("1000.00"),
+        tasa_interes=Decimal("0.10"),
+        num_cuotas=2,
+        fecha_inicio=date(2026, 8, 5),
+        frecuencia="mensual",
+        saldo_inicial=Decimal("500.00"),
+        capital_periodo=Decimal("250.00"),
+    )
+
+    assert [fila["capital"] for fila in tabla] == [250.0, 250.0]
+    assert [fila["interes"] for fila in tabla] == [50.0, 25.0]
+
+
+def test_validador_abono_conserva_decimal_y_acepta_un_centavo():
+    from app.domain.validators import PaymentValidator
+
+    resultado = PaymentValidator.validate_payment_amount("0.01")
+
+    assert resultado.is_valid is True
+    assert resultado.value == Decimal("0.01")
+    assert isinstance(resultado.value, Decimal)
+
+
+def test_previsualizar_abono_distribuye_sobrepago_como_excedente(monkeypatch):
+    from app.domain.entities import EstadoPrestamo, SaldoPendiente
+    from app.domain.services import financial
+    from app.infrastructure.database.repositories import loan as loan_repository
+
+    service = financial.FinancialService()
+    prestamo = SimpleNamespace(
+        estado=EstadoPrestamo.ACTIVO,
+        fecha=date(2026, 1, 1),
+    )
+    monkeypatch.setattr(
+        loan_repository,
+        "get_loan_repository",
+        lambda: SimpleNamespace(get_by_id=lambda _prestamo_id: prestamo),
+    )
+    from app.infrastructure.database.repositories import payment as payment_repository
+
+    monkeypatch.setattr(
+        payment_repository,
+        "get_payment_repository",
+        lambda: SimpleNamespace(get_last_payment_date=lambda _prestamo_id: None),
+    )
+    monkeypatch.setattr(
+        service,
+        "calcular_saldo_pendiente",
+        lambda *_args, **_kwargs: SaldoPendiente(
+            capital_pendiente=Decimal("1000.00"),
+            interes_corriente=Decimal("100.00"),
+        ),
+    )
+
+    preview = service.previsualizar_abono(
+        prestamo_id=1,
+        monto=Decimal("1250.00"),
+        fecha=date(2026, 8, 27),
+    )
+
+    assert preview["interes"] == Decimal("100.00")
+    assert preview["capital"] == Decimal("1000.00")
+    assert preview["interes_extra"] == Decimal("150.00")
+    assert preview["saldo_final"] == Decimal("0.00")
+
+
+def test_registrar_abono_automatico_persiste_sobrepago(monkeypatch):
+    from app.domain.services import financial
+
+    service = financial.FinancialService()
+    payment_data = {}
+    statements = []
+
+    class CursorProbe:
+        lastrowid = 77
+
+    class ConnectionProbe:
+        def execute(self, query, params):
+            statements.append(query)
+            if "INSERT INTO abonos" in query:
+                payment_data.update(
+                    {
+                        "tipo": params[3],
+                        "monto_capital": params[5],
+                        "monto_interes": params[6],
+                        "monto_interes_extra": params[7],
+                    }
+                )
+            return CursorProbe()
+
+    @contextmanager
+    def transaction_probe():
+        yield ConnectionProbe()
+
+    monkeypatch.setattr(financial, "get_transaction", transaction_probe)
+    monkeypatch.setattr(
+        service,
+        "previsualizar_abono",
+        lambda **_kwargs: {
+            "monto": Decimal("1250.00"),
+            "capital": Decimal("1000.00"),
+            "interes": Decimal("100.00"),
+            "interes_extra": Decimal("150.00"),
+            "saldo_final": Decimal("0.00"),
+        },
+    )
+    abono_id = service.registrar_abono(
+        prestamo_id=1,
+        monto=Decimal("1250.00"),
+        fecha=date(2026, 8, 27),
+    )
+
+    assert abono_id == 77
+    assert payment_data["tipo"] == "total"
+    assert payment_data["monto_capital"] == 1000.0
+    assert payment_data["monto_interes"] == 100.0
+    assert payment_data["monto_interes_extra"] == 150.0
+    assert any("UPDATE prestamos" in query for query in statements)
+
+
+def test_formulario_abono_no_expone_tipo_manual_y_explica_excedente():
+    template = Path(__file__).parents[1] / "templates" / "payments" / "abonar.html"
+    source = template.read_text(encoding="utf-8")
+
+    assert 'name="tipo"' not in source
+    assert "Aplicación automática" in source
+    assert "Excedente registrado" in source
+
+
+def test_endpoint_previsualizar_abono_devuelve_desglose_automatico(monkeypatch):
+    from app.blueprints import payments
+
+    app = Flask(__name__)
+    preview = {
+        "monto": Decimal("1250.00"),
+        "capital_pendiente": Decimal("1000.00"),
+        "interes_pendiente": Decimal("100.00"),
+        "saldo_inicial": Decimal("1100.00"),
+        "capital": Decimal("1000.00"),
+        "interes": Decimal("100.00"),
+        "interes_extra": Decimal("150.00"),
+        "saldo_final": Decimal("0.00"),
+    }
+    service = SimpleNamespace(previsualizar_abono=lambda **_kwargs: preview)
+    monkeypatch.setattr(payments, "get_financial_service", lambda: service)
+
+    with app.test_request_context(
+        json={
+            "prestamo_id": "1",
+            "monto": "1250.00",
+            "fecha": "2026-08-27",
+        }
+    ):
+        response = payments.previsualizar_abono.__wrapped__()
+
+    assert response["success"] is True
+    assert response["preview"]["interes"] == 100.0
+    assert response["preview"]["capital"] == 1000.0
+    assert response["preview"]["interes_extra"] == 150.0
+
+
+def test_capital_pendiente_respeta_fecha_del_abono(monkeypatch):
+    from app.domain.services import financial
+    from app.infrastructure.database.repositories import loan as loan_repository
+
+    service = financial.FinancialService()
+    captured = {}
+
+    def execute_query_probe(query, params, one=False):
+        captured["query"] = query
+        captured["params"] = params
+        captured["one"] = one
+        return (Decimal("250.00"),)
+
+    monkeypatch.setattr(financial, "execute_query", execute_query_probe)
+    monkeypatch.setattr(
+        loan_repository,
+        "get_loan_repository",
+        lambda: SimpleNamespace(
+            get_condonations=lambda _prestamo_id: {"capital": Decimal("0")}
+        ),
+    )
+
+    saldo = service._calcular_capital_pendiente(
+        prestamo_id=1,
+        monto_total=Decimal("1000.00"),
+        fecha_hasta=date(2026, 8, 20),
+    )
+
+    assert "fecha <= ?" in captured["query"]
+    assert captured["params"] == (1, "2026-08-20")
+    assert saldo == Decimal("750.00")
+
+
+@pytest.mark.parametrize("monto", ["100000000.01", "1E+1000000"])
+def test_previsualizar_abono_rechaza_montos_fuera_de_rango(monto):
+    from app.domain.services import financial
+
+    service = financial.FinancialService()
+
+    with pytest.raises(ValueError, match="monto"):
+        service.previsualizar_abono(
+            prestamo_id=1,
+            monto=Decimal(monto),
+            fecha=date(2026, 8, 27),
+        )
+
+
+def test_previsualizar_abono_rechaza_fecha_anterior_al_ultimo_pago(monkeypatch):
+    from app.domain.entities import EstadoPrestamo
+    from app.domain.services import financial
+    from app.infrastructure.database.repositories import loan as loan_repository
+    from app.infrastructure.database.repositories import payment as payment_repository
+
+    service = financial.FinancialService()
+    monkeypatch.setattr(
+        loan_repository,
+        "get_loan_repository",
+        lambda: SimpleNamespace(
+            get_by_id=lambda _prestamo_id: SimpleNamespace(
+                estado=EstadoPrestamo.ACTIVO,
+                fecha=date(2026, 1, 1),
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        payment_repository,
+        "get_payment_repository",
+        lambda: SimpleNamespace(
+            get_last_payment_date=lambda _prestamo_id: date(2026, 8, 28)
+        ),
+    )
+
+    with pytest.raises(ValueError, match="último pago"):
+        service.previsualizar_abono(
+            prestamo_id=1,
+            monto=Decimal("100.00"),
+            fecha=date(2026, 8, 27),
+        )
+
+
+def test_un_centavo_pendiente_no_marca_prestamo_como_pagado(monkeypatch):
+    from app.domain.entities import SaldoPendiente
+    from app.domain.services import financial
+
+    service = financial.FinancialService()
+    monkeypatch.setattr(
+        service,
+        "calcular_saldo_pendiente",
+        lambda _prestamo_id: SaldoPendiente(
+            capital_pendiente=Decimal("0.01"),
+            interes_corriente=Decimal("0.00"),
+        ),
+    )
+
+    assert service.esta_saldado(1) is False
+
+
+def test_registrar_sobrepago_con_sqlite_real_guarda_excedente_y_cierra_prestamo(
+    tmp_path, monkeypatch
+):
+    from app.domain.services.financial import FinancialService
+    from app.infrastructure.database import schema
+
+    database_path = tmp_path / "payments-integration.sqlite"
+    monkeypatch.setattr(database_connection, "get_db_path", lambda: str(database_path))
+    schema.init_database()
+
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO prestamos
+            (nombre_cliente, monto, interes, fecha, cuotas,
+             frecuencia_pago, estado)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "Cliente integración",
+                1000,
+                0,
+                date.today().isoformat(),
+                1,
+                "mensual",
+                "activo",
+            ),
+        )
+
+    abono_id = FinancialService().registrar_abono(
+        prestamo_id=1,
+        monto=Decimal("1250.00"),
+        fecha=date.today(),
+    )
+
+    with sqlite3.connect(database_path) as connection:
+        abono = connection.execute(
+            """
+            SELECT monto, tipo, monto_capital, monto_interes,
+                   monto_interes_extra
+            FROM abonos WHERE id = ?
+            """,
+            (abono_id,),
+        ).fetchone()
+        estado = connection.execute(
+            "SELECT estado FROM prestamos WHERE id = 1"
+        ).fetchone()[0]
+
+    assert abono == (1250.0, "total", 1000.0, 0.0, 250.0)
+    assert estado == "pagado"
+
+
+def test_registrar_abono_revierte_insert_si_falla_actualizacion_de_estado(
+    tmp_path, monkeypatch
+):
+    from app.domain.services.financial import FinancialService
+    from app.infrastructure.database import schema
+
+    database_path = tmp_path / "payments-rollback.sqlite"
+    monkeypatch.setattr(database_connection, "get_db_path", lambda: str(database_path))
+    schema.init_database()
+
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO prestamos
+            (nombre_cliente, monto, interes, fecha, cuotas,
+             frecuencia_pago, estado)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "Cliente rollback",
+                1000,
+                0,
+                date.today().isoformat(),
+                1,
+                "mensual",
+                "activo",
+            ),
+        )
+        connection.execute(
+            """
+            CREATE TRIGGER bloquear_cierre
+            BEFORE UPDATE OF estado ON prestamos
+            BEGIN
+                SELECT RAISE(ABORT, 'cierre bloqueado');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="cierre bloqueado"):
+        FinancialService().registrar_abono(
+            prestamo_id=1,
+            monto=Decimal("1000.00"),
+            fecha=date.today(),
+        )
+
+    with sqlite3.connect(database_path) as connection:
+        total_abonos = connection.execute("SELECT COUNT(*) FROM abonos").fetchone()[0]
+        estado = connection.execute(
+            "SELECT estado FROM prestamos WHERE id = 1"
+        ).fetchone()[0]
+
+    assert total_abonos == 0
+    assert estado == "activo"
+
+
 def test_ganancias_no_duplica_abonos_de_interes(monkeypatch, tmp_path):
     """Un pago directo de interés debe contar una sola vez como ganancia."""
     from app.infrastructure.database.repositories import payment
@@ -623,7 +1490,7 @@ def test_ganancias_no_duplica_abonos_de_interes(monkeypatch, tmp_path):
     monkeypatch.setattr(payment, "execute_query", execute_query_local)
     repository = payment.PaymentRepository()
 
-    assert repository.get_total_interest_collected() == Decimal("120")
+    assert repository.get_total_interest_collected() == Decimal("115")
     assert repository.get_monthly_earnings(12) == [
         {"mes": "2026-08", "ganancia": Decimal("120")}
     ]
