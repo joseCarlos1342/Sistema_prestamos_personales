@@ -81,6 +81,14 @@
                         <input type="text" id="username" name="username" required value="admin" placeholder="Nombre de usuario">
                         <p class="help-text">Puede personalizar el nombre del administrador principal.</p>
                     </div>
+
+                    {% if config.get('REQUIRE_2FA') %}
+                    <div class="form-group">
+                        <label for="setup_token">Token de configuración</label>
+                        <input type="password" id="setup_token" name="setup_token" required autocomplete="off">
+                        <p class="help-text">Token entregado por el administrador del despliegue.</p>
+                    </div>
+                    {% endif %}
                     
                     <div class="form-group password-field">
                         <label for="password">Nueva Contraseña</label>

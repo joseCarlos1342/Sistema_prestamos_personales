@@ -689,64 +689,60 @@ def login_required(f):
 
         # Verificar si la sesión sigue activa en la base de datos
         session_token = session.get("session_token")
-        if session_token:
-            try:
-                # Usar infraestructura core para verificar sesión
-                from app.infrastructure.database.connection import (
-                    execute_query,
-                    execute_write,
-                )
+        if not session_token:
+            session.clear()
+            flash("La sesión no es válida. Inicie sesión nuevamente.", "warning")
+            return redirect(url_for("auth.login"))
+        try:
+            # Usar infraestructura core para verificar sesión
+            from app.infrastructure.database.connection import (
+                execute_query,
+                execute_write,
+            )
 
-                # Verificar si la sesión está activa
-                result = execute_query(
+            result = execute_query(
+                """
+                SELECT is_active FROM active_sessions
+                WHERE session_token = ? AND is_active = 1
+            """,
+                (session_token,),
+                one=True,
+            )
+
+            if not result:
+                session.clear()
+                flash(
+                    "Su sesión ha sido cerrada remotamente por motivos de seguridad",
+                    "warning",
+                )
+                return redirect(url_for("auth.login"))
+
+            # Cinco minutos conservan una señal útil y reducen la contención
+            # del único escritor SQLite.
+            current_time = time.time()
+            try:
+                last_activity_write = float(session.get("_last_activity_write", 0))
+            except (TypeError, ValueError):
+                last_activity_write = 0
+
+            if current_time - last_activity_write >= 300:
+                now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                execute_write(
                     """
-                    SELECT is_active FROM active_sessions
+                    UPDATE active_sessions
+                    SET last_seen = ?
                     WHERE session_token = ? AND is_active = 1
                 """,
-                    (session_token,),
-                    one=True,
+                    (now, session_token),
                 )
-
-                if not result:
-                    # Sesión desactivada remotamente
-                    flash(
-                        "DEBUG: Token buscado en BD no existe o está inactivo: "
-                        f"{session_token[:15]}...",
-                        "warning",
-                    )
-                    session.clear()
-                    flash(
-                        "Su sesión ha sido cerrada remotamente por motivos de "
-                        "seguridad",
-                        "warning",
-                    )
-                    return redirect(url_for("auth.login"))
-
-                # La validación sigue ocurriendo en cada request, pero no es
-                # necesario escribir la actividad de sesión por cada asset o
-                # petición AJAX. Cinco minutos conservan una señal útil y
-                # reducen la contención del único escritor SQLite.
-                current_time = time.time()
-                try:
-                    last_activity_write = float(
-                        session.get("_last_activity_write", 0)
-                    )
-                except (TypeError, ValueError):
-                    last_activity_write = 0
-
-                if current_time - last_activity_write >= 300:
-                    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    execute_write(
-                        """
-                        UPDATE active_sessions
-                        SET last_seen = ?
-                        WHERE session_token = ? AND is_active = 1
-                    """,
-                        (now, session_token),
-                    )
-                    session["_last_activity_write"] = current_time
-            except Exception as e:
-                print(f"[WARNING] Error verificando sesión activa: {e}")
+                session["_last_activity_write"] = current_time
+        except Exception:
+            session.clear()
+            flash(
+                "No se pudo validar la sesión. Inicie sesión nuevamente.",
+                "warning",
+            )
+            return redirect(url_for("auth.login"))
 
         return f(*args, **kwargs)
 
@@ -766,6 +762,7 @@ def init_auth(app):
         database_path = app.config.get("DATABASE_PATH", "database.sqlite")
         auth_manager = AuthManager(
             database_path,
+            create_default_admin=app.config.get("ALLOW_DEFAULT_ADMIN", True),
             initialize_tables=app.config.get("AUTO_INIT_DATABASE", True),
         )
         print(
@@ -785,6 +782,7 @@ def get_auth_manager():
         database_path = _app_instance.config.get("DATABASE_PATH", "database.sqlite")
         auth_manager = AuthManager(
             database_path,
+            create_default_admin=_app_instance.config.get("ALLOW_DEFAULT_ADMIN", True),
             initialize_tables=_app_instance.config.get("AUTO_INIT_DATABASE", True),
         )
         print("[INFO] Auth manager reinicializado después de reload")

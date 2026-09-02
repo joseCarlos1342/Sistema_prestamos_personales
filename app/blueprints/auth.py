@@ -6,6 +6,7 @@ Gestión robusta de identidades, sesiones y recuperación de acceso.
 """
 
 import secrets
+import hmac
 from datetime import datetime
 from flask import (
     Blueprint,
@@ -20,13 +21,20 @@ from flask import (
 
 # Importar utilidades de seguridad y base de datos
 from app.infrastructure.security.auth import login_required, get_auth_manager
-from app.infrastructure.security.middleware import rate_limit_auth
+from app.infrastructure.security.middleware import rate_limit_auth, validate_csrf_token
 from app.infrastructure.security.two_factor import get_two_factor_service
 from app.infrastructure.logging.logger import logger
 from app.infrastructure.database.connection import execute_write
 
 # Crear blueprint
 bp = Blueprint("auth", __name__)
+
+
+def _redirect_after_authenticated_login(location):
+    """Limpia almacenamiento local antes de iniciar una nueva sesión."""
+    response = redirect(location)
+    response.headers["Clear-Site-Data"] = '"storage"'
+    return response
 
 # =============================================================================
 # FUNCIONES AUXILIARES DE SESIÓN
@@ -51,6 +59,22 @@ def configure_user_session(username, session_token, remember=False):
 def initial_setup():
     """Configuración inicial de credenciales seguras."""
     try:
+        requires_token = current_app.config.get("REQUIRE_2FA", False)
+        setup_token = current_app.config.get("INITIAL_SETUP_TOKEN")
+        if requires_token and not setup_token:
+            return (
+                "La configuración inicial requiere INITIAL_SETUP_TOKEN",
+                503,
+            )
+        if request.method == "POST" and requires_token:
+            supplied_token = request.form.get("setup_token", "")
+            if not hmac.compare_digest(supplied_token, setup_token):
+                return render_template(
+                    "auth/initial_setup.html",
+                    error="Token de configuración inválido",
+                    setup_requires_token=True,
+                ), 403
+
         from scripts.initial_setup import InitialSetup
 
         setup = InitialSetup(current_app.config.get("DATABASE_PATH", "database.sqlite"))
@@ -178,7 +202,8 @@ def login():
             # VERIFICAR SI TIENE 2FA HABILITADO
             # =========================================================
             two_factor = get_two_factor_service()
-            if two_factor.is_2fa_enabled(username):
+            require_2fa = current_app.config.get("REQUIRE_2FA", True)
+            if require_2fa and two_factor.is_2fa_enabled(username):
                 # Guardar datos pendientes en sesión (sin crear sesión completa)
                 session["pending_2fa_user"] = username
                 session["pending_2fa_remember"] = remember_me
@@ -226,12 +251,12 @@ def login():
             # FORZAR CONFIGURACIÓN DE 2FA SI NO ESTÁ HABILITADO
             # =========================================================
             two_factor_status = two_factor.get_user_2fa_status(username)
-            if not two_factor_status["enabled"]:
+            if require_2fa and not two_factor_status["enabled"]:
                 flash(
                     "🔐 Por seguridad, debe configurar la autenticación de dos factores.",
                     "warning",
                 )
-                return redirect(url_for("auth.setup_2fa"))
+                return _redirect_after_authenticated_login(url_for("auth.setup_2fa"))
 
             flash("Inicio de sesión exitoso", "success")
             next_page = request.args.get("next")
@@ -239,21 +264,22 @@ def login():
             from app.utils.helpers import is_safe_url
             if next_page and is_safe_url(next_page):
                 # nosemgrep: python.flask.security.audit.redirect-to-variable.redirect-to-variable, python.flask.security.audit.open-redirect.open-redirect
-                return redirect(next_page)
-            return redirect(url_for("dashboard.index"))
+                return _redirect_after_authenticated_login(next_page)
+            return _redirect_after_authenticated_login(url_for("dashboard.index"))
         else:
             flash(message, "danger")
 
     return render_template("auth/login.html")
 
 
-@bp.route("/logout")
+@bp.route("/logout", methods=["GET", "POST"])
+@validate_csrf_token
 def logout():
     """Cerrar sesión de forma segura."""
     username = session.get("username")
     session_token = session.get("session_token")
 
-    if session_token:
+    if session_token and request.method == "POST":
         try:
             # Desactivar sesión en BD
             execute_write(
@@ -264,7 +290,7 @@ def logout():
 
     session.clear()
 
-    if username:
+    if username and request.method == "POST":
         ip_address = request.environ.get("HTTP_X_REAL_IP", request.remote_addr)
         user_agent = request.headers.get("User-Agent", "")
         get_auth_manager()._log_security_event(
@@ -272,7 +298,9 @@ def logout():
         )
 
     flash("Sesión cerrada correctamente", "success")
-    return redirect(url_for("auth.login"))
+    response = redirect(url_for("auth.login"))
+    response.headers["Clear-Site-Data"] = '"storage"'
+    return response
 
 
 @bp.route("/forgot_password", methods=["GET", "POST"])
@@ -612,7 +640,7 @@ def verify_2fa():
             
             logger.log_security_event("2fa_verification_success", user=pending_user, ip=ip_address)
             flash("Inicio de sesión exitoso", "success")
-            return redirect(url_for("dashboard.index"))
+            return _redirect_after_authenticated_login(url_for("dashboard.index"))
     
     return render_template("auth/verify_2fa.html", username=pending_user)
 

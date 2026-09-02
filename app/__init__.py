@@ -42,6 +42,13 @@ def create_app(config_name=None):
     # 1. Cargar configuración
     config_obj = get_config(config_name)
     app.config.from_object(config_obj)
+    if config_obj.__name__ == "ProductionConfig":
+        security_issues = config_obj.validate_security()
+        if security_issues:
+            raise RuntimeError(
+                "Configuración de producción insegura: "
+                + "; ".join(security_issues)
+            )
     app.config["STATIC_VERSION"] = _resolve_static_version(
         app.static_folder, app.config.get("STATIC_VERSION", "1.0.0")
     )
@@ -70,7 +77,10 @@ def create_app(config_name=None):
             init_secure_backup_manager,
         )
 
-        init_secure_backup_manager(app.config.get("DATABASE_PATH", "database.sqlite"))
+        init_secure_backup_manager(
+            app.config.get("DATABASE_PATH", "database.sqlite"),
+            app.config.get("BACKUP_DIR", "secure_backups"),
+        )
     except Exception as e:
         app.logger.error(f"Error inicializando sistemas de seguridad: {e}")
 
@@ -121,6 +131,10 @@ def create_app(config_name=None):
 
             init_database()
         except Exception as e:
+            if config_obj.__name__ == "ProductionConfig":
+                raise RuntimeError(
+                    "No se pudo validar o migrar el esquema de producción"
+                ) from e
             app.logger.error(f"Error inicializando base de datos: {e}")
 
     # 7. Registrar manejadores de errores
@@ -334,7 +348,7 @@ def register_error_handlers(app):
 def _check_initial_setup(app):
     """Verifica si el sistema requiere configuración inicial."""
     try:
-        from initial_setup import InitialSetup
+        from scripts.initial_setup import InitialSetup
 
         setup = InitialSetup(app.config.get("DATABASE_PATH", "database.sqlite"))
         if setup.should_force_setup():

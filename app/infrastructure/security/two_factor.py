@@ -282,7 +282,8 @@ class TwoFactorService:
     def get_user_2fa_status(self, username: str) -> dict:
         """Obtiene el estado de 2FA de un usuario."""
         result = execute_query(
-            """SELECT totp_enabled, totp_backup_codes, totp_verified_at
+            """SELECT totp_enabled, totp_backup_codes,
+                      CAST(totp_verified_at AS TEXT)
                FROM usuarios WHERE username = ?""",
             (username,),
         )

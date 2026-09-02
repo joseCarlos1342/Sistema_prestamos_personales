@@ -1,4 +1,4 @@
-from auth import AuthManager
+from app.infrastructure.security.auth import AuthManager
 
 
 class InitialSetup:
@@ -61,15 +61,25 @@ class InitialSetup:
                 cursor.execute("SELECT username FROM usuarios")
                 old_users = [row[0] for row in cursor.fetchall()]
 
-                # Contar registros a eliminar
-                cursor.execute("SELECT COUNT(*) FROM security_questions")
-                questions_count = cursor.fetchone()[0]
+                # Contar registros opcionales de instalaciones antiguas.
+                cursor.execute(
+                    """
+                    SELECT 1 FROM sqlite_master
+                    WHERE type = 'table' AND name = 'security_questions'
+                    """
+                )
+                has_security_questions = cursor.fetchone() is not None
+                questions_count = 0
+                if has_security_questions:
+                    cursor.execute("SELECT COUNT(*) FROM security_questions")
+                    questions_count = cursor.fetchone()[0]
                 cursor.execute("SELECT COUNT(*) FROM security_logs")
                 logs_count = cursor.fetchone()[0]
 
                 # IMPORTANTE: Eliminar datos relacionados ANTES de eliminar usuarios
                 # para evitar violación de foreign key y registros huérfanos
-                cursor.execute("DELETE FROM security_questions")
+                if has_security_questions:
+                    cursor.execute("DELETE FROM security_questions")
                 cursor.execute("DELETE FROM security_logs")
 
                 # Eliminar TODOS los usuarios
