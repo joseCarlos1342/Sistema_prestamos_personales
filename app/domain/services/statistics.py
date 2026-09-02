@@ -462,12 +462,7 @@ class StatisticsService:
     @staticmethod
     def _obtener_ventana_alerta() -> int:
         """Obtiene la ventana de próximos vencimientos configurada."""
-        try:
-            from flask import current_app
-
-            return max(7, int(current_app.config.get("DIAS_ALERTA", 7)))
-        except RuntimeError:
-            return 7
+        return 7
 
     # =========================================================================
     # ROTACIÓN DE CARTERA
