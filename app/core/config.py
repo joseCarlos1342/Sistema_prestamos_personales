@@ -29,7 +29,6 @@ def _get_env_int(key: str, default: int) -> int:
     value = os.environ.get(key)
     if value is None:
         return default
-
     if isinstance(value, str):
         value = value.split("#")[0].strip()
 
@@ -37,6 +36,14 @@ def _get_env_int(key: str, default: int) -> int:
         return int(value)
     except (ValueError, TypeError):
         return default
+
+
+def _get_env_bool(key: str, default: bool) -> bool:
+    """Obtiene un booleano de entorno aceptando valores comunes."""
+    value = os.environ.get(key)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 class Config:
@@ -53,7 +60,14 @@ class Config:
 
     # Versión de recursos estáticos para cache busting
     STATIC_VERSION = "3.2.10"
-    ENABLE_PERFORMANCE_HEADERS = False
+    ENABLE_PERFORMANCE_HEADERS = _get_env_bool("ENABLE_PERFORMANCE_HEADERS", False)
+    REQUIRE_2FA = False
+    ALLOW_DEFAULT_ADMIN = _get_env_bool("ALLOW_DEFAULT_ADMIN", False)
+    INITIAL_SETUP_TOKEN = os.environ.get("INITIAL_SETUP_TOKEN")
+    USE_BUNDLES = _get_env_bool("USE_BUNDLES", False)
+    MAX_ALERTS_DISPLAY = _get_env_int("MAX_ALERTS_DISPLAY", 200)
+    AUDIT_DIRECTORY = os.environ.get("AUDIT_DIRECTORY", "audit_data")
+    BACKUP_DIR = os.environ.get("BACKUP_DIR", "secure_backups")
 
     # Configuración de base de datos
     PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -65,7 +79,7 @@ class Config:
     ENABLE_RUNTIME_OPTIMIZATIONS = False
 
     # Configuración de negocio
-    DIAS_ALERTA = _get_env_int("DIAS_ALERTA", 3)  # Días para alertas de pagos próximos
+    DIAS_ALERTA = _get_env_int("DIAS_ALERTA", 7)  # Días para alertas de pagos próximos
 
     # Configuración de sesiones
     SESSION_DURATION_NORMAL = _get_env_int(
@@ -110,33 +124,19 @@ class ProductionConfig(Config):
     """Configuración para entorno de producción."""
 
     DEBUG = False
-    # Las operaciones de esquema, pool y mantenimiento se ejecutan fuera de
-    # los workers web para no competir por locks SQLite.
-    AUTO_INIT_DATABASE = False
+    # Las migraciones son aditivas y deben completarse antes de servir tráfico.
+    AUTO_INIT_DATABASE = _get_env_bool("AUTO_INIT_DATABASE", True)
     ENABLE_DB_POOL = False
     ENABLE_RUNTIME_OPTIMIZATIONS = False
+    REQUIRE_2FA = True
+    ALLOW_DEFAULT_ADMIN = False
+    INITIAL_SETUP_TOKEN = os.environ.get("INITIAL_SETUP_TOKEN")
 
     # Usar bundles minificados
-    USE_BUNDLES = os.environ.get("USE_BUNDLES", "False").lower() == "true"
+    USE_BUNDLES = _get_env_bool("USE_BUNDLES", True)
 
-    # SECURITY FIX: En producción, SECRET_KEY DEBE venir del entorno
-    # Si no está configurada, la aplicación NO debe iniciar
+    # En producción la clave debe venir siempre del entorno.
     SECRET_KEY = os.environ.get("SECRET_KEY")
-    if not SECRET_KEY:
-        import warnings
-
-        warnings.warn(
-            "\n\n"
-            "=" * 60 + "\n"
-            " ⚠️  ADVERTENCIA CRÍTICA DE SEGURIDAD  ⚠️\n"
-            "=" * 60 + "\n"
-            " SECRET_KEY no está configurada en las variables de entorno.\n"
-            " En producción, configure SECRET_KEY en su archivo .env\n"
-            " Usando clave de desarrollo temporalmente (INSEGURO).\n"
-            "=" * 60 + "\n",
-            RuntimeWarning,
-        )
-        SECRET_KEY = Config._DEV_SECRET_KEY
 
     # Configuraciones de seguridad adicionales para producción
     # Se usa 'Lax' en lugar de 'Strict' para mejor compatibilidad con PWA y
@@ -177,6 +177,34 @@ class TestingConfig(Config):
 
     TESTING = True
     DATABASE_PATH = "database_test.sqlite"
+    REQUIRE_2FA = False
+
+
+class PerformanceConfig(TestingConfig):
+    """Entorno aislado para benchmarks y auditorías E2E."""
+
+    DEBUG = False
+    TESTING = False
+    AUTO_INIT_DATABASE = False
+    ENABLE_DB_POOL = False
+    ENABLE_RUNTIME_OPTIMIZATIONS = False
+    ENABLE_PERFORMANCE_HEADERS = True
+    REQUIRE_2FA = False
+    USE_BUNDLES = True
+    DATABASE_PATH = os.path.abspath(
+        os.environ.get(
+            "DATABASE_PATH",
+            str(Config.PROJECT_ROOT / "performance.sqlite"),
+        )
+    )
+    AUDIT_DIRECTORY = os.path.join(
+        os.environ.get("PERF_RUNTIME_DIR", "/tmp/opencode/performance"),
+        "audit_data",
+    )
+    BACKUP_DIR = os.path.join(
+        os.environ.get("PERF_RUNTIME_DIR", "/tmp/opencode/performance"),
+        "secure_backups",
+    )
 
 
 def get_config(config_name: str = None) -> Type[Config]:
@@ -194,6 +222,7 @@ def get_config(config_name: str = None) -> Type[Config]:
     configs = {
         "production": ProductionConfig,
         "testing": TestingConfig,
+        "performance": PerformanceConfig,
         "development": DevelopmentConfig,
     }
 

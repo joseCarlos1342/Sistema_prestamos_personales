@@ -801,7 +801,10 @@ def init_audit_system(app) -> AuditSystem:
     """Inicializa el sistema de auditoría."""
     global audit_system
     try:
-        audit_dir = os.path.join(os.path.dirname(__file__), "audit_data")
+        audit_dir = app.config.get(
+            "AUDIT_DIRECTORY",
+            os.path.join(os.path.dirname(__file__), "audit_data"),
+        )
         audit_system = AuditSystem(audit_directory=audit_dir)
         print(f"[INFO] Sistema de auditoría inicializado en: {audit_dir}")
         return audit_system

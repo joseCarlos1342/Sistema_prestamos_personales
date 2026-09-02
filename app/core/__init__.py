@@ -11,6 +11,7 @@ from app.core.config import (
     DevelopmentConfig,
     ProductionConfig,
     TestingConfig,
+    PerformanceConfig,
 )
 from app.core.constants import LoanConstants, PaymentConstants, AppConstants
 
@@ -20,6 +21,7 @@ __all__ = [
     "DevelopmentConfig",
     "ProductionConfig",
     "TestingConfig",
+    "PerformanceConfig",
     "LoanConstants",
     "PaymentConstants",
     "AppConstants",
