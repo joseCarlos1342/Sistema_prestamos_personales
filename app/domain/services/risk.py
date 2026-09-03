@@ -230,12 +230,16 @@ class RiskService:
                       AND tipo IN (
                           'capital', 'interes', 'total', 'mixto', 'capital_interes'
                       )
-                    GROUP BY prestamo_id
+                      AND fecha <= ?
+                      GROUP BY prestamo_id
                 """
                 ultimas_fechas.update(
                     {
                         row[0]: self._parse_date(row[1])
-                        for row in execute_query(query_ultimos, tuple(ids_chunk))
+                        for row in execute_query(
+                            query_ultimos,
+                            tuple(ids_chunk) + (date.today().isoformat(),),
+                        )
                     }
                 )
         else:
@@ -552,7 +556,9 @@ class RiskService:
         Returns:
             Días desde el último pago
         """
-        fecha_ultimo = self._obtener_fecha_ultimo_pago(prestamo_id)
+        fecha_ultimo = self._obtener_fecha_ultimo_pago(
+            prestamo_id, hasta_fecha=date.today()
+        )
         if fecha_ultimo is None:
             # Sin pagos, calcular desde fecha del préstamo
             prestamo = self._obtener_datos_prestamo(prestamo_id)

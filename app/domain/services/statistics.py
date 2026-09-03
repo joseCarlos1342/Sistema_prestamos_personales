@@ -324,7 +324,10 @@ class StatisticsService:
             pagos_reales = []
             for pago in pagos:
                 tipo = pago.tipo.value if hasattr(pago.tipo, "value") else pago.tipo
-                if tipo in self.payment_repo.REAL_PAYMENT_TYPES:
+                if (
+                    tipo in self.payment_repo.REAL_PAYMENT_TYPES
+                    and pago.fecha <= hoy
+                ):
                     pagos_reales.append(pago)
 
             if p.cuotas and p.cuotas > 0:
@@ -706,14 +709,25 @@ class StatisticsService:
         query_abonado = """
             SELECT COALESCE(SUM(
                 CASE
-                    WHEN tipo IN ('capital', 'abono_capital') THEN monto
-                    WHEN tipo IN ('total', 'cuota') THEN monto_capital
+                    WHEN tipo = 'capital' THEN monto
+                    WHEN tipo IN ('total', 'mixto', 'capital_interes')
+                        THEN monto_capital
                     ELSE 0
                 END
-            ), 0) FROM abonos
+            ), 0)
+            FROM abonos
+            WHERE tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
         """
         total_capital_abonado = Decimal(
-            str(execute_query(query_abonado, one=True)[0] or 0)
+            str(
+                execute_query(
+                    query_abonado,
+                    (date.today().isoformat(),),
+                    one=True,
+                )[0]
+                or 0
+            )
         )
 
         if total_prestado > 0:

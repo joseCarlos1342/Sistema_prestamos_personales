@@ -1080,12 +1080,19 @@ def _generar_datos_calendario_avanzado_v2(
             SELECT prestamo_id, MAX(fecha)
             FROM abonos
             WHERE prestamo_id IN ({placeholders})
+              AND tipo IN (
+                  'capital', 'interes', 'total', 'mixto', 'capital_interes'
+              )
+              AND fecha <= ?
             GROUP BY prestamo_id
         """
         ultimas_fechas.update(
             {
                 row[0]: row[1]
-                for row in execute_query(query_ultimos_pagos, tuple(ids_chunk))
+                for row in execute_query(
+                    query_ultimos_pagos,
+                    tuple(ids_chunk) + (hoy.isoformat(),),
+                )
             }
         )
 
@@ -1095,7 +1102,9 @@ def _generar_datos_calendario_avanzado_v2(
             continue
 
         # La última fecha y el saldo ya fueron cargados en lote.
-        ultima_fecha = ultimas_fechas.get(p.id) or p.fecha
+        ultima_fecha = (
+            ultimas_fechas.get(p.id) or p.fecha_vencimiento or p.fecha
+        )
 
         # Asegurar que sea date
         if isinstance(ultima_fecha, str):

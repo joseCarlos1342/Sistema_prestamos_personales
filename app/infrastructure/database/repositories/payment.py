@@ -264,12 +264,14 @@ class PaymentRepository(BaseRepository[Abono]):
         query = """
             SELECT MAX(fecha) FROM abonos
             WHERE prestamo_id = ?
-              AND tipo NOT IN (
-                  'refinanciamiento', 'consolidacion', 'condonacion_capital',
-                  'condonacion_interes'
-              )
+              AND tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
+              AND date(fecha) <= date(?)
         """
-        row = execute_query(query, (prestamo_id,), one=True)
+        row = execute_query(
+            query,
+            (prestamo_id, date.today().isoformat()),
+            one=True,
+        )
         if row and row[0]:
             return self._parse_date(row[0])
         return None
