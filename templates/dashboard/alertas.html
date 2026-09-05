@@ -20,10 +20,6 @@
         <p>Prioriza la cobranza y llega al préstamo que necesita atención.</p>
       </div>
     </div>
-    <a class="alerts-back-link" href="{{ url_for('dashboard.index') }}">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-      Volver a cartera
-    </a>
   </header>
 
   <section class="alerts-priority" aria-labelledby="priority-title">
@@ -86,7 +82,6 @@
       <a href="{{ url_for('loans.historial', prestamo_id=alerta.id) }}" class="alert-item alert-item--{{ 'vencido' if alerta.vencido else 'proximo' }}" data-vencido="{{ 'true' if alerta.vencido else 'false' }}" data-dias="{{ alerta.dias }}" aria-label="Ver historial de {{ alerta.cliente }}, préstamo {{ alerta.id }}">
         <span class="alert-item-indicator" aria-hidden="true"></span>
         <div class="alert-item-identity">
-          <span class="alert-avatar" aria-hidden="true">{{ alerta.cliente[:2] | upper }}</span>
           <div>
             <strong>{{ alerta.cliente }}</strong>
             <span>Préstamo #{{ alerta.id }} · {{ alerta.fecha }}</span>

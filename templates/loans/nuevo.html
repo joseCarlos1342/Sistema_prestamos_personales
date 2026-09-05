@@ -230,7 +230,7 @@ head %}
         </div>
 
         <!-- Payment Highlight -->
-        <div class="payment-highlight dark-always" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="projection-modal">
+        <div class="payment-highlight dark-always" role="button" tabindex="-1" aria-disabled="true" aria-haspopup="dialog" aria-controls="projection-modal">
           <div class="payment-glow"></div>
           <p class="payment-label">Primera cuota</p>
           <div class="payment-amount">
@@ -441,6 +441,19 @@ head %}
         }
       }
 
+      const projectionTrigger = document.querySelector(".payment-highlight");
+      if (projectionTrigger) {
+        const canOpenProjection = nCuotas >= 2;
+        projectionTrigger.setAttribute("aria-disabled", String(!canOpenProjection));
+        if (canOpenProjection) {
+          projectionTrigger.setAttribute("role", "button");
+          projectionTrigger.setAttribute("tabindex", "0");
+        } else {
+          projectionTrigger.removeAttribute("role");
+          projectionTrigger.setAttribute("tabindex", "-1");
+        }
+      }
+
       // Fallback immediate update
       targetEl.textContent = formatMoney(payment);
 
@@ -483,8 +496,13 @@ head %}
       let saldo = Math.round((monto + Number.EPSILON) * 100) / 100;
       const capitalFijo = Math.round((monto / nCuotas + Number.EPSILON) * 100) / 100;
       const fechaPrimerPago = document.getElementById("fecha_vencimiento").value;
-      let fechaBase = new Date(
-        fechaPrimerPago || document.getElementById("fecha").value || new Date(),
+      const parseLocalDate = (value) => {
+        if (!value) return new Date();
+        const [year, month, day] = value.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      };
+      let fechaBase = parseLocalDate(
+        fechaPrimerPago || document.getElementById("fecha").value,
       );
 
       for (let i = 1; i <= nCuotas; i++) {
@@ -532,8 +550,8 @@ head %}
     const highlightBox = document.querySelector(".payment-highlight");
 
     const openProjection = () => {
-      const nCuotas = parseInt(inputs.cuotas.value) || 0;
-      if (nCuotas >= 2) {
+      const nCuotas = Number(inputs.cuotas.value);
+      if (Number.isInteger(nCuotas) && nCuotas >= 2) {
         lastFocusedElement = document.activeElement;
         modal.classList.add("active");
         modal.removeAttribute("aria-hidden");
@@ -566,6 +584,26 @@ head %}
     });
     modal.addEventListener("keydown", (event) => {
       if (event.key === "Escape") closeModal();
+      if (event.key !== "Tab") return;
+      const focusable = [...modal.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+      )].filter((element) => {
+        const styles = getComputedStyle(element);
+        return styles.display !== "none" && styles.visibility !== "hidden" && element.offsetParent !== null;
+      });
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && (document.activeElement === modal || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === modal) {
+        event.preventDefault();
+        first.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     });
 
     // Listeners

@@ -3,12 +3,11 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ static_asset('css/pages/estado_cuenta.css') }}?v={{ static_version }}">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
-<main class="page-estado-cuenta">
-    <div class="ec-container animate-in">
+<div class="page-estado-cuenta">
+    <div class="ec-container">
         
         <!-- Header -->
         <header class="ec-header">
@@ -64,16 +63,16 @@
                 <!-- Controles de Filtros -->
                 <div class="ec-filters-wrapper">
                     <!-- Desktop Tabs -->
-                    <div class="ec-filter-tabs select-desktop">
-                        <button class="ec-filter-tab ec-filter-tab--active" data-filter="activos">
+                    <div class="ec-filter-tabs select-desktop" role="tablist" aria-label="Filtrar préstamos">
+                        <button class="ec-filter-tab ec-filter-tab--active" data-filter="activos" role="tab" aria-selected="true">
                             <span class="material-symbols-outlined">analytics</span>
                             Activos
                         </button>
-                        <button class="ec-filter-tab" data-filter="pagados">
+                        <button class="ec-filter-tab" data-filter="pagados" role="tab" aria-selected="false">
                             <span class="material-symbols-outlined">check_circle</span>
                             Pagados
                         </button>
-                        <button class="ec-filter-tab" data-filter="todos">
+                        <button class="ec-filter-tab" data-filter="todos" role="tab" aria-selected="false">
                             <span class="material-symbols-outlined">list_alt</span>
                             Todos
                         </button>
@@ -105,7 +104,7 @@
             </div>
 
             {% for p in prestamos %}
-            <article class="ec-loan-card {% if p.estado == 'Pagado' %}ec-loan-card--paid{% endif %}" data-estado="{{ 'pagado' if p.estado == 'Pagado' else 'activo' }}">
+            <article class="ec-loan-card {% if p.estado == 'Pagado' %}ec-loan-card--paid{% endif %} {% if p.estado != 'Activo' %}ec-loan-card--initial-hidden{% endif %}" data-estado="{{ 'activo' if p.estado == 'Activo' else ('pagado' if p.estado == 'Pagado' else 'otro') }}">
                 <!-- Loan Header -->
                 <div class="ec-loan-header">
                     <div class="ec-loan-header__info">
@@ -116,7 +115,7 @@
                     </div>
                     <div class="ec-loan-header__meta">
                         <span><span class="material-symbols-outlined">calendar_today</span> Inicio: {{ p.fecha }}</span>
-                        <span><span class="material-symbols-outlined">percent</span> Tasa: {{ (p.interes * 100)|int }}% {{ p.frecuencia|capitalize }}</span>
+                        <span><span class="material-symbols-outlined">percent</span> Tasa: {{ "{:.2f}".format(p.interes * 100) }}% {{ p.frecuencia|capitalize }}</span>
                     </div>
                 </div>
 
@@ -202,7 +201,7 @@
         </section>
 
     </div>
-</main>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -230,6 +229,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             if (show) {
                 card.style.display = '';
+                card.classList.remove('ec-loan-card--initial-hidden');
                 // Trigger animation frame to ensure the display change takes effect before transition
                 requestAnimationFrame(() => {
                     card.classList.remove('ec-loan-card--hidden');

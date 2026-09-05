@@ -1,908 +1,252 @@
 /* ============================================================================
-   HISTORIAL - Rediseño Moderno
-   Arquitectura: BEM (Block Element Modifier)
-   Design System: Integración con _variables.css y _themes.css
+   HISTORIAL DE ABONOS - BITÁCORA FINANCIERA
    ============================================================================ */
 
-/* ===== 1. LAYOUT PRINCIPAL ===== */
 .historial-page {
+  --history-panel: var(--color-bg, #ffffff);
+  --history-subtle: var(--color-surface, #f6f7fb);
+  --history-ink: var(--color-fg, #121216);
+  --history-muted: var(--color-muted, #64748b);
+  --history-line: var(--color-border, #e2e8f0);
+  --history-primary: var(--color-primary, #2b6cb0);
+  --history-accent: var(--color-accent, #8b5cf6);
+  --history-success: var(--color-success, #10b981);
+  --history-warning: var(--color-warning, #f59e0b);
   display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-4);
-  animation: fadeIn var(--dur-slow) var(--ease-standard);
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* ===== 2. HEADER ===== */
-.historial-page__header {
-  margin-bottom: var(--space-2);
-  text-align: left;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-.historial-page__title {
-  font-size: var(--fs-800);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-fg);
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.historial-page__subtitle {
-  font-size: var(--fs-400);
-  color: var(--color-muted);
-  margin-top: var(--space-2);
-}
-
-/* Profile Link Button */
-.btn-profile-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--gradient-premium-primary);
-  color: white;
-  font-size: var(--fs-300);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  border-radius: var(--radius-full);
-  box-shadow: var(--shadow-premium-colored);
-  transition: all var(--dur-fast) var(--ease-standard);
-  white-space: nowrap;
-}
-
-.btn-profile-link:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--glow-primary);
-}
-
-.btn-profile-link .material-symbols-outlined {
-  font-size: 18px;
-}
-
-@media (max-width: 767px) {
-  .btn-profile-link__text {
-    display: none;
-  }
-  
-  .btn-profile-link {
-    padding: var(--space-2);
-    border-radius: var(--radius-lg);
-  }
-}
-
-/* ===== 3. LOAN SUMMARY CARDS ===== */
-.loan-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-4);
-}
-
-.loan-summary__card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  background: var(--color-card-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-1);
-  overflow: hidden;
-  transition:
-    transform var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
-}
-
-.loan-summary__card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-2);
-}
-
-.loan-summary__indicator {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--color-primary);
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-
-.loan-summary__card--info .loan-summary__indicator {
-  background: var(--color-info);
-}
-
-.loan-summary__card--primary .loan-summary__indicator {
-  background: var(--color-primary);
-}
-
-.loan-summary__card--warning .loan-summary__indicator {
-  background: var(--color-warning);
-}
-
-.loan-summary__card--danger .loan-summary__indicator {
-  background: var(--color-danger);
-}
-
-.loan-summary__card--success .loan-summary__indicator {
-  background: var(--color-success);
-}
-
-.loan-summary__content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.loan-summary__label {
-  font-size: var(--fs-200);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.loan-summary__value {
-  font-size: var(--fs-600);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-fg);
-  margin-top: var(--space-1);
-}
-
-.loan-summary__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-primary);
-}
-
-.loan-summary__card--info .loan-summary__icon {
-  color: var(--color-info);
-  background: var(--color-info-bg);
-}
-
-.loan-summary__icon .material-symbols-outlined {
-  font-size: 24px;
-}
-
-.loan-summary__card--primary .loan-summary__icon {
-  color: var(--color-primary);
-  background: rgba(var(--color-primary-rgb), 0.1);
-}
-
-.loan-summary__card--warning .loan-summary__icon {
-  color: var(--color-warning);
-  background: var(--color-warning-bg);
-}
-
-.loan-summary__card--danger .loan-summary__icon {
-  color: var(--color-danger);
-  background: var(--color-danger-bg);
-}
-
-.loan-summary__card--success .loan-summary__icon {
-  color: var(--color-success);
-  background: var(--color-success-bg);
-}
-
-/* ===== 4. FORGIVENESS SECTION ===== */
-.forgiveness-section {
-  background: rgba(var(--color-card-bg-rgb), 0.7) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--profile-border);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-6);
-  box-shadow: var(--shadow-2);
-}
-
-.forgiveness-section__header {
-  margin-bottom: var(--space-6);
-}
-
-.forgiveness-section__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-500);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-fg);
-  margin: 0;
-}
-
-.forgiveness-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: var(--space-4);
-}
-
-.forgiveness-card {
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: var(--space-5);
-  transition: box-shadow var(--dur-fast) var(--ease-standard);
-}
-
-.forgiveness-card:hover {
-  box-shadow: var(--shadow-2);
-}
-
-.forgiveness-card__header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.forgiveness-card__icon {
-  font-size: var(--fs-600);
-}
-
-.forgiveness-card__label {
-  font-size: var(--fs-400);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-fg);
-}
-
-.forgiveness-card__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.forgiveness-card__input-group {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.forgiveness-card__prefix {
-  position: absolute;
-  left: 1.25rem;
-  font-size: var(--fs-400);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-success);
-  pointer-events: none;
-}
-
-.forgiveness-card__input {
   width: 100%;
-  padding: var(--space-3) var(--space-4) var(--space-3) 2.5rem !important;
-  text-align: left !important;
-  font-size: var(--fs-400);
-  color: var(--color-fg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  transition: all var(--dur-fast) var(--ease-standard);
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--space-4) 0 var(--space-12);
+  color: var(--history-ink);
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
-.forgiveness-card__input:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
+:root[data-theme="dark"] .historial-page {
+  --history-panel: var(--color-surface, #1a1d23);
+  --history-subtle: var(--color-surface-elevated, #242830);
+  --history-ink: var(--color-fg, #e4e6ea);
+  --history-muted: var(--color-muted, #9ca3af);
+  --history-line: var(--color-border, #34394a);
+  --history-primary: var(--color-primary, #60a5fa);
+  --history-accent: var(--color-accent, #a78bfa);
 }
 
-.forgiveness-card__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--fs-300);
-  font-weight: var(--font-weight-semibold);
-  border: none;
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition: all var(--dur-fast) var(--ease-standard);
+.historial-page,
+.historial-page * { box-sizing: border-box; }
+
+.historial-page :where(a, button, input):focus-visible {
+  outline: 3px solid var(--color-focus-ring, rgba(139, 92, 246, 0.42));
+  outline-offset: 3px;
 }
 
-.forgiveness-card__btn--interest {
-  background: var(--color-warning);
-  color: var(--color-warning-contrast, #fff);
-}
+.historial-page h1,
+.historial-page h2,
+.historial-page h3,
+.historial-page h4,
+.historial-page p { margin-top: 0; }
 
-.forgiveness-card__btn--interest:hover {
-  background: var(--color-warning-hover);
-}
+/* ===== CABECERA ===== */
 
-.forgiveness-card__btn--capital {
-  background: var(--color-success);
-  color: var(--color-success-contrast, #fff);
-}
-
-.forgiveness-card__btn--capital:hover {
-  background: var(--color-success-hover);
-}
-
-.forgiveness-card__helper {
-  font-size: var(--fs-200);
-  color: var(--color-muted);
-  text-align: center;
-}
-
-/* ===== 5. PAYMENTS SECTION ===== */
-.payments-section {
-  background: rgba(var(--color-card-bg-rgb), 0.7) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--profile-border);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-6);
-  box-shadow: var(--shadow-2);
-}
-
-.payments-section__header {
+.historial-page__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-6);
-}
-
-.payments-section__title {
-  font-size: var(--fs-500);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-fg);
+  gap: var(--space-4);
   margin: 0;
+  padding-bottom: var(--space-5);
+  background: transparent !important;
+  border-bottom: 1px solid var(--history-line);
 }
 
-.payments-section__count {
-  font-size: var(--fs-200);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
-  background: rgba(var(--color-primary-rgb), 0.1);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-full);
-}
-
-/* ===== 6. PAYMENTS TABLE ===== */
-.payments-table-wrapper {
-  overflow-x: auto;
-}
-
-.payments-table__header {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .payments-table__header {
-    display: grid;
-    grid-template-columns: 0.5fr 1fr 1fr 1fr 0.5fr 1.5fr;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    margin-bottom: var(--space-2);
-    color: var(--color-muted);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-}
-
-.payments-table__col--center {
-  text-align: center;
-}
-
-.payments-table__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.payment-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  transition:
-    background var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard);
-}
-
-.payment-row:hover {
-  background: var(--color-surface);
-  border-color: var(--color-primary);
-}
-
-@media (min-width: 768px) {
-  .payment-row {
-    display: grid;
-    grid-template-columns: 0.5fr 1fr 1fr 1fr 0.5fr 1.5fr;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-4);
-    background: var(--color-card-bg); /* Use card bg for desktop row */
-  }
-}
-
-.payment-row__col--center {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-@media (max-width: 767px) {
-  .payment-row {
-    gap: var(--space-2);
-    padding: var(--space-6) var(--space-4);
-    background: rgba(var(--color-surface-rgb, 30, 41, 59), 0.4); /* Background más ligero y traslúcido */
-    border: 1px solid rgba(255, 255, 255, 0.08); /* Borde sutil */
-    border-radius: var(--radius-xl);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); /* Sombra mucho más suave */
-    position: relative;
-    overflow: hidden;
-  }
-
-  .payment-row::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 4px;
-    height: 100%;
-    background: var(--gradient-premium-primary);
-  }
-
-  .payment-row__col--center {
-    text-align: left;
-    align-items: flex-start;
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    width: 100%;
-    gap: var(--space-4);
-    padding: var(--space-1) 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  }
-
-  .payment-row__col--center:last-child {
-    border-bottom: none;
-    padding-top: var(--space-3);
-    justify-content: flex-end;
-  }
-
-  .payment-row__col::before {
-    content: attr(data-label);
-    font-size: 0.65rem;
-    font-weight: var(--font-weight-bold);
-    color: var(--color-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-}
-
-.payment-id {
-  font-family: var(--font-mono);
-  font-size: var(--fs-300);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-fg);
-}
-
-.payment-amount {
-  font-size: var(--fs-400);
-  font-weight: var(--font-weight-bold);
-  background: var(--gradient-premium-primary);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 8px rgba(var(--color-primary-rgb), 0.3));
-}
-
-.payment-date {
-  font-size: var(--fs-300);
-  color: var(--color-muted);
-}
-
-.payment-type {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-full);
-  font-size: var(--fs-200);
-  font-weight: var(--font-weight-bold);
-  text-transform: capitalize;
-}
-
-.payment-type--capital {
-  background: var(--color-success-bg);
-  color: var(--color-success);
-}
-
-.payment-type--interes,
-.payment-type--interés {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
-}
-
-.payment-type--total {
-  background: var(--color-info-bg);
-  color: var(--color-info);
-}
-
-.payment-type--capital_interes {
-  background: rgba(var(--color-primary-rgb), 0.1);
-  color: var(--color-primary);
-}
-
-.payment-notes {
-  font-size: var(--fs-300);
-  color: var(--color-muted);
-  width: 100%;
-  word-break: break-word; /* Allow long words to break */
-}
-
-@media (max-width: 767px) {
-  .payment-row__col--notes {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    border-bottom: none !important;
-    padding-top: var(--space-2) !important;
-  }
-
-  .payment-row__col--notes::before {
-    margin-bottom: var(--space-1);
-  }
-}
-
-.payment-action-form {
-  display: inline-flex;
-}
-
-.btn-delete {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
-  border: 1px solid var(--color-danger-border);
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: all var(--dur-fast) var(--ease-standard);
-}
-
-.btn-delete:hover {
-  background: var(--color-danger);
-  color: #fff;
-}
-
-.btn-delete .material-symbols-outlined {
-  font-size: 16px;
-}
-
-/* ===== 7. EMPTY STATE ===== */
-.payments-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: var(--space-12);
-}
-
-.payments-empty__visual {
-  margin-bottom: var(--space-4);
-}
-
-.empty-circle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 96px;
-  height: 96px;
-  background: var(--color-info-bg);
-  color: var(--color-info);
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 30px rgba(var(--color-info-rgb, 59, 130, 246), 0.2);
-}
-
-.payments-empty__title {
-  font-size: var(--fs-600);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-fg);
-  margin: 0;
-}
-
-.payments-empty__text {
-  color: var(--color-muted);
-  max-width: 320px;
-  margin-top: var(--space-2);
-}
-
-/* ===== 8. ACTIVE FORGIVENESS SECTION ===== */
-.active-forgiveness-section {
-  background: var(--color-card-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-6);
-  box-shadow: var(--shadow-2);
-}
-
-.active-forgiveness__header {
-  margin-bottom: var(--space-6);
-}
-
-.active-forgiveness__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-500);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-fg);
-  margin: 0;
-}
-
-.forgiveness-table-wrapper {
-  overflow-x: auto;
-}
-
-.forgiveness-table__header {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .forgiveness-table__header {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr 0.5fr;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    margin-bottom: var(--space-2);
-    color: var(--color-muted);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-}
-
-.forgiveness-table__col--center {
-  text-align: center;
-}
-
-.forgiveness-table__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.forgiveness-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: rgba(var(--color-success-rgb), 0.03);
-  border: 1px solid var(--color-success-border);
+.historial-page__header .premium-header-icon {
+  display: grid;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  color: var(--history-primary);
+  background: color-mix(in srgb, var(--history-primary) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--history-primary) 22%, transparent);
   border-radius: var(--radius-xl);
 }
 
-@media (min-width: 768px) {
-  .forgiveness-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr 0.5fr;
-    align-items: center;
-    gap: var(--space-4);
-  }
+.historial-page__header .premium-header-icon .material-symbols-outlined { font-size: 25px; }
+.historial-page__header > div:nth-child(2) { min-width: 0; flex: 1; }
+.historial-page__title { margin-bottom: var(--space-1) !important; overflow: hidden; color: var(--history-ink) !important; font-family: "Space Grotesk", var(--font-sans); font-size: 1.8rem !important; font-weight: 700 !important; line-height: 1.1; letter-spacing: -0.035em !important; text-overflow: ellipsis; white-space: nowrap; }
+.historial-page__subtitle { margin-bottom: 0; overflow: hidden; color: var(--history-muted) !important; font-size: var(--fs-300) !important; text-overflow: ellipsis; white-space: nowrap; }
+.btn-profile-link { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 40px; padding: var(--space-2) var(--space-3); color: var(--history-primary) !important; border: 1px solid var(--history-line); border-radius: var(--radius-full); font-size: 0.78rem; font-weight: var(--font-weight-semibold); text-decoration: none; white-space: nowrap; }
+.btn-profile-link:hover { background: var(--color-hover-bg); border-color: var(--history-primary); }
+.btn-profile-link .material-symbols-outlined { font-size: 17px; }
+
+/* ===== RESUMEN DEL PRÉSTAMO ===== */
+
+.loan-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.loan-summary__card { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; padding: var(--space-4); background: var(--history-panel); border: 1px solid var(--history-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
+.loan-summary__indicator { width: 4px; height: 36px; flex: 0 0 4px; border-radius: var(--radius-full); background: var(--history-primary); }
+.loan-summary__card--info .loan-summary__indicator { background: var(--color-info); }
+.loan-summary__card--warning .loan-summary__indicator { background: var(--history-warning); }
+.loan-summary__card--success .loan-summary__indicator { background: var(--history-success); }
+.loan-summary__card--danger .loan-summary__indicator { background: var(--color-danger); }
+.loan-summary__content { min-width: 0; flex: 1; }
+.loan-summary__label { display: block; overflow: hidden; color: var(--history-muted); font-size: 0.67rem; font-weight: var(--font-weight-semibold); letter-spacing: 0.04em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.loan-summary__value { display: block; margin-top: var(--space-1); overflow: hidden; color: var(--history-ink); font-family: var(--font-mono); font-size: 1.1rem; font-weight: var(--font-weight-bold); text-overflow: ellipsis; white-space: nowrap; }
+.loan-summary__card--primary .loan-summary__value { color: var(--history-primary); }
+.loan-summary__card--warning .loan-summary__value { color: var(--history-warning); }
+.loan-summary__card--success .loan-summary__value { color: var(--history-success); }
+.loan-summary__card--danger .loan-summary__value { color: var(--color-danger); }
+.loan-summary__icon { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; color: var(--history-primary); background: color-mix(in srgb, var(--history-primary) 10%, transparent); border-radius: var(--radius-md, 8px); }
+.loan-summary__card--info .loan-summary__icon { color: var(--color-info); background: var(--color-info-bg); }
+.loan-summary__card--warning .loan-summary__icon { color: var(--history-warning); background: color-mix(in srgb, var(--history-warning) 12%, transparent); }
+.loan-summary__card--success .loan-summary__icon { color: var(--history-success); background: color-mix(in srgb, var(--history-success) 10%, transparent); }
+.loan-summary__card--danger .loan-summary__icon { color: var(--color-danger); background: var(--color-danger-bg); }
+.loan-summary__icon .material-symbols-outlined { font-size: 18px; }
+
+/* ===== CONDONACIONES ===== */
+
+.forgiveness-section,
+.payments-section,
+.active-forgiveness-section { min-width: 0; padding: var(--space-5); background: var(--history-panel); border: 1px solid var(--history-line); border-radius: var(--radius-xl); box-shadow: var(--shadow-1); }
+.forgiveness-section__header,
+.active-forgiveness__header { margin-bottom: var(--space-4); }
+.forgiveness-section__title,
+.active-forgiveness__title { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--history-ink); font-size: var(--fs-400); font-weight: var(--font-weight-semibold); }
+.forgiveness-section__title .material-symbols-outlined,
+.active-forgiveness__title .material-symbols-outlined { color: var(--history-warning); font-size: 21px; }
+.forgiveness-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.forgiveness-card { min-width: 0; padding: var(--space-4); background: var(--history-subtle); border: 1px solid var(--history-line); border-radius: var(--radius-lg); }
+.forgiveness-card__header { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.forgiveness-card__header .icon-premium { display: grid; place-items: center; flex: 0 0 32px; width: 32px !important; height: 32px !important; border-radius: var(--radius-md); }
+.forgiveness-card__header .material-symbols-outlined { font-size: 18px; }
+.forgiveness-card__label { color: var(--history-ink); font-size: 0.82rem; font-weight: var(--font-weight-semibold); }
+.forgiveness-card__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.forgiveness-card__input-group { position: relative; }
+.forgiveness-card__prefix { position: absolute; top: 50%; left: 13px; color: var(--history-muted); font-weight: var(--font-weight-semibold); transform: translateY(-50%); }
+.forgiveness-card__input { width: 100%; min-height: 44px; padding: 10px 12px 10px 56px !important; color: var(--history-ink); background: var(--history-panel); border: 1px solid var(--history-line); border-radius: var(--radius-md, 8px); font-size: 0.8rem; }
+.forgiveness-card__btn { min-height: 44px; padding: 10px 15px; color: #fff; border: 0; border-radius: var(--radius-full); font-size: 0.76rem; font-weight: var(--font-weight-semibold); cursor: pointer; }
+.forgiveness-card__btn--interest { background: var(--history-warning); }
+.forgiveness-card__btn--capital { background: var(--history-success); }
+.forgiveness-card__btn:hover { filter: brightness(1.08); }
+.forgiveness-card__helper { display: block; grid-column: 1 / -1; color: var(--history-muted); font-size: 0.68rem; }
+
+/* ===== REGISTRO DE ABONOS ===== */
+
+.payments-section__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.payments-section__title { margin: 0; color: var(--history-ink); font-size: var(--fs-400); font-weight: var(--font-weight-semibold); }
+.payments-section__count { padding: 5px 9px; color: var(--history-primary); background: color-mix(in srgb, var(--history-primary) 10%, transparent); border-radius: var(--radius-full); font-size: 0.7rem; font-weight: var(--font-weight-semibold); }
+.payments-table-wrapper { overflow-x: auto; }
+.payments-table { min-width: 760px; }
+.payments-table__header,
+.payment-row { display: grid; grid-template-columns: 0.55fr 1.1fr 1fr 1fr 0.6fr 1.8fr; align-items: center; gap: var(--space-3); }
+.payments-table__header { padding: var(--space-3) var(--space-4); color: var(--history-muted); background: var(--history-subtle); border: 1px solid var(--history-line); border-radius: var(--radius-lg); font-size: 0.65rem; font-weight: var(--font-weight-semibold); letter-spacing: 0.04em; text-transform: uppercase; }
+.payments-table__body { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.payment-row { padding: var(--space-3) var(--space-4); background: var(--history-subtle); border: 1px solid var(--history-line); border-radius: var(--radius-lg); transition: background-color 180ms var(--ease-standard), border-color 180ms var(--ease-standard); }
+.payment-row:hover { background: var(--color-hover-bg); border-color: var(--history-primary); }
+.payments-table__col--center,
+.payment-row__col--center { text-align: left; }
+.payment-id,
+.payment-amount { color: var(--history-ink); font-family: var(--font-mono); font-size: 0.78rem; font-weight: var(--font-weight-semibold); }
+.payment-amount { color: var(--history-success); }
+.payment-date,
+.payment-notes { color: var(--history-muted); font-size: 0.75rem; }
+.payment-notes { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.payment-type { display: inline-flex; padding: 4px 8px; color: var(--history-primary); background: color-mix(in srgb, var(--history-primary) 10%, transparent); border-radius: var(--radius-full); font-size: 0.65rem; font-weight: var(--font-weight-semibold); }
+.payment-action-form { margin: 0; }
+.btn-delete { display: inline-grid; width: 34px; height: 34px; padding: 0; place-items: center; color: var(--color-danger); background: var(--color-danger-bg); border: 1px solid color-mix(in srgb, var(--color-danger) 22%, transparent); border-radius: 50%; cursor: pointer; }
+.btn-delete:hover { background: color-mix(in srgb, var(--color-danger) 18%, transparent); }
+.btn-delete .material-symbols-outlined { font-size: 17px; }
+.payments-empty { display: flex; align-items: center; flex-direction: column; padding: var(--space-8) var(--space-4); text-align: center; }
+.empty-circle { display: grid; width: 64px !important; height: 64px !important; margin-bottom: var(--space-3); place-items: center; color: var(--history-primary); background: color-mix(in srgb, var(--history-primary) 10%, transparent); border-radius: 50%; }
+.empty-circle .material-symbols-outlined { font-size: 30px !important; }
+.payments-empty__title { margin: 0; color: var(--history-ink); font-size: var(--fs-400); font-weight: var(--font-weight-semibold); }
+.payments-empty__text { margin: var(--space-1) 0 0; color: var(--history-muted); font-size: var(--fs-300); }
+
+/* ===== CONDONACIONES ACTIVAS ===== */
+
+.active-forgiveness-section { border-color: color-mix(in srgb, var(--history-warning) 30%, var(--history-line)); }
+.forgiveness-table-wrapper { overflow-x: auto; }
+.forgiveness-table { min-width: 600px; }
+.forgiveness-table__header,
+.forgiveness-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 0.6fr; align-items: center; gap: var(--space-3); }
+.forgiveness-table__header { padding: var(--space-3) var(--space-4); color: var(--history-muted); background: var(--history-subtle); border: 1px solid var(--history-line); border-radius: var(--radius-lg); font-size: 0.65rem; font-weight: var(--font-weight-semibold); text-transform: uppercase; }
+.forgiveness-table__body { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.forgiveness-row { padding: var(--space-3) var(--space-4); background: var(--history-subtle); border: 1px solid var(--history-line); border-radius: var(--radius-lg); }
+.forgiveness-table__col--center,
+.forgiveness-row__col--center { text-align: left; }
+.forgiveness-type { color: var(--history-ink); font-size: 0.78rem; font-weight: var(--font-weight-semibold); }
+.forgiveness-amount { color: var(--history-success); font-family: var(--font-mono); font-size: 0.78rem; font-weight: var(--font-weight-bold); }
+.status-badge--success { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; color: var(--history-success); background: color-mix(in srgb, var(--history-success) 10%, transparent); border-radius: var(--radius-full); font-size: 0.65rem; font-weight: var(--font-weight-semibold); }
+.status-badge__dot { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+
+@media (max-width: 1023px) {
+  body:has(.historial-page) { overflow: hidden; }
+  body:has(.historial-page) .app-wrapper { height: calc(100dvh - 66px); min-height: 0; overflow: hidden; }
+  body:has(.historial-page) .content-wrapper { height: 100%; min-height: 0; overflow: hidden !important; }
+  body:has(.historial-page) #main-content { height: 100%; min-height: 0; overflow-y: auto; padding-top: var(--space-4); }
+  .historial-page { padding: var(--space-3) var(--space-3) calc(var(--space-12) + 72px); }
+  .historial-page__header { align-items: flex-start; }
+  .historial-page__title { font-size: 1.5rem !important; }
+  .btn-profile-link__text { display: none; }
+  .btn-profile-link { padding: var(--space-2); }
+  .loan-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.forgiveness-row__col--center {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.forgiveness-type {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-fg);
-}
-
-.forgiveness-amount {
-  font-size: var(--fs-500);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-success);
-}
-
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-full);
-  font-size: var(--fs-200);
-  font-weight: var(--font-weight-bold);
-}
-
-.status-badge--success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
-}
-
-.status-badge__dot {
-  width: 8px;
-  height: 8px;
-  background: currentColor;
-  border-radius: 50%;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 currentColor;
-  }
-
-  70% {
-    transform: scale(1);
-    box-shadow: 0 0 0 6px transparent;
-  }
-
-  100% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
-
-/* ===== 9. RESPONSIVE ===== */
 @media (max-width: 767px) {
-  .historial-page {
-    padding: var(--space-4);
-    gap: var(--space-6);
-  }
-
-  .historial-page__title {
-    font-size: var(--fs-600);
-  }
-
-  /* Mobile Header Layout Fix */
-  .historial-page__header.premium-header-layout {
-    position: relative;
-  }
-  
-  .historial-page__header .premium-header-icon {
-    width: 40px;
-    height: 40px;
-  }
-  
-  /* Position button at top right of header */
-  .historial-page__header .btn-profile-link {
-    position: absolute;
-    top: 0;
-    right: 0;
-  }
-
-  /* Mobile Carousel - Horizontal Scroll sin scrollbar */
-  .loan-summary {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: var(--space-3);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: var(--space-2);
-    /* NO negative margin - keep aligned with other sections */
-    
-    /* Hide scrollbar - Cross-browser */
-    scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none; /* IE/Edge */
-  }
-  
-  .loan-summary::-webkit-scrollbar {
-    display: none; /* Chrome, Safari, Opera */
-  }
-
-  .loan-summary__card {
-    flex: 0 0 85%;
-    min-width: 260px;
-    max-width: 300px;
-    scroll-snap-align: start;
-    padding: var(--space-4);
-  }
-
-  .loan-summary__value {
-    font-size: var(--fs-500);
-  }
-
+  .historial-page { padding-inline: var(--space-2); }
+  .historial-page__header .premium-header-icon { flex-basis: 44px; width: 44px; height: 44px; }
+  .historial-page__header .premium-header-icon .material-symbols-outlined { font-size: 21px; }
+  .loan-summary__card { padding: var(--space-3); }
+  .loan-summary__icon { display: none; }
+  .loan-summary__value { font-size: 0.9rem; }
+  .forgiveness-grid { grid-template-columns: 1fr; }
   .forgiveness-section,
   .payments-section,
-  .active-forgiveness-section {
-    padding: var(--space-4);
-  }
-
-  .forgiveness-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .payments-section__header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
+  .active-forgiveness-section { padding: var(--space-4); }
+  .forgiveness-card__form { grid-template-columns: 1fr; }
+  .forgiveness-card__helper { grid-column: auto; }
+  .forgiveness-card__btn { width: 100%; }
+  .payments-section__header { align-items: flex-start; flex-direction: column; }
+  .payments-table-wrapper,
+  .forgiveness-table-wrapper { overflow: visible; }
+  .payments-table,
+  .forgiveness-table { min-width: 0; }
+  .payments-table__header,
+  .forgiveness-table__header { display: none; }
+  .payments-table__body,
+  .forgiveness-table__body { gap: var(--space-3); }
+  .payment-row,
+  .forgiveness-row { display: flex; align-items: stretch; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
+  .payment-row__col--center,
+  .forgiveness-row__col--center { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); width: 100%; padding: var(--space-2) 0; border-bottom: 1px solid var(--history-line); text-align: right; }
+  .payment-row__col--center::before,
+  .forgiveness-row__col--center::before { content: attr(data-label); color: var(--history-muted); font-family: var(--font-sans); font-size: 0.68rem; font-weight: var(--font-weight-semibold); text-align: left; }
+  .payment-row__col--center:last-child,
+  .forgiveness-row__col--center:last-child { border-bottom: 0; }
+  .payment-row__col--notes { align-items: flex-start; }
+  .payment-action-form { margin-left: auto; }
+  .forgiveness-row__col--center:has(.status-badge) { align-items: center; }
 }
 
-/* ===== 10. DARK MODE ===== */
-:root[data-theme="dark"] .loan-summary__card {
-  background: rgba(var(--color-primary-rgb), 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+@media (max-width: 420px) {
+  .loan-summary { grid-template-columns: 1fr; }
+  .historial-page__header { gap: var(--space-3); }
+  .historial-page__subtitle { white-space: normal; }
 }
 
-:root[data-theme="dark"] .forgiveness-section,
-:root[data-theme="dark"] .payments-section,
-:root[data-theme="dark"] .active-forgiveness-section {
-  background: var(--color-surface);
-  border-color: var(--color-border);
+@media print {
+  .historial-page { max-width: none; padding: 0; }
+  .btn-profile-link,
+  .forgiveness-section,
+  #navigation,
+  .desktop-sidebar,
+  .bottom-nav { display: none !important; }
+  .loan-summary__card,
+  .payments-section,
+  .active-forgiveness-section { box-shadow: none; break-inside: avoid; }
 }
 
-:root[data-theme="dark"] .forgiveness-card,
-:root[data-theme="dark"] .payment-row {
-  background: var(--color-surface-elevated);
-  border-color: var(--color-border-light);
-}
-
-:root[data-theme="dark"] .forgiveness-card:hover,
-:root[data-theme="dark"] .payment-row:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--color-primary);
-}
-
-:root[data-theme="dark"] .payments-table__header,
-:root[data-theme="dark"] .forgiveness-table__header {
-  background: var(--color-bg);
-}
-
-:root[data-theme="dark"] .forgiveness-card__input {
-  background: var(--color-bg);
-  border-color: var(--color-border);
-  color: var(--color-fg);
-}
-
-:root[data-theme="dark"] .forgiveness-row {
-  background: rgba(16, 185, 129, 0.05);
-  border-color: rgba(16, 185, 129, 0.2);
-}
-
-/* ===== 11. ACCESSIBILITY ===== */
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  .historial-page *,
+  .historial-page *::before,
+  .historial-page *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }

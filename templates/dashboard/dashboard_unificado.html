@@ -2,15 +2,12 @@
 {% block title %}Dashboard y Estadísticas{% endblock %}
 
 {% block extra_head %}
-<!-- Dashboard Redesign CSS (Strict Reference) -->
   <link rel="stylesheet" href="{{ static_asset('css/pages/dashboard_unificado.css') }}?v={{ static_version }}">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
 
-<main class="dash-container">
+<div class="dash-container">
     {% from "_mensajes_flash.html" import mostrar_mensajes %}
     {{ mostrar_mensajes() }}
 
@@ -54,7 +51,7 @@
                 <small class="kpi-help">Interés corriente acumulado</small>
             </div>
             <div class="kpi-icon-box">
-                <span class="material-symbols-outlined">percent</span>
+                 <svg class="dash-inline-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 17 10-10" /><circle cx="7" cy="7" r="2" /><circle cx="17" cy="17" r="2" /></svg>
             </div>
         </div>
 
@@ -186,7 +183,7 @@
                                     <option value="{{ i }}" {% if i == cantidad_meses %}selected{% endif %}>{{ i }} Meses</option>
                                 {% endfor %}
                             </select>
-                            <span class="material-symbols-outlined" style="position: absolute; right: 10px; top: 12px; pointer-events: none; color: #9ca3af; font-size: 1.25rem;">expand_more</span>
+                             <svg class="dash-select-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
                         </div>
                     </div>
 
@@ -344,7 +341,7 @@
                 <div class="earnings-mobile-card">
                     <div class="earnings-card-header">
                         <span class="earnings-card-month">{{ mes }}</span>
-                        <span class="material-symbols-outlined earnings-card-icon">calendar_month</span>
+                         <svg class="earnings-card-icon dash-inline-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
                     </div>
                     <div class="earnings-card-body">
                         <div class="earnings-detail-item">
@@ -363,7 +360,7 @@
     </section>
 
 
-</main>
+</div>
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous" defer></script>
@@ -372,17 +369,16 @@ document.addEventListener('DOMContentLoaded', function() {
     'use strict';
     
     // === CONFIG ===
-    const PRIMARY = '#7f13ec';
-    const PRIMARY_LIGHT = '#efe7fb';
-    const PURPLE_SOFT = '#a78bfa';
+    const PRIMARY = '#2b6cb0';
+    const PURPLE_SOFT = '#8b5cf6';
     const SUCCESS = '#10b981';
-    const ORANGE = '#f97316';
+    const ORANGE = '#f59e0b';
     
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const TEXT_COLOR = isDark ? '#9ca3af' : '#756189';
+    const TEXT_COLOR = isDark ? '#9ca3af' : '#64748b';
     const GRID_COLOR = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
-    const TOOLTIP_BG = isDark ? '#1c1926' : '#ffffff';
-    const TOOLTIP_TEXT = isDark ? '#ffffff' : '#141118';
+    const TOOLTIP_BG = isDark ? '#1a1d23' : '#ffffff';
+    const TOOLTIP_TEXT = isDark ? '#e4e6ea' : '#121216';
     const formatCurrency = (val) => '$' + val.toLocaleString();
 
     // Wait for Chart.js to load (it's deferred)
@@ -398,7 +394,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     waitForChartJs(function() {
         // Chart Defaults
-        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.font.family = "ui-sans-serif, system-ui, sans-serif";
         Chart.defaults.color = TEXT_COLOR;
         Chart.defaults.borderColor = GRID_COLOR;
         Chart.defaults.plugins.tooltip.backgroundColor = TOOLTIP_BG;

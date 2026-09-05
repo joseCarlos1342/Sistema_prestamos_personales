@@ -6,18 +6,18 @@
 {% endblock %}
 
 {% block content %}
-<main class="historial-page">
+<div class="historial-page">
     <!-- Header sin fondo -->
-    <div class="historial-page__header premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium animate-in">
+    <div class="historial-page__header premium-header-layout">
+        <div class="premium-header-icon icon-premium">
             <span class="material-symbols-outlined">history</span>
         </div>
-        <div class="animate-in" style="flex: 1;">
+        <div style="flex: 1;">
             <h1 class="historial-page__title" style="margin-bottom: 0;">Historial de Abonos</h1>
             <p class="historial-page__subtitle">Préstamo #{{ prestamo_id }} {% if cliente %} - {{ cliente }}{% endif %}</p>
         </div>
         {% if cliente %}
-        <a href="{{ url_for('clients.perfil_cliente', nombre=cliente) }}" class="btn-profile-link btn-shimmer btn-press animate-in" title="Ver perfil del cliente">
+        <a href="{{ url_for('clients.perfil_cliente', nombre=cliente) }}" class="btn-profile-link" title="Ver perfil del cliente">
             <span class="material-symbols-outlined">person</span>
             <span class="btn-profile-link__text">Ver Cliente</span>
         </a>
@@ -26,9 +26,9 @@
 
     <!-- KPI Cards - Info del Préstamo -->
     {% if cliente or monto or saldo_pendiente %}
-    <div class="loan-summary animate-in">
+        <div class="loan-summary">
         {% if cliente %}
-        <article class="loan-summary__card loan-summary__card--info card-premium shimmer">
+        <article class="loan-summary__card loan-summary__card--info">
             <div class="loan-summary__indicator"></div>
             <div class="loan-summary__content">
                 <span class="loan-summary__label">Cliente</span>
@@ -41,7 +41,7 @@
         {% endif %}
 
         {% if monto %}
-        <article class="loan-summary__card loan-summary__card--primary card-premium shimmer">
+        <article class="loan-summary__card loan-summary__card--primary">
             <div class="loan-summary__indicator"></div>
             <div class="loan-summary__content">
                 <span class="loan-summary__label">Monto Original</span>
@@ -54,7 +54,7 @@
         {% endif %}
 
         {% if cuotas and cuotas > 1 %}
-        <article class="loan-summary__card loan-summary__card--warning card-premium shimmer">
+        <article class="loan-summary__card loan-summary__card--warning">
             <div class="loan-summary__indicator"></div>
             <div class="loan-summary__content">
                 <span class="loan-summary__label">Plan de Pago</span>
@@ -67,7 +67,7 @@
         {% endif %}
 
         {% if saldo_pendiente is not none %}
-        <article class="loan-summary__card loan-summary__card--{{ 'success' if saldo_pendiente == 0 else 'danger' }} card-premium shimmer">
+        <article class="loan-summary__card loan-summary__card--{{ 'success' if saldo_pendiente == 0 else 'danger' }}">
             <div class="loan-summary__indicator"></div>
             <div class="loan-summary__content">
                 <span class="loan-summary__label">Saldo Pendiente</span>
@@ -90,7 +90,7 @@
 
     <!-- Sección de Condonación -->
     {% if saldo_pendiente and saldo_pendiente > 0 %}
-    <section class="forgiveness-section glass animate-in">
+    <section class="forgiveness-section">
         <div class="forgiveness-section__header">
             <h2 class="forgiveness-section__title">
                 <span class="material-symbols-outlined">nightlight</span>
@@ -100,7 +100,7 @@
         
         <div class="forgiveness-grid">
             <!-- Condonar Intereses -->
-            <div class="forgiveness-card card-premium">
+                <div class="forgiveness-card">
                 <div class="forgiveness-card__header">
                     <div class="icon-premium icon-premium--accent" style="width: 32px; height: 32px;">
                         <span class="material-symbols-outlined" style="font-size: 18px;">percent</span>
@@ -111,15 +111,15 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="forgiveness-card__input-group">
                         <span class="forgiveness-card__prefix">$</span>
-                        <input type="number" name="monto_condonar" min="0" step="0.01" placeholder="Monto a condonar" class="forgiveness-card__input input-focus">
+                        <input type="number" name="monto_condonar" min="0" step="0.01" placeholder="Monto a condonar" aria-label="Monto de intereses corrientes a condonar" class="forgiveness-card__input input-focus">
                     </div>
-                    <button type="submit" class="forgiveness-card__btn forgiveness-card__btn--interest btn-shimmer btn-press">Condonar</button>
+                    <button type="submit" class="forgiveness-card__btn forgiveness-card__btn--interest">Condonar</button>
                     <small class="forgiveness-card__helper">Deja vacío para condonar todo</small>
                 </form>
             </div>
 
             <!-- Condonar Capital -->
-            <div class="forgiveness-card card-premium">
+                <div class="forgiveness-card">
                 <div class="forgiveness-card__header">
                     <div class="icon-premium icon-premium--success" style="width: 32px; height: 32px;">
                         <span class="material-symbols-outlined" style="font-size: 18px;">savings</span>
@@ -130,9 +130,9 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="forgiveness-card__input-group">
                         <span class="forgiveness-card__prefix">$</span>
-                        <input type="number" name="monto_condonar_capital" min="0" step="0.01" placeholder="Monto a condonar" class="forgiveness-card__input input-focus">
+                        <input type="number" name="monto_condonar_capital" min="0" step="0.01" placeholder="Monto a condonar" aria-label="Monto de capital a condonar" class="forgiveness-card__input input-focus">
                     </div>
-                    <button type="submit" class="forgiveness-card__btn forgiveness-card__btn--capital btn-shimmer btn-press">Condonar</button>
+                    <button type="submit" class="forgiveness-card__btn forgiveness-card__btn--capital">Condonar</button>
                     <small class="forgiveness-card__helper">Deja vacío para condonar todo</small>
                 </form>
             </div>
@@ -141,10 +141,10 @@
     {% endif %}
 
     <!-- Tabla de Abonos -->
-    <section class="payments-section card-premium animate-in">
+    <section class="payments-section">
         <div class="payments-section__header">
             <h2 class="payments-section__title">Registro de Abonos</h2>
-            <span class="payments-section__count badge-pulse">{{ abonos|length if abonos else 0 }} registros</span>
+            <span class="payments-section__count">{{ abonos|length if abonos else 0 }} registros</span>
         </div>
 
         {% if abonos %}
@@ -180,8 +180,8 @@
                         <div class="payment-row__col payment-row__col--center" data-label="Acciones">
                             <form action="{{ url_for('loans.eliminar_abono_route', abono_id=abono[0], prestamo_id=prestamo_id) }}" method="post" class="payment-action-form"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn-delete btn-press" title="Eliminar abono" onclick="return confirm('¿Estás seguro de eliminar este abono de {{ (abono[2] or 0) | currency }}?');">
-                                    <span class="material-symbols-outlined icon-bounce">delete</span>
+                                    <button type="submit" class="btn-delete" title="Eliminar abono" onclick="return confirm('¿Estás seguro de eliminar este abono de {{ (abono[2] or 0) | currency }}?');">
+                                    <span class="material-symbols-outlined">delete</span>
                                 </button>
                             </form>
                         </div>
@@ -199,7 +199,7 @@
         <!-- Empty State -->
         <div class="payments-empty">
             <div class="payments-empty__visual">
-                <div class="empty-circle icon-premium float" style="width: 96px; height: 96px;">
+                <div class="empty-circle icon-premium">
                     <span class="material-symbols-outlined" style="font-size: 48px;">note_add</span>
                 </div>
             </div>
@@ -211,7 +211,7 @@
 
     <!-- Condonaciones Activas -->
     {% if condonaciones_activas and (condonaciones_activas.interes_mora_condonado > 0 or condonaciones_activas.interes_corriente_condonado > 0 or condonaciones_activas.get('capital_condonado', 0) > 0) %}
-    <section class="active-forgiveness-section glass animate-in">
+    <section class="active-forgiveness-section">
         <div class="active-forgiveness__header">
             <h2 class="active-forgiveness__title">
                 <span class="material-symbols-outlined">verified</span>
@@ -246,8 +246,8 @@
                         <div class="forgiveness-row__col forgiveness-row__col--center">
                             <form action="{{ url_for('loans.eliminar_condonacion_corriente_route', prestamo_id=prestamo_id) }}" method="post"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn-delete btn-press" title="Eliminar condonación" onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurarán los intereses corrientes.');">
-                                    <span class="material-symbols-outlined icon-bounce">delete</span>
+                                <button type="submit" class="btn-delete" title="Eliminar condonación" onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurarán los intereses corrientes.');">
+                                    <span class="material-symbols-outlined">delete</span>
                                 </button>
                             </form>
                         </div>
@@ -271,8 +271,8 @@
                         <div class="forgiveness-row__col forgiveness-row__col--center">
                             <form action="{{ url_for('loans.eliminar_condonacion_capital_route', prestamo_id=prestamo_id) }}" method="post"> <!-- nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn-delete btn-press" title="Eliminar condonación" onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurará el capital.');">
-                                    <span class="material-symbols-outlined icon-bounce">delete</span>
+                                <button type="submit" class="btn-delete" title="Eliminar condonación" onclick="return confirm('¿Estás seguro de eliminar esta condonación? Se restaurará el capital.');">
+                                    <span class="material-symbols-outlined">delete</span>
                                 </button>
                             </form>
                         </div>
@@ -283,5 +283,5 @@
         </div>
     </section>
     {% endif %}
-</main>
+</div>
 {% endblock %}

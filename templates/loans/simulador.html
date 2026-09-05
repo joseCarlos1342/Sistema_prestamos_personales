@@ -16,8 +16,8 @@
 {% block content %}
 
 
-<main class="simulator-container">
-    <div class="simulator-header premium-header-layout animate-in">
+<div class="simulator-container">
+    <div class="simulator-header premium-header-layout">
         <div class="premium-header-icon icon-premium">
             <span class="material-symbols-outlined">calculate</span>
         </div>
@@ -28,7 +28,7 @@
     </div>
     
     <div class="simulator-main">
-        <div class="calculator-form card-premium animate-in">
+        <div class="calculator-form">
         <div class="calculator-screen">
             <div class="screen-title">Simulador Financiero</div>
             <div class="screen-display" id="calculator-display">
@@ -144,7 +144,7 @@
                     </small>
                 </div>
                 
-                <button type="submit" class="calc-button btn-shimmer btn-press">
+                <button type="submit" class="calc-button">
                     <span class="material-symbols-outlined" style="font-size: 20px; vertical-align: middle; margin-right: 8px;">calculate</span>
                     Calcular Préstamo
                 </button>
@@ -154,7 +154,7 @@
     
         {% if resultado %}
         {% if resultado.error %}
-            <div class="results-display card-premium animate-in">
+            <div class="results-display">
                 <div class="results-header">
                     <h2>
                         <span class="material-symbols-outlined" style="color: #EF4444; margin-right: 8px;">error</span>
@@ -166,7 +166,7 @@
                 </div>
             </div>
         {% else %}
-            <div class="results-display card-premium animate-in">
+            <div class="results-display">
                 <div class="results-header">
                     <h2>
                         <span class="material-symbols-outlined" style="margin-right: 8px;">analytics</span>
@@ -216,7 +216,7 @@
                     <input type="hidden" name="cuotas" value="{{ resultado.cuotas }}">
                     <input type="hidden" name="frecuencia" value="{{ request.form.frecuencia }}">
                     <input type="hidden" name="nombre_cliente" value="{{ request.form.nombre_cliente }}">
-                    <button type="submit" class="pdf-button btn-shimmer btn-press">
+                    <button type="submit" class="pdf-button">
                         <span class="material-symbols-outlined" style="font-size: 18px;">picture_as_pdf</span>
                         Exportar a PDF
                     </button>
@@ -225,7 +225,7 @@
         {% endif %}
         {% else %}
         <!-- Vista Previa (cuando no hay resultados) -->
-        <div class="results-display preview-mode card-premium animate-in">
+        <div class="results-display preview-mode">
             <div class="results-header">
                 <h2>
                     <span class="material-symbols-outlined" style="margin-right: 8px;">analytics</span>
@@ -272,16 +272,9 @@
 
     </div>
 
-    <nav class="navegacion-principal">
-        <a href="{{ url_for('dashboard.index') }}" class="btn-volver btn-press">
-            <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: middle; margin-right: 6px;">arrow_back</span>
-            Volver al inicio
-        </a>
-    </nav>
-    
 {% if resultado and not resultado.error and detalle %}
 <section class="detalle-section">
-    <div class="detalle-container card-premium animate-in">
+    <div class="detalle-container">
         <h3 class="detalle-title">
             <span class="material-symbols-outlined" style="margin-right: 8px;">description</span>
             Detalle de Cuotas
@@ -319,7 +312,7 @@
         <!-- Mobile Card Layout -->
         <div class="cuotas-mobile-container">
             {% for c in detalle %}
-            <div class="cuota-card card-premium">
+            <div class="cuota-card">
                 <div class="cuota-card-header">
                     <span class="cuota-number">Cuota #{{ c.nro }}</span>
                     <span class="cuota-total">${{ "{:,.2f}".format(c.total) }}</span>
@@ -349,7 +342,7 @@
     </div>
 </section>
 {% endif %}
-</main>
+</div>
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
