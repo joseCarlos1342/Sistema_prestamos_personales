@@ -30,6 +30,7 @@ except (ImportError, OSError):
     render_pdf = None
 
 from app.infrastructure.security.auth import login_required
+from app.infrastructure.security.middleware import rate_limit_api
 from datetime import datetime
 from typing import Dict, List, Any, Optional
 
@@ -757,6 +758,7 @@ def actualizar_todos_puntajes():
 
 @bp.route("/api/actualizar_puntajes", methods=["POST"])
 @login_required
+@rate_limit_api(max_requests=5, window_minutes=10)
 def api_actualizar_puntajes():
     """API: Actualiza los puntajes de todos los clientes (JSON response)."""
     log_repo = get_log_repository()
@@ -783,12 +785,16 @@ def api_actualizar_puntajes():
             }
         )
 
-    except Exception as e:
+    except Exception:
+        current_app.logger.exception("Error en actualización masiva de puntajes")
         return (
             jsonify(
                 {
                     "success": False,
-                    "message": f"Error en actualización masiva: {str(e)}",
+                    "message": (
+                        "No fue posible actualizar los puntajes. "
+                        "Intenta nuevamente."
+                    ),
                 }
             ),
             500,
