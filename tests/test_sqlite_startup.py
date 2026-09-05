@@ -237,7 +237,183 @@ def test_alerts_template_keeps_operational_filter_contract():
     assert 'data-filter="mora-critica"' in template
     assert "loans.historial" in template
     assert 'id="alerts-filter-empty"' in template
+    assert "alert-avatar" not in template
+    assert "alerts-back-link" not in template
     assert ".alerts-page" in styles
+
+
+def test_dashboard_actions_menu_exposes_payment_route_on_both_layouts():
+    """El menú contextual debe ofrecer registrar un abono por préstamo."""
+    template_path = Path(__file__).parents[1] / "templates" / "dashboard" / "index.html"
+    template = template_path.read_text(encoding="utf-8")
+
+    assert template.count("url_for('payments.abonar', prestamo_id=p.id)") >= 3
+    assert 'aria-label="Ver historial de abonos del préstamo #{{ p.id }}"' in template
+
+
+def test_unified_dashboard_keeps_chart_and_projection_contract():
+    """El dashboard debe conservar sus superficies de análisis principales."""
+    project_root = Path(__file__).parents[1]
+    template = (
+        project_root / "templates" / "dashboard" / "dashboard_unificado.html"
+    ).read_text(encoding="utf-8")
+    styles = (
+        project_root / "static" / "css" / "pages" / "dashboard_unificado.css"
+    ).read_text(encoding="utf-8")
+
+    assert '<div class="dash-container">' in template
+    assert '<main class="dash-container">' not in template
+    assert "pastelCartera" in template
+    assert "graficaGanancias" in template
+    assert "graficaProyeccion" in template
+    assert "btnCalcularProyeccion" in template
+    assert "exportar_informe_negocio" in template
+    assert "fonts.googleapis.com" not in template
+    assert ".dash-container" in styles
+    assert ".kpi-card:hover" in styles
+    assert "transform: translateY(-2px)" not in styles
+    hover_start = styles.index(".kpi-card:hover")
+    hover_block = styles[hover_start : styles.index("}", hover_start)]
+    assert "transform" not in hover_block
+
+
+def test_client_profile_keeps_loan_filters_schedule_and_actions():
+    """El perfil debe conservar navegación y detalles de cada préstamo."""
+    project_root = Path(__file__).parents[1]
+    template = (
+        project_root / "templates" / "clients" / "perfil_cliente.html"
+    ).read_text(encoding="utf-8")
+    styles = (
+        project_root / "static" / "css" / "pages" / "perfil_cliente.css"
+    ).read_text(encoding="utf-8")
+
+    assert '<div class="page-perfil">' in template
+    assert '<main class="page-perfil">' not in template
+    assert 'role="tablist"' in template
+    assert 'data-filter="pendiente"' in template
+    assert "loans.historial" in template
+    assert "clients.estado_cuenta" in template
+    assert "profile-account-btn" in template
+    assert "data-has-schedule" in template
+    assert "loan-card__schedule" in template
+    assert "animate-in" not in template
+    assert "client-avatar" not in template
+    assert "btn-shimmer" not in template
+    assert ".page-perfil" in styles
+    assert ".profile-grid" in styles
+
+
+def test_account_statement_keeps_financial_breakdown_and_print_action():
+    """El estado de cuenta debe conservar el extracto y sus filtros."""
+    project_root = Path(__file__).parents[1]
+    template = (
+        project_root / "templates" / "clients" / "estado_cuenta.html"
+    ).read_text(encoding="utf-8")
+    styles = (
+        project_root / "static" / "css" / "pages" / "estado_cuenta.css"
+    ).read_text(encoding="utf-8")
+
+    assert '<div class="page-estado-cuenta">' in template
+    assert '<main class="page-estado-cuenta">' not in template
+    assert "window.print()" in template
+    assert 'data-filter="activos"' in template
+    assert 'role="tablist"' in template
+    assert 'aria-selected="true"' in template
+    assert "Análisis de Capital" in template
+    assert "Análisis de Interés" in template
+    assert 'data-label="Total Pagado"' in template
+    assert "ec-loan-card--initial-hidden" in template
+    assert "Clear-Site-Data" not in template
+    assert ".page-estado-cuenta" in styles
+    assert ".desktop-sidebar" in styles
+
+
+def test_payment_history_keeps_delete_csrf_forgiveness_and_empty_states():
+    """El historial debe conservar acciones financieras sensibles."""
+    project_root = Path(__file__).parents[1]
+    template = (project_root / "templates" / "loans" / "historial.html").read_text(
+        encoding="utf-8"
+    )
+    styles = (project_root / "static" / "css" / "pages" / "historial.css").read_text(
+        encoding="utf-8"
+    )
+
+    assert '<div class="historial-page">' in template
+    assert '<main class="historial-page">' not in template
+    assert "eliminar_abono_route" in template
+    assert template.count('name="csrf_token"') >= 3
+    assert "condonar_interes_corriente_route" in template
+    assert "condonar_capital_route" in template
+    assert "Sin abonos registrados" in template
+    assert "animate-in" not in template
+    assert "btn-shimmer" not in template
+    assert "padding: 10px 12px 10px 56px !important" in styles
+    assert ".historial-page" in styles
+
+
+def test_simulator_keeps_calculation_pdf_and_schedule_contract():
+    """El simulador debe conservar cálculo, exportación y detalle de cuotas."""
+    project_root = Path(__file__).parents[1]
+    template = (project_root / "templates" / "loans" / "simulador.html").read_text(
+        encoding="utf-8"
+    )
+    styles = (project_root / "static" / "css" / "pages" / "simulador.css").read_text(
+        encoding="utf-8"
+    )
+
+    assert '<div class="simulator-container">' in template
+    assert '<main class="simulator-container">' not in template
+    assert 'id="form-simulador"' in template
+    assert 'id="form-pdf"' in template
+    assert "Detalle de Cuotas" in template
+    assert "resultado.error" in template
+    assert "Volver al inicio" not in template
+    assert "navegacion-principal" not in template
+    assert "animate-in" not in template
+    assert "btn-shimmer" not in template
+    assert ".simulator-container" in styles
+
+
+def test_clients_queue_keeps_risk_filters_ajax_and_responsive_contract():
+    """La cola de clientes debe priorizar riesgo sin perder operaciones."""
+    project_root = Path(__file__).parents[1]
+    template = (
+        project_root / "templates" / "clients" / "clientes_avanzado.html"
+    ).read_text(encoding="utf-8")
+    styles = (
+        project_root / "static" / "css" / "pages" / "clientes_avanzado.css"
+    ).read_text(encoding="utf-8")
+
+    assert '<div class="clients-page clients-risk-queue">' in template
+    assert '<main class="clients-page clients-risk-queue">' not in template
+    assert 'id="searchInput"' in template
+    assert 'id="categoryFilter"' in template
+    assert 'id="sortFilter"' in template
+    assert 'id="btnUpdateScores"' in template
+    assert "api_lista_clientes" in template
+    assert "api_actualizar_puntajes" in template
+    assert "No disponible" in template
+    assert "AbortController" in template
+    assert "pageInfoTotal" in template
+    assert "animate-in" not in template
+    assert "btn-shimmer" not in template
+    assert ".clients-risk-queue" in styles
+    assert "body:has(.clients-risk-queue) .app-wrapper" in styles
+    assert "body:has(.clients-risk-queue) #main-content" in styles
+    assert "background-color: transparent !important" in styles
+    assert ".clients-table td:nth-child(7)" in styles
+    assert ".clients-risk-queue .clients-table tbody" in styles
+    assert "overflow-wrap: anywhere" in styles
+    assert ".clients-table td:nth-child(4)," in styles
+    assert ".clients-table td:nth-child(7) { display: block; }" in styles
+    assert ".clients-risk-queue { padding: 22px 0 88px; }" in styles
+    assert ".clients-list-panel { padding: 16px 8px;" in styles
+
+    clients_source = (project_root / "app" / "blueprints" / "clients.py").read_text(
+        encoding="utf-8"
+    )
+    assert "rate_limit_api(max_requests=5, window_minutes=10)" in clients_source
+    assert '"message": f"Error en actualización masiva: {str(e)}"' not in clients_source
 
 
 def test_financial_forms_keep_shared_submission_contracts():
@@ -266,10 +442,13 @@ def test_financial_forms_keep_shared_submission_contracts():
     assert 'id="loanForm"' in templates["nuevo"]
     assert 'id="projection-modal"' in templates["nuevo"]
     assert 'aria-modal="true"' in templates["nuevo"]
+    assert 'tabindex="-1" aria-disabled="true"' in templates["nuevo"]
     assert (
         'fechaVencimiento: document.getElementById("fecha_vencimiento")'
         in templates["nuevo"]
     )
+    assert "const parseLocalDate = (value)" in templates["nuevo"]
+    assert "modal.querySelectorAll" in templates["nuevo"]
     assert 'class="btn-submit btn-shimmer" disabled' in templates["abonar"]
     assert 'id="loanForm"' in templates["editar"]
     assert 'name="fecha_vencimiento"' in templates["editar"]
