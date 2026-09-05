@@ -1,771 +1,365 @@
-{% extends 'base.html' %} {% block title %}Gestión de Clientes - Premium Alert{%
-endblock %} {% block extra_head %}
-<!-- Vinculamos el CSS Premium que acabamos de crear -->
-<link
-  rel="stylesheet"
-  href="{{ static_asset('css/pages/clientes_avanzado.css') }}?v={{ static_version }}"
-/>
-{% endblock %} {% block content %}
-<main class="seccion-principal page-clientes-avanzado">
-  <!-- HEADER & INTRO -->
-  <div class="mb-8 px-2 premium-header-layout animate-in">
-    <div class="premium-header-icon icon-premium animate-in">
-      <span class="material-symbols-outlined">groups</span>
+{% extends 'base.html' %}
+{% block title %}Clientes | Gestión de Préstamos{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ static_asset('css/pages/clientes_avanzado.css') }}?v={{ static_version }}" />
+{% endblock %}
+
+{% block content %}
+<div class="clients-page clients-risk-queue">
+  <header class="clients-queue-header">
+    <div>
+      <h1>Clientes</h1>
+      <p>Riesgo y cartera en una sola vista</p>
     </div>
-    <div class="animate-in">
-      <h1 class="premium-title">Gestión de Clientes</h1>
-      <p class="premium-subtitle">
-        Administración avanzada de riesgos y perfiles
-      </p>
-    </div>
-  </div>
-
-  <!-- STATS GRID -->
-  <section class="stats-grid">
-    <!-- Total -->
-    <article class="stat-card animate-in">
-      <div class="stat-header">
-        <span class="stat-label">Total Clientes</span>
-        <span class="material-symbols-outlined stat-icon">groups</span>
-      </div>
-      <div class="stat-value">{{ estadisticas.total_clientes }}</div>
-    </article>
-
-    <!-- Promedio -->
-    <article class="stat-card animate-in">
-      <div class="stat-header">
-        <span class="stat-label">Promedio</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--color-blue)"
-          >bar_chart</span
-        >
-      </div>
-      <div class="stat-value">{{ estadisticas.puntaje_promedio }}</div>
-    </article>
-
-    <!-- Bajo Riesgo -->
-    <article class="stat-card animate-in">
-      <div
-        class="stat-accent"
-        style="background-color: var(--color-emerald)"
-      ></div>
-      <div class="stat-header">
-        <span class="stat-label">Riesgo Bajo</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--color-emerald)"
-          >check_circle</span
-        >
-      </div>
-      <div class="stat-value">{{ estadisticas.bajo_riesgo }}</div>
-    </article>
-
-    <!-- Medio Riesgo -->
-    <article class="stat-card animate-in">
-      <div
-        class="stat-accent"
-        style="background-color: var(--color-amber)"
-      ></div>
-      <div class="stat-header">
-        <span class="stat-label">Riesgo Medio</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--color-amber)"
-          >warning</span
-        >
-      </div>
-      <div class="stat-value">{{ estadisticas.medio_riesgo }}</div>
-    </article>
-
-    <!-- Alto Riesgo -->
-    <article class="stat-card animate-in">
-      <div class="stat-accent" style="background-color: var(--color-red)"></div>
-      <div class="stat-header">
-        <span class="stat-label">Riesgo Alto</span>
-        <span
-          class="material-symbols-outlined stat-icon"
-          style="color: var(--color-red)"
-          >error</span
-        >
-      </div>
-      <div class="stat-value">{{ estadisticas.alto_riesgo }}</div>
-    </article>
-  </section>
-
-  <!-- SCORING INFO BANNER -->
-  <section class="scoring-info-banner">
-    <div class="scoring-banner-icon">
-      <span class="material-symbols-outlined" style="font-size: 2rem"
-        >verified_user</span
-      >
-    </div>
-    <div class="scoring-banner-content">
-      <h3>¿Cómo se calcula el puntaje crediticio?</h3>
-      <p>
-        Usamos un algoritmo inteligente multivariable para evaluar la
-        confiabilidad de cada cliente, garantizando una gestión de riesgo
-        transparente y precisa.
-      </p>
-      <div class="factors-grid">
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Puntualidad en pagos</span>
-        </div>
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Volumen total prestado</span>
-        </div>
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Historial de cumplimiento</span>
-        </div>
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Carga de deuda activa</span>
-        </div>
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Rentabilidad generada</span>
-        </div>
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Comportamiento reciente</span>
-        </div>
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Consolidaciones y Refi.</span>
-        </div>
-        <div class="factor-item">
-          <div class="factor-dot"></div>
-          <span>Crecimiento de capital</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- FILTERS BAR -->
-  <section class="filters-container animate-in">
-    <div class="filters-wrapper">
-      <!-- Search -->
-      <div class="input-group input-group-search">
-        <div class="input-icon">
-          <span class="material-symbols-outlined">search</span>
-        </div>
-        <input
-          type="text"
-          id="searchInput"
-          class="premium-input"
-          placeholder="Buscar cliente por nombre o ID..."
-        />
-      </div>
-
-      <!-- Filter Category -->
-      <div class="input-group input-group-select">
-        <select id="categoryFilter" class="premium-select">
-          <option value="all">Todas Categorías</option>
-          <option value="bajo">Excelente (Riesgo Bajo)</option>
-          <option value="medio-bajo">Bueno (Riesgo Medio-Bajo)</option>
-          <option value="medio-alto">Regular (Riesgo Medio-Alto)</option>
-          <option value="alto">Crítico (Riesgo Alto)</option>
-        </select>
-        <div class="input-chevron">
-          <span class="material-symbols-outlined">expand_more</span>
-        </div>
-      </div>
-
-      <!-- Sort -->
-      <div class="input-group input-group-select">
-        <select id="sortFilter" class="premium-select">
-          <option value="score_desc">Mayor Puntaje</option>
-          <option value="score_asc">Menor Puntaje</option>
-          <option value="name">A-Z (Alfabético)</option>
-        </select>
-        <div class="input-chevron">
-          <span class="material-symbols-outlined">sort</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Action Button (AJAX) -->
-    <button
-      type="button"
-      class="btn-update"
-      id="btnUpdateScores"
-      onclick="actualizarPuntajesAjax(this)"
-    >
-      <span class="material-symbols-outlined">refresh</span>
-      <span>Actualizar Puntajes</span>
+    <button type="button" class="clients-update-button" id="btnUpdateScores" onclick="actualizarPuntajesAjax(this)">
+      <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+      <span>Actualizar puntajes</span>
     </button>
+  </header>
+
+  <section class="clients-snapshot" aria-label="Resumen de clientes">
+    <div class="snapshot-item snapshot-item-total">
+      <span class="snapshot-label">Clientes</span>
+      <strong class="snapshot-value" data-stat="total">{{ estadisticas.total_clientes }}</strong>
+      <span class="snapshot-note">en cartera</span>
+    </div>
+    <div class="snapshot-item">
+      <span class="snapshot-label">Puntaje medio</span>
+      <strong class="snapshot-value" data-stat="average">{{ estadisticas.puntaje_promedio }}</strong>
+      <span class="snapshot-note">escala crediticia</span>
+    </div>
+    <div class="snapshot-item snapshot-item-success">
+      <span class="snapshot-label">Riesgo bajo</span>
+      <strong class="snapshot-value" data-stat="low">{{ estadisticas.bajo_riesgo }}</strong>
+      <span class="snapshot-note">seguimiento normal</span>
+    </div>
+    <div class="snapshot-item snapshot-item-warning">
+      <span class="snapshot-label">Riesgo medio</span>
+      <strong class="snapshot-value" data-stat="medium">{{ estadisticas.medio_riesgo }}</strong>
+      <span class="snapshot-note">requiere atención</span>
+    </div>
+    <div class="snapshot-item snapshot-item-danger">
+      <span class="snapshot-label">Riesgo alto</span>
+      <strong class="snapshot-value" data-stat="high">{{ estadisticas.alto_riesgo }}</strong>
+      <span class="snapshot-note">prioridad de revisión</span>
+    </div>
   </section>
 
-  <!-- DATA TABLE -->
-  <section class="table-card animate-in">
-    <div class="table-responsive">
-      <table class="premium-table">
+  <details class="scoring-guide">
+    <summary>
+      <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+      <span>Cómo interpretar el puntaje crediticio</span>
+      <span class="material-symbols-outlined scoring-guide-chevron" aria-hidden="true">expand_more</span>
+    </summary>
+    <div class="scoring-guide-content">
+      <p>El puntaje combina comportamiento de pago, historial, deuda activa, rentabilidad y actividad reciente para orientar el seguimiento.</p>
+      <ul>
+        <li>Puntualidad en pagos</li>
+        <li>Volumen total prestado</li>
+        <li>Historial de cumplimiento</li>
+        <li>Carga de deuda activa</li>
+        <li>Rentabilidad generada</li>
+        <li>Comportamiento reciente</li>
+        <li>Consolidaciones y refinanciaciones</li>
+        <li>Crecimiento de capital</li>
+      </ul>
+    </div>
+  </details>
+
+  <section class="clients-toolbar" aria-label="Buscar y filtrar clientes">
+    <div class="clients-search-field">
+      <label for="searchInput">Buscar clientes</label>
+      <div class="clients-input-wrap">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" id="searchInput" placeholder="Nombre o identificador…" autocomplete="off" />
+      </div>
+    </div>
+    <div class="clients-filter-field">
+      <label for="categoryFilter">Riesgo</label>
+      <div class="clients-select-wrap">
+        <select id="categoryFilter">
+          <option value="all">Todas las categorías</option>
+          <option value="bajo">Excelente · bajo</option>
+          <option value="medio-bajo">Bueno · medio-bajo</option>
+          <option value="medio-alto">Regular · medio-alto</option>
+          <option value="alto">Crítico · alto</option>
+        </select>
+        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+      </div>
+    </div>
+    <div class="clients-filter-field">
+      <label for="sortFilter">Ordenar por</label>
+      <div class="clients-select-wrap">
+        <select id="sortFilter">
+          <option value="score_desc">Mayor puntaje</option>
+          <option value="score_asc">Menor puntaje</option>
+          <option value="name">Nombre A-Z</option>
+        </select>
+        <span class="material-symbols-outlined" aria-hidden="true">sort</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="clients-list-panel" aria-labelledby="clients-list-title">
+    <div class="clients-list-heading">
+      <div>
+        <h2 id="clients-list-title">Cola de atención</h2>
+        <p>Revisa primero los perfiles que necesitan una decisión.</p>
+      </div>
+      <span class="clients-list-status" id="clientsListStatus" role="status" aria-live="polite">Cargando clientes…</span>
+    </div>
+
+    <div class="clients-table-wrap">
+      <table class="clients-table">
+        <caption class="sr-only">Clientes ordenados por riesgo y actividad de cartera</caption>
         <thead>
           <tr>
-            <th>Cliente</th>
-            <th style="width: 140px">Puntaje</th>
-            <th>Categoría</th>
-            <th class="col-center">Préstamos</th>
-            <th class="col-right">Total Abonado</th>
-            <th class="col-center">Promedio Días</th>
-            <th>Recomendaciones</th>
-            <th class="col-center">Acciones</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Puntaje</th>
+            <th scope="col">Categoría</th>
+            <th scope="col">Préstamos</th>
+            <th scope="col">Total abonado</th>
+            <th scope="col">Promedio de pago</th>
+            <th scope="col">Recomendación</th>
+            <th scope="col"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
-        <tbody id="clientsTableBody">
-          <!-- Skeleton loader - se muestra mientras carga -->
-          <tr class="skeleton-row" id="skeletonLoader">
-            <td colspan="8">
-              <div class="skeleton-container">
-                <div
-                  class="skeleton-line skeleton-pulse"
-                  style="width: 60%; height: 18px; margin-bottom: 8px"
-                ></div>
-                <div
-                  class="skeleton-line skeleton-pulse"
-                  style="width: 40%; height: 14px"
-                ></div>
-              </div>
-            </td>
-          </tr>
-        </tbody>
+        <tbody id="clientsTableBody" aria-live="polite"></tbody>
       </table>
     </div>
 
-    <!-- PAGINATION CONTROLS -->
-    <div
-      id="paginationControls"
-      class="pagination-container p-4 border-t border-border-dark"
-    >
-      <p class="pagination-info">
-        Mostrando <strong id="pageInfoStart">0</strong>-<strong id="pageInfoEnd"
-          >0</strong
-        >
-        de <strong id="pageInfoTotal">0</strong> clientes
-      </p>
-      <div class="pagination-controls" id="paginationButtons">
-        <!-- JS will inject buttons here -->
-      </div>
+    <div id="noResults" class="clients-empty-state" hidden>
+      <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
+      <h3>No encontramos clientes</h3>
+      <p>Prueba con otro nombre o cambia los filtros de riesgo.</p>
     </div>
 
-    <!-- NO RESULTS MESSAGE -->
-    <div id="noResults" class="p-8 text-center hidden">
-      <span class="material-symbols-outlined text-4xl text-gray-500 mb-2"
-        >search_off</span
-      >
-      <p class="text-gray-400">No se encontraron clientes con esos filtros.</p>
-    </div>
+    <footer class="clients-pagination" id="paginationControls">
+      <p>Mostrando <strong id="pageInfoStart">0</strong>–<strong id="pageInfoEnd">0</strong> de <strong id="pageInfoTotal">0</strong></p>
+      <div class="pagination-controls" id="paginationButtons" aria-label="Paginación"></div>
+    </footer>
   </section>
-</main>
-
-<style>
-  .skeleton-container {
-    padding: 12px 0;
-  }
-  .skeleton-line {
-    background: var(--premium-bg-tertiary, rgba(255, 255, 255, 0.06));
-    border-radius: 6px;
-    position: relative;
-    overflow: hidden;
-  }
-  .skeleton-pulse {
-    animation: skeletonPulse 1.5s ease-in-out infinite;
-  }
-  @keyframes skeletonPulse {
-    0%,
-    100% {
-      opacity: 0.4;
-    }
-    50% {
-      opacity: 0.8;
-    }
-  }
-  .fade-in-row {
-    animation: fadeInRow 0.25s ease-out both;
-  }
-  @keyframes fadeInRow {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-</style>
+</div>
 
 <script>
-  // AJAX: Actualizar Puntajes (fuera del DOMContentLoaded para acceso desde onclick)
-  async function actualizarPuntajesAjax(btn) {
-    if (!confirm("¿Actualizar puntajes de todos los clientes?")) return;
+  const CLIENTS_API_URL = "{{ url_for('clients.api_lista_clientes') }}";
+  const RECOMMENDATIONS_URL = "{{ url_for('clients.lista_clientes') }}api/recomendaciones/";
+  const CLIENTS_BASE_URL = "{{ url_for('clients.lista_clientes') }}";
 
-    const originalHTML = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML =
-      '<span class="material-symbols-outlined" style="animation: spin 1s linear infinite">refresh</span> <span>Actualizando...</span>';
+  const clientsState = { currentPage: 1, totalPages: 1, isLoading: false, requestId: 0, requestController: null };
+
+  function escapeClientHtml(value) {
+    const element = document.createElement("span");
+    element.textContent = value ?? "";
+    return element.innerHTML;
+  }
+
+  function debounceClientSearch(callback, delay) {
+    let timer;
+    return (...args) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => callback(...args), delay);
+    };
+  }
+
+  function getRiskMeta(category) {
+    const meta = {
+      BAJO: { label: "Excelente", className: "risk-low", textClass: "score-low", fillClass: "fill-low" },
+      "MEDIO-BAJO": { label: "Bueno", className: "risk-good", textClass: "score-good", fillClass: "fill-good" },
+      "MEDIO-ALTO": { label: "Regular", className: "risk-medium", textClass: "score-medium", fillClass: "fill-medium" },
+      ALTO: { label: "Crítico", className: "risk-high", textClass: "score-high", fillClass: "fill-high" },
+    };
+    return meta[category] || meta["MEDIO-ALTO"];
+  }
+
+  function updateClientsStatus(message) {
+    document.getElementById("clientsListStatus").textContent = message;
+  }
+
+  function renderLoadingRows() {
+    document.getElementById("clientsTableBody").innerHTML = `
+      <tr class="clients-loading-row"><td colspan="8"><span class="material-symbols-outlined" aria-hidden="true">progress_activity</span> Cargando clientes…</td></tr>`;
+  }
+
+  async function fetchClients(page = 1) {
+    clientsState.requestId += 1;
+    const requestId = clientsState.requestId;
+    clientsState.requestController?.abort();
+    clientsState.requestController = new AbortController();
+    clientsState.isLoading = true;
+    renderLoadingRows();
+    document.getElementById("noResults").hidden = true;
+
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: "15",
+      search: document.getElementById("searchInput").value.trim(),
+      category: document.getElementById("categoryFilter").value,
+      sort: document.getElementById("sortFilter").value,
+    });
 
     try {
-      const csrfToken = document.querySelector(
-        'meta[name="csrf-token"]',
-      )?.content;
-      const res = await fetch(
-        "{{ url_for('clients.api_actualizar_puntajes') }}",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken,
-          },
-        },
-      );
-
-      const data = await res.json();
-
-      if (res.ok && data.success) {
-        // Show success toast
-        showToast(`✅ ${data.message}`, "success");
-        // Refresh the stats in the header
-        if (data.estadisticas) {
-          const statValues = document.querySelectorAll(".stat-value");
-          const stats = data.estadisticas;
-          if (statValues[0]) statValues[0].textContent = stats.total_clientes;
-          if (statValues[1]) statValues[1].textContent = stats.promedio_puntaje;
-          if (statValues[2]) statValues[2].textContent = stats.bajo_riesgo;
-          if (statValues[3]) statValues[3].textContent = stats.medio_riesgo;
-          if (statValues[4]) statValues[4].textContent = stats.alto_riesgo;
-        }
-        // Refresh the table data
-        if (typeof fetchClients === "function") {
-          fetchClients(1);
-        }
-      } else {
-        showToast(`❌ ${data.message || "Error al actualizar"}`, "error");
-      }
-    } catch (err) {
-      showToast("❌ Error de conexión al actualizar puntajes", "error");
-      console.error("Error updating scores:", err);
+      const response = await fetch(`${CLIENTS_API_URL}?${params}`, { signal: clientsState.requestController.signal });
+      if (!response.ok) throw new Error("No fue posible cargar la lista");
+      const data = await response.json();
+      clientsState.currentPage = data.page;
+      clientsState.totalPages = data.pages;
+      renderClients(data);
+    } catch (error) {
+      if (error.name === "AbortError" || requestId !== clientsState.requestId) return;
+      document.getElementById("clientsTableBody").innerHTML = `
+        <tr class="clients-error-row"><td colspan="8"><span class="material-symbols-outlined" aria-hidden="true">error</span><strong>No pudimos cargar los clientes.</strong><button type="button" class="clients-inline-action" onclick="fetchClients(clientsState.currentPage)">Reintentar</button></td></tr>`;
+      updateClientsStatus("Error de carga");
     } finally {
-      btn.disabled = false;
-      btn.innerHTML = originalHTML;
+      if (requestId === clientsState.requestId) {
+        clientsState.isLoading = false;
+        clientsState.requestController = null;
+      }
     }
   }
 
-  function showToast(message, type = "info") {
+  function renderClients(data) {
+    const tableBody = document.getElementById("clientsTableBody");
+    const emptyState = document.getElementById("noResults");
+    tableBody.innerHTML = "";
+    document.getElementById("pageInfoTotal").textContent = data.total;
+
+    if (!data.total) {
+      emptyState.hidden = false;
+      document.getElementById("pageInfoStart").textContent = "0";
+      document.getElementById("pageInfoEnd").textContent = "0";
+      document.getElementById("paginationButtons").innerHTML = "";
+      updateClientsStatus("Sin resultados");
+      return;
+    }
+
+    const start = (data.page - 1) * data.per_page + 1;
+    const end = Math.min(data.page * data.per_page, data.total);
+    document.getElementById("pageInfoStart").textContent = start;
+    document.getElementById("pageInfoEnd").textContent = end;
+    updateClientsStatus(`${data.total} cliente${data.total === 1 ? "" : "s"}`);
+
+    data.clientes.forEach((client) => {
+      const risk = getRiskMeta(client.categoria);
+      const progress = Math.max(0, Math.min(100, ((client.puntaje - 300) / 550) * 100)).toFixed(1);
+      const averageClass = client.promedio_dias <= 20 ? "days-good" : client.promedio_dias <= 35 ? "days-warning" : "days-danger";
+      const clientName = escapeClientHtml(client.nombre);
+      const profileUrl = `${CLIENTS_BASE_URL}${encodeURIComponent(client.nombre)}`;
+      const analysisUrl = `${profileUrl}/detalle`;
+      const row = document.createElement("tr");
+      row.className = "client-row";
+      row.innerHTML = `
+        <td data-label="Cliente"><div class="client-identity"><span class="client-name">${clientName}</span><span class="client-meta">Último préstamo: ${escapeClientHtml(client.ultimo_prestamo || "Sin registro")}</span></div></td>
+        <td data-label="Puntaje"><div class="client-score"><div><strong class="${risk.textClass}">${client.puntaje}</strong><span class="score-scale">/ 850</span></div><span class="score-track"><span class="${risk.fillClass}" style="width:${progress}%"></span></span></div></td>
+        <td data-label="Categoría"><span class="risk-badge ${risk.className}"><span class="risk-dot" aria-hidden="true"></span>${risk.label}</span></td>
+        <td data-label="Préstamos"><div class="loan-counts"><strong>${client.activos}</strong><span>activos</span><small>${client.finalizados} finalizados</small></div></td>
+        <td data-label="Total abonado" class="money-value">$${Number(client.total_abonado || 0).toLocaleString("es-CO", { maximumFractionDigits: 0 })}</td>
+        <td data-label="Días promedio"><span class="days-value ${averageClass}">${client.promedio_dias} días</span></td>
+        <td data-label="Recomendación"><div class="recommendation" id="recommendation-${client.id}"><span class="material-symbols-outlined" aria-hidden="true">pending</span><span>Consultando…</span></div></td>
+        <td data-label="Acciones"><div class="client-actions"><a href="${analysisUrl}" class="client-action-link" title="Abrir análisis"><span class="material-symbols-outlined" aria-hidden="true">analytics</span><span class="sr-only">Análisis</span></a><a href="${profileUrl}" class="client-action-link" title="Abrir perfil"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="sr-only">Perfil</span></a></div></td>`;
+      tableBody.appendChild(row);
+    });
+
+    renderPagination(data.pages);
+    loadRecommendations(data.clientes);
+  }
+
+  async function loadRecommendations(clients) {
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < clients.length) {
+        const client = clients[nextIndex];
+        nextIndex += 1;
+        await loadRecommendation(client);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, clients.length) }, worker));
+  }
+
+  async function loadRecommendation(client) {
+    const target = document.getElementById(`recommendation-${client.id}`);
+    if (!target) return;
+    try {
+      const response = await fetch(`${RECOMMENDATIONS_URL}${encodeURIComponent(client.nombre)}`);
+      if (!response.ok) throw new Error("recommendation");
+      const data = await response.json();
+      const recommendation = data.recomendaciones?.[0];
+      target.innerHTML = recommendation
+        ? `<span class="recommendation-icon" aria-hidden="true">${escapeClientHtml(recommendation.icono || "!")}</span><span>${escapeClientHtml(recommendation.tipo)}: ${escapeClientHtml(recommendation.mensaje)}</span>`
+        : '<span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Sin alertas</span>';
+    } catch {
+      target.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">error_outline</span><span>No disponible</span><button type="button" class="recommendation-retry">Reintentar</button>';
+      target.querySelector(".recommendation-retry")?.addEventListener("click", () => loadRecommendation(client));
+    }
+  }
+
+  function renderPagination(totalPages) {
+    const container = document.getElementById("paginationButtons");
+    container.innerHTML = "";
+    if (totalPages <= 1) return;
+    const addButton = (label, page, icon = false) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `pagination-button ${page === clientsState.currentPage ? "is-active" : ""}`;
+      button.disabled = page < 1 || page > totalPages || page === clientsState.currentPage;
+      button.setAttribute("aria-label", icon ? (page < clientsState.currentPage ? "Página anterior" : "Página siguiente") : `Página ${page}`);
+      button.innerHTML = icon ? `<span class="material-symbols-outlined" aria-hidden="true">${page < clientsState.currentPage ? "chevron_left" : "chevron_right"}</span>` : label;
+      button.addEventListener("click", () => fetchClients(page));
+      container.appendChild(button);
+    };
+    addButton("‹", clientsState.currentPage - 1, true);
+    const firstPage = Math.max(1, Math.min(clientsState.currentPage - 2, totalPages - 4));
+    const lastPage = Math.min(totalPages, firstPage + 4);
+    for (let page = firstPage; page <= lastPage; page += 1) addButton(String(page), page);
+    addButton("›", clientsState.currentPage + 1, true);
+  }
+
+  async function actualizarPuntajesAjax(button) {
+    if (!window.confirm("¿Actualizar los puntajes de todos los clientes?")) return;
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span><span>Actualizando…</span>';
+    try {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+      const response = await fetch("{{ url_for('clients.api_actualizar_puntajes') }}", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken } });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "No fue posible actualizar");
+      updateSnapshot(data.estadisticas);
+      showClientToast(data.message, "success");
+      fetchClients(1);
+    } catch (error) {
+      showClientToast(error.message || "No fue posible actualizar los puntajes", "error");
+    } finally {
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  }
+
+  function updateSnapshot(stats) {
+    const values = { total: stats.total_clientes, average: stats.puntaje_promedio ?? stats.promedio_puntaje, low: stats.bajo_riesgo, medium: stats.medio_riesgo, high: stats.alto_riesgo };
+    Object.entries(values).forEach(([key, value]) => {
+      const element = document.querySelector(`[data-stat="${key}"]`);
+      if (element && value !== undefined) element.textContent = value;
+    });
+  }
+
+  function showClientToast(message, type) {
     const toast = document.createElement("div");
-    toast.style.cssText = `
-      position: fixed; top: 20px; right: 20px; z-index: 9999;
-      padding: 14px 24px; border-radius: 12px; font-weight: 600;
-      font-size: 0.9rem; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
-      color: white; transform: translateX(120%); transition: transform 0.3s ease;
-      max-width: 400px;
-      background: ${type === "success" ? "linear-gradient(135deg, #10b981, #059669)" : type === "error" ? "linear-gradient(135deg, #ef4444, #dc2626)" : "linear-gradient(135deg, #3b82f6, #2563eb)"};
-    `;
+    toast.className = `client-toast client-toast-${type}`;
+    toast.setAttribute("role", "status");
     toast.textContent = message;
     document.body.appendChild(toast);
-    requestAnimationFrame(() => {
-      toast.style.transform = "translateX(0)";
-    });
-    setTimeout(() => {
-      toast.style.transform = "translateX(120%)";
-      setTimeout(() => toast.remove(), 300);
-    }, 4000);
+    window.setTimeout(() => toast.remove(), 4500);
   }
-</script>
 
-<style>
-  @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-</style>
-
-<script>
-  document.addEventListener("DOMContentLoaded", function () {
-    console.log("🚀 Inicializando Gestión de Clientes Premium (Optimized)...");
-
-    // STATE
-    const state = {
-      currentPage: 1,
-      totalPages: 1,
-      totalClients: 0,
-      isLoading: false,
-    };
-
-    // API BASE URL
-    const API_URL = "{{ url_for('clients.api_lista_clientes') }}";
-    const RECOM_BASE_URL =
-      "{{ url_for('clients.lista_clientes') }}api/recomendaciones/";
-
-    // DOM ELEMENTS
-    const tableBody = document.getElementById("clientsTableBody");
-    const searchInput = document.getElementById("searchInput");
-    const categoryFilter = document.getElementById("categoryFilter");
-    const sortFilter = document.getElementById("sortFilter");
-    const pageInfoStart = document.getElementById("pageInfoStart");
-    const pageInfoEnd = document.getElementById("pageInfoEnd");
-    const pageInfoTotal = document.getElementById("pageInfoTotal");
-    const paginationButtons = document.getElementById("paginationButtons");
-    const noResults = document.getElementById("noResults");
-    const skeletonLoader = document.getElementById("skeletonLoader");
-
-    // DEBOUNCE UTILITY
-    function debounce(fn, delay) {
-      let timer = null;
-      return function (...args) {
-        clearTimeout(timer);
-        timer = setTimeout(() => fn.apply(this, args), delay);
-      };
-    }
-
-    // CORE: FETCH DATA FROM API
-    async function fetchClients(page = 1) {
-      if (state.isLoading) return;
-      state.isLoading = true;
-
-      // Show skeleton
-      tableBody.innerHTML = "";
-      for (let i = 0; i < 5; i++) {
-        const skRow = document.createElement("tr");
-        skRow.innerHTML = `<td colspan="8"><div class="skeleton-container">
-          <div class="skeleton-line skeleton-pulse" style="width: ${55 + Math.random() * 30}%; height: 16px; margin-bottom: 6px;"></div>
-          <div class="skeleton-line skeleton-pulse" style="width: ${30 + Math.random() * 25}%; height: 12px;"></div>
-        </div></td>`;
-        tableBody.appendChild(skRow);
-      }
-      noResults.classList.add("hidden");
-
-      const params = new URLSearchParams({
-        page: page,
-        per_page: 15,
-        search: searchInput.value.trim(),
-        category: categoryFilter.value,
-        sort: sortFilter.value,
-      });
-
-      try {
-        const response = await fetch(`${API_URL}?${params}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-
-        state.currentPage = data.page;
-        state.totalPages = data.pages;
-        state.totalClients = data.total;
-
-        renderTable(data);
-      } catch (error) {
-        console.error("Error fetching clients:", error);
-        tableBody.innerHTML = `<tr><td colspan="8" class="text-center p-4" style="color: var(--premium-text-secondary)">
-          <span class="material-symbols-outlined" style="font-size: 2rem; display: block; margin-bottom: 8px;">error</span>
-          Error al cargar datos. Intente de nuevo.
-        </td></tr>`;
-      } finally {
-        state.isLoading = false;
-      }
-    }
-
-    // RENDER TABLE FROM API DATA
-    function renderTable(data) {
-      tableBody.innerHTML = "";
-
-      const clientes = data.clientes;
-      const total = data.total;
-      const page = data.page;
-      const perPage = data.per_page;
-
-      pageInfoTotal.textContent = total;
-
-      if (total === 0) {
-        noResults.classList.remove("hidden");
-        pageInfoStart.textContent = 0;
-        pageInfoEnd.textContent = 0;
-        paginationButtons.innerHTML = "";
-        return;
-      }
-
-      noResults.classList.add("hidden");
-
-      const start = (page - 1) * perPage + 1;
-      const end = Math.min(page * perPage, total);
-      pageInfoStart.textContent = start;
-      pageInfoEnd.textContent = end;
-
-      // Render rows
-      clientes.forEach((c, idx) => {
-        const catLower = getCatLower(c.categoria);
-        const catLabel = getCatLabel(c.categoria);
-        const catPillClass = getCatPillClass(c.categoria);
-        const scoreColorClass = getScoreColorClass(c.categoria);
-        const bgColorClass = getBgColorClass(c.categoria);
-        const progressWidth = Math.max(
-          0,
-          Math.min(100, ((c.puntaje - 300) / 550) * 100),
-        ).toFixed(1);
-        const daysColorClass =
-          c.promedio_dias <= 20
-            ? "bg-emerald"
-            : c.promedio_dias <= 35
-              ? "bg-amber"
-              : "bg-red";
-
-        const tr = document.createElement("tr");
-        tr.className = "client-row fade-in-row";
-        tr.style.animationDelay = `${idx * 30}ms`;
-
-        tr.innerHTML = `
-          <td>
-            <div class="client-cell">
-              <span class="client-name">${escapeHtml(c.nombre)}</span>
-              <span class="client-meta">Registro: ${c.ultimo_prestamo || "N/A"}</span>
-            </div>
-          </td>
-          <td>
-            <div class="score-wrapper">
-              <div class="score-header">
-                <span class="score-val ${scoreColorClass}">${c.puntaje}</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill ${bgColorClass}" style="width: ${progressWidth}%"></div>
-              </div>
-            </div>
-          </td>
-          <td>
-            <span class="cat-pill ${catPillClass}">${catLabel}</span>
-          </td>
-          <td class="col-center">
-            <div class="loans-cell">
-              <span class="loan-pill loan-active">${c.activos} Activos</span>
-              <span class="loan-pill loan-finished">${c.finalizados} Fin.</span>
-            </div>
-          </td>
-          <td class="col-right">
-            <span style="font-weight: 500">$${Number(c.total_abonado).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
-          </td>
-          <td class="col-center">
-            <div class="days-wrapper">
-              <span>${c.promedio_dias} días</span>
-              <div class="status-dot ${daysColorClass}"></div>
-            </div>
-          </td>
-          <td>
-            <div class="rec-wrapper" id="rec-${c.id}" data-nombre="${encodeURIComponent(c.nombre)}">
-              <span class="material-symbols-outlined" style="font-size: 14px; opacity: 0.4; animation: skeletonPulse 1.5s ease-in-out infinite;">more_horiz</span>
-              <span class="rec-text" style="opacity: 0.5; font-size: 0.75rem;">Cargando...</span>
-            </div>
-          </td>
-          <td class="col-center">
-            <div class="actions-cell">
-              <a href="{{ url_for('clients.lista_clientes') }}${encodeURIComponent(c.nombre)}/detalle" class="btn-icon" title="Análisis">
-                <span class="material-symbols-outlined text-[20px]">bar_chart</span>
-              </a>
-              <a href="{{ url_for('clients.lista_clientes') }}${encodeURIComponent(c.nombre)}" class="btn-icon" title="Perfil">
-                <span class="material-symbols-outlined text-[20px]">person</span>
-              </a>
-            </div>
-          </td>
-        `;
-        tableBody.appendChild(tr);
-      });
-
-      // Pagination
-      renderPaginationControls(data.pages);
-
-      // Lazy-load recommendations
-      lazyLoadRecommendations(clientes);
-    }
-
-    // LAZY LOAD RECOMMENDATIONS
-    async function lazyLoadRecommendations(clientes) {
-      for (const c of clientes) {
-        const el = document.getElementById(`rec-${c.id}`);
-        if (!el) continue;
-
-        try {
-          const res = await fetch(
-            `${RECOM_BASE_URL}${encodeURIComponent(c.nombre)}`,
-          );
-          if (!res.ok) throw new Error();
-          const data = await res.json();
-
-          if (data.recomendaciones && data.recomendaciones.length > 0) {
-            const r = data.recomendaciones[0];
-            const msg =
-              r.mensaje.length > 40
-                ? r.mensaje.substring(0, 40) + "..."
-                : r.mensaje;
-            el.title = r.mensaje;
-            el.innerHTML = `
-              <span class="rec-icon">${r.icono}</span>
-              <span class="rec-text">${r.tipo}: ${msg}</span>
-            `;
-          } else {
-            el.innerHTML = `
-              <span class="material-symbols-outlined" style="font-size: 18px; color: var(--premium-text-secondary)">verified</span>
-              <span class="rec-text">Sin alertas</span>
-            `;
-          }
-        } catch {
-          el.innerHTML = `
-            <span class="material-symbols-outlined" style="font-size: 18px; color: var(--premium-text-secondary)">verified</span>
-            <span class="rec-text">Sin alertas</span>
-          `;
-        }
-      }
-    }
-
-    // HELPERS
-    function escapeHtml(text) {
-      const el = document.createElement("span");
-      el.textContent = text;
-      return el.innerHTML;
-    }
-
-    function getCatLower(cat) {
-      const map = {
-        BAJO: "bajo",
-        "MEDIO-BAJO": "medio-bajo",
-        "MEDIO-ALTO": "medio-alto",
-        ALTO: "alto",
-      };
-      return map[cat] || "medio";
-    }
-
-    function getCatLabel(cat) {
-      const map = {
-        BAJO: "Excelente",
-        "MEDIO-BAJO": "Bueno",
-        "MEDIO-ALTO": "Regular",
-        ALTO: "Crítico",
-      };
-      return map[cat] || "Regular";
-    }
-
-    function getCatPillClass(cat) {
-      const map = {
-        BAJO: "low",
-        "MEDIO-BAJO": "good",
-        "MEDIO-ALTO": "medium",
-        ALTO: "high",
-      };
-      return map[cat] || "medium";
-    }
-
-    function getScoreColorClass(cat) {
-      const map = {
-        BAJO: "text-emerald",
-        "MEDIO-BAJO": "text-teal",
-        "MEDIO-ALTO": "text-amber",
-        ALTO: "text-red",
-      };
-      return map[cat] || "text-amber";
-    }
-
-    function getBgColorClass(cat) {
-      const map = {
-        BAJO: "bg-emerald",
-        "MEDIO-BAJO": "bg-teal",
-        "MEDIO-ALTO": "bg-amber",
-        ALTO: "bg-red",
-      };
-      return map[cat] || "bg-amber";
-    }
-
-    // PAGINATION CONTROLS
-    function renderPaginationControls(totalPages) {
-      paginationButtons.innerHTML = "";
-
-      // Prev
-      const btnPrev = document.createElement("button");
-      btnPrev.className = "btn-page";
-      btnPrev.innerHTML =
-        '<span class="material-symbols-outlined">chevron_left</span>';
-      btnPrev.disabled = state.currentPage === 1;
-      btnPrev.onclick = () => {
-        if (state.currentPage > 1) fetchClients(state.currentPage - 1);
-      };
-      paginationButtons.appendChild(btnPrev);
-
-      // Page numbers
-      let startPage = Math.max(1, state.currentPage - 2);
-      let endPage = Math.min(totalPages, startPage + 4);
-      if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
-
-      for (let i = startPage; i <= endPage; i++) {
-        const btn = document.createElement("button");
-        btn.className = `btn-page ${i === state.currentPage ? "active" : ""}`;
-        btn.textContent = i;
-        btn.onclick = () => fetchClients(i);
-        paginationButtons.appendChild(btn);
-      }
-
-      // Next
-      const btnNext = document.createElement("button");
-      btnNext.className = "btn-page";
-      btnNext.innerHTML =
-        '<span class="material-symbols-outlined">chevron_right</span>';
-      btnNext.disabled = state.currentPage === totalPages;
-      btnNext.onclick = () => {
-        if (state.currentPage < totalPages) fetchClients(state.currentPage + 1);
-      };
-      paginationButtons.appendChild(btnNext);
-    }
-
-    // EVENT LISTENERS with debounce
-    const debouncedFetch = debounce(() => fetchClients(1), 300);
-    searchInput.addEventListener("input", debouncedFetch);
-    categoryFilter.addEventListener("change", () => fetchClients(1));
-    sortFilter.addEventListener("change", () => fetchClients(1));
-
-    // INIT: Load first page
-    fetchClients(1);
-
-    // Expose fetchClients globally for AJAX button
+  document.addEventListener("DOMContentLoaded", () => {
+    const debouncedSearch = debounceClientSearch(() => fetchClients(1), 300);
+    document.getElementById("searchInput").addEventListener("input", debouncedSearch);
+    document.getElementById("categoryFilter").addEventListener("change", () => fetchClients(1));
+    document.getElementById("sortFilter").addEventListener("change", () => fetchClients(1));
     window.fetchClients = fetchClients;
-
-    // GSAP ANIMATIONS FOR STATS
-    if (typeof gsap !== "undefined") {
-      const statValues = document.querySelectorAll(".stat-value");
-      statValues.forEach((stat) => {
-        const rawText = stat.textContent.trim();
-        const isCurrency = rawText.includes("$");
-        const numericVal = parseFloat(rawText.replace(/[^0-9.-]+/g, ""));
-
-        if (!isNaN(numericVal)) {
-          const navEntry = { val: 0 };
-          const isFloat = rawText.includes(".");
-
-          gsap.to(navEntry, {
-            val: numericVal,
-            duration: 1.5,
-            ease: "power2.out",
-            onUpdate: function () {
-              let formatted;
-              if (isCurrency) {
-                formatted =
-                  "$" +
-                  this.targets()[0].val.toLocaleString("en-US", {
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 0,
-                  });
-              } else {
-                formatted = Math.round(this.targets()[0].val);
-                if (isFloat) {
-                  formatted = this.targets()[0].val.toFixed(1);
-                }
-              }
-              stat.textContent = formatted;
-            },
-          });
-        }
-      });
-    }
+    fetchClients(1);
   });
 </script>
 {% endblock %}
