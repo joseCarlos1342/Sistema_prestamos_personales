@@ -1274,6 +1274,22 @@ def test_alertas_incluyen_abiertos_en_mora_y_proximos_en_siete_dias(monkeypatch)
     )
     monkeypatch.setattr(statistics, "execute_query", lambda *_args, **_kwargs: [])
 
+    # La clasificación vencida/próxima depende de la fecha actual. Fijamos
+    # "hoy" a una fecha estable para que el test sea determinista y no caduque
+    # con el paso del tiempo. Con hoy=2026-09-01:
+    #   - 116 y 134 (último pago 2026-08-05 -> próximo 2026-09-05) vencen en 4
+    #     días, por lo que son "próximas".
+    #   - 10 y 135 ya tienen su vencimiento en el pasado, por lo que son
+    #     "vencidas".
+    fecha_referencia = date(2026, 9, 1)
+
+    class _FechaFija(date):
+        @classmethod
+        def today(cls):
+            return fecha_referencia
+
+    monkeypatch.setattr(statistics, "date", _FechaFija)
+
     proximas, vencidas = service.obtener_alertas_sistema_ambas()
 
     assert {alerta[0] for alerta in vencidas} == {10, 135}
