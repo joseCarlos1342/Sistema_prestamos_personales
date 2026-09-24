@@ -6,7 +6,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="seccion-principal">
+<div class="seccion-principal consolidation-detail-page">
     <!-- Desktop Header (hidden on mobile) -->
     <header class="detalle-header-unique-layout desktop-only-view">
         <div class="header-icon-detalle">
@@ -32,7 +32,7 @@
             </div>
             <div class="client-info-text">
                 <p class="client-name">{{ consolidacion.cliente }}</p>
-                <p class="client-id">Cliente ID: {{ consolidacion.cliente_id or '8832' }}</p>
+                <p class="client-id">Cliente ID: {{ consolidacion.cliente_id or 'N/A' }}</p>
             </div>
         </div>
         <div class="client-date-wrapper">
@@ -336,6 +336,6 @@
             Ver Perfil del Cliente
         </a>
     </nav>
-</main>
+</div>
 
 {% endblock %}

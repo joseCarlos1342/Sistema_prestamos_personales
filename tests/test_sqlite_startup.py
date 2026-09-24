@@ -406,14 +406,184 @@ def test_clients_queue_keeps_risk_filters_ajax_and_responsive_contract():
     assert "overflow-wrap: anywhere" in styles
     assert ".clients-table td:nth-child(4)," in styles
     assert ".clients-table td:nth-child(7) { display: block; }" in styles
+    assert "grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr)" in styles
+    assert (
+        ".clients-table td:nth-child(3) { align-items: center; flex-direction: row;"
+        in styles
+    )
+    assert ".snapshot-item-total { min-height: 74px; flex-direction: row;" in styles
+    assert ".clients-risk-queue .clients-table td { border: 0 !important; }" in styles
     assert ".clients-risk-queue { padding: 22px 0 88px; }" in styles
     assert ".clients-list-panel { padding: 16px 8px;" in styles
+    assert "scoring-factor-grid" in template
+    assert ".scoring-factor-grid" in styles
 
     clients_source = (project_root / "app" / "blueprints" / "clients.py").read_text(
         encoding="utf-8"
     )
     assert "rate_limit_api(max_requests=5, window_minutes=10)" in clients_source
     assert '"message": f"Error en actualización masiva: {str(e)}"' not in clients_source
+
+
+def test_client_detail_keeps_credit_analysis_contract():
+    """El detalle debe conservar análisis, acciones y vistas responsive."""
+    project_root = Path(__file__).parents[1]
+    template = (
+        project_root / "templates" / "clients" / "cliente_detalle_avanzado.html"
+    ).read_text(encoding="utf-8")
+    styles = (
+        project_root / "static" / "css" / "pages" / "cliente_detalle_avanzado.css"
+    ).read_text(encoding="utf-8")
+
+    assert '<div class="page-cliente-detalle cda-page">' in template
+    assert '<main class="seccion-principal page-cliente-detalle">' not in template
+    assert 'id="graficoEvolucionPuntaje"' in template
+    assert 'id="graficoDistribucionMontos"' in template
+    assert 'id="graficoTendenciasAbonos"' in template
+    assert "exportar_reporte_cliente_v2" in template
+    assert "actualizar_puntaje_manual" in template
+    assert "Detalle Completo de Préstamos" in template
+    assert "animate-in" not in template
+    assert "btn-shimmer" not in template
+    assert ".cda-page" in styles
+    assert "prefers-reduced-motion" in styles
+    assert "var(--color-card-bg" in styles
+    assert "var(--color-fg)" in styles
+    assert ".cda-empty-state" in styles
+    assert ".cda-page .cda-header { display: grid; }" in styles
+    assert "cda-recommendation-item" in template
+    assert "border-top: 2px solid var(--cda-warning)" in styles
+
+    api_source = (project_root / "app" / "blueprints" / "api.py").read_text(
+        encoding="utf-8"
+    )
+    assert "rate_limit_api(max_requests=30, window_minutes=10)" in api_source
+
+
+def test_cashflow_home_keeps_projection_actions_and_responsive_contract():
+    """El inicio de flujo debe conservar proyección, gráfica y acciones."""
+    project_root = Path(__file__).parents[1]
+    template = (
+        project_root / "templates" / "cashflow" / "flujo_caja_inicio.html"
+    ).read_text(encoding="utf-8")
+    styles = (
+        project_root / "static" / "css" / "pages" / "flujo_caja_inicio.css"
+    ).read_text(encoding="utf-8")
+
+    assert '<div class="cashflow-page cashflow-dashboard">' in template
+    assert '<main class="cashflow-page">' not in template
+    assert 'id="graficoFlujoSemanal"' in template
+    assert "flujo-semanal-data" in template
+    assert "item.saldo" in template
+    assert "item.saldo_final" not in template
+    assert "flujo-semanal-empty" in template
+    assert "flujo_caja_detallado" in template
+    assert "flujo_caja_movimiento" in template
+    assert "flujo_caja_analizar_prestamo" in template
+    assert "flujo_caja_configuracion" in template
+    assert "flujo_caja_alertas" in template
+    assert "animate-in" not in template
+    assert "btn-shimmer" not in template
+    assert ".cashflow-dashboard" in styles
+    assert "prefers-reduced-motion" in styles
+    assert "body:has(.cashflow-dashboard) #main-content" in styles
+    assert ".health-panel--deficit" in styles
+    assert ".health-panel--deficit .health-panel__icon" in styles
+    assert "Déficit" in template
+    assert 'aria-label="Prioridad ' in template
+
+
+def test_cashflow_subtemplates_keep_their_operational_contracts():
+    """Las subplantillas conservan navegación, acciones y controles propios."""
+    project_root = Path(__file__).parents[1]
+    surfaces = {
+        "flujo_caja_detallado": (
+            ["cashflow-table", "mobile-cashflow-list", "Nuevo Movimiento"],
+            ".cashflow-detail-page",
+        ),
+        "flujo_caja_movimiento": (
+            ["movementForm", "es_recurrente", "movementPreview"],
+            ".movement-page",
+        ),
+        "flujo_caja_analizar": (
+            ["analyzeForm", "monto_solicitado", "Calcular Viabilidad"],
+            ".analyze-page",
+        ),
+        "flujo_caja_configuracion": (
+            ["configForm", "dias_proyeccion", "Guardar Configuración"],
+            ".config-page",
+        ),
+        "flujo_caja_alertas": (
+            ["alerts-list", "marcar_alerta_leida", "alerts-info"],
+            ".cashflow-alerts-page",
+        ),
+    }
+
+    for name, (markers, style_marker) in surfaces.items():
+        template = (
+            project_root / "templates" / "cashflow" / f"{name}.html"
+        ).read_text(encoding="utf-8")
+        styles = (
+            project_root / "static" / "css" / "pages" / f"{name}.css"
+        ).read_text(encoding="utf-8")
+        assert all(marker in template for marker in markers)
+        assert "animate-in" not in template
+        assert "btn-shimmer" not in template
+        assert style_marker in styles
+
+    movement_template = (
+        project_root / "templates" / "cashflow" / "flujo_caja_movimiento.html"
+    ).read_text(encoding="utf-8")
+    assert 'id="es_recurrente"' in movement_template
+    assert "Recurrencia (próximamente)" in movement_template
+    assert "disabled" in movement_template
+
+    detail_styles = (
+        project_root / "static" / "css" / "pages" / "flujo_caja_detallado.css"
+    ).read_text(encoding="utf-8")
+    assert ".detailed-kpis .kpi-card--period{grid-column:1/-1}" in detail_styles
+
+
+def test_consolidation_surfaces_keep_financial_and_responsive_contracts():
+    """Consolidación conserva selección, detalle, historial y acciones críticas."""
+    project_root = Path(__file__).parents[1]
+    surfaces = {
+        "inicio": (
+            "consolidation-home",
+            ["Clientes Elegibles", "consolidacion_historial"],
+        ),
+        "cliente": (
+            "consolidation-client-page",
+            ["form-consolidacion", "btn-simular", "btn-ejecutar"],
+        ),
+        "historial": (
+            "consolidation-history-page",
+            ["consolidations-table", "mobile-filter-toggle"],
+        ),
+        "detalle": (
+            "consolidation-detail-page",
+            ["Resultado de la Operación", "Préstamos Unificados"],
+        ),
+    }
+
+    for name, (root_class, markers) in surfaces.items():
+        template = (
+            project_root / "templates" / "consolidation" / f"consolidacion_{name}.html"
+        ).read_text(encoding="utf-8")
+        styles = (
+            project_root / "static" / "css" / "pages" / f"consolidacion_{name}.css"
+        ).read_text(encoding="utf-8")
+        assert root_class in template
+        assert all(marker in template for marker in markers)
+        assert "animate-in" not in template
+        assert "btn-shimmer" not in template
+        assert root_class in styles
+
+    client_template = (
+        project_root / "templates" / "consolidation" / "consolidacion_cliente.html"
+    ).read_text(encoding="utf-8")
+    assert 'name="csrf_token"' in client_template
+    assert "prestamo-card-content" in client_template
 
 
 def test_financial_forms_keep_shared_submission_contracts():

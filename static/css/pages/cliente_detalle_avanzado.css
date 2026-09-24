@@ -1,2232 +1,294 @@
-/* ============================================================================
-   PÁGINA: CLIENTE DETALLE AVANZADO - Dashboard Crediticio Premium
-   Estructura: Variables > Layout > Components > Tables > Responsive > Dark Mode
-   ============================================================================ */
+/* Detalle crediticio: dossier operativo, legible en escritorio y móvil. */
 
-/* ===== PAGE-SPECIFIC DESIGN TOKENS ===== */
-.page-cliente-detalle {
-    --cda-primary: #7f13ec;
-    --cda-primary-dark: #5e0eb0;
-    --cda-primary-glow: rgba(127, 19, 236, 0.4);
-    --cda-surface-elevated: #141118;
-    --cda-text-secondary: #64748b;
-    --cda-border-subtle: rgba(255, 255, 255, 0.05);
-    --cda-score-excellent: #22c55e;
-    --cda-score-good: #3b82f6;
-    --cda-score-regular: #f59e0b;
-    --cda-score-low: #ef4444;
-}
-
-:root[data-theme="dark"] .page-cliente-detalle {
-    --cda-text-secondary: #ab9db9;
-    --cda-surface-elevated: #141118;
-}
-
-/* ===== PAGE LAYOUT ===== */
-.page-cliente-detalle {
-    width: 100%;
-    max-width: 100%;
-    padding: var(--space-8) 0;
+.cda-page {
+  --cda-primary: var(--color-primary);
+  --cda-primary-strong: var(--color-primary-hover);
+  --cda-accent: var(--color-accent, #8b5cf6);
+  --cda-card: var(--color-card-bg, var(--color-surface));
+  --cda-surface: var(--color-surface);
+  --cda-bg: var(--color-bg);
+  --cda-border: var(--color-border);
+  --cda-text: var(--color-fg);
+  --cda-muted: var(--color-muted);
+  --cda-success: var(--color-success);
+  --cda-warning: var(--color-warning);
+  --cda-danger: var(--color-danger);
+  --cda-shadow: var(--shadow-1);
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 32px;
+  color: var(--cda-text);
 }
 
 .cda-container {
-    width: 100%;
-    max-width: 1280px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  margin: 0 auto;
 }
 
-/* ===== HEADER SECTION ===== */
 .cda-header {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding-bottom: var(--space-4);
-    /* Clean header - no background, border, or shadow */
-    background: transparent;
-    border: none;
-    box-shadow: none;
-}
-
-/* Premium header with icon - tighter spacing */
-.cda-header.premium-header-layout {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--cda-border);
 }
 
 .cda-header .premium-header-icon {
-    flex-shrink: 0;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cda-primary) 14%, var(--cda-card));
+  color: var(--cda-primary);
 }
 
-@media (min-width: 768px) {
-    .cda-header {
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: flex-end;
-    }
-    
-    .cda-header.premium-header-layout {
-        align-items: center;
-        gap: var(--space-3);
-    }
-    
-    .cda-header.premium-header-layout .cda-header-info {
-        flex: 1;
-    }
-}
+.cda-header-info { min-width: 0; }
+.cda-title { margin: 0; color: var(--cda-text); font: 700 clamp(1.75rem, 1.35rem + 1.3vw, 2.5rem)/1.08 "Space Grotesk", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.04em; }
+.cda-client-info { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; color: var(--cda-muted); font-size: 0.9rem; }
+.cda-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--cda-accent) 34%, var(--cda-border)); border-radius: 999px; background: color-mix(in srgb, var(--cda-accent) 12%, var(--cda-card)); color: var(--cda-accent); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; }
+.cda-export-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--cda-border); border-radius: 8px; background: var(--cda-card); color: var(--cda-text); font-size: 0.86rem; font-weight: 700; text-decoration: none; box-shadow: var(--cda-shadow); }
+.cda-export-btn:hover { border-color: var(--cda-primary); color: var(--cda-primary); background: var(--cda-surface); }
 
-.cda-header-info {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-}
+.cda-hero-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.cda-score-panel, .cda-kpi-card, .cda-credit-limit, .cda-recommendation, .cda-chart-panel, .cda-distribution-panel, .cda-stats-panel, .cda-profitability-horizontal, .cda-table-container { border: 1px solid var(--cda-border); border-radius: 12px; background: var(--cda-card); box-shadow: var(--cda-shadow); }
+.cda-score-panel, .cda-credit-limit, .cda-recommendation { padding: 20px; }
 
-.cda-title {
-    font-size: clamp(1.75rem, 4vw, 2.25rem);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: -0.025em;
-    color: var(--color-fg);
-    line-height: 1.2;
-    margin: 0;
-}
+.cda-score-panel { display: flex; flex-direction: column; align-items: center; min-height: 300px; }
+.cda-score-label, .cda-credit-limit-label, .cda-kpi-label { margin: 0; color: var(--cda-muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.cda-score-gauge { position: relative; width: min(180px, 70%); margin: 20px auto 14px; }
+.cda-gauge-svg { display: block; width: 100%; height: auto; transform: rotate(-90deg); }
+.cda-gauge-bg, .cda-gauge-fill { fill: none; stroke-width: 3; }
+.cda-gauge-bg { stroke: var(--cda-border); }
+.cda-gauge-fill { stroke: var(--cda-accent); stroke-linecap: round; }
+.cda-gauge-value { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cda-score-number { color: var(--cda-text); font: 700 clamp(2.5rem, 7vw, 3.4rem)/1 "Space Grotesk", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.06em; }
+.cda-score-pts { color: var(--cda-muted); font-size: 0.78rem; }
+.cda-score-status { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; }
+.cda-score-dot, .cda-status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.cda-score-status--excellent, .cda-status--complete { color: var(--cda-success); background: color-mix(in srgb, var(--cda-success) 12%, var(--cda-card)); }
+.cda-score-status--good, .cda-status--active { color: var(--color-info); background: color-mix(in srgb, var(--color-info) 12%, var(--cda-card)); }
+.cda-score-status--regular, .cda-status--pending { color: var(--cda-warning); background: color-mix(in srgb, var(--cda-warning) 12%, var(--cda-card)); }
+.cda-score-status--low { color: var(--cda-danger); background: color-mix(in srgb, var(--cda-danger) 12%, var(--cda-card)); }
 
-.cda-client-info {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--cda-text-secondary);
-    font-size: var(--fs-300);
-}
+.cda-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cda-kpi-card { min-height: 140px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+.cda-kpi-header, .cda-chart-header, .cda-table-header-content { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cda-kpi-icon { color: var(--cda-primary); font-size: 20px; }
+.cda-kpi-body { min-width: 0; }
+.cda-kpi-value, .cda-credit-limit-value { margin: 7px 0 0; color: var(--cda-text); font: 700 clamp(1.35rem, 2vw, 1.85rem)/1.05 "Space Grotesk", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.cda-kpi-trend { display: flex; align-items: flex-start; gap: 5px; margin: 7px 0 0; color: var(--cda-muted); font-size: 0.76rem; line-height: 1.35; }
+.cda-kpi-trend--positive { color: var(--cda-success); }
 
-.cda-badge {
-    background: rgba(127, 19, 236, 0.1);
-    color: var(--cda-primary);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
+.cda-credit-limit { display: flex; flex-direction: column; justify-content: space-between; min-height: 220px; }
+.cda-credit-limit-value { color: var(--cda-accent); font-size: clamp(1.65rem, 3vw, 2.25rem); }
+.cda-confidence-info { margin-top: 20px; }
+.cda-confidence-bar { height: 6px; margin-top: 7px; border-radius: 999px; background: var(--cda-border); overflow: hidden; }
+.cda-confidence-fill { height: 100%; border-radius: inherit; background: var(--cda-accent); }
+.cda-credit-limit-desc { margin: 18px 0 0; color: var(--cda-muted); font-size: 0.82rem; line-height: 1.45; }
 
-.cda-badge--vip {
-    background: linear-gradient(135deg, rgba(127, 19, 236, 0.2), rgba(167, 139, 250, 0.15));
-    border: 1px solid rgba(127, 19, 236, 0.3);
-}
+.cda-recommendation { display: flex; flex-direction: column; justify-content: space-between; min-height: 220px; background: color-mix(in srgb, var(--cda-accent) 9%, var(--cda-card)); }
+.cda-recommendation-header { display: flex; align-items: center; gap: 10px; }
+.cda-recommendation-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--cda-warning) 15%, var(--cda-card)); color: var(--cda-warning); }
+.cda-recommendation-title { margin: 0; color: var(--cda-text); font-size: 1rem; }
+.cda-recommendation-text { margin: 20px 0; color: var(--cda-muted); font-size: 0.9rem; line-height: 1.55; }
+.cda-recommendation-text strong { color: var(--cda-text); }
+.cda-recommendation-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; width: 100%; padding: 9px 14px; border: 1px solid color-mix(in srgb, var(--cda-accent) 35%, var(--cda-border)); border-radius: 8px; background: transparent; color: var(--cda-accent); font-weight: 800; cursor: pointer; }
+.cda-recommendation-btn:hover { background: color-mix(in srgb, var(--cda-accent) 12%, var(--cda-card)); }
+.cda-recommendation-list { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.cda-recommendation-item { padding: 14px; border: 1px solid var(--cda-border); border-top: 2px solid var(--cda-warning); border-radius: 8px; background: var(--cda-surface); }
+.cda-recommendation-item--positivo { border-top-color: var(--cda-success); }
+.cda-recommendation-item--negativo { border-top-color: var(--cda-danger); }
+.cda-recommendation-item > div { display: flex; align-items: flex-start; gap: 12px; }
+.cda-recommendation-item > div > span { flex: 0 0 auto; font-size: 1.35rem !important; }
+.cda-recommendation-item .cda-metric-label { margin: 0 0 4px; color: var(--cda-muted); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
+.cda-recommendation-item p:last-child { margin: 0; color: var(--cda-text) !important; font-size: 0.86rem !important; line-height: 1.45 !important; }
 
-.cda-export-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-4);
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    color: var(--color-fg);
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-    transition: all var(--dur-base) var(--ease-standard);
-    box-shadow: var(--shadow-1);
-}
+.cda-symmetric-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.cda-grid-cell { min-width: 0; }
+.cda-grid-cell--full { grid-column: 1 / -1; }
+.cda-chart-panel, .cda-distribution-panel, .cda-stats-panel { min-height: 360px; padding: 20px; }
+.cda-chart-header { margin-bottom: 14px; }
+.cda-chart-title, .cda-stats-title, .cda-section-title { margin: 0; color: var(--cda-text); font-size: 1rem; font-weight: 800; }
+.cda-chart-select { min-height: 36px; max-width: 180px; padding: 7px 10px; border: 1px solid var(--cda-border); border-radius: 8px; background: var(--cda-surface); color: var(--cda-text); font-size: 0.75rem; }
+.cda-chart-container { position: relative; min-height: 280px; height: 300px; }
+.cda-chart-container canvas, .cda-distribution-chart canvas { width: 100% !important; height: 100% !important; }
+.cda-distribution-panel--centered { display: flex; flex-direction: column; align-items: stretch; }
+.cda-distribution-panel--centered > .cda-chart-title { text-align: left; }
+.cda-distribution-content--centered { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.cda-distribution-chart { position: relative; width: 160px; height: 160px; flex: 0 0 auto; }
+.cda-distribution-legend { display: grid; width: min(100%, 250px); gap: 10px; }
+.cda-legend-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cda-legend-label { display: inline-flex; align-items: center; gap: 8px; color: var(--cda-muted); font-size: 0.8rem; }
+.cda-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.cda-legend-dot--1 { background: var(--cda-primary); }
+.cda-legend-dot--2 { background: var(--cda-accent); }
+.cda-legend-dot--3 { background: color-mix(in srgb, var(--cda-accent) 55%, var(--cda-card)); }
+.cda-legend-value { color: var(--cda-text); font-weight: 800; }
 
-.cda-export-btn:hover {
-    background: var(--color-hover-bg);
-    box-shadow: var(--shadow-2);
-    transform: translateY(-1px);
-}
+.cda-stats-panel { display: flex; flex-direction: column; }
+.cda-stats-list { display: grid; margin-top: 12px; }
+.cda-stat-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--cda-border); }
+.cda-stat-row:last-child { border-bottom: 0; }
+.cda-stat-label { color: var(--cda-muted); font-size: 0.8rem; }
+.cda-stat-value { color: var(--cda-text); font-size: 0.86rem; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+.cda-update-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; margin-top: auto; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--cda-primary); color: var(--color-white, #fff); font-weight: 800; cursor: pointer; }
+.cda-update-btn:hover { background: var(--cda-primary-strong); }
 
-/* ===== HERO GRID (Score + KPIs + Recommendation) ===== */
-.cda-hero-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-6);
-}
+.cda-profitability-horizontal { padding: 20px; }
+.cda-section-title { display: flex; align-items: center; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--cda-border); }
+.cda-section-title .material-symbols-outlined { color: var(--cda-primary); }
+.cda-profit-row-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.cda-profit-cell-h { min-width: 0; padding: 14px; border: 1px solid var(--cda-border); border-radius: 8px; background: var(--cda-surface); }
+.cda-profit-cell-header { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--cda-muted); }
+.cda-profit-cell-icon { color: var(--cda-primary); font-size: 18px; }
+.cda-profit-cell-icon--success { color: var(--cda-success); }
+.cda-profit-cell-label { min-width: 0; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.cda-profit-cell-value { margin: 14px 0 0; color: var(--cda-text); font: 700 clamp(1.1rem, 1.6vw, 1.55rem)/1.1 "Space Grotesk", ui-sans-serif, system-ui, sans-serif; overflow-wrap: anywhere; }
+.cda-metric-value--success { color: var(--cda-success); }
+.cda-metric-value--primary { color: var(--cda-primary); }
+.cda-profit-cell-sub, .cda-profit-cell-badge { display: block; margin-top: 7px; color: var(--cda-muted); font-size: 0.73rem; }
+.cda-profit-cell-badge { width: fit-content; padding: 4px 7px; border-radius: 999px; background: color-mix(in srgb, var(--cda-primary) 12%, var(--cda-card)); color: var(--cda-primary); font-weight: 800; }
+.cda-profit-cell-badge--positive { background: color-mix(in srgb, var(--cda-success) 12%, var(--cda-card)); color: var(--cda-success); }
+.cda-profit-bottom-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 16px; margin-top: 16px; }
+.cda-profit-submetrics-wide { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 14px; border-radius: 8px; background: var(--cda-surface); }
+.cda-profit-submetric { min-width: 0; padding: 8px; }
+.cda-profit-submetric-label { display: block; color: var(--cda-muted); font-size: 0.68rem; }
+.cda-profit-submetric-value { display: block; margin-top: 5px; color: var(--cda-text); font-size: 0.84rem; font-weight: 800; overflow-wrap: anywhere; }
+.cda-roi-interpretation { padding: 14px; border: 1px solid color-mix(in srgb, var(--cda-accent) 26%, var(--cda-border)); border-radius: 8px; background: color-mix(in srgb, var(--cda-accent) 8%, var(--cda-card)); }
+.cda-roi-interpretation-title { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; color: var(--cda-accent); font-size: 0.78rem; font-weight: 800; text-transform: uppercase; }
+.cda-roi-interpretation-text { margin: 0; color: var(--cda-muted); font-size: 0.8rem; line-height: 1.45; }
+.cda-roi-interpretation-text strong { color: var(--cda-text); }
+
+.cda-table-section { display: grid; gap: 16px; }
+.cda-table-container { overflow: hidden; }
+.cda-table-header { padding: 16px 20px; border-bottom: 1px solid var(--cda-border); background: var(--cda-surface); }
+.cda-table-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--cda-primary) 12%, var(--cda-card)); color: var(--cda-primary); }
+.cda-table-title { margin: 0; color: var(--cda-text); font-size: 1rem; }
+.cda-table-wrapper { overflow-x: auto; }
+.cda-table { width: 100%; min-width: 780px; border-collapse: collapse; color: var(--cda-text); font-size: 0.8rem; }
+.cda-table th { padding: 12px 16px; background: var(--cda-surface); color: var(--cda-muted); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.cda-table td { padding: 14px 16px; border-top: 1px solid var(--cda-border); vertical-align: middle; }
+.cda-table tbody tr:hover { background: var(--color-hover-bg); }
+.cda-table-id { color: var(--cda-primary); font-weight: 800; }
+.cda-table-amount, .cda-table-amount--bold { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cda-table-amount--bold { font-weight: 800; }
+.cda-table-secondary { color: var(--cda-muted); }
+.cda-table-change { display: inline-flex; padding: 5px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; }
+.cda-table-change--positive { background: color-mix(in srgb, var(--cda-success) 12%, var(--cda-card)); color: var(--cda-success); }
+.cda-table-change--negative { background: color-mix(in srgb, var(--cda-danger) 12%, var(--cda-card)); color: var(--cda-danger); }
+.cda-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; white-space: nowrap; }
+.cda-table-actions { display: flex; justify-content: flex-start; gap: 6px; }
+.cda-action-btn { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 8px; color: var(--cda-muted); text-decoration: none; }
+.cda-action-btn:hover { background: var(--color-hover-bg); color: var(--cda-primary); }
+.cda-action-btn--payment { color: var(--cda-success); }
+
+.cda-table-footer { display: flex; justify-content: center; padding: 16px; border-top: 1px solid var(--cda-border); background: var(--cda-surface); }
+.cda-empty-state { padding: 42px 20px; text-align: center; color: var(--cda-muted); }
+.cda-empty-state > .material-symbols-outlined { color: var(--cda-primary); font-size: 32px; }
+.cda-empty-state h4 { margin: 10px 0 4px; color: var(--cda-text); font-size: 1rem; }
+.cda-empty-state p { margin: 0; font-size: 0.82rem; }
+.cda-pagination-desktop, .cda-mobile-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.cda-pagination-btn, .cda-mobile-page-btn { min-height: 40px; padding: 8px 12px; border: 1px solid var(--cda-border); border-radius: 8px; background: var(--cda-card); color: var(--cda-text); font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+.cda-pagination-btn:disabled, .cda-mobile-page-btn:disabled { cursor: not-allowed; opacity: 0.45; }
+.cda-pagination-info, .cda-mobile-page-info { color: var(--cda-muted); font-size: 0.76rem; }
+.cda-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Las clases heredadas se neutralizan para que el contenido sea visible desde el primer paint. */
+.cda-page .animate-in { animation: none !important; opacity: 1 !important; transform: none !important; }
+.cda-page .btn-shimmer::before, .cda-page .btn-shimmer::after { display: none !important; }
+.cda-page .btn-press:active { transform: none !important; }
+.cda-page .cda-mobile-only { display: none !important; }
 
 @media (min-width: 1024px) {
-
-    /* Layout base de 2 columnas para asegurar espacio */
-    .cda-hero-grid {
-        grid-template-columns: 1fr 1.2fr;
-    }
-
-    /* Mostrar en 4 columnas solo si hay espacio suficiente */
-    @media (min-width: 1400px) {
-        .cda-hero-grid {
-            grid-template-columns: 1fr 2fr 1.1fr 1.1fr;
-        }
-    }
-
-    /* Si el sidebar está colapsado, podemos permitir 4 columnas un poco antes */
-    .app-wrapper.sidebar-collapsed .cda-hero-grid {
-        @media (min-width: 1200px) {
-            grid-template-columns: 1fr 2fr 1.1fr 1.1fr;
-        }
-    }
-}
-
-/* ===== CREDIT SCORE PANEL ===== */
-.cda-score-panel {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-6);
-    position: relative;
-    overflow: hidden;
-    box-shadow: var(--shadow-2);
-}
-
-.cda-score-panel::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 80px;
-    height: 80px;
-    background: var(--cda-primary);
-    opacity: 0.05;
-    border-radius: 50%;
-    transform: translate(30%, -30%);
-}
-
-.cda-score-label {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    color: var(--cda-text-secondary);
-    margin-bottom: var(--space-4);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.cda-score-gauge {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-}
-
-.cda-gauge-svg {
-    width: 100%;
-    max-width: 160px;
-    height: auto;
-    aspect-ratio: 1;
-    transform: rotate(-90deg);
-}
-
-.cda-gauge-bg {
-    fill: none;
-    stroke: var(--color-border);
-    stroke-width: 3;
-}
-
-.cda-gauge-fill {
-    fill: none;
-    stroke: var(--cda-primary);
-    stroke-width: 3;
-    stroke-linecap: round;
-    filter: drop-shadow(0 0 10px var(--cda-primary-glow));
-    transition: stroke-dasharray var(--dur-slow) var(--ease-standard);
-}
-
-.cda-gauge-value {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-1);
-}
-
-.cda-score-number {
-    font-size: 2.5rem;
-    font-weight: 900;
-    color: var(--color-fg);
-    letter-spacing: -0.05em;
-    line-height: 1;
-}
-
-.cda-score-pts {
-    font-size: var(--fs-200);
-    color: var(--cda-text-secondary);
-    font-weight: var(--font-weight-medium);
-}
-
-.cda-score-status {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-full);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.05em;
-}
-
-.cda-score-status--excellent {
-    background: rgba(34, 197, 94, 0.1);
-    border: 1px solid rgba(34, 197, 94, 0.2);
-    color: var(--cda-score-excellent);
-}
-
-.cda-score-status--good {
-    background: rgba(59, 130, 246, 0.1);
-    border: 1px solid rgba(59, 130, 246, 0.2);
-    color: var(--cda-score-good);
-}
-
-.cda-score-status--regular {
-    background: rgba(245, 158, 11, 0.1);
-    border: 1px solid rgba(245, 158, 11, 0.2);
-    color: var(--cda-score-regular);
-}
-
-.cda-score-status--low {
-    background: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.2);
-    color: var(--cda-score-low);
-}
-
-.cda-score-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-    animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-
-    0%,
-    100% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: 0.5;
-    }
-}
-
-/* ===== KPI CARDS GRID ===== */
-.cda-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-4);
-}
-
-.cda-kpi-card {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: all var(--dur-base) var(--ease-standard);
-    position: relative;
-    overflow: hidden;
-}
-
-.cda-kpi-card:hover {
-    border-color: rgba(127, 19, 236, 0.3);
-    box-shadow: var(--shadow-2);
-}
-
-.cda-kpi-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-}
-
-.cda-kpi-label {
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-medium);
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.cda-kpi-icon {
-    color: rgba(127, 19, 236, 0.5);
-    font-size: 1.25rem;
-    transition: color var(--dur-base) var(--ease-standard);
-}
-
-.cda-kpi-card:hover .cda-kpi-icon {
-    color: var(--cda-primary);
-}
-
-.cda-kpi-body {
-    margin-top: var(--space-2);
-}
-
-.cda-kpi-value {
-    font-size: var(--fs-600);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-    line-height: 1.2;
-}
-
-.cda-kpi-trend {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: var(--fs-200);
-    margin-top: var(--space-1);
-}
-
-.cda-kpi-trend--positive {
-    color: var(--color-success);
-}
-
-.cda-kpi-trend--negative {
-    color: var(--color-danger);
-}
-
-.cda-kpi-trend--neutral {
-    color: var(--cda-text-secondary);
-}
-
-/* ===== RECOMMENDATION PANEL ===== */
-.cda-recommendation {
-    background: linear-gradient(135deg, rgba(127, 19, 236, 0.05) 0%, rgba(168, 85, 247, 0.08) 100%);
-    border: 1px solid rgba(127, 19, 236, 0.2);
-    border-radius: var(--radius-xl);
-    padding: var(--space-6);
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-}
-
-:root[data-theme="dark"] .cda-recommendation {
-    background: linear-gradient(135deg, #1e1b24 0%, #2d2438 100%);
-}
-
-.cda-recommendation::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, rgba(127, 19, 236, 0.3) 0%, transparent 50%);
-    opacity: 0.2;
-    pointer-events: none;
-}
-
-.cda-recommendation-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-bottom: var(--space-4);
-    position: relative;
-}
-
-.cda-recommendation-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    background: rgba(234, 179, 8, 0.2);
-    border-radius: var(--radius-lg);
-    color: #eab308;
-}
-
-.cda-recommendation-title {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-    margin: 0;
-}
-
-.cda-recommendation-text {
-    font-size: var(--fs-300);
-    color: var(--cda-text-secondary);
-    line-height: 1.6;
-    flex: 1;
-    position: relative;
-    margin-bottom: var(--space-4);
-}
-
-.cda-recommendation-text strong {
-    color: var(--color-fg);
-    font-weight: var(--font-weight-semibold);
-}
-
-:root[data-theme="dark"] .cda-recommendation-text strong {
-    color: #ffffff;
-}
-
-.cda-recommendation-btn {
-    width: 100%;
-    padding: var(--space-2) var(--space-4);
-    background: rgba(127, 19, 236, 0.1);
-    border: 1px solid rgba(127, 19, 236, 0.2);
-    border-radius: var(--radius-lg);
-    color: var(--cda-primary);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    cursor: pointer;
-    transition: all var(--dur-base) var(--ease-standard);
-
-    /* Fix overflow */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    white-space: normal;
-    word-break: break-word;
-    min-height: 2.5rem;
-    line-height: 1.2;
-}
-
-.cda-recommendation-btn:hover {
-    background: rgba(127, 19, 236, 0.2);
-    border-color: var(--cda-primary);
-    color: #ffffff;
-}
-
-/* ===== CREDIT LIMIT PANEL ===== */
-.cda-credit-limit {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: all var(--dur-base) var(--ease-standard);
-    position: relative;
-    overflow: hidden;
-    box-shadow: var(--shadow-2);
-}
-
-.cda-credit-limit--high {
-    border-left: 4px solid var(--color-success);
-}
-
-.cda-credit-limit-label {
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-medium);
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: var(--space-2);
-}
-
-.cda-credit-limit-value {
-    font-size: clamp(1.25rem, 2vw, 1.75rem);
-    font-weight: 900;
-    color: var(--color-fg);
-    margin: 0;
-    line-height: 1.1;
-    word-break: break-word;
-    overflow-wrap: break-word;
-}
-
-.cda-credit-limit-value.suggested {
-    background: linear-gradient(135deg, var(--cda-primary) 0%, #a855f7 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-.cda-confidence-bar {
-    width: 100%;
-    height: 4px;
-    background: var(--color-border);
-    border-radius: var(--radius-full);
-    margin: var(--space-2) 0;
-    overflow: hidden;
-}
-
-.cda-confidence-fill {
-    height: 100%;
-    background: var(--cda-primary);
-    border-radius: var(--radius-full);
-    transition: width var(--dur-slow) var(--ease-standard);
-}
-
-.cda-credit-limit-desc {
-    font-size: var(--fs-200);
-    color: var(--cda-text-secondary);
-    line-height: 1.4;
-    margin-top: auto;
-}
-
-/* ===== TWIN HEIGHT GRID LAYOUT (70% / 30% with Equal Row Heights) ===== */
-.cda-symmetric-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-5);
-}
-
-@media (min-width: 1024px) {
-    .cda-symmetric-grid {
-        grid-template-columns: 2.5fr 1fr;
-        align-items: stretch;
-        /* Force equal heights per row */
-    }
-}
-
-/* Grid cell (each panel) - NO automatic stretch, use min heights */
-.cda-grid-cell {
-    display: flex;
-    flex-direction: column;
-}
-
-/* Chart panels: Same height as right column (400px) */
-.cda-grid-cell>.cda-chart-panel {
-    height: 400px;
-    /* Fixed height to match right column */
-    max-height: 400px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    overflow: hidden;
-}
-
-/* Right column panels: Same height as charts (400px) */
-.cda-grid-cell>.cda-distribution-panel,
-.cda-grid-cell>.cda-stats-panel {
-    height: 400px;
-    /* Fixed height to match charts */
-    max-height: 400px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-/* Full-width cell (spans 2 columns) */
-.cda-grid-cell--full {
-    grid-column: 1 / -1;
-}
-
-/* Stats panel: Space content evenly in taller container */
-/* Stats panel: Same height as charts */
-.cda-stats-panel--symmetric {
-    height: 400px;
-    max-height: 400px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    overflow: hidden;
-}
-
-.cda-stats-panel--symmetric .cda-stats-list {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-evenly;
-}
-
-/* Distribution panel: Center donut in taller container */
-/* Distribution panel: Same height as charts */
-.cda-distribution-panel--centered {
-    height: 400px;
-    max-height: 400px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    overflow: hidden;
-}
-
-.cda-distribution-content--centered {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-}
-
-.cda-distribution-content--centered .cda-distribution-chart {
-    width: 140px;
-    height: 140px;
-    margin: 0 auto;
-}
-
-/* ===== HORIZONTAL PROFITABILITY SECTION (Full Width) ===== */
-.cda-profitability-horizontal {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-}
-
-:root[data-theme="dark"] .cda-profitability-horizontal {
-    background: var(--color-card-bg);
-    border-color: rgba(255, 255, 255, 0.05);
-}
-
-/* Main KPIs: Horizontal 4-Column Row */
-.cda-profit-row-4 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-}
-
-@media (min-width: 768px) {
-    .cda-profit-row-4 {
-        grid-template-columns: repeat(4, 1fr);
-    }
-}
-
-.cda-profit-cell-h {
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    padding: var(--space-3);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-}
-
-:root[data-theme="dark"] .cda-profit-cell-h {
-    background: var(--cda-surface-elevated);
-}
-
-/* Bottom row: submetrics + interpretation side by side */
-.cda-profit-bottom-row {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-4);
-}
-
-@media (min-width: 768px) {
-    .cda-profit-bottom-row {
-        grid-template-columns: 2fr 1fr;
-        align-items: start;
-    }
-}
-
-/* Wide submetrics grid (4 columns) - Increased spacing */
-.cda-profit-submetrics-wide {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-4) var(--space-5);
-    /* Increased gap for breathing room */
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    /* Increased padding */
-}
-
-@media (min-width: 768px) {
-    .cda-profit-submetrics-wide {
-        grid-template-columns: repeat(4, 1fr);
-    }
-}
-
-:root[data-theme="dark"] .cda-profit-submetrics-wide {
-    background: var(--cda-surface-elevated);
-}
-
-/* Wide interpretation box */
-.cda-roi-interpretation--wide {
-    height: 100%;
-}
-
-/* Legacy support - keep old classes working */
-.cda-analysis-section {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-6);
-}
-
-@media (min-width: 1024px) {
-    .cda-analysis-section {
-        grid-template-columns: 7fr 3fr;
-    }
-}
-
-/* Left column: stacked charts */
-.cda-analysis-left {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-}
-
-/* Right column: distribution, stats, ROI cards */
-.cda-analysis-right {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-}
-
-/* ===== CHART PANEL ===== */
-.cda-chart-panel {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-3) var(--space-4);
-    /* Reduced padding */
-    box-shadow: var(--shadow-1);
-    transition: box-shadow var(--dur-base) var(--ease-standard);
-}
-
-.cda-chart-panel:hover {
-    box-shadow: var(--shadow-2);
-}
-
-.cda-chart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-3);
-    /* Reduced header margin */
-}
-
-.cda-chart-title {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-fg);
-    margin: 0;
-}
-
-.cda-chart-select {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    padding: var(--space-1) var(--space-2);
-    font-size: var(--fs-200);
-    color: var(--cda-text-secondary);
-    cursor: pointer;
-}
-
-.cda-chart-container {
-    height: 320px;
-    /* Fits in 450px panel with header */
-    width: 100%;
-    position: relative;
-    flex: 1;
-    min-height: 280px;
-}
-
-.cda-chart-container canvas {
-    width: 100% !important;
-    height: 100% !important;
-    /* Removed max-height constraint */
-}
-
-/* ===== DISTRIBUTION PANEL ===== */
-.cda-distribution-panel {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-6);
-    display: flex;
-    flex-direction: column;
-    box-shadow: var(--shadow-1);
-}
-
-.cda-distribution-content {
-    display: flex;
-    align-items: center;
-    gap: var(--space-6);
-    flex: 1;
-}
-
-.cda-distribution-chart {
-    position: relative;
-    width: 128px;
-    height: 128px;
-    flex-shrink: 0;
-}
-
-.cda-distribution-chart canvas {
-    width: 100% !important;
-    height: 100% !important;
-}
-
-.cda-distribution-legend {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    flex: 1;
-}
-
-.cda-legend-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.cda-legend-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--fs-300);
-    color: var(--cda-text-secondary);
-}
-
-.cda-legend-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-}
-
-.cda-legend-dot--primary {
-    background: var(--cda-primary);
-}
-
-.cda-legend-dot--secondary {
-    background: #a855f7;
-}
-
-.cda-legend-dot--tertiary {
-    background: #d8b4fe;
-}
-
-.cda-legend-value {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-}
-
-/* ===== STATISTICS PANEL ===== */
-.cda-stats-panel {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-6);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    box-shadow: var(--shadow-1);
-}
-
-.cda-stats-title {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-fg);
-    margin: 0 0 var(--space-4) 0;
-}
-
-.cda-stats-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-}
-
-.cda-stat-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.cda-stat-row:last-child {
-    border-bottom: none;
-}
-
-.cda-stat-label {
-    font-size: var(--fs-200);
-    color: var(--cda-text-secondary);
-}
-
-.cda-stat-value {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-fg);
-}
-
-.cda-update-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    width: 100%;
-    margin-top: var(--space-6);
-    padding: var(--space-3) var(--space-4);
-    background: var(--cda-primary);
-    border: none;
-    border-radius: var(--radius-lg);
-    color: #ffffff;
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    cursor: pointer;
-    transition: all var(--dur-base) var(--ease-standard);
-    box-shadow: 0 0 15px var(--cda-primary-glow);
-}
-
-.cda-update-btn:hover {
-    background: var(--cda-primary-dark);
-    box-shadow: 0 0 20px rgba(127, 19, 236, 0.6);
-    transform: translateY(-1px);
-}
-
-/* ===== PROFITABILITY SECTION ===== */
-.cda-profitability {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-6);
-    box-shadow: var(--shadow-2);
-}
-
-.cda-profitability-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-}
-
-@media (min-width: 768px) {
-    .cda-profitability-content {
-        flex-direction: row;
-    }
-}
-
-.cda-profitability-chart {
-    flex: 1;
-    min-height: 250px;
-    display: flex;
-    flex-direction: column;
-}
-
-.cda-profitability-chart canvas {
-    flex: 1;
-    width: 100% !important;
-}
-
-.cda-profitability-metrics {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-}
-
-@media (min-width: 768px) {
-    .cda-profitability-metrics {
-        width: 320px;
-    }
-}
-
-.cda-metric-card {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-3);
-    transition: border-color var(--dur-base) var(--ease-standard);
-}
-
-:root[data-theme="dark"] .cda-metric-card {
-    background: var(--cda-surface-elevated);
-}
-
-.cda-metric-card:hover {
-    border-color: rgba(127, 19, 236, 0.3);
-}
-
-.cda-metric-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: var(--space-2);
-}
-
-.cda-metric-label {
-    font-size: 10px;
-    font-weight: var(--font-weight-semibold);
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.cda-metric-value {
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-    margin-top: var(--space-1);
-}
-
-.cda-metric-value--success {
-    color: var(--color-success);
-}
-
-.cda-metric-value--primary {
-    color: var(--cda-primary);
-}
-
-.cda-metric-details {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-2);
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--color-border);
-    margin-top: var(--space-2);
-}
-
-.cda-detail-label {
-    font-size: 9px;
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-}
-
-.cda-detail-value {
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-fg);
-    margin-top: 2px;
-}
-
-.cda-interpretation {
-    background: rgba(127, 19, 236, 0.05);
-    border-left: 4px solid var(--cda-primary);
-    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-    padding: var(--space-3);
-    margin-top: var(--space-1);
-}
-
-.cda-interpretation-title {
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-bold);
-    color: var(--cda-primary);
-    margin: 0 0 var(--space-1) 0;
-}
-
-.cda-interpretation-text {
-    font-size: var(--fs-200);
-    color: var(--cda-text-secondary);
-    line-height: 1.5;
-    margin: 0;
-}
-
-/* ===== COMPREHENSIVE PROFITABILITY CONTAINER ===== */
-.cda-profitability-container {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    padding: var(--space-3);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-}
-
-:root[data-theme="dark"] .cda-profitability-container {
-    background: var(--color-card-bg);
-    border-color: rgba(255, 255, 255, 0.05);
-}
-
-.cda-section-title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-    margin: 0;
-    padding-bottom: var(--space-2);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.cda-section-title .material-symbols-outlined {
-    color: var(--cda-primary);
-    font-size: 1.25rem;
-}
-
-/* Main KPIs: Compact 2x2 Grid */
-.cda-profit-grid-2x2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-2);
-}
-
-.cda-profit-cell {
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    padding: var(--space-2);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-}
-
-:root[data-theme="dark"] .cda-profit-cell {
-    background: var(--cda-surface-elevated);
-}
-
-.cda-profit-cell-header {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-bottom: 2px;
-}
-
-.cda-profit-cell-icon {
-    font-size: 14px;
-}
-
-.cda-profit-cell-icon--success {
-    color: var(--color-success);
-}
-
-.cda-profit-cell-icon--primary {
-    color: var(--cda-primary);
-}
-
-.cda-profit-cell-label {
-    font-size: 8px;
-    font-weight: var(--font-weight-semibold);
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.cda-profit-cell-value {
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-bold);
-    margin: 0;
-    line-height: 1.2;
-}
-
-.cda-profit-cell-badge {
-    font-size: 8px;
-    font-weight: var(--font-weight-bold);
-    padding: 1px 6px;
-    border-radius: var(--radius-full);
-    background: rgba(127, 19, 236, 0.1);
-    color: var(--cda-primary);
-    margin-top: 2px;
-}
-
-.cda-profit-cell-badge--positive {
-    background: rgba(34, 197, 94, 0.1);
-    color: var(--color-success);
-}
-
-.cda-profit-cell-sub {
-    font-size: 9px;
-    color: var(--cda-text-secondary);
-    margin-top: 2px;
-}
-
-/* Secondary Metrics: Compact 2-Column List */
-.cda-profit-submetrics {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px var(--space-2);
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    padding: var(--space-2);
-}
-
-:root[data-theme="dark"] .cda-profit-submetrics {
-    background: var(--cda-surface-elevated);
-}
-
-.cda-profit-submetric {
-    display: flex;
-    flex-direction: column;
-    /* Stack label over value */
-    align-items: center;
-    text-align: center;
-    padding: var(--space-2) var(--space-3);
-    background: rgba(127, 19, 236, 0.03);
-    border-radius: var(--radius);
-    border: 1px solid transparent;
-    transition: border-color 0.2s ease;
-}
-
-.cda-profit-submetric:hover {
-    border-color: var(--color-border);
-}
-
-:root[data-theme="dark"] .cda-profit-submetric {
-    background: rgba(127, 19, 236, 0.05);
-}
-
-.cda-profit-submetric-label {
-    font-size: 10px;
-    color: var(--cda-text-secondary);
-    margin-bottom: var(--space-1);
-    /* Space between label and value */
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.cda-profit-submetric-value {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-}
-
-.cda-profit-kpi {
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    padding: var(--space-3);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    position: relative;
-}
-
-:root[data-theme="dark"] .cda-profit-kpi {
-    background: var(--cda-surface-elevated);
-}
-
-.cda-profit-kpi-label {
-    font-size: 9px;
-    font-weight: var(--font-weight-semibold);
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0;
-}
-
-.cda-profit-kpi-value {
-    font-size: var(--fs-500);
-    font-weight: var(--font-weight-bold);
-    margin: var(--space-1) 0 0;
-    line-height: 1.2;
-}
-
-.cda-profit-kpi-badge {
-    font-size: 9px;
-    font-weight: var(--font-weight-bold);
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-full);
-    background: rgba(127, 19, 236, 0.1);
-    color: var(--cda-primary);
-    margin-top: var(--space-1);
-}
-
-.cda-profit-kpi-badge--positive {
-    background: rgba(34, 197, 94, 0.1);
-    color: var(--color-success);
-}
-
-/* Secondary Cards (ROI + Capital) */
-.cda-profit-cards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-}
-
-.cda-profit-card {
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    padding: var(--space-3);
-}
-
-:root[data-theme="dark"] .cda-profit-card {
-    background: var(--cda-surface-elevated);
-}
-
-.cda-profit-card-header {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-}
-
-.cda-profit-icon {
-    font-size: 1.25rem;
-    padding: var(--space-1);
-    border-radius: var(--radius-sm);
-}
-
-.cda-profit-icon--success {
-    color: var(--color-success);
-    background: rgba(34, 197, 94, 0.1);
-}
-
-.cda-profit-icon--primary {
-    color: var(--cda-primary);
-    background: rgba(127, 19, 236, 0.1);
-}
-
-.cda-profit-card-label {
-    font-size: 9px;
-    font-weight: var(--font-weight-semibold);
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0;
-}
-
-.cda-profit-card-value {
-    font-size: var(--fs-400);
-    font-weight: var(--font-weight-bold);
-    margin: 2px 0 0;
-}
-
-.cda-profit-card-details {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-2);
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--color-border);
-}
-
-.cda-profit-detail-label {
-    display: block;
-    font-size: 8px;
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-}
-
-.cda-profit-detail-value {
-    display: block;
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-fg);
-    margin-top: 1px;
-}
-
-/* Secondary Metrics Grid (2x3) */
-.cda-profit-metrics-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-2);
-}
-
-@media (max-width: 1200px) {
-    .cda-profit-metrics-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-.cda-profit-metric {
-    background: var(--color-surface);
-    border-radius: var(--radius);
-    padding: var(--space-2);
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-:root[data-theme="dark"] .cda-profit-metric {
-    background: var(--cda-surface-elevated);
-}
-
-.cda-profit-metric-label {
-    font-size: 8px;
-    font-weight: var(--font-weight-medium);
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.cda-profit-metric-value {
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-fg);
-}
-
-/* ROI Interpretation Box */
-.cda-roi-interpretation {
-    background: rgba(127, 19, 236, 0.05);
-    border-left: 3px solid var(--cda-primary);
-    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-    padding: var(--space-3);
-}
-
-:root[data-theme="dark"] .cda-roi-interpretation {
-    background: rgba(127, 19, 236, 0.08);
-}
-
-.cda-roi-interpretation-title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: 10px;
-    font-weight: var(--font-weight-bold);
-    color: var(--cda-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0 0 var(--space-2) 0;
-}
-
-.cda-roi-interpretation-title .material-symbols-outlined {
-    font-size: 14px;
-}
-
-.cda-roi-interpretation-text {
-    font-size: var(--fs-200);
-    color: var(--cda-text-secondary);
-    line-height: 1.5;
-    margin: 0;
-}
-
-.cda-roi-interpretation-text strong {
-    color: var(--color-fg);
-}
-
-:root[data-theme="dark"] .cda-roi-interpretation-text strong {
-    color: #ffffff;
-}
-
-/* ===== DATA TABLES ===== */
-.cda-table-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-}
-
-.cda-table-container {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    overflow: hidden;
-    box-shadow: var(--shadow-1);
-}
-
-.cda-table-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: var(--space-4);
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface);
-}
-
-:root[data-theme="dark"] .cda-table-header {
-    background: #1c1921;
-}
-
-.cda-table-header-content {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-}
-
-.cda-table-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    background: rgba(127, 19, 236, 0.1);
-    border: 1px solid rgba(127, 19, 236, 0.2);
-    border-radius: var(--radius-sm);
-    color: var(--cda-primary);
-}
-
-.cda-table-title {
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-fg);
-    margin: 0;
-}
-
-.cda-table-wrapper {
-    overflow-x: auto;
-}
-
-.cda-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--fs-200);
-}
-
-.cda-table thead {
-    background: var(--color-surface);
-}
-
-:root[data-theme="dark"] .cda-table thead {
-    background: rgba(255, 255, 255, 0.05);
-}
-
-.cda-table th {
-    padding: var(--space-4) var(--space-6);
-    text-align: center;
-    font-weight: var(--font-weight-medium);
-    color: var(--cda-text-secondary);
-    white-space: nowrap;
-}
-
-.cda-table td {
-    padding: var(--space-4) var(--space-6);
-    text-align: center;
-    color: var(--color-fg);
-    border-bottom: 1px solid var(--color-border);
-}
-
-/* Exception: Left-aligned for name columns */
-.cda-table th.cda-table-left-align,
-.cda-table td.cda-table-left-align {
-    text-align: left;
-}
-
-:root[data-theme="dark"] .cda-table td {
-    border-color: rgba(255, 255, 255, 0.05);
-}
-
-.cda-table tbody tr {
-    transition: background var(--dur-fast) var(--ease-standard);
-}
-
-.cda-table tbody tr:hover {
-    background: var(--color-hover-bg);
-}
-
-:root[data-theme="dark"] .cda-table tbody tr:hover {
-    background: rgba(255, 255, 255, 0.05);
-}
-
-.cda-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-/* Table-specific styles */
-.cda-table-id {
-    font-family: var(--font-mono);
-    color: var(--cda-primary);
-    font-weight: var(--font-weight-medium);
-}
-
-.cda-table-amount {
-    font-weight: var(--font-weight-medium);
-    font-variant-numeric: tabular-nums;
-}
-
-.cda-table-amount--bold {
-    font-weight: var(--font-weight-bold);
-}
-
-.cda-table-secondary {
-    color: var(--cda-text-secondary);
-}
-
-.cda-table-change {
-    display: inline-flex;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    font-size: 10px;
-    font-weight: var(--font-weight-bold);
-}
-
-.cda-table-change--positive {
-    background: rgba(34, 197, 94, 0.1);
-    color: var(--color-success);
-    border: 1px solid rgba(34, 197, 94, 0.2);
-}
-
-.cda-table-change--negative {
-    background: rgba(239, 68, 68, 0.1);
-    color: var(--color-danger);
-    border: 1px solid rgba(239, 68, 68, 0.2);
-}
-
-/* Specific column spacing for readability with large amounts */
-.cda-table th:nth-child(6),
-.cda-table td:nth-child(6) {
-    min-width: 160px;
-    /* Saldo Pendiente */
-}
-
-.cda-table th:nth-child(7),
-.cda-table td:nth-child(7) {
-    min-width: 140px;
-}
-
-.cda-status {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-medium);
-}
-
-.cda-status-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-}
-
-.cda-status--active .cda-status-dot {
-    background: #3b82f6;
-}
-
-.cda-status--active {
-    color: #3b82f6;
-}
-
-.cda-status--complete .cda-status-dot {
-    background: #22c55e;
-}
-
-.cda-status--complete {
-    color: #22c55e;
-}
-
-.cda-status--pending .cda-status-dot {
-    background: #f59e0b;
-}
-
-.cda-status--pending {
-    color: #f59e0b;
-}
-
-.cda-table-actions {
-    display: flex;
-    justify-content: center;
-    gap: var(--space-2);
-    opacity: 0.5;
-    transition: opacity var(--dur-fast) var(--ease-standard);
-}
-
-.cda-table tbody tr:hover .cda-table-actions {
-    opacity: 1;
-}
-
-.cda-action-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    cursor: pointer;
-    transition: all var(--dur-fast) var(--ease-standard);
-    text-decoration: none;
-}
-
-.cda-action-btn--view {
-    color: var(--cda-primary);
-}
-
-.cda-action-btn--view:hover {
-    background: rgba(127, 19, 236, 0.1);
-}
-
-.cda-action-btn--payment {
-    color: var(--color-success);
-}
-
-.cda-action-btn--payment:hover {
-    background: rgba(34, 197, 94, 0.1);
-}
-
-.cda-table-footer {
-    display: flex;
-    justify-content: center;
-    padding: var(--space-4);
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-border);
-}
-
-:root[data-theme="dark"] .cda-table-footer {
-    background: var(--cda-surface-elevated);
-}
-
-/* Desktop Pagination */
-.cda-pagination-desktop {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-}
-
-.cda-pagination-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-2) var(--space-4);
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    color: var(--cda-text-secondary);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-    transition: all var(--dur-fast) var(--ease-standard);
-}
-
-.cda-pagination-btn:hover:not(:disabled) {
-    background: var(--color-hover-bg);
-    color: var(--cda-primary);
-    border-color: var(--cda-primary);
-}
-
-.cda-pagination-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-.cda-pagination-btn .material-symbols-outlined {
-    font-size: 18px;
-}
-
-.cda-pagination-info {
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-medium);
-    color: var(--cda-text-secondary);
-    min-width: 100px;
-    text-align: center;
-}
-
-/* Hidden rows for pagination */
-.cda-history-row.hidden {
-    display: none;
-}
-
-.cda-view-more-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    background: none;
-    border: none;
-    color: var(--cda-text-secondary);
-    font-size: var(--fs-200);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-    transition: color var(--dur-fast) var(--ease-standard);
-}
-
-.cda-view-more-btn:hover {
-    color: var(--color-fg);
-}
-
-/* ===== FOOTER NAVIGATION ===== */
-.cda-footer-nav {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border);
-}
-
-@media (min-width: 640px) {
-    .cda-footer-nav {
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-    }
-}
-
-.cda-nav-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-4);
-    font-size: var(--fs-300);
-    font-weight: var(--font-weight-medium);
-    color: var(--cda-text-secondary);
-    text-decoration: none;
-    border-radius: var(--radius-lg);
-    transition: all var(--dur-base) var(--ease-standard);
-}
-
-@media (max-width: 639px) {
-    .cda-footer-nav .cda-nav-btn:first-child {
-        display: none;
-    }
-}
-
-.cda-nav-btn:hover {
-    color: var(--color-fg);
-}
-
-.cda-nav-btn--secondary {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-1);
+  .cda-hero-grid { grid-template-columns: minmax(220px, 0.9fr) minmax(360px, 1.65fr) minmax(235px, 1fr) minmax(235px, 1fr); align-items: stretch; }
+  .cda-kpi-grid { align-content: stretch; }
+  .cda-symmetric-grid { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); }
+  body:has(.cda-page) .app-wrapper { min-height: 100vh; }
 }
 
-.cda-nav-btn--secondary:hover {
-    background: var(--color-hover-bg);
-    color: var(--cda-primary);
+@media (max-width: 1023px) {
+  .cda-page { padding-inline: 24px; }
+  .cda-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cda-score-panel { grid-row: span 2; }
+  .cda-credit-limit, .cda-recommendation { min-height: 200px; }
 }
 
-/* ===== RESPONSIVE ADJUSTMENTS ===== */
 @media (max-width: 767px) {
-    .page-cliente-detalle {
-        padding: var(--space-4) 0;
-    }
-
-    .cda-container {
-        gap: var(--space-6);
-    }
-
-    .cda-hero-grid {
-        gap: var(--space-4);
-    }
-
-    .cda-kpi-grid {
-        /* Mobile Carousel Pattern - NO negative margins */
-        display: flex;
-        flex-wrap: nowrap;
-        gap: var(--space-3);
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        -ms-overflow-style: none;
-        padding-bottom: var(--space-3); /* Space for box-shadow */
-    }
-    
-    .cda-kpi-grid::-webkit-scrollbar {
-        display: none;
-    }
-    
-    .cda-kpi-card {
-        flex: 0 0 75%;
-        min-width: 200px;
-        max-width: 260px;
-        scroll-snap-align: start;
-        /* Reset sombras de card-premium para evitar efecto fantasma */
-        box-shadow: none !important;
-    }
-    
-    /* Reset explícito para la combinación con card-premium */
-    .cda-kpi-card.card-premium {
-        box-shadow: none !important;
-    }
-    
-    .cda-kpi-card.card-premium::before,
-    .cda-kpi-card.card-premium::after {
-        display: none;
-        content: none;
-    }
-
-    .cda-analysis-row {
-        gap: var(--space-4);
-    }
-
-    .cda-distribution-content {
-        flex-direction: column;
-        text-align: center;
-    }
-
-    .cda-profitability-metrics {
-        width: 100%;
-    }
-
-    .cda-table th,
-    .cda-table td {
-        padding: var(--space-3) var(--space-4);
-    }
-
-    .cda-table {
-        min-width: 850px;
-    }
+  body:has(.cda-page) { height: 100%; overflow: hidden; }
+  body:has(.cda-page) .app-wrapper { height: calc(100dvh - 76px); min-height: 0; overflow: hidden; }
+  body:has(.cda-page) .content-wrapper { height: 100%; min-height: 0; overflow: hidden !important; }
+  body:has(.cda-page) #main-content { height: 100%; min-height: 0; overflow-y: auto; padding-top: 24px; }
+  .cda-page { padding: 22px 0 88px; }
+  .cda-container { gap: 18px; }
+  .cda-header { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding-bottom: 16px; }
+  .cda-header .premium-header-icon { display: none; }
+  .cda-header-info { grid-column: 1 / -1; grid-row: 1; }
+  .cda-export-btn { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .cda-title { font-size: clamp(1.7rem, 8vw, 2.2rem); }
+  .cda-hero-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .cda-score-panel { grid-row: auto; min-height: 280px; }
+  .cda-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cda-kpi-card { min-height: 132px; padding: 14px; }
+  .cda-kpi-value { font-size: 1.25rem; }
+  .cda-credit-limit, .cda-recommendation { min-height: 0; }
+  .cda-chart-panel, .cda-distribution-panel, .cda-stats-panel { min-height: 320px; padding: 16px; }
+  .cda-chart-container { min-height: 235px; height: 250px; }
+  .cda-distribution-chart { width: 145px; height: 145px; }
+  .cda-profitability-horizontal { padding: 16px; }
+  .cda-profit-row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cda-profit-cell-h { padding: 12px; }
+  .cda-profit-bottom-row { grid-template-columns: 1fr; gap: 12px; }
+  .cda-profit-submetrics-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cda-table-header { padding: 14px 16px; }
+  .cda-table-title { font-size: 0.92rem; }
+  .cda-table-section { gap: 14px; }
+  .cda-table-container { border-radius: 12px; }
+  .cda-history-mobile-cards, .cda-loans-mobile-cards { display: flex !important; flex-direction: column; gap: 12px; padding: 12px; }
+  .cda-mobile-card { border: 1px solid var(--cda-border); border-radius: 12px; background: var(--cda-card); overflow: hidden; }
+  .cda-mobile-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--cda-border); background: var(--cda-surface); }
+  .cda-mobile-card-date, .cda-mobile-card-id { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--cda-muted); font-size: 0.76rem; font-weight: 700; }
+  .cda-mobile-card-id { color: var(--cda-primary); }
+  .cda-mobile-card-body { padding: 14px; }
+  .cda-mobile-card-stats.grid-2x2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .cda-mobile-stat { min-width: 0; }
+  .cda-mobile-stat-label { display: block; color: var(--cda-muted); font-size: 0.64rem; font-weight: 800; letter-spacing: 0.06em; }
+  .cda-mobile-stat-value { display: block; margin-top: 5px; color: var(--cda-text); font-size: 0.9rem; font-weight: 800; overflow-wrap: anywhere; }
+  .cda-mobile-stat-value.destacado, .cda-mobile-stat-value.texto-destacado { color: var(--cda-primary); }
+  .cda-mobile-stat-value.texto-secundario { color: var(--cda-muted); }
+  .cda-mobile-card-reason { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--cda-border); }
+  .cda-mobile-reason-text { margin: 6px 0 0; color: var(--cda-muted); font-size: 0.8rem; line-height: 1.4; }
+  .cda-mobile-card-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--cda-border); }
+  .cda-mobile-card-footer:has(.view:only-child) { grid-template-columns: 1fr; }
+  .cda-mobile-card-btn { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; background: var(--cda-card); color: var(--cda-primary); font-size: 0.76rem; font-weight: 800; text-decoration: none; }
+  .cda-mobile-card-btn.pay { color: var(--cda-success); }
+  .cda-mobile-pagination { padding: 12px 0 0; }
+  .cda-desktop-only { display: none !important; }
+  .cda-page .cda-mobile-only { display: block !important; }
+  .cda-page .cda-mobile-only.flex-between { display: flex !important; }
+  .cda-page .cda-table-wrapper:not(.cda-desktop-only) { overflow-x: auto; }
 }
 
-/* ===== DARK MODE ENHANCEMENTS ===== */
-:root[data-theme="dark"] .cda-score-panel,
-:root[data-theme="dark"] .cda-kpi-card,
-:root[data-theme="dark"] .cda-chart-panel,
-:root[data-theme="dark"] .cda-distribution-panel,
-:root[data-theme="dark"] .cda-stats-panel,
-:root[data-theme="dark"] .cda-profitability,
-:root[data-theme="dark"] .cda-table-container {
-    background: var(--color-card-bg);
-    border-color: rgba(255, 255, 255, 0.05);
+@media (max-width: 420px) {
+  .cda-kpi-label { font-size: 0.64rem; }
+  .cda-kpi-value { font-size: 1.1rem; }
+  .cda-score-gauge { width: 155px; }
+  .cda-profit-cell-label { font-size: 0.62rem; }
+  .cda-profit-cell-value { font-size: 1rem; }
 }
 
-:root[data-theme="dark"] .cda-gauge-bg {
-    stroke: rgba(255, 255, 255, 0.1);
+@media (prefers-reduced-motion: reduce) {
+  .cda-page *, .cda-page *::before, .cda-page *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
 
-:root[data-theme="dark"] .cda-stat-row {
-    border-color: rgba(255, 255, 255, 0.05);
-}
-
-:root[data-theme="dark"] .cda-export-btn {
-    background: var(--color-surface);
-    border-color: rgba(255, 255, 255, 0.1);
-}
-
-:root[data-theme="dark"] .cda-export-btn:hover {
-    background: rgba(255, 255, 255, 0.05);
-}
-
-/* ===== UTILITY CLASSES ===== */
-.cda-sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-/* ===== FLASH MESSAGES COMPAT ===== */
-.page-cliente-detalle .alert {
-    margin-bottom: var(--space-6);
-}
-
-/* ===== MOBILE CARDS REDESIGN (Responsive Toggle) ===== */
-.cda-history-mobile-cards,
-.cda-loans-mobile-cards {
-    display: none;
-    flex-direction: column;
-    gap: 1.25rem;
-    padding: 0;
-}
-
-.cda-mobile-section-title {
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--color-fg);
-    margin: 1.5rem 0 1rem 0.25rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-/* Responsive Utility Classes */
-.cda-mobile-only {
-    display: none !important;
-}
-
-@media (max-width: 768px) {
-    .cda-desktop-only {
-        display: none !important;
-    }
-
-    .cda-mobile-only {
-        display: block !important;
-    }
-
-    .cda-mobile-only.flex-between {
-        display: flex !important;
-    }
-
-    .cda-history-mobile-cards,
-    .cda-loans-mobile-cards {
-        display: flex !important;
-        padding: 0.5rem 1rem 1.5rem 1rem;
-        gap: 1rem;
-    }
-
-    /* Adjust page padding for mobile */
-    .cda-container {
-        padding: 0 0.25rem;
-    }
-}
-
-/* Mobile Card Base */
-.cda-mobile-card {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 1.25rem;
-    overflow: hidden;
-    box-shadow: var(--shadow-1);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.cda-mobile-card:active {
-    transform: scale(0.98);
-}
-
-/* Card Header */
-.cda-mobile-card-header {
-    padding: 1rem 1.25rem;
-    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.02), transparent);
-    border-bottom: 1px solid var(--color-border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.cda-mobile-card-date,
-.cda-mobile-card-id {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: var(--color-fg);
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-}
-
-.cda-mobile-card-id {
-    color: var(--cda-primary);
-    background: rgba(127, 19, 236, 0.1);
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.5rem;
-}
-
-/* Card Body */
-.cda-mobile-card-body {
-    padding: 1rem 1.25rem;
-}
-
-.cda-mobile-card-stats {
-    display: grid;
-    gap: 0.75rem;
-}
-
-.cda-mobile-card-stats.grid-2x2 {
-    grid-template-columns: repeat(2, 1fr);
-}
-
-.cda-mobile-stat {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.cda-mobile-stat-label {
-    font-size: 0.625rem;
-    font-weight: 700;
-    color: var(--cda-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.cda-mobile-stat-value {
-    font-size: 0.9375rem;
-    font-weight: 800;
-    color: var(--color-fg);
-}
-
-.cda-mobile-stat-value.destacado {
-    color: var(--cda-primary);
-}
-
-.cda-mobile-stat-value.texto-secundario {
-    color: var(--cda-text-secondary);
-    font-weight: 600;
-}
-
-/* Card Reason / Description */
-.cda-mobile-card-reason {
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px dashed var(--color-border);
-}
-
-.cda-mobile-reason-text {
-    margin: 0.375rem 0 0 0;
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    color: var(--cda-text-secondary);
-}
-
-/* Card Footer (Actions) */
-.cda-mobile-card-footer {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1px;
-    background: var(--color-border);
-    border-top: 1px solid var(--color-border);
-}
-
-.cda-mobile-card-footer:has(.view:only-child) {
-    grid-template-columns: 1fr;
-}
-
-.cda-mobile-card-btn {
-    background: var(--color-card-bg);
-    padding: 1rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    text-decoration: none;
-    transition: background 0.2s;
-}
-
-.cda-mobile-card-btn.view {
-    color: var(--cda-primary);
-}
-
-.cda-mobile-card-btn.pay {
-    color: var(--color-success);
-}
-
-.cda-mobile-card-btn:active {
-    background: var(--color-surface);
-}
-
-/* Dark Mode Overrides */
-:root[data-theme="dark"] .cda-mobile-card {
-    background: rgba(29, 25, 35, 0.6);
-    backdrop-filter: blur(10px);
-    border-color: var(--cda-border-subtle);
-}
-
-:root[data-theme="dark"] .cda-mobile-card-header {
-    background: rgba(255, 255, 255, 0.02);
-    border-color: var(--cda-border-subtle);
-}
-
-:root[data-theme="dark"] .cda-mobile-card-btn {
-    background: rgba(29, 25, 35, 0.8);
-}
-
-:root[data-theme="dark"] .cda-mobile-card-footer {
-    background: var(--cda-border-subtle);
-    border-color: var(--cda-border-subtle);
-}
-
-:root[data-theme="dark"] .cda-mobile-card-reason {
-    border-color: var(--cda-border-subtle);
-}
-
-:root[data-theme="dark"] .cda-mobile-stat-value.texto-destacado {
-    color: #a78bfa;
-}
-
-/* Pagination Styles */
-.cda-mobile-pagination {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 1rem;
-    padding-top: 1rem;
-    margin-top: 0.5rem;
-    border-top: 1px solid var(--color-border);
-}
-
-.cda-mobile-page-btn {
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    color: var(--color-fg);
-    padding: 0.5rem 1rem;
-    border-radius: 0.75rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.cda-mobile-page-btn:not(:disabled):active {
-    transform: scale(0.95);
-    background: var(--color-surface);
-}
-
-.cda-mobile-page-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-.cda-mobile-page-info {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: var(--cda-text-secondary);
-}
-
-:root[data-theme="dark"] .cda-mobile-pagination {
-    border-color: var(--cda-border-subtle);
-}
-
-:root[data-theme="dark"] .cda-mobile-page-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: var(--cda-border-subtle);
+@media print {
+  .cda-page { padding: 0; }
+  .cda-page .cda-header { display: grid; }
+  .cda-export-btn, .cda-update-btn, .cda-recommendation-btn, .cda-table-footer, .cda-mobile-only { display: none !important; }
+  .cda-table-container, .cda-score-panel, .cda-kpi-card, .cda-credit-limit, .cda-recommendation, .cda-chart-panel, .cda-distribution-panel, .cda-stats-panel, .cda-profitability-horizontal { box-shadow: none; break-inside: avoid; }
 }

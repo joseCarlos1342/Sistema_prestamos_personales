@@ -6,19 +6,19 @@
 {% endblock %}
 
 {% block content %}
-<main class="consolidation-container">
+<div class="consolidation-container consolidation-home">
 
-    <header class="consolidation-header premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium animate-in">
+    <header class="consolidation-header premium-header-layout">
+        <div class="premium-header-icon icon-premium">
             <span class="material-symbols-outlined">join_inner</span>
         </div>
-        <div class="premium-header-content animate-in">
+        <div class="premium-header-content">
             <h1 class="page-title">Consolidación de <br><span class="text-gradient">Préstamos</span></h1>
             <p class="page-subtitle">Unifique múltiples deudas en una sola cuota mensual más baja.</p>
         </div>
     </header>
     
-    <section aria-labelledby="info-consolidacion" class="info-panel card-premium glass animate-in">
+    <section aria-labelledby="info-consolidacion" class="info-panel">
         <div class="info-panel-content">
             <h2 id="info-consolidacion">
                 <span class="material-symbols-outlined">help_outline</span>
@@ -59,14 +59,14 @@
     {{ mostrar_mensajes() }}
 
 
-    <section aria-labelledby="clientes-elegibles" class="clients-section table-section animate-in">
+    <section aria-labelledby="clientes-elegibles" class="clients-section table-section">
         <h2 id="clientes-elegibles" class="section-title">
             <span class="material-symbols-outlined">group_add</span>
             Clientes Elegibles
         </h2>
         
         {% if clientes %}
-            <div class="table-container card-premium glass animate-in">
+            <div class="table-container">
                 <table class="clients-table modern-table" aria-label="Clientes elegibles para consolidación">
                     <thead>
                         <tr>
@@ -80,7 +80,7 @@
                     </thead>
                     <tbody>
                         {% for cliente in clientes %}
-                            <tr class="animate-in">
+                            <tr>
                                 <td class="client-name-cell" data-label="Cliente">
                                     <div class="client-profile">
                                         <div class="client-avatar icon-premium" style="background: linear-gradient(135deg, var(--color-primary), var(--color-accent));">
@@ -115,7 +115,7 @@
                                 </td>
                                 <td class="actions-cell" data-label="Acciones">
                                     <a href="{{ url_for('consolidation.consolidacion_cliente', nombre_cliente=cliente.nombre|lower) }}" 
-                                        class="action-button-cons btn-shimmer btn-press">
+                                        class="action-button-cons">
                                         <span>Consolidar</span>
                                         <span class="material-symbols-outlined">arrow_forward</span>
                                     </a>
@@ -126,7 +126,7 @@
                 </table>
             </div>
         {% else %}
-            <div class="empty-state-cons card-premium glass animate-in">
+            <div class="empty-state-cons">
                 <div class="empty-icon-cons icon-premium">
                     <span class="material-symbols-outlined">sentiment_dissatisfied</span>
                 </div>
@@ -137,13 +137,13 @@
         {% endif %}
     </section>
 
-    <div class="nav-actions-cons animate-in">
-        <a href="{{ url_for('consolidation.consolidacion_historial') }}" class="btn-cons-secondary btn-press btn-shimmer">
+    <div class="nav-actions-cons">
+        <a href="{{ url_for('consolidation.consolidacion_historial') }}" class="btn-cons-secondary">
             <div class="btn-cons-secondary__icon">
                 <span class="material-symbols-outlined">history</span>
             </div>
             <span>Ver Historial de Consolidaciones</span>
         </a>
     </div>
-</main>
+</div>
 {% endblock %}

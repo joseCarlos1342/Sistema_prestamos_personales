@@ -6,10 +6,10 @@
 {% endblock %}
 
 {% block content %}
-<main class="detailed-page">
+<div class="detailed-page cashflow-subpage cashflow-detail-page">
     <!-- Header Transparente -->
-    <header class="detailed-page__header premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium animate-in">
+    <header class="detailed-page__header premium-header-layout">
+        <div class="premium-header-icon icon-premium">
             <span class="material-symbols-outlined">list_alt</span>
         </div>
         <div>
@@ -23,9 +23,9 @@
     
     <!-- KPI Cards -->
     <section class="detailed-kpis">
-        <article class="kpi-card kpi-card--period card-premium animate-in">
+        <article class="kpi-card kpi-card--period">
             <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon icon-premium animate-in">
+            <div class="kpi-card__icon icon-premium">
                 <span class="material-symbols-outlined">calendar_month</span>
             </div>
             <div class="kpi-card__content">
@@ -34,9 +34,9 @@
             </div>
         </article>
 
-        <article class="kpi-card kpi-card--initial card-premium animate-in">
+        <article class="kpi-card kpi-card--initial">
             <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon icon-premium animate-in">
+            <div class="kpi-card__icon icon-premium">
                 <span class="material-symbols-outlined">account_balance_wallet</span>
             </div>
             <div class="kpi-card__content">
@@ -45,7 +45,7 @@
             </div>
         </article>
         
-        <article class="kpi-card kpi-card--filter card-premium animate-in">
+        <article class="kpi-card kpi-card--filter">
             <div class="kpi-card__indicator"></div>
             <form method="get" class="kpi-filter-form">
                 <div class="kpi-filter-group">
@@ -68,9 +68,9 @@
             </form>
         </article>
 
-        <article class="kpi-card kpi-card--income card-premium animate-in">
+        <article class="kpi-card kpi-card--income">
             <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon icon-premium icon-premium--success animate-in">
+            <div class="kpi-card__icon icon-premium icon-premium--success">
                 <span class="material-symbols-outlined">trending_up</span>
             </div>
             <div class="kpi-card__content">
@@ -79,9 +79,9 @@
             </div>
         </article>
 
-        <article class="kpi-card kpi-card--expense card-premium animate-in">
+        <article class="kpi-card kpi-card--expense">
             <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon icon-premium icon-premium--danger animate-in">
+            <div class="kpi-card__icon icon-premium icon-premium--danger">
                 <span class="material-symbols-outlined">trending_down</span>
             </div>
             <div class="kpi-card__content">
@@ -90,9 +90,9 @@
             </div>
         </article>
 
-        <article class="kpi-card kpi-card--final card-premium animate-in">
+        <article class="kpi-card kpi-card--final">
             <div class="kpi-card__indicator"></div>
-            <div class="kpi-card__icon icon-premium animate-in">
+            <div class="kpi-card__icon icon-premium">
                 <span class="material-symbols-outlined">savings</span>
             </div>
             <div class="kpi-card__content">
@@ -103,7 +103,7 @@
     </section>
 
     <!-- Gráfico de Evolución -->
-    <section class="detailed-chart card-premium animate-in">
+    <section class="detailed-chart">
         <header class="detailed-chart__header">
             <h2 class="detailed-chart__title">Evolución Diaria del Saldo</h2>
         </header>
@@ -213,7 +213,7 @@
     <section class="mobile-only-view mobile-cashflow-list">
         <div class="mobile-cashflow-container">
             {% for dia in flujo.flujo_diario %}
-                <article class="cashflow-mobile-card card-premium animate-in {% if dia.saldo_final < 0 %}card-status-late{% endif %}">
+                    <article class="cashflow-mobile-card {% if dia.saldo_final < 0 %}card-status-late{% endif %}">
                         <div class="cashflow-mobile-card-header">
                             <div class="card-header-date">
                                 <div class="date-icon-circle icon-premium">
@@ -398,13 +398,13 @@
     {% endif %}
 
     <!-- Acción Nueva -->
-    <div class="detailed-actions animate-in">
-        <a href="{{ url_for('cashflow.flujo_caja_movimiento') }}" class="detailed-actions__btn btn-primary btn-shimmer btn-press">
+    <div class="detailed-actions">
+        <a href="{{ url_for('cashflow.flujo_caja_movimiento') }}" class="detailed-actions__btn btn-primary">
             <span class="material-symbols-outlined" style="margin-right: 8px;">add</span>
             Nuevo Movimiento
         </a>
     </div>
-</main>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 <script>
@@ -456,15 +456,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     { opacity: 1, duration: 0.4 }
                 );
                 
-                // Re-init GSAP entrance
-                gsap.from('.animate-in-new', {
-                    y: 20,
-                    opacity: 0,
-                    stagger: 0.05,
-                    duration: 0.5,
-                    ease: 'power2.out',
-                    clearProps: 'all'
-                });
             }
         } catch (err) {
             console.error('Error loading page:', err);
@@ -475,7 +466,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateTable(items) {
         if (!tableBody) return;
         tableBody.innerHTML = items.length ? items.map(dia => `
-            <tr class="table-row-highlight animate-in-new ${dia.saldo_final < 0 ? 'row-deficit' : 'row-active'}">
+            <tr class="table-row-highlight ${dia.saldo_final < 0 ? 'row-deficit' : 'row-active'}">
                 <td class="col-fecha"><time datetime="${dia.fecha}">${dia.fecha}</time></td>
                 <td class="col-monto">$${formatMoney(dia.saldo_inicial)}</td>
                 <td class="col-monto ${dia.ingresos > 0 ? 'text-success' : ''}">
@@ -491,8 +482,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     ${dia.movimientos && dia.movimientos.length ? `
                         <div class="movimientos-list">
                             ${dia.movimientos.slice(0, 2).map(m => `
-                                <span class="movimiento-badge movimiento-badge--${m.tipo.toLowerCase()}" title="${m.concepto}">
-                                    ${m.concepto.substring(0, 20)}${m.concepto.length > 20 ? '...' : ''}
+                                    <span class="movimiento-badge movimiento-badge--${m.tipo.toLowerCase()}" title="${escapeHtml(m.concepto)}">
+                                    ${escapeHtml(m.concepto.substring(0, 20))}${m.concepto.length > 20 ? '...' : ''}
                                 </span>
                             `).join('')}
                             ${dia.movimientos.length > 2 ? `<span class="movimiento-badge movimiento-badge--more">+${dia.movimientos.length - 2} más</span>` : ''}
@@ -513,7 +504,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateMobileCards(items) {
         if (!mobileContainer) return;
         mobileContainer.innerHTML = items.length ? items.map(dia => `
-            <article class="cashflow-mobile-card card-premium animate-in-new ${dia.saldo_final < 0 ? 'card-status-late' : ''}">
+            <article class="cashflow-mobile-card ${dia.saldo_final < 0 ? 'card-status-late' : ''}">
                 <div class="cashflow-mobile-card-header">
                     <div class="card-header-date">
                         <div class="date-icon-circle icon-premium">
@@ -559,7 +550,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <span class="detail-label">Detalle Movimientos</span>
                     <div class="mobile-movimientos-mini-list">
                         ${dia.movimientos && dia.movimientos.length ? dia.movimientos.slice(0, 4).map(mov => `
-                            <span class="mini-mov-pill mini-mov-pill--${mov.tipo.toLowerCase()}">${mov.concepto.substring(0, 12)}..</span>
+                            <span class="mini-mov-pill mini-mov-pill--${mov.tipo.toLowerCase()}">${escapeHtml(mov.concepto.substring(0, 12))}..</span>
                         `).join('') : '<span class="detail-value" style="font-size: 0.75rem;">—</span>'}
                         ${dia.movimientos && dia.movimientos.length > 4 ? `<span class="mini-mov-pill">+${dia.movimientos.length - 4}</span>` : ''}
                     </div>
@@ -627,6 +618,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function formatMoney(amount) {
         return Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(value) {
+        const element = document.createElement('span');
+        element.textContent = value ?? '';
+        return element.innerHTML;
     }
 
     function initChart(data) {

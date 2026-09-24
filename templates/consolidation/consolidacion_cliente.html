@@ -8,9 +8,9 @@
 {% block content %}
 
 
-<main class="container consolidation-container">
+<div class="container consolidation-container consolidation-client-page">
     <div class="seccion-principal">
-        <header class="premium-header-layout consolidation-header animate-in">
+        <header class="premium-header-layout consolidation-header">
             <div class="premium-header-icon">
                 <span class="material-symbols-outlined">join_inner</span>
             </div>
@@ -32,7 +32,7 @@
     <form id="form-consolidacion" method="post" action="{{ url_for('consolidation.consolidacion_ejecutar') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         
-        <section class="panel-prestamos-disponibles card-premium glass animate-in">
+        <section class="panel-prestamos-disponibles">
             <header class="section-header-cons">
                 <h2 id="consolidacion-form" class="subtitulo-seccion">
                     <span class="material-symbols-outlined">account_balance_wallet</span>
@@ -155,7 +155,7 @@
             </div>
         </section>
 
-        <section class="panel-configuracion card-premium glass animate-in">
+        <section class="panel-configuracion">
             <h3 class="titulo-panel">
                 <span class="material-symbols-outlined">settings</span>
                 Configuración del Nuevo Préstamo
@@ -222,10 +222,10 @@
                         </div>
         </section>
 
-        <div class="section-divider-premium animate-in" id="divider-simulacion" style="display: none;" aria-hidden="true"></div>
+        <div class="section-divider-premium" id="divider-simulacion" style="display: none;" aria-hidden="true"></div>
 
         <section aria-labelledby="simulacion-title" 
-                    class="panel-simulacion card-premium glass animate-in" 
+                    class="panel-simulacion"
                     id="panel-simulacion" 
                     style="display: none;">
             <h3 id="simulacion-title" class="titulo-panel">
@@ -241,7 +241,7 @@
                 <button type="button" 
                         id="btn-simular" 
                         onclick="simularConsolidacion()" 
-                        class="btn-cons-primary btn-press btn-shimmer" 
+                        class="btn-cons-primary"
                         disabled
                         aria-describedby="btn-simular-help">
                     <span class="material-symbols-outlined">calculate</span>
@@ -253,7 +253,7 @@
                 
                 <button type="submit" 
                         id="btn-ejecutar" 
-                        class="btn-cons-success btn-press btn-shimmer" 
+                        class="btn-cons-success"
                         disabled
                         aria-describedby="btn-ejecutar-help">
                     <span class="material-symbols-outlined">check_circle</span>
@@ -268,7 +268,7 @@
     </form>
 
     {% if historial %}
-    <section aria-labelledby="historial-consolidaciones" class="panel-historial-cliente card-premium glass animate-in">
+    <section aria-labelledby="historial-consolidaciones" class="panel-historial-cliente">
         <header class="section-header-cons">
             <h2 id="historial-consolidaciones" class="subtitulo-seccion">
                 <span class="material-symbols-outlined">history</span>
@@ -324,15 +324,15 @@
     </section>
     {% endif %}
 
-    <nav class="navegacion-cons animate-in">
-        <a href="{{ url_for('clients.perfil_cliente', nombre=cliente|lower) }}" class="btn-cons-secondary btn-press btn-shimmer">
+    <nav class="navegacion-cons">
+        <a href="{{ url_for('clients.perfil_cliente', nombre=cliente|lower) }}" class="btn-cons-secondary">
             <div class="btn-cons-secondary__icon">
                 <span class="material-symbols-outlined">person</span>
             </div>
             <span>Ver Perfil del Cliente</span>
         </a>
     </nav>
-</main>
+</div>
 
 <script>
 let simulacionActual = null;

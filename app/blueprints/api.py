@@ -17,6 +17,7 @@ from app.infrastructure.database.repositories import (
 )
 from app.domain.services import get_financial_service, get_statistics_service
 from app.infrastructure.security.auth import login_required
+from app.infrastructure.security.middleware import rate_limit_api
 
 # Crear blueprint con prefijo /api
 bp = Blueprint("api", __name__)
@@ -544,6 +545,7 @@ def api_dashboard_stats():
 
 @bp.route("/cliente/<nombre>/tendencias")
 @login_required
+@rate_limit_api(max_requests=30, window_minutes=10)
 def api_cliente_tendencias(nombre: str):
     """API endpoint que devuelve datos de tendencias."""
     # En un sistema real usaríamos un servicio dedicado.

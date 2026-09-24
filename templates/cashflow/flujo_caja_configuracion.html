@@ -3,17 +3,16 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ static_asset('css/pages/flujo_caja_configuracion.css') }}?v={{ static_version }}">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
-<main class="config-page">
+<div class="config-page cashflow-subpage">
     <!-- Header Premium con Material Symbols -->
-    <header class="config-page__header premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium animate-in">
+    <header class="config-page__header premium-header-layout">
+        <div class="premium-header-icon icon-premium">
             <span class="material-symbols-outlined">settings</span>
         </div>
-        <div class="premium-header-content animate-in">
+        <div class="premium-header-content">
             <h1 class="page-title">Configuración de Flujo de Caja</h1>
             <p class="page-subtitle">Ajusta los parámetros para optimizar tus proyecciones y alertas.</p>
         </div>
@@ -29,13 +28,13 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     
                     <!-- Sección: Configuración Base -->
-                    <fieldset class="config-form__section animate-in">
+                    <fieldset class="config-form__section">
                         <legend class="config-form__legend">
                             <span class="material-symbols-outlined">attach_money</span>
                             Configuración Base
                         </legend>
                         
-                        <div class="config-form__group animate-in">
+                        <div class="config-form__group">
                             <label for="saldo_inicial" class="config-form__label">
                                 <span class="material-symbols-outlined">credit_card</span>
                                 Saldo inicial para cálculos
@@ -58,7 +57,7 @@
                             </p>
                         </div>
 
-                        <div class="config-form__group animate-in">
+                        <div class="config-form__group">
                             <label for="dias_proyeccion" class="config-form__label">
                                 <span class="material-symbols-outlined">calendar_month</span>
                                 Días de proyección por defecto
@@ -77,13 +76,13 @@
                     </fieldset>
 
                     <!-- Sección: Configuración de Alertas -->
-                    <fieldset class="config-form__section animate-in">
+                    <fieldset class="config-form__section">
                         <legend class="config-form__legend">
                             <span class="material-symbols-outlined">notifications_active</span>
                             Gestión de Riesgos y Alertas
                         </legend>
                         
-                        <div class="config-form__group animate-in">
+                        <div class="config-form__group">
                             <label for="umbral_deficit" class="config-form__label">
                                 <span class="material-symbols-outlined">warning</span>
                                 Umbral de déficit operativo
@@ -105,7 +104,7 @@
                             </p>
                         </div>
 
-                        <div class="config-form__group animate-in">
+                        <div class="config-form__group">
                             <label for="umbral_liquidez" class="config-form__label">
                                 <span class="material-symbols-outlined">savings</span>
                                 Umbral de liquidez recomendada
@@ -129,8 +128,8 @@
                     </fieldset>
 
                     <!-- Botón de Acción dentro del Form -->
-                    <div class="config-form__actions animate-in">
-                        <button type="submit" class="config-form__submit btn-shimmer btn-press">
+                    <div class="config-form__actions">
+                        <button type="submit" class="config-form__submit">
                             <span>Guardar Configuración</span>
                             <span class="material-symbols-outlined">save</span>
                         </button>
@@ -154,7 +153,7 @@
                 </summary>
 
                 <div class="sidebar-content">
-                    <div class="sidebar-card sidebar-card--warning animate-in">
+                    <div class="sidebar-card sidebar-card--warning">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">Saldo Inicial</h3>
                         <p>Define el punto de partida real de tu capital antes de las proyecciones automatizadas.</p>
@@ -164,7 +163,7 @@
                         </ul>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--info animate-in">
+                    <div class="sidebar-card sidebar-card--info">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">Visión Proyectada</h3>
                         <p>Ajusta el horizonte de tiempo para tus informes de flujo de caja detallado.</p>
@@ -174,7 +173,7 @@
                         </ul>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--danger animate-in">
+                    <div class="sidebar-card sidebar-card--danger">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">Umbral de Resiliencia</h3>
                         <p>Establece los límites financieros que activarán las alertas de salud del negocio.</p>
@@ -183,7 +182,7 @@
             </details>
         </aside>
     </div>
-</main>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {

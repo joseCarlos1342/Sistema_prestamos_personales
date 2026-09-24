@@ -6,13 +6,13 @@
 {% endblock %}
 
 {% block content %}
-<main class="alerts-page">
+<div class="alerts-page cashflow-subpage cashflow-alerts-page">
 
-    <header class="alerts-page__header premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium animate-in">
+    <header class="alerts-page__header premium-header-layout">
+        <div class="premium-header-icon icon-premium">
             <span class="material-symbols-outlined">notifications_active</span>
         </div>
-        <div class="premium-header-content animate-in">
+        <div class="premium-header-content">
             <h1 class="page-title">Alertas de Flujo de Caja</h1>
             <p class="page-subtitle">Monitoreo y gestión de riesgos financieros</p>
         </div>
@@ -24,8 +24,8 @@
     {% if alertas %}
         <!-- KPI Cards de Alertas -->
         <section class="alerts-kpis-container">
-            <div class="alerts-kpis animate-in">
-                <article class="alerts-kpi alerts-kpi--danger card-premium glass">
+            <div class="alerts-kpis">
+                <article class="alerts-kpi alerts-kpi--danger">
                     <div class="alerts-kpi__indicator"></div>
                     <div class="alerts-kpi__content">
                         <span class="alerts-kpi__label">Críticas</span>
@@ -36,7 +36,7 @@
                     </div>
                 </article>
 
-                <article class="alerts-kpi alerts-kpi--warning card-premium glass">
+                <article class="alerts-kpi alerts-kpi--warning">
                     <div class="alerts-kpi__indicator"></div>
                     <div class="alerts-kpi__content">
                         <span class="alerts-kpi__label">Medias</span>
@@ -47,7 +47,7 @@
                     </div>
                 </article>
 
-                <article class="alerts-kpi alerts-kpi--success card-premium glass">
+                <article class="alerts-kpi alerts-kpi--success">
                     <div class="alerts-kpi__indicator"></div>
                     <div class="alerts-kpi__content">
                         <span class="alerts-kpi__label">Optimización</span>
@@ -68,10 +68,10 @@
         <!-- Secciones de Alertas -->
         <div class="alerts-list">
             {% if alertas_criticas %}
-            <section class="alerts-group animate-in">
+            <section class="alerts-group">
                 <div class="alerts-group__grid">
                     {% for alerta in alertas_criticas %}
-                    <article class="alert-row alert-row--danger card-premium animate-in">
+                    <article class="alert-row alert-row--danger">
                         <div class="alert-row__indicator"></div>
                         <div class="alert-row__header">
                             <div class="alert-row__badge alert-row__badge--danger">
@@ -96,12 +96,12 @@
                         <footer class="alert-row__actions">
                             <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
+                                    <button type="submit" class="alerts-card-btn alerts-card-btn--secondary">
                                     <span class="material-symbols-outlined">done_all</span>
                                     <span>Marcar leída</span>
                                 </button>
                             </form>
-                            <a href="{{ url_for('cashflow.flujo_caja_analizar_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary btn-shimmer btn-press">
+                            <a href="{{ url_for('cashflow.flujo_caja_analizar_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary">
                                 <span class="material-symbols-outlined">analytics</span>
                                 <span>Analizar</span>
                             </a>
@@ -113,10 +113,10 @@
             {% endif %}
 
             {% if alertas_medias %}
-            <section class="alerts-group animate-in">
+            <section class="alerts-group">
                 <div class="alerts-group__grid">
                     {% for alerta in alertas_medias %}
-                    <article class="alert-row alert-row--warning card-premium animate-in">
+                    <article class="alert-row alert-row--warning">
                         <div class="alert-row__indicator"></div>
                         <div class="alert-row__header">
                             <div class="alert-row__badge alert-row__badge--warning">
@@ -141,12 +141,12 @@
                         <footer class="alert-row__actions">
                             <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
+                                    <button type="submit" class="alerts-card-btn alerts-card-btn--secondary">
                                     <span class="material-symbols-outlined">done_all</span>
                                     <span>Marcar leída</span>
                                 </button>
                             </form>
-                            <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="alerts-card-btn alerts-card-btn--primary btn-shimmer btn-press">
+                            <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="alerts-card-btn alerts-card-btn--primary">
                                 <span class="material-symbols-outlined">visibility</span>
                                 <span>Ver detalle</span>
                             </a>
@@ -158,10 +158,10 @@
             {% endif %}
 
             {% if alertas_bajas %}
-            <section class="alerts-group animate-in">
+            <section class="alerts-group">
                 <div class="alerts-group__grid">
                     {% for alerta in alertas_bajas %}
-                    <article class="alert-row alert-row--success card-premium animate-in">
+                    <article class="alert-row alert-row--success">
                         <div class="alert-row__indicator"></div>
                         <div class="alert-row__header">
                             <div class="alert-row__badge alert-row__badge--success">
@@ -186,12 +186,12 @@
                         <footer class="alert-row__actions">
                             <form method="post" action="{{ url_for('cashflow.flujo_caja_marcar_alerta_leida', alerta_id=alerta.id) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="alerts-card-btn alerts-card-btn--secondary btn-press">
+                                    <button type="submit" class="alerts-card-btn alerts-card-btn--secondary">
                                     <span class="material-symbols-outlined">done_all</span>
                                     <span>Marcar leída</span>
                                 </button>
                             </form>
-                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary btn-shimmer btn-press">
+                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="alerts-card-btn alerts-card-btn--primary">
                                 <span class="material-symbols-outlined">add_circle</span>
                                 <span>Invertir</span>
                             </a>
@@ -205,18 +205,18 @@
 
 
     {% else %}
-        <section class="alerts-empty card-premium animate-in">
+        <section class="alerts-empty">
             <div class="alerts-empty__icon-outer">
                 <span class="material-symbols-outlined">check_circle</span>
             </div>
             <h2 class="alerts-empty__title">Sin alertas activas</h2>
             <p class="alerts-empty__message">Todo está en orden con el flujo de caja proyectado.</p>
             <div class="alerts-empty__actions">
-                <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-primary btn-shimmer btn-press">
+                <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-primary">
                     <span class="material-symbols-outlined">calendar_view_month</span>
                     <span>Ver flujo detallado</span>
                 </a>
-                <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="btn-secondary btn-press">
+                <a href="{{ url_for('cashflow.flujo_caja_inicio') }}" class="btn-secondary">
                     <span class="material-symbols-outlined">dashboard</span>
                     <span>Panel de Control</span>
                 </a>
@@ -225,13 +225,13 @@
     {% endif %}
 
     <!-- Panel de Información -->
-    <aside class="alerts-info animate-in">
+    <aside class="alerts-info">
         <h3 class="alerts-info__title">
             <span class="material-symbols-outlined">info</span>
             Guía de Alertas
         </h3>
         <div class="alerts-info__grid">
-            <article class="info-card card-premium glass animate-in">
+            <article class="info-card">
                 <div class="info-card__icon-wrap info-card__icon-wrap--danger">
                     <span class="material-symbols-outlined">error</span>
                 </div>
@@ -240,7 +240,7 @@
                     <p>Déficits proyectados que requieren acción inmediata.</p>
                 </div>
             </article>
-            <article class="info-card card-premium glass animate-in">
+            <article class="info-card">
                 <div class="info-card__icon-wrap info-card__icon-wrap--warning">
                     <span class="material-symbols-outlined">warning</span>
                 </div>
@@ -249,7 +249,7 @@
                     <p>Saldos por debajo del umbral recomendado.</p>
                 </div>
             </article>
-            <article class="info-card card-premium glass animate-in">
+            <article class="info-card">
                 <div class="info-card__icon-wrap info-card__icon-wrap--success">
                     <span class="material-symbols-outlined">rocket_launch</span>
                 </div>
@@ -260,15 +260,15 @@
             </article>
         </div>
         <footer class="alerts-info__footer">
-            <a href="{{ url_for('cashflow.flujo_caja_configuracion') }}" class="btn-config btn-press">
+            <a href="{{ url_for('cashflow.flujo_caja_configuracion') }}" class="btn-config">
                 <span class="material-symbols-outlined">settings</span>
                 <span class="btn-config__text">Configurar umbrales</span>
             </a>
-            <a href="{{ url_for('cashflow.flujo_caja_movimiento') }}" class="btn-config btn-press">
+            <a href="{{ url_for('cashflow.flujo_caja_movimiento') }}" class="btn-config">
                 <span class="material-symbols-outlined">add_circle</span>
                 <span class="btn-config__text">Nuevo movimiento</span>
             </a>
         </footer>
     </aside>
-</main>
+</div>
 {% endblock %}

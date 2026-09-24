@@ -1,13 +1,10 @@
 {% extends 'base.html' %} {% block title %}Registrar Movimiento Proyectado{%
 endblock %} {% block head %}
-<link
-  rel="stylesheet"
-  href="{{ static_asset('css/pages/flujo_caja_movimiento.css') }}?v={{ static_version }}"
-/>
+<link rel="stylesheet" href="{{ static_asset('css/pages/flujo_caja_movimiento.css') }}?v={{ static_version }}" />
 {% endblock %} {% block content %}
-<main class="movement-page">
+<div class="movement-page cashflow-subpage cashflow-form-page">
   <!-- HEADER UNIFICADO -->
-  <header class="premium-header-layout animate-in">
+  <header class="premium-header-layout">
     <div class="premium-header-icon icon-premium">
       <span class="material-symbols-outlined">add_circle</span>
     </div>
@@ -24,7 +21,7 @@ endblock %} {% block head %}
 
   <div class="movement-layout">
     <!-- FORMULARIO PRINCIPAL -->
-    <section class="movement-form-card card-premium animate-in">
+    <section class="movement-form-card">
       <form
         id="movementForm"
         method="post"
@@ -34,13 +31,13 @@ endblock %} {% block head %}
       >
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
-        <fieldset class="movement-form__section animate-in">
+        <fieldset class="movement-form__section">
           <legend class="movement-form__legend">
             <span class="material-symbols-outlined">description</span>
             Detalles del Registro
           </legend>
 
-          <div class="movement-form__group animate-in">
+          <div class="movement-form__group">
             <label for="fecha_movimiento" class="movement-form__label">
               <span class="material-symbols-outlined">calendar_today</span>
               Fecha Estimada
@@ -58,7 +55,7 @@ endblock %} {% block head %}
           </div>
 
           <div class="movement-form__row">
-            <div class="movement-form__group animate-in">
+            <div class="movement-form__group">
               <label for="tipo_movimiento" class="movement-form__label">
                 <span class="material-symbols-outlined">swap_vert</span>
                 Tipo
@@ -85,7 +82,7 @@ endblock %} {% block head %}
               </select>
             </div>
 
-            <div class="movement-form__group animate-in">
+            <div class="movement-form__group">
               <label for="monto" class="movement-form__label">
                 <span class="material-symbols-outlined">payments</span>
                 Monto
@@ -107,7 +104,7 @@ endblock %} {% block head %}
             </div>
           </div>
 
-          <div class="movement-form__group animate-in">
+          <div class="movement-form__group">
             <label for="concepto" class="movement-form__label">
               <span class="material-symbols-outlined">label</span>
               Concepto / Motivo
@@ -123,7 +120,7 @@ endblock %} {% block head %}
             />
           </div>
 
-          <div class="movement-form__group animate-in">
+          <div class="movement-form__group">
             <label for="cliente_nombre" class="movement-form__label">
               <span class="material-symbols-outlined">person</span>
               Asociar a Cliente
@@ -142,18 +139,18 @@ endblock %} {% block head %}
 
         <!-- RECURRENCIA -->
         <fieldset
-          class="movement-form__section movement-form__section--recurrence animate-in"
+          class="movement-form__section movement-form__section--recurrence"
         >
           <legend class="movement-form__legend">
             <span class="material-symbols-outlined">autorenew</span>
-            ¿Es un pago recurrente?
+            Recurrencia (próximamente)
           </legend>
 
-          <div class="movement-form__toggle-card animate-in">
+          <div class="movement-form__toggle-card">
             <div class="toggle-card__info">
-              <span class="toggle-card__title">Activar Recurrencia</span>
+              <span class="toggle-card__title">Función no disponible</span>
               <span class="toggle-card__description"
-                >Se repetirá según el periodo elegido</span
+                >Por ahora registra cada movimiento de forma individual.</span
               >
             </div>
             <label class="movement-form__toggle">
@@ -161,6 +158,8 @@ endblock %} {% block head %}
                 type="checkbox"
                 id="es_recurrente"
                 name="es_recurrente"
+                disabled
+                aria-label="Recurrencia no disponible"
                 {%
                 if
                 request.form.es_recurrente
@@ -249,7 +248,7 @@ endblock %} {% block head %}
     <aside class="movement-sidebar">
       <!-- VISTA PREVIA DINÁMICA -->
       <div
-        class="movement-preview-card card-premium animate-in"
+        class="movement-preview-card"
         id="movementPreview"
       >
         <div class="preview-header">
@@ -257,7 +256,7 @@ endblock %} {% block head %}
           <div id="previewBadge" class="preview-badge">Esperando...</div>
         </div>
 
-        <div class="preview-balance animate-in">
+        <div class="preview-balance">
           <p class="preview-label" id="previewTypeTitle">
             Monto del Movimiento
           </p>
@@ -268,17 +267,17 @@ endblock %} {% block head %}
         </div>
 
         <div class="preview-details">
-          <div class="preview-row animate-in">
+          <div class="preview-row">
             <span class="label">Concepto:</span>
             <span class="value" id="previewConceptDisplay">---</span>
           </div>
-          <div class="preview-row animate-in">
+          <div class="preview-row">
             <span class="label">Fecha:</span>
             <span class="value" id="previewDateDisplay">---</span>
           </div>
         </div>
 
-        <div class="preview-impact animate-in" id="previewImpactSection">
+        <div class="preview-impact" id="previewImpactSection">
           <span class="impact-label">Saldo Proyectado</span>
           <div class="impact-value" id="previewProjectedBalance">
             <span class="currency">$</span>
@@ -288,7 +287,7 @@ endblock %} {% block head %}
       </div>
 
       <!-- ACORDEÓN DE AYUDA -->
-      <details id="helpAccordion" class="movement-help__accordion animate-in">
+      <details id="helpAccordion" class="movement-help__accordion">
         <summary class="movement-help__header">
           <div class="movement-help__header-content">
             <div class="help-icon-circle">
@@ -303,7 +302,7 @@ endblock %} {% block head %}
 
         <div class="movement-help__content">
           <article
-            class="movement-help__card movement-help__card--success animate-in"
+            class="movement-help__card movement-help__card--success"
           >
             <h3 class="movement-help__card-title">
               <span class="material-symbols-outlined">trending_up</span>
@@ -319,7 +318,7 @@ endblock %} {% block head %}
 
         <div class="movement-help__content">
           <article
-            class="movement-help__card movement-help__card--danger animate-in"
+            class="movement-help__card movement-help__card--danger"
           >
             <h3 class="movement-help__card-title">
               <span class="material-symbols-outlined">trending_down</span>
@@ -337,11 +336,11 @@ endblock %} {% block head %}
   </div>
 
   <!-- ACCIÓN FINAL -->
-  <div class="movement-form__actions-container animate-in">
+  <div class="movement-form__actions-container">
     <button
       type="submit"
       form="movementForm"
-      class="movement-form__submit btn-primary btn-shimmer btn-press"
+      class="movement-form__submit"
     >
       <span>Registrar Movimiento</span>
       <span class="material-symbols-outlined" style="font-weight: 700"
@@ -349,7 +348,7 @@ endblock %} {% block head %}
       >
     </button>
   </div>
-</main>
+</div>
 
 <script>
   function toggleRecurrencia() {

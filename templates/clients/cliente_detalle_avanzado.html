@@ -3,11 +3,10 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ static_asset('css/pages/cliente_detalle_avanzado.css') }}?v={{ static_version }}">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
-<main class="seccion-principal page-cliente-detalle">
+<div class="page-cliente-detalle cda-page">
     <div class="cda-container">
         
         {# ===== FLASH MESSAGES ===== #}
@@ -15,7 +14,7 @@
         {{ mostrar_mensajes() }}
 
         {# ===== HEADER SECTION ===== #}
-        <header class="cda-header premium-header-layout animate-in">
+        <header class="cda-header premium-header-layout">
             <div class="premium-header-icon icon-premium">
                 <span class="material-symbols-outlined">analytics</span>
             </div>
@@ -30,7 +29,7 @@
                     {{ nombre }} | ID: {{ cliente.id if cliente.id else 'N/A' }}
                 </p>
             </div>
-            <a href="{{ url_for('clients.exportar_reporte_cliente_v2', nombre=nombre) }}" class="cda-export-btn btn-shimmer btn-press">
+            <a href="{{ url_for('clients.exportar_reporte_cliente_v2', nombre=nombre) }}" class="cda-export-btn">
                 <span class="material-symbols-outlined">download</span>
                 Exportar Reporte
             </a>
@@ -40,7 +39,7 @@
         <section class="cda-hero-grid" aria-label="Resumen crediticio">
             
             {# Credit Score Panel #}
-            <div class="cda-score-panel glass animate-in">
+            <div class="cda-score-panel">
                 <h3 class="cda-score-label">Puntaje Crediticio</h3>
                 <div class="cda-score-gauge">
                     {% set score = cliente.puntaje_crediticio|default(500) %}
@@ -66,7 +65,7 @@
             </div>
 
             {# KPI Cards Grid #}
-            <div class="cda-kpi-grid animate-in">
+            <div class="cda-kpi-grid">
                 <div class="cda-kpi-card card-premium">
                     <div class="cda-kpi-header">
                         <span class="cda-kpi-label">Total Prestado</span>
@@ -129,7 +128,7 @@
             </div>
 
             {# Credit Limit Panel (Intelligent Suggestion) #}
-            <div class="cda-credit-limit card-premium animate-in {% if limite_credito.sugerido > 500000 %}cda-credit-limit--high{% endif %}">
+            <div class="cda-credit-limit {% if limite_credito.sugerido > 500000 %}cda-credit-limit--high{% endif %}">
                 <div class="cda-credit-limit-header">
                     <span class="cda-credit-limit-label">Límite Sugerido</span>
                 </div>
@@ -151,7 +150,7 @@
             </div>
 
             {# Strategic Recommendation Panel #}
-            <div class="cda-recommendation card-premium glass animate-in">
+            <div class="cda-recommendation">
                 <div class="cda-recommendation-header">
                     <div class="cda-recommendation-icon">
                         <span class="material-symbols-outlined">star</span>
@@ -173,7 +172,7 @@
                     {% endif %}
                 </p>
                 {% if recomendaciones and recomendaciones|length > 1 %}
-                <button class="cda-recommendation-btn btn-shimmer btn-press" onclick="document.getElementById('recomendaciones-section').scrollIntoView({behavior: 'smooth'})">
+                <button class="cda-recommendation-btn" onclick="document.getElementById('recomendaciones-section').scrollIntoView({behavior: 'smooth'})">
                     Ver {{ recomendaciones|length }} Recomendaciones
                 </button>
                 {% endif %}
@@ -185,10 +184,10 @@
             
             {# === ROW 1: Score Chart | Donut Chart === #}
             <div class="cda-grid-cell">
-                <div class="cda-chart-panel card-premium animate-in">
+                <div class="cda-chart-panel">
                     <div class="cda-chart-header">
                         <h3 class="cda-chart-title">Evolución de Puntaje</h3>
-                        <select class="cda-chart-select" aria-label="Período de tiempo">
+                        <select id="cda-score-period" class="cda-chart-select" aria-label="Período de tiempo">
                             <option>Últimos 6 meses</option>
                             <option>Último año</option>
                         </select>
@@ -200,34 +199,22 @@
             </div>
 
             <div class="cda-grid-cell">
-                <div class="cda-distribution-panel cda-distribution-panel--centered card-premium animate-in">
+                <div class="cda-distribution-panel cda-distribution-panel--centered">
                     <h3 class="cda-chart-title" style="margin-bottom: var(--space-4);">Distribución de Pagos</h3>
                     <div class="cda-distribution-content cda-distribution-content--centered">
                         <div class="cda-distribution-chart">
                             <canvas id="graficoDistribucionMontos" aria-label="Gráfico de distribución de pagos"></canvas>
                         </div>
                         <div class="cda-distribution-legend">
-                            <div class="cda-legend-item">
-                                <span class="cda-legend-label">
-                                    <span class="cda-legend-dot cda-legend-dot--primary"></span>
-                                    Anticipado
-                                </span>
-                                <span class="cda-legend-value">--</span>
-                            </div>
-                            <div class="cda-legend-item">
-                                <span class="cda-legend-label">
-                                    <span class="cda-legend-dot cda-legend-dot--secondary"></span>
-                                    A tiempo
-                                </span>
-                                <span class="cda-legend-value">--</span>
-                            </div>
-                            <div class="cda-legend-item">
-                                <span class="cda-legend-label">
-                                    <span class="cda-legend-dot cda-legend-dot--tertiary"></span>
-                                    Con mora
-                                </span>
-                                <span class="cda-legend-value">--</span>
-                            </div>
+                        {% for label in labels_distribucion %}
+                        <div class="cda-legend-item">
+                            <span class="cda-legend-label">
+                                <span class="cda-legend-dot cda-legend-dot--{{ loop.index }}"></span>
+                                {{ label }}
+                            </span>
+                            <span class="cda-legend-value">{{ datos_distribucion[loop.index0] }}</span>
+                        </div>
+                        {% endfor %}
                         </div>
                     </div>
                 </div>
@@ -235,13 +222,13 @@
             
             {# === ROW 2: Trends Chart | Stats Panel === #}
             <div class="cda-grid-cell">
-                <div class="cda-chart-panel card-premium animate-in">
+                <div class="cda-chart-panel">
                     <div class="cda-chart-header">
                         <h3 class="cda-chart-title">
                             <span class="material-symbols-outlined" style="vertical-align: middle; margin-right: var(--space-1); font-size: 1rem;">trending_up</span>
                             Tendencia de Intereses
                         </h3>
-                        <button onclick="cargarTendencias()" class="cda-chart-select btn-shimmer btn-press" style="cursor: pointer;">
+                        <button onclick="cargarTendencias()" class="cda-chart-select" style="cursor: pointer;">
                             <span class="material-symbols-outlined" style="font-size: 14px; vertical-align: middle;">sync</span>
                             Cargar
                         </button>
@@ -253,7 +240,7 @@
             </div>
 
             <div class="cda-grid-cell">
-                <div class="cda-stats-panel cda-stats-panel--symmetric card-premium animate-in">
+                <div class="cda-stats-panel cda-stats-panel--symmetric">
                     <h3 class="cda-stats-title">Estadísticas Generales</h3>
                     <div class="cda-stats-list">
                         <div class="cda-stat-row">
@@ -283,7 +270,7 @@
                     </div>
                     <form method="post" action="{{ url_for('clients.actualizar_puntaje_manual', nombre=nombre) }}"> <!-- nosemgrep: jinja2.security.audit.csrf-protection.missing-csrf-token -->
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="cda-update-btn btn-shimmer btn-press">
+                        <button type="submit" class="cda-update-btn">
                             <span class="material-symbols-outlined">refresh</span>
                             Actualizar Puntaje
                         </button>
@@ -293,7 +280,7 @@
 
             {# === ROW 3: Full-Width Análisis de Rentabilidad === #}
             <div class="cda-grid-cell cda-grid-cell--full">
-                <div class="cda-profitability-horizontal card-premium animate-in">
+                <div class="cda-profitability-horizontal">
                     <h3 class="cda-section-title">
                         <span class="material-symbols-outlined">trending_up</span>
                         Análisis de Rentabilidad
@@ -415,14 +402,14 @@
                     <h3 id="recomendaciones-titulo" class="cda-table-title">Recomendaciones Estratégicas</h3>
                 </div>
             </div>
-            <div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+            <div class="cda-recommendation-list">
                 {% for recomendacion in recomendaciones %}
-                <div class="cda-metric-card" style="border-left: 4px solid {% if recomendacion.tipo|lower == 'positivo' %}var(--color-success){% elif recomendacion.tipo|lower == 'negativo' %}var(--color-danger){% else %}var(--color-warning){% endif %};">
-                    <div style="display: flex; gap: var(--space-3); align-items: flex-start;">
-                        <span style="font-size: 1.5rem;">{{ recomendacion.icono }}</span>
+                <div class="cda-metric-card cda-recommendation-item cda-recommendation-item--{{ recomendacion.tipo|lower }}">
+                    <div>
+                        <span>{{ recomendacion.icono }}</span>
                         <div>
-                            <p class="cda-metric-label" style="margin-bottom: var(--space-1);">{{ recomendacion.tipo }}</p>
-                            <p style="color: var(--color-fg); font-size: var(--fs-300); line-height: 1.5; margin: 0;">{{ recomendacion.mensaje }}</p>
+                            <p class="cda-metric-label">{{ recomendacion.tipo }}</p>
+                            <p>{{ recomendacion.mensaje }}</p>
                         </div>
                     </div>
                 </div>
@@ -437,7 +424,7 @@
             {# Score History Table/Cards #}
             {% set historial_lista = historial_puntajes|list %}
             {% if historial_lista %}
-            <div class="cda-table-container card-premium animate-in">
+            <div class="cda-table-container">
                 <div class="cda-table-header">
                     <h3 class="cda-table-title">Historial de Puntaje</h3>
                 </div>
@@ -477,12 +464,12 @@
                     {% if historial_lista|length > 10 %}
                     <div class="cda-table-footer">
                         <div class="cda-pagination-desktop">
-                            <button id="cda-history-desktop-prev" class="cda-pagination-btn btn-press" disabled>
+                            <button id="cda-history-desktop-prev" class="cda-pagination-btn" disabled>
                                 <span class="material-symbols-outlined">chevron_left</span>
                                 Anterior
                             </button>
                             <span id="cda-history-desktop-info" class="cda-pagination-info">Página 1 de --</span>
-                            <button id="cda-history-desktop-next" class="cda-pagination-btn btn-press">
+                            <button id="cda-history-desktop-next" class="cda-pagination-btn">
                                 Siguiente
                                 <span class="material-symbols-outlined">chevron_right</span>
                             </button>
@@ -490,7 +477,6 @@
                     </div>
                     {% endif %}
                 </div>
-
                 {# Mobile View #}
                 <div id="cda-history-cards-container" class="cda-history-mobile-cards cda-mobile-only">
                     {% for cambio in historial_lista %}
@@ -549,6 +535,7 @@
                 </div>
 
                 {# Desktop View #}
+                {% if prestamos %}
                 <div class="cda-table-wrapper cda-desktop-only">
                     <table class="cda-table" aria-label="Lista de préstamos del cliente">
                         <thead>
@@ -594,13 +581,15 @@
                                     <div class="cda-table-actions">
                                         <a href="{{ url_for('loans.historial', prestamo_id=prestamo.id) }}" 
                                            class="cda-action-btn cda-action-btn--view" 
-                                           title="Ver Detalles">
+                                             title="Ver detalles"
+                                             aria-label="Ver detalles del préstamo {{ prestamo.id }}">
                                             <span class="material-symbols-outlined">visibility</span>
                                         </a>
                                         {% if prestamo.estado|lower == 'activo' %}
                                         <a href="{{ url_for('payments.abonar') }}?prestamo_id={{ prestamo.id }}" 
                                            class="cda-action-btn cda-action-btn--payment" 
-                                           title="Registrar Pago">
+                                            title="Registrar pago"
+                                            aria-label="Registrar pago del préstamo {{ prestamo.id }}">
                                             <span class="material-symbols-outlined">payments</span>
                                         </a>
                                         {% endif %}
@@ -611,6 +600,13 @@
                         </tbody>
                     </table>
                 </div>
+                {% else %}
+                <div class="cda-empty-state" role="status">
+                    <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
+                    <h4>Sin préstamos registrados</h4>
+                    <p>Este cliente todavía no tiene operaciones para analizar.</p>
+                </div>
+                {% endif %}
 
                 {# Mobile View #}
                 <div class="cda-loans-mobile-cards cda-mobile-only">
@@ -731,7 +727,8 @@
                                     <div class="cda-table-actions">
                                         <a href="{{ url_for('consolidation.consolidacion_detalle', consolidacion_id=consolidacion.id) }}" 
                                            class="cda-action-btn cda-action-btn--view" 
-                                           title="Ver detalles de la consolidación">
+                                            title="Ver detalles de la consolidación"
+                                            aria-label="Ver detalles de la consolidación {{ consolidacion.id }}">
                                             <span class="material-symbols-outlined">visibility</span>
                                         </a>
                                     </div>
@@ -748,13 +745,12 @@
 
 
     </div>
-</main>
+</div>
 
 {# ===== CHART.JS SCRIPTS ===== #}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('🚀 Inicializando análisis crediticio avanzado...');
     
     // Verificar que Chart.js esté disponible
     if (typeof Chart === 'undefined') {
@@ -776,7 +772,6 @@ document.addEventListener('DOMContentLoaded', function() {
         datos_distribucion: {{ datos_distribucion|tojson|safe }}
     };
     
-    console.log('📊 Datos del cliente:', clienteData);
     
     // Detectar tema actual
     function isDarkMode() {
@@ -809,7 +804,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const valores = clienteData.valores_puntaje || [];
         const colors = getChartColors();
         
-        console.log('📈 Datos evolución:', { fechas, valores });
         
         if (!fechas.length || !valores.length) {
             mostrarMensajeVacio(ctx, 'Sin datos de evolución del puntaje');
@@ -873,13 +867,25 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
             });
-            console.log('✅ Gráfico de evolución creado');
         } catch (error) {
             console.error('❌ Error creando gráfico evolución:', error);
             mostrarMensajeError(ctx, 'Error al cargar gráfico');
         }
     }
     
+    function configurarPeriodoPuntaje() {
+        const selector = document.getElementById('cda-score-period');
+        if (!selector) return;
+
+        selector.addEventListener('change', function() {
+            if (!graficoEvolucion) return;
+            const cantidad = this.value === 'Último año' ? 12 : 6;
+            graficoEvolucion.data.labels = (clienteData.fechas_puntaje || []).slice(-cantidad);
+            graficoEvolucion.data.datasets[0].data = (clienteData.valores_puntaje || []).slice(-cantidad);
+            graficoEvolucion.update();
+        });
+    }
+
     // ===== GRÁFICO DE DISTRIBUCIÓN =====
     function inicializarGraficoDistribucion() {
         const ctx = document.getElementById('graficoDistribucionMontos');
@@ -892,7 +898,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const datos = clienteData.datos_distribucion || [];
         const colors = getChartColors();
         
-        console.log('🍰 Datos distribución:', { labels, datos });
         
         if (!labels.length || !datos.length) {
             mostrarMensajeVacio(ctx, 'Sin datos de distribución');
@@ -927,7 +932,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
             });
-            console.log('✅ Gráfico de distribución creado');
         } catch (error) {
             console.error('❌ Error creando gráfico distribución:', error);
             mostrarMensajeError(ctx, 'Error al cargar gráfico');
@@ -937,14 +941,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // ===== CARGAR TENDENCIAS =====
     window.cargarTendencias = function() {
         const nombre = clienteData.nombre;
-        const btn = document.querySelector('.controles-tendencias button');
+        const btn = document.querySelector('.cda-chart-header button[onclick="cargarTendencias()"]');
         
         if (btn) {
             btn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px; animation: spin 1s linear infinite;">sync</span> Cargando...';
             btn.disabled = true;
         }
         
-        console.log('📡 Cargando tendencias para:', nombre);
         
         fetch(`/api/cliente/${encodeURIComponent(nombre)}/tendencias`)
             .then(response => {
@@ -954,7 +957,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 return response.json();
             })
             .then(data => {
-                console.log('📊 Tendencias recibidas:', data);
                 
                 if (data.error) {
                     throw new Error(data.error);
@@ -981,6 +983,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (window.graficoTendencias) {
             window.graficoTendencias.destroy();
+            window.graficoTendencias = null;
         }
         
         const meses = data.evolucion_abonos?.meses || [];
@@ -1038,7 +1041,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
             });
-            console.log('✅ Gráfico de tendencias creado');
         } catch (error) {
             console.error('❌ Error creando tendencias:', error);
             mostrarErrorTendencias('Error al crear gráfico');
@@ -1140,7 +1142,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Primera carga - NO hacer scroll
         updateHistoryView(true);
-        console.log('📄 Paginación de historial móvil inicializada');
     }
     
     // ===== PAGINACIÓN HISTORIAL DESKTOP =====
@@ -1192,7 +1193,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Primera carga
         updateDesktopHistoryView();
-        console.log('📄 Paginación de historial desktop inicializada');
     }
     
     // ===== INICIALIZACIÓN =====
@@ -1201,16 +1201,15 @@ document.addEventListener('DOMContentLoaded', function() {
         inicializarPaginacionHistorialDesktop();
         inicializarGraficoEvolucion();
         inicializarGraficoDistribucion();
+        configurarPeriodoPuntaje();
         
         // Auto-cargar tendencias después de 2 segundos
         setTimeout(() => {
-            console.log('⏰ Auto-cargando tendencias...');
             if (window.cargarTendencias) {
                 window.cargarTendencias();
             }
         }, 2000);
         
-        console.log('✅ Inicialización completada');
     } catch (error) {
         console.error('❌ Error en inicialización:', error);
     }
@@ -1219,11 +1218,15 @@ document.addEventListener('DOMContentLoaded', function() {
     const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
             if (mutation.attributeName === 'data-theme') {
-                console.log('🎨 Tema cambiado, actualizando gráficos...');
                 if (graficoEvolucion) graficoEvolucion.destroy();
                 if (graficoDistribucion) graficoDistribucion.destroy();
                 inicializarGraficoEvolucion();
                 inicializarGraficoDistribucion();
+                if (window.graficoTendencias) {
+                    window.graficoTendencias.destroy();
+                    window.graficoTendencias = null;
+                    cargarTendencias();
+                }
             }
         });
     });

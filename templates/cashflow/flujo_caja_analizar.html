@@ -3,17 +3,16 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ static_asset('css/pages/flujo_caja_analizar.css') }}?v={{ static_version }}">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
-<main class="analyze-page">
+<div class="analyze-page cashflow-subpage">
     <!-- HEADER PREMIUM -->
-    <header class="premium-header-layout animate-in">
-        <div class="premium-header-icon icon-premium animate-in">
+    <header class="premium-header-layout">
+        <div class="premium-header-icon icon-premium">
             <span class="material-symbols-outlined">query_stats</span>
         </div>
-        <div class="premium-header-content animate-in">
+        <div class="premium-header-content">
             <h1 class="page-title">Análisis de Capacidad</h1>
             <p class="page-subtitle">Simulación de viabilidad financiera para nuevos préstamos.</p>
         </div>
@@ -25,17 +24,17 @@
     <div class="analyze-layout">
         <div class="analyze-main">
             <!-- FORMULARIO DE SIMULACIÓN -->
-            <section class="analyze-card card-premium animate-in">
+            <section class="analyze-card">
                 <form id="analyzeForm" method="post" autocomplete="off" class="analyze-form" novalidate>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     
-                    <fieldset class="analyze-form__section animate-in">
+                    <fieldset class="analyze-form__section">
                         <legend class="analyze-form__legend">
                             <span class="material-symbols-outlined">tune</span>
                             Parámetros de Simulación
                         </legend>
 
-                        <div class="analyze-form__group animate-in">
+                        <div class="analyze-form__group">
                             <label for="monto_solicitado" class="analyze-form__label">
                                 <span class="material-symbols-outlined">attach_money</span>
                                 Monto Solicitado
@@ -48,7 +47,7 @@
                             </div>
                         </div>
 
-                        <div class="analyze-form__group animate-in">
+                        <div class="analyze-form__group">
                             <label for="fecha_entrega" class="analyze-form__label">
                                 <span class="material-symbols-outlined">calendar_today</span>
                                 Fecha de Entrega <span class="optional-label">opcional</span>
@@ -61,7 +60,7 @@
                             </p>
                         </div>
 
-                        <div class="analyze-form__group animate-in">
+                        <div class="analyze-form__group">
                             <label class="analyze-form__label">
                                 <span class="material-symbols-outlined">account_balance_wallet</span>
                                 Capital a Evaluar
@@ -88,8 +87,8 @@
                     </fieldset>
 
                     <!-- Botón dentro del formulario, en flujo normal -->
-                    <div class="analyze-form__actions-container animate-in">
-                        <button type="submit" class="analyze-form__submit btn-shimmer btn-press">
+                    <div class="analyze-form__actions-container">
+                        <button type="submit" class="analyze-form__submit">
                             <span>Calcular Viabilidad</span>
                             <span class="material-symbols-outlined">search</span>
                         </button>
@@ -99,9 +98,9 @@
 
             <!-- RESULTADOS DEL ANÁLISIS (Bento Grid) -->
             {% if analisis %}
-                <section class="resultado-analisis animate-in">
+                <section class="resultado-analisis">
                     <!-- Hero Card - Glassmorphism -->
-                    <div class="resultado-hero glass-premium viabilidad-{{ 'viable' if analisis.es_viable else 'no-viable' }} animate-in">
+                    <div class="resultado-hero viabilidad-{{ 'viable' if analisis.es_viable else 'no-viable' }}">
                         <div class="resultado-hero__icon">
                             <span class="material-symbols-outlined">
                                 {{ 'check_circle' if analisis.es_viable else 'cancel' }}
@@ -122,15 +121,15 @@
                     </div>
 
                     <!-- Bento Grid de Métricas -->
-                    <div class="metricas-bento animate-in">
-                        <article class="bento-item bento-item--primary card-premium animate-in">
+                    <div class="metricas-bento">
+                            <article class="bento-item bento-item--primary">
                             <span class="material-symbols-outlined bento-item__icon">payments</span>
                             <span class="bento-item__label">Monto Solicitado</span>
                             <span class="bento-item__value bento-primary-value" data-counter="true">${{ "{:,.2f}".format(analisis.monto_solicitado) }}</span>
                         </article>
                         
                         {% if analisis.get('modo_calculo_fecha') %}
-                            <article class="bento-item bento-item--highlight card-premium animate-in">
+                                <article class="bento-item bento-item--highlight">
                                 <span class="material-symbols-outlined bento-item__icon">event_available</span>
                                 <span class="bento-item__label">Fecha de Disponibilidad</span>
                                 <span class="bento-item__value value-premium {{ 'value-premium--success' if analisis.fecha_objetivo else 'value-premium--danger' }}">
@@ -138,14 +137,14 @@
                                 </span>
                             </article>
                         {% else %}
-                            <article class="bento-item card-premium animate-in">
+                            <article class="bento-item">
                                 <span class="material-symbols-outlined bento-item__icon">account_balance</span>
                                 <span class="bento-item__label">Fondo de Análisis</span>
                                 <span class="bento-item__value value-premium {{ 'value-premium--success' if (analisis.solo_intereses and analisis.intereses_hasta_fecha >= analisis.monto_solicitado) or (not analisis.solo_intereses and analisis.liquidez_proyectada_fecha >= analisis.monto_solicitado) else 'value-premium--danger' }}" data-counter="true">
                                     ${{ "{:,.2f}".format(analisis.intereses_hasta_fecha if analisis.solo_intereses else analisis.liquidez_proyectada_fecha) }}
                                 </span>
                             </article>
-                            <article class="bento-item bento-item--highlight card-premium animate-in">
+                            <article class="bento-item bento-item--highlight">
                                 <span class="material-symbols-outlined bento-item__icon">savings</span>
                                 <span class="bento-item__label">Saldo Remanente</span>
                                 <span class="bento-item__value value-premium {{ 'value-premium--success' if analisis.liquidez_despues_prestamo >= 0 else 'value-premium--danger' }}" data-counter="true">
@@ -156,9 +155,9 @@
                     </div>
 
                     <!-- Paneles de Recomendaciones -->
-                    <div class="analisis-details animate-in">
+                    <div class="analisis-details">
                         {% if analisis.recomendaciones %}
-                        <div class="analisis-panel analisis-panel--info card-premium animate-in">
+                        <div class="analisis-panel analisis-panel--info">
                             <h4 class="analisis-panel__title">
                                 <span class="material-symbols-outlined">lightbulb</span>
                                 Recomendaciones Operativas
@@ -172,7 +171,7 @@
                         {% endif %}
 
                         {% if analisis.alternativas %}
-                        <div class="analisis-panel analisis-panel--warning card-premium animate-in">
+                        <div class="analisis-panel analisis-panel--warning">
                             <h4 class="analisis-panel__title">
                                 <span class="material-symbols-outlined">swap_horiz</span>
                                 Escenarios Alternativos
@@ -187,7 +186,7 @@
                     </div>
 
                     <!-- Escala de Riesgo Visual Mejorada -->
-                    <section class="riesgo-visual card-premium animate-in">
+                    <section class="riesgo-visual">
                         <h4 class="riesgo-visual__title">Escala de Riesgo</h4>
                         {% set risk_levels = {'BAJO': 1, 'MEDIO': 2, 'ALTO': 3, 'CRITICO': 4} %}
                         {% set risk_value = risk_levels.get(analisis.nivel_riesgo, 1) %}
@@ -205,14 +204,14 @@
                     </section>
 
                     <!-- Acciones Premium -->
-                    <nav class="analisis-actions animate-in">
+                    <nav class="analisis-actions">
                         {% if analisis.es_viable %}
-                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn-primary btn-shimmer btn-press">
+                            <a href="{{ url_for('loans.nuevo_prestamo') }}" class="btn-primary">
                                 <span class="material-symbols-outlined">add_circle</span>
                                 Registrar Préstamo
                             </a>
                         {% endif %}
-                        <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-secondary btn-press">
+                        <a href="{{ url_for('cashflow.flujo_caja_detallado') }}" class="btn-secondary">
                             <span class="material-symbols-outlined">bar_chart</span>
                             Revisar Flujo
                         </a>
@@ -221,7 +220,7 @@
             {% endif %}
         </div>
 
-        <aside class="analyze-sidebar animate-in">
+        <aside class="analyze-sidebar">
             <details id="sidebarAccordion" class="analyze-help__accordion card-premium">
                 <summary class="sidebar-header">
                     <div class="sidebar-header__content">
@@ -236,7 +235,7 @@
                 </summary>
 
                 <div class="sidebar-content">
-                    <div class="sidebar-card sidebar-card--info card-premium animate-in">
+                    <div class="sidebar-card sidebar-card--info">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">
                             <span class="material-symbols-outlined">trending_up</span>
@@ -245,7 +244,7 @@
                         <p>Evaluamos si el capital disponible en la fecha de entrega es suficiente para cubrir el préstamo sin comprometer pagos operativos.</p>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--warning card-premium animate-in">
+                    <div class="sidebar-card sidebar-card--warning">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">
                             <span class="material-symbols-outlined">shield</span>
@@ -254,7 +253,7 @@
                         <p>Los niveles se calculan basados en el margen de seguridad que queda tras el desembolso.</p>
                     </div>
 
-                    <div class="sidebar-card sidebar-card--success card-premium animate-in">
+                    <div class="sidebar-card sidebar-card--success">
                         <div class="sidebar-card__indicator"></div>
                         <h3 class="sidebar-card__title">
                             <span class="material-symbols-outlined">auto_awesome</span>
@@ -266,7 +265,7 @@
             </details>
         </aside>
     </div>
-</main>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
