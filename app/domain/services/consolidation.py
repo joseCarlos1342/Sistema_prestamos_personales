@@ -1268,8 +1268,15 @@ class ConsolidationService:
     @staticmethod
     def _capturar_versiones_abonos(
         prestamo_ids: List[int],
-    ) -> Dict[int, tuple[int, str, str, str, str, str]]:
-        """Captura una huella de abonos para detectar cambios concurrentes."""
+    ) -> Dict[int, tuple[str, str, str, str, str, str]]:
+        """Captura una huella de abonos para detectar cambios concurrentes.
+
+        Todos los valores de la huella se normalizan a ``str`` para que la
+        comparación con :meth:`_obtener_huella_abonos` (que se calcula dentro de
+        la transacción) sea consistente. De lo contrario, el ``COUNT`` quedaría
+        como ``int`` en una función y como ``str`` en la otra, provocando que la
+        verificación de concurrencia fallara siempre para préstamos con abonos.
+        """
         if not prestamo_ids:
             return {}
         placeholders = ", ".join("?" for _ in prestamo_ids)
@@ -1288,7 +1295,7 @@ class ConsolidationService:
             tuple(prestamo_ids),
         )
         versions = {
-            prestamo_id: (0, "0", "0", "0", "0", "0")
+            prestamo_id: ("0", "0", "0", "0", "0", "0")
             for prestamo_id in prestamo_ids
         }
         versions.update(
@@ -1315,7 +1322,9 @@ class ConsolidationService:
             """,
             (prestamo_id,),
         ).fetchone()
-        return (row[0], *(str(value) for value in row[1:]))
+        # Normaliza TODOS los valores a str (incluido COUNT) para que la huella
+        # coincida exactamente con la capturada en _capturar_versiones_abonos.
+        return tuple(str(value) for value in row)
 
     @staticmethod
     def _validar_condiciones_nuevas(
