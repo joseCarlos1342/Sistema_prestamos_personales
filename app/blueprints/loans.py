@@ -14,12 +14,18 @@ from flask import (
     redirect,
     url_for,
     flash,
+    session,
 )
 from datetime import date
 import re
 
 # Importar utilidades, validadores y seguridad
 from app.infrastructure.security.auth import login_required
+from app.infrastructure.security.permissions import (
+    Permission,
+    has_permission,
+    initialize_session_permissions,
+)
 from app.infrastructure.security.middleware import (
     rate_limit_forms,
     validate_csrf_token,
@@ -549,10 +555,74 @@ def eliminar_prestamo(prestamo_id: int):
             flash("Préstamo eliminado exitosamente", "success")
         else:
             flash("No se pudo eliminar el préstamo", "danger")
+    except ValueError as e:
+        flash(str(e), "danger")
     except Exception as e:
         logger.error("Error eliminando préstamo", {"error": str(e)}, exc_info=True)
         flash(
             "No se pudo eliminar el préstamo. Revise su estado e historial.",
+            "danger",
+        )
+
+    return redirect(url_for("dashboard.index"))
+
+
+@bp.route("/anular/<int:prestamo_id>", methods=["POST"])
+@login_required
+@rate_limit_forms(max_requests=10, window_minutes=10)
+@validate_csrf_token
+def anular_prestamo(prestamo_id: int):
+    """Anula un préstamo y conserva todos sus registros financieros."""
+    if "permissions" not in session:
+        initialize_session_permissions(str(session.get("username", "")))
+    if not has_permission(Permission.DELETE_LOAN):
+        flash("No tiene permisos para anular préstamos", "danger")
+        return redirect(url_for("dashboard.index"))
+
+    reason = request.form.get("motivo", "").strip()
+    if not reason:
+        flash("Debe indicar el motivo de anulación", "danger")
+        return redirect(url_for("dashboard.index"))
+
+    try:
+        loan_repo = get_loan_repository()
+        actor = str(session.get("username", "sistema"))
+        if loan_repo.annul_loan(prestamo_id, reason, actor):
+            try:
+                from app.services.cache_service import (
+                    invalidate_dashboard_cache,
+                    invalidate_loan_cache,
+                )
+
+                invalidate_dashboard_cache()
+                invalidate_loan_cache(prestamo_id)
+            except Exception as cache_error:
+                logger.warning(
+                    "Préstamo anulado, pero no se invalidó el caché: %s",
+                    cache_error,
+                )
+
+            try:
+                logger.log_business_event(
+                    "prestamo_anulado",
+                    "prestamo",
+                    entity_id=prestamo_id,
+                    actor=actor,
+                    motivo=reason,
+                )
+            except Exception as log_error:
+                logger.warning(
+                    "Préstamo anulado, pero falló el log operativo: %s", log_error
+                )
+            flash("Préstamo anulado; su historial se conservó correctamente", "success")
+        else:
+            flash("No se encontró el préstamo para anular", "danger")
+    except ValueError as exc:
+        flash(str(exc), "danger")
+    except Exception as exc:
+        logger.error("Error anulando préstamo", {"error": str(exc)}, exc_info=True)
+        flash(
+            "No se pudo anular el préstamo. Revise el estado e inténtelo de nuevo.",
             "danger",
         )
 

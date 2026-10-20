@@ -945,8 +945,24 @@
   margin: 0;
 }
 
+.loan-actions-menu form input[name="motivo"] {
+  width: 100%;
+  min-height: 36px;
+  margin-bottom: var(--space-1);
+  padding: var(--space-2);
+  color: var(--portfolio-ink);
+  background: var(--portfolio-panel);
+  border: 1px solid var(--portfolio-line);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+}
+
 .loan-actions-menu form button {
   color: var(--color-danger);
+}
+
+.loan-actions-menu form button.loan-action-annul {
+  color: var(--color-warning);
 }
 
 .empty-row td {

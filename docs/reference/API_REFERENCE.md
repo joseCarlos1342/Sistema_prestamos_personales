@@ -326,7 +326,8 @@ Editar préstamo existente.
 **Parámetros POST:** (mismos que `/nuevo`)
 
 ### POST /eliminar/{prestamo_id}
-Eliminar préstamo (soft delete).
+Eliminar físicamente un préstamo activo que no tenga abonos ni relaciones
+financieras. Los préstamos con historial deben anularse.
 
 **Path Parameters:**
 - `prestamo_id` (int, required): ID del préstamo
@@ -336,6 +337,19 @@ Eliminar préstamo (soft delete).
 HTTP/1.1 302 Found
 Location: /
 ```
+
+### POST /anular/{prestamo_id}
+Anular un préstamo activo conservando sus abonos, riesgo y trazabilidad.
+
+**Path Parameters:**
+- `prestamo_id` (int, required): ID del préstamo
+
+**Parámetros POST:**
+- `motivo` (string, required): Razón de la anulación
+
+Requiere sesión autenticada, token CSRF y permiso `delete_loan`. El motivo se
+limita a 200 caracteres. La operación es transaccional: si no puede registrarse
+la auditoría, se revierte el cambio de estado.
 
 ### GET,POST /abonar
 Registrar pago/abono.

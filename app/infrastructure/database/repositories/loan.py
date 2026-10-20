@@ -13,10 +13,12 @@ Versión: 2.0.0
 from typing import Dict, Any, List, Optional, Tuple
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
+import json
 import logging
 
 from app.infrastructure.database.repositories.base import BaseRepository
 from app.infrastructure.database.connection import (
+    chunked,
     get_transaction,
     execute_query,
     execute_write,
@@ -425,6 +427,27 @@ class LoanRepository(BaseRepository[Prestamo]):
         """
         rows = execute_query(query)
         return [row[0] for row in rows]
+
+    def get_payment_counts(self, loan_ids: List[int]) -> Dict[int, int]:
+        """Obtiene el número de abonos por préstamo para acciones seguras."""
+        if not loan_ids:
+            return {}
+
+        counts: Dict[int, int] = {}
+        for loan_id_chunk in chunked(loan_ids):
+            placeholders = ", ".join("?" for _ in loan_id_chunk)
+            rows = execute_query(
+                f"""
+                SELECT prestamo_id, COUNT(*)
+                FROM abonos
+                WHERE prestamo_id IN ({placeholders})
+                GROUP BY prestamo_id
+                """,
+                tuple(loan_id_chunk),
+            )
+            counts.update({int(row[0]): int(row[1]) for row in rows})
+
+        return counts
 
     def count_by_status(self) -> Dict[str, int]:
         """
@@ -871,6 +894,97 @@ class LoanRepository(BaseRepository[Prestamo]):
                 )
 
             return deleted
+
+    def annul_loan(
+        self,
+        loan_id: int,
+        reason: str,
+        actor: str = "sistema",
+    ) -> bool:
+        """Anula un préstamo activo sin borrar su historial financiero.
+
+        La transición y su registro de auditoría se ejecutan en la misma
+        transacción para evitar estados anulados sin trazabilidad.
+        """
+        normalized_reason = reason.strip()
+        if not normalized_reason:
+            raise ValueError("El motivo de anulación es obligatorio")
+        if len(normalized_reason) > 200:
+            raise ValueError("El motivo de anulación no puede superar 200 caracteres")
+
+        normalized_actor = actor.strip() or "sistema"
+        with get_transaction() as conn:
+            cursor = conn.cursor()
+            loan_row = cursor.execute(
+                "SELECT estado, nombre_cliente FROM prestamos WHERE id = ?",
+                (loan_id,),
+            ).fetchone()
+            if not loan_row:
+                return False
+            if loan_row[0] != EstadoPrestamo.ACTIVO.value:
+                raise ValueError("Solo se pueden anular préstamos activos")
+
+            payment_count = cursor.execute(
+                "SELECT COUNT(*) FROM abonos WHERE prestamo_id = ?",
+                (loan_id,),
+            ).fetchone()[0]
+            if payment_count == 0:
+                raise ValueError(
+                    "Los préstamos sin historial pueden eliminarse directamente"
+                )
+
+            cursor.execute(
+                """
+                UPDATE prestamos
+                SET estado = ?
+                WHERE id = ? AND estado = ?
+                """,
+                (
+                    EstadoPrestamo.ANULADO.value,
+                    loan_id,
+                    EstadoPrestamo.ACTIVO.value,
+                ),
+            )
+            if cursor.rowcount != 1:
+                return False
+
+            logs_table = cursor.execute(
+                """
+                SELECT name FROM sqlite_master
+                WHERE type = 'table' AND name = 'logs'
+                """
+            ).fetchone()
+            if not logs_table:
+                raise RuntimeError(
+                    "No se puede anular sin la tabla de auditoría disponible"
+                )
+
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            detail = (
+                f"Préstamo #{loan_id} de {loan_row[1]} anulado. "
+                f"Motivo: {normalized_reason}"
+            )
+            audit_data = json.dumps(
+                {
+                    "prestamo_id": loan_id,
+                    "cliente": loan_row[1],
+                    "actor": normalized_actor,
+                    "motivo": normalized_reason,
+                    "estado_anterior": EstadoPrestamo.ACTIVO.value,
+                    "estado_nuevo": EstadoPrestamo.ANULADO.value,
+                },
+                ensure_ascii=False,
+            )
+            cursor.execute(
+                """
+                INSERT INTO logs (fecha, accion, detalle, datos_json)
+                VALUES (?, ?, ?, ?)
+                """,
+                (timestamp, "PRESTAMO_ANULADO", detail, audit_data),
+            )
+
+            _invalidate_statistics_cache()
+            return True
 
 
 # =============================================================================

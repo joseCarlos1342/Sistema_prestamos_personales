@@ -328,10 +328,19 @@
                   <a href="{{ url_for('payments.abonar', prestamo_id=p.id) }}">Registrar abono</a>
                   <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">Ver perfil</a>
                   <a href="{{ url_for('loans.historial', prestamo_id=p.id) }}">Ver historial</a>
+                  {% if p.puede_anular %}
+                  <form action="{{ url_for('loans.anular_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Anular este préstamo y conservar su historial?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="visually-hidden" for="motivo-anulacion-{{ p.id }}">Motivo de anulación</label>
+                    <input id="motivo-anulacion-{{ p.id }}" name="motivo" type="text" maxlength="200" placeholder="Motivo de anulación" required>
+                    <button type="submit" class="loan-action-annul">Anular préstamo</button>
+                  </form>
+                  {% elif p.puede_eliminar %}
                   <form action="{{ url_for('loans.eliminar_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Eliminar este préstamo?');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit">Eliminar préstamo</button>
                   </form>
+                  {% endif %}
                 </div>
               </div>
             </td>
@@ -384,10 +393,19 @@
           <a href="{{ url_for('payments.abonar', prestamo_id=p.id) }}">Registrar abono</a>
           <a href="{{ url_for('loans.editar_prestamo', prestamo_id=p.id) }}">Editar préstamo</a>
           <a href="{{ url_for('clients.perfil_cliente', nombre=p.cliente|lower) }}">Ver perfil</a>
+          {% if p.puede_anular %}
+          <form action="{{ url_for('loans.anular_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Anular este préstamo y conservar su historial?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="visually-hidden" for="motivo-anulacion-movil-{{ p.id }}">Motivo de anulación</label>
+            <input id="motivo-anulacion-movil-{{ p.id }}" name="motivo" type="text" maxlength="200" placeholder="Motivo de anulación" required>
+            <button type="submit" class="loan-action-annul">Anular préstamo</button>
+          </form>
+          {% elif p.puede_eliminar %}
           <form action="{{ url_for('loans.eliminar_prestamo', prestamo_id=p.id) }}" method="post" onsubmit="return confirm('¿Eliminar este préstamo?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit">Eliminar préstamo</button>
           </form>
+          {% endif %}
         </div>
       </div>
     </article>

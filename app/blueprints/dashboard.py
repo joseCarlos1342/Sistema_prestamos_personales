@@ -146,6 +146,7 @@ def index():
     # Incluir todos los estados si el filtro los requiere
     include_all = filtro in ("todos", "consolidados", "refinanciados", "anulados")
     prestamos_entities = loan_repo.get_all(include_all_states=include_all)
+    payment_counts = loan_repo.get_payment_counts([p.id for p in prestamos_entities])
 
     # OPTIMIZACIÓN: Calcular saldos en lote (2 queries en lugar de N queries)
     prestamo_ids = [p.id for p in prestamos_entities]
@@ -216,6 +217,12 @@ def index():
             "frecuencia": freq_val,
             "saldo": float(saldo_info.total),
             "dias_atraso": dias_atraso,
+            "puede_anular": (
+                estado_db == "activo" and payment_counts.get(p.id, 0) > 0
+            ),
+            "puede_eliminar": (
+                estado_db == "activo" and payment_counts.get(p.id, 0) == 0
+            ),
         }
         prestamos_operativos.append(prestamo_view)
 
@@ -272,7 +279,7 @@ def index():
     prestamos_para_resumen = []
     for p in prestamos_entities:
         estado_val = p.estado.value if hasattr(p.estado, "value") else p.estado
-        if estado_val in ("refinanciado", "consolidado"):
+        if estado_val in ("refinanciado", "consolidado", "anulado"):
             continue
         # Reutilizar el cálculo batch realizado antes de renderizar el listado.
         # Volver a calcularlo aquí convertía el resumen en una consulta por
