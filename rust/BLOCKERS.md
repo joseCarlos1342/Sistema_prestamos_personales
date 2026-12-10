@@ -12,6 +12,15 @@ Ninguno que impida avanzar. Registro de incidencias resueltas durante la sesión
 | 2026-12-08 | `tempfile` usado en código de producción del CLI. | Temporal propio con limpieza garantizada. |
 | 2026-12-08 | Función SQL `NORMALIZE` ausente en Rust. | Normalización movida al dominio y registrada en la conexión. |
 
+## Pendientes de acción del usuario (2026-12-09)
+
+| ID | Tarea | Qué falta | Quién |
+|----|-------|-----------|-------|
+| BLK-CI | Ejecutar el CI en GitHub | Push de `migration/full-rust` (autorización) | Usuario |
+| BLK-DEPLOY | Despliegue real en Oracle Cloud VPS | Acceso al VPS y autorización; rollback ya probado en local | Usuario |
+| BLK-A11Y | Revisión manual de accesibilidad | Lector de pantalla / dispositivo físico (persona) | Usuario |
+| BLK-COV | Cobertura al 100 % | 94,17 % medida; el residual son regiones de error de E/S/SQLite y ramas defensivas inalcanzables (`COVERAGE.md`) | Agente (lotes) |
+
 ## Requieren decisión humana (no bloquean el resto)
 
 | ID | Decisión | Opciones | Impacto |
