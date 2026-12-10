@@ -1,0 +1,103 @@
+name: Rust
+
+on:
+  push:
+    branches: [main, master, "migration/**"]
+    paths:
+      - "rust/**"
+      - ".github/workflows/rust.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+      - ".github/workflows/rust.yml"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+defaults:
+  run:
+    working-directory: rust
+
+jobs:
+  quality:
+    name: fmt · clippy · test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Formato
+        run: cargo fmt --all -- --check
+      - name: Clippy (sin warnings)
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Pruebas
+        run: cargo test --locked --workspace
+      - name: Documentación
+        run: cargo doc --workspace --no-deps
+
+  coverage:
+    name: cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Instalar cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Medir cobertura
+        run: cargo llvm-cov --locked --workspace --lcov --output-path lcov.info --summary-only
+      - name: Subir informe
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: rust/lcov.info
+
+  security:
+    name: audit · deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Instalar herramientas
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+      - name: Auditoría de dependencias
+        run: cargo audit
+      - name: Política de dependencias
+        run: cargo deny check
+
+  build:
+    name: release
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Compilar release
+        run: cargo build --locked --workspace --release
+      - name: Subir binarios
+        uses: actions/upload-artifact@v4
+        with:
+          name: binarios-release
+          path: |
+            rust/target/release/loan-web
+            rust/target/release/loan-cli
