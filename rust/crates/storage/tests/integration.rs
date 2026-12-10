@@ -832,3 +832,25 @@ fn migration_checksum_and_statement_errors() {
     .unwrap();
     tx.commit().unwrap();
 }
+
+#[test]
+fn payment_fecha_queries_with_broken_column_are_errors() {
+    let db = database();
+    let payments = PaymentRepository::new(db.connection());
+    for index in [
+        "idx_abonos_prestamo_fecha",
+        "idx_abonos_prestamo_fecha_id",
+        "idx_abonos_fecha_tipo",
+    ] {
+        db.connection()
+            .execute(&format!("DROP INDEX {index}"), [])
+            .unwrap();
+    }
+    db.connection()
+        .execute("ALTER TABLE abonos DROP COLUMN fecha", [])
+        .unwrap();
+    let reference = today();
+    assert!(payments.recovered_this_month(reference).is_err());
+    assert!(payments.monthly_earnings(6, reference).is_err());
+    assert!(payments.recent(5, reference).is_err());
+}

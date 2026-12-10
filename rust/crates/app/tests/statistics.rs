@@ -305,3 +305,9 @@ fn broken_schema_is_an_error_in_every_query() {
     let db = broken("prestamos");
     assert!(StatisticsService::project_reinvested(db.connection(), 3, reference).is_err());
 }
+
+#[test]
+fn alert_kpis_with_broken_payments_is_an_error() {
+    let db = broken("abonos");
+    assert!(StatisticsService::alert_kpis(db.connection(), date(2024, 2, 1)).is_err());
+}
