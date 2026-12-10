@@ -94,7 +94,7 @@ Chart.js (CDN). El sistema Python original se conserva intacto como referencia.
 
 ## Resultados de cobertura
 
-`COVERAGE.md`: 94,21 % líneas, 98,16 % funciones, 98,74 % regiones (417
+`COVERAGE.md`: 94,21 % líneas, 98,16 % funciones, 98,75 % regiones (420
 pruebas). Objetivo 100 % **pendiente**; las exclusiones técnicamente
 inevitables están delimitadas en `COVERAGE.md`.
 
