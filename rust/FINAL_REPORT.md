@@ -67,7 +67,7 @@ probado en dispositivos físicos y el CI aún no se ha ejecutado en GitHub.
 - CLI: backups cifrados compatibles, verificación, restauración atómica,
   retención, mantenimiento, Dropbox, comandos de BD. **Evidencia:**
   `cargo test -p loan-cli`.
-- **Total: 417 pruebas Rust en verde**, clippy `-D warnings` limpio.
+- **Total: 418 pruebas Rust en verde**, clippy `-D warnings` limpio.
 
 ## Bugs y vulnerabilidades corregidos
 
@@ -94,7 +94,7 @@ Chart.js (CDN). El sistema Python original se conserva intacto como referencia.
 
 ## Resultados de cobertura
 
-`COVERAGE.md`: 94,17 % líneas, 98,16 % funciones, 98,74 % regiones (417
+`COVERAGE.md`: 94,19 % líneas, 98,16 % funciones, 98,74 % regiones (417
 pruebas). Objetivo 100 % **pendiente**; las exclusiones técnicamente
 inevitables están delimitadas en `COVERAGE.md`.
 
@@ -168,7 +168,7 @@ plataforma de despliegue y política de mora.
 
 ## Evidencia
 
-- `cargo test --workspace` → 417 pruebas en verde.
+- `cargo test --workspace` → 418 pruebas en verde.
 - `cargo clippy --workspace --all-targets -- -D warnings` → limpio.
 - `pytest tests/` (original) → 89 pruebas en verde.
-- `cargo llvm-cov --workspace --summary-only` → 94,17 % líneas.
+- `cargo llvm-cov --workspace --summary-only` → 94,19 % líneas.

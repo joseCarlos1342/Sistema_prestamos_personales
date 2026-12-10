@@ -4590,3 +4590,32 @@ async fn broken_schema_in_pages_returns_500_without_panic() {
         );
     }
 }
+
+#[tokio::test]
+async fn corrupt_user_row_redirects_to_login_without_panic() {
+    // Columnas con un tipo inesperado en SQLite (dinámico): la carga de la
+    // sesión falla y el middleware redirige al login, sin pánico.
+    let cases: [(&str, &str, &str); 3] = [
+        ("totp_backup_codes = x'FF'", "/cuenta/2fa", "GET"),
+        ("totp_enabled = 'no'", "/cuenta/2fa/iniciar", "POST"),
+        ("totp_secret = x'FF'", "/cuenta/2fa/confirmar", "POST"),
+    ];
+    for (update, uri, method) in cases {
+        let (router, state) = app();
+        let cookie = login_cookie(&router).await;
+        {
+            let db = state.db.lock().unwrap();
+            db.connection()
+                .execute(&format!("UPDATE usuarios SET {update} WHERE id = 1"), [])
+                .unwrap();
+        }
+        let request = if method == "GET" {
+            get_with_cookie(uri, &cookie)
+        } else {
+            post_form(uri, "code=123456", Some(&cookie))
+        };
+        let response = send(&router, request).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri}");
+        assert_eq!(response.headers()[header::LOCATION], "/login", "{uri}");
+    }
+}
