@@ -1,0 +1,37 @@
+[Unit]
+Description=Gestión de préstamos (servidor web Rust)
+Documentation=file:///opt/loan/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=loan
+Group=loan
+WorkingDirectory=/opt/loan
+# Los secretos NO van en el unit: se leen de un archivo con permisos 600.
+EnvironmentFile=/etc/loan/loan.env
+ExecStart=/opt/loan/bin/loan-web
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+# Endurecimiento (defensa en profundidad).
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+# Solo la BD, backups y logs son escribibles.
+ReadWritePaths=/var/lib/loan /var/backups/loan
+
+[Install]
+WantedBy=multi-user.target

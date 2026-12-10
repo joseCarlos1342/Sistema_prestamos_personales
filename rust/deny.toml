@@ -1,0 +1,39 @@
+# Configuración de cargo-deny (DevSecOps).
+# Uso: cd rust && cargo deny check
+
+[advisories]
+# chrono está marcado como "unmaintained" (RUSTSEC-2026-0543), no vulnerable.
+# Se mantiene temporalmente porque su semántica de fechas es equivalente a la
+# del sistema original (dateutil). Plan: migrar a `time` en una fase posterior.
+#
+# RUSTSEC-2026-0187 (lopdf, stack overflow al parsear PDFs anidados): llega de
+# printpdf 0.3 vía genpdf. La aplicación solo ESCRIBE PDFs; nunca parsea PDFs
+# de terceros en producción (el parseo ocurre únicamente en pruebas sobre
+# nuestra propia salida). Plan: sustituir genpdf/printpdf por un backend de
+# layout mantenido.
+ignore = ["RUSTSEC-2026-0543", "RUSTSEC-2026-0187"]
+yanked = "warn"
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+    "CC0-1.0",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

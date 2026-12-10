@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/domain",
+    "crates/storage",
+    "crates/app",
+    "crates/backup",
+    "crates/web",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+authors = ["Sistema de Gestión de Préstamos"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+rust_decimal = { version = "1", features = ["maths"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# El disco del entorno es limitado: se conserva información de líneas para
+# backtraces útiles sin el coste de tamaño del debug completo.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"

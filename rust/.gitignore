@@ -1,0 +1,11 @@
+# Artefactos de compilación del workspace
+/target/
+
+# Estado local de herramientas (rust-anything genera su lock aquí)
+/.rust-anything/
+
+# El .gitignore raíz ignora `tests/` y `Dockerfile` globalmente por la app
+# Python; en el workspace Rust son fuente y artefacto de despliegue legítimos.
+!crates/*/tests/
+!crates/*/tests/**
+!Dockerfile

@@ -1,0 +1,15 @@
+# Configuración de cargo audit.
+# Cada ignorado queda justificado aquí y en rust/SECURITY_AUDIT.md.
+
+[advisories]
+ignore = [
+    # chrono unmaintained (no vulnerable). Plan: migrar a `time`.
+    "RUSTSEC-2026-0543",
+    # lopdf stack overflow al PARSEAR PDFs anidados maliciosos. La app solo
+    # escribe PDFs; el parseo solo ocurre en pruebas sobre nuestra salida.
+    # Plan: sustituir genpdf/printpdf por un backend mantenido.
+    "RUSTSEC-2026-0187",
+    # adler unmaintained (dependencia transitiva de printpdf 0.3 vía tiff).
+    # No se usa para entradas no confiables. Plan: ídem.
+    "RUSTSEC-2025-0056",
+]
