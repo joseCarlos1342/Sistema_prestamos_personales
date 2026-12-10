@@ -9,3 +9,6 @@
 !crates/*/tests/
 !crates/*/tests/**
 !Dockerfile
+
+# Perfiles de cobertura de llvm-cov
+*.profraw
