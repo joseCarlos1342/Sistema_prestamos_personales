@@ -4619,3 +4619,31 @@ async fn corrupt_user_row_redirects_to_login_without_panic() {
         assert_eq!(response.headers()[header::LOCATION], "/login", "{uri}");
     }
 }
+
+#[tokio::test]
+async fn admin_create_user_with_invalid_bcrypt_cost_reports_error() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let mut cfg = config();
+    // Coste fuera de rango: el hash falla y se informa el error interno.
+    cfg.bcrypt_cost = 100;
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state);
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/admin/usuarios/nuevo",
+            "username=larga&password=clave12345",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("error="), "{location}");
+}
