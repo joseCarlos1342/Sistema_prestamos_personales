@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ name }}</h1>
+    <p class="text-muted">Puntaje {{ score }} · {{ level }} · Riesgo {{ risk }}</p>
+  </div>
+  <div class="form-actions">
+    <a class="button button--secondary back-link" href="/clientes">Volver</a>
+    <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/estado.pdf">Informe PDF</a>
+  </div>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+<section class="metric-grid" aria-label="Métricas del cliente">
+  <article class="metric">
+    <h2 class="metric__label">Puntaje</h2>
+    <p class="metric__value">{{ score }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Préstamos activos</h2>
+    <p class="metric__value">{{ active_loans }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Finalizados</h2>
+    <p class="metric__value">{{ finished_loans }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Promedio días de pago</h2>
+    <p class="metric__value">{{ average_days }}</p>
+  </article>
+</section>
+
+<div class="split">
+  <section class="panel" aria-labelledby="score-title">
+    <h2 id="score-title">Ajustar puntaje</h2>
+    <form method="post" action="/clientes/{{ name }}/puntaje" class="form">
+      <div class="field">
+        <label class="field__label" for="puntaje">Nuevo puntaje (0–1000)</label>
+        <input class="input" id="puntaje" name="puntaje" type="number" min="0" max="1000"
+               inputmode="numeric" required value="{{ score }}">
+      </div>
+      <div class="field">
+        <label class="field__label" for="motivo">Motivo</label>
+        <input class="input" id="motivo" name="motivo" type="text" maxlength="200"
+               placeholder="Ajuste manual">
+      </div>
+      <button class="button button--primary button--block" type="submit">Guardar puntaje</button>
+    </form>
+  </section>
+
+  {% if credit_limit %}
+  <section class="panel" aria-labelledby="limit-title">
+    <h2 id="limit-title">Límite de crédito sugerido</h2>
+    <p class="metric__value">${{ credit_limit.suggested | money }}</p>
+    <p class="text-muted">Confianza {{ credit_limit.confidence }} %</p>
+    <p>{{ credit_limit.justification }}</p>
+  </section>
+  {% endif %}
+</div>
+
+<section class="panel" aria-labelledby="loans-title">
+  <h2 id="loans-title">Préstamos</h2>
+  {% if loans %}
+  <ul class="list">
+    {% for loan in loans %}
+    <li class="list__item">
+      <a class="list__main" href="/prestamos/{{ loan.id }}">Préstamo #{{ loan.id }}</a>
+      <span class="list__meta">{{ loan.date }} · {{ loan.rate }} % · {{ loan.status }}</span>
+      <span class="list__amount">${{ loan.principal | money }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty-state">Sin préstamos.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="history-title">
+  <h2 id="history-title">Historial de puntaje</h2>
+  {% if history %}
+  <ul class="list">
+    {% for change in history %}
+    <li class="list__item">
+      <span class="list__main">{{ change.previous }} → {{ change.new }}</span>
+      <span class="list__meta">{{ change.date }} · {{ change.reason }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty-state">Sin cambios de puntaje registrados.</p>
+  {% endif %}
+</section>
+{% endblock %}

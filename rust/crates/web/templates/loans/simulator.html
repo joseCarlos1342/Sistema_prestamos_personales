@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Simulador de préstamo{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Simulador de préstamo</h1>
+    <p class="text-muted">
+      Cuota con capital constante e interés sobre saldo (sistema lineal),
+      igual que el plan del préstamo.
+    </p>
+  </div>
+  <a class="button button--secondary back-link" href="/prestamos">Volver</a>
+</div>
+
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" action="/prestamos/simulador" class="form panel">
+  <div class="form-row">
+    <div class="field">
+      <label class="field__label" for="monto">Monto ($)</label>
+      <input class="input" id="monto" name="monto" type="text" inputmode="decimal"
+             required placeholder="1000.00" value="{{ values.monto or '' }}">
+    </div>
+    <div class="field">
+      <label class="field__label" for="interes">Interés mensual (%)</label>
+      <input class="input" id="interes" name="interes" type="text" inputmode="decimal"
+             required placeholder="3" value="{{ values.interes or '' }}">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="field">
+      <label class="field__label" for="cuotas">Cuotas</label>
+      <input class="input" id="cuotas" name="cuotas" type="number" min="1" max="360"
+             required inputmode="numeric" value="{{ values.cuotas or '' }}">
+    </div>
+    <div class="field">
+      <label class="field__label" for="frecuencia">Frecuencia</label>
+      <select class="select" id="frecuencia" name="frecuencia">
+        <option value="mensual" {% if values.frecuencia == "mensual" %}selected{% endif %}>Mensual</option>
+        <option value="quincenal" {% if values.frecuencia == "quincenal" %}selected{% endif %}>Quincenal</option>
+      </select>
+    </div>
+  </div>
+  <button class="button button--primary button--block" type="submit">Simular</button>
+</form>
+
+{% if result %}
+<section class="metric-grid" aria-label="Resumen de la simulación">
+  <article class="metric">
+    <h2 class="metric__label">Total a pagar</h2>
+    <p class="metric__value">${{ result.total | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Total intereses</h2>
+    <p class="metric__value">${{ result.interest | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Primera cuota</h2>
+    <p class="metric__value">${{ result.first | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Última cuota</h2>
+    <p class="metric__value">${{ result.last | money }}</p>
+  </article>
+</section>
+
+<div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de amortización">
+  <table class="table">
+    <thead>
+      <tr><th>#</th><th>Fecha</th><th>Cuota</th><th>Capital</th><th>Interés</th><th>Saldo</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.number }}</td>
+        <td>{{ row.date }}</td>
+        <td>${{ row.installment | money }}</td>
+        <td>${{ row.capital | money }}</td>
+        <td>${{ row.interest | money }}</td>
+        <td>${{ row.balance | money }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

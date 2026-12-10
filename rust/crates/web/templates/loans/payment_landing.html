@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Abonar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Abonar</h1>
+    <p class="text-muted">Busca al cliente y registra el abono de su préstamo activo.</p>
+  </div>
+</div>
+
+<form class="filters filters--search" method="get" action="/abonar" role="search">
+  <div class="field">
+    <label class="field__label" for="cliente">Buscar cliente</label>
+    <input class="input" id="cliente" name="cliente" type="search"
+           value="{{ cliente }}" placeholder="Nombre del cliente" autocomplete="off">
+  </div>
+  <button class="button button--secondary" type="submit">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+    Buscar
+  </button>
+  {% if cliente %}
+  <a class="button button--secondary" href="/abonar">Limpiar</a>
+  {% endif %}
+</form>
+
+{% if loans %}
+<p class="text-muted" role="status">{{ loans | length }} préstamo(s) activo(s){% if cliente %} para «{{ cliente }}»{% endif %}.</p>
+<ul class="card-list" aria-label="Préstamos activos">
+  {% for loan in loans %}
+  <li class="loan-card loan-card--compact">
+    <div class="loan-card__head">
+      <a class="loan-card__client" href="/prestamos/{{ loan.id }}">{{ loan.client }}</a>
+      <span class="loan-card__amount">${{ loan.total_pending | money }}</span>
+    </div>
+    <a class="button button--secondary" href="/prestamos/{{ loan.id }}">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+      Registrar abono
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">
+  {% if cliente %}
+  No hay préstamos activos de «{{ cliente }}». <a href="/abonar">Ver todos</a>
+  {% else %}
+  No hay préstamos activos.
+  {% endif %}
+</p>
+{% endif %}
+{% endblock %}

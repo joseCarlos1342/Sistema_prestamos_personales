@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sesiones activas{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Sesiones activas</h1>
+    <p class="text-muted">Por seguridad, los tokens de sesión no se muestran.</p>
+  </div>
+  <div class="form-actions">
+    <a class="button button--secondary back-link" href="/admin">Volver</a>
+    <form method="post" action="/admin/sesiones/cerrar-todas"
+          data-confirm="¿Cerrar todas las sesiones excepto la actual?">
+      <button class="button button--danger" type="submit">Cerrar todas menos la actual</button>
+    </form>
+  </div>
+</div>
+
+{% if sessions %}
+<ul class="card-list" aria-label="Sesiones activas">
+  {% for session in sessions %}
+  <li class="loan-card">
+    <div class="loan-card__head">
+      <span class="loan-card__client">Usuario {{ session.user_id }}</span>
+      {% if session.remember %}<span class="badge">Recordarme</span>{% endif %}
+    </div>
+    <dl class="loan-card__data">
+      <div><dt>Última actividad</dt><dd>{{ session.last_seen }}</dd></div>
+      <div><dt>Expira</dt><dd>{{ session.expires_at }}</dd></div>
+      <div><dt>IP</dt><dd>{{ session.ip_address or "—" }}</dd></div>
+    </dl>
+    <p class="loan-card__meta">Agente: {{ session.user_agent or "—" }}</p>
+    <form method="post" action="/admin/sesiones/{{ session.id }}/cerrar"
+          data-confirm="¿Cerrar esta sesión remotamente?">
+      <button class="button button--danger" type="submit"
+              aria-label="Cerrar la sesión #{{ session.id }} del usuario {{ session.user_id }}">
+        Cerrar sesión
+      </button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">No hay sesiones activas.</p>
+{% endif %}
+{% endblock %}

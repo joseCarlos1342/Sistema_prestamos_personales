@@ -1,0 +1,293 @@
+{
+ "reference": "2026-12-09",
+ "balances": [
+  {
+   "loan_id": 1,
+   "until": "2024-06-01",
+   "expected": {
+    "capital": "550.00",
+    "interest": "0",
+    "days_overdue": 61
+   }
+  },
+  {
+   "loan_id": 1,
+   "until": "2025-01-01",
+   "expected": {
+    "capital": "550.00",
+    "interest": "72.30",
+    "days_overdue": 275
+   }
+  },
+  {
+   "loan_id": 1,
+   "until": "2026-12-09",
+   "expected": {
+    "capital": "550.00",
+    "interest": "461.15",
+    "days_overdue": 982
+   }
+  },
+  {
+   "loan_id": 2,
+   "until": "2024-06-01",
+   "expected": {
+    "capital": "2050.00",
+    "interest": "0",
+    "days_overdue": 31
+   }
+  },
+  {
+   "loan_id": 2,
+   "until": "2025-01-01",
+   "expected": {
+    "capital": "2050.00",
+    "interest": "357.92",
+    "days_overdue": 245
+   }
+  },
+  {
+   "loan_id": 2,
+   "until": "2026-12-09",
+   "expected": {
+    "capital": "2050.00",
+    "interest": "1595.17",
+    "days_overdue": 952
+   }
+  },
+  {
+   "loan_id": 3,
+   "until": "2024-06-01",
+   "expected": {
+    "capital": "720.00",
+    "interest": "0",
+    "days_overdue": 0
+   }
+  },
+  {
+   "loan_id": 3,
+   "until": "2025-01-01",
+   "expected": {
+    "capital": "720.00",
+    "interest": "197.23",
+    "days_overdue": 195
+   }
+  },
+  {
+   "loan_id": 3,
+   "until": "2026-12-09",
+   "expected": {
+    "capital": "720.00",
+    "interest": "875.95",
+    "days_overdue": 902
+   }
+  },
+  {
+   "loan_id": 4,
+   "until": "2024-06-01",
+   "expected": {
+    "capital": "1000.00",
+    "interest": "135.50",
+    "days_overdue": 61
+   }
+  },
+  {
+   "loan_id": 4,
+   "until": "2025-01-01",
+   "expected": {
+    "capital": "1000.00",
+    "interest": "349.50",
+    "days_overdue": 275
+   }
+  },
+  {
+   "loan_id": 4,
+   "until": "2026-12-09",
+   "expected": {
+    "capital": "1000.00",
+    "interest": "1056.50",
+    "days_overdue": 982
+   }
+  },
+  {
+   "loan_id": 5,
+   "until": "2024-06-01",
+   "expected": {
+    "capital": "0",
+    "interest": "0",
+    "days_overdue": 0
+   }
+  },
+  {
+   "loan_id": 5,
+   "until": "2025-01-01",
+   "expected": {
+    "capital": "0",
+    "interest": "0",
+    "days_overdue": 0
+   }
+  },
+  {
+   "loan_id": 5,
+   "until": "2026-12-09",
+   "expected": {
+    "capital": "0",
+    "interest": "0",
+    "days_overdue": 0
+   }
+  },
+  {
+   "loan_id": 6,
+   "until": "2024-06-01",
+   "expected": {
+    "capital": "1200.00",
+    "interest": "0",
+    "days_overdue": 0
+   }
+  },
+  {
+   "loan_id": 6,
+   "until": "2025-01-01",
+   "expected": {
+    "capital": "1100.00",
+    "interest": "278.13",
+    "days_overdue": 153
+   }
+  },
+  {
+   "loan_id": 6,
+   "until": "2026-12-09",
+   "expected": {
+    "capital": "1100.00",
+    "interest": "1185.45",
+    "days_overdue": 860
+   }
+  }
+ ],
+ "previews": [
+  {
+   "loan_id": 1,
+   "amount": "100.00",
+   "date": "2024-05-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "100.00",
+    "interest": "0",
+    "extra": "0.00",
+    "final_balance": "450.00"
+   }
+  },
+  {
+   "loan_id": 1,
+   "amount": "500.00",
+   "date": "2024-05-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "500.00",
+    "interest": "0",
+    "extra": "0.00",
+    "final_balance": "50.00"
+   }
+  },
+  {
+   "loan_id": 1,
+   "amount": "5000.00",
+   "date": "2024-05-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "550.00",
+    "interest": "0",
+    "extra": "4450.00",
+    "final_balance": "0"
+   }
+  },
+  {
+   "loan_id": 2,
+   "amount": "10.00",
+   "date": "2024-05-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "10.00",
+    "interest": "0",
+    "extra": "0.00",
+    "final_balance": "2040.00"
+   }
+  },
+  {
+   "loan_id": 2,
+   "amount": "1000.00",
+   "date": "2024-06-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "1000.00",
+    "interest": "0",
+    "extra": "0.00",
+    "final_balance": "1050.00"
+   }
+  },
+  {
+   "loan_id": 3,
+   "amount": "0.01",
+   "date": "2024-06-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "0.01",
+    "interest": "0",
+    "extra": "0.00",
+    "final_balance": "719.99"
+   }
+  },
+  {
+   "loan_id": 4,
+   "amount": "750.00",
+   "date": "2024-06-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "614.50",
+    "interest": "135.50",
+    "extra": "0.00",
+    "final_balance": "385.50"
+   }
+  },
+  {
+   "loan_id": 6,
+   "amount": "1.00",
+   "date": "2024-08-01",
+   "today": "2026-12-09",
+   "expected": {
+    "capital": "0.00",
+    "interest": "1.00",
+    "extra": "0.00",
+    "final_balance": "1180.78"
+   }
+  },
+  {
+   "loan_id": 5,
+   "amount": "10.00",
+   "date": "2024-08-01",
+   "today": "2026-12-09",
+   "expected_error": "Solo se pueden abonar préstamos activos"
+  },
+  {
+   "loan_id": 1,
+   "amount": "10.00",
+   "date": "2024-01-01",
+   "today": "2026-12-09",
+   "expected_error": "La fecha del abono no puede ser anterior al último pago registrado"
+  },
+  {
+   "loan_id": 1,
+   "amount": "0",
+   "date": "2024-05-01",
+   "today": "2026-12-09",
+   "expected_error": "El monto del abono debe ser mayor a cero"
+  },
+  {
+   "loan_id": 99,
+   "amount": "10.00",
+   "date": "2024-05-01",
+   "today": "2026-12-09",
+   "expected_error": "El préstamo no existe"
+  }
+ ]
+}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Riesgo{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Panel de riesgo</h1>
+    <p class="text-muted">
+      Evaluación por saldo real, mora y puntaje del cliente. {{ total }} préstamos.
+    </p>
+  </div>
+</div>
+
+<section class="metric-grid" aria-label="Distribución de riesgo">
+  <article class="metric">
+    <h2 class="metric__label">Riesgo bajo</h2>
+    <p class="metric__value">{{ low }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Riesgo medio</h2>
+    <p class="metric__value">{{ medium }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Riesgo alto</h2>
+    <p class="metric__value metric__value--danger">{{ high }}</p>
+  </article>
+</section>
+
+{% if truncated %}
+<div class="alert" role="status">
+  Se muestran los {{ rows | length }} préstamos de mayor riesgo.
+</div>
+{% endif %}
+
+{% if rows %}
+<ul class="card-list" aria-label="Préstamos evaluados">
+  {% for row in rows %}
+  <li class="loan-card">
+    <div class="loan-card__head">
+      <a class="loan-card__client" href="/prestamos/{{ row.id }}">{{ row.client }}</a>
+      <span class="badge badge--{{ 'danger' if row.level == 'ALTO' else ('success' if row.level == 'BAJO' else 'warning') }}">{{ row.level }}</span>
+    </div>
+    <dl class="loan-card__data">
+      <div><dt>Score</dt><dd>{{ row.score }} · {{ row.probability }} % impago</dd></div>
+      <div><dt>Mora</dt><dd>{{ row.days_overdue }} días</dd></div>
+      <div><dt>Saldo</dt><dd>${{ row.pending | money }}</dd></div>
+      <div><dt>Estado</dt><dd>{{ row.status }}</dd></div>
+    </dl>
+    <p class="loan-card__meta">{{ row.reason }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">No hay préstamos para evaluar.</p>
+{% endif %}
+{% endblock %}

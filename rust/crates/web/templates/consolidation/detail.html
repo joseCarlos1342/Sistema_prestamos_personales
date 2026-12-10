@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Consolidación #{{ c.id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Consolidación #{{ c.id }}</h1>
+    <p class="text-muted">{{ c.client }} · {{ c.date }}</p>
+  </div>
+  <a class="button button--secondary back-link" href="/consolidacion/historial">Volver</a>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+<section class="metric-grid" aria-label="Datos de la consolidación">
+  <article class="metric">
+    <h2 class="metric__label">Préstamos originales</h2>
+    <p class="metric__value">{{ c.originals }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Saldo original</h2>
+    <p class="metric__value">${{ "%.2f" | format(c.original_balance) | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Nuevo capital</h2>
+    <p class="metric__value">${{ "%.2f" | format(c.new_capital) | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Nueva tasa</h2>
+    <p class="metric__value">{{ "%.2f" | format(c.new_rate * 100) }} %</p>
+  </article>
+</section>
+
+<section class="panel" aria-labelledby="originals-title">
+  <h2 id="originals-title">Préstamos consolidados</h2>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Préstamos consolidados">
+    <table class="table">
+      <thead><tr><th>Préstamo</th><th>Cliente</th><th>Saldo al consolidar</th><th>Tasa original</th><th>Fecha original</th></tr></thead>
+      <tbody>
+        {% for item in c.details %}
+        <tr>
+          <td>{{ item.loan_id }}</td>
+          <td>{{ item.client }}</td>
+          <td>${{ "%.2f" | format(item.balance) | money }}</td>
+          <td>{{ "%.2f" | format(item.rate * 100) }} %</td>
+          <td>{{ item.date or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

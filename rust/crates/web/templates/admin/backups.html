@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Backups{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Backups</h1>
+    <p class="text-muted">Copias cifradas en <code class="mono">{{ dir }}</code></p>
+  </div>
+  <a class="button button--secondary back-link" href="/admin">Volver</a>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+<section class="panel" aria-labelledby="create-title">
+  <h2 id="create-title">Crear backup</h2>
+  <p class="text-muted">
+    Copia online de la base de datos, cifrada con el mismo formato que el CLI.
+  </p>
+  <form method="post" action="/admin/backups/crear">
+    <button class="button button--primary" type="submit">Crear backup ahora</button>
+  </form>
+</section>
+
+<section class="panel" aria-labelledby="list-title">
+  <h2 id="list-title">Backups existentes</h2>
+  {% if entries %}
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Backups existentes">
+    <table class="table">
+      <thead>
+        <tr><th>Archivo</th><th>Fecha</th><th>Tamaño</th><th>Registros</th><th>Acciones</th></tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td class="mono">{{ entry.filename }}</td>
+          <td>{{ entry.date }}</td>
+          <td>{{ entry.size }} B</td>
+          <td>{{ entry.records if entry.records is not none else "—" }}</td>
+          <td>
+            <div class="form-actions">
+              <a class="button button--secondary button--small"
+                 href="/admin/backups/{{ entry.filename }}/descargar"
+                 aria-label="Descargar el backup {{ entry.filename }}">Descargar</a>
+              <form method="post" action="/admin/backups/{{ entry.filename }}/verificar">
+                <button class="button button--secondary button--small" type="submit"
+                        aria-label="Verificar el backup {{ entry.filename }}">Verificar</button>
+              </form>
+              <form method="post" action="/admin/backups/{{ entry.filename }}/eliminar"
+                    data-confirm="¿Eliminar el backup {{ entry.filename }}?">
+                <button class="button button--danger button--small" type="submit"
+                        aria-label="Eliminar el backup {{ entry.filename }}">Eliminar</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">No hay backups todavía.</p>
+  {% endif %}
+  <p class="text-muted">
+    Restaurar un backup requiere detener el servicio y usar
+    <code class="mono">loan-cli backup restore</code>: sobrescribir la base de
+    datos en caliente podría corromperla.
+  </p>
+</section>
+{% endblock %}

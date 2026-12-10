@@ -1,0 +1,60 @@
+{# Menú completo de navegación: todos los destinos agrupados por tarea.
+   Se incluye desde la cabecera (escritorio) y la barra inferior (móvil).
+   `menu_scope` (header/bottom) evita IDs duplicados al incluirse dos veces. #}
+<div class="menu-backdrop"></div>
+<div class="menu-sheet">
+  <div class="menu-sheet__handle" aria-hidden="true"></div>
+  <form class="menu-sheet__search" method="get" action="/buscar" role="search">
+    <label class="visually-hidden" for="menu-q-{{ menu_scope }}">Buscar clientes o préstamos</label>
+    <input class="input" id="menu-q-{{ menu_scope }}" name="q" type="search"
+           placeholder="Buscar cliente o préstamo…" autocomplete="off">
+    <button class="button button--secondary" type="submit">Buscar</button>
+  </form>
+
+  <div class="menu-sheet__grid">
+    <section class="menu-sheet__group" aria-labelledby="menu-ops-{{ menu_scope }}">
+      <h2 id="menu-ops-{{ menu_scope }}" class="menu-sheet__title">Operaciones</h2>
+      <a class="menu-sheet__link" href="/prestamos/nuevo" {% if current == "/prestamos/nuevo" %}aria-current="page"{% endif %}>Nuevo préstamo</a>
+      <a class="menu-sheet__link" href="/abonar" {% if current == "/abonar" %}aria-current="page"{% endif %}>Registrar abono</a>
+      <a class="menu-sheet__link" href="/prestamos/simulador" {% if current == "/prestamos/simulador" %}aria-current="page"{% endif %}>Simulador</a>
+      <a class="menu-sheet__link" href="/consolidacion" {% if current == "/consolidacion" %}aria-current="page"{% endif %}>Consolidación</a>
+      <a class="menu-sheet__link" href="/refinanciamiento" {% if current == "/refinanciamiento" %}aria-current="page"{% endif %}>Refinanciamiento</a>
+    </section>
+
+    <section class="menu-sheet__group" aria-labelledby="menu-consult-{{ menu_scope }}">
+      <h2 id="menu-consult-{{ menu_scope }}" class="menu-sheet__title">Consulta</h2>
+      <a class="menu-sheet__link" href="/prestamos" {% if current == "/prestamos" %}aria-current="page"{% endif %}>Cartera</a>
+      <a class="menu-sheet__link" href="/clientes" {% if current == "/clientes" %}aria-current="page"{% endif %}>Clientes</a>
+      <a class="menu-sheet__link" href="/riesgo" {% if current == "/riesgo" %}aria-current="page"{% endif %}>Riesgo</a>
+      <a class="menu-sheet__link" href="/flujo_caja" {% if current == "/flujo_caja" %}aria-current="page"{% endif %}>Flujo de caja</a>
+      <a class="menu-sheet__link" href="/flujo_caja/detallado">Flujo detallado</a>
+      <a class="menu-sheet__link" href="/flujo_caja/analizar_prestamo">Analizar préstamo</a>
+      <a class="menu-sheet__link" href="/calendario" {% if current == "/calendario" %}aria-current="page"{% endif %}>Calendario</a>
+      <a class="menu-sheet__link" href="/alertas" {% if current == "/alertas" %}aria-current="page"{% endif %}>Alertas</a>
+      <a class="menu-sheet__link" href="/buscar" {% if current == "/buscar" %}aria-current="page"{% endif %}>Búsqueda global</a>
+    </section>
+
+    <section class="menu-sheet__group" aria-labelledby="menu-admin-{{ menu_scope }}">
+      <h2 id="menu-admin-{{ menu_scope }}" class="menu-sheet__title">Administración</h2>
+      {% if is_admin %}
+      <a class="menu-sheet__link" href="/admin" {% if current == "/admin" %}aria-current="page"{% endif %}>Panel</a>
+      <a class="menu-sheet__link" href="/admin/usuarios">Usuarios</a>
+      <a class="menu-sheet__link" href="/admin/sesiones">Sesiones</a>
+      <a class="menu-sheet__link" href="/admin/auditoria">Auditoría</a>
+      <a class="menu-sheet__link" href="/admin/backups">Backups</a>
+      <a class="menu-sheet__link" href="/admin/sistema">Sistema</a>
+      {% else %}
+      <p class="menu-sheet__hint">Solo para administradores.</p>
+      {% endif %}
+    </section>
+
+    <section class="menu-sheet__group" aria-labelledby="menu-account-{{ menu_scope }}">
+      <h2 id="menu-account-{{ menu_scope }}" class="menu-sheet__title">Cuenta</h2>
+      <a class="menu-sheet__link" href="/cuenta/2fa" {% if current == "/cuenta/2fa" %}aria-current="page"{% endif %}>Seguridad (2FA)</a>
+      <a class="menu-sheet__link" href="/cuenta/password">Cambiar contraseña</a>
+      <form method="post" action="/logout">
+        <button class="menu-sheet__link menu-sheet__link--button" type="submit">Cerrar sesión</button>
+      </form>
+    </section>
+  </div>
+</div>

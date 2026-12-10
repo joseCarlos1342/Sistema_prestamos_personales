@@ -1,0 +1,31 @@
+{# Fragmento HTMX: KPIs del dashboard. #}
+<section class="metric-grid" aria-label="Indicadores">
+  <article class="metric">
+    <h2 class="metric__label">Préstamos activos</h2>
+    <p class="metric__value">{{ active_loans }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Cartera activa</h2>
+    <p class="metric__value">${{ portfolio | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Interés pendiente</h2>
+    <p class="metric__value">${{ interest | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Inversión total</h2>
+    <p class="metric__value">${{ investment | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Recuperado</h2>
+    <p class="metric__value">${{ recovered | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Ganancias</h2>
+    <p class="metric__value">${{ earnings | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Clientes únicos</h2>
+    <p class="metric__value">{{ clients }}</p>
+  </article>
+</section>

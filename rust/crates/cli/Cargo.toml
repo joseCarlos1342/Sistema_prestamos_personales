@@ -1,0 +1,30 @@
+[package]
+name = "loan-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+base64 = "0.22"
+bcrypt = "0.17"
+chrono = "0.4"
+clap = { version = "4", features = ["derive", "env"] }
+fernet = "0.2"
+flate2 = "1"
+hmac = "0.12"
+loan-app = { version = "0.1.0", path = "../app" }
+loan-backup = { version = "0.1.0", path = "../backup" }
+loan-domain = { version = "0.1.0", path = "../domain" }
+loan-storage = { version = "0.1.0", path = "../storage" }
+pbkdf2 = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+rusqlite = { version = "0.43", features = ["bundled", "backup", "functions"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

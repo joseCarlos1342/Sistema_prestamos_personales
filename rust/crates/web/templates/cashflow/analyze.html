@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Analizar préstamo{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Analizar un préstamo</h1>
+    <p class="text-muted">
+      Viabilidad según la liquidez proyectada a la fecha de entrega.
+    </p>
+  </div>
+  <a class="button button--secondary back-link" href="/flujo_caja">Volver</a>
+</div>
+
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" action="/flujo_caja/analizar_prestamo" class="form panel">
+  <div class="form-row">
+    <div class="field">
+      <label class="field__label" for="monto">Monto solicitado ($)</label>
+      <input class="input" id="monto" name="monto" type="text" inputmode="decimal"
+             required placeholder="5000.00" value="{{ values.monto or '' }}">
+    </div>
+    <div class="field">
+      <label class="field__label" for="fecha">Fecha de entrega</label>
+      <input class="input" id="fecha" name="fecha" type="date" required
+             min="{{ today }}" value="{{ values.fecha or today }}">
+    </div>
+  </div>
+  <div class="field">
+    <label class="checkbox">
+      <input type="checkbox" name="interes_only" value="1"
+             {% if values.interes_only %}checked{% endif %}>
+      Evaluar usando solo intereses cobrados
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="calcular_fecha" value="1"
+             {% if values.calcular_fecha %}checked{% endif %}>
+      Calcular cuándo alcanzaré ese monto (ignora la fecha)
+    </label>
+  </div>
+  <button class="button button--primary button--block" type="submit">Analizar</button>
+</form>
+
+{% if target_date is not none %}
+<section class="panel" aria-labelledby="target-title">
+  <h2 id="target-title">Fecha estimada</h2>
+  {% if target_date %}
+  <p>El saldo proyectado alcanza el monto solicitado el <strong>{{ target_date }}</strong>.</p>
+  {% else %}
+  <p>No se alcanza ese monto en el horizonte de un año.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if analysis %}
+<section class="panel" aria-labelledby="result-title">
+  <h2 id="result-title">Resultado</h2>
+  <p>
+    <span class="badge badge--{{ 'danger' if not analysis.viable else ('success' if analysis.risk == 'BAJO' else '') }}">{{ analysis.risk }}</span>
+    {{ "Viable" if analysis.viable else "No viable" }} · {{ analysis.message }}
+  </p>
+  <dl class="detail-list">
+    <div><dt>Monto solicitado</dt><dd>${{ analysis.requested | money }}</dd></div>
+    <div><dt>Liquidez a la fecha</dt><dd>${{ analysis.liquidity | money }}</dd></div>
+    <div><dt>Intereses cobrados hasta la fecha</dt><dd>${{ analysis.interest | money }}</dd></div>
+    <div><dt>Egresos hasta la fecha</dt><dd>${{ analysis.expenses | money }}</dd></div>
+    <div><dt>Liquidez tras el préstamo</dt><dd><strong>${{ analysis.liquidity_after | money }}</strong></dd></div>
+  </dl>
+  {% if analysis.recommendations %}
+  <h3>Recomendaciones</h3>
+  <ul>{% for item in analysis.recommendations %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if analysis.alternatives %}
+  <h3>Alternativas</h3>
+  <ul>{% for item in analysis.alternatives %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

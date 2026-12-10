@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Información del sistema{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Información del sistema</h1>
+    <p class="text-muted">Versión, base de datos y consumo del proceso actual.</p>
+  </div>
+  <a class="button button--secondary back-link" href="/admin">Volver</a>
+</div>
+
+<section class="panel" aria-labelledby="runtime-title">
+  <h2 id="runtime-title">Runtime</h2>
+  <dl class="detail-list">
+    <div><dt>Versión</dt><dd>{{ info.version }}</dd></div>
+    <div><dt>Runtime</dt><dd>{{ info.runtime }}</dd></div>
+    <div><dt>Sistema</dt><dd>{{ info.os }}</dd></div>
+    <div><dt>Entorno</dt><dd>{{ info.environment }}</dd></div>
+    <div><dt>Arranque</dt><dd>{{ info.started_at }} · {{ info.uptime_minutes }} min</dd></div>
+    <div><dt>Memoria (RSS)</dt><dd>{% if info.memory_kb %}{{ info.memory_kb }} KB{% else %}—{% endif %}</dd></div>
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="db-title">
+  <h2 id="db-title">Base de datos</h2>
+  <dl class="detail-list">
+    <div><dt>Ruta</dt><dd class="mono">{{ info.database_path }}</dd></div>
+    <div><dt>Tamaño</dt><dd>{{ info.database_size }} B · WAL {{ info.wal_size }} B</dd></div>
+    <div><dt>Versión de esquema</dt><dd>{{ info.schema_version }}</dd></div>
+    <div><dt>Migraciones aplicadas</dt><dd>{{ info.migrations }}</dd></div>
+    <div><dt>Integridad</dt><dd>{{ info.integrity }}</dd></div>
+    <div><dt>Violaciones de FK</dt><dd>{{ info.foreign_key_violations }}</dd></div>
+  </dl>
+  {% if info.foreign_key_violations %}
+  <p class="text-muted">
+    Las violaciones de FK son datos históricos (la aplicación los tolera);
+    <code class="mono">loan-cli db check</code> los lista con detalle.
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Confirmar abono{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Confirmar abono</h1>
+    <p class="text-muted">Revisa la distribución antes de registrar la operación.</p>
+  </div>
+</div>
+
+<section class="panel" aria-labelledby="summary-title">
+  <h2 id="summary-title">Resumen del abono</h2>
+  <dl class="detail-list">
+    <div><dt>Préstamo</dt><dd>#{{ loan_id }}</dd></div>
+    <div><dt>Monto</dt><dd>${{ monto | money }}</dd></div>
+    <div><dt>Fecha</dt><dd>{{ fecha }}</dd></div>
+    <div><dt>Aplicado a mora</dt><dd>${{ mora | money }}</dd></div>
+    <div><dt>Aplicado a interés</dt><dd>${{ interes | money }}</dd></div>
+    <div><dt>Aplicado a capital</dt><dd>${{ capital | money }}</dd></div>
+    <div><dt>Excedente (interés extra)</dt><dd>${{ extra | money }}</dd></div>
+    <div><dt>Saldo tras el abono</dt><dd><strong>${{ saldo_final | money }}</strong></dd></div>
+  </dl>
+
+  <form method="post" action="/prestamos/{{ loan_id }}/abonos/confirmar" class="form"
+        data-offline-queue="payment" data-offline-endpoint="/offline/sync/payment"
+        data-offline-title="Abono" data-loan-id="{{ loan_id }}">
+    <input type="hidden" name="monto" value="{{ monto }}">
+    <input type="hidden" name="fecha" value="{{ fecha }}">
+    <input type="hidden" name="observaciones" value="{{ observaciones }}">
+    <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+    <div class="form-actions">
+      <a class="button button--secondary" href="/prestamos/{{ loan_id }}">Cancelar</a>
+      <button class="button button--primary" type="submit">Confirmar abono</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Refinanciamiento{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Refinanciamiento</h1>
+    <p class="text-muted">Reestructura un préstamo activo; el original queda liquidado y trazable.</p>
+  </div>
+  <a class="button button--secondary" href="/refinanciamiento/historial">Historial</a>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+<form class="filters" method="get" action="/refinanciamiento" role="search">
+  <div class="field">
+    <label class="field__label" for="cliente">Cliente</label>
+    <input class="input" id="cliente" name="cliente" type="search"
+           value="{{ cliente }}" placeholder="Nombre exacto del cliente">
+  </div>
+  <button class="button button--secondary" type="submit">Buscar</button>
+</form>
+
+{% if loans %}
+<form method="post" action="/refinanciamiento/simular" class="panel form">
+  <h2>Préstamos activos de {{ loans[0].client }}</h2>
+  <input type="hidden" name="cliente" value="{{ loans[0].client }}">
+  <div class="field">
+    <label class="field__label" for="prestamo_id">Préstamo a refinanciar</label>
+    <select class="select" id="prestamo_id" name="prestamo_id">
+      {% for loan in loans %}
+      <option value="{{ loan.id }}">
+        #{{ loan.id }} · {{ loan.date }} · saldo ${{ loan.total | money }}
+      </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-row">
+    <div class="field">
+      <label class="field__label" for="tasa">Nueva tasa mensual (%)</label>
+      <input class="input" id="tasa" name="tasa" type="text" inputmode="decimal"
+             placeholder="Se mantiene la actual si se deja vacío">
+    </div>
+    <div class="field">
+      <label class="field__label" for="cuotas">Cuotas</label>
+      <input class="input" id="cuotas" name="cuotas" type="number" min="1" max="360"
+             inputmode="numeric">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="field">
+      <label class="field__label" for="frecuencia">Frecuencia</label>
+      <select class="select" id="frecuencia" name="frecuencia">
+        <option value="mensual">Mensual</option>
+        <option value="quincenal">Quincenal</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="capital_adicional">Capital adicional ($)</label>
+      <input class="input" id="capital_adicional" name="capital_adicional" type="text"
+             inputmode="decimal" placeholder="0">
+    </div>
+  </div>
+  <label class="checkbox">
+    <input type="checkbox" name="incluir_intereses" value="1" checked>
+    <span>Incluir intereses pendientes en el nuevo capital</span>
+  </label>
+  <div class="field">
+    <label class="field__label" for="observaciones">Observaciones</label>
+    <textarea class="textarea" id="observaciones" name="observaciones" rows="2" maxlength="500"></textarea>
+  </div>
+  <button class="button button--primary" type="submit">Simular</button>
+</form>
+{% else %}
+<p class="empty-state">
+  {{ "No hay préstamos activos para ese cliente." if cliente else "Escribe el nombre de un cliente para ver sus préstamos activos." }}
+</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,493 @@
+/* ==========================================================================
+   Layout: shell de aplicación y utilidades estructurales (mobile-first)
+   ========================================================================== */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-border);
+  padding-top: env(safe-area-inset-top);
+}
+
+.app-header__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4);
+  min-height: 56px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: var(--weight-bold);
+}
+
+.brand__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.app-nav {
+  display: none;
+  gap: var(--space-1);
+  margin-left: var(--space-4);
+}
+
+.app-nav__link {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.app-nav__link:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.app-nav__link[aria-current="page"] {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.theme-toggle {
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.theme-toggle:hover {
+  background: var(--color-surface-muted);
+}
+
+/* Acciones de cuenta en la cabecera (siempre visibles, compactas). */
+.app-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.icon-link {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: var(--text-lg);
+}
+
+.icon-link:hover {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+
+/* Menú completo sin JavaScript (details/summary). */
+.menu-details {
+  position: relative;
+}
+
+.menu-details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-details[open] > summary {
+  background: var(--color-surface-muted);
+}
+
+.menu-sheet {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  max-height: min(80vh, 640px);
+  overflow-y: auto;
+}
+
+/* En escritorio, panel bajo el botón "Menú" de la cabecera. */
+.menu-details--header .menu-sheet {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  width: min(680px, 90vw);
+  z-index: var(--z-dropdown, 40);
+}
+
+/* En móvil, hoja inferior encima de la barra de navegación. El <details>
+   NO usa display: contents (dejaba escapar el contenido cerrado). */
+
+.menu-details--bottom .menu-sheet {
+  position: fixed;
+  inset: auto 0 calc(56px + env(safe-area-inset-bottom)) 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  max-height: 75vh;
+  z-index: var(--z-bottom-nav);
+}
+
+.menu-sheet__search {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.menu-sheet__search .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-sheet__grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.menu-sheet__group {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.menu-sheet__title {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-1);
+}
+
+.menu-sheet__link {
+  display: block;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.menu-sheet__link:hover,
+.menu-sheet__link[aria-current="page"] {
+  background: var(--color-surface-muted);
+}
+
+.menu-sheet__link--button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: inherit;
+  cursor: pointer;
+}
+
+.menu-sheet__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  padding: var(--space-2);
+}
+
+.menu-sheet__theme {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+@media (min-width: 480px) {
+  .menu-sheet__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Menú "Más" sin JavaScript. */
+.nav-more {
+  position: relative;
+}
+
+.nav-more summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.nav-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-more__panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  min-width: 180px;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: grid;
+  gap: 2px;
+}
+
+.nav-more__link {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.nav-more__link:hover {
+  background: var(--color-surface-muted);
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-4);
+  padding-bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
+}
+
+.app-footer {
+  display: none;
+  padding: var(--space-4);
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  border-top: 1px solid var(--color-border);
+}
+
+.bottom-nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: var(--z-bottom-nav);
+  display: flex;
+  justify-content: space-around;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bottom-nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  font-size: var(--text-xs);
+}
+
+.bottom-nav__item[aria-current="page"] {
+  color: var(--color-accent);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.page-head h1 {
+  font-size: var(--text-2xl);
+  overflow-wrap: anywhere;
+}
+
+.text-muted {
+  color: var(--color-text-muted);
+}
+
+.split {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Tablet */
+@media (min-width: 768px) {
+  .app-main {
+    padding: var(--space-6);
+  }
+
+  .split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Desktop */
+@media (min-width: 1024px) {
+  .app-nav {
+    display: flex;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+
+  .app-main {
+    padding-bottom: var(--space-6);
+  }
+
+  .app-footer {
+    display: block;
+  }
+}
+
+/* En pantallas muy estrechas (320 px) se conserva el logo y se oculta el
+   nombre para que las acciones de cuenta quepan sin desbordar. */
+@media (max-width: 359px) {
+  .brand__name {
+    display: none;
+  }
+}
+
+/* Cabecera móvil mínima: la marca y el tema; el resto de acciones viven en
+   la hoja del menú inferior (sin duplicar iconos en pantalla pequeña). */
+@media (max-width: 1023px) {
+  .icon-link--desktop {
+    display: none;
+  }
+}
+
+/* "Volver" sobra en pantallas con barra inferior: se oculta por CSS. */
+@media (max-width: 1023px) {
+  .button.back-link {
+    display: none;
+  }
+}
+
+/* Hoja inferior del menú móvil: fondo atenuado y entrada animada. */
+.menu-backdrop {
+  display: none;
+}
+
+@keyframes menu-slide-up {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes menu-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1023px) {
+  .menu-details--bottom[open] .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgb(0 0 0 / 0.45);
+    animation: menu-fade-in var(--duration-normal) var(--ease-standard);
+  }
+
+  .menu-details--bottom[open] .menu-sheet {
+    animation: menu-slide-up var(--duration-normal) var(--ease-standard);
+  }
+}
+
+/* Barra inferior: indicador del destino activo y respuesta táctil. */
+.bottom-nav__item {
+  position: relative;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.bottom-nav__item[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.bottom-nav__item:active {
+  transform: scale(0.94);
+}
+
+/* Entrada suave de la vista (se anula con prefers-reduced-motion). */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.app-main {
+  animation: page-enter var(--duration-normal) var(--ease-standard);
+}
+
+/* Asa de la hoja inferior (detalle nativo; decorativa). */
+.menu-sheet__handle {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+@media (min-width: 1024px) {
+  .menu-details--header .menu-sheet__handle {
+    display: none;
+  }
+}
+
+/* Tablet: barra inferior centrada en vez de estirada de borde a borde. */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .bottom-nav {
+    justify-content: center;
+    gap: var(--space-10);
+  }
+}

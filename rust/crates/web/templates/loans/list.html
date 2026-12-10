@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Cartera{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Cartera</h1>
+    <p class="text-muted">Préstamos registrados con su saldo real.</p>
+  </div>
+  <div class="form-actions">
+    <a class="button button--secondary" href="/prestamos/simulador">Simulador</a>
+    <a class="button button--secondary" href="/exportar/cartera.pdf">Informe PDF</a>
+    <a class="button button--primary" href="/prestamos/nuevo">Nuevo préstamo</a>
+  </div>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+<form class="filters" method="get" action="/prestamos" role="search">
+  <div class="field">
+    <label class="field__label" for="cliente">Cliente</label>
+    <input class="input" id="cliente" name="cliente" type="search"
+           value="{{ cliente }}" placeholder="Nombre del cliente">
+  </div>
+  <div class="field">
+    <label class="field__label" for="estado">Estado</label>
+    <select class="select" id="estado" name="estado">
+      <option value="">Todos</option>
+      <option value="activo" {% if estado == "activo" %}selected{% endif %}>Activo</option>
+      <option value="pagado" {% if estado == "pagado" %}selected{% endif %}>Pagado</option>
+      <option value="refinanciado" {% if estado == "refinanciado" %}selected{% endif %}>Refinanciado</option>
+      <option value="consolidado" {% if estado == "consolidado" %}selected{% endif %}>Consolidado</option>
+      <option value="anulado" {% if estado == "anulado" %}selected{% endif %}>Anulado</option>
+    </select>
+  </div>
+  <button class="button button--secondary" type="submit">Filtrar</button>
+</form>
+
+{% if loans %}
+<ul class="card-list" aria-label="Préstamos">
+  {% for loan in loans %}
+  <li class="loan-card">
+    <div class="loan-card__head">
+      <a class="loan-card__client" href="/prestamos/{{ loan.id }}">{{ loan.client }}</a>
+      <span class="badge badge--{{ 'success' if loan.status == 'pagado' else ('warning' if loan.status == 'anulado' else '') }}">{{ loan.status }}</span>
+    </div>
+    <dl class="loan-card__data">
+      <div><dt>Préstamo</dt><dd>${{ loan.principal | money }}</dd></div>
+      <div><dt>Capital pendiente</dt><dd>${{ loan.capital_pending | money }}</dd></div>
+      <div><dt>Interés pendiente</dt><dd>${{ loan.interest_pending | money }}</dd></div>
+      <div><dt>Total pendiente</dt><dd><strong>${{ loan.total_pending | money }}</strong></dd></div>
+    </dl>
+    <p class="loan-card__meta">
+      {{ loan.date }} · {{ loan.rate_percent }} % mensual
+      {% if loan.days_overdue > 0 %}
+      <span class="badge badge--danger">{{ loan.days_overdue }} días de mora</span>
+      {% endif %}
+    </p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">No hay préstamos con estos filtros.</p>
+{% endif %}
+{% endblock %}

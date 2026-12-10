@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Clientes</h1>
+    <p class="text-muted">Historial crediticio y nivel de confianza.</p>
+  </div>
+  <form method="post" action="/clientes/actualizar">
+    <button class="button button--secondary" type="submit">Actualizar todos</button>
+  </form>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+{% if clients %}
+<ul class="card-list" aria-label="Clientes">
+  {% for client in clients %}
+  <li class="loan-card">
+    <div class="loan-card__head">
+      <a class="loan-card__client" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+      <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else '') }}">{{ client.risk }}</span>
+    </div>
+    <dl class="loan-card__data">
+      <div><dt>Puntaje</dt><dd><strong>{{ client.score }}</strong> · {{ client.level }}</dd></div>
+      <div><dt>Activos / finalizados</dt><dd>{{ client.active_loans }} / {{ client.finished_loans }}</dd></div>
+      <div><dt>Total abonado</dt><dd>${{ client.historical_paid | money }}</dd></div>
+    </dl>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">No hay clientes registrados todavía.</p>
+{% endif %}
+{% endblock %}

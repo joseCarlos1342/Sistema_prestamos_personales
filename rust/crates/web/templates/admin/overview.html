@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Administración{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Administración</h1>
+    <p class="text-muted">Hola, {{ username }}. Estado del sistema.</p>
+  </div>
+</div>
+
+<section class="metric-grid" aria-label="Resumen del sistema">
+  <article class="metric">
+    <h2 class="metric__label">Préstamos</h2>
+    <p class="metric__value">{{ loans }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Clientes</h2>
+    <p class="metric__value">{{ clients }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Usuarios</h2>
+    <p class="metric__value">{{ users }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Sesiones activas</h2>
+    <p class="metric__value">{{ sessions }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Eventos de auditoría</h2>
+    <p class="metric__value">{{ logs }}</p>
+  </article>
+</section>
+
+<nav class="admin-links" aria-label="Secciones de administración">
+  <a class="button button--secondary" href="/admin/usuarios">Usuarios</a>
+  <a class="button button--secondary" href="/admin/sesiones">Sesiones activas</a>
+  <a class="button button--secondary" href="/admin/auditoria">Auditoría</a>
+  <a class="button button--secondary" href="/admin/backups">Backups</a>
+  <a class="button button--secondary" href="/admin/sistema">Sistema</a>
+</nav>
+{% endblock %}

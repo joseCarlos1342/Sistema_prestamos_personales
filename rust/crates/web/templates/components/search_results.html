@@ -1,0 +1,35 @@
+{# Fragmento HTMX: resultados de búsqueda global. #}
+<div class="search-results" aria-live="polite">
+  {% if empty %}
+  <p class="search-empty">{{ empty }}</p>
+  {% else %}
+  {% if clients %}
+  <section aria-labelledby="htmx-clients">
+    <h2 id="htmx-clients" class="metric__label">Clientes</h2>
+    <ul class="card-list">
+      {% for client in clients %}
+      <li class="loan-card">
+        <a class="loan-card__client" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+        <span class="badge">{{ client.risk }}</span>
+        <span class="text-muted">Puntaje {{ client.score }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if loans %}
+  <section aria-labelledby="htmx-loans">
+    <h2 id="htmx-loans" class="metric__label">Préstamos</h2>
+    <ul class="card-list">
+      {% for loan in loans %}
+      <li class="loan-card">
+        <a class="loan-card__client" href="/prestamos/{{ loan.id }}">#{{ loan.id }} · {{ loan.client }}</a>
+        <span class="badge">{{ loan.status }}</span>
+        <span class="text-muted">${{ loan.principal | money }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>

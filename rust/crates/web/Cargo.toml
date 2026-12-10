@@ -1,0 +1,43 @@
+[package]
+name = "loan-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+base64 = "0.22"
+bcrypt = "0.17"
+chrono = "0.4"
+fernet = "0.2"
+hex = "0.4"
+hkdf = "0.12"
+loan-app = { version = "0.1.0", path = "../app" }
+loan-backup = { version = "0.1.0", path = "../backup" }
+loan-domain = { version = "0.1.0", path = "../domain" }
+loan-storage = { version = "0.1.0", path = "../storage" }
+minijinja = { version = "2", features = ["loader"] }
+qrcode = { version = "0.14", features = ["svg"] }
+rand = "0.9"
+rusqlite = { version = "0.43", features = ["bundled", "backup", "functions"] }
+rust_decimal = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["fs", "trace", "compression-gzip", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time"] }
+tower = { version = "0.5", features = ["util"] }

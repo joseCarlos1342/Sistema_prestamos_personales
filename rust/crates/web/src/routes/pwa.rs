@@ -1,0 +1,60 @@
+//! PWA: manifest, service worker y página offline servidos desde el binario.
+
+use axum::Router;
+use axum::extract::State;
+use axum::http::header;
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::get;
+
+use crate::error::WebError;
+use crate::state::AppState;
+use crate::templates::render;
+use serde_json::json;
+
+/// Rutas PWA (públicas).
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/manifest.webmanifest", get(manifest))
+        .route("/sw.js", get(service_worker))
+        .route("/offline", get(offline))
+}
+
+fn asset(content_type: &'static str, body: &'static str) -> Response {
+    ([(header::CONTENT_TYPE, content_type)], body).into_response()
+}
+
+/// GET /manifest.webmanifest
+pub async fn manifest() -> Response {
+    let mut response = asset(
+        "application/manifest+json",
+        include_str!("../../static/manifest.webmanifest"),
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("no-cache"),
+    );
+    response
+}
+
+/// GET /sw.js (servido desde la raíz para tener scope global).
+pub async fn service_worker() -> Response {
+    let mut response = asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../../static/sw.js"),
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("no-cache"),
+    );
+    // Permite controlar todo el origen aunque el archivo viva en /sw.js.
+    response.headers_mut().insert(
+        header::HeaderName::from_static("service-worker-allowed"),
+        header::HeaderValue::from_static("/"),
+    );
+    response
+}
+
+/// GET /offline
+pub async fn offline(State(state): State<AppState>) -> Result<Html<String>, WebError> {
+    render(&state.templates, "offline.html", json!({ "current": "" }))
+}

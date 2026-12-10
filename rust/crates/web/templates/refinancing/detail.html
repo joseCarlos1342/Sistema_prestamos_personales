@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Refinanciamiento #{{ item.id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Refinanciamiento #{{ item.id }}</h1>
+    <p class="text-muted">
+      {{ item.client }} · #{{ item.original_id }} → #{{ item.new_id }} · {{ item.date }}
+    </p>
+  </div>
+  <div class="form-actions">
+    <a class="button button--secondary back-link" href="/refinanciamiento/historial">Volver</a>
+    <a class="button button--secondary" href="/refinanciamiento/detalle/{{ item.id }}/exportar">Comprobante (PDF)</a>
+    <a class="button button--secondary" href="/prestamos/{{ item.original_id }}">Préstamo original</a>
+    <a class="button button--secondary" href="/prestamos/{{ item.new_id }}">Préstamo nuevo</a>
+  </div>
+</div>
+
+<section class="panel" aria-labelledby="data-title">
+  <h2 id="data-title">Datos del refinanciamiento</h2>
+  <dl class="detail-list">
+    <div><dt>Cliente</dt><dd>{{ item.client }}</dd></div>
+    <div><dt>Fecha</dt><dd>{{ item.date }}</dd></div>
+    <div><dt>Usuario</dt><dd>{{ item.user }}</dd></div>
+    <div><dt>Saldo previo</dt><dd>${{ "%.2f" | format(item.previous_balance) | money }}</dd></div>
+    <div><dt>Interés original</dt><dd>${{ "%.2f" | format(item.original_interest) | money }}</dd></div>
+    <div><dt>Capital adicional</dt><dd>${{ "%.2f" | format(item.additional) | money }}</dd></div>
+    <div><dt>Nuevo capital total</dt><dd><strong>${{ "%.2f" | format(item.new_total) | money }}</strong></dd></div>
+    <div><dt>Nueva tasa</dt><dd>{{ "%.2f" | format(item.new_rate * 100) }} % mensual</dd></div>
+    <div><dt>Cuotas</dt><dd>{{ item.installments or "—" }} · {{ item.frequency }}</dd></div>
+    <div><dt>Ahorro estimado</dt><dd>${{ "%.2f" | format(item.saving) | money }}</dd></div>
+    <div><dt>Diferencia de tasa</dt><dd>{{ "%.2f" | format(item.rate_difference * 100) }} puntos</dd></div>
+    <div><dt>Observaciones</dt><dd>{{ item.notes or "—" }}</dd></div>
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="undo-title">
+  <h2 id="undo-title">Reversión</h2>
+  <p class="text-muted">
+    Solo es posible mientras el préstamo nuevo no tenga abonos reales.
+  </p>
+  <form method="post" action="/refinanciamiento/deshacer/{{ item.id }}"
+        data-confirm="¿Deshacer el refinanciamiento #{{ item.id }}?">
+    <button class="button button--danger" type="submit">Deshacer refinanciamiento</button>
+  </form>
+</section>
+{% endblock %}

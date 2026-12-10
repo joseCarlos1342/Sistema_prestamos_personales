@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Historial de consolidaciones{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Historial de consolidaciones</h1>
+    <p class="text-muted">Cada operación puede deshacerse si no se ha usado el préstamo nuevo.</p>
+  </div>
+  <a class="button button--secondary" href="/consolidacion">Nueva</a>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+{% if items %}
+<ul class="card-list" aria-label="Consolidaciones">
+  {% for item in items %}
+  <li class="loan-card">
+    <div class="loan-card__head">
+      <a class="loan-card__client" href="/consolidacion/detalle/{{ item.new_loan_id }}">{{ item.client }}</a>
+      <span class="badge">{{ item.date }}</span>
+    </div>
+    <dl class="loan-card__data">
+      <div><dt>Préstamos</dt><dd>{{ item.originals }}</dd></div>
+      <div><dt>Saldo original</dt><dd>${{ "%.2f" | format(item.original_balance) | money }}</dd></div>
+      <div><dt>Nuevo capital</dt><dd>${{ "%.2f" | format(item.new_capital) | money }}</dd></div>
+      <div><dt>Nueva tasa</dt><dd>{{ "%.2f" | format(item.new_rate * 100) }} %</dd></div>
+      <div><dt>Cuotas</dt><dd>{{ item.installments or "—" }}</dd></div>
+      <div><dt>Ahorro estimado</dt><dd>${{ "%.2f" | format(item.saving) | money }}</dd></div>
+    </dl>
+    <form method="post" action="/consolidacion/deshacer/{{ item.id }}"
+          data-confirm="¿Deshacer la consolidación #{{ item.id }}? Se reactivarán los préstamos originales.">
+      <button class="button button--danger" type="submit"
+              aria-label="Deshacer la consolidación #{{ item.id }}">Deshacer consolidación</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">No hay consolidaciones registradas.</p>
+{% endif %}
+{% endblock %}

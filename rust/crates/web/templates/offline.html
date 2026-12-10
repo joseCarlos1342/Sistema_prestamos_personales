@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Sin conexión{% endblock %}
+{% block content %}
+<section class="auth-card" aria-labelledby="offline-title">
+  <h1 id="offline-title">Sin conexión</h1>
+  <p class="text-muted">
+    No hay conexión con el servidor. Las operaciones financieras necesitan
+    conexión verificada: no se registran abonos ni préstamos offline.
+  </p>
+  <p>
+    <a class="button button--primary button--block" href="/">Reintentar</a>
+  </p>
+</section>
+{% endblock %}

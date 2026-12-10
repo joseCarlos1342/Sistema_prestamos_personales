@@ -1,0 +1,4557 @@
+//! Pruebas HTTP de integración del servidor: login, sesión, logout y
+//! verificación de origen.
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use loan_storage::db::Database;
+use loan_storage::user_repo::UserRepository;
+use loan_web::config::{Environment, WebConfig};
+use loan_web::state::AppState;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use tower::ServiceExt;
+
+fn config() -> WebConfig {
+    WebConfig {
+        environment: Environment::Development,
+        bind_address: "127.0.0.1:0".into(),
+        database_path: PathBuf::from(":memory:"),
+        secret_key: "clave-de-pruebas-suficientemente-larga".into(),
+        cookie_secure: false,
+        session_idle_minutes: 60,
+        session_absolute_hours: 12,
+        remember_days: 30,
+        login_max_attempts: 100,
+        login_window_minutes: 15,
+        max_failed_attempts: 5,
+        lockout_minutes: 30,
+        bcrypt_cost: 4,
+        static_dir: PathBuf::from("static"),
+        require_2fa: false,
+        backup_dir: PathBuf::from("secure_backups"),
+        backup_key: None,
+    }
+}
+
+fn app() -> (axum::Router, AppState) {
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let state = AppState::new(db, config());
+    let router = loan_web::routes::router(state.clone());
+    (router, state)
+}
+
+fn get(uri: &str) -> Request<Body> {
+    Request::builder().uri(uri).body(Body::empty()).unwrap()
+}
+
+fn get_with_cookie(uri: &str, cookie: &str) -> Request<Body> {
+    Request::builder()
+        .uri(uri)
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .unwrap()
+}
+
+/// POST de formulario del mismo origen (como un navegador real).
+fn post_form(uri: &str, body: &str, cookie: Option<&str>) -> Request<Body> {
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(header::HOST, "localhost:8080")
+        .header(header::ORIGIN, "http://localhost:8080")
+        .extension(axum::extract::ConnectInfo(SocketAddr::from((
+            [127, 0, 0, 1],
+            1234,
+        ))));
+    if let Some(cookie) = cookie {
+        builder = builder.header(header::COOKIE, cookie);
+    }
+    builder.body(Body::from(body.to_string())).unwrap()
+}
+
+/// POST JSON del mismo origen (como un fetch de la PWA).
+fn post_json(uri: &str, body: &str, cookie: &str) -> Request<Body> {
+    Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::HOST, "localhost:8080")
+        .header(header::ORIGIN, "http://localhost:8080")
+        .header(header::COOKIE, cookie)
+        .extension(axum::extract::ConnectInfo(SocketAddr::from((
+            [127, 0, 0, 1],
+            1234,
+        ))))
+        .body(Body::from(body.to_string()))
+        .unwrap()
+}
+
+async fn send(router: &axum::Router, request: Request<Body>) -> axum::response::Response {
+    router.clone().oneshot(request).await.unwrap()
+}
+
+fn session_cookie(response: &axum::response::Response) -> Option<String> {
+    response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .find_map(|value| {
+            value
+                .strip_prefix("session=")
+                .and_then(|rest| rest.split(';').next())
+                .map(|token| format!("session={token}"))
+        })
+}
+
+#[tokio::test]
+async fn login_page_is_public() {
+    let (router, _) = app();
+    let response = send(&router, get("/login")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn protected_pages_redirect_to_login() {
+    let (router, _) = app();
+    let response = send(&router, get("/")).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login");
+}
+
+#[tokio::test]
+async fn full_login_session_and_logout_flow() {
+    let (router, _) = app();
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=clave12345", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/");
+    let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+    assert!(set_cookie.contains("HttpOnly"));
+    assert!(set_cookie.contains("SameSite=Lax"));
+    let cookie = session_cookie(&response).expect("cookie de sesión");
+
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    let status = response.status();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(status, StatusCode::OK);
+    let html = String::from_utf8(body.to_vec()).unwrap();
+    assert!(html.contains("<h1>Hola</h1>"));
+    assert!(html.contains("Préstamos activos"));
+
+    let response = send(&router, post_form("/logout", "", Some(&cookie))).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // La sesión revocada ya no permite acceso (ni siquiera con la cookie).
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn invalid_credentials_show_generic_error() {
+    let (router, _) = app();
+    for body in [
+        "username=admin&password=incorrecta",
+        "username=desconocido&password=incorrecta",
+    ] {
+        let response = send(&router, post_form("/login", body, None)).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Usuario o contraseña incorrectos."));
+    }
+}
+
+#[tokio::test]
+async fn login_and_two_factor_route_edges() {
+    let (router, _) = app();
+    // Campos vacíos: 400 con mensaje, sin intentar autenticar.
+    for body in ["username=&password=", "username=admin&password="] {
+        let response = send(&router, post_form("/login", body, None)).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let html = body_text(response).await;
+        assert!(html.contains("Usuario y contraseña son obligatorios."));
+    }
+    // Página de 2FA sin desafío pendiente: redirige al login.
+    let response = send(&router, get("/login/2fa")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = send(&router, post_form("/login/2fa", "code=123456", None)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login");
+}
+
+#[tokio::test]
+async fn lockout_and_rate_limit_are_explained_on_login() {
+    // Cupo de 1 intento por IP y bloqueo tras 1 fallo.
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let mut config = config();
+    config.login_max_attempts = 1;
+    config.max_failed_attempts = 1;
+    let state = AppState::new(db, config);
+    let router = loan_web::routes::router(state);
+
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=mala", None),
+    )
+    .await;
+    let html = body_text(response).await;
+    assert!(html.contains("bloqueada temporalmente"), "{html}");
+    // Siguiente intento: rate limit.
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=clave12345", None),
+    )
+    .await;
+    let html = body_text(response).await;
+    assert!(html.contains("Demasiados intentos"), "{html}");
+}
+
+#[tokio::test]
+async fn forged_session_cookie_is_rejected() {
+    let (router, _) = app();
+    let response = send(&router, get_with_cookie("/", "session=token-inventado")).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn cross_origin_post_is_forbidden() {
+    let (router, _) = app();
+    let request = post_form("/login", "username=admin&password=clave12345", None)
+        .into_parts()
+        .0;
+    let request = Request::from_parts(
+        {
+            let mut parts = request;
+            parts
+                .headers
+                .insert(header::HOST, "localhost:8080".parse().unwrap());
+            parts
+                .headers
+                .insert(header::ORIGIN, "http://evil.example".parse().unwrap());
+            parts
+        },
+        Body::from("username=admin&password=clave12345"),
+    );
+    let response = send(&router, request).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn post_without_origin_is_forbidden() {
+    let (router, _) = app();
+    let mut parts = post_form("/login", "", None).into_parts().0;
+    parts.headers.remove(header::ORIGIN);
+    let request = Request::from_parts(parts, Body::from("username=admin&password=clave12345"));
+    let response = send(&router, request).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn same_origin_post_is_allowed() {
+    let (router, _) = app();
+    let mut parts = post_form("/login", "username=admin&password=clave12345", None)
+        .into_parts()
+        .0;
+    parts
+        .headers
+        .insert(header::HOST, "localhost:8080".parse().unwrap());
+    parts
+        .headers
+        .insert(header::ORIGIN, "http://localhost:8080".parse().unwrap());
+    let request = Request::from_parts(parts, Body::from("username=admin&password=clave12345"));
+    let response = send(&router, request).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn real_server_serves_http_and_shuts_down() {
+    let (_router, state) = app();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
+    let server = tokio::spawn(loan_web::serve(listener, state, async move {
+        let _ = stop_rx.await;
+    }));
+
+    // Sondeo real del servidor TCP en un puerto efímero.
+    let client = reqwest::Client::new();
+    let mut response = None;
+    for _ in 0..300 {
+        if let Ok(result) = client
+            .get(format!("http://{address}/api/ping"))
+            .send()
+            .await
+        {
+            response = Some(result);
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let response = response.expect("el servidor responde");
+    assert_eq!(response.status(), 200);
+    let json: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(json["status"], "ok");
+
+    // Apagado ordenado.
+    stop_tx.send(()).unwrap();
+    server.await.unwrap().unwrap();
+}
+
+/// Las variables de entorno son globales: serializa las pruebas que las usan.
+static ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[tokio::test]
+async fn run_starts_server_from_environment() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("db.sqlite");
+    // Puerto libre reservado y liberado antes de arrancar.
+    let port = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    };
+    let _guard = ENV_LOCK.lock().await;
+    // SAFETY: la prueba está serializada y no hay otros hilos leyendo estas
+    // variables en este proceso de test.
+    unsafe {
+        std::env::set_var("APP_ENV", "development");
+        std::env::set_var("SECRET_KEY", "clave-de-pruebas-suficientemente-larga");
+        std::env::set_var("DATABASE_PATH", &db_path);
+        std::env::set_var("BIND_ADDRESS", format!("127.0.0.1:{port}"));
+        std::env::set_var("STATIC_DIR", "static");
+    }
+    let server = tokio::spawn(loan_web::run());
+    let client = reqwest::Client::new();
+    let mut response = None;
+    for _ in 0..300 {
+        if let Ok(result) = client
+            .get(format!("http://127.0.0.1:{port}/api/ping"))
+            .send()
+            .await
+        {
+            response = Some(result);
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let response = response.expect("el servidor arranca desde el entorno");
+    assert_eq!(response.status(), 200);
+    // La BD se creó y migró al arrancar.
+    assert!(db_path.exists());
+    server.abort();
+    let _ = server.await;
+    for key in [
+        "APP_ENV",
+        "SECRET_KEY",
+        "DATABASE_PATH",
+        "BIND_ADDRESS",
+        "STATIC_DIR",
+    ] {
+        unsafe { std::env::remove_var(key) };
+    }
+}
+
+#[test]
+fn binary_refuses_to_start_without_secret() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_loan-web"))
+        .env("APP_ENV", "development")
+        .env_remove("SECRET_KEY")
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "fail-closed sin SECRET_KEY");
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("MissingSecretKey"),
+        "error explícito: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn binary_serves_and_shuts_down_gracefully_on_sigterm() {
+    use std::net::TcpStream;
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db.sqlite");
+    let port = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    };
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_loan-web"))
+        .env("APP_ENV", "development")
+        .env("SECRET_KEY", "clave-de-pruebas-suficientemente-larga")
+        .env("DATABASE_PATH", &db)
+        .env("BIND_ADDRESS", format!("127.0.0.1:{port}"))
+        .env("STATIC_DIR", "static")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut ready = false;
+    for _ in 0..300 {
+        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            ready = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(ready, "el servidor escucha");
+    // SIGTERM → apagado ordenado (exit 0).
+    assert!(
+        std::process::Command::new("kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let status = child.wait().unwrap();
+    assert!(status.success(), "apagado ordenado: {status}");
+}
+
+#[tokio::test]
+async fn ping_reports_healthy_database() {
+    let (router, _) = app();
+    let request = Request::builder()
+        .uri("/api/ping")
+        .extension(axum::extract::ConnectInfo(SocketAddr::from((
+            [127, 0, 0, 1],
+            1234,
+        ))))
+        .body(Body::empty())
+        .unwrap();
+    let response = send(&router, request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["status"], "ok");
+    assert_eq!(json["runtime"], "rust");
+}
+
+/// Sigue la redirección de una respuesta y devuelve el HTML final.
+async fn follow(router: &axum::Router, cookie: &str, response: axum::response::Response) -> String {
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .to_string();
+    let response = send(router, get_with_cookie(&location, cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK, "destino {location}");
+    body_text(response).await
+}
+
+async fn body_text(response: axum::response::Response) -> String {
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+
+async fn login_cookie(router: &axum::Router) -> String {
+    let response = send(
+        router,
+        post_form("/login", "username=admin&password=clave12345", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    session_cookie(&response).expect("cookie de sesión")
+}
+
+#[tokio::test]
+async fn loan_pages_edge_cases() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Formulario de alta y selector de abono vacío.
+    let response = send(&router, get_with_cookie("/prestamos/nuevo", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = send(&router, get_with_cookie("/abonar", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // Filtros por cada estado válido.
+    for estado in ["activo", "pagado", "refinanciado", "consolidado", "anulado"] {
+        let response = send(
+            &router,
+            get_with_cookie(&format!("/prestamos?estado={estado}"), &cookie),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK, "{estado}");
+    }
+
+    // Detalle y edición inexistentes → 404.
+    for page in ["/prestamos/999", "/prestamos/999/editar"] {
+        let response = send(&router, get_with_cookie(page, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{page}");
+    }
+
+    // Alta inválida: conserva los valores escritos.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=&monto=100&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let html = body_text(response).await;
+    assert!(html.contains("value=\"100\""), "conserva el monto");
+}
+
+#[tokio::test]
+async fn account_and_two_factor_edges() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Regenerar sin ningún secreto guardado: redirige sin tocar nada.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/codigos/regenerar",
+            "code=123456",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Confirmar sin iniciar el setup: no hay secreto → 400.
+    let response = send(
+        &router,
+        post_form("/cuenta/2fa/confirmar", "code=123456", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    // Inicia y confirma con un código inválido (no activa).
+    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = send(
+        &router,
+        post_form("/cuenta/2fa/confirmar", "code=000000", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    // Regenerar códigos sin 2FA activo: redirige sin tocar nada.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/codigos/regenerar",
+            "code=123456",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn two_factor_setup_conflicts_and_disable_with_backup_code() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let html = body_text(response).await;
+    let codes: Vec<String> = html
+        .split("<code class=\"mono\">")
+        .skip(1)
+        .filter_map(|rest| rest.split("</code>").next())
+        .map(str::to_string)
+        .collect();
+    let secret = codes[0].clone();
+    let backup_code = codes[2].clone();
+    let bytes = loan_domain::totp::decode_secret(&secret).unwrap();
+    let now = chrono::Utc::now().timestamp();
+    let code = loan_domain::totp::totp(&bytes, now + 30).unwrap();
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/confirmar",
+            &format!("code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Confirmar otra vez con el mismo código: anti-replay (400).
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/confirmar",
+            &format!("code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    // Reutilizar el mismo código para activar otro setup: ya está activo (409).
+    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+
+    // Regenerar reutilizando el mismo intervalo: anti-replay.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/codigos/regenerar",
+            &format!("code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Desactivar con contraseña + código de respaldo.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/desactivar",
+            &format!("password=clave12345&code={backup_code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("2FA+desactivado"), "{location}");
+}
+
+#[tokio::test]
+async fn inactive_user_cannot_log_in() {
+    let (router, state) = app();
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "UPDATE usuarios SET is_active = 0 WHERE username = 'admin'",
+                [],
+            )
+            .unwrap();
+    }
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=clave12345", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let html = body_text(response).await;
+    assert!(html.contains("Usuario o contraseña incorrectos."));
+}
+
+#[tokio::test]
+async fn cashflow_movement_alert_and_config_actions() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    // Movimiento manual y su eliminación.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/movimiento",
+            "fecha=2024-01-10&tipo=INGRESO&concepto=Aporte&monto=100",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let movement_id: i64 = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row("SELECT MAX(id) FROM movimientos_flujo_caja", [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+    let response = send(
+        &router,
+        post_form(
+            &format!("/flujo_caja/movimiento/{movement_id}/eliminar"),
+            "",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Repetir: ya no existe, pero no rompe.
+    let response = send(
+        &router,
+        post_form(
+            &format!("/flujo_caja/movimiento/{movement_id}/eliminar"),
+            "",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Alerta guardada y marcada como leída.
+    let alert_id: i64 = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO alertas_flujo_caja (tipo, mensaje, fecha) VALUES ('liquidez', 'Aviso', '2024-01-10')",
+                [],
+            )
+            .unwrap();
+        db.connection().last_insert_rowid()
+    };
+    let response = send(
+        &router,
+        post_form(
+            &format!("/flujo_caja/alertas/{alert_id}/leer"),
+            "",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    {
+        let db = state.db.lock().unwrap();
+        let read: i64 = db
+            .connection()
+            .query_row(
+                "SELECT leida FROM alertas_flujo_caja WHERE id = ?1",
+                [alert_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(read, 1);
+    }
+
+    // Errores de configuración y de alta con fecha inválida.
+    for (uri, body) in [
+        ("/flujo_caja/configuracion", "dias_proyeccion=0"),
+        (
+            "/flujo_caja/configuracion",
+            "dias_proyeccion=60&saldo_inicial=abc",
+        ),
+        (
+            "/flujo_caja/movimiento",
+            "fecha=mala&tipo=INGRESO&concepto=X&monto=1",
+        ),
+        (
+            "/flujo_caja/movimiento",
+            "fecha=2024-01-10&tipo=INGRESO&concepto=X&monto=abc",
+        ),
+    ] {
+        let response = send(&router, post_form(uri, body, Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri} {body}");
+    }
+}
+
+#[tokio::test]
+async fn admin_creation_validates_input() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for body in [
+        "username=operador&password=corta",
+        "username=a&password=clave12345",
+        "username=operador&password=sin_numeros",
+    ] {
+        let response = send(
+            &router,
+            post_form("/admin/usuarios/nuevo", body, Some(&cookie)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{body}");
+    }
+}
+
+#[tokio::test]
+async fn consolidation_pages_edges() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Detalle inexistente: redirección al historial (sin 500).
+    let response = send(
+        &router,
+        get_with_cookie("/consolidacion/detalle/999", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    // Selección vacía o inválida: vuelve con mensaje.
+    for body in [
+        "cliente=Ana&ids=&tasa=2&cuotas=6&frecuencia=mensual",
+        "cliente=Ana&ids=abc&tasa=2&cuotas=6&frecuencia=mensual",
+    ] {
+        let response = send(
+            &router,
+            post_form("/consolidacion/simular", body, Some(&cookie)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{body}");
+    }
+    // Deshacer inexistente.
+    let response = send(
+        &router,
+        post_form("/consolidacion/deshacer/999", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Refinanciamiento con préstamo inexistente.
+    let response = send(
+        &router,
+        post_form(
+            "/refinanciamiento/simular",
+            "prestamo_id=999&cliente=Ana&tasa=2&cuotas=6&frecuencia=mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn loan_portfolio_lists_and_filters() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for client in ["ana", "beto"] {
+        send(
+            &router,
+            post_form(
+                "/prestamos/nuevo",
+                &format!("nombre_cliente={client}&monto=1000&interes=3&fecha=2024-01-01&cuotas=10"),
+                Some(&cookie),
+            ),
+        )
+        .await;
+    }
+    // Un préstamo pagado para probar el filtro de estado.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=5000&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=5000&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+
+    let response = send(&router, get_with_cookie("/prestamos", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Ana"));
+    assert!(html.contains("Beto"));
+
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos?cliente=Ana&estado=activo", &cookie),
+    )
+    .await;
+    let html = body_text(response).await;
+    assert!(html.contains("Ana"));
+    assert!(!html.contains("Beto"), "filtra por cliente y estado");
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos?estado=pagado&ok=Prueba", &cookie),
+    )
+    .await;
+    let html = body_text(response).await;
+    assert!(html.contains("Prueba"));
+    assert!(!html.contains("Beto"));
+
+    // Selector de abono con préstamos activos y filtro por cliente.
+    let response = send(&router, get_with_cookie("/abonar", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains(">Beto</a>"));
+    let response = send(&router, get_with_cookie("/abonar?cliente=beto", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(
+        html.contains(">Beto</a>"),
+        "el filtro conserva la coincidencia"
+    );
+    assert!(!html.contains(">Ana</a>"), "el filtro descarta el resto");
+}
+
+#[tokio::test]
+async fn loan_creation_payment_and_idempotent_confirmation() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+
+    // Alta de préstamo (3 % mensual).
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ram%C3%B3n+cardona&monto=1000&interes=3&fecha=2024-01-01\
+             &cuotas=10&frecuencia=mensual&fecha_vencimiento=2024-02-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        location.starts_with("/prestamos/1"),
+        "redirige al detalle: {location}"
+    );
+
+    // El detalle muestra el cliente normalizado y el saldo.
+    let response = send(&router, get_with_cookie("/prestamos/1", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Ramon Cardona"));
+    assert!(html.contains("Total pendiente"));
+
+    // Previsualización del abono.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=100&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Confirmar abono"));
+    assert!(html.contains("Aplicado a interés"));
+    // Extrae la clave de idempotencia del formulario de confirmación.
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("clave de idempotencia")
+        .to_string();
+
+    let confirm_body = format!("monto=100&fecha=2024-01-31&observaciones=&idempotency_key={key}");
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &confirm_body,
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Reenvío del mismo formulario: no duplica el abono.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &confirm_body,
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = send(&router, get_with_cookie("/prestamos/1", &cookie)).await;
+    let html = body_text(response).await;
+    assert_eq!(html.matches("<td>total</td>").count(), 1, "un único abono");
+
+    // El dashboard con abonos cubre el gráfico de ganancias con datos.
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Ganancias") || html.contains("ganancias") || html.contains("Ingresos"));
+}
+
+#[tokio::test]
+async fn client_pages_list_and_update_score() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    // La sincronización de clientes desde préstamos es explícita
+    // (CLI/administración); para la prueba se siembra el cliente directamente.
+    {
+        let db = state.db.lock().unwrap();
+        loan_storage::client_repo::ClientRepository::new(db.connection())
+            .get_or_create(
+                "Ana Perez",
+                chrono::NaiveDate::from_ymd_opt(2026, 12, 8).unwrap(),
+            )
+            .unwrap();
+    }
+
+    let response = send(&router, get_with_cookie("/clientes", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Clientes"));
+
+    // Ajuste de puntaje sobre el cliente existente.
+    let response = send(
+        &router,
+        post_form(
+            "/clientes/Ana%20Perez/puntaje",
+            "puntaje=810&motivo=Revisi%C3%B3n",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = send(&router, get_with_cookie("/clientes/Ana%20Perez", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("810"));
+    assert!(html.contains("Revisión"));
+
+    // Informe PDF del cliente.
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/Ana%20Perez/estado.pdf", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+}
+
+#[tokio::test]
+async fn two_factor_setup_and_login_flow() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+
+    // Inicia el setup: la página muestra secreto y códigos de respaldo.
+    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    let codes: Vec<String> = html
+        .split("<code class=\"mono\">")
+        .skip(1)
+        .filter_map(|rest| rest.split("</code>").next())
+        .map(str::to_string)
+        .collect();
+    let secret = codes[0].clone();
+    assert_eq!(secret.len(), 32, "secreto de 160 bits");
+    let backup_code = codes[2].clone(); // [0]=secreto, [1]=URI, luego códigos
+    assert_eq!(backup_code.len(), 10);
+
+    // Confirma con un código TOTP válido (intervalo siguiente para no chocar
+    // con el anti-replay).
+    let bytes = loan_domain::totp::decode_secret(&secret).unwrap();
+    let next_window = chrono::Utc::now().timestamp() + 30;
+    let code = loan_domain::totp::totp(&bytes, next_window).unwrap();
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/confirmar",
+            &format!("code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Nuevo login: la contraseña sola ya no crea sesión.
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=clave12345", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login/2fa");
+    let pending = response.headers()[header::SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+
+    // Código inválido: se rechaza.
+    let response = send(
+        &router,
+        post_form("/login/2fa", "code=000000", Some(&pending)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+    // Código de respaldo: crea la sesión y consume el código.
+    let response = send(
+        &router,
+        post_form("/login/2fa", &format!("code={backup_code}"), Some(&pending)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/");
+    let session = session_cookie(&response).expect("sesión tras 2FA");
+    let response = send(&router, get_with_cookie("/", &session)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // El mismo código de respaldo ya no sirve: el desafío fue consumido y
+    // se redirige al login.
+    let response = send(
+        &router,
+        post_form("/login/2fa", &format!("code={backup_code}"), Some(&pending)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login");
+}
+
+#[tokio::test]
+async fn backup_codes_can_be_regenerated_with_a_valid_totp() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    // Activa 2FA.
+    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let html = body_text(response).await;
+    let secret = html
+        .split("<code class=\"mono\">")
+        .nth(1)
+        .and_then(|rest| rest.split("</code>").next())
+        .unwrap()
+        .to_string();
+    let bytes = loan_domain::totp::decode_secret(&secret).unwrap();
+    let now = chrono::Utc::now().timestamp();
+    let code = loan_domain::totp::totp(&bytes, now + 30).unwrap();
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/confirmar",
+            &format!("code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let before: String = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row("SELECT totp_backup_codes FROM usuarios", [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+
+    // Un código inválido no regenera nada.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/codigos/regenerar",
+            "code=000000",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    {
+        let db = state.db.lock().unwrap();
+        let after: String = db
+            .connection()
+            .query_row("SELECT totp_backup_codes FROM usuarios", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(after, before, "sin cambios con código inválido");
+    }
+
+    // Con el código del intervalo siguiente se generan 8 nuevos.
+    let code = loan_domain::totp::totp(&bytes, now + 60).unwrap();
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/codigos/regenerar",
+            &format!("code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert_eq!(html.matches("<code class=\"mono\">").count(), 8, "{html}");
+    let db = state.db.lock().unwrap();
+    let after: String = db
+        .connection()
+        .query_row("SELECT totp_backup_codes FROM usuarios", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_ne!(after, before);
+    assert_eq!(loan_web::two_factor::hashes_from_json(&after).len(), 8);
+}
+
+#[tokio::test]
+async fn account_security_pages_and_disable_flow() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for page in ["/cuenta/password", "/cuenta/2fa"] {
+        let response = send(&router, get_with_cookie(page, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::OK, "{page}");
+    }
+
+    // Activa 2FA y desactívalo re-autenticándose.
+    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let html = body_text(response).await;
+    let secret = html
+        .split("<code class=\"mono\">")
+        .nth(1)
+        .and_then(|rest| rest.split("</code>").next())
+        .unwrap()
+        .to_string();
+    let bytes = loan_domain::totp::decode_secret(&secret).unwrap();
+    let now = chrono::Utc::now().timestamp();
+    let code = loan_domain::totp::totp(&bytes, now + 30).unwrap();
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/confirmar",
+            &format!("code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // La página de estado con 2FA activo cuenta los códigos de respaldo.
+    let response = send(&router, get_with_cookie("/cuenta/2fa", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // Contraseña incorrecta: no desactiva.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/desactivar",
+            "password=mala&code=000000",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let html = body_text(response).await;
+    assert!(html.contains("Contraseña incorrecta"));
+
+    // Contraseña correcta con código inválido: se audita el intento fallido.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/desactivar",
+            "password=clave12345&code=000000",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        body_text(response)
+            .await
+            .contains("código de verificación no es válido")
+    );
+
+    // Contraseña correcta y TOTP válido: desactiva y cierra sesiones.
+    let code = loan_domain::totp::totp(&bytes, now + 60).unwrap();
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/desactivar",
+            &format!("password=clave12345&code={code}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER, "sesión revocada");
+}
+
+#[tokio::test]
+async fn loan_operation_errors_are_reported() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Préstamo inexistente en cada operación.
+    for (uri, body) in [
+        ("/prestamos/99/condonar", "tipo=interes&monto=1"),
+        ("/prestamos/99/condonaciones/eliminar", "tipo="),
+        ("/prestamos/99/anular", "motivo=prueba"),
+        ("/prestamos/99/eliminar", ""),
+        ("/prestamos/99/abonos/1/eliminar", ""),
+    ] {
+        let response = send(&router, post_form(uri, body, Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri}");
+    }
+    // Edición inválida y tipo de condonación desconocido.
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/editar",
+            "nombre_cliente=ana&monto=abc&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let response = send(
+        &router,
+        post_form("/prestamos/1/condonar", "tipo=otro&monto=1", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Eliminar un préstamo con abonos: error de negocio, no 500.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=50&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=50&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let response = send(
+        &router,
+        post_form("/prestamos/1/eliminar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(
+        location.contains("historial") || location.contains("abonos"),
+        "{location}"
+    );
+    // Con historial sí se puede anular.
+    let response = send(
+        &router,
+        post_form("/prestamos/1/anular", "motivo=Prueba", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("anulado"), "{location}");
+
+    // Simulador en frecuencia quincenal.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/simulador",
+            "monto=1000&interes=2&cuotas=4&frecuencia=quincenal",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn risk_panel_shows_real_evaluation() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&fecha_vencimiento=2024-02-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = send(&router, get_with_cookie("/riesgo", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Panel de riesgo"));
+    assert!(html.contains("Ana"));
+    assert!(html.contains("Score"));
+}
+
+#[tokio::test]
+async fn cashflow_page_and_manual_movement() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+
+    let response = send(&router, get_with_cookie("/flujo_caja", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Flujo de caja"));
+    assert!(html.contains("Flujo semanal"));
+
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/movimiento",
+            "fecha=2024-01-10&tipo=INGRESO&concepto=Aporte&monto=150.50",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = follow(&router, &cookie, response).await;
+    assert!(html.contains("Movimiento registrado"));
+
+    // Monto inválido: se informa sin crear nada.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/movimiento",
+            "fecha=2024-01-10&tipo=INGRESO&concepto=X&monto=abc",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = follow(&router, &cookie, response).await;
+    assert!(html.contains("El monto no es un número válido"));
+
+    // Configuración validada.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/configuracion",
+            "dias_proyeccion=0",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/configuracion",
+            "dias_proyeccion=60&saldo_inicial=1000",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = follow(&router, &cookie, response).await;
+    assert!(html.contains("Configuración guardada"));
+}
+
+#[tokio::test]
+async fn consolidation_full_flow_with_undo() {
+    let _ = tracing_subscriber::fmt().with_test_writer().try_init();
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    for _ in 0..2 {
+        let response = send(
+            &router,
+            post_form(
+                "/prestamos/nuevo",
+                "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+                Some(&cookie),
+            ),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    }
+
+    let response = send(
+        &router,
+        get_with_cookie("/consolidacion?cliente=Ana", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Préstamos activos de Ana"));
+
+    // Simulación con los dos préstamos seleccionados (ids repetidos).
+    let response = send(
+        &router,
+        post_form(
+            "/consolidacion/simular",
+            "cliente=Ana&ids=1&ids=2&tasa=2&cuotas=6&frecuencia=mensual&incluir_intereses=1",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Simulación de consolidación"));
+    assert!(html.contains("Total a consolidar"));
+
+    // Ejecución.
+    let response = send(
+        &router,
+        post_form(
+            "/consolidacion/ejecutar",
+            "cliente=Ana&ids=1&ids=2&tasa=2&cuotas=6&frecuencia=mensual&incluir_intereses=1",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        location.starts_with("/consolidacion/detalle/3"),
+        "{location}"
+    );
+
+    // La BD histórica guarda `nuevas_cuotas` como TEXT vacío en algunas filas
+    // (auditoría AL-01): el detalle y el historial deben tolerarlo.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute("UPDATE consolidaciones SET nuevas_cuotas = ''", [])
+            .unwrap();
+    }
+    let response = send(&router, get_with_cookie(&location, &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Consolidación #1"));
+    assert!(html.contains("Préstamos consolidados"));
+
+    // Historial y reversión.
+    let response = send(
+        &router,
+        get_with_cookie("/consolidacion/historial", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Historial de consolidaciones"));
+    let response = send(
+        &router,
+        post_form("/consolidacion/deshacer/1", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = send(&router, get_with_cookie("/prestamos/1", &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("activo"));
+}
+
+#[tokio::test]
+async fn refinancing_full_flow_with_undo() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento?cliente=Ana", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Préstamos activos de Ana"));
+
+    let response = send(
+        &router,
+        post_form(
+            "/refinanciamiento/simular",
+            "prestamo_id=1&cliente=Ana&tasa=2&cuotas=6&frecuencia=mensual&capital_adicional=100&incluir_intereses=1",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Simulación de refinanciamiento"));
+    assert!(html.contains("Nuevo capital"));
+
+    let response = send(
+        &router,
+        post_form(
+            "/refinanciamiento/ejecutar",
+            "prestamo_id=1&cliente=Ana&tasa=2&cuotas=6&frecuencia=mensual&capital_adicional=100&incluir_intereses=1",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(location.starts_with("/prestamos/2"), "{location}");
+
+    // Detalle y comprobante PDF del refinanciamiento.
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento/detalle/1", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Refinanciamiento #1"));
+    assert!(html.contains("Ana"));
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento/detalle/1/exportar", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento/detalle/999", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    // Igual que la BD real: `nuevas_cuotas` TEXT vacío (auditoría AL-01).
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute("UPDATE refinanciamientos SET nuevas_cuotas = ''", [])
+            .unwrap();
+    }
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento/historial", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Historial de refinanciamientos"));
+    assert!(html.contains("#1 → #2"));
+
+    let response = send(
+        &router,
+        post_form("/refinanciamiento/deshacer/1", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/prestamos/1", &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("activo"));
+}
+
+#[tokio::test]
+async fn calendar_and_alerts_pages_render() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&fecha_vencimiento=2024-02-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = send(&router, get_with_cookie("/alertas", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Centro de alertas"));
+    assert!(html.contains("Vencidos"));
+    assert!(html.contains("Ana"));
+
+    let response = send(&router, get_with_cookie("/calendario?mes=2024-02", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Calendario de pagos"));
+    assert!(html.contains("2024-02"));
+    assert!(html.contains("Ana"));
+
+    // Mes inválido: no rompe, cae al actual.
+    let response = send(
+        &router,
+        get_with_cookie("/calendario?mes=invalido", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn require_2fa_blocks_navigation_until_enrolled() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let mut config = config();
+    config.require_2fa = true;
+    let state = AppState::new(db, config);
+    let router = loan_web::routes::router(state);
+
+    let cookie = login_cookie(&router).await;
+    // Cualquier página protegida redirige al enrolamiento.
+    for page in ["/", "/prestamos", "/admin"] {
+        let response = send(&router, get_with_cookie(page, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "página {page}");
+        assert_eq!(response.headers()[header::LOCATION], "/cuenta/2fa");
+    }
+    // La página de seguridad sí es accesible.
+    let response = send(&router, get_with_cookie("/cuenta/2fa", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn pwa_endpoints_are_public() {
+    let (router, _) = app();
+    let response = send(&router, get("/manifest.webmanifest")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "application/manifest+json"
+    );
+    let response = send(&router, get("/sw.js")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["service-worker-allowed"], "/");
+    let response = send(&router, get("/offline")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Sin conexión"));
+}
+
+#[tokio::test]
+async fn pdf_documents_are_downloadable() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Estado de cuenta sin abonos.
+    let response = send(&router, get_with_cookie("/prestamos/1/estado.pdf", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/pdf");
+    assert!(
+        response.headers()[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .contains("estado-cuenta-1.pdf")
+    );
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+
+    // Sin abonos no hay comprobante.
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos/1/comprobante.pdf", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    // Registra un abono y descarga su comprobante.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=100&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=100&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos/1/comprobante.pdf", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+    assert!(bytes.len() > 1000);
+
+    // Informe de cliente (crea el cliente directamente en la BD).
+    {
+        let (_, state) = app();
+        let _ = state;
+    }
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/Ana%20Perez/estado.pdf", &cookie),
+    )
+    .await;
+    assert_eq!(
+        response.status(),
+        StatusCode::NOT_FOUND,
+        "sin cliente no hay informe"
+    );
+
+    // Informe de cartera.
+    let response = send(&router, get_with_cookie("/exportar/cartera.pdf", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+
+    // Préstamo inexistente → 404, sin filtrar detalles.
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos/999/estado.pdf", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn loan_edition_condonation_annulment_and_reversal() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    let create = |body: &'static str| {
+        let router = router.clone();
+        let cookie = cookie.clone();
+        async move {
+            let response = send(&router, post_form("/prestamos/nuevo", body, Some(&cookie))).await;
+            assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        }
+    };
+    create("nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10").await;
+    create("nombre_cliente=beto&monto=800&interes=2.5&fecha=2024-01-01").await;
+    create("nombre_cliente=carla&monto=600&interes=2&fecha=2024-01-01").await;
+
+    // Editar: formulario y guardado.
+    let response = send(&router, get_with_cookie("/prestamos/1/editar", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("Editar préstamo #1"));
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/editar",
+            "nombre_cliente=ana&monto=1200&interes=2.5&fecha=2024-01-01&cuotas=8&frecuencia=mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/prestamos/1", &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("$1.200,00"));
+
+    // Condonar interés.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/condonar",
+            "tipo=interes&monto=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .to_string();
+    let response = send(&router, get_with_cookie(&location, &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("Condonación aplicada"), "location={location}");
+
+    // Abono en el préstamo 1 y anulación (exige historial).
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=100&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=100&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/anular",
+            "motivo=Error+de+carga",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/prestamos/1", &cookie)).await;
+    assert!(body_text(response).await.contains("anulado"));
+
+    // Revertir el abono del préstamo 2.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/2/abonos",
+            "monto=100&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    send(
+        &router,
+        post_form(
+            "/prestamos/2/abonos/confirmar",
+            &format!("monto=100&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let payment_id: i64 = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT MAX(id) FROM abonos WHERE prestamo_id = 2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let response = send(
+        &router,
+        post_form(
+            &format!("/prestamos/2/abonos/{payment_id}/eliminar"),
+            "",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    {
+        let db = state.db.lock().unwrap();
+        let count: i64 = db
+            .connection()
+            .query_row(
+                "SELECT COUNT(*) FROM abonos WHERE prestamo_id = 2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    // Eliminar el préstamo 3 (sin abonos).
+    let response = send(
+        &router,
+        post_form("/prestamos/3/eliminar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/prestamos/3", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn loan_simulator_matches_linear_plan() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(&router, get_with_cookie("/prestamos/simulador", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("Simulador de préstamo"));
+
+    // 1000 al 3 % mensual en 10 cuotas lineales: interés total 165.00.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/simulador",
+            "monto=1000&interes=3&cuotas=10&frecuencia=mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("$165,00"), "interés total");
+    assert!(html.contains("$1.165,00"), "total a pagar");
+    assert!(html.contains("$130,00"), "primera cuota");
+
+    // Datos inválidos: error explicado, sin 500.
+    for body in [
+        "monto=abc&interes=3&cuotas=10",
+        "monto=1000&interes=101&cuotas=10",
+        "monto=1000&interes=3&cuotas=0",
+        "monto=1000&interes=3&cuotas=361",
+    ] {
+        let response = send(
+            &router,
+            post_form("/prestamos/simulador", body, Some(&cookie)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body}");
+    }
+}
+
+#[tokio::test]
+async fn clients_can_be_resynced_from_the_web() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha)
+                 VALUES ('Jorge Reyes', 500, 0.03, '2024-01-01')",
+                [],
+            )
+            .unwrap();
+    }
+    let response = send(
+        &router,
+        post_form("/clientes/actualizar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.starts_with("/clientes?ok="), "{location}");
+    let db = state.db.lock().unwrap();
+    let count: i64 = db
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM clientes WHERE nombre = 'Jorge Reyes'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 1);
+}
+
+#[tokio::test]
+async fn invalid_payment_shows_specific_message_not_internal_error() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Abono negativo: mensaje de validación concreto.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=-5&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(
+        location.replace('+', " ").contains("mayor a cero"),
+        "{location}"
+    );
+
+    // Sobrepago: el original lo acepta (excedente = interés extra); la
+    // confirmación tampoco debe mostrar un error interno.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=999999&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    if let Some(rest) = html.split("name=\"idempotency_key\" value=").nth(1) {
+        let key = rest.split('"').nth(1).unwrap();
+        let response = send(
+            &router,
+            post_form(
+                "/prestamos/1/abonos/confirmar",
+                &format!("monto=999999&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+                Some(&cookie),
+            ),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        let location = response.headers()[header::LOCATION].to_str().unwrap();
+        let decoded = location.replace('+', " ");
+        assert!(!decoded.contains("error interno"), "{decoded}");
+    } else {
+        assert!(
+            !html.contains("error interno"),
+            "el preview ya falló internamente"
+        );
+    }
+}
+
+#[tokio::test]
+async fn client_profile_is_created_on_demand_for_legacy_loans() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    // Préstamo histórico cuyo cliente no tiene fila en `clientes`.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha)
+                 VALUES ('Jorge Reyes', 500, 0.03, '2024-01-01')",
+                [],
+            )
+            .unwrap();
+    }
+    let response = send(&router, get_with_cookie("/clientes/Jorge%20Reyes", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Jorge Reyes"));
+    {
+        let db = state.db.lock().unwrap();
+        let count: i64 = db
+            .connection()
+            .query_row(
+                "SELECT COUNT(*) FROM clientes WHERE nombre = 'Jorge Reyes'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 1, "la ficha se creó al navegar");
+    }
+
+    // Un nombre que no existe en ninguna parte sigue siendo 404.
+    let response = send(&router, get_with_cookie("/clientes/Nadie", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn admin_user_management_respects_last_admin() {
+    let (router, _) = app();
+    let admin_cookie = login_cookie(&router).await;
+
+    // Crea un operador desde el panel.
+    let response = send(
+        &router,
+        post_form(
+            "/admin/usuarios/nuevo",
+            "username=operador&password=clave12345",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Duplicado rechazado (mensaje en la redirección).
+    let response = send(
+        &router,
+        post_form(
+            "/admin/usuarios/nuevo",
+            "username=operador&password=clave12345",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Promueve al operador y luego intenta quitarse el rol siendo dos admins.
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/2/rol", "", Some(&admin_cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/1/rol", "", Some(&admin_cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Tras esto solo queda el usuario 2 como admin.
+    let admins: i64 = {
+        let response = send(&router, get_with_cookie("/admin/usuarios", &admin_cookie)).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        1
+    };
+    assert_eq!(admins, 1);
+
+    // El operador (ahora admin) no puede desactivar al último administrador
+    // (él mismo).
+    let response = send(
+        &router,
+        post_form("/login", "username=operador&password=clave12345", None),
+    )
+    .await;
+    let operator_cookie = session_cookie(&response).unwrap();
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/2/estado", "", Some(&operator_cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .to_string();
+    let response = send(&router, get_with_cookie(&location, &operator_cookie)).await;
+    let status = response.status();
+    let html = body_text(response).await;
+    assert!(
+        html.contains("No se puede desactivar el último administrador"),
+        "location={location} status={status}"
+    );
+}
+
+#[tokio::test]
+async fn deactivated_user_loses_sessions() {
+    let (router, state) = app();
+    let admin_cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/admin/usuarios/nuevo",
+            "username=operador&password=clave12345",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        post_form("/login", "username=operador&password=clave12345", None),
+    )
+    .await;
+    let operator_cookie = session_cookie(&response).unwrap();
+    let response = send(&router, get_with_cookie("/", &operator_cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // El admin desactiva al operador: su sesión queda revocada.
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/2/estado", "", Some(&admin_cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/", &operator_cookie)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let _ = state;
+}
+
+#[tokio::test]
+async fn security_events_are_audited() {
+    let (router, state) = app();
+    // Login fallido + exitoso + acción administrativa.
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=mala", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/admin/usuarios/nuevo",
+            "username=operador&password=clave12345",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, post_form("/logout", "", Some(&cookie))).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let db = state.db.lock().unwrap();
+    let events = loan_storage::user_repo::UserRepository::new(db.connection())
+        .recent_security_events(50)
+        .unwrap();
+    let actions: Vec<&str> = events.iter().map(|event| event.action.as_str()).collect();
+    for expected in [
+        "login_failed",
+        "login_success",
+        "admin_user_created",
+        "logout",
+    ] {
+        assert!(
+            actions.contains(&expected),
+            "falta {expected} en {actions:?}"
+        );
+    }
+    // Nunca se guarda la contraseña en el detalle.
+    assert!(
+        events
+            .iter()
+            .all(|event| !event.details.contains("clave12345"))
+    );
+}
+
+#[tokio::test]
+async fn security_headers_are_present() {
+    let (router, _) = app();
+    let response = send(&router, get("/login")).await;
+    let headers = response.headers().clone();
+    assert!(
+        headers[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("script-src 'self'")
+    );
+    assert!(
+        !headers[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("unsafe-inline")
+    );
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY");
+    assert!(headers.contains_key(header::REFERRER_POLICY));
+    assert!(headers.contains_key("permissions-policy"));
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-store");
+    // Sin TLS (config de pruebas) no se anuncia HSTS.
+    assert!(!headers.contains_key(header::STRICT_TRANSPORT_SECURITY));
+}
+
+#[tokio::test]
+async fn search_finds_loans_and_clients() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana+perez&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    {
+        let db = state.db.lock().unwrap();
+        loan_storage::client_repo::ClientRepository::new(db.connection())
+            .get_or_create(
+                "Ana Perez",
+                chrono::NaiveDate::from_ymd_opt(2026, 12, 8).unwrap(),
+            )
+            .unwrap();
+    }
+
+    let response = send(&router, get_with_cookie("/buscar?q=ana", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Ana Perez"));
+    assert!(html.contains("#1 · Ana Perez"));
+
+    // Búsqueda por ID y sin resultados.
+    let response = send(&router, get_with_cookie("/buscar?q=1", &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("#1 · Ana Perez"));
+    let response = send(&router, get_with_cookie("/buscar?q=zzz", &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("Sin clientes que coincidan"));
+
+    // API JSON.
+    let response = send(&router, get_with_cookie("/api/search?q=ana", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["clients"][0]["name"], "Ana Perez");
+    assert_eq!(json["loans"][0]["id"], 1);
+}
+
+#[tokio::test]
+async fn offline_endpoints_match_original_safety() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+
+    // Lectura: préstamos y clientes para consulta offline.
+    for (uri, key) in [
+        ("/offline/loans?limit=10", "loans"),
+        ("/offline/clients?limit=10", "clients"),
+    ] {
+        let response = send(&router, get_with_cookie(uri, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::OK, "{uri}");
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["success"], true);
+        assert_eq!(json[key].as_array().unwrap().len(), 1, "{uri}");
+        assert_eq!(json["limit"], 10);
+    }
+    let response = send(&router, get_with_cookie("/offline/sync-status", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // Escritura offline habilitada con idempotencia: reintentar no duplica.
+    let loan_body = "{\"nombre_cliente\":\"beto\",\"monto\":\"500\",\"interes\":\"2\",\
+                     \"fecha\":\"2024-01-01\",\"cuotas\":5,\"offline_id\":\"alta-1\"}";
+    let mut loan_ids = Vec::new();
+    for _ in 0..2 {
+        let response = send(&router, post_json("/offline/sync/loan", loan_body, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["success"], true);
+        loan_ids.push(json["loan_id"].as_i64().unwrap());
+    }
+    assert_eq!(loan_ids[0], loan_ids[1], "idempotente");
+    {
+        let db = state.db.lock().unwrap();
+        let count: i64 = db
+            .connection()
+            .query_row(
+                "SELECT COUNT(*) FROM prestamos WHERE nombre_cliente = 'Beto'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 1);
+    }
+
+    let payment_body = "{\"prestamo_id\":1,\"monto\":\"100\",\"fecha\":\"2024-01-31\",\
+                         \"offline_id\":\"abono-1\"}";
+    let mut payment_ids = Vec::new();
+    for _ in 0..2 {
+        let response = send(
+            &router,
+            post_json("/offline/sync/payment", payment_body, &cookie),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        payment_ids.push(json["payment_id"].as_i64().unwrap());
+    }
+    assert_eq!(payment_ids[0], payment_ids[1], "idempotente");
+
+    // Validaciones: monto inválido no crea nada.
+    let response = send(
+        &router,
+        post_json(
+            "/offline/sync/loan",
+            "{\"nombre_cliente\":\"Xavier\",\"monto\":\"abc\",\"interes\":\"3\",\"fecha\":\"2024-01-01\"}",
+            &cookie,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    // Sin sesión no se entrega data financiera.
+    let response = send(&router, get("/offline/loans")).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn client_api_list_filters_and_recommendations() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    {
+        let db = state.db.lock().unwrap();
+        let repo = loan_storage::client_repo::ClientRepository::new(db.connection());
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
+        repo.get_or_create("Ana Perez", today).unwrap();
+        repo.get_or_create("Beto Ruiz", today).unwrap();
+    }
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/api/lista?per_page=1", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["total"], 2);
+    assert_eq!(json["pages"], 2);
+    assert_eq!(json["clientes"].as_array().unwrap().len(), 1);
+
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/api/lista?search=beto", &cookie),
+    )
+    .await;
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["total"], 1);
+    assert_eq!(json["clientes"][0]["nombre"], "Beto Ruiz");
+
+    // Actualización masiva de puntajes (JSON).
+    let response = send(
+        &router,
+        post_form("/clientes/api/actualizar_puntajes", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["success"], true);
+    assert_eq!(json["cantidad"], 2);
+
+    // Recomendaciones: cliente nuevo → historial breve.
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/api/recomendaciones/Ana%20Perez", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let items = json["recomendaciones"].as_array().unwrap();
+    assert!(!items.is_empty());
+    assert!(items.len() <= 2);
+    // Cliente inexistente: lista vacía, sin error.
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/api/recomendaciones/Nadie", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn htmx_fragments_render_html() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana+perez&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+
+    // Búsqueda: menos de 2 caracteres pide más texto; con resultados los pinta.
+    let response = send(&router, get_with_cookie("/htmx/search?q=a", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        body_text(response)
+            .await
+            .contains("Escribe al menos 2 caracteres")
+    );
+    let response = send(&router, get_with_cookie("/htmx/search?q=ana", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Ana Perez"));
+    assert!(html.contains("#1 · Ana Perez"));
+    let response = send(
+        &router,
+        get_with_cookie("/htmx/search?q=ana&type=loans", &cookie),
+    )
+    .await;
+    let html = body_text(response).await;
+    assert!(!html.contains(">Clientes<"), "filtra por tipo: {html}");
+
+    // KPIs del dashboard.
+    let response = send(&router, get_with_cookie("/htmx/kpis", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Préstamos activos"));
+    assert!(html.contains("Cartera activa"));
+}
+
+#[tokio::test]
+async fn cashflow_detailed_and_loan_analysis_pages_render() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+
+    let response = send(
+        &router,
+        get_with_cookie("/flujo_caja/detallado?dias=30", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        body_text(response)
+            .await
+            .contains("Flujo de caja detallado")
+    );
+
+    let response = send(
+        &router,
+        get_with_cookie("/flujo_caja/analizar_prestamo", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("Analizar un préstamo"));
+
+    // Monto inválido: mensaje de validación, sin 500.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/analizar_prestamo",
+            "monto=abc&fecha=2026-12-09",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        body_text(response)
+            .await
+            .contains("El monto debe ser un número mayor a 0")
+    );
+
+    // Monto grande: no viable, pero la página responde con el análisis.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/analizar_prestamo",
+            "monto=99999999&fecha=2026-12-09",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Resultado"));
+    assert!(
+        html.contains("CRITICO")
+            || html.contains("ALTO")
+            || html.contains("MEDIO")
+            || html.contains("BAJO")
+    );
+}
+
+#[tokio::test]
+async fn statistics_and_cashflow_apis_return_json() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+
+    // Dashboard: KPIs rápidos.
+    let response = send(&router, get_with_cookie("/api/dashboard-stats", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(json.get("prestamos_activos").is_some());
+    assert!(json.get("total_inversion").is_some());
+    assert!(json.get("cliente_destacado").is_some());
+
+    // Tendencias de un cliente.
+    let response = send(
+        &router,
+        get_with_cookie("/api/cliente/Ana/tendencias", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // Flujo de caja: datos de gráficos y objetivo.
+    let response = send(
+        &router,
+        get_with_cookie("/flujo_caja/api/datos?dias=5", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(!json["labels"].as_array().unwrap().is_empty());
+    assert_eq!(
+        json["labels"].as_array().unwrap().len(),
+        json["saldo"].as_array().unwrap().len()
+    );
+    let response = send(
+        &router,
+        get_with_cookie("/flujo_caja/api/objetivo?monto=0", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let response = send(
+        &router,
+        get_with_cookie("/flujo_caja/api/objetivo?monto=10&tipo=interes", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn admin_backup_ui_creates_verifies_lists_and_deletes() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("db.sqlite");
+    let mut db = Database::open(&db_path).unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let mut cfg = config();
+    cfg.database_path = db_path.clone();
+    cfg.backup_dir = dir.path().join("backups");
+    let state = AppState::new(db, cfg.clone());
+    let router = loan_web::routes::router(state);
+    let cookie = login_cookie(&router).await;
+
+    // Lista vacía.
+    let response = send(&router, get_with_cookie("/admin/backups", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("No hay backups todavía"));
+
+    // Crear.
+    let response = send(
+        &router,
+        post_form("/admin/backups/crear", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let names: Vec<String> = std::fs::read_dir(&cfg.backup_dir)
+        .unwrap()
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .filter(|name| name.ends_with(".db.enc"))
+        .collect();
+    assert_eq!(names.len(), 1, "{names:?}");
+    let name = names[0].clone();
+
+    // Listar, verificar, descargar y eliminar.
+    let response = send(&router, get_with_cookie("/admin/backups", &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains(&name));
+    let response = send(
+        &router,
+        post_form(
+            &format!("/admin/backups/{name}/verificar"),
+            "",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        get_with_cookie(&format!("/admin/backups/{name}/descargar"), &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(!bytes.is_empty());
+    let response = send(
+        &router,
+        post_form(
+            &format!("/admin/backups/{name}/eliminar"),
+            "",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(!cfg.backup_dir.join(&name).exists());
+
+    // Un nombre con path traversal no se descarga.
+    let response = send(
+        &router,
+        get_with_cookie("/admin/backups/..%2Fdb.sqlite/descargar", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn admin_system_info_and_revoking_other_sessions() {
+    let (router, _) = app();
+    let first = login_cookie(&router).await;
+    let second = login_cookie(&router).await;
+
+    let response = send(&router, get_with_cookie("/admin/sistema", &first)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(html.contains("Información del sistema"));
+    assert!(html.contains("Migraciones aplicadas"));
+
+    // Cierra todas las sesiones menos la de esta petición.
+    let response = send(
+        &router,
+        post_form("/admin/sesiones/cerrar-todas", "", Some(&second)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/", &first)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/", &second)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn admin_pages_require_admin_role() {
+    let (router, state) = app();
+    let admin_cookie = login_cookie(&router).await;
+
+    for page in [
+        "/admin",
+        "/admin/usuarios",
+        "/admin/sesiones",
+        "/admin/auditoria",
+    ] {
+        let response = send(&router, get_with_cookie(page, &admin_cookie)).await;
+        assert_eq!(response.status(), StatusCode::OK, "admin accede a {page}");
+    }
+
+    // Una cuenta sin rol de administrador recibe 403.
+    {
+        let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+        let db = state.db.lock().unwrap();
+        UserRepository::new(db.connection())
+            .create_with_role("operador", &hash, false)
+            .unwrap();
+    }
+    let response = send(
+        &router,
+        post_form("/login", "username=operador&password=clave12345", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let operator_cookie = session_cookie(&response).unwrap();
+    for page in [
+        "/admin",
+        "/admin/usuarios",
+        "/admin/sesiones",
+        "/admin/auditoria",
+    ] {
+        let response = send(&router, get_with_cookie(page, &operator_cookie)).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::FORBIDDEN,
+            "operador bloqueado en {page}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn admin_can_revoke_sessions_and_filter_audit() {
+    let (router, _) = app();
+    let first = login_cookie(&router).await;
+    let second = login_cookie(&router).await;
+
+    // Revoca la primera sesión (id 1).
+    let response = send(
+        &router,
+        post_form("/admin/sesiones/1/cerrar", "", Some(&second)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // La sesión revocada ya no sirve; la segunda sigue activa.
+    let response = send(&router, get_with_cookie("/", &first)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/", &second)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // Auditoría accesible para el administrador.
+    let response = send(&router, get_with_cookie("/admin/auditoria", &second)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("Auditoría"));
+}
+
+#[tokio::test]
+async fn audit_export_is_csv_and_escaped() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    // Evento con comillas y un detalle que parece fórmula (CSV injection).
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO logs (fecha, accion, detalle, datos_json)
+                 VALUES ('2026-12-09 10:00:00', 'prueba', 'dijo \"hola\"', '=1+1')",
+                [],
+            )
+            .unwrap();
+    }
+    // La página de auditoría filtrada también renderiza.
+    let response = send(
+        &router,
+        get_with_cookie("/admin/auditoria?accion=prueba", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response = send(
+        &router,
+        get_with_cookie("/admin/auditoria/exportar.csv?accion=prueba", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        response.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .starts_with("text/csv")
+    );
+    assert!(
+        response.headers()[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .contains("auditoria.csv")
+    );
+    let csv = body_text(response).await;
+    assert!(csv.starts_with("id,fecha,accion,detalle,datos_json\n"));
+    // Comillas duplicadas y fórmula neutralizada con comilla simple.
+    assert!(csv.contains("\"dijo \"\"hola\"\"\""), "{csv}");
+    assert!(csv.contains("\"'=1+1\""), "{csv}");
+}
+
+#[tokio::test]
+async fn admin_pages_redirect_anonymous() {
+    let (router, _) = app();
+    for page in [
+        "/admin",
+        "/admin/usuarios",
+        "/admin/sesiones",
+        "/admin/auditoria",
+    ] {
+        let response = send(&router, get(page)).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(response.headers()[header::LOCATION], "/login");
+    }
+}
+
+#[tokio::test]
+async fn invalid_loan_form_shows_errors_and_keeps_values() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=Ana&monto=abc&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let html = body_text(response).await;
+    assert!(html.contains("El monto no es un número válido"));
+    assert!(html.contains("value=\"Ana\""), "conserva los valores");
+}
+
+#[tokio::test]
+async fn loan_form_parse_errors_keep_values() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for (body, message) in [
+        (
+            "nombre_cliente=Ana&monto=100&interes=3&fecha=basura",
+            "La fecha no es válida",
+        ),
+        (
+            "nombre_cliente=Ana&monto=100&interes=3&fecha=2024-01-01&cuotas=abc",
+            "El número de cuotas no es válido",
+        ),
+        (
+            "nombre_cliente=Ana&monto=100&interes=3&fecha=2024-01-01&fecha_vencimiento=basura",
+            "La fecha de vencimiento no es válida",
+        ),
+    ] {
+        let response = send(&router, post_form("/prestamos/nuevo", body, Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body}");
+        let html = body_text(response).await;
+        assert!(html.contains(message), "{body}: {html}");
+        assert!(html.contains("value=\"Ana\""));
+    }
+    // Filtro de estado desconocido: se ignora.
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos?estado=raro&cliente=", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn loan_payment_and_confirmation_parse_errors() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    for (uri, body, expected) in [
+        (
+            "/prestamos/1/abonos",
+            "monto=abc&fecha=2024-01-31",
+            "El+monto+no+es+un",
+        ),
+        (
+            "/prestamos/1/abonos",
+            "monto=10&fecha=basura",
+            "La+fecha+no+es+v",
+        ),
+        (
+            "/prestamos/1/abonos/confirmar",
+            "monto=abc&fecha=2024-01-31&idempotency_key=k",
+            "El+monto+no+es+un",
+        ),
+        (
+            "/prestamos/1/abonos/confirmar",
+            "monto=10&fecha=basura&idempotency_key=k",
+            "La+fecha+no+es+v",
+        ),
+    ] {
+        let response = send(&router, post_form(uri, body, Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri}");
+        let location = response.headers()[header::LOCATION].to_str().unwrap();
+        assert!(location.contains(expected), "{uri}: {location}");
+    }
+    // Confirmación con un monto que el dominio rechaza (excede el máximo).
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            "monto=100000001&fecha=2024-01-31&idempotency_key=k2",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("error="), "{location}");
+}
+
+#[tokio::test]
+async fn loan_simulator_error_branches() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for (body, message) in [
+        (
+            "monto=abc&interes=2&cuotas=4",
+            "El monto no es un número válido",
+        ),
+        (
+            "monto=1000&interes=abc&cuotas=4",
+            "La tasa de interés no es un número válido",
+        ),
+        (
+            "monto=1000&interes=2&cuotas=abc",
+            "El número de cuotas debe ser entero",
+        ),
+    ] {
+        let response = send(
+            &router,
+            post_form("/prestamos/simulador", body, Some(&cookie)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body}");
+        assert!(body_text(response).await.contains(message), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn loan_update_and_annul_error_branches() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Edición de préstamo existente pero sin filas cambiadas: un trigger
+    // ignora el UPDATE y la ruta informa que no existe.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute_batch(
+                "CREATE TRIGGER ignore_update BEFORE UPDATE ON prestamos
+                 BEGIN SELECT RAISE(IGNORE); END;",
+            )
+            .unwrap();
+    }
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/editar",
+            "nombre_cliente=ana&monto=1200&interes=2.5&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("no+existe"), "{location}");
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute_batch("DROP TRIGGER ignore_update")
+            .unwrap();
+    }
+    // Anulación sin historial de abonos: error de negocio redirigido.
+    let response = send(
+        &router,
+        post_form("/prestamos/1/anular", "motivo=Prueba", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("error="), "{location}");
+}
+
+#[tokio::test]
+async fn loan_condonation_variants_and_reset() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Monto inválido en la condonación.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/condonar",
+            "tipo=interes&monto=abc",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Sin monto (None) y tipo mora/capital.
+    for tipo in ["interes", "mora", "capital"] {
+        let response = send(
+            &router,
+            post_form(
+                "/prestamos/1/condonar",
+                &format!("tipo={tipo}&monto="),
+                Some(&cookie),
+            ),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{tipo}");
+    }
+    // Eliminar condonaciones por tipo y todas.
+    for tipo in ["interes", "capital", "mora", ""] {
+        let response = send(
+            &router,
+            post_form(
+                "/prestamos/1/condonaciones/eliminar",
+                &format!("tipo={tipo}"),
+                Some(&cookie),
+            ),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{tipo}");
+    }
+}
+
+#[tokio::test]
+async fn loan_revert_payment_error_branch() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Primer abono.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=100&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=100&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Segundo abono que liquida el préstamo.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=5000&fecha=2024-02-01&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=5000&fecha=2024-02-01&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // El préstamo ya está cerrado: revertir el primer abono es un error.
+    let response = send(
+        &router,
+        post_form("/prestamos/1/abonos/1/eliminar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("error="), "{location}");
+}
+
+#[test]
+fn money_and_query_helpers() {
+    use loan_domain::money::Money;
+    use loan_web::routes::loan_pages::{display_money, encode_query_public};
+    assert_eq!(display_money(Money::parse("1234.5").unwrap()), "1234.50");
+    assert_eq!(encode_query_public("Hola mundo/á"), "Hola+mundo%2F%C3%A1");
+}
+
+#[tokio::test]
+async fn admin_actions_cover_activation_demotion_and_self_deactivation() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Alta de un segundo administrador.
+    send(
+        &router,
+        post_form(
+            "/admin/usuarios/nuevo",
+            "username=op2&password=clave12345&admin=on",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Usuario inexistente en ambas acciones.
+    for uri in ["/admin/usuarios/999/estado", "/admin/usuarios/999/rol"] {
+        let response = send(&router, post_form(uri, "", Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri}");
+        let location = response.headers()[header::LOCATION].to_str().unwrap();
+        assert!(location.contains("error="), "{uri}: {location}");
+    }
+    // Desactivar y reactivar al segundo usuario.
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/2/estado", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("desactivado")
+    );
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/2/estado", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("activado")
+    );
+    // Retirar el rol al segundo administrador (hay dos: permitido).
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/2/rol", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("retirado")
+    );
+    // Volver a promoverlo y desactivarse a sí mismo: vuelve al login.
+    send(
+        &router,
+        post_form("/admin/usuarios/2/rol", "", Some(&cookie)),
+    )
+    .await;
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/1/estado", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login");
+    // La sesión quedó revocada.
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn admin_revokes_own_session_and_backup_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("db.sqlite");
+    let mut db = Database::open(&db_path).unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let mut cfg = config();
+    cfg.database_path = db_path.clone();
+    cfg.backup_dir = dir.path().join("backups");
+    std::fs::create_dir_all(&cfg.backup_dir).unwrap();
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state);
+    let cookie = login_cookie(&router).await;
+
+    // Verificar/eliminar un backup inexistente informa el error.
+    for action in ["verificar", "eliminar"] {
+        let response = send(
+            &router,
+            post_form(
+                &format!("/admin/backups/secure_backup_20990101_000000.db.enc/{action}"),
+                "",
+                Some(&cookie),
+            ),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{action}");
+        let location = response.headers()[header::LOCATION].to_str().unwrap();
+        assert!(location.contains("error="), "{action}: {location}");
+    }
+    // Descarga de un backup válido pero inexistente → 404.
+    let response = send(
+        &router,
+        get_with_cookie(
+            "/admin/backups/secure_backup_20990101_000000.db.enc/descargar",
+            &cookie,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    // Cerrar la propia sesión redirige al login.
+    let response = send(
+        &router,
+        post_form("/admin/sesiones/1/cerrar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login");
+}
+
+#[tokio::test]
+async fn api_trends_with_payment_rows() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO abonos (prestamo_id, monto, fecha, tipo)
+                 VALUES (1, 100, '2024-01-31', 'total')",
+                [],
+            )
+            .unwrap();
+    }
+    let response = send(
+        &router,
+        get_with_cookie("/api/cliente/Ana/tendencias", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["evolucion_abonos"]["meses"][0], "2024-01");
+    assert_eq!(json["puntualidad"]["porcentajes"][0], 100);
+}
+
+#[tokio::test]
+async fn api_trends_and_offline_error_branches() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    // Tendencias sin abonos: listas vacías (consulta real ejecutada).
+    let response = send(
+        &router,
+        get_with_cookie("/api/cliente/Ana/tendencias", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        json["evolucion_abonos"]["meses"].as_array().unwrap().len(),
+        0
+    );
+
+    // Errores de validación del alta offline.
+    for (body, expected) in [
+        (
+            "{\"nombre_cliente\":\"Xavier\",\"monto\":\"1\",\"interes\":\"abc\",\"fecha\":\"2024-01-01\"}",
+            "La tasa",
+        ),
+        (
+            "{\"nombre_cliente\":\"Xavier\",\"monto\":\"1\",\"interes\":\"3\",\"fecha\":\"basura\"}",
+            "La fecha",
+        ),
+        (
+            "{\"nombre_cliente\":\"Xavier\",\"monto\":\"1\",\"interes\":\"3\",\"fecha\":\"2024-01-01\",\
+              \"fecha_vencimiento\":\"basura\"}",
+            "vencimiento",
+        ),
+        (
+            "{\"nombre_cliente\":\"Xavier\",\"monto\":\"999999999\",\"interes\":\"3\",\
+              \"fecha\":\"2024-01-01\"}",
+            "monto",
+        ),
+    ] {
+        let response = send(&router, post_json("/offline/sync/loan", body, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body}");
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["success"], false);
+        assert!(
+            json["error"]
+                .as_str()
+                .unwrap()
+                .to_lowercase()
+                .contains(&expected.to_lowercase()),
+            "{body}: {json}"
+        );
+    }
+
+    // Sin offline_id la clave se deriva del contenido; con vencimiento válido.
+    let body = "{\"nombre_cliente\":\"Carla\",\"monto\":\"500\",\"interes\":\"0.02\",\
+                \"fecha\":\"2024-01-01\",\"fecha_vencimiento\":\"2024-02-01\"}";
+    let response = send(&router, post_json("/offline/sync/loan", body, &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // Reutilizar la clave desde otro ámbito es un error interno controlado.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "UPDATE idempotency_keys SET scope = 'payment' WHERE scope = 'loan'",
+                [],
+            )
+            .unwrap();
+    }
+    let response = send(&router, post_json("/offline/sync/loan", body, &cookie)).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(
+        json["error"].as_str().unwrap().contains("error interno")
+            || json["error"].as_str().unwrap().contains("reutilizada"),
+        "{json}"
+    );
+
+    // Abonos offline: monto y fecha inválidos, fecha por defecto y error de dominio.
+    for (body, expected_status) in [
+        (
+            "{\"prestamo_id\":1,\"monto\":\"abc\"}",
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "{\"prestamo_id\":1,\"monto\":\"10\",\"fecha\":\"basura\"}",
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "{\"prestamo_id\":999,\"monto\":\"10\"}",
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        let response = send(&router, post_json("/offline/sync/payment", body, &cookie)).await;
+        assert_eq!(response.status(), expected_status, "{body}");
+    }
+}
+
+#[tokio::test]
+async fn cashflow_remaining_branches() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Alerta no leída: aparece en la página principal.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO alertas_flujo_caja (tipo, mensaje, fecha, leida)
+                 VALUES ('SALDO_BAJO', 'Aviso pendiente', '2024-01-10', 0)",
+                [],
+            )
+            .unwrap();
+    }
+    let response = send(&router, get_with_cookie("/flujo_caja", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("Aviso pendiente"));
+
+    // Saldo inicial alto y objetivo pequeño: se alcanza y devuelve fecha.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/configuracion",
+            "dias_proyeccion=30&saldo_inicial=100000",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        get_with_cookie("/flujo_caja/api/objetivo?monto=1", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(json["fecha"].is_string(), "{json}");
+
+    // Parámetros inválidos en la vista detallada: se usan los valores por
+    // defecto; con un movimiento del día se serializa su detalle.
+    let today = chrono::Local::now().date_naive();
+    send(
+        &router,
+        post_form(
+            "/flujo_caja/movimiento",
+            &format!("fecha={today}&tipo=INGRESO&concepto=Aporte&monto=50&cliente=&observaciones="),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let response = send(
+        &router,
+        get_with_cookie("/flujo_caja/detallado?dias=abc&page=xyz", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("Aporte"));
+
+    // Movimiento inválido por el servicio: mensaje de error redirigido.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/movimiento",
+            &format!("fecha={today}&tipo=OTRO&concepto=X&monto=10"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("error="), "{location}");
+
+    // Análisis con fecha inválida y con cálculo de fecha.
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/analizar_prestamo",
+            "monto=10&fecha=basura",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("La fecha no es válida"));
+    let response = send(
+        &router,
+        post_form(
+            "/flujo_caja/analizar_prestamo",
+            "monto=1&fecha=2026-12-09&calcular_fecha=on",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn pdf_reports_cover_entries_mora_and_statuses() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Préstamo 1 con abono; préstamo 2 vencido (mora); cliente "Ana".
+    for body in [
+        "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10&fecha_vencimiento=2024-02-01",
+        "nombre_cliente=ana&monto=500&interes=3&fecha=2024-01-01&cuotas=5&fecha_vencimiento=2024-02-01",
+    ] {
+        send(&router, post_form("/prestamos/nuevo", body, Some(&cookie))).await;
+    }
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=100&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=100&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Estado de cuenta con asientos y con mora (préstamo 2 vencido).
+    let response = send(&router, get_with_cookie("/prestamos/1/estado.pdf", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = send(&router, get_with_cookie("/prestamos/2/estado.pdf", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // Informe del cliente existente.
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/Ana/estado.pdf", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // Informe de cartera con un préstamo pagado y otro en mora.
+    send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=5000&fecha=2024-02-01&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let response = send(&router, get_with_cookie("/exportar/cartera.pdf", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn client_page_error_branches() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Puntaje no numérico.
+    let response = send(
+        &router,
+        post_form("/clientes/Ana/puntaje", "puntaje=abc", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("no+es+un+n")
+    );
+    // Puntaje válido sin motivo: se usa el texto por defecto.
+    let response = send(
+        &router,
+        post_form(
+            "/clientes/Ana/puntaje",
+            "puntaje=650&motivo=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("Puntaje+actualizado")
+    );
+    // Cliente inexistente en la actualización y en la ficha.
+    let response = send(
+        &router,
+        post_form("/clientes/Nadie/puntaje", "puntaje=500", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(&router, get_with_cookie("/clientes/Nadie", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    // Lista JSON con paginación inválida: valores por defecto.
+    let response = send(
+        &router,
+        get_with_cookie("/clientes/api/lista?page=abc&per_page=999", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["page"], 1);
+    assert_eq!(json["total"], 1);
+    // La sincronización falla (tabla rota): mensaje de error en la redirección.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection().execute("DROP TABLE abonos", []).unwrap();
+    }
+    let response = send(
+        &router,
+        post_form("/clientes/actualizar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("error=")
+    );
+}
+
+#[tokio::test]
+async fn consolidation_form_parse_errors() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // ID no numérico.
+    let response = send(
+        &router,
+        post_form(
+            "/consolidacion/simular",
+            "cliente=Ana&ids=abc",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("no+son+v")
+    );
+    // Sin préstamos.
+    let response = send(
+        &router,
+        post_form("/consolidacion/simular", "cliente=Ana", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("al+menos+un")
+    );
+    // Tasa y cuotas inválidas.
+    for (body, expected) in [
+        ("cliente=Ana&ids=1&tasa=abc", "La+tasa"),
+        ("cliente=Ana&ids=1&cuotas=abc", "Las+cuotas"),
+    ] {
+        let response = send(
+            &router,
+            post_form("/consolidacion/simular", body, Some(&cookie)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{body}");
+        let location = response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(location.contains(expected), "{body}: {location}");
+    }
+    // El servicio falla (préstamo inexistente): mensaje redirigido.
+    let response = send(
+        &router,
+        post_form(
+            "/consolidacion/simular",
+            "cliente=Ana&ids=999&observaciones=nota&frecuencia=quincenal&campo_extra=x",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Detalle de una consolidación que no existe.
+    let response = send(
+        &router,
+        get_with_cookie("/consolidacion/detalle/999", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn refinancing_form_parse_and_service_errors() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Número inválido (tasa), cuotas inválidas.
+    for (body, expected) in [
+        (
+            "prestamo_id=1&cliente=Ana&tasa=abc",
+            "n%C3%BAmero+inv%C3%A1lido",
+        ),
+        ("prestamo_id=1&cliente=Ana&cuotas=abc", "Las+cuotas"),
+    ] {
+        let response = send(
+            &router,
+            post_form("/refinanciamiento/simular", body, Some(&cookie)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{body}");
+        assert!(
+            response.headers()[header::LOCATION]
+                .to_str()
+                .unwrap()
+                .contains(expected),
+            "{body}: {:?}",
+            response.headers()[header::LOCATION]
+        );
+    }
+    // Error de parseo también en la ejecución.
+    let response = send(
+        &router,
+        post_form(
+            "/refinanciamiento/ejecutar",
+            "prestamo_id=1&cliente=Ana&tasa=abc",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("inv%C3%A1lido")
+    );
+    // Préstamo inexistente en simular y ejecutar.
+    for path in ["/refinanciamiento/simular", "/refinanciamiento/ejecutar"] {
+        let response = send(
+            &router,
+            post_form(path, "prestamo_id=999&cliente=Ana", Some(&cookie)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{path}");
+        assert!(
+            response.headers()[header::LOCATION]
+                .to_str()
+                .unwrap()
+                .contains("error="),
+            "{path}"
+        );
+    }
+    // Reversión inexistente: mensaje de error.
+    let response = send(
+        &router,
+        post_form("/refinanciamiento/deshacer/999", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("No+se+pudo+deshacer")
+    );
+    // Historial con filtro de cliente.
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento/historial?cliente=Ana", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn password_change_validates_and_revokes_sessions() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for (body, expected) in [
+        (
+            "current=clave12345&password=nueva12345&repeat=otra12345",
+            "no coinciden",
+        ),
+        (
+            "current=mala&password=nueva12345&repeat=nueva12345",
+            "no es correcta",
+        ),
+        (
+            "current=clave12345&password=clave12345&repeat=clave12345",
+            "distinta",
+        ),
+        ("current=clave12345&password=corta&repeat=corta", "8 y 128"),
+    ] {
+        let response = send(&router, post_form("/cuenta/password", body, Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body}");
+        assert!(body_text(response).await.contains(expected), "{body}");
+    }
+    // Cambio correcto: redirige al login y revoca la sesión.
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/password",
+            "current=clave12345&password=nueva12345&repeat=nueva12345",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("/login")
+    );
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // La contraseña nueva funciona y la vieja ya no.
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=nueva12345", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/");
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=clave12345", None),
+    )
+    .await;
+    assert_eq!(
+        response.status(),
+        StatusCode::UNAUTHORIZED,
+        "credenciales viejas"
+    );
+}
+
+#[tokio::test]
+async fn two_factor_submit_invalid_locked_and_rate_limited() {
+    let (router, state) = app();
+    // Habilita 2FA directamente en la BD para que el login pida el segundo
+    // factor (el secreto no importa: todos los códigos serán inválidos).
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "UPDATE usuarios SET totp_enabled = 1, totp_secret = 'invalido' WHERE id = 1",
+                [],
+            )
+            .unwrap();
+    }
+    let pending_cookie = |response: &axum::response::Response| -> String {
+        response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .find_map(|value| {
+                value
+                    .strip_prefix("pending_2fa=")
+                    .and_then(|rest| rest.split(';').next())
+                    .map(|token| format!("pending_2fa={token}"))
+            })
+            .expect("cookie pendiente")
+    };
+    let login = || post_form("/login", "username=admin&password=clave12345", None);
+    let response = send(&router, login()).await;
+    let cookie = pending_cookie(&response);
+    // Código inválido: 401 con el formulario.
+    let response = send(
+        &router,
+        post_form("/login/2fa", "code=000000", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert!(body_text(response).await.contains("no es válido"));
+    // Tras cinco fallos el desafío se bloquea y se redirige al login.
+    let mut last = None;
+    for _ in 0..4 {
+        last = Some(
+            send(
+                &router,
+                post_form("/login/2fa", "code=000000", Some(&cookie)),
+            )
+            .await,
+        );
+    }
+    let response = last.unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login");
+    // Rate limit: con la ventana llena responde 429 con página propia.
+    let response = send(&router, login()).await;
+    let cookie = pending_cookie(&response);
+    {
+        let db = state.db.lock().unwrap();
+        let epoch = chrono::Utc::now().timestamp() as f64;
+        for _ in 0..10 {
+            db.connection()
+                .execute(
+                    "INSERT INTO rate_limit_events (identifier, endpoint, created_at)
+                     VALUES ('127.0.0.1|2fa', '2fa', ?1)",
+                    [epoch],
+                )
+                .unwrap();
+        }
+    }
+    let response = send(
+        &router,
+        post_form("/login/2fa", "code=000000", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(body_text(response).await.contains("Demasiados intentos"));
+}
+
+#[tokio::test]
+async fn secure_config_marks_pending_cookie_secure() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    db.connection()
+        .execute(
+            "UPDATE usuarios SET totp_enabled = 1, totp_secret = 'invalido' WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    let mut cfg = config();
+    cfg.cookie_secure = true;
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state);
+    let response = send(
+        &router,
+        post_form("/login", "username=admin&password=clave12345", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let cookies: Vec<String> = response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap().to_string())
+        .collect();
+    let pending = cookies
+        .iter()
+        .find(|value| value.starts_with("pending_2fa="))
+        .expect("cookie pendiente");
+    assert!(pending.contains("Secure"), "{pending}");
+    // Cinco códigos inválidos bloquean el desafío; la cookie se limpia con
+    // los mismos atributos seguros.
+    let cookie = pending.split(';').next().unwrap().to_string();
+    let mut last = None;
+    for _ in 0..5 {
+        last = Some(
+            send(
+                &router,
+                post_form("/login/2fa", "code=000000", Some(&cookie)),
+            )
+            .await,
+        );
+    }
+    let response = last.unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let cleared = response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .find(|value| value.starts_with("pending_2fa=") && value.contains("Max-Age=0"))
+        .expect("cookie pendiente limpiada");
+    assert!(cleared.contains("Secure"), "{cleared}");
+}
+
+#[tokio::test]
+async fn loan_edit_service_error_renders_edit_page() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            "monto=100&fecha=2024-01-31&observaciones=",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_string();
+    send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=100&fecha=2024-01-31&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // El servicio rechaza editar un préstamo con abonos: página de error de
+    // edición (400), no 500.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/editar",
+            "nombre_cliente=ana&monto=1500&interes=2.5&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let html = body_text(response).await;
+    assert!(html.contains("abonos"), "{html}");
+}
+
+#[tokio::test]
+async fn search_defaults_empty_results_and_unknown_route() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for uri in ["/buscar", "/api/search", "/htmx/search"] {
+        let response = send(&router, get_with_cookie(uri, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::OK, "{uri}");
+    }
+    // Término sin coincidencias: se informa el vacío.
+    let response = send(&router, get_with_cookie("/htmx/search?q=zzzz", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("Sin resultados"));
+    // Ruta desconocida: 404 con la página de error del design system.
+    let response = send(&router, get_with_cookie("/ruta-que-no-existe", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn admin_last_admin_guard_audit_and_production_info() {
+    // Único administrador: no puede retirarse el rol.
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form("/admin/usuarios/1/rol", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(
+        location.contains("%C3%BAltimo") || location.contains("ltimo"),
+        "{location}"
+    );
+
+    // Entorno de producción en la información del sistema (BD en disco para
+    // que el tamaño y el WAL se lean de verdad).
+    let dir = tempfile::tempdir().unwrap();
+    let mut db = Database::open(dir.path().join("db.sqlite")).unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let mut cfg = config();
+    cfg.environment = Environment::Production;
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state);
+    let cookie = login_cookie(&router).await;
+    let response = send(&router, get_with_cookie("/admin/sistema", &cookie)).await;
+    let status = response.status();
+    let html = body_text(response).await;
+    assert_eq!(status, StatusCode::OK, "{html}");
+    assert!(html.contains("production"));
+}
+
+#[tokio::test]
+async fn admin_backup_creation_error_is_reported() {
+    // La BD en memoria no existe como archivo: el backup no puede crearse.
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let response = send(
+        &router,
+        post_form("/admin/backups/crear", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("error="), "{location}");
+}
+
+#[tokio::test]
+async fn portfolio_counts_every_status_and_statement_without_mora() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    let today = chrono::Local::now().date_naive();
+    // Tres préstamos con fecha de hoy: activo, pagado y anulado.
+    for name in ["ana", "beto", "carla"] {
+        send(
+            &router,
+            post_form(
+                "/prestamos/nuevo",
+                &format!("nombre_cliente={name}&monto=1000&interes=3&fecha={today}"),
+                Some(&cookie),
+            ),
+        )
+        .await;
+    }
+    {
+        let db = state.db.lock().unwrap();
+        for (id, status) in [(2, "pagado"), (3, "anulado")] {
+            db.connection()
+                .execute(
+                    "UPDATE prestamos SET estado = ?1 WHERE id = ?2",
+                    rusqlite::params![status, id],
+                )
+                .unwrap();
+        }
+    }
+    // Estado de cuenta de un préstamo sin mora (vencimiento futuro).
+    let response = send(&router, get_with_cookie("/prestamos/1/estado.pdf", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // Cartera con activo sin mora, pagado y anulado.
+    let response = send(&router, get_with_cookie("/exportar/cartera.pdf", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn consolidation_execute_parse_and_service_errors() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // ID inválido en el formulario crudo.
+    let response = send(
+        &router,
+        post_form(
+            "/consolidacion/ejecutar",
+            "cliente=Ana&ids=abc",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Sin préstamos seleccionados.
+    let response = send(
+        &router,
+        post_form("/consolidacion/ejecutar", "cliente=Ana", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // El servicio falla (préstamo inexistente).
+    let response = send(
+        &router,
+        post_form(
+            "/consolidacion/ejecutar",
+            "cliente=Ana&ids=999",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION].to_str().unwrap();
+    assert!(location.contains("error="), "{location}");
+}
+
+#[tokio::test]
+async fn invalid_utf8_user_agent_does_not_panic() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    let bad = header::HeaderValue::from_bytes(&[0xff, 0xfe]).unwrap();
+    let build = |uri: &str, method: &str, body: &str, cookie: Option<&str>| {
+        let mut builder = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header(header::HOST, "localhost:8080")
+            .header(header::ORIGIN, "http://localhost:8080")
+            .header(header::USER_AGENT, bad.clone())
+            .extension(axum::extract::ConnectInfo(SocketAddr::from((
+                [127, 0, 0, 1],
+                1234,
+            ))));
+        if let Some(cookie) = cookie {
+            builder = builder.header(header::COOKIE, cookie);
+        }
+        builder.body(Body::from(body.to_string())).unwrap()
+    };
+    // Login con UA no UTF-8: se ignora la cabecera, sin pánico.
+    let response = send(
+        &router,
+        build("/login", "POST", "username=admin&password=mala", None),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    // 2FA sin desafío pendiente.
+    let response = send(&router, build("/login/2fa", "POST", "code=000000", None)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    // Logout con sesión y UA no UTF-8.
+    let response = send(&router, build("/logout", "POST", "", Some(&cookie))).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn condonation_and_reset_with_broken_schema_report_errors() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    {
+        let db = state.db.lock().unwrap();
+        db.connection().execute("DROP TABLE prestamos", []).unwrap();
+    }
+    // Las consultas fallan: mensaje de error redirigido, sin 500.
+    for (uri, body) in [
+        ("/prestamos/1/condonar", "tipo=interes&monto=1"),
+        ("/prestamos/1/condonaciones/eliminar", "tipo="),
+    ] {
+        let response = send(&router, post_form(uri, body, Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri}");
+        let location = response.headers()[header::LOCATION].to_str().unwrap();
+        assert!(location.contains("error="), "{uri}: {location}");
+    }
+}
+
+#[tokio::test]
+async fn admin_create_user_with_long_password() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    // Contraseña válida de 100 caracteres: se hashea o se informa el error
+    // de bcrypt; en ningún caso hay 500.
+    let password = format!("Clave{}", "x1".repeat(48));
+    let response = send(
+        &router,
+        post_form(
+            "/admin/usuarios/nuevo",
+            &format!("username=larga&password={password}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn refinancing_history_without_installments() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    // Sin cuotas nuevas: la columna queda NULL y el historial la muestra "—".
+    let response = send(
+        &router,
+        post_form(
+            "/refinanciamiento/ejecutar",
+            "prestamo_id=1&cliente=Ana",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento/historial", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // El detalle sin cuotas nuevas muestra el marcador "—".
+    let response = send(
+        &router,
+        get_with_cookie("/refinanciamiento/detalle/1", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}

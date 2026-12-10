@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Historial de refinanciamientos{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Historial de refinanciamientos</h1>
+    <p class="text-muted">Reversible mientras el préstamo nuevo no tenga abonos reales.</p>
+  </div>
+  <a class="button button--secondary" href="/refinanciamiento">Nuevo</a>
+</div>
+
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
+{% if items %}
+<ul class="card-list" aria-label="Refinanciamientos">
+  {% for item in items %}
+  <li class="loan-card">
+    <div class="loan-card__head">
+      <a class="loan-card__client" href="/refinanciamiento/detalle/{{ item.id }}">{{ item.client }}</a>
+      <span class="badge">{{ item.date }}</span>
+    </div>
+    <dl class="loan-card__data">
+      <div><dt>Original → nuevo</dt><dd>#{{ item.original_id }} → #{{ item.new_id }}</dd></div>
+      <div><dt>Saldo previo</dt><dd>${{ "%.2f" | format(item.previous_balance) | money }}</dd></div>
+      <div><dt>Capital adicional</dt><dd>${{ "%.2f" | format(item.additional) | money }}</dd></div>
+      <div><dt>Nuevo total</dt><dd>${{ "%.2f" | format(item.new_total) | money }}</dd></div>
+      <div><dt>Nueva tasa</dt><dd>{{ "%.2f" | format(item.new_rate * 100) }} %</dd></div>
+      <div><dt>Cuotas</dt><dd>{{ item.installments or "—" }}</dd></div>
+      <div><dt>Ahorro estimado</dt><dd>${{ "%.2f" | format(item.saving) | money }}</dd></div>
+    </dl>
+    <form method="post" action="/refinanciamiento/deshacer/{{ item.id }}"
+          data-confirm="¿Deshacer el refinanciamiento #{{ item.id }}?">
+      <button class="button button--danger" type="submit"
+              aria-label="Deshacer el refinanciamiento #{{ item.id }}">Deshacer refinanciamiento</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">No hay refinanciamientos registrados.</p>
+{% endif %}
+{% endblock %}

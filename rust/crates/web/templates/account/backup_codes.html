@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Nuevos códigos de respaldo{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Nuevos códigos de respaldo</h1>
+    <p class="text-muted">Guárdalos en un lugar seguro: no se volverán a mostrar.</p>
+  </div>
+</div>
+
+<section class="panel" aria-labelledby="codes-title">
+  <h2 id="codes-title">Códigos (un solo uso)</h2>
+  <ul class="code-list">
+    {% for code in backup_codes %}<li><code class="mono">{{ code }}</code></li>{% endfor %}
+  </ul>
+  <p class="text-muted">
+    Cada código sirve una vez para entrar si pierdes el teléfono. Los anteriores
+    ya no son válidos.
+  </p>
+  <a class="button button--primary" href="/cuenta/2fa">He guardado los códigos</a>
+</section>
+{% endblock %}

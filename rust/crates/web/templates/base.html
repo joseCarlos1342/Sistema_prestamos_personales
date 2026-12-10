@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f766e">
+  <title>{% block title %}Préstamos{% endblock %} · Gestión de préstamos</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon-192x192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192x192.png">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/pwa.js" defer></script>
+</head>
+<body>
+  {% include "partials/icons.html" %}
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
+  <header class="app-header">
+    <div class="app-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true">
+          <svg class="icon" focusable="false"><use href="#icon-wallet"/></svg>
+        </span>
+        <span class="brand__name">Préstamos</span>
+      </a>
+
+      {% if current != "/login" %}
+      <nav class="app-nav" aria-label="Navegación principal">
+        <a class="app-nav__link" href="/" {% if current == "/" %}aria-current="page"{% endif %}>Inicio</a>
+        <a class="app-nav__link" href="/prestamos" {% if current == "/prestamos" %}aria-current="page"{% endif %}>Cartera</a>
+        <a class="app-nav__link" href="/clientes" {% if current == "/clientes" %}aria-current="page"{% endif %}>Clientes</a>
+        <a class="app-nav__link" href="/abonar" {% if current == "/abonar" %}aria-current="page"{% endif %}>Abonar</a>
+        <a class="app-nav__link" href="/riesgo" {% if current == "/riesgo" %}aria-current="page"{% endif %}>Riesgo</a>
+        <a class="app-nav__link" href="/flujo_caja" {% if current == "/flujo_caja" %}aria-current="page"{% endif %}>Flujo</a>
+        <details class="menu-details menu-details--header">
+          <summary class="app-nav__link">Menú</summary>
+          {% set menu_scope = "header" %}
+          {% include "partials/menu_sheet.html" %}
+        </details>
+      </nav>
+      {% endif %}
+
+      <div class="app-actions">
+        {% if current != "/login" %}
+        <a class="icon-link icon-link--desktop" href="/cuenta/2fa" aria-label="Seguridad de la cuenta">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-shield"/></svg>
+        </a>
+        {% if is_admin %}
+        <a class="icon-link icon-link--desktop" href="/admin" aria-label="Administración">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-settings"/></svg>
+        </a>
+        {% endif %}
+        {% endif %}
+        <button class="icon-link" type="button" data-theme-toggle
+                aria-label="Cambiar tema claro u oscuro">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+        </button>
+        {% if current != "/login" %}
+        <form method="post" action="/logout">
+          <button class="icon-link icon-link--desktop" type="submit" aria-label="Cerrar sesión">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-power"/></svg>
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="app-main" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if current != "/login" %}
+  <nav class="bottom-nav" aria-label="Navegación rápida">
+    <a class="bottom-nav__item" href="/" {% if current == "/" %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg><span>Inicio</span>
+    </a>
+    <a class="bottom-nav__item" href="/prestamos" {% if current == "/prestamos" %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-portfolio"/></svg><span>Cartera</span>
+    </a>
+    <a class="bottom-nav__item" href="/clientes" {% if current == "/clientes" %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg><span>Clientes</span>
+    </a>
+    <a class="bottom-nav__item" href="/abonar" {% if current == "/abonar" %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg><span>Abonar</span>
+    </a>
+    <details class="menu-details menu-details--bottom">
+      <summary class="bottom-nav__item">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-menu"/></svg><span>Menú</span>
+      </summary>
+      {% set menu_scope = "bottom" %}
+      {% include "partials/menu_sheet.html" %}
+    </details>
+  </nav>
+  {% endif %}
+
+  <footer class="app-footer">
+    <p>Sistema de gestión de préstamos personales · Rust</p>
+  </footer>
+</body>
+</html>

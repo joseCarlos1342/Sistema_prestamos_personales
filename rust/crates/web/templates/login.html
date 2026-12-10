@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Iniciar sesión{% endblock %}
+{% block content %}
+<section class="auth-card" aria-labelledby="login-title">
+  <h1 id="login-title">Iniciar sesión</h1>
+  <p class="text-muted">Accede con tus credenciales para gestionar la cartera.</p>
+
+  {% if error %}
+  <div class="alert alert--danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/login" class="form" autocomplete="on">
+    <div class="field">
+      <label class="field__label" for="username">Usuario</label>
+      <input class="input" id="username" name="username" type="text"
+             autocomplete="username" required maxlength="30" autocapitalize="none">
+    </div>
+    <div class="field">
+      <label class="field__label" for="password">Contraseña</label>
+      <input class="input" id="password" name="password" type="password"
+             autocomplete="current-password" required maxlength="128">
+    </div>
+    <label class="checkbox">
+      <input type="checkbox" name="remember" value="1">
+      <span>Mantener sesión iniciada</span>
+    </label>
+    <button class="button button--primary button--block" type="submit">
+      Entrar
+    </button>
+  </form>
+</section>
+{% endblock %}

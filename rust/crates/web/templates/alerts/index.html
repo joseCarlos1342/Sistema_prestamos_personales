@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Alertas{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Centro de alertas</h1>
+    <p class="text-muted">Vencimientos y mora calculados con el saldo real.</p>
+  </div>
+</div>
+
+<section class="metric-grid" aria-label="Indicadores de alertas">
+  <article class="metric">
+    <h2 class="metric__label">Préstamos vencidos</h2>
+    <p class="metric__value metric__value--danger">{{ overdue_loans }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Cartera en mora</h2>
+    <p class="metric__value">${{ overdue_portfolio | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Próximos 7 días</h2>
+    <p class="metric__value">{{ upcoming_expirations }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Tasa de recuperación</h2>
+    <p class="metric__value">{{ recovery_rate }} %</p>
+  </article>
+</section>
+
+<section class="panel" aria-labelledby="overdue-title">
+  <h2 id="overdue-title">Vencidos</h2>
+  {% if overdue %}
+  <ul class="list">
+    {% for item in overdue %}
+    <li class="list__item">
+      <a class="list__main" href="/prestamos/{{ item.loan_id }}">{{ item.client }}</a>
+      <span class="list__meta">{{ item.due_date }} · <span class="badge badge--danger">{{ item.days_abs }} días</span></span>
+      <span class="list__amount">${{ item.pending | money }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty-state">No hay préstamos vencidos.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="upcoming-title">
+  <h2 id="upcoming-title">Próximos 7 días</h2>
+  {% if upcoming %}
+  <ul class="list">
+    {% for item in upcoming %}
+    <li class="list__item">
+      <a class="list__main" href="/prestamos/{{ item.loan_id }}">{{ item.client }}</a>
+      <span class="list__meta">{{ item.due_date }} · en {{ item.days_abs }} días</span>
+      <span class="list__amount">${{ item.pending | money }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty-state">No hay vencimientos próximos.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,408 @@
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+use loan_cli::backup::BackupManager;
+use loan_cli::dropbox::{DropboxClient, DropboxConfig};
+use loan_cli::error::CliError;
+use loan_cli::maintenance::{self, MaintenanceOptions};
+
+#[derive(Parser)]
+#[command(
+    name = "loan-cli",
+    version,
+    about = "Operación y mantenimiento del sistema de préstamos"
+)]
+struct Cli {
+    /// Ruta de la base de datos.
+    #[arg(
+        long,
+        global = true,
+        env = "DATABASE_PATH",
+        default_value = "database.sqlite"
+    )]
+    database: PathBuf,
+    /// Directorio de backups.
+    #[arg(
+        long,
+        global = true,
+        env = "BACKUP_DIR",
+        default_value = "secure_backups"
+    )]
+    backup_dir: PathBuf,
+    /// Clave Fernet de backup (máxima prioridad).
+    #[arg(long, global = true, env = "BACKUP_KEY", hide_env_values = true)]
+    backup_key: Option<String>,
+    /// Secreto de la aplicación (solo se usa para derivar la clave heredada).
+    #[arg(long, global = true, env = "SECRET_KEY", hide_env_values = true)]
+    secret_key: Option<String>,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Gestión de backups cifrados.
+    Backup {
+        #[command(subcommand)]
+        command: BackupCommand,
+    },
+    /// Mantenimiento diario (backup + retención + limpiezas).
+    Maintenance {
+        /// Ejecutar optimización de BD (solo sin tráfico).
+        #[arg(long)]
+        optimize: bool,
+        /// Días de retención de backups.
+        #[arg(long, default_value_t = 30)]
+        backup_retention_days: i64,
+        /// Días de retención de logs.
+        #[arg(long, default_value_t = 90)]
+        logs_retention_days: i64,
+    },
+    /// Integración con Dropbox.
+    Dropbox {
+        #[command(subcommand)]
+        command: DropboxCommand,
+    },
+    /// Base de datos: migraciones y verificación.
+    Db {
+        #[command(subcommand)]
+        command: DbCommand,
+    },
+    /// Usuarios: alta segura y listado.
+    User {
+        #[command(subcommand)]
+        command: UserCommand,
+    },
+    /// Clientes: sincronización de agregados desde préstamos.
+    Client {
+        #[command(subcommand)]
+        command: ClientCommand,
+    },
+    /// Benchmarks reproducibles del motor financiero.
+    Bench {
+        #[command(subcommand)]
+        command: BenchCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum BenchCommand {
+    /// Mide el cálculo de saldos de toda la cartera.
+    Balances {
+        #[arg(long, default_value_t = 50)]
+        iterations: u32,
+    },
+}
+
+#[derive(Subcommand)]
+enum ClientCommand {
+    /// Crea los clientes que faltan y refresca sus estadísticas.
+    Sync,
+}
+
+#[derive(Subcommand)]
+enum UserCommand {
+    /// Crea un usuario (la contraseña se lee de la entrada estándar).
+    Create {
+        #[arg(long)]
+        username: String,
+        /// Coste de bcrypt.
+        #[arg(long, default_value_t = 12)]
+        bcrypt_cost: u32,
+        /// Concede rol de administrador (el primer usuario lo es siempre).
+        #[arg(long)]
+        admin: bool,
+    },
+    /// Lista usuarios (sin hashes ni secretos).
+    List,
+    /// Restablece la contraseña (se lee de stdin) y revoca sesiones.
+    ResetPassword {
+        #[arg(long)]
+        username: String,
+        #[arg(long, default_value_t = 12)]
+        bcrypt_cost: u32,
+    },
+    /// Desactiva el 2FA de un usuario y revoca sus sesiones.
+    Reset2fa {
+        #[arg(long)]
+        username: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum BackupCommand {
+    /// Crea un backup cifrado.
+    Create {
+        /// No escribir el archivo .meta.
+        #[arg(long)]
+        no_metadata: bool,
+        /// Nivel de compresión (1-9).
+        #[arg(long, default_value_t = 6)]
+        level: u32,
+    },
+    /// Lista backups.
+    List,
+    /// Verifica que un backup se descifra y restaura.
+    Verify { filename: String },
+    /// Restaura un backup.
+    Restore {
+        filename: String,
+        /// Destino (por defecto la base de datos configurada).
+        #[arg(long)]
+        target: Option<PathBuf>,
+        /// Sobrescribir el destino si existe.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Elimina un backup.
+    Delete {
+        filename: String,
+        #[arg(long)]
+        force: bool,
+    },
+    /// Elimina backups antiguos.
+    Prune {
+        #[arg(long, default_value_t = 30)]
+        days: i64,
+    },
+}
+
+#[derive(Subcommand)]
+enum DropboxCommand {
+    /// Sube un archivo a Dropbox.
+    Upload {
+        local: PathBuf,
+        /// Ruta remota (p. ej. /backups/backup.sqlite.gz).
+        remote: String,
+    },
+    /// Verifica las credenciales y la conexión.
+    Verify,
+}
+
+#[derive(Subcommand)]
+enum DbCommand {
+    /// Aplica migraciones pendientes.
+    Migrate,
+    /// Verifica integridad y claves foráneas.
+    /// Verifica integridad. Las violaciones de FK históricas avisan pero no
+    /// fallan salvo con --strict.
+    Check {
+        #[arg(long)]
+        strict: bool,
+    },
+}
+
+fn run(cli: Cli) -> Result<(), CliError> {
+    match cli.command {
+        Command::Backup { command } => {
+            let manager = BackupManager::new(
+                &cli.database,
+                &cli.backup_dir,
+                cli.secret_key.as_deref(),
+                cli.backup_key.as_deref(),
+            )?;
+            match command {
+                BackupCommand::Create { no_metadata, level } => {
+                    let created = manager.create(!no_metadata, level)?;
+                    println!("Backup creado: {}", created.path.display());
+                    println!("Tamaño: {} bytes", created.size_bytes);
+                    println!(
+                        "Tablas: {} · Registros: {}",
+                        created.metadata.table_count, created.metadata.record_count
+                    );
+                }
+                BackupCommand::List => {
+                    let entries = manager.list()?;
+                    if entries.is_empty() {
+                        println!("No hay backups disponibles.");
+                    }
+                    for entry in entries {
+                        println!(
+                            "{} · {} bytes · {}",
+                            entry.filename, entry.size_bytes, entry.created_at
+                        );
+                    }
+                }
+                BackupCommand::Verify { filename } => {
+                    let outcome = manager.verify(&filename)?;
+                    println!(
+                        "Backup válido: {} · integridad {} · {} tablas · {} registros",
+                        filename, outcome.integrity, outcome.table_count, outcome.record_count
+                    );
+                }
+                BackupCommand::Restore {
+                    filename,
+                    target,
+                    force,
+                } => {
+                    let outcome = manager.restore(&filename, target.as_deref(), force)?;
+                    println!(
+                        "Restaurado en {} · integridad {} · {} tablas · {} registros",
+                        outcome.restored_path.display(),
+                        outcome.integrity,
+                        outcome.table_count,
+                        outcome.record_count
+                    );
+                }
+                BackupCommand::Delete { filename, force } => {
+                    if !force {
+                        return Err(CliError::Config(
+                            "borrar un backup es destructivo: repita con --force".into(),
+                        ));
+                    }
+                    manager.delete(&filename)?;
+                    println!("Backup eliminado: {filename}");
+                }
+                BackupCommand::Prune { days } => {
+                    let deleted = manager.prune(days)?;
+                    println!("Backups eliminados: {}", deleted.len());
+                    for name in deleted {
+                        println!("- {name}");
+                    }
+                }
+            }
+        }
+        Command::Maintenance {
+            optimize,
+            backup_retention_days,
+            logs_retention_days,
+        } => {
+            let report = maintenance::run(&MaintenanceOptions {
+                database_path: cli.database,
+                backup_dir: cli.backup_dir,
+                secret_key: cli.secret_key,
+                backup_key: cli.backup_key,
+                backup_retention_days,
+                optimize,
+                logs_retention_days,
+            })?;
+            if let Some(backup) = report.backup {
+                println!("Backup: {} ({} bytes)", backup.filename, backup.size_bytes);
+            }
+            println!(
+                "Backups antiguos eliminados: {}",
+                report.pruned_backups.len()
+            );
+            println!("Optimización ejecutada: {}", report.optimized);
+            println!("Logs eliminados: {}", report.deleted_logs);
+            println!("Sesiones eliminadas: {}", report.deleted_sessions);
+            println!(
+                "Eventos de rate limit eliminados: {}",
+                report.deleted_rate_events
+            );
+        }
+        Command::Dropbox { command } => {
+            let client = DropboxClient::new(DropboxConfig::from_env()?)?;
+            match command {
+                DropboxCommand::Upload { local, remote } => {
+                    let name = client.upload(&local, &remote)?;
+                    println!("Subido a Dropbox: {name}");
+                }
+                DropboxCommand::Verify => match client.current_account()? {
+                    Some(email) => println!("Conexión correcta: {email}"),
+                    None => println!("Conexión correcta."),
+                },
+            }
+        }
+        Command::Db { command } => match command {
+            DbCommand::Migrate => {
+                let applied = loan_cli::db::migrate(&cli.database)?;
+                println!("Migraciones aplicadas: {applied}");
+            }
+            DbCommand::Check { strict } => {
+                let check = loan_cli::db::check(&cli.database)?;
+                println!("Integridad: {}", check.integrity);
+                println!("Violaciones de FK: {}", check.foreign_key_violations);
+                println!("Tablas: {}", check.tables);
+                for (table, rowid, parent, _) in &check.violations {
+                    println!("  · {table} fila {rowid} referencia {parent} inexistente");
+                }
+                if check.integrity != "ok" {
+                    return Err(CliError::Config(
+                        "la base de datos no pasó la verificación de integridad".into(),
+                    ));
+                }
+                if check.foreign_key_violations > 0 {
+                    if strict {
+                        return Err(CliError::Config("hay violaciones de FK (--strict)".into()));
+                    }
+                    println!(
+                        "Aviso: violaciones de FK preexistentes; la aplicación las tolera. \
+                         Corrígelas con backup previo o usa --strict para exigir cero."
+                    );
+                }
+            }
+        },
+        Command::Bench { command } => match command {
+            BenchCommand::Balances { iterations } => {
+                let result = loan_cli::benchmark::balances(&cli.database, iterations)?;
+                println!(
+                    "rust iterations={} loans={} elapsed={:.6}s per_iteration={:.6}s checksum={}",
+                    result.iterations,
+                    result.loans,
+                    result.elapsed.as_secs_f64(),
+                    result.per_iteration.as_secs_f64(),
+                    result.checksum
+                );
+            }
+        },
+        Command::Client { command } => match command {
+            ClientCommand::Sync => {
+                let processed = loan_cli::clients::sync(&cli.database)?;
+                println!("Clientes sincronizados: {processed}");
+            }
+        },
+        Command::User { command } => match command {
+            UserCommand::Create {
+                username,
+                bcrypt_cost,
+                admin,
+            } => {
+                eprintln!("Introduce la contraseña (se lee de stdin):");
+                let password = loan_cli::users::read_password_from_stdin()?;
+                let id = loan_cli::users::create(
+                    &cli.database,
+                    &username,
+                    &password,
+                    bcrypt_cost,
+                    admin,
+                )?;
+                println!("Usuario creado: {username} (id {id})");
+            }
+            UserCommand::ResetPassword {
+                username,
+                bcrypt_cost,
+            } => {
+                eprintln!("Introduce la nueva contraseña (se lee de stdin):");
+                let password = loan_cli::users::read_password_from_stdin()?;
+                loan_cli::users::reset_password(&cli.database, &username, &password, bcrypt_cost)?;
+                println!("Contraseña restablecida para {username} (sesiones revocadas).");
+            }
+            UserCommand::Reset2fa { username } => {
+                loan_cli::users::reset_two_factor(&cli.database, &username)?;
+                println!("2FA desactivado para {username} (sesiones revocadas).");
+            }
+            UserCommand::List => {
+                let users = loan_cli::users::list(&cli.database)?;
+                if users.is_empty() {
+                    println!("No hay usuarios registrados.");
+                }
+                for user in users {
+                    println!(
+                        "{} · {} · activo: {} · 2FA: {}",
+                        user.id, user.username, user.is_active, user.totp_enabled
+                    );
+                }
+            }
+        },
+    }
+    Ok(())
+}
+
+fn main() {
+    let cli = Cli::parse();
+    if let Err(error) = run(cli) {
+        eprintln!("error: {error}");
+        std::process::exit(1);
+    }
+}

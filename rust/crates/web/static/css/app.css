@@ -1,0 +1,6 @@
+/* Punto de entrada único de estilos. El orden es el único canónico:
+   tokens → base → layout → componentes. */
+@import url("tokens.css");
+@import url("base.css");
+@import url("layout.css");
+@import url("components.css");

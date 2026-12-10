@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Auditoría{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Auditoría</h1>
+    <p class="text-muted">Últimos eventos registrados por el sistema.</p>
+  </div>
+  <a class="button button--secondary back-link" href="/admin">Volver</a>
+</div>
+
+<form class="filters" method="get" action="/admin/auditoria" role="search">
+  <div class="field">
+    <label class="field__label" for="accion">Acción</label>
+    <input class="input" id="accion" name="accion" type="search" value="{{ accion }}"
+           placeholder="p. ej. PRESTAMO_ANULADO">
+  </div>
+  <button class="button button--secondary" type="submit">Filtrar</button>
+  <a class="button button--secondary" href="/admin/auditoria/exportar.csv{% if accion %}?accion={{ accion | urlpath }}{% endif %}">Exportar CSV</a>
+</form>
+
+{% if entries %}
+<div class="table-wrapper" tabindex="0" role="region" aria-label="Eventos de auditoría">
+  <table class="table">
+    <thead>
+      <tr><th>Fecha</th><th>Acción</th><th>Detalle</th></tr>
+    </thead>
+    <tbody>
+      {% for entry in entries %}
+      <tr>
+        <td>{{ entry.date }}</td>
+        <td><span class="badge">{{ entry.action }}</span></td>
+        <td class="cell-notes">{{ entry.detail }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty-state">No hay eventos de auditoría con ese filtro.</p>
+{% endif %}
+{% endblock %}
