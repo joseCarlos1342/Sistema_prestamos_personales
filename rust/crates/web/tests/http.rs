@@ -4555,3 +4555,38 @@ async fn refinancing_history_without_installments() {
     .await;
     assert_eq!(response.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn broken_schema_in_pages_returns_500_without_panic() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    {
+        let db = state.db.lock().unwrap();
+        for table in ["consolidaciones", "refinanciamientos", "abonos"] {
+            db.connection()
+                .execute(&format!("DROP TABLE {table}"), [])
+                .unwrap();
+        }
+    }
+    for uri in [
+        "/consolidacion/historial",
+        "/refinanciamiento/historial",
+        "/prestamos/1/estado.pdf",
+    ] {
+        let response = send(&router, get_with_cookie(uri, &cookie)).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "{uri}"
+        );
+    }
+}
