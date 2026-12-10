@@ -1,0 +1,46 @@
+# CHANGELOG
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
+[SemVer](https://semver.org/lang/es/).
+
+## [No publicado] · migración a Rust
+
+### Añadido
+
+- Workspace Rust modular: `loan-domain`, `loan-storage`, `loan-app`,
+  `loan-web`, `loan-cli`.
+- Motor financiero exacto en decimal: saldos, interés por tramos,
+  distribución de abonos, condonaciones, amortización lineal y francesa,
+  pago lineal y coste total de plan.
+- Pruebas diferenciales contra la implementación Python original (1.100 casos
+  dorados, semilla fija).
+- Persistencia SQLite compatible con la base de datos histórica y migraciones
+  versionadas con checksum.
+- Servicios de aplicación: préstamos, abonos con idempotencia, clientes,
+  dashboard, consolidación y refinanciamiento con reversión, riesgo,
+  estadísticas, flujo de caja y búsqueda.
+- Servidor axum: login bcrypt, sesiones revocables con expiración, rate limit,
+  bloqueo, 2FA TOTP, autorización por rol en BD, cabeceras de seguridad, PWA y
+  documentos PDF (comprobante, estado de cuenta, informes).
+- CLI de operación: backups cifrados compatibles, verificación/restauración
+  atómica, mantenimiento, Dropbox, usuarios, clientes y benchmarks.
+- Design system mobile-first con tokens light/dark y validación real en
+  navegador (210 capturas en 11 anchos).
+- Despliegue: units systemd endurecidos, temporizador de mantenimiento,
+  Dockerfile y guía con rollback.
+- CI de Rust: formato, clippy, tests, documentación, cobertura, audit, deny y
+  build release.
+
+### Cambiado
+
+- Dinero exacto (decimal) en lugar de mezcla de `float`/`Decimal`.
+- Configuración fail-closed: sin `SECRET_KEY` el servidor no arranca; sin
+  credenciales por defecto.
+- Correcciones de comportamiento documentadas en `BEHAVIOR_CHANGES.md`.
+
+### Seguridad
+
+- Corregidos por diseño más de 20 hallazgos de la auditoría del sistema
+  original (`SECURITY_AUDIT.md`), entre ellos clave hardcodeada, admin por
+  defecto, ausencia de rol en admin, path traversal en backups, rate limit
+  eludible, cifrado TOTP débil y sesiones no revocables.
