@@ -559,6 +559,39 @@ mod tests {
     }
 
     #[test]
+    fn corrupt_database_backup_is_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = database(dir.path());
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch("CREATE INDEX i ON prestamos(nombre);")
+                .unwrap();
+            // Deja la página del índice huérfana: integrity_check la reporta.
+            conn.execute_batch(
+                "PRAGMA writable_schema=ON; DELETE FROM sqlite_master WHERE name='i';",
+            )
+            .unwrap();
+        }
+        let manager = BackupManager::new(
+            &db_path,
+            dir.path().join("backups"),
+            Some("clave-de-pruebas-suficientemente-larga"),
+            None,
+        )
+        .unwrap();
+        let created = manager.create(false, 6).unwrap();
+        let err = manager.verify(&created.filename).unwrap_err();
+        assert!(matches!(err, BackupError::CorruptBackup(_)), "{err}");
+        let target = dir.path().join("restored.sqlite");
+        let err = manager
+            .restore(&created.filename, Some(&target), false)
+            .unwrap_err();
+        assert!(matches!(err, BackupError::CorruptBackup(_)), "{err}");
+        // El temporal de restauración no queda en disco.
+        assert!(!target.with_extension("restore_temp").exists());
+    }
+
+    #[test]
     fn path_traversal_names_are_rejected() {
         let dir = tempfile::tempdir().unwrap();
         let db_path = database(dir.path());

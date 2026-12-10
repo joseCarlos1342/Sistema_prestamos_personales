@@ -27,10 +27,10 @@
 - **Fase:** 4–9 completadas en lo esencial; queda pulido de la revisión,
   cobertura al 100 % y ejecución real del CI.
 - **Gates:** `cargo fmt --check` ✓ · `cargo clippy --workspace --all-targets
-  -D warnings` ✓ · `cargo test --workspace` → **416 tests, 0 fallos** ·
+  -D warnings` ✓ · `cargo test --workspace` → **417 tests, 0 fallos** ·
   `cargo deny check` ✓ · `cargo audit` sin vulnerabilidades abiertas ·
   `cargo doc` ✓ · `cargo build --release` ✓ · cobertura `cargo llvm-cov` →
-  **94,15 % líneas / 98,16 % funciones / 98,72 % regiones** (objetivo 100 %
+  **94,17 % líneas / 98,16 % funciones / 98,74 % regiones** (objetivo 100 %
   no alcanzado; exclusiones documentadas en `COVERAGE.md`).
 
 ## Hechos verificados
