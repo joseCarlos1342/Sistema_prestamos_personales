@@ -126,6 +126,27 @@ mod tests {
     }
 
     #[test]
+    fn render_errors_are_internal() {
+        let mut env = environment();
+        // Plantilla inexistente.
+        assert!(matches!(
+            render(&env, "no-existe.html", json!({})),
+            Err(WebError::Internal(_))
+        ));
+        // Contexto que falla al serializar: el render devuelve error interno.
+        struct Broken;
+        impl serde::Serialize for Broken {
+            fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+                Err(serde::ser::Error::custom("contexto roto"))
+            }
+        }
+        assert!(matches!(
+            render(&env, "login.html", Broken),
+            Err(WebError::Internal(_))
+        ));
+    }
+
+    #[test]
     fn urlpath_filter_encodes_reserved_characters() {
         let env = environment();
         let output = env

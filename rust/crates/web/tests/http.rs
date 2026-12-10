@@ -4647,3 +4647,20 @@ async fn admin_create_user_with_invalid_bcrypt_cost_reports_error() {
     let location = response.headers()[header::LOCATION].to_str().unwrap();
     assert!(location.contains("error="), "{location}");
 }
+
+#[tokio::test]
+async fn panicking_db_task_is_an_internal_error_and_service_recovers() {
+    let (router, state) = app();
+    let result = loan_web::state::with_db(&state, |_| -> Result<(), loan_web::error::WebError> {
+        panic!("fallo simulado dentro de la tarea de BD");
+    })
+    .await;
+    assert!(matches!(
+        result,
+        Err(loan_web::error::WebError::Internal(_))
+    ));
+    // El mutex envenenado se recupera: el servicio sigue operativo.
+    let cookie = login_cookie(&router).await;
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}

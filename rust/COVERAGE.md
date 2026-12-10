@@ -1,15 +1,15 @@
 # COVERAGE — Cobertura de pruebas
 
 > Medición real con `cargo llvm-cov --workspace --summary-only`
-> (rustc 1.100.1, 2026-12-09, **421 pruebas**). Reproducible: `cd rust && cargo llvm-cov`.
+> (rustc 1.100.1, 2026-12-09, **423 pruebas**). Reproducible: `cd rust && cargo llvm-cov`.
 
 ## Última medición
 
 | Métrica | Valor |
 |---|---|
-| Líneas | **94,23 %** (18493 medidas, 1067 sin cubrir) |
-| Funciones | **98,16 %** (1519 medidas, 28 sin cubrir) |
-| Regiones | **98,76 %** (15911 medidas, 197 sin cubrir) |
+| Líneas | **94,26 %** (18509 medidas, 1062 sin cubrir) |
+| Funciones | **98,29 %** (1521 medidas, 26 sin cubrir) |
+| Regiones | **98,78 %** (15921 medidas, 194 sin cubrir) |
 | Ramas | herramienta sin soporte de ramas para esta toolchain (documentado) |
 
 Objetivo del plan: **100 %** de líneas, funciones y ramas medibles. Estado:
