@@ -3,6 +3,14 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
+## [0.3.3] · 2026-12-11
+
+### Corregido
+
+- Los estáticos del service worker pasan a network-first con respaldo en
+  caché: antes se servía siempre la copia cacheada y un despliegue (CSS, JS)
+  podía tardar varias recargas en aplicarse.
+
 ## [0.3.2] · 2026-12-11
 
 ### Corregido

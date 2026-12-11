@@ -4,14 +4,14 @@
  * - Nunca se cachean respuestas autenticadas ni datos financieros (HTML de la
  *   app, /api/*). Solo shell estático público.
  * - Navegación: network-first con fallback a /offline.
- * - Estáticos: cache-first con actualización en segundo plano y versión de
- *   caché explícita.
+ * - Estáticos: network-first con respaldo en caché y versión explícita, para
+ *   que un despliegue aplique al recargar y no quede una versión vieja servida.
  * - Escrituras (POST) no se interceptan: la cola offline vive en la página
  *   (localStorage) y solo se envía al servidor, que la valida e idempotiza.
  */
 "use strict";
 
-const CACHE_VERSION = "loan-shell-v7";
+const CACHE_VERSION = "loan-shell-v8";
 const OFFLINE_URL = "/offline";
 const PRECACHE = [
   // app.css carga estos 4 con @import: sin ellos la página offline sale sin
@@ -66,24 +66,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.startsWith("/static/")) {
+    // Network-first: un despliegue aplica de inmediato; la caché queda como
+    // respaldo cuando no hay conexión.
     event.respondWith(
-      caches.match(request).then((cached) => {
-        // Se sirve lo cacheado y se actualiza en segundo plano; si un recurso
-        // nuevo no estaba, se espera a la red.
-        const fetched = fetch(request)
-          .then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches
-                .open(CACHE_VERSION)
-                .then((cache) => cache.put(request, copy))
-                .catch(() => {});
-            }
-            return response;
-          })
-          .catch(() => cached);
-        return cached || fetched;
-      }),
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches
+              .open(CACHE_VERSION)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request)),
     );
   }
 });

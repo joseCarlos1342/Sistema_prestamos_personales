@@ -2035,7 +2035,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "loan-app"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "chrono",
  "genpdf",
@@ -2053,7 +2053,7 @@ dependencies = [
 
 [[package]]
 name = "loan-backup"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2071,7 +2071,7 @@ dependencies = [
 
 [[package]]
 name = "loan-cli"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "base64 0.22.1",
  "bcrypt",
@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "loan-domain"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "chrono",
  "data-encoding",
@@ -2112,7 +2112,7 @@ dependencies = [
 
 [[package]]
 name = "loan-storage"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "chrono",
  "loan-domain",
@@ -2124,7 +2124,7 @@ dependencies = [
 
 [[package]]
 name = "loan-web"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "anyhow",
  "axum",
