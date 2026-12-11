@@ -8,7 +8,7 @@ authors.workspace = true
 
 [dependencies]
 chrono = { version = "0.4", features = ["serde"] }
-loan-domain = { version = "0.2.0", path = "../domain" }
+loan-domain = { version = "0.2.1", path = "../domain" }
 rusqlite = { version = "0.43", features = ["backup", "bundled", "chrono", "functions", "serde_json"] }
 rust_decimal = "1"
 thiserror = "2"

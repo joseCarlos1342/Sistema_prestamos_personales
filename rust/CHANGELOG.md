@@ -3,6 +3,21 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
+## [0.2.1] · 2026-12-11
+
+### Añadido
+
+- Botón "Activar notificaciones" en el panel de administración, con estado en
+  vivo de la suscripción push del dispositivo.
+- Versión de la aplicación visible en el pie de página y en Administración, y
+  política de versionado documentada en `CONTRIBUTING.md`.
+
+### Cambiado
+
+- Iconos de la PWA y favicons al nuevo diseño de la marca (72–512 px,
+  maskable, apple-touch e `favicon.ico`), con URLs del manifest versionadas
+  para invalidar la caché del navegador.
+
 ## [0.2.0] · 2026-12-11 · migración a Rust
 
 ### Añadido
