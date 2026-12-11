@@ -23,6 +23,8 @@ use crate::templates::render;
 #[derive(Debug, Default, Deserialize)]
 pub struct AuditQuery {
     pub accion: Option<String>,
+    pub ok: Option<String>,
+    pub error: Option<String>,
 }
 
 /// Query con mensajes de resultado.
@@ -459,11 +461,42 @@ pub async fn audit(
             })
         })
         .collect();
+    let accion_text = action.unwrap_or_default();
     render(
         &state.templates,
         "admin/audit.html",
-        json!({ "current": "/admin", "is_admin": true, "entries": items, "accion": action.unwrap_or_default() }),
+        json!({
+            "current": "/admin",
+            "is_admin": true,
+            "entries": items,
+            "accion": accion_text,
+            "ok": query.ok,
+            "error": query.error,
+        }),
     )
+}
+
+/// POST /admin/auditoria/limpiar
+///
+/// Elimina eventos de auditoría de más de 90 días (misma retención que el
+/// mantenimiento diario). Equivalente a `/admin/security/audit/cleanup`.
+pub async fn audit_cleanup(State(state): State<AppState>) -> Result<Response, WebError> {
+    let today = state.today();
+    let deleted = with_db(&state, move |db| {
+        let logs =
+            loan_storage::log_repo::LogRepository::new(db.connection()).cleanup_old(90, today)?;
+        let security = db.connection().execute(
+            "DELETE FROM security_logs WHERE date(timestamp) < date(?1)",
+            [today - chrono::Duration::days(90)],
+        )?;
+        Ok(logs + security)
+    })
+    .await?;
+    Ok(Redirect::to(&format!(
+        "/admin/auditoria?ok={}",
+        crate::routes::loan_pages::encode_query_public(&format!("Eventos eliminados: {deleted}"))
+    ))
+    .into_response())
 }
 
 /// Mensajes de la UI de backups.

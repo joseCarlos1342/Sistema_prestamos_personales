@@ -1,7 +1,7 @@
 # MAP — Mapa del repositorio y del sistema
 
 > Fuente de verdad de estructura. Actualizar cuando cambie la organización.
-> Estado: FASE 0/1 (auditoría inicial).
+> Estado: migración avanzada en `migration/full-rust` (ver `rust/HANDOFF.md`).
 
 ## Sistema original (Python/Flask) — referencia funcional
 
@@ -47,4 +47,16 @@ Datos reales presentes (no usar en pruebas ni enviar a servicios externos):
 
 ## Sistema nuevo (Rust)
 
-Ver `rust/MIGRATION_PLAN.md` y el workspace `rust/` (se construye durante la migración).
+Workspace Cargo en `rust/` (monolito modular, ver `MIGRATION_PLAN.md` y `DECISIONS.md`):
+
+- `crates/domain` (`loan-domain`) — dinero exacto, entidades, motor financiero,
+  amortización, validadores y riesgo puro.
+- `crates/storage` (`loan-storage`) — SQLite/rusqlite, migraciones versionadas
+  con checksum y repositorios.
+- `crates/app` (`loan-app`) — servicios de préstamos, abonos, clientes,
+  consolidación/refinanciamiento, riesgo, estadísticas, flujo de caja y PDF.
+- `crates/web` (`loan-web`) — axum + MiniJinja, estáticos/PWA y pruebas HTTP.
+- `crates/backup` (`loan-backup`) y `crates/cli` (`loan-cli`) — backups
+  cifrados, mantenimiento y operación.
+- `deploy/` (systemd, entorno), `scripts/` (golden, benchmark, UI) y
+  documentación viva en `rust/*.md`.

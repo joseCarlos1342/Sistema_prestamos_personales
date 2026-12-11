@@ -7,6 +7,7 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use chrono::NaiveDate;
 use loan_app::loan_service::{CreateLoanInput, LoanService};
 use loan_app::payment_service::{PaymentService, RegisterPaymentInput};
+use loan_app::report_service::{Report, ReportRow};
 use loan_domain::amortization::{AmortizationKind, AmortizationRequest};
 use loan_domain::entities::{Frequency, LoanStatus};
 use loan_domain::money::{Money, Rate};
@@ -559,69 +560,13 @@ pub async fn simulate(
     Extension(user): Extension<CurrentUser>,
     Form(form): Form<SimulationForm>,
 ) -> Result<Response, WebError> {
-    let amount = match parse_decimal(&form.monto, "El monto") {
+    let simulation = match compute_simulation(&form, state.today()) {
         Ok(value) => value,
         Err(message) => return Ok(simulator_error(&state, &form, &message, user.is_admin)),
     };
-    let percent = match parse_decimal(&form.interes, "La tasa de interés") {
-        Ok(value) => value,
-        Err(message) => return Ok(simulator_error(&state, &form, &message, user.is_admin)),
-    };
-    let installments = match form.cuotas.trim().parse::<u32>() {
-        Ok(value) => value,
-        Err(_) => {
-            return Ok(simulator_error(
-                &state,
-                &form,
-                "El número de cuotas debe ser entero",
-                user.is_admin,
-            ));
-        }
-    };
-    let frequency = Frequency::from_db(form.frecuencia.as_deref().unwrap_or("mensual"));
-    if amount <= Decimal::ZERO || installments == 0 {
-        return Ok(simulator_error(
-            &state,
-            &form,
-            "El monto y las cuotas deben ser mayores a 0",
-            user.is_admin,
-        ));
-    }
-    if !(Decimal::ZERO..=Decimal::ONE_HUNDRED).contains(&percent) {
-        return Ok(simulator_error(
-            &state,
-            &form,
-            "La tasa de interés debe estar entre 0% y 100%",
-            user.is_admin,
-        ));
-    }
-    if installments > 360 {
-        return Ok(simulator_error(
-            &state,
-            &form,
-            "El número de cuotas debe estar entre 1 y 360",
-            user.is_admin,
-        ));
-    }
-
-    let request = AmortizationRequest {
-        amount: Money::new(amount),
-        monthly_rate: Rate::new(percent / Decimal::ONE_HUNDRED),
-        installments,
-        start: state.today(),
-        frequency,
-        kind: AmortizationKind::Linear,
-        first_payment: None,
-        initial_balance: None,
-        capital_per_period: None,
-    };
-    let table = loan_domain::amortization::table(&request);
-    let total_interest: Money = table
-        .iter()
-        .fold(Money::ZERO, |sum, row| sum + row.interest);
-    let total: Money = table
-        .iter()
-        .fold(Money::ZERO, |sum, row| sum + row.installment);
+    let table = &simulation.table;
+    let total = simulation.total;
+    let total_interest = simulation.total_interest;
     let rows: Vec<_> = table
         .iter()
         .map(|row| {
@@ -659,6 +604,116 @@ pub async fn simulate(
         }),
     )?;
     Ok(html.into_response())
+}
+
+/// Resultado validado de una simulación de préstamo.
+struct Simulation {
+    table: Vec<loan_domain::amortization::AmortizationRow>,
+    total: Money,
+    total_interest: Money,
+    amount: Decimal,
+    percent: Decimal,
+    installments: u32,
+    frequency: Frequency,
+}
+
+/// Valida el formulario del simulador y calcula el plan de amortización.
+fn compute_simulation(form: &SimulationForm, today: NaiveDate) -> Result<Simulation, String> {
+    let amount = parse_decimal(&form.monto, "El monto")?;
+    let percent = parse_decimal(&form.interes, "La tasa de interés")?;
+    let installments = form
+        .cuotas
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| "El número de cuotas debe ser entero".to_string())?;
+    let frequency = Frequency::from_db(form.frecuencia.as_deref().unwrap_or("mensual"));
+    if amount <= Decimal::ZERO || installments == 0 {
+        return Err("El monto y las cuotas deben ser mayores a 0".into());
+    }
+    if !(Decimal::ZERO..=Decimal::ONE_HUNDRED).contains(&percent) {
+        return Err("La tasa de interés debe estar entre 0% y 100%".into());
+    }
+    if installments > 360 {
+        return Err("El número de cuotas debe estar entre 1 y 360".into());
+    }
+    let request = AmortizationRequest {
+        amount: Money::new(amount),
+        monthly_rate: Rate::new(percent / Decimal::ONE_HUNDRED),
+        installments,
+        start: today,
+        frequency,
+        kind: AmortizationKind::Linear,
+        first_payment: None,
+        initial_balance: None,
+        capital_per_period: None,
+    };
+    let table = loan_domain::amortization::table(&request);
+    let total_interest = table
+        .iter()
+        .fold(Money::ZERO, |sum, row| sum + row.interest);
+    let total = table
+        .iter()
+        .fold(Money::ZERO, |sum, row| sum + row.installment);
+    Ok(Simulation {
+        table,
+        total,
+        total_interest,
+        amount,
+        percent,
+        installments,
+        frequency,
+    })
+}
+
+/// POST /prestamos/simulador/exportar-pdf
+pub async fn simulate_pdf(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Form(form): Form<SimulationForm>,
+) -> Result<Response, WebError> {
+    let simulation = match compute_simulation(&form, state.today()) {
+        Ok(value) => value,
+        Err(message) => return Ok(simulator_error(&state, &form, &message, user.is_admin)),
+    };
+    let mut report = Report::new(
+        "Simulación de préstamo",
+        format!(
+            "{} cuotas · frecuencia {}",
+            simulation.installments,
+            simulation.frequency.as_db()
+        ),
+    );
+    report.generated_at = chrono::Local::now().format("%Y-%m-%d %H:%M").to_string();
+    report.metadata = vec![
+        ReportRow::new("Monto", format!("${}", Money::new(simulation.amount))),
+        ReportRow::new(
+            "Tasa mensual",
+            format!("{} %", simulation.percent.normalize()),
+        ),
+        ReportRow::new("Cuotas", simulation.installments.to_string()),
+        ReportRow::new("Frecuencia", simulation.frequency.as_db()),
+    ];
+    for row in &simulation.table {
+        report.rows.push(ReportRow::new(
+            format!("Cuota {} · {}", row.number, row.date),
+            format!(
+                "{} · capital {} · interés {}",
+                row.installment, row.capital, row.interest
+            ),
+        ));
+    }
+    report.total = Some(ReportRow::new(
+        "Total a pagar",
+        format!(
+            "{} (intereses {})",
+            simulation.total, simulation.total_interest
+        ),
+    ));
+    let pdf = loan_app::report_service::render(&report)?;
+    Ok(crate::routes::report_pages::pdf_response(
+        pdf,
+        "simulacion-prestamo.pdf",
+    ))
 }
 
 fn simulator_error(

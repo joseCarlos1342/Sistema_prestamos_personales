@@ -37,6 +37,10 @@ pub fn router(state: AppState) -> Router {
             "/prestamos/simulador",
             get(loan_pages::simulator_form).post(loan_pages::simulate),
         )
+        .route(
+            "/prestamos/simulador/exportar-pdf",
+            post(loan_pages::simulate_pdf),
+        )
         .route("/prestamos/{id}", get(loan_pages::detail))
         .route(
             "/prestamos/{id}/editar",
@@ -96,7 +100,16 @@ pub fn router(state: AppState) -> Router {
             get(client_pages::api_recommendations),
         )
         .route("/clientes/{name}", get(client_pages::detail))
+        .route("/clientes/{name}/detalle", get(client_pages::analysis))
+        .route(
+            "/clientes/{name}/estado_cuenta",
+            get(client_pages::statement),
+        )
         .route("/clientes/{name}/puntaje", post(client_pages::update_score))
+        .route(
+            "/clientes/{name}/recalcular",
+            post(client_pages::recalculate_score),
+        )
         .route("/cuenta/2fa", get(account_pages::status))
         .route(
             "/cuenta/password",
@@ -201,6 +214,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/admin/sistema", get(admin_pages::system_info))
         .route("/admin/auditoria", get(admin_pages::audit))
+        .route("/admin/auditoria/limpiar", post(admin_pages::audit_cleanup))
         .route(
             "/admin/auditoria/exportar.csv",
             get(admin_pages::audit_export),

@@ -53,6 +53,8 @@ pub fn environment() -> Environment<'static> {
     register!("loans/payment_landing.html");
     register!("clients/list.html");
     register!("clients/detail.html");
+    register!("clients/analysis.html");
+    register!("clients/statement.html");
     register!("login_2fa.html");
     register!("account/two_factor.html");
     register!("account/password.html");
@@ -127,7 +129,7 @@ mod tests {
 
     #[test]
     fn render_errors_are_internal() {
-        let mut env = environment();
+        let env = environment();
         // Plantilla inexistente.
         assert!(matches!(
             render(&env, "no-existe.html", json!({})),

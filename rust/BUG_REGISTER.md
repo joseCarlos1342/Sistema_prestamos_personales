@@ -115,7 +115,7 @@ Hallazgos LOW del informe:
 | REV-L2 | El mensaje de cuenta bloqueada revelaba la cuenta | FIXED (solo se anuncia con credenciales correctas; prueba) |
 | REV-L3 | `ALTER TABLE` no idempotente en BD históricas | FIXED (sentencias por separado, columna existente tolerada; prueba) |
 | REV-L4 | `synchronous=NORMAL` con WAL | ACEPTADO (recomendado con WAL: sin corrupción, solo se pierden las últimas transacciones ante corte de energía; comentado en `db.rs`) |
-| REV-L5 | Dependencias sin usar | FIXED (`unicode-normalization` en app, `proptest` en domain, `tempfile` en web, `serde` en storage) |
+| REV-L5 | Dependencias sin usar | FIXED (`unicode-normalization` en app, `tempfile` en web, `serde` en storage; `proptest` se retiró entonces y se reincorporó con pruebas de propiedades en 2026-12-11) |
 | REV-L6 | Fuentes/estáticos sin usar | REVISADO: no hay fuentes locales; los dos iconos PWA están referenciados |
 | REV-L7 | Documentación desactualizada (`FINAL_REPORT.md`) | FIXED (actualizado con el estado y las cifras actuales) |
 
@@ -137,6 +137,42 @@ Hallazgos de `AUDITORIA_MIGRACION_PYTHON_RUST.md` (raíz del repo) y su estado.
 | ME-05 | MEDIUM | Errores de abono como "error interno" | FIXED (mensajes de dominio visibles; prueba) |
 | ME-06 | MEDIUM | Agregados de cliente desactualizados | FIXED (se refrescan al registrar y revertir abonos; prueba) |
 | ME-07 | MEDIUM | Sesiones/rate limit históricos sin limpieza | FIXED (mantenimiento borra sesiones sin expiración y desafíos 2FA caducados) |
+
+## Re-auditoría de la migración (2026-12-11)
+
+Hallazgos de la re-auditoría del workspace (gates, BD real y documentación).
+
+| ID | Sev | Título | Estado |
+|----|-----|--------|--------|
+| AUD-01 | LOW | `loan-cli db check` sobre una ruta inexistente crea una BD vacía y sale 0 (`Integridad: ok`, 0 tablas): una errata de ruta pasaría el gate de despliegue | FIXED (error si el archivo no existe; prueba) |
+
+## Auditoría funcional Python ↔ Rust (2026-12-11)
+
+Ejecutada sobre copias aisladas de la BD de producción adjunta por el usuario
+(136 préstamos, 321 abonos), con ambos servidores en marcha y el mismo usuario
+de pruebas; se compararon las filas resultantes de cada operación.
+
+Verificados equivalentes (mismas filas de negocio): alta y edición de préstamo,
+abono y reversión, condonación de interés/capital y restauración, anulación y
+eliminación, consolidación (simulación, ejecución y deshacer), refinanciamiento
+(simulación, ejecución y deshacer), marcado de alertas, alta/baja de movimiento
+de flujo de caja y simulador de préstamos (mismo total; el cronograma está
+cubierto por los casos dorados). Páginas comunes: 55 comprobadas, con
+`/buscar`, `/panel_riesgo` y `/admin/usuarios` en 500 solo en Python (AL-04).
+
+| ID | Sev | Título | Estado |
+|----|-----|--------|--------|
+| FUN-01 | MEDIUM | `/clientes/<nombre>/detalle` (dashboard de análisis crediticio) y `/clientes/<nombre>/estado_cuenta` sin equivalente completo en Rust (perfil y PDF cubren parte) | FIXED (`/clientes/{name}/detalle` y `/estado_cuenta` con estadísticas, distribución, recomendaciones, consolidaciones y abonos; pruebas HTTP) |
+| FUN-02 | MEDIUM | Recálculo automático de puntaje sin ruta en Rust (el servicio existía) | FIXED (`POST /clientes/{name}/recalcular` + botón en el perfil; prueba HTTP) |
+| FUN-03 | LOW | `/prestamos/simulador/exportar-pdf` sin equivalente en Rust (el simulador HTML sí está) | FIXED (`POST /prestamos/simulador/exportar-pdf` con `genpdf`; prueba HTTP) |
+| FUN-04 | LOW | `/api/lazy/<tipo>` sin equivalente directo; Rust pagina en el servidor | ACEPTADO (rediseño) |
+| FUN-05 | LOW | `/admin/security/audit/cleanup` sin equivalente en Rust | FIXED (`POST /admin/auditoria/limpiar`, retención de 90 días; prueba HTTP) |
+| DAT-01 | LOW | `fecha_vencimiento` vacía: Python guarda `''`, Rust `NULL` | ACEPTADO (NULL es correcto; ambos lectores lo toleran) |
+| DAT-02 | LOW | `tipo_movimiento`: Python guarda lo recibido, Rust normaliza a mayúsculas | ACEPTADO (la UI original ya envía mayúsculas) |
+| DAT-03 | INFO | `refinanciamientos.diferencia_tasa`: Python `-0.010000000000000002` (float), Rust `-0.01` exacto | INFORMATIVO (Rust exacto) |
+| PYB-01 | LOW | Python devuelve 500 si `usuarios.password_hash` es TEXT (solo tolera BLOB) | PREEXISTENTE (Rust tolera ambos) |
+| PYB-02 | LOW | Python registra `puntaje_anterior` inconsistente en el historial (731→748 con fila previa 748) | PREEXISTENTE |
+| PYB-03 | INFO | Endpoints offline de Python deshabilitados (410); Rust los implementa con idempotencia | PREEXISTENTE / Rust mejora |
 
 ## Arquitectura / deuda técnica
 

@@ -5,12 +5,16 @@ use axum::Extension;
 use axum::extract::{Form, Path, Query, State};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use loan_app::client_service::ClientService;
+use loan_app::loan_service::LoanService;
 use loan_app::risk_service::RiskService;
+use loan_domain::money::Money;
 use loan_storage::client_repo::ClientRepository;
 use loan_storage::loan_repo::{LoanFilter, LoanOrder};
+use loan_storage::payment_repo::PaymentRepository;
 use rusqlite::OptionalExtension;
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::BTreeMap;
 
 use crate::auth::CurrentUser;
 use crate::error::WebError;
@@ -164,6 +168,260 @@ pub async fn detail(
     )
 }
 
+/// GET /clientes/{name}/detalle
+///
+/// Dashboard de análisis crediticio: estadísticas, distribución de pagos,
+/// recomendaciones, préstamos con saldo y consolidaciones del cliente.
+pub async fn analysis(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(name): Path<String>,
+) -> Result<Html<String>, WebError> {
+    let today = state.today();
+    let name_for_db = name.clone();
+    let data = with_db(&state, move |db| {
+        let conn = db.connection();
+        let client = ClientService::get_by_name(conn, &name_for_db)?.ok_or(WebError::NotFound)?;
+        let loans = LoanService::list_with_balances(
+            conn,
+            &LoanFilter {
+                client: Some(name_for_db.clone()),
+                limit: 500,
+                order: LoanOrder::RecentFirst,
+                ..Default::default()
+            },
+            today,
+        )?;
+        let payments = PaymentRepository::new(conn);
+        let mut all_payments = Vec::new();
+        for item in &loans {
+            all_payments.extend(payments.list_by_loan(item.loan.id)?);
+        }
+        let history = ClientRepository::new(conn).score_history(client.id)?;
+        let recommendations = RiskService::recommendations(conn, &name_for_db, today)?;
+        let mut stmt = conn.prepare(
+            "SELECT c.id, c.fecha_consolidacion, c.total_prestamos_originales,
+                    c.total_saldo_original, c.nuevo_capital, c.nueva_tasa_interes,
+                    c.nuevas_cuotas
+             FROM consolidaciones c
+             JOIN prestamos p ON p.id = c.prestamo_consolidado_id
+             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?1)
+             ORDER BY c.id DESC",
+        )?;
+        let consolidations = stmt
+            .query_map([&name_for_db], |row| {
+                let cuotas_value: rusqlite::types::Value = row.get(6)?;
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, f64>(3)?,
+                    row.get::<_, f64>(4)?,
+                    row.get::<_, f64>(5)?,
+                    loan_storage::mappers::int_from_value(Some(cuotas_value)),
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((
+            client,
+            loans,
+            all_payments,
+            history,
+            recommendations,
+            consolidations,
+        ))
+    })
+    .await?;
+    let (client, loans, payments, history, recommendations, consolidations) = data;
+
+    let principal = loans
+        .iter()
+        .fold(Money::ZERO, |acc, item| acc + item.loan.principal);
+    let pending = loans
+        .iter()
+        .fold(Money::ZERO, |acc, item| acc + item.balance.total());
+    let paid = payments
+        .iter()
+        .fold(Money::ZERO, |acc, payment| acc + payment.amount);
+
+    let mut distribution: BTreeMap<String, (usize, Money)> = BTreeMap::new();
+    for payment in &payments {
+        let entry = distribution
+            .entry(payment.kind.as_db())
+            .or_insert((0, Money::ZERO));
+        entry.0 += 1;
+        entry.1 += payment.amount;
+    }
+
+    let loans_json: Vec<_> = loans
+        .iter()
+        .map(|item| {
+            json!({
+                "id": item.loan.id,
+                "date": item.loan.start_date.to_string(),
+                "status": item.loan.status.as_db(),
+                "principal": item.loan.principal.to_string(),
+                "rate": (item.loan.monthly_rate.value() * rust_decimal::Decimal::ONE_HUNDRED).to_string(),
+                "capital": item.balance.capital_pending.to_string(),
+                "interest": item.balance.current_interest.to_string(),
+                "late": item.balance.late_interest.to_string(),
+                "total": item.balance.total().to_string(),
+            })
+        })
+        .collect();
+    let distribution_json: Vec<_> = distribution
+        .iter()
+        .map(|(kind, (count, total))| json!({ "kind": kind, "count": count, "total": total.to_string() }))
+        .collect();
+    let history_json: Vec<_> = history
+        .iter()
+        .map(|change| {
+            json!({ "previous": change.previous, "new": change.new, "reason": change.reason, "date": change.date })
+        })
+        .collect();
+    let recommendations_json: Vec<_> = recommendations
+        .iter()
+        .map(|rec| json!({ "kind": rec.kind, "message": rec.message, "icon": rec.icon }))
+        .collect();
+    let consolidations_json: Vec<_> = consolidations
+        .iter()
+        .map(|(id, date, count, balance, capital, rate, cuotas)| {
+            json!({
+                "id": id,
+                "date": date,
+                "loans": count,
+                "balance": format!("{balance:.2}"),
+                "capital": format!("{capital:.2}"),
+                "rate": (rate * 100.0),
+                "installments": cuotas,
+            })
+        })
+        .collect();
+
+    render(
+        &state.templates,
+        "clients/analysis.html",
+        json!({
+            "current": "/clientes",
+            "is_admin": user.is_admin,
+            "name": client.name,
+            "score": client.credit_score,
+            "level": client.confidence_level(),
+            "risk": client.risk_category.as_db(),
+            "active_loans": client.active_loans,
+            "finished_loans": client.finished_loans,
+            "average_days": client.average_payment_days,
+            "stats": {
+                "loans": loans.len(),
+                "principal": principal.to_string(),
+                "pending": pending.to_string(),
+                "paid": paid.to_string(),
+            },
+            "loans": loans_json,
+            "distribution": distribution_json,
+            "recommendations": recommendations_json,
+            "consolidations": consolidations_json,
+            "history": history_json,
+        }),
+    )
+}
+
+/// GET /clientes/{name}/estado_cuenta
+///
+/// Estado de cuenta por préstamo: saldo pendiente desglosado y abonos.
+pub async fn statement(
+    State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
+    Path(name): Path<String>,
+) -> Result<Html<String>, WebError> {
+    let today = state.today();
+    let name_for_db = name.clone();
+    let data = with_db(&state, move |db| {
+        let conn = db.connection();
+        let client = ClientService::get_by_name(conn, &name_for_db)?.ok_or(WebError::NotFound)?;
+        let loans = LoanService::list_with_balances(
+            conn,
+            &LoanFilter {
+                client: Some(name_for_db.clone()),
+                limit: 500,
+                order: LoanOrder::RecentFirst,
+                ..Default::default()
+            },
+            today,
+        )?;
+        let repo = PaymentRepository::new(conn);
+        let mut items = Vec::new();
+        for item in loans {
+            let payments = repo.list_by_loan(item.loan.id)?;
+            items.push((item, payments));
+        }
+        Ok((client, items))
+    })
+    .await?;
+    let (client, items) = data;
+
+    let mut capital = Money::ZERO;
+    let mut interest = Money::ZERO;
+    let mut late = Money::ZERO;
+    let mut paid = Money::ZERO;
+    for (item, payments) in &items {
+        capital += item.balance.capital_pending;
+        interest += item.balance.current_interest;
+        late += item.balance.late_interest;
+        paid += payments.iter().fold(Money::ZERO, |acc, p| acc + p.amount);
+    }
+    let items_json: Vec<_> = items
+        .iter()
+        .map(|(item, payments)| {
+            let payments_json: Vec<_> = payments
+                .iter()
+                .map(|payment| {
+                    json!({
+                        "id": payment.id,
+                        "date": payment.date.to_string(),
+                        "amount": payment.amount.to_string(),
+                        "capital": payment.capital.to_string(),
+                        "interest": payment.interest.to_string(),
+                        "late": payment.late_interest.to_string(),
+                        "kind": payment.kind.as_db(),
+                        "notes": payment.notes,
+                    })
+                })
+                .collect();
+            json!({
+                "id": item.loan.id,
+                "date": item.loan.start_date.to_string(),
+                "status": item.loan.status.as_db(),
+                "principal": item.loan.principal.to_string(),
+                "rate": (item.loan.monthly_rate.value() * rust_decimal::Decimal::ONE_HUNDRED).to_string(),
+                "capital": item.balance.capital_pending.to_string(),
+                "interest": item.balance.current_interest.to_string(),
+                "late": item.balance.late_interest.to_string(),
+                "total": item.balance.total().to_string(),
+                "payments": payments_json,
+            })
+        })
+        .collect();
+
+    render(
+        &state.templates,
+        "clients/statement.html",
+        json!({
+            "current": "/clientes",
+            "is_admin": user.is_admin,
+            "name": client.name,
+            "totals": {
+                "capital": capital.to_string(),
+                "interest": interest.to_string(),
+                "late": late.to_string(),
+                "pending": (capital + interest + late).to_string(),
+                "paid": paid.to_string(),
+            },
+            "loans": items_json,
+        }),
+    )
+}
+
 /// POST /clientes/actualizar → crea clientes que falten y recalcula agregados.
 pub async fn sync_all(
     State(state): State<AppState>,
@@ -217,6 +475,28 @@ pub async fn update_score(
     .await
     {
         Ok(()) => Ok(back(&name, true, "Puntaje actualizado")),
+        Err(error) => Ok(back(&name, false, &error.user_message())),
+    }
+}
+
+/// POST /clientes/{name}/recalcular
+///
+/// Recalcula el puntaje con el motor de riesgo (equivalente a
+/// `/clientes/<nombre>/actualizar_puntaje` del sistema original).
+pub async fn recalculate_score(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(name): Path<String>,
+) -> Result<Response, WebError> {
+    let today = state.today();
+    let name_for_db = name.clone();
+    match with_db(&state, move |db| {
+        Ok(RiskService::recalculate_score(db.connection(), &name_for_db, today)?.is_some())
+    })
+    .await
+    {
+        Ok(true) => Ok(back(&name, true, "Puntaje recalculado")),
+        Ok(false) => Err(WebError::NotFound),
         Err(error) => Ok(back(&name, false, &error.user_message())),
     }
 }

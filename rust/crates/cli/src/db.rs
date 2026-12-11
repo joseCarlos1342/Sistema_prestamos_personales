@@ -25,6 +25,14 @@ pub fn migrate(path: &Path) -> Result<usize, CliError> {
 
 /// Verifica integridad y claves foráneas.
 pub fn check(path: &Path) -> Result<DatabaseCheck, CliError> {
+    // `Database::open` crea el archivo si falta; en una verificación eso
+    // convertiría una errata de ruta en un falso "Integridad: ok".
+    if !path.exists() {
+        return Err(CliError::Config(format!(
+            "la base de datos no existe: {}",
+            path.display()
+        )));
+    }
     let db = Database::open(path)?;
     let integrity = db.integrity_check()?;
     let violations = db.foreign_key_violations()?;
@@ -70,6 +78,14 @@ mod tests {
         assert_eq!(check.foreign_key_violations, 1);
         assert_eq!(check.violations[0].0, "prestamos_riesgo");
         assert_eq!(check.violations[0].2, "prestamos");
+    }
+
+    #[test]
+    fn check_rejects_missing_database_without_creating_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("no-existe.sqlite");
+        assert!(check(&path).is_err());
+        assert!(!path.exists(), "la verificación no debe crear la BD");
     }
 
     #[test]

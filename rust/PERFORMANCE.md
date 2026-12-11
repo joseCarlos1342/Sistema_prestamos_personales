@@ -30,6 +30,26 @@ DATABASE_PATH=/tmp/opencode/bench/database.sqlite \
 
 **Mejora medida: ~7,6×** con resultado numérico idéntico.
 
+> **Nota (2026-12-11):** el checksum idéntico correspondía al motor previo a
+> la mora. Con la mora implementada (ARCH-15), Rust suma además el interés de
+> mora; capital e interés siguen coincidiendo exactamente con Python. Ver la
+> re-verificación siguiente.
+
+## Medición 1b · Re-verificación (2026-12-11)
+
+Misma copia de la BD real (112 préstamos, 259 abonos), 100 iteraciones:
+
+| Runtime | ms/iteración | Checksum |
+|---|---|---|
+| Rust (release) | **0,337** | 32378819.00 |
+| Python 3.14 (original) | **2,388** (mediana 2,242) | 30273334.60 |
+
+Desglose Rust: capital 23.320.451,94 + interés 6.952.882,66 + mora
+2.105.484,40. Python calcula las dos primeras cifras idénticas y mora 0, así
+que la diferencia del checksum es exactamente la mora (cambio de
+comportamiento documentado en `BEHAVIOR_CHANGES.md`, ARCH-15), no una
+divergencia del motor base. Mejora medida: **~7,1×** (2,388 / 0,337).
+
 **Entorno:** Intel Core Ultra 9 275HX (8 vCPU), 15 GiB RAM, Linux x86_64, Rust 1.100.1, Python 3.14.10, SQLite embebido
 (bundled) en Rust y del sistema en Python. La comparación es del cálculo por
 lote (consultas + aritmética decimal), no de páginas HTTP.
@@ -38,11 +58,31 @@ lote (consultas + aritmética decimal), no de páginas HTTP.
 variar con el tamaño de los datos. Las cifras son reproducibles con los
 comandos anteriores.
 
-## Medición 2 · HTTP
+## Medición 2 · HTTP, memoria y arranque (2026-12-11)
 
-Pendiente. Requiere arrancar ambos servidores y un cliente de carga; se hará
-con `oha`/`wrk` o un cliente Node equivalente, documentando versión de cada
-servidor (el dev server de Flask no es comparable 1:1 con axum).
+**Qué se mide:** servidor `loan-web` release sobre una copia de la BD real
+(112 préstamos), sesión autenticada real, 5 peticiones de calentamiento y 30
+por endpoint con conexión nueva cada vez (cliente `http.client` de Python).
+
+**Resultados (mediana / p95):**
+
+| Endpoint | Mediana | p95 |
+|---|---:|---:|
+| `/` (dashboard) | 1,12 ms | 1,34 ms |
+| `/prestamos` | 1,20 ms | 1,71 ms |
+| `/clientes` | 0,50 ms | 0,73 ms |
+| `/flujo_caja` | 0,63 ms | 0,74 ms |
+| `/calendario` | 0,44 ms | 0,68 ms |
+
+- **Throughput:** 100 peticiones a `/prestamos` con 4 hilos → **2.002 req/s**.
+- **Memoria (RSS):** 15,6 MB en reposo → 21,1 MB tras la carga.
+- **Arranque:** 7 ms desde el lanzamiento hasta `/api/ping` 200.
+- **Binario `loan-web` release:** 14 MB.
+
+**Límites honestos:** una sola máquina; sin carga sostenida ni p99 con más
+muestras. No se compara 1:1 con Flask porque su login exige token CSRF y el
+servidor de desarrollo no es equivalente a axum; la comparación justa del
+motor financiero está en la Medición 1.
 
 ## Plan de medición restante
 
@@ -50,15 +90,14 @@ Se comparará el sistema Python original y el nuevo binario Rust (build
 `--release`) bajo condiciones equivalentes sobre una base de datos sintética
 del mismo tamaño:
 
+Ya medidos (Medición 2): arranque, latencia HTTP p50/p95, throughput, RSS y
+tamaño del binario. Quedan:
+
 | Métrica | Método |
 |---|---|
-| Tiempo de arranque | `hyperfine` (o `time` con N repeticiones) |
-| Latencia HTTP p50/p95/p99 | Carga con `oha`/`wrk` contra endpoints idénticos |
-| Throughput | peticiones/segundo con concurrencia fija |
-| Memoria (RSS en reposo y bajo carga) | `/usr/bin/time -v` |
-| Cálculos financieros | micro-benchmarks (`cargo bench` o `divan`) sobre saldos y amortización |
+| Latencia p99 y carga sostenida | `oha`/`wrk` durante varios minutos contra endpoints idénticos |
+| Comparación con Python | cliente con CSRF (Playwright o sesión Flask real), mismo hardware |
 | Backups/restauración | tiempo de crear/verificar/restaurar con la BD de prueba |
-| Tamaño del binario | `ls -lh target/release/loan-web` |
 | Frontend | Lighthouse en páginas clave (objetivos LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1) |
 
 ## Criterios de aceptación

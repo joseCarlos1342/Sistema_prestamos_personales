@@ -9,6 +9,9 @@
   <a class="button button--secondary back-link" href="/admin">Volver</a>
 </div>
 
+{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+
 <form class="filters" method="get" action="/admin/auditoria" role="search">
   <div class="field">
     <label class="field__label" for="accion">Acción</label>
@@ -17,6 +20,11 @@
   </div>
   <button class="button button--secondary" type="submit">Filtrar</button>
   <a class="button button--secondary" href="/admin/auditoria/exportar.csv{% if accion %}?accion={{ accion | urlpath }}{% endif %}">Exportar CSV</a>
+</form>
+
+<form method="post" action="/admin/auditoria/limpiar" class="form-actions"
+      data-confirm="¿Eliminar los eventos de auditoría de más de 90 días?">
+  <button class="button button--danger" type="submit">Limpiar eventos antiguos</button>
 </form>
 
 {% if entries %}

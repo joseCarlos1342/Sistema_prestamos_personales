@@ -50,6 +50,10 @@
       </div>
       <button class="button button--primary button--block" type="submit">Guardar puntaje</button>
     </form>
+    <form method="post" action="/clientes/{{ name }}/recalcular" class="form">
+      <p class="text-muted">Recalcula el puntaje con el motor de riesgo a partir del historial real.</p>
+      <button class="button button--secondary button--block" type="submit">Recalcular automáticamente</button>
+    </form>
   </section>
 
   {% if credit_limit %}

@@ -1,15 +1,15 @@
 # COVERAGE — Cobertura de pruebas
 
 > Medición real con `cargo llvm-cov --workspace --summary-only`
-> (rustc 1.100.1, 2026-12-09, **423 pruebas**). Reproducible: `cd rust && cargo llvm-cov`.
+> (rustc 1.100.1, 2026-12-11, **431 pruebas**). Reproducible: `cd rust && cargo llvm-cov`.
 
 ## Última medición
 
 | Métrica | Valor |
 |---|---|
-| Líneas | **94,26 %** (18509 medidas, 1062 sin cubrir) |
-| Funciones | **98,29 %** (1521 medidas, 26 sin cubrir) |
-| Regiones | **98,78 %** (15921 medidas, 194 sin cubrir) |
+| Líneas | **94,10 %** (18971 medidas, 1120 sin cubrir) |
+| Funciones | **98,20 %** (1554 medidas, 28 sin cubrir) |
+| Regiones | **98,67 %** (16310 medidas, 217 sin cubrir) |
 | Ramas | herramienta sin soporte de ramas para esta toolchain (documentado) |
 
 Objetivo del plan: **100 %** de líneas, funciones y ramas medibles. Estado:
@@ -22,7 +22,7 @@ Objetivo del plan: **100 %** de líneas, funciones y ramas medibles. Estado:
   sobre copia de la BD histórica, incluidos esquemas corruptos tipados.
 - `loan-app`: servicios con pruebas de integración (consolidación,
   refinanciamiento, riesgo, estadísticas, flujo de caja, reportes PDF).
-- `loan-web`: 52 pruebas unitarias + 81 HTTP sobre el router real; login,
+- `loan-web`: 53 pruebas unitarias + 92 HTTP sobre el router real; login,
   sesiones, 2FA, rate limit, administración, offline y PDF.
 - `loan-cli`: backups, Dropbox contra servidor local, mantenimiento, usuarios
   y comandos de BD ejecutando el binario real.

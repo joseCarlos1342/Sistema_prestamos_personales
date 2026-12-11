@@ -1,7 +1,7 @@
 # FINAL REPORT — Informe vivo de la migración
 
 > Estado: **CONTINUE**. Este informe es honesto sobre lo hecho y lo pendiente.
-> No declara la migración completada. Última actualización: 2026-12-09.
+> No declara la migración completada. Última actualización: 2026-12-11.
 
 ## Resumen ejecutivo
 
@@ -36,7 +36,7 @@ probado en dispositivos físicos y el CI aún no se ha ejecutado en GitHub.
 | Pieza | Elección | Motivo |
 |---|---|---|
 | Web | axum 0.8 + Tokio + Tower | Mantenido, del plan, composable y de bajo overhead. |
-| Datos | rusqlite 0.37 (bundled) + SQLite WAL | Compatibilidad total con la BD histórica y despliegue simple. |
+| Datos | rusqlite 0.43 (bundled) + SQLite WAL | Compatibilidad total con la BD histórica y despliegue simple. |
 | Dinero | rust_decimal | Decimal exacto base 10, sin float. |
 | Fechas | chrono | Semántica de meses equivalente a dateutil. |
 | Plantillas | MiniJinja | Sintaxis Jinja compatible y embebible en el binario. |
@@ -67,7 +67,7 @@ probado en dispositivos físicos y el CI aún no se ha ejecutado en GitHub.
 - CLI: backups cifrados compatibles, verificación, restauración atómica,
   retención, mantenimiento, Dropbox, comandos de BD. **Evidencia:**
   `cargo test -p loan-cli`.
-- **Total: 423 pruebas Rust en verde**, clippy `-D warnings` limpio.
+- **Total: 431 pruebas Rust en verde**, clippy `-D warnings` limpio.
 
 ## Bugs y vulnerabilidades corregidos
 
@@ -94,20 +94,21 @@ Chart.js (CDN). El sistema Python original se conserva intacto como referencia.
 
 ## Resultados de cobertura
 
-`COVERAGE.md`: 94,26 % líneas, 98,16 % funciones, 98,78 % regiones (423
+`COVERAGE.md`: 94,10 % líneas, 98,20 % funciones, 98,67 % regiones (431
 pruebas). Objetivo 100 % **pendiente**; las exclusiones técnicamente
 inevitables están delimitadas en `COVERAGE.md`.
 
 ## Rendimiento
 
-`PERFORMANCE.md`: 0,334 ms/iteración en Rust frente a 2,53 ms en Python
-(~7,6×) sobre el mismo motor financiero y la misma BD, con checksum idéntico
-(30121848.18) en Intel Core Ultra 9 275HX.
+`PERFORMANCE.md`: 0,337 ms/iteración en Rust frente a 2,388 ms en Python
+(~7,1×, re-verificado 2026-12-11) sobre el mismo motor financiero y la misma
+BD. Capital e interés coinciden exactamente; el checksum difiere solo por la
+mora que Rust implementa (ARCH-15). Entorno: Intel Core Ultra 9 275HX.
 
 ## Comparación Python vs Rust
 
 Benchmark reproducible con la misma BD y hardware (ver `PERFORMANCE.md` y
-`rust/scripts/bench.py`/`loan-cli benchmark`): ~7,6× más rápido en el cálculo
+`rust/scripts/bench_python.py`/`loan-cli bench balances`): ~7,6× más rápido en el cálculo
 financiero. El tiempo de arranque y la memoria no se han medido.
 
 ## Capturas del nuevo frontend / validación móvil / accesibilidad
@@ -168,7 +169,7 @@ plataforma de despliegue y política de mora.
 
 ## Evidencia
 
-- `cargo test --workspace` → 423 pruebas en verde.
+- `cargo test --workspace` → 431 pruebas en verde.
 - `cargo clippy --workspace --all-targets -- -D warnings` → limpio.
 - `pytest tests/` (original) → 89 pruebas en verde.
-- `cargo llvm-cov --workspace --summary-only` → 94,26 % líneas.
+- `cargo llvm-cov --workspace --summary-only` → 94,10 % líneas.

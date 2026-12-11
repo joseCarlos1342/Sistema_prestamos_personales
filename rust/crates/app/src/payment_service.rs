@@ -584,4 +584,53 @@ mod tests {
         assert!(PaymentService::revert(db.connection(), normal).unwrap());
         assert!(!PaymentService::revert(db.connection(), normal).unwrap());
     }
+
+    #[test]
+    fn concurrent_payments_are_serialized_without_lost_updates() {
+        // Dos conexiones independientes (como dos peticiones simultáneas)
+        // registran un abono sobre el mismo préstamo. BEGIN IMMEDIATE +
+        // busy_timeout deben serializarlas sin perder ningún asiento.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("concurrent.sqlite");
+        let mut db = Database::open(&path).unwrap();
+        db.migrate().unwrap();
+        let id = loan(&db);
+        drop(db);
+
+        let today = date(2024, 2, 1);
+        let handles: Vec<_> = (0..2)
+            .map(|_| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    let db = Database::open(&path).unwrap();
+                    PaymentService::register(
+                        db.connection(),
+                        &RegisterPaymentInput {
+                            loan_id: id,
+                            amount: Decimal::from(100),
+                            date: today,
+                            notes: String::new(),
+                        },
+                        today,
+                    )
+                })
+            })
+            .collect();
+        let ids: Vec<i64> = handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap()
+                    .expect("ambos abonos deben serializarse")
+            })
+            .collect();
+        assert_ne!(ids[0], ids[1], "cada abono debe tener su propio asiento");
+
+        let db = Database::open(&path).unwrap();
+        let payments = PaymentRepository::new(db.connection());
+        assert_eq!(payments.count(Some(id)).unwrap(), 2);
+        let totals = payments.totals(id).unwrap();
+        assert_eq!(totals.total.to_string(), "200.00");
+    }
 }

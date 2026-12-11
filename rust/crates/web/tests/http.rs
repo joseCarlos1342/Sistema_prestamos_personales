@@ -2052,6 +2052,29 @@ async fn loan_simulator_matches_linear_plan() {
     assert!(html.contains("$1.165,00"), "total a pagar");
     assert!(html.contains("$130,00"), "primera cuota");
 
+    // Exportación a PDF del mismo formulario.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/simulador/exportar-pdf",
+            "monto=1000&interes=3&cuotas=10&frecuencia=mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/pdf");
+    assert!(
+        response.headers()[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .contains("simulacion-prestamo.pdf")
+    );
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+
     // Datos inválidos: error explicado, sin 500.
     for body in [
         "monto=abc&interes=3&cuotas=10",
@@ -3013,6 +3036,43 @@ async fn audit_export_is_csv_and_escaped() {
     // Comillas duplicadas y fórmula neutralizada con comilla simple.
     assert!(csv.contains("\"dijo \"\"hola\"\"\""), "{csv}");
     assert!(csv.contains("\"'=1+1\""), "{csv}");
+
+    // Limpieza de auditoría: borra lo antiguo y conserva lo reciente.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute_batch(
+                "INSERT INTO logs (fecha, accion, detalle, datos_json)
+                 VALUES ('2020-01-01 10:00:00', 'viejo', 'x', '{}'),
+                        ('2026-12-09 10:00:00', 'reciente', 'y', '{}');",
+            )
+            .unwrap();
+    }
+    let response = send(
+        &router,
+        post_form("/admin/auditoria/limpiar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let db = state.db.lock().unwrap();
+    let old: i64 = db
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM logs WHERE accion='viejo'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let recent: i64 = db
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM logs WHERE accion='reciente'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(old, 0);
+    assert_eq!(recent, 1);
 }
 
 #[tokio::test]
@@ -3811,6 +3871,23 @@ async fn client_page_error_branches() {
         ),
     )
     .await;
+    // Un abono para que el estado de cuenta tenga movimientos.
+    {
+        let db = state.db.lock().unwrap();
+        let loan_id: i64 = db
+            .connection()
+            .query_row("SELECT MAX(id) FROM prestamos", [], |row| row.get(0))
+            .unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_capital,
+                                     monto_interes, monto_interes_mora, monto_interes_extra,
+                                     observaciones)
+                 VALUES (?1, 100, '2024-02-01', 'total', 100, 0, 0, 0, '')",
+                [loan_id],
+            )
+            .unwrap();
+    }
     // Puntaje no numérico.
     let response = send(
         &router,
@@ -3841,13 +3918,42 @@ async fn client_page_error_branches() {
             .unwrap()
             .contains("Puntaje+actualizado")
     );
-    // Cliente inexistente en la actualización y en la ficha.
+    // Recálculo automático con el motor de riesgo.
+    let response = send(
+        &router,
+        post_form("/clientes/Ana/recalcular", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("Puntaje+recalculado")
+    );
+    // Vistas de análisis crediticio y estado de cuenta.
+    for page in ["/clientes/Ana/detalle", "/clientes/Ana/estado_cuenta"] {
+        let response = send(&router, get_with_cookie(page, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::OK, "{page}");
+    }
+    for page in ["/clientes/Nadie/detalle", "/clientes/Nadie/estado_cuenta"] {
+        let response = send(&router, get_with_cookie(page, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{page}");
+    }
+
+    // Cliente inexistente en la actualización, el recálculo y la ficha.
     let response = send(
         &router,
         post_form("/clientes/Nadie/puntaje", "puntaje=500", Some(&cookie)),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let response = send(
+        &router,
+        post_form("/clientes/Nadie/recalcular", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let response = send(&router, get_with_cookie("/clientes/Nadie", &cookie)).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     // Lista JSON con paginación inválida: valores por defecto.

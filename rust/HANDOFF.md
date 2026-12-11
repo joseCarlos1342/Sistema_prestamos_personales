@@ -6,7 +6,7 @@
 
 ## Checkpoint actual
 
-- **Fecha:** 2026-12-09 (sesión de cierre de cobertura y verificación)
+- **Fecha:** 2026-12-11 (re-auditoría de la migración)
 - **Rama:** `migration/full-rust` (creada desde `main` @ 66705d3)
 - **rust-anything:** `obligations . --check` → **exit 0** ("nothing blocks
   `app lift`"). Las 6 familias se atestiguaron (ADR-009) y 1279 obligaciones
@@ -21,17 +21,22 @@
   no registrado). Ambos con prueba de regresión.
 - **Pruebas añadidas en esta sesión:** domain, storage (esquemas corruptos,
   locks, búsqueda), app (consolidación, riesgo, estadísticas, flujo, PDF,
-  pagos), backup, CLI (Dropbox local, usuarios, backups) y web (81 HTTP).
+  pagos), backup, CLI (Dropbox local, usuarios, backups) y web (92 HTTP).
 - **Mora (ARCH-15):** implementada y probada (capital vencido, tasa del
   préstamo, imputación prioritaria, condonación, cancelación al consolidar).
 - **Fase:** 4–9 completadas en lo esencial; queda pulido de la revisión,
   cobertura al 100 % y ejecución real del CI.
 - **Gates:** `cargo fmt --check` ✓ · `cargo clippy --workspace --all-targets
-  -D warnings` ✓ · `cargo test --workspace` → **423 tests, 0 fallos** ·
+  -D warnings` ✓ · `cargo test --workspace` → **431 tests, 0 fallos** ·
   `cargo deny check` ✓ · `cargo audit` sin vulnerabilidades abiertas ·
   `cargo doc` ✓ · `cargo build --release` ✓ · cobertura `cargo llvm-cov` →
-  **94,26 % líneas / 98,29 % funciones / 98,78 % regiones** (objetivo 100 %
+  **94,10 % líneas / 98,20 % funciones / 98,67 % regiones** (objetivo 100 %
   no alcanzado; exclusiones documentadas en `COVERAGE.md`).
+- **Re-auditoría 2026-12-11:** gates re-ejecutados y cobertura re-medida. Los
+  hallazgos externos CR-01, AL-01, AL-03 y ME-02 se verificaron en código y,
+  CR-01/AL-03, sobre copia de la BD real. Se añadieron 6 pruebas de propiedades
+  (`proptest`) al dominio y una prueba de abonos concurrentes; un `unused_mut`
+  en un test de `loan-web` rompía el gate de clippy y se corrigió.
 
 ## Hechos verificados
 
@@ -116,11 +121,14 @@
   (WCAG A/AA, 114 análisis). Arnés reproducible: `rust/scripts/ui_check.sh`
   (necesita `NODE_PATH` con puppeteer y axe-core).
 - Benchmark medido y reproducible: cálculo de saldos de la cartera completa
-  (112 préstamos) **0,334 ms/iteración en Rust vs 2,53 ms en Python**
-  (~7,6×, mismo checksum 30121848.18) en Intel Core Ultra 9 275HX.
+  (112 préstamos) **0,337 ms/iteración en Rust vs 2,388 ms en Python**
+  (~7,1× re-verificado 2026-12-11; capital e interés idénticos, la mora de
+  Rust explica la diferencia de checksum) en Intel Core Ultra 9 275HX.
+  HTTP release: 0,44–1,20 ms de mediana por página, 2.002 req/s con 4 hilos,
+  RSS 15,6 MB en reposo y arranque en 7 ms (`PERFORMANCE.md`).
 - Despliegue preparado: units systemd endurecidos, temporizador de mantenimiento,
   `loan.env.example`, `Dockerfile` y guía con rollback (`DEPLOYMENT.md`).
-- Cobertura medida: **87,73 % líneas / 91,28 % funciones / 92,49 % regiones**
+- Cobertura medida: **94,10 % líneas / 98,20 % funciones / 98,67 % regiones**
   (`cargo llvm-cov`), objetivo 100 % pendiente (`rust/COVERAGE.md`).
 - Búsqueda global (página + API JSON) sobre clientes y préstamos usando la
   normalización SQL compartida.

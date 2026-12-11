@@ -20,7 +20,7 @@ use crate::auth::CurrentUser;
 use crate::error::WebError;
 use crate::state::{AppState, with_db};
 
-fn pdf_response(bytes: Vec<u8>, filename: &str) -> Response {
+pub(crate) fn pdf_response(bytes: Vec<u8>, filename: &str) -> Response {
     (
         [
             (header::CONTENT_TYPE, "application/pdf".to_string()),

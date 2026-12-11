@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Análisis · {{ name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Análisis crediticio · {{ name }}</h1>
+    <p class="text-muted">Puntaje {{ score }} · {{ level }} · Riesgo {{ risk }}</p>
+  </div>
+  <div class="form-actions">
+    <a class="button button--secondary back-link" href="/clientes/{{ name | urlpath }}">Perfil</a>
+    <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/estado_cuenta">Estado de cuenta</a>
+  </div>
+</div>
+
+<section class="metric-grid" aria-label="Estadísticas generales">
+  <article class="metric">
+    <h2 class="metric__label">Préstamos</h2>
+    <p class="metric__value">{{ stats.loans }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Activos / finalizados</h2>
+    <p class="metric__value">{{ active_loans }} / {{ finished_loans }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Promedio días de pago</h2>
+    <p class="metric__value">{{ average_days }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Capital prestado</h2>
+    <p class="metric__value">${{ stats.principal | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Saldo pendiente</h2>
+    <p class="metric__value">${{ stats.pending | money }}</p>
+  </article>
+  <article class="metric">
+    <h2 class="metric__label">Total abonado</h2>
+    <p class="metric__value">${{ stats.paid | money }}</p>
+  </article>
+</section>
+
+<div class="split">
+  <section class="panel" aria-labelledby="distribution-title">
+    <h2 id="distribution-title">Distribución de pagos</h2>
+    {% if distribution %}
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Distribución de pagos">
+      <table class="table">
+        <thead><tr><th>Tipo</th><th>Nº</th><th>Total</th></tr></thead>
+        <tbody>
+          {% for row in distribution %}
+          <tr><td>{{ row.kind }}</td><td>{{ row.count }}</td><td>${{ row.total | money }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-state">Sin abonos registrados.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="recommendations-title">
+    <h2 id="recommendations-title">Recomendaciones estratégicas</h2>
+    {% if recommendations %}
+    <ul class="list">
+      {% for rec in recommendations %}
+      <li class="list__item">
+        <span class="list__main">{{ rec.icon }} {{ rec.message }}</span>
+        <span class="list__meta">{{ rec.kind }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-state">Sin recomendaciones.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="loans-title">
+  <h2 id="loans-title">Préstamos y saldos</h2>
+  {% if loans %}
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Préstamos del cliente">
+    <table class="table">
+      <thead>
+        <tr><th>#</th><th>Fecha</th><th>Estado</th><th>Tasa</th><th>Capital</th>
+            <th>Interés</th><th>Mora</th><th>Total</th></tr>
+      </thead>
+      <tbody>
+        {% for loan in loans %}
+        <tr>
+          <td><a href="/prestamos/{{ loan.id }}">{{ loan.id }}</a></td>
+          <td>{{ loan.date }}</td>
+          <td><span class="badge">{{ loan.status }}</span></td>
+          <td>{{ loan.rate }} %</td>
+          <td>${{ loan.capital | money }}</td>
+          <td>${{ loan.interest | money }}</td>
+          <td>${{ loan.late | money }}</td>
+          <td>${{ loan.total | money }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Sin préstamos.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="consolidations-title">
+  <h2 id="consolidations-title">Historial de consolidaciones</h2>
+  {% if consolidations %}
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Consolidaciones del cliente">
+    <table class="table">
+      <thead><tr><th>#</th><th>Fecha</th><th>Préstamos</th><th>Saldo</th><th>Capital nuevo</th><th>Tasa</th><th>Cuotas</th></tr></thead>
+      <tbody>
+        {% for item in consolidations %}
+        <tr>
+          <td>{{ item.id }}</td>
+          <td>{{ item.date }}</td>
+          <td>{{ item.loans }}</td>
+          <td>${{ item.balance | money }}</td>
+          <td>${{ item.capital | money }}</td>
+          <td>{{ item.rate }} %</td>
+          <td>{{ item.installments }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">Sin consolidaciones.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="history-title">
+  <h2 id="history-title">Historial de puntaje</h2>
+  {% if history %}
+  <ul class="list">
+    {% for change in history %}
+    <li class="list__item">
+      <span class="list__main">{{ change.previous }} → {{ change.new }}</span>
+      <span class="list__meta">{{ change.date }} · {{ change.reason }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty-state">Sin cambios de puntaje registrados.</p>
+  {% endif %}
+</section>
+{% endblock %}
