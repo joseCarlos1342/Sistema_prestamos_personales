@@ -28,4 +28,4 @@ Ninguno que impida avanzar. Registro de incidencias resueltas durante la sesión
 | BUG-04 | Días por período para frecuencia semanal/diaria. | **Decidido: (b) 7 y 1 días reales.** | Implementado; solo afecta a datos históricos con esas frecuencias. |
 | Categorías de riesgo | Cortes del puntaje del cliente. | El original usa 750/650/500 (4 niveles) en clientes y 650/450 en préstamos. | Cambia la etiqueta de riesgo mostrada. |
 | Despliegue | Plataforma destino (sustituye PythonAnywhere). | **Decidido: Oracle Cloud VPS gratuito** con systemd + Caddy. | `DEPLOYMENT.md` cubre systemd + reverse proxy TLS. |
-| Mora | ¿Debe devengarse interés de mora y sobre qué base? | **Implementado (ARCH-15):** solo sobre capital vencido, tasa del préstamo por defecto, prorrateo días/30 sin capitalizar. Confirmar si se cambia la política. | Cambia reglas financieras. |
+| Mora | ¿Debe devengarse interés de mora y sobre qué base? | **Implementado (ARCH-15):** clasificación del interés vencido a la tasa del préstamo, sin capitalizar y con el mismo total que Python. Confirmar si se cambia la política. | Cambia reglas financieras. |

@@ -27,10 +27,10 @@
 - **Fase:** 4–9 completadas en lo esencial; queda pulido de la revisión,
   cobertura al 100 % y ejecución real del CI.
 - **Gates:** `cargo fmt --check` ✓ · `cargo clippy --workspace --all-targets
-  -D warnings` ✓ · `cargo test --workspace` → **431 tests, 0 fallos** ·
+  -D warnings` ✓ · `cargo test --workspace` → **432 tests, 0 fallos** ·
   `cargo deny check` ✓ · `cargo audit` sin vulnerabilidades abiertas ·
   `cargo doc` ✓ · `cargo build --release` ✓ · cobertura `cargo llvm-cov` →
-  **94,10 % líneas / 98,20 % funciones / 98,67 % regiones** (objetivo 100 %
+  **94,10 % líneas / 98,20 % funciones / 98,66 % regiones** (objetivo 100 %
   no alcanzado; exclusiones documentadas en `COVERAGE.md`).
 - **Re-auditoría 2026-12-11:** gates re-ejecutados y cobertura re-medida. Los
   hallazgos externos CR-01, AL-01, AL-03 y ME-02 se verificaron en código y,
@@ -128,7 +128,7 @@
   RSS 15,6 MB en reposo y arranque en 7 ms (`PERFORMANCE.md`).
 - Despliegue preparado: units systemd endurecidos, temporizador de mantenimiento,
   `loan.env.example`, `Dockerfile` y guía con rollback (`DEPLOYMENT.md`).
-- Cobertura medida: **94,10 % líneas / 98,20 % funciones / 98,67 % regiones**
+- Cobertura medida: **94,10 % líneas / 98,20 % funciones / 98,66 % regiones**
   (`cargo llvm-cov`), objetivo 100 % pendiente (`rust/COVERAGE.md`).
 - Búsqueda global (página + API JSON) sobre clientes y préstamos usando la
   normalización SQL compartida.

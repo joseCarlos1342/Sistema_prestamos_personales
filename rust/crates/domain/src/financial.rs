@@ -141,19 +141,9 @@ pub fn overdue_capital(loan: &Loan, payments: &[PaymentEntry], until: NaiveDate)
     Money::min(Money::new(planned_capital), capital_pending)
 }
 
-/// Interés de mora devengado: capital vencido × tasa de mora × días/30.
-///
-/// `overdue_since` es el día del primer vencimiento impago; el prorrateo
-/// mensual usa 30 días. No capitaliza: la mora no genera más mora.
-pub fn calculate_late_interest(loan: &Loan, payments: &[PaymentEntry], until: NaiveDate) -> Money {
-    if loan.status.is_closed() {
-        return Money::ZERO;
-    }
-    let capital = overdue_capital(loan, payments, until);
-    if !capital.is_positive() {
-        return Money::ZERO;
-    }
-    let overdue_since = dates::next_due_date(
+/// Primer vencimiento impago a partir del último abono real.
+fn overdue_since(loan: &Loan, payments: &[PaymentEntry], until: NaiveDate) -> NaiveDate {
+    dates::next_due_date(
         loan.start_date,
         loan.due_date,
         payments
@@ -162,18 +152,70 @@ pub fn calculate_late_interest(loan: &Loan, payments: &[PaymentEntry], until: Na
             .map(|payment| payment.date)
             .max(),
         loan.frequency,
-    );
-    let days = (until - overdue_since).num_days().max(0);
-    if days == 0 {
+    )
+}
+
+/// Interés devengado en la ventana de atraso (sin condonaciones).
+///
+/// Es la diferencia entre el interés acumulado a la fecha y el acumulado al
+/// primer vencimiento impago: una **clasificación** del interés corriente, no
+/// un cargo adicional. Así el saldo total coincide con el sistema original
+/// (que cobra el interés de los días de atraso sin duplicarlo) y no hay
+/// anatocismo: la mora nunca genera más mora.
+pub fn late_interest_accrued(loan: &Loan, payments: &[PaymentEntry], until: NaiveDate) -> Money {
+    if loan.status.is_closed() {
         return Money::ZERO;
     }
-    // Protección anti-anatocismo: la tasa de mora nunca supera la ordinaria.
-    let rate = loan
-        .late_rate
-        .filter(|rate| rate.value() <= loan.monthly_rate.value())
-        .unwrap_or(loan.monthly_rate);
-    let amount = capital.value() * rate.value() * Decimal::from(days) / Decimal::from(30);
-    Money::new(amount - loan.late_interest_condoned.value().min(amount))
+    let since = overdue_since(loan, payments, until);
+    if until <= since {
+        return Money::ZERO;
+    }
+    let accrued_at = |date: NaiveDate| {
+        calculate_interest(
+            loan.principal,
+            loan.monthly_rate,
+            loan.frequency,
+            loan.start_date,
+            date,
+            payments,
+            Money::ZERO,
+        )
+        .value()
+    };
+    Money::new((accrued_at(until) - accrued_at(since)).max(Decimal::ZERO))
+}
+
+/// Mora clasificada (cota: el interés pendiente) y la parte ya condonada.
+///
+/// La mora nunca puede superar el interés realmente pendiente (tras abonos y
+/// condonaciones de interés): sigue siendo una clasificación de ese mismo
+/// interés.
+fn classified_late(
+    loan: &Loan,
+    payments: &[PaymentEntry],
+    until: NaiveDate,
+    interest_total: Money,
+) -> (Money, Money) {
+    let accrued = Money::min(late_interest_accrued(loan, payments, until), interest_total);
+    let condoned = loan.late_interest_condoned.value().min(accrued.value());
+    (
+        accrued,
+        Money::new((accrued.value() - condoned).max(Decimal::ZERO)),
+    )
+}
+
+/// Interés de mora pendiente, descontando las condonaciones de mora.
+pub fn calculate_late_interest(loan: &Loan, payments: &[PaymentEntry], until: NaiveDate) -> Money {
+    let interest_total = calculate_interest(
+        loan.principal,
+        loan.monthly_rate,
+        loan.frequency,
+        loan.start_date,
+        until,
+        payments,
+        loan.interest_condoned,
+    );
+    classified_late(loan, payments, until, interest_total).1
 }
 
 /// Saldo pendiente completo de un préstamo a una fecha.
@@ -187,7 +229,7 @@ pub fn pending_balance(loan: &Loan, payments: &[PaymentEntry], until: NaiveDate)
 
     let capital_pending =
         calculate_capital_pending(loan.principal, payments, until, loan.capital_condoned);
-    let current_interest = calculate_interest(
+    let interest_total = calculate_interest(
         loan.principal,
         loan.monthly_rate,
         loan.frequency,
@@ -211,10 +253,17 @@ pub fn pending_balance(loan: &Loan, payments: &[PaymentEntry], until: NaiveDate)
         until,
     );
 
+    // La mora es una parte del interés ya devengado, no un cargo extra: los
+    // campos quedan disjuntos (interés corriente + mora = interés total) y la
+    // condonación de mora reduce el total, igual que en el sistema original.
+    let (late_accrued, late_interest) = classified_late(loan, payments, until, interest_total);
+    let current_interest =
+        Money::new((interest_total.value() - late_accrued.value()).max(Decimal::ZERO));
+
     PendingBalance {
         capital_pending,
         current_interest,
-        late_interest: calculate_late_interest(loan, payments, until),
+        late_interest,
         days_overdue,
     }
 }
@@ -651,11 +700,12 @@ mod tests {
             overdue_capital(&loan, &[], d(2024, 4, 1)).to_string(),
             "300.00"
         );
-        // Mora = 300 × 3 % × 61/30 = 18.30 (61 días desde la primera cuota
-        // vencida el 1 feb, prorrateo de 30 días por mes).
+        // Mora = interés devengado desde el primer vencimiento impago
+        // (31 ene → 1 abr = 61 días): 1000 × 3 % × 61/30 = 61.00. Es una
+        // clasificación del interés, no un cargo adicional.
         assert_eq!(
             calculate_late_interest(&loan, &[], d(2024, 4, 1)).to_string(),
-            "18.30"
+            "61.00"
         );
 
         // Pagar el capital vencido reduce la base de mora a cero.
@@ -690,22 +740,39 @@ mod tests {
     }
 
     #[test]
-    fn late_interest_uses_configured_rate_and_condonations() {
+    fn late_interest_is_classified_interest_and_respects_condonations() {
         let mut loan = loan("1000", "0.03");
         loan.installments = Some(10);
-        let base = calculate_late_interest(&loan, &[], d(2024, 4, 1));
-        // Una tasa configurada menor sí se aplica...
-        loan.late_rate = Some(Rate::new(dec("0.015")));
-        let half = calculate_late_interest(&loan, &[], d(2024, 4, 1));
-        assert_eq!(half.value(), base.value() / Decimal::from(2));
-        // ...pero nunca una superior a la del préstamo (anti-anatocismo).
-        loan.late_rate = Some(Rate::new(dec("0.06")));
-        assert_eq!(calculate_late_interest(&loan, &[], d(2024, 4, 1)), base);
-        // La condonación de mora reduce el devengo, nunca lo hace negativo.
+        let balance = pending_balance(&loan, &[], d(2024, 4, 1));
+        // Campos disjuntos: interés corriente 30.00 + mora 61.00 = 91.00.
+        assert_eq!(balance.late_interest.to_string(), "61.00");
+        assert_eq!(balance.current_interest.to_string(), "30.00");
+        // Total = capital 1000 + interés total 91 (sin cargo extra de mora).
+        assert_eq!(balance.total().to_string(), "1091.00");
+
+        // La condonación de mora reduce el total, nunca lo hace negativo.
         loan.late_interest_condoned = Money::parse("100000").unwrap();
+        let condoned = pending_balance(&loan, &[], d(2024, 4, 1));
+        assert_eq!(condoned.late_interest, Money::ZERO);
+        assert_eq!(condoned.total().to_string(), "1030.00");
+    }
+
+    #[test]
+    fn late_interest_classifies_without_double_charging() {
+        // Caso real (BD de producción): 200.000 al 10 % mensual, 1 cuota,
+        // vencido el 27 nov; al 11 dic han pasado 44 días, 14 de atraso.
+        let mut loan = loan("200000", "0.10");
+        loan.start_date = d(2026, 10, 28);
+        loan.installments = Some(1);
+        let balance = pending_balance(&loan, &[], d(2026, 12, 11));
+        // Interés total 44 días = 29.333,33; de él, 14 días son mora.
+        assert_eq!(balance.current_interest.to_string(), "20000.00");
+        assert_eq!(balance.late_interest.to_string(), "9333.33");
+        assert_eq!(balance.total().to_string(), "229333.33");
+        // El original (Python) muestra un único interés de 29.333,33: mismo total.
         assert_eq!(
-            calculate_late_interest(&loan, &[], d(2024, 4, 1)),
-            Money::ZERO
+            (balance.current_interest + balance.late_interest).to_string(),
+            "29333.33"
         );
     }
 
@@ -714,10 +781,10 @@ mod tests {
         let mut loan = loan("1000", "0.03");
         loan.installments = Some(10);
         let split = preview_payment(&loan, &[], dec("50"), d(2024, 4, 1), d(2024, 4, 1)).unwrap();
-        // Mora pendiente 18.30: se cubre entera y el resto va a interés.
-        assert_eq!(split.late_interest_pending.to_string(), "18.30");
-        assert_eq!(split.late_interest.to_string(), "18.30");
-        assert_eq!(split.interest.to_string(), "31.70");
+        // La mora (parte vencida del interés) se cubre primero: 50 de 61.
+        assert_eq!(split.late_interest_pending.to_string(), "61.00");
+        assert_eq!(split.late_interest.to_string(), "50.00");
+        assert_eq!(split.interest.to_string(), "0.00");
         assert_eq!(split.capital.to_string(), "0.00");
     }
 

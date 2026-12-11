@@ -42,23 +42,28 @@
 | ARCH-12 | Plantillas embebidas en el binario (MiniJinja). | Despliegue reproducible |
 | ARCH-13 | Configuración fail-closed (sin SECRET_KEY no arranca; producción exige cookies Secure salvo decisión explícita). | SEC-01, SEC-08 |
 | ARCH-14 | Frontend SSR con CSS propio basado en tokens y sin dependencias CDN. | ADR-008, UI-18 |
-| ARCH-15 | **Mora devengada y separada** del interés ordinario: base = capital vencido impago, tasa mensual = la del préstamo (nunca superior), prorrateo días/30 sin capitalizar; se imputa primero en los abonos y se condona aparte. | Decisión de negocio (BLOCKERS): evita interés sobre interés. |
+| ARCH-15 | **Mora clasificada dentro del interés** (no es un cargo extra): es la parte del interés ya devengado que corresponde a los días posteriores al primer vencimiento impago, a la tasa del préstamo y sin capitalizar; se imputa primero en los abonos y se condona aparte. El saldo total coincide con Python. | Decisión de negocio (BLOCKERS): evita interés sobre interés. |
 
 | ARCH-16 | **Sincronización offline habilitada** (`/offline/sync/loan`, `/offline/sync/payment`): el original respondía 410. Idempotente por `offline_id` del cliente o clave derivada del contenido; las escrituras validan saldo y estado como online. | Decisión del usuario (mejor que el original) |
 
 ### Detalle de la mora (ARCH-15)
 
-- Se calcula con la tabla de amortización del plan (capital constante) y el
-  capital amortizado con abonos reales; nunca sobre el interés (no hay
-  anatocismo).
-- Empieza en el primer vencimiento impago y se prorratea por 30 días.
+- Es una **clasificación** del interés: `mora = interés devengado a la fecha −
+  interés devengado al primer vencimiento impago`. El total pendiente
+  (capital + interés) es idéntico al de Python, que cobra esos días dentro del
+  mismo interés sin etiquetarlos.
+- No hay anatocismo: nunca se cobra interés sobre interés ni se suma dos veces
+  el tramo de atraso.
+- Los campos son disjuntos: interés corriente + mora = interés total; la mora
+  nunca supera el interés realmente pendiente.
 - Un abono se imputa en orden **mora → interés → capital → excedente**.
 - Se muestra en el detalle del préstamo, la previsualización del abono y los PDF.
-- Se puede condonar (`/prestamos/{id}/condonar` con tipo mora) y restablecer.
-- En consolidación/refinanciamiento la mora se cancela en el asiento de cierre
-  del préstamo original, pero no forma parte del capital del préstamo nuevo.
-- Diferencia intencional con Python (que no la cobra): las pruebas
-  diferenciales del motor base condonan la mora para seguir comparando exacto.
+- Se puede condonar (`/prestamos/{id}/condonar` con tipo mora): reduce el total
+  pendiente y se restablece.
+- En consolidación/refinanciamiento la mora forma parte del interés del
+  préstamo original que se liquida en el asiento de cierre.
+- Verificación diferencial: los checksums de cartera de Python y Rust
+  coinciden (136 préstamos, 25.613.152,18 al 2026-12-11).
 
 ## Pendientes de decisión humana
 

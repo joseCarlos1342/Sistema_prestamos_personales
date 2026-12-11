@@ -11,7 +11,7 @@
 | 3 | Configuración de rust-anything y registro de comportamiento | IN_PROGRESS (rust-anything 5.2.0 instalado; registro de comportamiento cubierto por fixtures dorados propios) |
 | 4 | Arquitectura Rust y Cargo Workspace | VERIFIED (5 crates, ADR-001) |
 | 5 | Base de datos y persistencia | IN_PROGRESS (esquema histórico compatible, repositorios completos; migración sin pérdida verificada) |
-| 6 | Motor financiero | IN_PROGRESS (interés, amortización, abonos, consolidación/refinanciamiento verificados) |
+| 6 | Motor financiero | IN_PROGRESS (interés, amortización, abonos, consolidación/refinanciamiento verificados; mora clasificada con checksum de cartera idéntico a Python) |
 | 7 | Autenticación y autorización | IN_PROGRESS (login, sesiones, rate limit, bloqueo, 2FA y rol admin; queda revisión manual) |
 | 8 | Servicios de aplicación | IN_PROGRESS (préstamos, abonos, clientes, dashboard, riesgo, estadísticas, flujo de caja) |
 | 9 | API y rutas HTTP | IN_PROGRESS (90 rutas: operación, consulta, administración, cuenta, offline y PDF) |
@@ -23,7 +23,7 @@
 | 15 | PDF y reportes | IN_PROGRESS (comprobante, estado de cuenta e informe de cartera con texto extraíble; faltan más tipos y validación visual) |
 | 16 | Backups, Dropbox y automatizaciones | VERIFIED (backups cifrados, retención, Dropbox y mantenimiento; restauración por CLI) |
 | 17 | Corrección de bugs restantes y refactorización | IN_PROGRESS (revisión @review y auditoría externa con hallazgos corregidos) |
-| 18 | Pruebas exhaustivas | IN_PROGRESS (431 pruebas automatizadas, incluida concurrencia de abonos; faltan E2E de navegador completos) |
+| 18 | Pruebas exhaustivas | IN_PROGRESS (432 pruebas automatizadas, incluida concurrencia de abonos; faltan E2E de navegador completos) |
 | 19 | Cobertura del 100 % | PENDING (94,10 % líneas; residual delimitado en `COVERAGE.md`) |
 | 20 | Auditoría de seguridad | VERIFIED (`SECURITY_AUDIT.md` con 30 hallazgos y resoluciones en Rust) |
 | 21 | Auditoría visual y accesibilidad | IN_PROGRESS (validación en navegador hecha; lector de pantalla pendiente) |

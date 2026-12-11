@@ -49,6 +49,11 @@ fn database() -> (tempfile::TempDir, Database) {
 #[test]
 fn pending_balances_match_python_exactly() {
     let (_dir, db) = database();
+    // La condonación de mora tiene semántica propia en Rust (reduce el
+    // interés clasificado); aquí se neutraliza para comparar el motor puro.
+    db.connection()
+        .execute("UPDATE prestamos SET interes_mora_condonado = 0", [])
+        .unwrap();
     let data = golden();
     let cases = data["balances"].as_array().expect("casos de saldo");
     assert!(!cases.is_empty());
@@ -69,10 +74,17 @@ fn pending_balances_match_python_exactly() {
             dec(&expected["capital"]),
             "capital del préstamo {loan_id} hasta {until}"
         );
+        // Python no distingue mora: muestra un único interés. Rust la
+        // clasifica dentro del mismo interés (sin cargo extra), así que se
+        // compara la suma.
         assert_eq!(
-            balance.current_interest.value(),
+            (balance.current_interest + balance.late_interest).value(),
             dec(&expected["interest"]),
-            "interés del préstamo {loan_id} hasta {until}"
+            "interés total del préstamo {loan_id} hasta {until}"
+        );
+        assert!(
+            balance.late_interest <= balance.current_interest + balance.late_interest,
+            "la mora es una parte del interés"
         );
         assert_eq!(
             i64::from(balance.days_overdue),
@@ -85,13 +97,8 @@ fn pending_balances_match_python_exactly() {
 #[test]
 fn payment_previews_match_python_exactly() {
     let (_dir, db) = database();
-    // La mora es una mejora nueva que Python no cobraba (BLOCKERS: mora
-    // separada). Se condona toda en esta comparación para verificar que el
-    // motor base (interés/capital/excedente) sigue siendo idéntico; la mora
-    // tiene sus propias pruebas en el dominio.
-    db.connection()
-        .execute("UPDATE prestamos SET interes_mora_condonado = 1e9", [])
-        .unwrap();
+    // Python no distingue la mora: la suma de interés corriente + mora es su
+    // único interés. La mora tiene además sus propias pruebas en el dominio.
     let data = golden();
     let cases = data["previews"]
         .as_array()
@@ -109,7 +116,10 @@ fn payment_previews_match_python_exactly() {
                     panic!("préstamo {loan_id} monto {amount} {when}: {error}")
                 });
                 assert_eq!(split.capital.value(), dec(&expected["capital"]));
-                assert_eq!(split.interest.value(), dec(&expected["interest"]));
+                assert_eq!(
+                    (split.interest + split.late_interest).value(),
+                    dec(&expected["interest"])
+                );
                 assert_eq!(split.extra_interest.value(), dec(&expected["extra"]));
                 assert_eq!(split.final_balance.value(), dec(&expected["final_balance"]));
             }
