@@ -2479,7 +2479,13 @@ async fn security_headers_are_present() {
         headers[header::CONTENT_SECURITY_POLICY]
             .to_str()
             .unwrap()
-            .contains("script-src 'self'")
+            .contains("script-src 'self' https://cdn.onesignal.com")
+    );
+    assert!(
+        headers[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .contains("connect-src 'self' https://api.onesignal.com")
     );
     assert!(
         !headers[header::CONTENT_SECURITY_POLICY]

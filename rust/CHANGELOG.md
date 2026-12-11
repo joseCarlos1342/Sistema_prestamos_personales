@@ -3,6 +3,14 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
+## [0.2.2] · 2026-12-11
+
+### Corregido
+
+- La CSP permite ahora el SDK de OneSignal (`cdn.onesignal.com` para scripts;
+  `api.onesignal.com` y `onesignal.com` para conexiones e imágenes). Antes lo
+  bloqueaba y la suscripción a las notificaciones push no podía completarse.
+
 ## [0.2.1] · 2026-12-11
 
 ### Añadido

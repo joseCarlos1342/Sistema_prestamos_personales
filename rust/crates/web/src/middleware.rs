@@ -95,8 +95,11 @@ pub async fn security_headers(
     set(
         headers,
         axum::http::header::CONTENT_SECURITY_POLICY,
-        "default-src 'self'; script-src 'self'; style-src 'self'; \
-         img-src 'self' data:; font-src 'self'; connect-src 'self'; \
+        "default-src 'self'; \
+         script-src 'self' https://cdn.onesignal.com; style-src 'self'; \
+         img-src 'self' data: https://onesignal.com https://cdn.onesignal.com; \
+         font-src 'self'; \
+         connect-src 'self' https://api.onesignal.com https://onesignal.com; \
          frame-ancestors 'none'; base-uri 'self'; form-action 'self'; \
          object-src 'none'",
     );
