@@ -15,10 +15,10 @@ chrono = "0.4"
 fernet = "0.2"
 hex = "0.4"
 hkdf = "0.12"
-loan-app = { version = "0.2.2", path = "../app" }
-loan-backup = { version = "0.2.2", path = "../backup" }
-loan-domain = { version = "0.2.2", path = "../domain" }
-loan-storage = { version = "0.2.2", path = "../storage" }
+loan-app = { version = "0.3.0", path = "../app" }
+loan-backup = { version = "0.3.0", path = "../backup" }
+loan-domain = { version = "0.3.0", path = "../domain" }
+loan-storage = { version = "0.3.0", path = "../storage" }
 minijinja = { version = "2", features = ["loader"] }
 qrcode = { version = "0.14", features = ["svg"] }
 rand = "0.9"

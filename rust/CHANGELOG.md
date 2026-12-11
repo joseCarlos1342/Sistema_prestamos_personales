@@ -3,6 +3,21 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
+## [0.3.0] · 2026-12-11
+
+### Añadido
+
+- Menú de navegación en secciones plegables (acordeón nativo): la sección de
+  la página actual se abre sola y el resto queda cerrado, en vez de una lista
+  larga de enlaces siempre visible.
+
+### Corregido
+
+- El botón "Activar notificaciones" responde desde el primer toque: espera al
+  SDK con límite de tiempo, pide permiso y suscribe el dispositivo, mostrando
+  el estado real (sin quedarse en "Comprobando estado…").
+- La hoja del menú móvil ya no se solapa con la barra de navegación inferior.
+
 ## [0.2.2] · 2026-12-11
 
 ### Corregido

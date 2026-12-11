@@ -172,6 +172,26 @@ mod tests {
         assert!(html.contains("id=\"menu-q-header\""));
         assert!(html.contains("id=\"menu-ops-header\""));
         assert!(!html.contains("id=\"menu-q\""));
+        // Secciones plegables: en la portada ninguna queda abierta.
+        assert!(html.contains("class=\"menu-section\""));
+        assert!(!html.contains("class=\"menu-section\" open"));
+        // En una página de operaciones esa sección se abre sola.
+        let ops = env
+            .render_str(
+                "{% set menu_scope = \"bottom\" %}{% include \"partials/menu_sheet.html\" %}",
+                json!({ "current": "/abonar", "is_admin": true }),
+            )
+            .unwrap();
+        assert!(ops.contains("class=\"menu-section\" open"));
+        assert!(ops.contains("id=\"menu-ops-bottom\""));
+        // Sin rol de administrador la sección de administración no se muestra.
+        let plain = env
+            .render_str(
+                "{% set menu_scope = \"header\" %}{% include \"partials/menu_sheet.html\" %}",
+                json!({ "current": "/", "is_admin": false }),
+            )
+            .unwrap();
+        assert!(!plain.contains("menu-admin-header"));
     }
 
     #[test]

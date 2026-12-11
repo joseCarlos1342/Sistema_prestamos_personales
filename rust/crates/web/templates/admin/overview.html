@@ -46,46 +46,81 @@
     (function () {
       var button = document.getElementById("push-enable");
       var status = document.getElementById("push-status");
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      if (!button || !status) return;
 
-      function refresh(OneSignal) {
-        var granted = OneSignal.Notifications.permission;
-        var subscribed = OneSignal.User.PushSubscription.optedIn;
+      function setStatus(text) {
+        status.textContent = text;
+      }
+
+      // El SDK se carga async desde el CDN: se espera con límite de tiempo
+      // en vez de quedarse en "Comprobando estado…" para siempre.
+      function waitForSdk(timeoutMs) {
+        return new Promise(function (resolve) {
+          var started = Date.now();
+          (function check() {
+            var sdk = window.OneSignal;
+            if (sdk && sdk.Notifications && sdk.User) return resolve(sdk);
+            if (Date.now() - started >= timeoutMs) return resolve(null);
+            setTimeout(check, 250);
+          })();
+        });
+      }
+
+      function refresh(sdk) {
+        var granted = sdk.Notifications.permission;
+        var subscribed = sdk.User.PushSubscription.optedIn;
         if (granted && subscribed) {
-          status.textContent = "Suscrito: este dispositivo recibirá los avisos.";
+          setStatus("Suscrito: este dispositivo recibirá los avisos.");
           button.hidden = true;
         } else if (granted) {
-          status.textContent = "Permiso concedido, pero sin suscripción activa.";
+          setStatus("Permiso concedido, pero sin suscripción activa.");
           button.hidden = false;
           button.textContent = "Suscribir este dispositivo";
         } else {
-          status.textContent = "Notificaciones desactivadas en este dispositivo.";
+          setStatus("Notificaciones desactivadas en este dispositivo.");
           button.hidden = false;
           button.textContent = "Activar notificaciones";
         }
       }
 
-      OneSignalDeferred.push(async function (OneSignal) {
-        refresh(OneSignal);
-        OneSignal.Notifications.addEventListener("permissionChange", function () {
-          refresh(OneSignal);
-        });
-        OneSignal.User.PushSubscription.addEventListener("change", function () {
-          refresh(OneSignal);
-        });
-        button.addEventListener("click", async function () {
-          button.disabled = true;
-          try {
-            if (!OneSignal.Notifications.permission) {
-              await OneSignal.Notifications.requestPermission();
-            }
-            if (OneSignal.Notifications.permission) {
-              await OneSignal.User.PushSubscription.optIn();
-            }
-          } finally {
-            button.disabled = false;
-            refresh(OneSignal);
+      // El manejador existe desde el primer render: pulsar antes de que el
+      // SDK termine de cargar ya no deja el botón sin respuesta.
+      button.addEventListener("click", async function () {
+        button.disabled = true;
+        try {
+          var sdk = await waitForSdk(10000);
+          if (!sdk) {
+            setStatus("El SDK de notificaciones no cargó: revisa bloqueadores, la conexión o recarga la página.");
+            return;
           }
+          var granted = sdk.Notifications.permission;
+          if (!granted) {
+            granted = await sdk.Notifications.requestPermission();
+          }
+          if (!granted) {
+            setStatus("Permiso denegado: habilita las notificaciones de este sitio en el navegador.");
+            return;
+          }
+          await sdk.User.PushSubscription.optIn();
+          refresh(sdk);
+        } catch (error) {
+          setStatus("No se pudo activar: " + (error && error.message ? error.message : error));
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      waitForSdk(10000).then(function (sdk) {
+        if (!sdk) {
+          setStatus("El SDK de notificaciones no cargó en este dispositivo.");
+          return;
+        }
+        refresh(sdk);
+        sdk.Notifications.addEventListener("permissionChange", function () {
+          refresh(sdk);
+        });
+        sdk.User.PushSubscription.addEventListener("change", function () {
+          refresh(sdk);
         });
       });
     })();
