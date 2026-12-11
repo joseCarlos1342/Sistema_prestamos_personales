@@ -85,6 +85,10 @@
   reversión), calendario de pagos y centro de alertas.
 - PWA rediseñada: manifest propio, service worker que **nunca cachea datos
   financieros** (solo shell estático), página offline y registro progresivo.
+- Avisos push con OneSignal (solo Rust): SDK web v16 en la plantilla base,
+  worker dedicado en `/push/onesignal/`, `loan-cli notify` (uno por cliente con
+  pago pendiente) con deduplicación en `notificaciones_enviadas` y timer
+  systemd diario a las 14:00 hora de Bogotá.
 - Documentos PDF profesionales con `genpdf` (Helvetica estándar + métricas
   Liberation, 4 KB por documento en vez de 3 MB): comprobante de abono, estado
   de cuenta e informe de cartera, descargables desde la web. Texto extraíble

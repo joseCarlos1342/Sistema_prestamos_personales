@@ -11,6 +11,7 @@ pub mod error;
 pub mod loan_repo;
 pub mod log_repo;
 pub mod mappers;
+pub mod notification_repo;
 pub mod payment_repo;
 pub mod user_repo;
 

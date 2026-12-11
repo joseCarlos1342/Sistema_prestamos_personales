@@ -83,6 +83,34 @@ enum Command {
         #[command(subcommand)]
         command: BenchCommand,
     },
+    /// Avisos push de pagos pendientes (OneSignal).
+    Notify {
+        /// App ID de OneSignal (público).
+        #[arg(long, env = "ONESIGNAL_APP_ID")]
+        app_id: String,
+        /// REST API key de OneSignal (secreta).
+        #[arg(long, env = "ONESIGNAL_REST_API_KEY", hide_env_values = true)]
+        api_key: String,
+        /// URL que abre la notificación al pulsarla.
+        #[arg(
+            long,
+            env = "ONESIGNAL_NOTIFICATION_URL",
+            default_value = "https://vps30781.cubepath.net/alertas"
+        )]
+        url: String,
+        /// Días de anticipación además de hoy y las cuotas vencidas.
+        #[arg(long, default_value_t = 0)]
+        window_days: i64,
+        /// No envía nada: muestra los avisos que se enviarían.
+        #[arg(long)]
+        dry_run: bool,
+        /// Reenvía aunque ya se haya avisado hoy.
+        #[arg(long)]
+        force: bool,
+        /// Envía una notificación de prueba.
+        #[arg(long)]
+        test: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -346,6 +374,36 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 );
             }
         },
+        Command::Notify {
+            app_id,
+            api_key,
+            url,
+            window_days,
+            dry_run,
+            force,
+            test,
+        } => {
+            let report = loan_cli::notify::run(&loan_cli::notify::NotifyOptions {
+                database_path: cli.database,
+                app_id,
+                api_key,
+                url,
+                window_days,
+                dry_run,
+                force,
+                test,
+            })?;
+            println!(
+                "Avisos enviados: {} · omitidos: {} · fallidos: {}",
+                report.sent, report.skipped, report.failed
+            );
+            if report.failed > 0 {
+                return Err(CliError::Remote(format!(
+                    "{} aviso(s) no se pudieron enviar",
+                    report.failed
+                )));
+            }
+        }
         Command::Client { command } => match command {
             ClientCommand::Sync => {
                 let processed = loan_cli::clients::sync(&cli.database)?;

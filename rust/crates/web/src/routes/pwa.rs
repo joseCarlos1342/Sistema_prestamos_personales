@@ -16,6 +16,10 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/manifest.webmanifest", get(manifest))
         .route("/sw.js", get(service_worker))
+        .route(
+            "/push/onesignal/OneSignalSDKWorker.js",
+            get(onesignal_worker),
+        )
         .route("/offline", get(offline))
 }
 
@@ -57,4 +61,20 @@ pub async fn service_worker() -> Response {
 /// GET /offline
 pub async fn offline(State(state): State<AppState>) -> Result<Html<String>, WebError> {
     render(&state.templates, "offline.html", json!({ "current": "" }))
+}
+
+/// GET /push/onesignal/OneSignalSDKWorker.js
+///
+/// Worker dedicado de OneSignal en un subdirectorio: el service worker de la
+/// PWA ya ocupa el scope raíz y dos workers no pueden convivir en el mismo.
+pub async fn onesignal_worker() -> Response {
+    let mut response = asset(
+        "text/javascript; charset=utf-8",
+        "importScripts(\"https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js\");\n",
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("no-cache"),
+    );
+    response
 }

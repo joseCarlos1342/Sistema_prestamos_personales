@@ -1,0 +1,17 @@
+[Unit]
+Description=Avisos push diarios de pagos pendientes a las 14:00 (hora Bogotá)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=loan
+Group=loan
+EnvironmentFile=/etc/loan/loan.env
+# "Hoy" se calcula en hora de Bogotá aunque el servidor esté en UTC.
+Environment=TZ=America/Bogota
+ExecStart=/opt/loan/bin/loan-cli --database /var/lib/loan/database.sqlite notify
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/loan

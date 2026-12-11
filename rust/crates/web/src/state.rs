@@ -21,9 +21,18 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(db: Database, config: WebConfig) -> Self {
+        let mut templates = crate::templates::environment();
+        // El SDK de OneSignal solo se incrusta si hay App ID configurado.
+        templates.add_global(
+            "onesignal_app_id",
+            match &config.onesignal_app_id {
+                Some(app_id) => minijinja::Value::from(app_id.clone()),
+                None => minijinja::Value::UNDEFINED,
+            },
+        );
         Self {
             db: Arc::new(Mutex::new(db)),
-            templates: Arc::new(crate::templates::environment()),
+            templates: Arc::new(templates),
             config: Arc::new(config),
             started_at: Utc::now().naive_utc(),
         }

@@ -7,6 +7,7 @@ pub mod db;
 pub mod dropbox;
 pub mod error;
 pub mod maintenance;
+pub mod notify;
 pub mod users;
 
 pub use error::CliError;

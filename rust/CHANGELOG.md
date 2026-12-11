@@ -24,6 +24,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
   documentos PDF (comprobante, estado de cuenta, informes).
 - CLI de operación: backups cifrados compatibles, verificación/restauración
   atómica, mantenimiento, Dropbox, usuarios, clientes y benchmarks.
+- Notificaciones push web con OneSignal: aviso diario (14:00 Bogotá) al
+  administrador, uno por cliente con pago pendiente, con registro
+  anti-duplicados (`notificaciones_enviadas`) y worker en subdirectorio para
+  no chocar con el service worker de la PWA.
 - Design system mobile-first con tokens light/dark y validación real en
   navegador (210 capturas en 11 anchos).
 - Despliegue: units systemd endurecidos, temporizador de mantenimiento,

@@ -56,13 +56,25 @@ tiene 2 vCPU y 4 GB; nunca se ejecuta `cargo build` allí.
 - Los backups cifrados diarios los hace `loan-maintenance.timer` (03:00).
 
 ### Servicios persistentes
-`loan-web.service` y `loan-maintenance.timer` están `enabled`; Caddy, Docker,
-fail2ban y chrony también arrancan solos tras un reinicio.
+`loan-web.service`, `loan-maintenance.timer` y `loan-notify.timer` están
+`enabled`; Caddy, Docker, fail2ban y chrony también arrancan solos tras un
+reinicio.
+
+### Notificaciones push (OneSignal)
+- Variables en `/etc/loan/loan.env`: `ONESIGNAL_APP_ID` (público) y
+  `ONESIGNAL_REST_API_KEY` (secreta, solo la usa `loan-cli notify`).
+- `loan-notify.timer` ejecuta el aviso diario a las **14:00 hora Bogotá**
+  (`America/Bogota` explícita en el timer y `TZ` en el servicio).
+- En el dashboard de OneSignal: plataforma Web activa y *Site URL* igual al
+  origen público (`https://vps30781.cubepath.net/`). El worker vive en
+  `/push/onesignal/OneSignalSDKWorker.js` para no chocar con el `sw.js` de la PWA.
+- Prueba manual: `loan-cli notify --test` (o `--dry-run` para ver los avisos).
 
 ## Artefactos
 
 - `deploy/loan-web.service` · servidor HTTP endurecido.
 - `deploy/loan-maintenance.service` + `.timer` · backup diario y limpieza.
+- `deploy/loan-notify.service` + `.timer` · avisos push diarios (14:00 Bogotá).
 - `deploy/loan.env.example` · variables (copiar a `/etc/loan/loan.env`, 600).
 - `Dockerfile` · alternativa en contenedor.
 
@@ -96,9 +108,9 @@ printf 'CONTRASEÑA_SEGURA\n' | sudo -u loan /opt/loan/bin/loan-cli \
   --database /var/lib/loan/database.sqlite user create --username admin
 
 # 6. Servicio
-sudo cp deploy/loan-web.service deploy/loan-maintenance.* /etc/systemd/system/
+sudo cp deploy/loan-web.service deploy/loan-maintenance.* deploy/loan-notify.* /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now loan-web loan-maintenance.timer
+sudo systemctl enable --now loan-web loan-maintenance.timer loan-notify.timer
 curl -fsS http://127.0.0.1:8080/api/ping
 ```
 

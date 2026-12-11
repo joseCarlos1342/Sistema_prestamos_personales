@@ -1,0 +1,11 @@
+[Unit]
+Description=Avisos push diarios de pagos pendientes (14:00 hora Bogotá)
+
+[Timer]
+# La zona va explícita: no depende de la hora local del servidor.
+OnCalendar=*-*-* 14:00:00 America/Bogota
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

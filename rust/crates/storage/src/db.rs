@@ -46,6 +46,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "idempotency_scope",
         sql: include_str!("../migrations/0006_idempotency_scope.sql"),
     },
+    Migration {
+        version: 7,
+        name: "notifications",
+        sql: include_str!("../migrations/0007_notifications.sql"),
+    },
 ];
 
 /// Resultado de aplicar migraciones.

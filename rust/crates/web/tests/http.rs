@@ -30,6 +30,7 @@ fn config() -> WebConfig {
         require_2fa: false,
         backup_dir: PathBuf::from("secure_backups"),
         backup_key: None,
+        onesignal_app_id: None,
     }
 }
 
@@ -1749,6 +1750,14 @@ async fn pwa_endpoints_are_public() {
     let response = send(&router, get("/sw.js")).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()["service-worker-allowed"], "/");
+    let response = send(&router, get("/push/onesignal/OneSignalSDKWorker.js")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "text/javascript; charset=utf-8"
+    );
+    let worker = body_text(response).await;
+    assert!(worker.contains("OneSignalSDK.sw.js"));
     let response = send(&router, get("/offline")).await;
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;

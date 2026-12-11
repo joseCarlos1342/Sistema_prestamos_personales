@@ -49,6 +49,8 @@ pub struct WebConfig {
     pub backup_dir: PathBuf,
     /// Clave Fernet de backup explícita (si falta se deriva como el CLI).
     pub backup_key: Option<String>,
+    /// App ID de OneSignal; si falta, el SDK web no se carga.
+    pub onesignal_app_id: Option<String>,
 }
 
 fn env_int(key: &str, default: i64) -> Result<i64, ConfigError> {
@@ -146,6 +148,9 @@ impl WebConfig {
             backup_key: env::var("BACKUP_KEY")
                 .ok()
                 .filter(|key| !key.trim().is_empty()),
+            onesignal_app_id: env::var("ONESIGNAL_APP_ID")
+                .ok()
+                .filter(|app_id| !app_id.trim().is_empty()),
         })
     }
 }
@@ -177,6 +182,7 @@ mod tests {
         "BCRYPT_COST",
         "BACKUP_DIR",
         "BACKUP_KEY",
+        "ONESIGNAL_APP_ID",
     ];
 
     fn with_env<T>(vars: &[(&str, Option<&str>)], operation: impl FnOnce() -> T) -> T {
@@ -348,6 +354,32 @@ mod tests {
         );
         let config = with_env(&base, WebConfig::from_env).unwrap();
         assert_eq!(config.environment, Environment::Production);
+    }
+
+    #[test]
+    fn onesignal_app_id_is_optional_and_blank_means_disabled() {
+        let base = [
+            ("SECRET_KEY", Some("clave-de-pruebas-suficientemente-larga")),
+            ("APP_ENV", Some("development")),
+        ];
+        let config = with_env(&base, WebConfig::from_env).unwrap();
+        assert!(config.onesignal_app_id.is_none());
+
+        let mut vars = base.to_vec();
+        vars.push((
+            "ONESIGNAL_APP_ID",
+            Some("c605c47a-632e-4ebb-b280-c2cf2358eb8a"),
+        ));
+        let config = with_env(&vars, WebConfig::from_env).unwrap();
+        assert_eq!(
+            config.onesignal_app_id.as_deref(),
+            Some("c605c47a-632e-4ebb-b280-c2cf2358eb8a")
+        );
+
+        let mut blank = base.to_vec();
+        blank.push(("ONESIGNAL_APP_ID", Some("   ")));
+        let config = with_env(&blank, WebConfig::from_env).unwrap();
+        assert!(config.onesignal_app_id.is_none());
     }
 
     #[test]

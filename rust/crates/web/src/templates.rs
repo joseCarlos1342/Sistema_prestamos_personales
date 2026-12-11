@@ -180,10 +180,22 @@ mod tests {
         let base = render(&env, "base.html", json!({ "current": "/" })).unwrap();
         assert!(base.0.contains("<!doctype html>"));
         assert!(base.0.contains("lang=\"es\""));
+        // Sin App ID no se carga el SDK de OneSignal.
+        assert!(!base.0.contains("OneSignalSDK.page.js"));
         let login = render(&env, "login.html", json!({ "error": null })).unwrap();
         assert!(login.0.contains("Iniciar sesión"));
         let with_error = render(&env, "login.html", json!({ "error": "Fallo" })).unwrap();
         assert!(with_error.0.contains("role=\"alert\""));
+    }
+
+    #[test]
+    fn base_embeds_onesignal_only_with_app_id() {
+        let mut env = environment();
+        env.add_global("onesignal_app_id", "c605c47a-632e-4ebb-b280-c2cf2358eb8a");
+        let html = render(&env, "base.html", json!({ "current": "/" })).unwrap();
+        assert!(html.0.contains("OneSignalSDK.page.js"));
+        assert!(html.0.contains("/push/onesignal/OneSignalSDKWorker.js"));
+        assert!(html.0.contains("scope: \"/push/onesignal/\""));
     }
 
     #[test]

@@ -731,6 +731,7 @@ mod tests {
             require_2fa: false,
             backup_dir: PathBuf::from("secure_backups"),
             backup_key: None,
+            onesignal_app_id: None,
         }
     }
 
