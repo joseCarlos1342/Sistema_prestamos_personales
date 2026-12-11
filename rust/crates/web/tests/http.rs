@@ -2126,6 +2126,77 @@ async fn clients_can_be_resynced_from_the_web() {
 }
 
 #[tokio::test]
+async fn client_list_search_is_accent_and_case_insensitive() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+    for name in ["Ana Perez", "Beto Gomez"] {
+        send(
+            &router,
+            post_form(
+                "/prestamos/nuevo",
+                &format!("nombre_cliente={name}&monto=1000&interes=3&fecha=2024-01-01"),
+                Some(&cookie),
+            ),
+        )
+        .await;
+    }
+    send(
+        &router,
+        post_form("/clientes/actualizar", "", Some(&cookie)),
+    )
+    .await;
+
+    let html =
+        body_text(send(&router, get_with_cookie("/clientes?buscar=ana", &cookie)).await).await;
+    assert!(html.contains("Ana Perez"), "{html}");
+    assert!(!html.contains("Beto Gomez"), "{html}");
+
+    // Mayúsculas y sin acento: "GÓMEZ" debe encontrar "Beto Gomez".
+    let html = body_text(
+        send(
+            &router,
+            get_with_cookie("/clientes?buscar=G%C3%93MEZ", &cookie),
+        )
+        .await,
+    )
+    .await;
+    assert!(html.contains("Beto Gomez"), "{html}");
+    assert!(!html.contains("Ana Perez"), "{html}");
+
+    let html =
+        body_text(send(&router, get_with_cookie("/clientes?buscar=zzz", &cookie)).await).await;
+    assert!(html.contains("No hay clientes que coincidan"), "{html}");
+}
+
+#[tokio::test]
+async fn dashboard_recent_payments_link_to_client_profile() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha)
+                 VALUES ('Ana', 1000, 0.03, '2024-01-01')",
+                [],
+            )
+            .unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_capital,
+                                     monto_interes, monto_interes_mora, monto_interes_extra,
+                                     observaciones)
+                 VALUES (1, 100, '2024-02-01', 'total', 100, 0, 0, 0, '')",
+                [],
+            )
+            .unwrap();
+    }
+    let html = body_text(send(&router, get_with_cookie("/", &cookie)).await).await;
+    assert!(html.contains("Abonos recientes"), "{html}");
+    assert!(html.contains("href=\"/clientes/Ana\""), "{html}");
+}
+
+#[tokio::test]
 async fn invalid_payment_shows_specific_message_not_internal_error() {
     let (router, _) = app();
     let cookie = login_cookie(&router).await;

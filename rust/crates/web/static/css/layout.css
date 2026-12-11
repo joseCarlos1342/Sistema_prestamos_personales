@@ -420,15 +420,25 @@
   .menu-details--bottom[open] .menu-backdrop {
     display: block;
     position: fixed;
-    inset: 0;
+    /* No cubre la barra inferior: el fondo atenuado solo va sobre el
+       contenido, sin la banda gris sobre la navegación. */
+    inset: 0 0 calc(56px + env(safe-area-inset-bottom)) 0;
     z-index: -1;
     background: rgb(0 0 0 / 0.45);
     animation: menu-fade-in var(--duration-normal) var(--ease-standard);
   }
 
   .menu-details--bottom[open] .menu-sheet {
+    /* Sombra hacia arriba: la hoja está encima de la barra, no la oscurece. */
+    box-shadow: 0 -10px 30px rgb(0 0 0 / 0.25);
     animation: menu-slide-up var(--duration-normal) var(--ease-standard);
   }
+}
+
+/* Apila secciones con separación consistente (paneles que antes se pegaban). */
+.stack {
+  display: grid;
+  gap: var(--space-4);
 }
 
 /* Barra inferior: indicador del destino activo y respuesta táctil. */

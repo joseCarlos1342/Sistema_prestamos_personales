@@ -3,6 +3,7 @@
 use axum::Extension;
 use axum::extract::State;
 use axum::response::Html;
+use rusqlite::OptionalExtension;
 use serde_json::json;
 
 use crate::auth::CurrentUser;
@@ -17,11 +18,26 @@ pub async fn index(
     Extension(user): Extension<CurrentUser>,
 ) -> Result<Html<String>, WebError> {
     let today = state.today();
-    let (metrics, earnings) = with_db(&state, move |db| {
+    let (metrics, earnings, recent_clients) = with_db(&state, move |db| {
         let metrics = DashboardService::metrics(db.connection(), today, 7, 5)?;
         let earnings = loan_storage::payment_repo::PaymentRepository::new(db.connection())
             .monthly_earnings(6, today)?;
-        Ok((metrics, earnings))
+        // Cliente de cada abono reciente para enlazar al perfil.
+        let recent_clients: Vec<Option<String>> = metrics
+            .recent_payments
+            .iter()
+            .map(|payment| {
+                db.connection()
+                    .query_row(
+                        "SELECT nombre_cliente FROM prestamos WHERE id = ?1",
+                        [payment.loan_id],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .unwrap_or(None)
+            })
+            .collect();
+        Ok((metrics, earnings, recent_clients))
     })
     .await?;
 
@@ -64,12 +80,14 @@ pub async fn index(
     let recent: Vec<_> = metrics
         .recent_payments
         .iter()
-        .map(|payment| {
+        .zip(recent_clients)
+        .map(|(payment, client)| {
             json!({
                 "date": payment.date.to_string(),
                 "loan_id": payment.loan_id,
                 "amount": payment.amount.to_string(),
                 "kind": payment.kind.as_db(),
+                "client": client,
             })
         })
         .collect();

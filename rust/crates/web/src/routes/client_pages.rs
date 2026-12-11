@@ -26,6 +26,8 @@ use crate::templates::render;
 pub struct ClientQuery {
     pub ok: Option<String>,
     pub error: Option<String>,
+    #[serde(default)]
+    pub buscar: Option<String>,
 }
 
 /// Formulario de puntaje.
@@ -46,8 +48,20 @@ pub async fn list(
         Ok(ClientService::list(db.connection(), 500, 0)?)
     })
     .await?;
+    let search = query
+        .buscar
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(loan_domain::normalization::normalize_string);
     let items: Vec<_> = clients
         .iter()
+        .filter(|client| match &search {
+            Some(search) => {
+                loan_domain::normalization::normalize_string(&client.name).contains(search)
+            }
+            None => true,
+        })
         .map(|client| {
             json!({
                 "id": client.id,
@@ -65,7 +79,8 @@ pub async fn list(
         &state.templates,
         "clients/list.html",
         json!({ "current": "/clientes",
-            "is_admin": user.is_admin, "clients": items, "ok": query.ok, "error": query.error }),
+            "is_admin": user.is_admin, "clients": items, "ok": query.ok, "error": query.error,
+            "buscar": query.buscar.unwrap_or_default() }),
     )
 }
 

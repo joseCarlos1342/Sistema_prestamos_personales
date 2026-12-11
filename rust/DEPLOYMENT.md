@@ -1,8 +1,63 @@
 # DEPLOYMENT — Despliegue y rollback
 
 > Sustituye el despliegue WSGI de PythonAnywhere (no puede ejecutar un
-> servidor Rust directamente). Plataforma propuesta: VPS Linux con systemd y
-> reverse proxy TLS. **No se despliega nada sin autorización expresa.**
+> servidor Rust directamente). Plataforma: VPS Linux con systemd y reverse
+> proxy TLS. **No se despliega nada sin autorización expresa.**
+
+## Procedimiento de producción (VPS CubePath · 157.254.174.232)
+
+**Regla de oro: se compila en local y el VPS solo recibe binarios.** El VPS
+tiene 2 vCPU y 4 GB; nunca se ejecuta `cargo build` allí.
+
+1. **Compilar en local con la misma base que el VPS** (Debian bookworm, vía
+   Docker), desde la raíz del repo:
+   ```bash
+   docker build -f rust/Dockerfile -t loan-system .
+   ```
+2. **Extraer los binarios y los estáticos de la imagen:**
+   ```bash
+   mkdir -p /tmp/opencode/deploy && cd /tmp/opencode/deploy
+   docker create --name loan-tmp loan-system
+   docker cp loan-tmp:/usr/local/bin/loan-web  ./loan-web
+   docker cp loan-tmp:/usr/local/bin/loan-cli  ./loan-cli
+   docker cp loan-tmp:/opt/loan/static       ./static
+   docker rm loan-tmp
+   sha256sum loan-web            # se compara con el del VPS tras instalar
+   ```
+3. **Subir por SSH** (clave `~/.ssh/id_ed25519_vps_new_20260423`, usuario
+   `mesaops`):
+   ```bash
+   rsync -az -e "ssh -i ~/.ssh/id_ed25519_vps_new_20260423" \
+     loan-web loan-cli mesaops@157.254.174.232:/tmp/deploy2/
+   rsync -az -e "ssh -i ~/.ssh/id_ed25519_vps_new_20260423" \
+     static/ mesaops@157.254.174.232:/tmp/deploy2/static/
+   ```
+4. **Instalar y reiniciar:**
+   ```bash
+   ssh -i ~/.ssh/id_ed25519_vps_new_20260423 mesaops@157.254.174.232 '
+     sudo install -o root -g root -m 755 /tmp/deploy2/loan-web /opt/loan/bin/loan-web
+     sudo install -o root -g root -m 755 /tmp/deploy2/loan-cli /opt/loan/bin/loan-cli
+     sudo cp -r /tmp/deploy2/static/. /opt/loan/static/
+     sudo rm -rf /tmp/deploy2/loan-web /tmp/deploy2/loan-cli /tmp/deploy2/static
+     sudo systemctl restart loan-web'
+   ```
+5. **Verificar** (hash idéntico, servicio activo y HTTPS):
+   ```bash
+   ssh ... 'sha256sum /opt/loan/bin/loan-web; systemctl is-active loan-web;
+            curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/ping'
+   curl -s -o /dev/null -w '%{http_code}\n' https://vps30781.cubepath.net/login
+   ```
+
+### Bases de datos
+- Producción: `/var/lib/loan/database.sqlite` (`loan:loan`, 600).
+- Antes de sustituirla: parar `loan-web`, borrar `-wal`/`-shm` viejos, copiar
+  la actual a `/var/backups/loan/pre-swap-<fecha>.db`, instalar la nueva y
+  ejecutar `loan-cli db migrate` y `db check`.
+- Los backups cifrados diarios los hace `loan-maintenance.timer` (03:00).
+
+### Servicios persistentes
+`loan-web.service` y `loan-maintenance.timer` están `enabled`; Caddy, Docker,
+fail2ban y chrony también arrancan solos tras un reinicio.
 
 ## Artefactos
 

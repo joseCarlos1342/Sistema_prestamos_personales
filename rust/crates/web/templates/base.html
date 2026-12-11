@@ -51,6 +51,10 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-settings"/></svg>
         </a>
         {% endif %}
+        <a class="icon-link" href="/alertas" aria-label="Centro de alertas"
+           {% if current == "/alertas" %}aria-current="page"{% endif %}>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bell"/></svg>
+        </a>
         {% endif %}
         <button class="icon-link" type="button" data-theme-toggle
                 aria-label="Cambiar tema claro u oscuro">

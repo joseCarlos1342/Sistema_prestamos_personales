@@ -23,8 +23,8 @@
 | 15 | PDF y reportes | IN_PROGRESS (comprobante, estado de cuenta e informe de cartera con texto extraíble; faltan más tipos y validación visual) |
 | 16 | Backups, Dropbox y automatizaciones | VERIFIED (backups cifrados, retención, Dropbox y mantenimiento; restauración por CLI) |
 | 17 | Corrección de bugs restantes y refactorización | IN_PROGRESS (revisión @review y auditoría externa con hallazgos corregidos) |
-| 18 | Pruebas exhaustivas | IN_PROGRESS (432 pruebas automatizadas, incluida concurrencia de abonos; faltan E2E de navegador completos) |
-| 19 | Cobertura del 100 % | PENDING (94,10 % líneas; residual delimitado en `COVERAGE.md`) |
+| 18 | Pruebas exhaustivas | IN_PROGRESS (434 pruebas automatizadas, incluida concurrencia de abonos; faltan E2E de navegador completos) |
+| 19 | Cobertura del 100 % | PENDING (94,11 % líneas; residual delimitado en `COVERAGE.md`) |
 | 20 | Auditoría de seguridad | VERIFIED (`SECURITY_AUDIT.md` con 30 hallazgos y resoluciones en Rust) |
 | 21 | Auditoría visual y accesibilidad | IN_PROGRESS (validación en navegador hecha; lector de pantalla pendiente) |
 | 22 | Rendimiento | IN_PROGRESS (motor, HTTP, concurrencia, memoria y arranque medidos; faltan p99/carga sostenida y comparación con Python) |

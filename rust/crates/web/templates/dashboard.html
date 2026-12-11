@@ -8,6 +8,7 @@
   </div>
 </div>
 
+<div class="stack">
 <section class="metric-grid" aria-label="Métricas principales">
   <article class="metric">
     <h2 class="metric__label">Préstamos activos</h2>
@@ -92,8 +93,13 @@
     <ul class="list">
       {% for payment in recent_payments %}
       <li class="list__item">
+        {% if payment.client %}
+        <a class="list__main" href="/clientes/{{ payment.client | urlpath }}">{{ payment.client }}</a>
+        <span class="list__meta">Préstamo #{{ payment.loan_id }} · {{ payment.date }} · {{ payment.kind }}</span>
+        {% else %}
         <span class="list__main">Préstamo #{{ payment.loan_id }}</span>
         <span class="list__meta">{{ payment.date }} · {{ payment.kind }}</span>
+        {% endif %}
         <span class="list__amount">${{ payment.amount | money }}</span>
       </li>
       {% endfor %}
@@ -102,5 +108,6 @@
     <p class="empty-state">Todavía no hay abonos registrados.</p>
     {% endif %}
   </section>
+</div>
 </div>
 {% endblock %}
