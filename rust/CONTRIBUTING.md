@@ -36,6 +36,19 @@
   técnicos.
 - Comentarios para decisiones e invariantes, no para repetir el código.
 
+## Versionado
+
+- La versión vive en un solo sitio: `[workspace.package] version` de
+  `rust/Cargo.toml` (todos los crates la heredan). Aparece en el pie de página
+  y en **Administración → Sistema**.
+- Cada cambio funcional sube la versión con [SemVer](https://semver.org/lang/es/):
+  `feat` → MINOR, `fix`/`perf` → PATCH, cambio incompatible → MAJOR. Los
+  cambios solo de documentación o tests no la suben.
+- El mismo commit añade la entrada en `rust/CHANGELOG.md` bajo la nueva
+  versión.
+- Se despliega el binario recién compilado: la versión visible en la web debe
+  coincidir con la del commit desplegado.
+
 ## Pruebas
 
 - Unitarias en el módulo, integración en `tests/`.

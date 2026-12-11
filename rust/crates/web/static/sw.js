@@ -11,7 +11,7 @@
  */
 "use strict";
 
-const CACHE_VERSION = "loan-shell-v2";
+const CACHE_VERSION = "loan-shell-v3";
 const OFFLINE_URL = "/offline";
 const PRECACHE = [
   // app.css carga estos 4 con @import: sin ellos la página offline sale sin

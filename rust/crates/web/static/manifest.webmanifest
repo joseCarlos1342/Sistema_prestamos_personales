@@ -14,19 +14,19 @@
   "categories": ["finance", "business", "productivity"],
   "icons": [
     {
-      "src": "/static/icons/icon-192x192.png",
+      "src": "/static/icons/icon-192x192.png?v=0.2.0",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/static/icons/icon-512x512.png",
+      "src": "/static/icons/icon-512x512.png?v=0.2.0",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/static/icons/icon-512x512.png",
+      "src": "/static/icons/icon-maskable-512x512.png?v=0.2.0",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -36,17 +36,17 @@
     {
       "name": "Nuevo préstamo",
       "url": "/prestamos/nuevo",
-      "icons": [{ "src": "/static/icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/static/icons/icon-192x192.png?v=0.2.0", "sizes": "192x192" }]
     },
     {
       "name": "Abonar",
       "url": "/abonar",
-      "icons": [{ "src": "/static/icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/static/icons/icon-192x192.png?v=0.2.0", "sizes": "192x192" }]
     },
     {
       "name": "Alertas",
       "url": "/alertas",
-      "icons": [{ "src": "/static/icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/static/icons/icon-192x192.png?v=0.2.0", "sizes": "192x192" }]
     }
   ]
 }

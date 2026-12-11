@@ -180,12 +180,40 @@ mod tests {
         let base = render(&env, "base.html", json!({ "current": "/" })).unwrap();
         assert!(base.0.contains("<!doctype html>"));
         assert!(base.0.contains("lang=\"es\""));
+        // La versión se muestra en el pie (global inyectada por AppState).
+        assert!(!base.0.contains("· v ·"));
         // Sin App ID no se carga el SDK de OneSignal.
         assert!(!base.0.contains("OneSignalSDK.page.js"));
         let login = render(&env, "login.html", json!({ "error": null })).unwrap();
         assert!(login.0.contains("Iniciar sesión"));
         let with_error = render(&env, "login.html", json!({ "error": "Fallo" })).unwrap();
         assert!(with_error.0.contains("role=\"alert\""));
+    }
+
+    #[test]
+    fn footer_and_admin_show_app_version() {
+        let mut env = environment();
+        env.add_global("app_version", env!("CARGO_PKG_VERSION"));
+        env.add_global("onesignal_app_id", "c605c47a-632e-4ebb-b280-c2cf2358eb8a");
+        let html = render(&env, "base.html", json!({ "current": "/" })).unwrap();
+        assert!(
+            html.0
+                .contains(&format!("· v{}", env!("CARGO_PKG_VERSION")))
+        );
+        let admin = render(
+            &env,
+            "admin/overview.html",
+            json!({
+                "current": "/admin",
+                "is_admin": true,
+                "username": "admin",
+                "loans": 1, "clients": 1, "users": 1, "sessions": 1, "logs": 1
+            }),
+        )
+        .unwrap();
+        assert!(admin.0.contains("Notificaciones push"));
+        assert!(admin.0.contains("id=\"push-enable\""));
+        assert!(admin.0.contains(&format!("v{}", env!("CARGO_PKG_VERSION"))));
     }
 
     #[test]

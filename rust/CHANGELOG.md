@@ -3,7 +3,7 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
-## [No publicado] · migración a Rust
+## [0.2.0] · 2026-12-11 · migración a Rust
 
 ### Añadido
 

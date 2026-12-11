@@ -24,6 +24,10 @@ impl AppState {
         let mut templates = crate::templates::environment();
         // El SDK de OneSignal solo se incrusta si hay App ID configurado.
         templates.add_global(
+            "app_version",
+            minijinja::Value::from(env!("CARGO_PKG_VERSION")),
+        );
+        templates.add_global(
             "onesignal_app_id",
             match &config.onesignal_app_id {
                 Some(app_id) => minijinja::Value::from(app_id.clone()),
