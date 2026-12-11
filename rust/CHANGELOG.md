@@ -3,6 +3,22 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
+## [0.3.1] · 2026-12-11
+
+### Corregido
+
+- El botón "Activar notificaciones" ya funciona: la CSP bloquea los scripts
+  inline, así que la inicialización de OneSignal y la lógica del botón se
+  movieron a `/static/js/onesignal.js` (con App ID en un meta de páginas
+  autenticadas). Antes el script nunca se ejecutaba y el estado se quedaba en
+  "Comprobando estado…".
+- El menú plegable muestra una sola flecha: se anuló el marcador nativo del
+  `summary` y el estilo genérico de `details` ya no se aplica a las secciones
+  del menú.
+- El apagado ordenado registra `SIGTERM` antes de abrir el puerto: un reinicio
+  inmediato ya no mata el proceso a la fuerza (prueba de integración
+  estabilizada).
+
 ## [0.3.0] · 2026-12-11
 
 ### Añadido

@@ -745,20 +745,21 @@
   }
 }
 
-/* Desplegables nativos de contenido (details/summary). */
-details:not(.menu-details) {
+/* Desplegables nativos de contenido (details/summary), salvo el menú y sus
+   secciones plegables, que tienen su propio estilo. */
+details:not(.menu-details):not(.menu-section) {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
 }
 
-details:not(.menu-details) > summary {
+details:not(.menu-details):not(.menu-section) > summary {
   cursor: pointer;
   font-weight: var(--weight-medium);
   min-height: 32px;
   align-content: center;
 }
 
-details:not(.menu-details)[open] > summary {
+details:not(.menu-details):not(.menu-section)[open] > summary {
   margin-bottom: var(--space-2);
 }

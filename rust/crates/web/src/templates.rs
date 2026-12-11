@@ -242,8 +242,8 @@ mod tests {
         env.add_global("onesignal_app_id", "c605c47a-632e-4ebb-b280-c2cf2358eb8a");
         let html = render(&env, "base.html", json!({ "current": "/" })).unwrap();
         assert!(html.0.contains("OneSignalSDK.page.js"));
-        assert!(html.0.contains("/push/onesignal/OneSignalSDKWorker.js"));
-        assert!(html.0.contains("scope: \"/push/onesignal/\""));
+        assert!(html.0.contains("/static/js/onesignal.js"));
+        assert!(html.0.contains("name=\"onesignal-app-id\""));
         // Las páginas públicas (login, offline) nunca cargan el SDK: un
         // visitante no autenticado no debe poder suscribirse a los avisos.
         let login = render(

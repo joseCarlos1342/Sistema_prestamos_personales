@@ -245,6 +245,11 @@
   display: none;
 }
 
+/* Chrome moderno usa ::marker: se anula para no duplicar la flecha. */
+.menu-section__summary::marker {
+  content: none;
+}
+
 .menu-section__summary:hover {
   background: var(--color-surface-muted);
 }
