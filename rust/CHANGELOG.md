@@ -3,6 +3,14 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
+## [0.3.2] · 2026-12-11
+
+### Corregido
+
+- El atributo `hidden` vuelve a ocultar de verdad: el `display` de los
+  componentes (`.button`, etc.) lo anulaba, así que el botón de notificaciones
+  seguía visible aunque el dispositivo ya estuviera suscrito.
+
 ## [0.3.1] · 2026-12-11
 
 ### Corregido

@@ -121,6 +121,12 @@ a {
   border: 0;
 }
 
+/* El atributo hidden debe ganar al display de los componentes (.button,
+   .metric…): sin esto un botón "hidden" seguiría visible. */
+[hidden] {
+  display: none !important;
+}
+
 /* Iconos SVG propios (partials/icons.html): trazo uniforme y color heredado. */
 .icon-sprite {
   position: absolute;
