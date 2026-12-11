@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
   <script src="/static/js/pwa.js" defer></script>
-  {% if onesignal_app_id %}
+  {% if onesignal_app_id and current != "/login" and current != "" %}
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];

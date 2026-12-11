@@ -196,6 +196,17 @@ mod tests {
         assert!(html.0.contains("OneSignalSDK.page.js"));
         assert!(html.0.contains("/push/onesignal/OneSignalSDKWorker.js"));
         assert!(html.0.contains("scope: \"/push/onesignal/\""));
+        // Las páginas públicas (login, offline) nunca cargan el SDK: un
+        // visitante no autenticado no debe poder suscribirse a los avisos.
+        let login = render(
+            &env,
+            "login.html",
+            json!({ "current": "/login", "error": null }),
+        )
+        .unwrap();
+        assert!(!login.0.contains("OneSignalSDK.page.js"));
+        let offline = render(&env, "offline.html", json!({ "current": "" })).unwrap();
+        assert!(!offline.0.contains("OneSignalSDK.page.js"));
     }
 
     #[test]
