@@ -56,6 +56,8 @@ pub fn environment() -> Environment<'static> {
     register!("clients/analysis.html");
     register!("clients/statement.html");
     register!("login_2fa.html");
+    register!("lock.html");
+    register!("account/passkeys.html");
     register!("account/two_factor.html");
     register!("account/password.html");
     register!("account/backup_codes.html");

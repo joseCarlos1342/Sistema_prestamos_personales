@@ -60,11 +60,50 @@ pub async fn require_auth(
                     return Redirect::to("/cuenta/2fa").into_response();
                 }
             }
+            // Bloqueo por inactividad: la huella (o la contraseña) se pide solo
+            // en la pantalla de bloqueo, no en cada clic.
+            if user.locked && !is_lock_allowed(request.uri().path()) {
+                if wants_json(request.headers(), request.uri().path()) {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        [(axum::http::header::CONTENT_TYPE, "application/json")],
+                        r#"{"error":"session_locked","redirect":"/bloqueo"}"#,
+                    )
+                        .into_response();
+                }
+                let next = request
+                    .uri()
+                    .path_and_query()
+                    .map(|value| value.as_str())
+                    .unwrap_or("/");
+                let encoded: String =
+                    url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
+                return Redirect::to(&format!("/bloqueo?next={encoded}")).into_response();
+            }
             request.extensions_mut().insert(user);
             next.run(request).await
         }
         _ => Redirect::to("/login").into_response(),
     }
+}
+
+/// Rutas accesibles con la sesión bloqueada (desbloqueo y salida).
+fn is_lock_allowed(path: &str) -> bool {
+    path == "/bloqueo"
+        || path.starts_with("/bloqueo/")
+        || path == "/logout"
+        || path.starts_with("/static/")
+}
+
+/// ¿La petición espera JSON? (APIs y fetches de la PWA reciben 401, no HTML).
+fn wants_json(headers: &HeaderMap, path: &str) -> bool {
+    if path.starts_with("/api/") || path.starts_with("/offline/") || path.starts_with("/htmx/") {
+        return true;
+    }
+    headers
+        .get(axum::http::header::ACCEPT)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.contains("application/json"))
 }
 
 /// Middleware que exige rol de administrador (cargado de la BD en

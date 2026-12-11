@@ -1,7 +1,10 @@
 # TEST MATRIX — Inventario de pruebas
 
-> 267 pruebas Rust en verde (2026-12-09) + 89 pruebas Python originales de
+> 450 pruebas Rust en verde (2026-12-11) + 89 pruebas Python originales de
 > línea base. `cargo test --workspace` / `pytest tests/`.
+> Además: `rust/scripts/ui_check.sh` (UI real con Puppeteer/axe) y
+> `rust/scripts/webauthn_check.sh` (ceremonia WebAuthn real con autenticador
+> virtual de Chromium).
 
 ## Dominio (`crates/domain`)
 
@@ -31,8 +34,8 @@
 
 | Suite | Qué verifica |
 |---|---|
-| Unitarias | Sesiones (alta/expiración idle y absoluta/revocación), bloqueo de cuenta, rate limit, cookies, tokens, bcrypt señuelo, 2FA (v2/heredado/plano, códigos de respaldo, RFC), configuración fail-closed, errores HTTP seguros, plantillas, middleware de cookies. |
-| `tests/http.rs` | Login/logout, páginas protegidas, cookie forjada, CSRF por origen, ping con BD, alta de préstamo, detalle, previsualización y confirmación idempotente de abono, errores de formulario, clientes y puntaje, flujo 2FA completo (setup + login en dos pasos + consumo de código de respaldo), administración con rol (admin 200 / operador 403 / anónimo redirect), revocación de sesiones, panel de riesgo, flujo de caja con movimientos y configuración, consolidación completa con reversión, refinanciamiento completo con reversión, calendario y alertas, endpoints PWA. |
+| Unitarias | Sesiones (alta/expiración idle y absoluta/revocación), bloqueo de cuenta, rate limit, cookies, tokens, bcrypt señuelo, 2FA (v2/heredado/plano, códigos de respaldo, RFC), configuración fail-closed, errores HTTP seguros, plantillas, middleware de cookies, desafíos WebAuthn (un solo uso, ligados al usuario, expiración), rate limit de desbloqueo y validación de `next` local. |
+| `tests/http.rs` | Login/logout, páginas protegidas, cookie forjada, CSRF por origen, ping con BD, alta de préstamo, detalle, previsualización y confirmación idempotente de abono, errores de formulario, clientes y puntaje, flujo 2FA completo (setup + login en dos pasos + consumo de código de respaldo), administración con rol (admin 200 / operador 403 / anónimo redirect), revocación de sesiones, panel de riesgo, flujo de caja con movimientos y configuración, consolidación completa con reversión, refinanciamiento completo con reversión, calendario y alertas, endpoints PWA. **Acceso con huella:** bloqueo tras inactividad (con huellas registradas), desbloqueo con contraseña (correcta/incorrecta), 401 JSON en APIs con sesión bloqueada, sin bloqueo si no hay huellas, gestión en `/cuenta/huella` deshabilitada sin `WEBAUTHN_ORIGIN`, borrado de huella solo con contraseña correcta y rechazo de desafíos inválidos. |
 
 ## CLI (`crates/cli`)
 
@@ -42,5 +45,7 @@
 
 ## Frontend
 
-Pendiente: pruebas de navegador (Playwright/axe) cuando el frontend esté
-completo; el CSS/JS actual es mínimo y no tiene suite propia todavía.
+| Suite | Qué verifica |
+|---|---|
+| `scripts/ui_check.sh` | Capturas en Chromium real de todas las páginas y anchos, sin desbordamientos, controles sin etiqueta ni violaciones axe-core. |
+| `scripts/webauthn_check.sh` | Ceremonia WebAuthn completa con el autenticador virtual de Chromium: login, registro de huella, bloqueo tras inactividad, desbloqueo con huella y acceso inmediato posterior sin volver a pedirla. |

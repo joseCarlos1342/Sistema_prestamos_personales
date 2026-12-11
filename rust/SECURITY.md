@@ -21,6 +21,12 @@ divulgación.
 - Rate limiting persistente por IP real de la conexión y bloqueo de cuenta.
 - 2FA TOTP (RFC 6238) con ventana ±1, anti-replay atómico y códigos de
   respaldo de un solo uso.
+- Acceso con huella (WebAuthn/passkeys): la huella la valida el autenticador
+  del dispositivo y el servidor verifica la firma con la clave pública; se
+  exige verificación de usuario, se comprueba el contador (anti-clonación) y
+  los desafíos son de un solo uso, ligados al usuario y con TTL corto. La
+  contraseña sigue siendo alternativa, así que perder el autenticador no
+  bloquea la cuenta.
 - Autorización por rol verificada en la base de datos en cada petición.
 - CSRF: `SameSite=Lax` + validación de `Origin`/`Referer` en métodos no seguros.
 - Cabeceras: CSP sin inline, `nosniff`, `X-Frame-Options: DENY`,

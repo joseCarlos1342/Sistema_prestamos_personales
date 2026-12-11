@@ -3,6 +3,23 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- **Acceso con huella (WebAuthn/passkeys)** en la web Rust: se registran
+  huellas en `/cuenta/huella` y, tras `PASSKEY_LOCK_MINUTES` (15 por defecto)
+  de inactividad, la sesión se bloquea y se desbloquea con huella/Face ID/PIN
+  o con la contraseña. No se pide en cada clic: cada petición desbloqueada
+  renueva la ventana. Sin huellas registradas no cambia nada.
+- Variables nuevas: `WEBAUTHN_ORIGIN` (origen HTTPS público; sin ella la
+  función queda deshabilitada), `WEBAUTHN_RP_ID` y `PASSKEY_LOCK_MINUTES`.
+- Migración `0008_passkeys.sql` (tabla `passkeys`, `usuarios.webauthn_user_id`
+  y `active_sessions.unlocked_until`), aditiva y compatible con el binario
+  anterior para permitir rollback.
+- Verificación real de la ceremonia en Chromium con autenticador virtual:
+  `rust/scripts/webauthn_check.sh`.
+
 ## [0.3.3] · 2026-12-11
 
 ### Corregido

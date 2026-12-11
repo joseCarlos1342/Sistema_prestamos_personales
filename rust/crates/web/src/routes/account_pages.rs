@@ -543,6 +543,9 @@ mod tests {
             backup_dir: PathBuf::from("secure_backups"),
             backup_key: None,
             onesignal_app_id: None,
+            webauthn_origin: None,
+            webauthn_rp_id: None,
+            passkey_lock_minutes: 15,
         }
     }
 
@@ -563,6 +566,7 @@ mod tests {
             session_id: 1,
             is_admin: false,
             totp_enabled: false,
+            locked: false,
         }
     }
 

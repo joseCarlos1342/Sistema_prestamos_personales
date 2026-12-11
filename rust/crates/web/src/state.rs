@@ -8,6 +8,7 @@ use minijinja::Environment;
 
 use crate::config::WebConfig;
 use crate::error::WebError;
+use crate::passkey::ChallengeStore;
 
 /// Estado clonable que comparten todos los handlers.
 #[derive(Clone)]
@@ -15,6 +16,10 @@ pub struct AppState {
     pub db: Arc<Mutex<Database>>,
     pub templates: Arc<Environment<'static>>,
     pub config: Arc<WebConfig>,
+    /// Contexto WebAuthn; `None` si no hay WEBAUTHN_ORIGIN configurado.
+    pub webauthn: Option<std::sync::Arc<webauthn_rs::prelude::Webauthn>>,
+    /// Desafíos WebAuthn pendientes (en memoria, un solo uso).
+    pub challenges: ChallengeStore,
     /// Instante de arranque (para la información del sistema).
     pub started_at: NaiveDateTime,
 }
@@ -34,10 +39,18 @@ impl AppState {
                 None => minijinja::Value::UNDEFINED,
             },
         );
+        let webauthn = crate::passkey::build_webauthn(&config).map(std::sync::Arc::new);
+        if webauthn.is_none() {
+            tracing::warn!(
+                "WEBAUTHN_ORIGIN no configurado o inválido: acceso con huella deshabilitado"
+            );
+        }
         Self {
             db: Arc::new(Mutex::new(db)),
             templates: Arc::new(templates),
             config: Arc::new(config),
+            webauthn,
+            challenges: ChallengeStore::new(),
             started_at: Utc::now().naive_utc(),
         }
     }

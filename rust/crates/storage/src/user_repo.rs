@@ -32,6 +32,20 @@ pub struct SessionRecord {
     pub ip_address: String,
     pub user_agent: String,
     pub remember_me: bool,
+    /// Hasta cuándo la sesión está desbloqueada (huella ya verificada).
+    pub unlocked_until: Option<String>,
+}
+
+/// Credencial de huella registrada (clave pública WebAuthn serializada).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredPasskey {
+    pub id: i64,
+    pub credential_id: String,
+    pub passkey_json: String,
+    pub name: String,
+    pub counter: i64,
+    pub created_at: String,
+    pub last_used_at: Option<String>,
 }
 
 /// Datos para crear una sesión.
@@ -255,6 +269,118 @@ impl<'a> UserRepository<'a> {
     }
 
     // ---------------------------------------------------------------------
+    // Huellas (WebAuthn/passkeys)
+    // ---------------------------------------------------------------------
+
+    /// Identificador WebAuthn estable del usuario (UUID opaco). Lo crea la
+    /// primera vez que se registra una huella.
+    pub fn webauthn_user_id(&self, user_id: i64) -> Result<Option<String>, StorageError> {
+        self.conn
+            .query_row(
+                "SELECT webauthn_user_id FROM usuarios WHERE id = ?1",
+                [user_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map(|value| value.flatten())
+            .map_err(Into::into)
+    }
+
+    /// Guarda el identificador WebAuthn del usuario si aún no existe.
+    pub fn set_webauthn_user_id(&self, user_id: i64, value: &str) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE usuarios SET webauthn_user_id = ?1
+             WHERE id = ?2 AND webauthn_user_id IS NULL",
+            params![value, user_id],
+        )?;
+        Ok(())
+    }
+
+    /// Huellas registradas de un usuario (nunca se exponen fuera del servidor).
+    pub fn list_passkeys(&self, user_id: i64) -> Result<Vec<StoredPasskey>, StorageError> {
+        let mut statement = self.conn.prepare(
+            "SELECT id, credential_id, passkey_json, name, counter,
+                    created_at, last_used_at
+             FROM passkeys WHERE user_id = ?1 ORDER BY id",
+        )?;
+        let rows = statement.query_map([user_id], |row| {
+            Ok(StoredPasskey {
+                id: row.get(0)?,
+                credential_id: row.get(1)?,
+                passkey_json: row.get(2)?,
+                name: row.get(3)?,
+                counter: row.get(4)?,
+                created_at: row.get(5)?,
+                last_used_at: row.get(6)?,
+            })
+        })?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
+    /// Número de huellas del usuario (decide si la sesión se bloquea).
+    pub fn count_passkeys(&self, user_id: i64) -> Result<i64, StorageError> {
+        self.conn
+            .query_row(
+                "SELECT COUNT(*) FROM passkeys WHERE user_id = ?1",
+                [user_id],
+                |row| row.get(0),
+            )
+            .map_err(Into::into)
+    }
+
+    /// Registra una huella nueva. El `credential_id` es único global.
+    pub fn add_passkey(
+        &self,
+        user_id: i64,
+        credential_id: &str,
+        passkey_json: &str,
+        name: &str,
+        counter: i64,
+        now: NaiveDateTime,
+    ) -> Result<i64, StorageError> {
+        self.conn.execute(
+            "INSERT INTO passkeys
+             (user_id, credential_id, passkey_json, name, counter, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                user_id,
+                credential_id,
+                passkey_json,
+                truncate(name, 60),
+                counter,
+                format_dt(now)
+            ],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Elimina una huella del propio usuario.
+    pub fn delete_passkey(&self, user_id: i64, id: i64) -> Result<bool, StorageError> {
+        let deleted = self.conn.execute(
+            "DELETE FROM passkeys WHERE id = ?1 AND user_id = ?2",
+            params![id, user_id],
+        )?;
+        Ok(deleted > 0)
+    }
+
+    /// Actualiza la credencial tras una autenticación correcta (contador
+    /// anti-clonación y fecha de último uso).
+    pub fn update_passkey_use(
+        &self,
+        id: i64,
+        passkey_json: &str,
+        counter: i64,
+        now: NaiveDateTime,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE passkeys SET passkey_json = ?1, counter = ?2, last_used_at = ?3
+             WHERE id = ?4",
+            params![passkey_json, counter, format_dt(now), id],
+        )?;
+        Ok(())
+    }
+
+    // ---------------------------------------------------------------------
     // Sesiones
     // ---------------------------------------------------------------------
 
@@ -289,7 +415,7 @@ impl<'a> UserRepository<'a> {
         self.conn
             .query_row(
                 "SELECT id, user_id, last_seen, expires_at, ip_address, user_agent,
-                        remember_me
+                        remember_me, unlocked_until
                  FROM active_sessions
                  WHERE session_token = ?1 AND is_active = 1
                    AND expires_at IS NOT NULL AND expires_at > ?2
@@ -304,6 +430,7 @@ impl<'a> UserRepository<'a> {
                         ip_address: row.get::<_, Option<String>>(4)?.unwrap_or_default(),
                         user_agent: row.get::<_, Option<String>>(5)?.unwrap_or_default(),
                         remember_me: row.get::<_, Option<i64>>(6)?.unwrap_or(0) != 0,
+                        unlocked_until: row.get(7)?,
                     })
                 },
             )
@@ -311,11 +438,33 @@ impl<'a> UserRepository<'a> {
             .map_err(Into::into)
     }
 
-    /// Actualiza la última actividad de la sesión.
-    pub fn touch_session(&self, session_id: i64, now: NaiveDateTime) -> Result<(), StorageError> {
+    /// Actualiza la última actividad de la sesión y, si hay huellas, hasta
+    /// cuándo queda desbloqueada (ventana deslizante de inactividad).
+    pub fn touch_session(
+        &self,
+        session_id: i64,
+        now: NaiveDateTime,
+        unlocked_until: Option<NaiveDateTime>,
+    ) -> Result<(), StorageError> {
         self.conn.execute(
-            "UPDATE active_sessions SET last_seen = ?1 WHERE id = ?2",
-            params![format_dt(now), session_id],
+            "UPDATE active_sessions
+             SET last_seen = ?1, unlocked_until = COALESCE(?2, unlocked_until)
+             WHERE id = ?3",
+            params![format_dt(now), unlocked_until.map(format_dt), session_id],
+        )?;
+        Ok(())
+    }
+
+    /// Marca la sesión como desbloqueada hasta una fecha (tras la huella o la
+    /// contraseña).
+    pub fn set_session_unlocked(
+        &self,
+        session_id: i64,
+        unlocked_until: NaiveDateTime,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE active_sessions SET unlocked_until = ?1 WHERE id = ?2",
+            params![format_dt(unlocked_until), session_id],
         )?;
         Ok(())
     }
@@ -399,7 +548,7 @@ impl<'a> UserRepository<'a> {
     ) -> Result<Vec<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, user_id, last_seen, expires_at, ip_address, user_agent,
-                    remember_me
+                    remember_me, unlocked_until
              FROM active_sessions
              WHERE is_active = 1 AND expires_at IS NOT NULL AND expires_at > ?1
              ORDER BY last_seen DESC",
@@ -413,6 +562,7 @@ impl<'a> UserRepository<'a> {
                 ip_address: row.get::<_, Option<String>>(4)?.unwrap_or_default(),
                 user_agent: row.get::<_, Option<String>>(5)?.unwrap_or_default(),
                 remember_me: row.get::<_, Option<i64>>(6)?.unwrap_or(0) != 0,
+                unlocked_until: row.get(7)?,
             })
         })?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)

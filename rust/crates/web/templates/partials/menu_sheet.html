@@ -5,7 +5,7 @@
 {% set ops_pages = ["/prestamos/nuevo", "/abonar", "/prestamos/simulador", "/consolidacion", "/refinanciamiento"] %}
 {% set consult_pages = ["/prestamos", "/clientes", "/riesgo", "/flujo_caja", "/flujo_caja/detallado", "/flujo_caja/analizar_prestamo", "/calendario", "/alertas", "/buscar"] %}
 {% set admin_pages = ["/admin", "/admin/usuarios", "/admin/sesiones", "/admin/auditoria", "/admin/backups", "/admin/sistema"] %}
-{% set account_pages = ["/cuenta/2fa", "/cuenta/password"] %}
+{% set account_pages = ["/cuenta/2fa", "/cuenta/huella", "/cuenta/password"] %}
 <div class="menu-backdrop"></div>
 <div class="menu-sheet">
   <div class="menu-sheet__handle" aria-hidden="true"></div>
@@ -77,6 +77,7 @@
       </summary>
       <div class="menu-section__body">
         <a class="menu-sheet__link" href="/cuenta/2fa" {% if current == "/cuenta/2fa" %}aria-current="page"{% endif %}>Seguridad (2FA)</a>
+        <a class="menu-sheet__link" href="/cuenta/huella" {% if current == "/cuenta/huella" %}aria-current="page"{% endif %}>Acceso con huella</a>
         <a class="menu-sheet__link" href="/cuenta/password">Cambiar contraseña</a>
         <form method="post" action="/logout">
           <button class="menu-sheet__link menu-sheet__link--button" type="submit">Cerrar sesión</button>

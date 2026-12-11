@@ -24,6 +24,10 @@ pub mod actions {
     pub const ADMIN_ROLE_GRANTED: &str = "admin_role_granted";
     pub const ADMIN_ROLE_REVOKED: &str = "admin_role_revoked";
     pub const ADMIN_SESSION_REVOKED: &str = "admin_session_revoked";
+    pub const PASSKEY_ADDED: &str = "passkey_added";
+    pub const PASSKEY_REMOVED: &str = "passkey_removed";
+    pub const PASSKEY_UNLOCK_SUCCESS: &str = "passkey_unlock_success";
+    pub const PASSKEY_UNLOCK_FAILED: &str = "passkey_unlock_failed";
 }
 
 /// Registra un evento de seguridad (mejor esfuerzo, nunca propaga el error).

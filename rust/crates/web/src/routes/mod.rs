@@ -10,6 +10,7 @@ pub mod consolidation_pages;
 pub mod dashboard;
 pub mod dashboard_pages;
 pub mod loan_pages;
+pub mod passkey_pages;
 pub mod pwa;
 pub mod refinancing_pages;
 pub mod report_pages;
@@ -111,6 +112,23 @@ pub fn router(state: AppState) -> Router {
             post(client_pages::recalculate_score),
         )
         .route("/cuenta/2fa", get(account_pages::status))
+        .route("/cuenta/huella", get(passkey_pages::manage))
+        .route(
+            "/cuenta/huella/iniciar",
+            post(passkey_pages::register_start),
+        )
+        .route(
+            "/cuenta/huella/completar",
+            post(passkey_pages::register_complete),
+        )
+        .route("/cuenta/huella/{id}/eliminar", post(passkey_pages::delete))
+        .route("/bloqueo", get(passkey_pages::lock_page))
+        .route("/bloqueo/huella/iniciar", post(passkey_pages::unlock_start))
+        .route(
+            "/bloqueo/huella/completar",
+            post(passkey_pages::unlock_complete),
+        )
+        .route("/bloqueo/password", post(passkey_pages::unlock_password))
         .route(
             "/cuenta/password",
             get(account_pages::password_form).post(account_pages::change_password),

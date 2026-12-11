@@ -35,6 +35,8 @@ pub struct CurrentUser {
     pub is_admin: bool,
     /// Si el usuario tiene 2FA activado (para exigirlo en navegación).
     pub totp_enabled: bool,
+    /// Si la ventana de desbloqueo con huella venció (solo si tiene huellas).
+    pub locked: bool,
 }
 
 /// Datos de un intento de login.
@@ -400,13 +402,32 @@ pub fn load_session(
         repo.revoke_session(session.id)?;
         return Ok(None);
     }
-    repo.touch_session(session.id, now)?;
+
+    // Bloqueo por inactividad: solo si el usuario tiene huellas registradas.
+    // Mientras la sesión está desbloqueada, cada petición renueva la ventana;
+    // si está bloqueada NO se toca `last_seen` (la expiración real sigue
+    // corriendo hasta que se desbloquee o se inicie sesión de nuevo).
+    let passkey_count = repo.count_passkeys(user_id)?;
+    let unlocked_until = session
+        .unlocked_until
+        .as_deref()
+        .and_then(|value| NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S").ok());
+    let locked = passkey_count > 0 && unlocked_until.is_some_and(|until| until <= now);
+    if !locked {
+        let next_unlock = if passkey_count > 0 {
+            Some(now + chrono::Duration::minutes(config.passkey_lock_minutes.max(1)))
+        } else {
+            None
+        };
+        repo.touch_session(session.id, now, next_unlock)?;
+    }
     Ok(Some(CurrentUser {
         user_id,
         username: user.username,
         session_id: session.id,
         is_admin: user.is_admin,
         totp_enabled: user.totp_enabled,
+        locked,
     }))
 }
 
@@ -732,6 +753,9 @@ mod tests {
             backup_dir: PathBuf::from("secure_backups"),
             backup_key: None,
             onesignal_app_id: None,
+            webauthn_origin: None,
+            webauthn_rp_id: None,
+            passkey_lock_minutes: 15,
         }
     }
 

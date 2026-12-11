@@ -6,6 +6,13 @@
 
 ## Checkpoint actual
 
+- **Acceso con huella (2026-12-11):** WebAuthn/passkeys con `webauthn-rs`
+  0.6.3: registro en `/cuenta/huella`, bloqueo de sesión por inactividad
+  (`PASSKEY_LOCK_MINUTES`, 15) con desbloqueo por huella o contraseña en
+  `/bloqueo`, ventana deslizante (no se pide en cada clic) y solo si hay
+  huellas. Migración `0008_passkeys`, config `WEBAUTHN_ORIGIN`/RP_ID.
+  Verificado con `cargo test --workspace` (450 en verde), clippy, deny, audit
+  y la ceremonia real en Chromium (`rust/scripts/webauthn_check.sh`).
 - **Fecha:** 2026-12-11 (re-auditoría de la migración)
 - **Rama:** `migration/full-rust` (creada desde `main` @ 66705d3)
 - **rust-anything:** `obligations . --check` → **exit 0** ("nothing blocks
@@ -177,6 +184,10 @@ Revalidado con `rust/scripts/ui_check.sh` (Puppeteer + axe-core), light y dark.
 
 ## Próxima acción concreta
 
+0. ~~Desplegar el acceso con huella~~ **hecho 2026-12-11** (ver
+   `DEPLOYMENT.md`): binario `ef853cc` en el VPS, `WEBAUTHN_ORIGIN` configurado
+   y migración 0008 aplicada. Falta que cada usuario registre su huella desde
+   un dispositivo real.
 1. Cobertura: seguir subiendo el 93,74 % restante donde haya ramas
    alcanzables (principalmente rutas web y servicios con errores de BD); las
    exclusiones inevitables están delimitadas en `COVERAGE.md`.

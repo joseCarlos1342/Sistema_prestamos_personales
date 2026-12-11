@@ -51,6 +51,13 @@ pub struct WebConfig {
     pub backup_key: Option<String>,
     /// App ID de OneSignal; si falta, el SDK web no se carga.
     pub onesignal_app_id: Option<String>,
+    /// Origen público HTTPS para WebAuthn (p. ej. https://prestamos.example.com).
+    /// Si falta, el acceso con huella queda deshabilitado (la app funciona igual).
+    pub webauthn_origin: Option<String>,
+    /// RP ID de WebAuthn; por defecto, el host del origen.
+    pub webauthn_rp_id: Option<String>,
+    /// Minutos de inactividad antes de volver a pedir la huella.
+    pub passkey_lock_minutes: i64,
 }
 
 fn env_int(key: &str, default: i64) -> Result<i64, ConfigError> {
@@ -151,6 +158,13 @@ impl WebConfig {
             onesignal_app_id: env::var("ONESIGNAL_APP_ID")
                 .ok()
                 .filter(|app_id| !app_id.trim().is_empty()),
+            webauthn_origin: env::var("WEBAUTHN_ORIGIN")
+                .ok()
+                .filter(|origin| !origin.trim().is_empty()),
+            webauthn_rp_id: env::var("WEBAUTHN_RP_ID")
+                .ok()
+                .filter(|rp_id| !rp_id.trim().is_empty()),
+            passkey_lock_minutes: env_int("PASSKEY_LOCK_MINUTES", 15)?,
         })
     }
 }

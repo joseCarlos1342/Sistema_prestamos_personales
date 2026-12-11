@@ -1,0 +1,208 @@
+//! Acceso con huella (WebAuthn/passkeys) y bloqueo de sesión por inactividad.
+//!
+//! - La huella, Face ID o el PIN los valida el autenticador del dispositivo;
+//!   el servidor solo comprueba la firma con la clave pública registrada.
+//! - El estado del desafío vive en memoria, de un solo uso y con TTL corto:
+//!   un reinicio del servidor solo obliga a reintentar.
+//! - La sesión se bloquea cuando pasan `PASSKEY_LOCK_MINUTES` sin peticiones;
+//!   cada petición desbloqueada renueva la ventana, así no se pide la huella
+//!   en cada clic.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use chrono::NaiveDateTime;
+use url::Url;
+use webauthn_rs::prelude::{PasskeyAuthentication, PasskeyRegistration, Webauthn, WebauthnBuilder};
+
+use crate::config::{Environment, WebConfig};
+
+/// Validez de un desafío WebAuthn.
+pub const CHALLENGE_MINUTES: i64 = 5;
+/// Cookie que transporta el token del desafío pendiente.
+pub const CHALLENGE_COOKIE: &str = "webauthn_challenge";
+/// Endpoint lógico del rate limit de desbloqueo.
+pub const UNLOCK_ENDPOINT: &str = "passkey_unlock";
+
+/// Construye el contexto WebAuthn desde la configuración.
+///
+/// Devuelve `None` si no hay origen configurado: la función queda
+/// deshabilitada de forma segura y la app sigue funcionando con contraseña.
+pub fn build_webauthn(config: &WebConfig) -> Option<Webauthn> {
+    let origin_text = config.webauthn_origin.as_deref()?;
+    let origin = Url::parse(origin_text).ok()?;
+    let rp_id = config
+        .webauthn_rp_id
+        .clone()
+        .or_else(|| origin.host_str().map(str::to_string))?;
+    if rp_id.is_empty() {
+        return None;
+    }
+    let mut builder = WebauthnBuilder::new(&rp_id, &origin)
+        .ok()?
+        .rp_name("Sistema de Préstamos");
+    if config.environment == Environment::Development {
+        // En desarrollo el servidor puede atender en un puerto distinto al
+        // del origen configurado.
+        builder = builder.allow_any_port(true);
+    }
+    builder.build().ok()
+}
+
+/// Estado pendiente de un desafío (nunca sale del servidor en claro).
+pub enum PendingState {
+    Registration(PasskeyRegistration),
+    Authentication(PasskeyAuthentication),
+}
+
+struct PendingChallenge {
+    user_id: i64,
+    expires_at: NaiveDateTime,
+    state: PendingState,
+}
+
+/// Desafíos WebAuthn pendientes: en memoria, un solo uso y con expiración.
+#[derive(Clone, Default)]
+pub struct ChallengeStore {
+    inner: Arc<Mutex<HashMap<String, PendingChallenge>>>,
+}
+
+impl ChallengeStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Guarda el estado y devuelve el token (va en cookie HttpOnly).
+    pub fn insert(&self, user_id: i64, state: PendingState, now: NaiveDateTime) -> String {
+        let token = crate::auth::generate_token();
+        let mut map = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Limpieza perezosa: el mapa es pequeño (desafíos de minutos).
+        map.retain(|_, pending| pending.expires_at > now);
+        map.insert(
+            token.clone(),
+            PendingChallenge {
+                user_id,
+                expires_at: now + chrono::Duration::minutes(CHALLENGE_MINUTES),
+                state,
+            },
+        );
+        token
+    }
+
+    /// Consume el desafío (un solo uso) si existe, es del usuario y no ha
+    /// expirado.
+    pub fn take(&self, token: &str, user_id: i64, now: NaiveDateTime) -> Option<PendingState> {
+        let mut map = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Un token ajeno o vencido no se consume: solo el dueño y en plazo.
+        let pending = map.get(token)?;
+        if pending.user_id != user_id || pending.expires_at <= now {
+            return None;
+        }
+        map.remove(token).map(|pending| pending.state)
+    }
+
+    /// Descarta un desafío (p. ej. si la verificación falla).
+    pub fn discard(&self, token: &str) {
+        let mut map = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        map.remove(token);
+    }
+}
+
+/// Cabecera `Set-Cookie` del desafío pendiente.
+pub fn challenge_cookie(config: &WebConfig, token: &str) -> String {
+    let mut header = format!(
+        "{CHALLENGE_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}",
+        CHALLENGE_MINUTES * 60
+    );
+    if config.cookie_secure {
+        header.push_str("; Secure");
+    }
+    header
+}
+
+/// Cabecera que elimina el desafío pendiente.
+pub fn clear_challenge_cookie(config: &WebConfig) -> String {
+    let mut header = format!("{CHALLENGE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    if config.cookie_secure {
+        header.push_str("; Secure");
+    }
+    header
+}
+
+/// Ruta local segura para redirigir tras el desbloqueo (evita Open Redirect).
+pub fn safe_next(next: Option<&str>) -> String {
+    match next {
+        Some(value)
+            if value.starts_with('/')
+                && !value.starts_with("//")
+                && !value.starts_with("/\\")
+                && !value.contains("://") =>
+        {
+            value.to_string()
+        }
+        _ => "/".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn now() -> NaiveDateTime {
+        chrono::NaiveDate::from_ymd_opt(2026, 12, 11)
+            .unwrap()
+            .and_hms_opt(12, 0, 0)
+            .unwrap()
+    }
+
+    #[test]
+    fn challenge_is_single_use_and_user_bound() {
+        let store = ChallengeStore::new();
+        let state = PendingState::Registration(webauthn_registration_state());
+        let token = store.insert(7, state, now());
+        // Otro usuario no puede consumirlo.
+        assert!(store.take(&token, 8, now()).is_none());
+        // El dueño sí, una sola vez.
+        assert!(store.take(&token, 7, now()).is_some());
+        assert!(store.take(&token, 7, now()).is_none());
+    }
+
+    #[test]
+    fn challenge_expires() {
+        let store = ChallengeStore::new();
+        let state = PendingState::Registration(webauthn_registration_state());
+        let token = store.insert(7, state, now());
+        let later = now() + chrono::Duration::minutes(CHALLENGE_MINUTES + 1);
+        assert!(store.take(&token, 7, later).is_none());
+    }
+
+    fn webauthn_registration_state() -> PasskeyRegistration {
+        let origin = Url::parse("https://prestamos.example.com").unwrap();
+        let webauthn = WebauthnBuilder::new("prestamos.example.com", &origin)
+            .unwrap()
+            .build()
+            .unwrap();
+        let (_, state) = webauthn
+            .start_passkey_registration(uuid::Uuid::new_v4(), "usuario", "Usuario", None)
+            .unwrap();
+        state
+    }
+
+    #[test]
+    fn safe_next_only_accepts_local_paths() {
+        assert_eq!(safe_next(Some("/prestamos?x=1")), "/prestamos?x=1");
+        assert_eq!(safe_next(Some("https://evil.example")), "/");
+        assert_eq!(safe_next(Some("//evil.example")), "/");
+        assert_eq!(safe_next(Some("/\\evil")), "/");
+        assert_eq!(safe_next(None), "/");
+    }
+}

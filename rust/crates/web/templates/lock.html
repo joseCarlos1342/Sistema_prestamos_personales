@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sesión bloqueada{% endblock %}
+{% block content %}
+<section class="auth-card" aria-labelledby="lock-title">
+  <h1 id="lock-title">Sesión bloqueada</h1>
+  <p class="text-muted">
+    Pasó un rato sin actividad. Verifica que eres {{ username }} para continuar.
+  </p>
+
+  {% if error %}
+  <div class="alert alert--danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if webauthn_enabled %}
+  <div data-webauthn-unlock data-next="{{ next }}" hidden>
+    <button class="button button--primary button--block" type="button"
+            data-webauthn-unlock-button>
+      Desbloquear con huella
+    </button>
+    <p class="field-hint" data-webauthn-message aria-live="polite"></p>
+  </div>
+  <p class="text-muted" data-webauthn-unsupported hidden>
+    Este navegador no admite el acceso con huella; usa tu contraseña.
+  </p>
+  {% endif %}
+
+  <hr>
+
+  <form method="post" action="/bloqueo/password" class="form">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="field">
+      <label class="field__label" for="unlock-password">O desbloquea con tu contraseña</label>
+      <input class="input" id="unlock-password" name="password" type="password"
+             autocomplete="current-password" required>
+    </div>
+    <button class="button button--secondary button--block" type="submit">
+      Desbloquear
+    </button>
+  </form>
+
+  <p class="text-muted">
+    <a href="/logout">Cerrar sesión</a>
+  </p>
+</section>
+{% endblock %}

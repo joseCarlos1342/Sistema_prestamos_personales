@@ -31,6 +31,9 @@ fn config() -> WebConfig {
         backup_dir: PathBuf::from("secure_backups"),
         backup_key: None,
         onesignal_app_id: None,
+        webauthn_origin: None,
+        webauthn_rp_id: None,
+        passkey_lock_minutes: 15,
     }
 }
 
@@ -4855,4 +4858,190 @@ async fn panicking_db_task_is_an_internal_error_and_service_recovers() {
     let cookie = login_cookie(&router).await;
     let response = send(&router, get_with_cookie("/", &cookie)).await;
     assert_eq!(response.status(), StatusCode::OK);
+}
+
+// ---------------------------------------------------------------------------
+// Acceso con huella: bloqueo por inactividad y desbloqueo
+// ---------------------------------------------------------------------------
+
+/// Inserta una huella directamente en la BD (la ceremonia WebAuthn real se
+/// prueba en navegador; aquí interesa el bloqueo y la gestión).
+fn seed_passkey(state: &AppState) {
+    let db = state.db.lock().unwrap();
+    db.connection()
+        .execute(
+            "INSERT INTO passkeys
+             (user_id, credential_id, passkey_json, name, counter, created_at)
+             SELECT id, 'aa', '{}', 'Teléfono', 0, '2026-12-11 12:00:00'
+             FROM usuarios WHERE username = 'admin'",
+            [],
+        )
+        .unwrap();
+}
+
+/// Simula inactividad: vence la ventana de desbloqueo de la sesión.
+fn expire_unlock(state: &AppState) {
+    let db = state.db.lock().unwrap();
+    db.connection()
+        .execute(
+            "UPDATE active_sessions SET unlocked_until = '2000-01-01 00:00:00'",
+            [],
+        )
+        .unwrap();
+}
+
+fn passkey_count(state: &AppState) -> i64 {
+    let db = state.db.lock().unwrap();
+    db.connection()
+        .query_row("SELECT COUNT(*) FROM passkeys", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn passkey_lock_after_inactivity_and_password_unlock() {
+    let (router, state) = app();
+    seed_passkey(&state);
+    let cookie = login_cookie(&router).await;
+
+    // Primer acceso: la ventana de desbloqueo se abre sola (sin pedir nada).
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // Tras la inactividad, la navegación va a la pantalla de bloqueo.
+    expire_unlock(&state);
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos?estado=activo", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response.headers()[header::LOCATION]
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(location.starts_with("/bloqueo?next="), "{location}");
+
+    // La pantalla de bloqueo se muestra con la sesión aún válida.
+    let response = send(&router, get_with_cookie("/bloqueo", &cookie)).await;
+    let html = body_text(response).await;
+    assert!(html.contains("Sesión bloqueada"), "{html}");
+
+    // Contraseña incorrecta: sigue bloqueada con mensaje.
+    let response = send(
+        &router,
+        post_form(
+            "/bloqueo/password",
+            "password=mala&next=%2Fprestamos",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    assert!(html.contains("La contraseña no es correcta."), "{html}");
+
+    // Contraseña correcta: desbloquea y vuelve a la página pedida.
+    let response = send(
+        &router,
+        post_form(
+            "/bloqueo/password",
+            "password=clave12345&next=%2Fprestamos",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/prestamos");
+    let response = send(&router, get_with_cookie("/prestamos", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn locked_session_returns_json_for_api() {
+    let (router, state) = app();
+    seed_passkey(&state);
+    let cookie = login_cookie(&router).await;
+    let _ = send(&router, get_with_cookie("/", &cookie)).await;
+    expire_unlock(&state);
+    let response = send(&router, get_with_cookie("/api/dashboard-stats", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let body = body_text(response).await;
+    assert!(body.contains("session_locked"), "{body}");
+}
+
+#[tokio::test]
+async fn session_without_passkeys_never_locks() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    let _ = send(&router, get_with_cookie("/", &cookie)).await;
+    // Aunque la columna venza, sin huellas registradas no hay bloqueo.
+    expire_unlock(&state);
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn passkey_management_requires_auth_and_origin_config() {
+    let (router, state) = app();
+    let response = send(&router, get("/cuenta/huella")).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let cookie = login_cookie(&router).await;
+    let response = send(&router, get_with_cookie("/cuenta/huella", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    // Sin WEBAUTHN_ORIGIN la función está deshabilitada y se explica.
+    assert!(html.contains("WEBAUTHN_ORIGIN"), "{html}");
+
+    let response = send(
+        &router,
+        post_json("/cuenta/huella/iniciar", "{\"name\":\"Teléfono\"}", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(passkey_count(&state), 0);
+}
+
+#[tokio::test]
+async fn deleting_passkey_requires_password() {
+    let (router, state) = app();
+    seed_passkey(&state);
+    let cookie = login_cookie(&router).await;
+
+    let response = send(
+        &router,
+        post_form("/cuenta/huella/1/eliminar", "password=mala", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(passkey_count(&state), 1);
+
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/huella/1/eliminar",
+            "password=clave12345",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(passkey_count(&state), 0);
+}
+
+#[tokio::test]
+async fn passkey_unlock_without_valid_credentials_is_rejected() {
+    let (router, state) = app();
+    // Huella con datos ilegibles: no se puede iniciar la autenticación.
+    seed_passkey(&state);
+    let cookie = login_cookie(&router).await;
+    let response = send(&router, post_json("/bloqueo/huella/iniciar", "{}", &cookie)).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+
+    // Sin cookie de desafío, completar es un error claro.
+    let response = send(
+        &router,
+        post_json("/bloqueo/huella/completar", "{\"credential\":{}}", &cookie),
+    )
+    .await;
+    assert!(response.status().is_client_error());
 }

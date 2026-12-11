@@ -111,3 +111,29 @@ Status: accepted (2026-12-09)
 Context: no recorded case exercises 141 obligations: `error:app/__init__.py#create_app:raise RuntimeError( "Configuración de producción insegura: "`, `error:app/__init__.py#create_app:raise RuntimeError( "No se pudo validar o migrar el esquema `, `error:app/blueprints/loans.py#_calcular_simulacion:raise ValueError("El monto y las cuotas deben ser mayores a `, `error:app/blueprints/loans.py#_calcular_simulacion:raise ValueError("El número de cuotas debe estar entre 1 y 3`, `error:app/blueprints/loans.py#_calcular_simulacion:raise ValueError("El número de cuotas debe ser entero")`, `error:app/blueprints/loans.py#_calcular_simulacion:raise ValueError("El número de cuotas debe ser entero") from`, `error:app/blueprints/loans.py#_calcular_simulacion:raise ValueError("La frecuencia debe ser mensual o quincenal`, `error:app/blueprints/loans.py#_calcular_simulacion:raise ValueError("La tasa de interés debe estar entre 0% y 1`, `error:app/blueprints/loans.py#_normalizar_numero_simulacion:raise ValueError("El valor debe ser finito")`, `error:app/blueprints/loans.py#_normalizar_numero_simulacion:raise ValueError("El valor debe ser numérico") from exc` and 131 more, listed in rust/obligations-decisions.toml
 Decision: waived, because Deliberate Python raises. Rust models them as typed errors (thiserror domain, app and web errors) with explicit handlers; corrected bugs carry regression tests (rust/BUG_REGISTER.md) and intentional behaviour changes are documented in rust/BEHAVIOR_CHANGES.md.
 Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-015 · Acceso con huella vía WebAuthn y bloqueo de sesión por inactividad (2026-12-11)
+
+- **Contexto:** el usuario quiere que la app pida la huella al entrar, sin pedirla
+  en cada clic; la PWA se sirve por HTTPS con Caddy en el VPS.
+- **Decisión:**
+  - WebAuthn/passkeys con `webauthn-rs` (huella/Face ID/PIN los valida el
+    autenticador del dispositivo; el servidor verifica la firma con la clave
+    pública). Es la única forma estándar de "huella" en una app web.
+  - La huella **no sustituye al login**: protege el reingreso. `active_sessions.
+    unlocked_until` guarda hasta cuándo la sesión está desbloqueada; cada
+    petición desbloqueada renueva la ventana (`PASSKEY_LOCK_MINUTES`, 15 por
+    defecto). Al vencer, `/bloqueo` pide huella **o contraseña**.
+  - Solo se bloquea si el usuario tiene huellas registradas: sin ellas nada
+    cambia.
+  - Los desafíos WebAuthn viven en memoria (TTL 5 min, un solo uso, ligados al
+    usuario y a la sesión): un reinicio solo obliga a reintentar, sin estado
+    sensible en disco.
+  - Verificación de usuario (UV) obligatoria; contador del autenticador
+    comprobado para detectar credenciales clonadas.
+- **Alternativas descartadas:** app nativa (fuera del alcance del proyecto
+  Flask/PWA); "huella" simulada en JS (insegura y falsa); pedirla en cada
+  navegación (mala experiencia y no aporta más seguridad que la ventana).
+- **Consecuencia:** requiere `WEBAUTHN_ORIGIN` con el origen HTTPS público; sin
+  ella la función queda deshabilitada. La contraseña sigue funcionando siempre,
+  así que un autenticador perdido nunca deja fuera al usuario.

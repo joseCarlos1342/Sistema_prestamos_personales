@@ -5,6 +5,7 @@ pub mod auth;
 pub mod config;
 pub mod error;
 pub mod middleware;
+pub mod passkey;
 pub mod password;
 pub mod routes;
 pub mod state;

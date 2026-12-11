@@ -70,6 +70,35 @@ reinicio.
   `/push/onesignal/OneSignalSDKWorker.js` para no chocar con el `sw.js` de la PWA.
 - Prueba manual: `loan-cli notify --test` (o `--dry-run` para ver los avisos).
 
+### Acceso con huella (WebAuthn)
+
+- En `/etc/loan/loan.env` define `WEBAUTHN_ORIGIN` con el **origen público
+  exacto** (esquema + host, sin barra final):
+  `WEBAUTHN_ORIGIN=https://vps30781.cubepath.net`. `WEBAUTHN_RP_ID` se deriva
+  del host si se deja vacío y `PASSKEY_LOCK_MINUTES` (15) decide la inactividad
+  antes de volver a pedir la huella.
+- Los navegadores solo permiten WebAuthn en contextos seguros: **HTTPS con el
+  dominio** (o `localhost` en desarrollo). Abrir la app por la IP no habilita la
+  huella, aunque la contraseña sigue funcionando.
+- Tras reiniciar, cada usuario registra sus huellas en
+  **Cuenta → Acceso con huella**. Sin huellas registradas no cambia nada.
+- La migración `0008_passkeys` es aditiva: el binario anterior puede seguir
+  usando la misma BD si se hace rollback.
+
+### Registro de despliegue del acceso con huella (2026-12-11)
+
+- Binario `loan-web` desplegado con sha256
+  `ef853cc7e8b43c59e62f9b20a5d130e2fb4d0aa5619e967a4cd351c99325d9c2`
+  (backup previo en `/opt/loan/bin/*.bak-20261211215035`).
+- Migración `0008_passkeys` aplicada sobre `/var/lib/loan/database.sqlite`
+  (aditiva; rollback compatible con el binario anterior).
+- `WEBAUTHN_ORIGIN=https://vps30781.cubepath.net` añadido a `/etc/loan/loan.env`.
+- Verificado: servicio `active`, `/api/ping` 200, `/login` 200 por HTTPS,
+  `/cuenta/huella` y `/bloqueo` redirigen a login sin sesión y
+  `/static/js/passkeys.js` 200.
+- Pendiente manual: cada usuario registra su huella desde su dispositivo en
+  **Cuenta → Acceso con huella** (requiere un autenticador real).
+
 ## Artefactos
 
 - `deploy/loan-web.service` · servidor HTTP endurecido.
@@ -188,3 +217,5 @@ prueba real en el VPS queda pendiente de aprobación del despliegue.
 - [ ] `SECRET_KEY` única y fuera de git.
 - [ ] TLS y cookies Secure (o decisión LAN documentada).
 - [ ] 2FA del administrador activada.
+- [ ] `WEBAUTHN_ORIGIN` igual al origen HTTPS público (probar el registro de
+      huella en un dispositivo real).

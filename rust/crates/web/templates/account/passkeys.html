@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Acceso con huella{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Acceso con huella</h1>
+    <p class="text-muted">Usuario {{ username }}</p>
+  </div>
+  <a class="button button--secondary" href="/cuenta/2fa">Seguridad (2FA)</a>
+</div>
+
+{% if keys %}
+<section class="panel" aria-labelledby="keys-title">
+  <h2 id="keys-title">Huellas registradas</h2>
+  <ul class="list">
+    {% for key in keys %}
+    <li class="list__item">
+      <div>
+        <strong>{{ key.name }}</strong>
+        <p class="text-muted">
+          Registrada el {{ key.created_at }}
+          {% if key.last_used_at %}· último uso {{ key.last_used_at }}{% endif %}
+        </p>
+      </div>
+      <form method="post" action="/cuenta/huella/{{ key.id }}/eliminar" class="form form--inline"
+            data-confirm="¿Eliminar la huella «{{ key.name }}»?">
+        <div class="field">
+          <label class="field__label" for="password-{{ key.id }}">Contraseña para eliminar</label>
+          <input class="input" id="password-{{ key.id }}" name="password" type="password"
+                 autocomplete="current-password" required>
+        </div>
+        <button class="button button--danger" type="submit">Eliminar</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="register-title">
+  <h2 id="register-title">Agregar huella</h2>
+  {% if webauthn_enabled %}
+  <p class="text-muted">
+    Tras {{ lock_minutes }} minutos de inactividad la app pedirá tu huella, Face ID
+    o el PIN del dispositivo para volver a entrar. Nunca se pide en cada clic.
+  </p>
+  <div class="form" data-webauthn-register>
+    <div class="field">
+      <label class="field__label" for="passkey-name">Nombre de este dispositivo</label>
+      <input class="input" id="passkey-name" maxlength="60" placeholder="Teléfono, Portátil…">
+    </div>
+    <button class="button button--primary" type="button" data-webauthn-register-button>
+      Registrar huella
+    </button>
+    <p class="field-hint" data-webauthn-message aria-live="polite"></p>
+  </div>
+  <p class="text-muted" data-webauthn-unsupported hidden>
+    Este navegador no admite el acceso con huella (requiere HTTPS).
+  </p>
+  {% else %}
+  <div class="alert alert--warning" role="status">
+    El acceso con huella está deshabilitado en este servidor: falta configurar
+    WEBAUTHN_ORIGIN con la dirección HTTPS pública.
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

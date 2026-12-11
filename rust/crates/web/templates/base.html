@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
   <script src="/static/js/pwa.js" defer></script>
+  <script src="/static/js/passkeys.js" defer></script>
   {% if onesignal_app_id and current != "/login" and current != "" %}
   <meta name="onesignal-app-id" content="{{ onesignal_app_id }}">
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -31,7 +32,7 @@
         <span class="brand__name">Préstamos</span>
       </a>
 
-      {% if current != "/login" %}
+      {% if current != "/login" and current != "/bloqueo" %}
       <nav class="app-nav" aria-label="Navegación principal">
         <a class="app-nav__link" href="/" {% if current == "/" %}aria-current="page"{% endif %}>Inicio</a>
         <a class="app-nav__link" href="/prestamos" {% if current == "/prestamos" %}aria-current="page"{% endif %}>Cartera</a>
@@ -48,7 +49,7 @@
       {% endif %}
 
       <div class="app-actions">
-        {% if current != "/login" %}
+        {% if current != "/login" and current != "/bloqueo" %}
         <a class="icon-link icon-link--desktop" href="/cuenta/2fa" aria-label="Seguridad de la cuenta">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-shield"/></svg>
         </a>
@@ -81,7 +82,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  {% if current != "/login" %}
+  {% if current != "/login" and current != "/bloqueo" %}
   <nav class="bottom-nav" aria-label="Navegación rápida">
     <a class="bottom-nav__item" href="/" {% if current == "/" %}aria-current="page"{% endif %}>
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg><span>Inicio</span>

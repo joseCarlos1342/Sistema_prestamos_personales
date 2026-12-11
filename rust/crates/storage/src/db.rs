@@ -51,6 +51,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "notifications",
         sql: include_str!("../migrations/0007_notifications.sql"),
     },
+    Migration {
+        version: 8,
+        name: "passkeys",
+        sql: include_str!("../migrations/0008_passkeys.sql"),
+    },
 ];
 
 /// Resultado de aplicar migraciones.
