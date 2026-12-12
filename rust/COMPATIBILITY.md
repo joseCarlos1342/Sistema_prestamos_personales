@@ -8,7 +8,7 @@
 | Aspecto | Original | Rust | Verificación |
 |---|---|---|---|
 | Motor | SQLite 3 (WAL), foreign keys ON, busy_timeout 30 s | SQLite 3 (bundled), WAL, foreign keys ON, busy_timeout 30 s | `legacy_database_is_compatible` |
-| Esquema | 28 tablas + índices | Migración base idempotente con el mismo esquema | Ídem |
+| Esquema | Tablas históricas + índices | Migración base idempotente con el mismo esquema (8 migraciones aditivas) | `legacy_database_is_compatible` |
 | Importes | `REAL` | `REAL` (se lee con `Decimal(str(float))` exacto y se escribe REAL) | `money_roundtrip_is_exact_for_cents` |
 | Fechas | `TEXT` ISO, a veces con hora o vacías | Parser tolerante (vacío → None) | `parses_dates_with_and_without_time` |
 | Tipos de `abonos.tipo` | texto libre | `PaymentKind` con `Other` para valores desconocidos | ídem |

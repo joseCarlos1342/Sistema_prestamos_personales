@@ -1,6 +1,6 @@
 # TEST MATRIX — Inventario de pruebas
 
-> 450 pruebas Rust en verde (2026-12-11) + 89 pruebas Python originales de
+> 453 pruebas Rust en verde (2026-12-11) + 89 pruebas Python originales de
 > línea base. `cargo test --workspace` / `pytest tests/`.
 > Además: `rust/scripts/ui_check.sh` (UI real con Puppeteer/axe) y
 > `rust/scripts/webauthn_check.sh` (ceremonia WebAuthn real con autenticador

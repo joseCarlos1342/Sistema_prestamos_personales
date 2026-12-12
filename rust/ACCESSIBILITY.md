@@ -70,6 +70,14 @@ Chromium). Evidencia en `/tmp/opencode/ui-check` (capturas + `report-*.json`).
 | Errores de consola | **0** |
 | Cola offline (alta sin conexión → sincronización) | 1 encolada → 0 pendientes tras reconectar |
 
+> **Nota de la auditoría de cierre (2026-12-11):** el arnés actual tiene 31
+> páginas (6 a los 11 anchos y 25 a 375/768/1440) y eje-cutación de axe-core es
+> **opcional**: si `axe-core` no está instalado se omite en silencio. En la
+> auditoría de cierre no estaba instalado, por lo que la fila de axe (0
+> violaciones) **no se pudo reproducir**; el resto de comprobaciones sí se
+> ejecutaron (282 capturas, 0 problemas del arnés). El arnés además siempre
+> termina con código 0, así que no sirve como gate de CI.
+
 Defectos encontrados y corregidos durante la validación: enlaces de cuenta
 fuera de la navegación que desbordaban a 320 px, navegación de 10 enlaces que
 desbordaba a 1024 px (reorganizada con menú "Más"), días de mora mostrados en

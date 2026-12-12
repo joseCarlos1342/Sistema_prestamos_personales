@@ -6,9 +6,10 @@
 ## ADR-001 · Monolito modular en Cargo workspace (2026-12-08)
 
 - **Contexto:** sistema financiero de un solo despliegue, equipo pequeño.
-- **Decisión:** workspace con 5 crates: `loan-domain` (puro), `loan-storage`
-  (SQLite), `loan-app` (casos de uso), `loan-web` (axum), `loan-cli`
-  (mantenimiento). Sin microservicios, sin Redis, sin brokers.
+- **Decisión:** workspace con 6 crates: `loan-domain` (puro), `loan-storage`
+  (SQLite), `loan-app` (casos de uso), `loan-web` (axum), `loan-backup`
+  (respaldos cifrados), `loan-cli` (mantenimiento). Sin microservicios, sin
+  Redis, sin brokers.
 - **Consecuencia:** compilación y despliegue simples; el dominio se testea sin
   I/O; las capas dependen solo hacia dentro (`web → app → storage/domain`).
 
@@ -79,7 +80,7 @@
 ## ADR-009: Attest 6 families: export, command, flag, route, env, error-path
 Status: accepted (2026-12-09)
 Context: the ledger cannot prove these families complete (`export`: partial, 986 listed, 3 not listed; `command`: unknown, 0 listed, 18 not listed; `flag`: partial, 15 listed, 18 not listed; `route`: partial, 116 listed, 36 not listed; `env`: partial, 21 listed, 19 not listed; `error-path`: partial, 141 listed, 3 not listed)
-Decision: attested by a person, because Inventory gaps come from the Python detector on the reference app (unknown Flask extensions, JS files it does not read, direct sys.argv). The original stays as reference in main and is not part of the Rust runtime; the Rust port in rust/ is validated by 280 tests plus 1,100 golden differential cases.
+Decision: attested by a person, because Inventory gaps come from the Python detector on the reference app (unknown Flask extensions, JS files it does not read, direct sys.argv). The original stays as reference in main and is not part of the Rust runtime; the Rust port in rust/ is validated by the Rust suite (453 tests at 2026-12-11) plus 1,100 golden differential cases.
 Consequences: `app lift` accepts the families as they are listed today; the attestation stops holding as soon as the ledger of any of them changes, and a new one is then needed
 
 ## ADR-010: Waive 986 obligations
@@ -127,7 +128,8 @@ Consequences: `app lift` no longer stops on them, and nothing proves the lifted 
   - Solo se bloquea si el usuario tiene huellas registradas: sin ellas nada
     cambia.
   - Los desafíos WebAuthn viven en memoria (TTL 5 min, un solo uso, ligados al
-    usuario y a la sesión): un reinicio solo obliga a reintentar, sin estado
+    usuario; el vínculo a la sesión está pendiente, SEC-08): un reinicio solo
+    obliga a reintentar, sin estado
     sensible en disco.
   - Verificación de usuario (UV) obligatoria; contador del autenticador
     comprobado para detectar credenciales clonadas.

@@ -20,6 +20,32 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 - Verificación real de la ceremonia en Chromium con autenticador virtual:
   `rust/scripts/webauthn_check.sh`.
 
+### Corregido (auditoría de cierre, 2026-12-11)
+
+- **FIN-01 (P0):** un abono imputado a mora no reducía el saldo (doble cobro).
+  La mora pagada se acredita ahora como interés del mismo préstamo, con
+  pruebas de regresión y una propiedad `proptest`.
+- **OFF-01:** la cola offline ya no descarta operaciones cuando la sesión
+  expiró, está bloqueada o el servidor responde HTML de login; solo se
+  descarta con confirmación JSON del servidor o conflicto de negocio 4xx.
+- **OFF-02:** la cola se limpia al cerrar sesión (con aviso si hay pendientes)
+  y las operaciones caducan a los 7 días.
+- **OFF-03:** los errores internos de sincronización offline devuelven 5xx (el
+  cliente reintenta) en vez de 400.
+- **SEC-11:** la clave de idempotencia offline incluye el usuario.
+- **SEC-10:** revertir un abono exige que pertenezca al préstamo de la URL.
+- **PAS-02:** la descarga de backups rechaza separadores de ruta y symlinks.
+- **PAR-01:** los GET antiguos `/flujo_caja/alertas` y `/flujo_caja/configuracion`
+  redirigen a `/flujo_caja` (contenido consolidado).
+- **A11Y-02:** `Cerrar sesión` en `/bloqueo` usa POST (antes GET → 405).
+- **SEC-16:** la neutralización CSV cubre tabulador/CR inicial.
+- **SEC-05:** `UMask=0077` en las unidades systemd (BD/WAL con 600).
+- **TST-03:** el test de SIGTERM lee el puerto real del log del servidor y ya
+  no tiene la carrera que causó 5 runs de CI rojos.
+- **TST-01:** el CI aplica un umbral de trinquete del 95 % de líneas y el job
+  de release depende de cobertura y seguridad.
+- **DOC-03:** corregido el warning de rustdoc de `config.rs`.
+
 ## [0.3.3] · 2026-12-11
 
 ### Corregido

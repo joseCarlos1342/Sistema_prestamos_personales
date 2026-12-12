@@ -37,7 +37,7 @@
 
 | ID | Cambio | Motivo |
 |----|--------|--------|
-| ARCH-10 | Monolito modular en 5 crates frente a la app Flask única. | ADR-001 |
+| ARCH-10 | Monolito modular en 6 crates frente a la app Flask única. | ADR-001 |
 | ARCH-11 | Dinero exacto (`rust_decimal`) en vez de float/Decimal mezclados. | ADR-002 |
 | ARCH-12 | Plantillas embebidas en el binario (MiniJinja). | Despliegue reproducible |
 | ARCH-13 | Configuración fail-closed (sin SECRET_KEY no arranca; producción exige cookies Secure salvo decisión explícita). | SEC-01, SEC-08 |

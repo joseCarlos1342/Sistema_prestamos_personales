@@ -3,7 +3,13 @@
 **Sistema de Gestión de Préstamos Personales**
 Fecha: 2026-12-09 · Auditoría sobre copia aislada de la base de datos de producción (SQLite, 651.264 bytes) · Entorno: Linux, Python 3.14.10, Rust 1.100.1, SQLite 3.54.1.
 
-> **DICTAMEN: NO APTO para sustituir al sistema Python en producción.**
+> **Documento histórico (2026-12-09).** Varios hallazgos P0/P1 de esta auditoría
+> se han corregido después (CR-01, AL-01, AL-03, ME-02, paridad funcional) y el
+> dictamen "NO APTO" no describe el estado actual. El estado vigente y
+> verificado está en `rust/audit/closure/` (2026-12-11) y en
+> `rust/BUG_REGISTER.md`.
+>
+> **DICTAMEN original: NO APTO para sustituir el sistema Python en producción.**
 > El motor financiero es equivalente (evidencia diferencial sobre datos reales), pero
 > existe un bloqueo crítico de autenticación con la BD real, errores 500 alimentados
 > por datos reales y aproximadamente la mitad de la funcionalidad del sistema Python

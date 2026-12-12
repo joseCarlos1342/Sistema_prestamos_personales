@@ -29,7 +29,7 @@ probado en dispositivos físicos y el CI aún no se ha ejecutado en GitHub.
 
 - Cargo workspace, monolito modular: `loan-domain` (puro), `loan-storage`
   (SQLite), `loan-app` (casos de uso), `loan-web` (axum/Tokio/MiniJinja),
-  `loan-cli` (operación). Ver `DECISIONS.md` (ADR-001…008).
+  `loan-cli` (operación). Ver `DECISIONS.md` (ADR-001…015).
 
 ## Stack seleccionado y justificación
 
@@ -67,7 +67,7 @@ probado en dispositivos físicos y el CI aún no se ha ejecutado en GitHub.
 - CLI: backups cifrados compatibles, verificación, restauración atómica,
   retención, mantenimiento, Dropbox, comandos de BD. **Evidencia:**
   `cargo test -p loan-cli`.
-- **Total: 434 pruebas Rust en verde**, clippy `-D warnings` limpio.
+- **Total: 453 pruebas Rust en verde**, clippy `-D warnings` limpio.
 
 ## Bugs y vulnerabilidades corregidos
 
@@ -94,7 +94,7 @@ Chart.js (CDN). El sistema Python original se conserva intacto como referencia.
 
 ## Resultados de cobertura
 
-`COVERAGE.md`: 94,11 % líneas, 98,21 % funciones, 98,67 % regiones (434
+`COVERAGE.md`: 95,92 % líneas, 95,86 % funciones, 91,76 % regiones (453
 pruebas). Objetivo 100 % **pendiente**; las exclusiones técnicamente
 inevitables están delimitadas en `COVERAGE.md`.
 
@@ -108,13 +108,15 @@ mora que Rust implementa (ARCH-15). Entorno: Intel Core Ultra 9 275HX.
 ## Comparación Python vs Rust
 
 Benchmark reproducible con la misma BD y hardware (ver `PERFORMANCE.md` y
-`rust/scripts/bench_python.py`/`loan-cli bench balances`): ~7,6× más rápido en el cálculo
-financiero. El tiempo de arranque y la memoria no se han medido.
+`rust/scripts/bench_python.py`/`loan-cli bench balances`): ~5–7× más rápido en el cálculo
+financiero (varía con la carga de la máquina; la auditoría de cierre midió 5,3× y el
+auditor financiero 6,9×, con el mismo resultado numérico). Arranque (~7 ms) y RSS
+(~15–21 MB) medidos en `PERFORMANCE.md`.
 
 ## Capturas del nuevo frontend / validación móvil / accesibilidad
 
 `rust/scripts/ui_check.sh` captura 19 páginas × 11 anchos (320–1920) × tema
-claro/oscuro = 210 capturas con 0 problemas detectados, 0 errores de consola y
+claro/oscuro = 282 capturas con 0 problemas detectados por el arnés y 0 errores de consola; axe-core no verificable
 0 violaciones axe-core (WCAG A/AA, 114 análisis). `ACCESSIBILITY.md` recoge la
 auditoría; queda la revisión manual con lector de pantalla.
 
@@ -169,7 +171,7 @@ plataforma de despliegue y política de mora.
 
 ## Evidencia
 
-- `cargo test --workspace` → 434 pruebas en verde.
+- `cargo test --workspace` → 453 pruebas en verde.
 - `cargo clippy --workspace --all-targets -- -D warnings` → limpio.
 - `pytest tests/` (original) → 89 pruebas en verde.
-- `cargo llvm-cov --workspace --summary-only` → 94,11 % líneas.
+- `cargo llvm-cov --workspace --summary-only` → 95,92 % líneas.
