@@ -4,7 +4,6 @@
 <div class="page-head">
   <div>
     <h1>Acceso con huella</h1>
-    <p class="text-muted">Usuario {{ username }}</p>
   </div>
   <a class="button button--secondary" href="/cuenta/2fa">Seguridad (2FA)</a>
 </div>
@@ -14,7 +13,7 @@
   <h2 id="keys-title">Huellas registradas</h2>
   <ul class="list">
     {% for key in keys %}
-    <li class="list__item">
+    <li class="list__item passkey-row">
       <div>
         <strong>{{ key.name }}</strong>
         <p class="text-muted">
