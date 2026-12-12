@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#16201b">
+  <meta name="theme-color" content="#0f172a">
   <title>{% block title %}Préstamos{% endblock %} · Gestión de préstamos</title>
+  <script src="/static/js/theme.js"></script>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/favicon.ico" sizes="any">
   <link rel="icon" href="/static/favicon-32x32.png" type="image/png" sizes="32x32">
@@ -28,39 +29,51 @@
 
   <div class="app-shell{% if is_auth_page %} app-shell--auth{% endif %}">
     {% if not is_auth_page %}
-    <aside class="sidebar">
-      <a class="sidebar__brand" href="/">
-        <span class="sidebar__mark" aria-hidden="true">
-          <svg class="icon" focusable="false"><use href="#icon-wallet"/></svg>
-        </span>
-        <span class="sidebar__wordmark">
-          <span class="sidebar__name">Préstamos</span>
-          <span class="sidebar__tagline">Cartera personal</span>
-        </span>
-      </a>
+    <aside class="sidebar" aria-label="Menú lateral">
+      <div class="sidebar__sticky">
+        <a class="sidebar__brand" href="/">
+          <span class="sidebar__mark" aria-hidden="true">
+            <svg class="icon" focusable="false"><use href="#icon-wallet"/></svg>
+          </span>
+          <span class="sidebar__wordmark">
+            <span class="sidebar__name">Préstamos</span>
+            <span class="sidebar__tagline">Cartera personal</span>
+          </span>
+        </a>
 
-      <form class="sidebar__search" method="get" action="/buscar" role="search">
-        <label class="visually-hidden" for="sidebar-q">Buscar clientes o préstamos</label>
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
-        <input id="sidebar-q" name="q" type="search" placeholder="Buscar cliente o préstamo…" autocomplete="off">
-      </form>
+        <div class="sidebar__quick">
+          <a class="rail-cta" href="/abonar">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+            <span>Registrar abono</span>
+          </a>
+          <a class="rail-cta rail-cta--icon" href="/prestamos/nuevo" aria-label="Nuevo préstamo" title="Nuevo préstamo">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+          </a>
+        </div>
 
-      <nav class="sidebar__nav" aria-label="Navegación principal">
-        {% set nav_scope = "sidebar" %}
-        {% include "partials/nav.html" %}
-      </nav>
+        <nav class="sidebar__nav" aria-label="Navegación principal">
+          {% set nav_scope = "sidebar" %}
+          {% include "partials/nav.html" %}
+        </nav>
 
-      <div class="sidebar__footer">
-        <button class="sidebar__action" type="button" data-theme-toggle>
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
-          Cambiar tema
-        </button>
-        <form method="post" action="/logout">
-          <button class="sidebar__action" type="submit">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-power"/></svg>
-            Cerrar sesión
+        <div class="sidebar__footer">
+          {% if username %}
+          <div class="sidebar__user">
+            <span class="sidebar__username">{{ username }}</span>
+            {% if is_admin %}<span class="sidebar__role">Admin</span>{% endif %}
+          </div>
+          {% endif %}
+          <button class="sidebar__action" type="button" data-theme-toggle>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+            <span>Cambiar tema</span>
           </button>
-        </form>
+          <form method="post" action="/logout">
+            <button class="sidebar__action" type="submit">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-power"/></svg>
+              <span>Cerrar sesión</span>
+            </button>
+          </form>
+        </div>
       </div>
     </aside>
     {% endif %}
@@ -74,8 +87,20 @@
             </span>
             <span class="brand__name">Préstamos</span>
           </a>
+
+          {% if not is_auth_page %}
+          <a class="topbar-search" href="/buscar" data-cmdk-open aria-label="Buscar clientes, préstamos o acciones (Ctrl+K)">
+            <svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+            <span class="topbar-search__label">Buscar cliente, préstamo o ir a…</span>
+            <kbd aria-hidden="true">Ctrl K</kbd>
+          </a>
+          {% endif %}
+
           <div class="app-actions">
             {% if not is_auth_page %}
+            <a class="icon-link icon-link--mobile-only" href="/buscar" data-cmdk-open aria-label="Buscar clientes o préstamos">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+            </a>
             <a class="icon-link" href="/alertas" aria-label="Centro de alertas"
                {% if current == "/alertas" %}aria-current="page"{% endif %}>
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bell"/></svg>
@@ -94,28 +119,109 @@
       </main>
 
       <footer class="app-footer">
-        <p>Sistema de gestión de préstamos personales · Rust · v{{ app_version }}</p>
+        <div class="app-footer__inner">
+          <p>Sistema de gestión de préstamos personales · Rust · v{{ app_version }}</p>
+          <p>Atajo rápido: <kbd>Ctrl</kbd> + <kbd>K</kbd></p>
+        </div>
       </footer>
     </div>
   </div>
 
   {% if not is_auth_page %}
+  <dialog id="cmdk-dialog" class="cmdk" aria-label="Búsqueda rápida y accesos">
+    <div class="cmdk__head">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+      <label class="visually-hidden" for="cmdk-input">Buscar cliente, préstamo o módulo</label>
+      <input id="cmdk-input" class="cmdk__input" type="search"
+             placeholder="Escribe el nombre de un cliente, préstamo o acción…" autocomplete="off">
+      <kbd aria-hidden="true">Esc</kbd>
+    </div>
+    <div class="cmdk__body">
+      <div id="cmdk-dynamic" hidden></div>
+      <div id="cmdk-static">
+        <p class="cmdk__group-title">Operaciones frecuentes</p>
+        <a class="cmdk__item" href="/abonar">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg> Registrar abono</span>
+          <span class="cmdk__item-meta">Operación</span>
+        </a>
+        <a class="cmdk__item" href="/prestamos/nuevo">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg> Nuevo préstamo</span>
+          <span class="cmdk__item-meta">Alta</span>
+        </a>
+        <a class="cmdk__item" href="/prestamos">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-portfolio"/></svg> Ver cartera completa</span>
+          <span class="cmdk__item-meta">Préstamos</span>
+        </a>
+        <a class="cmdk__item" href="/clientes">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg> Directorio de clientes</span>
+          <span class="cmdk__item-meta">Clientes</span>
+        </a>
+        <p class="cmdk__group-title">Análisis y herramientas</p>
+        <a class="cmdk__item" href="/flujo_caja">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-activity"/></svg> Flujo de caja</span>
+          <span class="cmdk__item-meta">Liquidez</span>
+        </a>
+        <a class="cmdk__item" href="/riesgo">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"/></svg> Panel de riesgo</span>
+          <span class="cmdk__item-meta">Scoring</span>
+        </a>
+        <a class="cmdk__item" href="/alertas">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bell"/></svg> Centro de alertas</span>
+          <span class="cmdk__item-meta">Mora</span>
+        </a>
+        <a class="cmdk__item" href="/calendario">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg> Calendario de pagos</span>
+          <span class="cmdk__item-meta">Vencimientos</span>
+        </a>
+        <a class="cmdk__item" href="/prestamos/simulador">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"/></svg> Simulador de cuotas</span>
+          <span class="cmdk__item-meta">Herramienta</span>
+        </a>
+        <a class="cmdk__item" href="/consolidacion">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-layers"/></svg> Consolidación de préstamos</span>
+          <span class="cmdk__item-meta">Reestructura</span>
+        </a>
+        <a class="cmdk__item" href="/refinanciamiento">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg> Refinanciamiento</span>
+          <span class="cmdk__item-meta">Reestructura</span>
+        </a>
+        {% if is_admin %}
+        <a class="cmdk__item" href="/admin">
+          <span class="cmdk__item-main"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-settings"/></svg> Panel de administración</span>
+          <span class="cmdk__item-meta">Admin</span>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="cmdk__foot">
+      <span>Usa ↑ ↓ para moverte y Enter para abrir</span>
+      <a href="/buscar">Ir a búsqueda avanzada</a>
+    </div>
+  </dialog>
+
   <nav class="bottom-nav" aria-label="Navegación rápida">
     <a class="bottom-nav__item" href="/" {% if current == "/" %}aria-current="page"{% endif %}>
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg><span>Inicio</span>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg>
+      <span>Inicio</span>
     </a>
     <a class="bottom-nav__item" href="/prestamos" {% if current == "/prestamos" %}aria-current="page"{% endif %}>
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-portfolio"/></svg><span>Cartera</span>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-portfolio"/></svg>
+      <span>Cartera</span>
+    </a>
+    <a class="bottom-nav__item bottom-nav__item--action" href="/abonar" {% if current == "/abonar" %}aria-current="page"{% endif %}>
+      <span class="bottom-nav__pill" aria-hidden="true">
+        <svg class="icon" focusable="false"><use href="#icon-cash"/></svg>
+      </span>
+      <span>Abonar</span>
     </a>
     <a class="bottom-nav__item" href="/clientes" {% if current == "/clientes" %}aria-current="page"{% endif %}>
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg><span>Clientes</span>
-    </a>
-    <a class="bottom-nav__item" href="/abonar" {% if current == "/abonar" %}aria-current="page"{% endif %}>
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg><span>Abonar</span>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg>
+      <span>Clientes</span>
     </a>
     <details class="menu-details menu-details--bottom">
       <summary class="bottom-nav__item">
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-menu"/></svg><span>Menú</span>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-menu"/></svg>
+        <span>Menú</span>
       </summary>
       {% set menu_scope = "bottom" %}
       {% include "partials/menu_sheet.html" %}

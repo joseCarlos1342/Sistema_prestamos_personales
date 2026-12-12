@@ -1,4 +1,5 @@
-/* JS mínimo, sin dependencias externas ni frameworks. */
+/* JS progresivo sin dependencias: tema, paleta de comandos (Ctrl+K / ⌘K),
+ * autocompletado de importes, filtrado en vivo y cola offline idempotente. */
 (() => {
   "use strict";
 
@@ -16,49 +17,8 @@
   try {
     applyTheme(localStorage.getItem(STORAGE_KEY));
   } catch {
-    /* almacenamiento no disponible: se usa la preferencia del sistema */
+    /* sin almacenamiento */
   }
-
-  // Menús <details> de navegación: se cierran al hacer clic fuera o con
-  // Escape. Solo los menús de la barra (menu-details): las secciones
-  // plegables internas conservan su estado mientras el menú está abierto.
-  document.addEventListener("click", (event) => {
-    for (const details of document.querySelectorAll("details.menu-details[open]")) {
-      if (!details.contains(event.target) || event.target.closest?.(".menu-backdrop")) {
-        details.open = false;
-      }
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    for (const details of document.querySelectorAll("details.menu-details[open]")) {
-      details.open = false;
-      details.querySelector("summary")?.focus();
-    }
-  });
-
-  // Estado de carga en formularios: feedback inmediato sin bloquear el envío.
-  document.addEventListener("submit", (event) => {
-    if (event.defaultPrevented) return;
-    const form = event.target;
-    const button = form.querySelector?.('button[type="submit"]');
-    if (!button || button.dataset.loading === "true") return;
-    button.dataset.loading = "true";
-    button.setAttribute("aria-busy", "true");
-  });
-
-  // Confirmación de formularios destructivos declarada en HTML
-  // (`data-confirm`), compatible con la CSP sin scripts inline.
-  document.addEventListener(
-    "submit",
-    (event) => {
-      const form = event.target.closest("form[data-confirm]");
-      if (form && !window.confirm(form.dataset.confirm)) {
-        event.preventDefault();
-      }
-    },
-    true,
-  );
 
   document.addEventListener("click", (event) => {
     const toggle = event.target.closest("[data-theme-toggle]");
@@ -77,9 +37,251 @@
     }
   });
 
+  // Menú inferior <details>: cerrar al tocar fuera o pulsar Escape.
+  document.addEventListener("click", (event) => {
+    for (const details of document.querySelectorAll("details.menu-details[open]")) {
+      if (!details.contains(event.target) || event.target.closest?.(".menu-backdrop")) {
+        details.open = false;
+      }
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    for (const details of document.querySelectorAll("details.menu-details[open]")) {
+      details.open = false;
+      details.querySelector("summary")?.focus();
+    }
+  });
+
+  // Botones de importe rápido en formularios de abono (sin calcular reglas financieras).
+  document.addEventListener("click", (event) => {
+    const pill = event.target.closest("[data-fill-target]");
+    if (!pill) return;
+    const target = document.getElementById(pill.dataset.fillTarget);
+    if (!target) return;
+    target.value = pill.dataset.fillValue || "";
+    target.focus();
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  // Filtrado instantáneo progresivo en listas/tablas (complementa búsqueda GET).
+  for (const input of document.querySelectorAll("[data-live-filter]")) {
+    const scope = input.dataset.liveFilter;
+    const items = () => document.querySelectorAll(`[data-filter-group="${scope}"]`);
+    const counter = document.querySelector(`[data-filter-count="${scope}"]`);
+    input.addEventListener("input", () => {
+      const term = input.value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+      let visible = 0;
+      for (const el of items()) {
+        const hay = (el.dataset.filterText || el.textContent || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+        const match = !term || hay.includes(term);
+        el.hidden = !match;
+        if (match) visible += 1;
+      }
+      if (counter) {
+        counter.textContent = `${visible} resultado(s) visibles`;
+      }
+    });
+  }
+
+  // Paleta de comandos global (Ctrl+K / ⌘K) respaldada por /api/search.
+  const cmdk = document.getElementById("cmdk-dialog");
+  if (cmdk && typeof cmdk.showModal === "function") {
+    const input = cmdk.querySelector("#cmdk-input");
+    const dynamicBox = cmdk.querySelector("#cmdk-dynamic");
+    const staticBox = cmdk.querySelector("#cmdk-static");
+    let timer = null;
+    let activeIndex = -1;
+
+    const visibleItems = () =>
+      [...cmdk.querySelectorAll(".cmdk__item")].filter(
+        (el) => !el.hidden && !el.closest("[hidden]"),
+      );
+
+    const setActive = (idx) => {
+      const items = visibleItems();
+      items.forEach((el, i) => el.classList.toggle("is-selected", i === idx));
+      activeIndex = idx;
+      if (items[idx]) items[idx].scrollIntoView({ block: "nearest" });
+    };
+
+    const openCmdk = () => {
+      if (!cmdk.open) cmdk.showModal();
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      if (dynamicBox) {
+        dynamicBox.hidden = true;
+        dynamicBox.textContent = "";
+      }
+      if (staticBox) staticBox.hidden = false;
+      for (const item of cmdk.querySelectorAll("#cmdk-static .cmdk__item")) {
+        item.hidden = false;
+      }
+      setActive(0);
+    };
+
+    document.addEventListener("click", (event) => {
+      const trigger = event.target.closest("[data-cmdk-open]");
+      if (!trigger) return;
+      event.preventDefault();
+      openCmdk();
+    });
+
+    cmdk.addEventListener("click", (event) => {
+      if (event.target === cmdk) cmdk.close();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (cmdk.open) cmdk.close();
+        else openCmdk();
+      }
+    });
+
+    input?.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cmdk.close();
+        return;
+      }
+      const items = visibleItems();
+      if (!items.length) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActive((activeIndex + 1) % items.length);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActive((activeIndex - 1 + items.length) % items.length);
+      } else if (event.key === "Enter" && items[activeIndex]) {
+        event.preventDefault();
+        items[activeIndex].click();
+      }
+    });
+
+    const buildItem = (href, label, meta) => {
+      const a = document.createElement("a");
+      a.className = "cmdk__item";
+      a.href = href;
+      const main = document.createElement("span");
+      main.className = "cmdk__item-main";
+      main.textContent = label;
+      const side = document.createElement("span");
+      side.className = "cmdk__item-meta";
+      side.textContent = meta;
+      a.append(main, side);
+      return a;
+    };
+
+    input?.addEventListener("input", () => {
+      const q = input.value.trim();
+      const norm = q.toLowerCase();
+      let staticVisible = 0;
+      for (const item of cmdk.querySelectorAll("#cmdk-static .cmdk__item")) {
+        const hay = (item.textContent || "").toLowerCase();
+        const hide = Boolean(norm) && !hay.includes(norm);
+        item.hidden = hide;
+        if (!hide) staticVisible += 1;
+      }
+      if (staticBox) {
+        staticBox.hidden = Boolean(norm) && staticVisible === 0;
+      }
+      clearTimeout(timer);
+      if (q.length < 2) {
+        if (dynamicBox) {
+          dynamicBox.hidden = true;
+          dynamicBox.textContent = "";
+        }
+        setActive(0);
+        return;
+      }
+      timer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+            headers: { Accept: "application/json" },
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!dynamicBox) return;
+          dynamicBox.textContent = "";
+          let count = 0;
+          if (data.clients?.length) {
+            const title = document.createElement("p");
+            title.className = "cmdk__group-title";
+            title.textContent = "Clientes";
+            dynamicBox.appendChild(title);
+            for (const c of data.clients.slice(0, 5)) {
+              dynamicBox.appendChild(
+                buildItem(
+                  `/clientes/${encodeURIComponent(c.name)}`,
+                  c.name,
+                  `Puntaje ${c.score}`,
+                ),
+              );
+              count++;
+            }
+          }
+          if (data.loans?.length) {
+            const title = document.createElement("p");
+            title.className = "cmdk__group-title";
+            title.textContent = "Préstamos";
+            dynamicBox.appendChild(title);
+            for (const l of data.loans.slice(0, 5)) {
+              dynamicBox.appendChild(
+                buildItem(
+                  `/prestamos/${l.id}`,
+                  `Préstamo #${l.id} · ${l.client}`,
+                  l.status,
+                ),
+              );
+              count++;
+            }
+          }
+          dynamicBox.appendChild(
+            buildItem(`/buscar?q=${encodeURIComponent(q)}`, `Ver todos los resultados para «${q}»`, "Buscar"),
+          );
+          dynamicBox.hidden = count === 0 && !q;
+          setActive(0);
+        } catch {
+          /* sin red: siguen disponibles los accesos rápidos locales */
+        }
+      }, 180);
+    });
+  }
+
+  // Estado de carga en formularios.
+  document.addEventListener("submit", (event) => {
+    if (event.defaultPrevented) return;
+    const form = event.target;
+    const button = form.querySelector?.('button[type="submit"]');
+    if (!button || button.dataset.loading === "true") return;
+    button.dataset.loading = "true";
+    button.setAttribute("aria-busy", "true");
+  });
+
+  // Confirmación declarativa en formularios sensibles (compatible con CSP).
+  document.addEventListener(
+    "submit",
+    (event) => {
+      const form = event.target.closest("form[data-confirm]");
+      if (form && !window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+      }
+    },
+    true,
+  );
+
   // ---------------------------------------------------------------------
-  // Cola offline: las operaciones financieras no se dan por confirmadas
-  // hasta que el servidor las valida (idempotencia por `offline_id`).
+  // Cola offline: operaciones locales nunca confirmadas hasta validación del servidor.
   // ---------------------------------------------------------------------
   const QUEUE_KEY = "offline_queue";
 
@@ -95,7 +297,7 @@
     try {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
     } catch {
-      /* sin almacenamiento: no se puede encolar */
+      /* sin almacenamiento */
     }
   };
 
@@ -113,24 +315,24 @@
       document.body.appendChild(element);
     }
     const queue = readQueue();
-    if (!queue.length) {
+    if (!queue.length && navigator.onLine) {
       element.hidden = true;
       return;
     }
     element.hidden = false;
     element.textContent = "";
     const text = document.createElement("span");
-    text.textContent = `${queue.length} operación(es) pendiente(s) de sincronizar. `;
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "button button--secondary button--small";
-    retry.textContent = "Sincronizar ahora";
-    retry.addEventListener("click", () => processQueue());
-    element.append(text, retry);
-    if (!navigator.onLine) {
-      const note = document.createElement("span");
-      note.textContent = " Sin conexión; se reintentará al volver.";
-      element.append(note);
+    if (queue.length) {
+      text.textContent = `${queue.length} operación(es) en cola local (sin confirmar por el servidor). `;
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "button button--secondary button--small";
+      retry.textContent = "Sincronizar ahora";
+      retry.addEventListener("click", () => processQueue());
+      element.append(text, retry);
+    } else {
+      text.textContent = "Sin conexión a internet. Las operaciones financieras quedarán en cola local.";
+      element.append(text);
     }
   };
 
@@ -157,9 +359,6 @@
           body: JSON.stringify(item.payload),
         });
         const type = response.headers.get("content-type") || "";
-        // Solo se descarta cuando el servidor confirma en JSON. Una
-        // redirección al login llega como 200 HTML: la sesión se perdió y la
-        // operación NO debe borrarse (OFF-01).
         if (response.ok && type.includes("application/json")) {
           continue;
         }
@@ -173,12 +372,13 @@
           continue;
         }
         if (response.status >= 400 && response.status < 500) {
-          // Conflicto de negocio: no se reintenta en bucle; se avisa.
           const data = await response.json().catch(() => ({}));
-          window.alert(`No se pudo sincronizar "${item.title}": ${data.error || response.status}`);
+          window.alert(
+            `No se pudo sincronizar "${item.title}": ${data.error || response.status}`,
+          );
           continue;
         }
-        remaining.push(item); // error del servidor o red: reintentar
+        remaining.push(item);
       } catch {
         remaining.push(item);
       }
@@ -199,8 +399,6 @@
     }
   };
 
-  // Al cerrar sesión se descarta la cola (no debe sincronizarse nunca bajo
-  // otra cuenta, OFF-02), avisando si hay operaciones pendientes.
   document.addEventListener(
     "submit",
     (event) => {
@@ -247,12 +445,17 @@
       writeQueue(queue);
       banner();
       form.reset();
-      window.alert("Sin conexión: la operación quedó en cola y se confirmará cuando el servidor la valide.");
+      window.alert(
+        "Sin conexión: la operación quedó guardada en cola local y se confirmará cuando el servidor la valide.",
+      );
     },
     true,
   );
 
-  window.addEventListener("online", () => processQueue());
+  window.addEventListener("online", () => {
+    banner();
+    processQueue();
+  });
   window.addEventListener("offline", () => banner());
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {

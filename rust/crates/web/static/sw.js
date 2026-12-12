@@ -1,27 +1,18 @@
-/* Service worker del sistema de préstamos.
- *
- * Principios (ver rust/DESIGN_AUDIT.md y rust/THREAT_MODEL.md):
- * - Nunca se cachean respuestas autenticadas ni datos financieros (HTML de la
- *   app, /api/*). Solo shell estático público.
- * - Navegación: network-first con fallback a /offline.
- * - Estáticos: network-first con respaldo en caché y versión explícita, para
- *   que un despliegue aplique al recargar y no quede una versión vieja servida.
- * - Escrituras (POST) no se interceptan: la cola offline vive en la página
- *   (localStorage) y solo se envía al servidor, que la valida e idempotiza.
- */
+/* Service worker del sistema de préstamos (V2 — shell estático público). */
 "use strict";
 
-const CACHE_VERSION = "loan-shell-v9";
+const CACHE_VERSION = "loan-shell-v10";
 const OFFLINE_URL = "/offline";
 const PRECACHE = [
-  // app.css carga estos 4 con @import: sin ellos la página offline sale sin
-  // estilos.
   "/static/css/app.css",
   "/static/css/tokens.css",
   "/static/css/base.css",
   "/static/css/layout.css",
   "/static/css/components.css",
-  "/static/fonts/PublicSans-Variable.woff2",
+  "/static/fonts/onest-latin.woff2",
+  "/static/fonts/onest-latin-ext.woff2",
+  "/static/fonts/chivo-mono-latin.woff2",
+  "/static/js/theme.js",
   "/static/js/app.js",
   "/static/icons/icon-192x192.png",
   "/static/icons/icon-512x512.png",
@@ -57,7 +48,6 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) {
     return;
   }
-  // Datos financieros y HTML autenticado: siempre a la red, sin caché.
   if (url.pathname.startsWith("/api/") || request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(() =>
@@ -67,8 +57,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.startsWith("/static/")) {
-    // Network-first: un despliegue aplica de inmediato; la caché queda como
-    // respaldo cuando no hay conexión.
     event.respondWith(
       fetch(request)
         .then((response) => {
