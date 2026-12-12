@@ -104,6 +104,31 @@ proptest! {
     }
 
     #[test]
+    fn late_interest_payment_reduces_the_balance(
+        principal in 100i64..100_000i64,
+        rate_bp in 0u32..500u32,
+        installments in 1u32..24u32,
+        days in 31i64..400i64,
+    ) {
+        // FIN-01: pagar la mora debe bajar el saldo exactamente en esa mora.
+        let l = loan(principal, rate_bp, installments);
+        let reference = l.start_date + chrono::Duration::days(days);
+        let before = pending_balance(&l, &[], reference);
+        let mora = before.late_interest;
+        prop_assume!(mora.is_positive());
+        let entry = PaymentEntry::new(
+            1,
+            reference,
+            PaymentKind::Total,
+            mora,
+            Money::ZERO,
+            mora,
+        );
+        let after = pending_balance(&l, &[entry], reference);
+        prop_assert_eq!(before.total() - after.total(), mora);
+    }
+
+    #[test]
     fn amortization_table_liquidates_principal(
         principal in 100i64..100_000i64,
         rate_bp in 0u32..500u32,

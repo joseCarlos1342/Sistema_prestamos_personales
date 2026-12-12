@@ -6,6 +6,7 @@ After=network-online.target
 Type=oneshot
 User=loan
 Group=loan
+UMask=0077
 EnvironmentFile=/etc/loan/loan.env
 # "Hoy" se calcula en hora de Bogotá aunque el servidor esté en UTC.
 Environment=TZ=America/Bogota

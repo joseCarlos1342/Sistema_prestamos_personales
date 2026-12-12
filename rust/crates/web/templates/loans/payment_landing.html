@@ -24,14 +24,17 @@
 </form>
 
 {% if loans %}
-<p class="text-muted" role="status">{{ loans | length }} préstamo(s) activo(s){% if cliente %} para «{{ cliente }}»{% endif %}.</p>
+<p class="result-count" role="status">{{ loans | length }} préstamo(s) activo(s){% if cliente %} para «{{ cliente }}»{% endif %}.</p>
 <ul class="card-list" aria-label="Préstamos activos">
   {% for loan in loans %}
   <li class="loan-card loan-card--compact">
     <div class="loan-card__head">
       <a class="loan-card__client" href="/prestamos/{{ loan.id }}">{{ loan.client }}</a>
-      <span class="loan-card__amount">${{ loan.total_pending | money }}</span>
+      <span class="badge">activo</span>
     </div>
+    <p class="loan-card__meta">
+      Saldo pendiente <span class="loan-card__amount">${{ loan.total_pending | money }}</span>
+    </p>
     <a class="button button--secondary" href="/prestamos/{{ loan.id }}">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
       Registrar abono
@@ -40,12 +43,13 @@
   {% endfor %}
 </ul>
 {% else %}
-<p class="empty-state">
+<div class="empty-state">
   {% if cliente %}
-  No hay préstamos activos de «{{ cliente }}». <a href="/abonar">Ver todos</a>
+  <p>No hay préstamos activos de «{{ cliente }}».</p>
+  <p><a href="/abonar">Ver todos los préstamos</a></p>
   {% else %}
-  No hay préstamos activos.
+  <p>No hay préstamos activos.</p>
   {% endif %}
-</p>
+</div>
 {% endif %}
 {% endblock %}

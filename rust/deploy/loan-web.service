@@ -19,6 +19,8 @@ KillSignal=SIGTERM
 
 # Endurecimiento (defensa en profundidad).
 NoNewPrivileges=true
+# La BD y sus WAL/SHM nacen con 600 (SEC-05).
+UMask=0077
 PrivateTmp=true
 PrivateDevices=true
 ProtectSystem=strict

@@ -72,6 +72,10 @@ pub fn router(state: AppState) -> Router {
             "/flujo_caja/analizar_prestamo",
             get(cashflow_pages::analyze_form).post(cashflow_pages::analyze),
         )
+        .route(
+            "/flujo_caja/alertas",
+            get(cashflow_pages::redirect_to_index),
+        )
         .route("/flujo_caja/api/datos", get(cashflow_pages::api_data))
         .route("/flujo_caja/api/objetivo", get(cashflow_pages::api_target))
         .route(
@@ -88,7 +92,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/flujo_caja/configuracion",
-            post(cashflow_pages::update_config),
+            get(cashflow_pages::redirect_to_index).post(cashflow_pages::update_config),
         )
         .route("/clientes", get(client_pages::list))
         .route("/clientes/actualizar", post(client_pages::sync_all))

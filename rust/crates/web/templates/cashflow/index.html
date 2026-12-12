@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Flujo de caja{% endblock %}
+{% block title %}Flujo de caja</div>
+{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
@@ -7,10 +8,13 @@
     <p class="text-muted">Proyección de {{ days }} días desde hoy.</p>
   </div>
   <div class="form-actions">
+    <a class="button button--secondary" href="/flujo_caja/detallado">Flujo detallado</a>
+    <a class="button button--secondary" href="/flujo_caja/analizar_prestamo">Analizar préstamo</a>
     <a class="button button--secondary" href="/exportar/informe-economico.pdf">Informe económico (PDF)</a>
   </div>
 </div>
 
+<div class="stack">
 {% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
 {% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
 
@@ -146,5 +150,6 @@
     </ul>
     {% endif %}
   </section>
+</div>
 </div>
 {% endblock %}

@@ -35,6 +35,13 @@ DATABASE_PATH=/tmp/opencode/bench/database.sqlite \
 > mora; capital e interés siguen coincidiendo exactamente con Python. Ver la
 > re-verificación siguiente.
 
+> **Corrección de la auditoría de cierre (2026-12-11, HEAD `b06973b`):** la
+> medición 1b NO se reproduce en el HEAD actual: Rust da el mismo checksum que
+> Python (verificado dos veces: auditoría principal y auditor financiero). La
+> diferencia publicada abajo correspondía a una versión previa del motor; no
+> debe citarse como estado vigente (PERF-01). La mejora actual medida es de
+> ~5–7× (5,3× y 6,9× en dos ejecuciones), no fija.
+
 ## Medición 1b · Re-verificación (2026-12-11)
 
 Misma copia de la BD real (112 préstamos, 259 abonos), 100 iteraciones:
@@ -77,7 +84,11 @@ por endpoint con conexión nueva cada vez (cliente `http.client` de Python).
 - **Throughput:** 100 peticiones a `/prestamos` con 4 hilos → **2.002 req/s**.
 - **Memoria (RSS):** 15,6 MB en reposo → 21,1 MB tras la carga.
 - **Arranque:** 7 ms desde el lanzamiento hasta `/api/ping` 200.
-- **Binario `loan-web` release:** 14 MB.
+- **Binario `loan-web` release:** 17,1 MB (8,1 MB `loan-cli`). Medición propia
+  de la auditoría de cierre; el tamaño varía con la toolchain.
+
+> **Nota (2026-12-11):** RSS medido en la auditoría de cierre: 20,8 MB con el
+> servidor ya atendiendo peticiones (el valor en reposo puede ser menor).
 
 **Límites honestos:** una sola máquina; sin carga sostenida ni p99 con más
 muestras. No se compara 1:1 con Flask porque su login exige token CSRF y el

@@ -157,6 +157,10 @@ try {
   }
 
   const page = await browser.newPage();
+  // Capturas deterministas: sin animaciones de entrada ni transiciones.
+  await page.emulateMediaFeatures([
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ]);
   if (THEME === "dark") {
     await page.evaluateOnNewDocument(() => {
       try { localStorage.setItem("theme", "dark"); } catch { /* sin almacenamiento */ }
@@ -194,10 +198,10 @@ try {
       const file = path.join(OUT, `${target.name}-${viewportName}-${THEME}.png`);
       await page.screenshot({ path: file, fullPage: true });
       report.results.push({ page: target.path, viewport: viewportName, status, ...audit, screenshot: file });
-      // Captura del menú completo abierto (móvil y escritorio).
-      if (target.name === "dashboard" && ["375", "1440"].includes(viewportName)) {
-        const selector =
-          viewportName === "375" ? ".menu-details--bottom summary" : ".menu-details--header summary";
+      // Captura de la hoja del menú abierto en móvil (en escritorio la
+      // navegación vive en la barra lateral, siempre visible).
+      if (target.name === "dashboard" && viewportName === "375") {
+        const selector = ".menu-details--bottom summary";
         await page.click(selector);
         await page.screenshot({
           path: path.join(OUT, `menu-${viewportName}-${THEME}.png`),

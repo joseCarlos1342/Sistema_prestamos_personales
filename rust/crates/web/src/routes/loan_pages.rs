@@ -979,16 +979,24 @@ pub async fn revert_payment(
     Path((loan_id, payment_id)): Path<(i64, i64)>,
 ) -> Result<Response, WebError> {
     let result = with_db(&state, move |db| {
-        Ok(PaymentService::revert(db.connection(), payment_id)?)
+        // El abono debe pertenecer al préstamo de la ruta (SEC-10): si no, se
+        // comporta como inexistente en lugar de revertir el de otro préstamo.
+        let belongs = PaymentRepository::new(db.connection())
+            .get(payment_id)?
+            .is_some_and(|payment| payment.loan_id == loan_id);
+        if !belongs {
+            return Ok(None);
+        }
+        Ok(Some(PaymentService::revert(db.connection(), payment_id)?))
     })
     .await;
     Ok(match result {
-        Ok(true) => Redirect::to(&format!(
+        Ok(Some(true)) => Redirect::to(&format!(
             "/prestamos/{loan_id}?ok={}",
             encode_query("Abono revertido")
         ))
         .into_response(),
-        Ok(false) => back_to_detail(loan_id, "El abono no existe"),
+        Ok(_) => back_to_detail(loan_id, "El abono no existe en este préstamo"),
         Err(error) => back_to_detail(loan_id, &error.user_message()),
     })
 }

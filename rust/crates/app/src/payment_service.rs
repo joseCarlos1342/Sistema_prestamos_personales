@@ -351,6 +351,44 @@ mod tests {
     }
 
     #[test]
+    fn mora_payment_is_credited_to_the_balance() {
+        // FIN-01: la parte del abono imputada a mora debe reducir el saldo.
+        let db = db();
+        let id = loan(&db);
+        let today = date(2024, 3, 5);
+        let balance = |db: &Database| {
+            let loan = LoanService::get(db.connection(), id).unwrap().unwrap();
+            let entries = PaymentRepository::new(db.connection())
+                .entries_by_loan(id)
+                .unwrap();
+            loan_domain::financial::pending_balance(&loan, &entries, today).total()
+        };
+        let before = balance(&db);
+        let split =
+            PaymentService::preview(db.connection(), id, Decimal::from(10), today, today).unwrap();
+        assert!(
+            split.late_interest.is_positive(),
+            "el caso debe imputar mora: {split:?}"
+        );
+        PaymentService::register(
+            db.connection(),
+            &RegisterPaymentInput {
+                loan_id: id,
+                amount: Decimal::from(10),
+                date: today,
+                notes: String::new(),
+            },
+            today,
+        )
+        .unwrap();
+        assert_eq!(
+            before - balance(&db),
+            Money::parse("10").unwrap(),
+            "la mora pagada no puede perderse"
+        );
+    }
+
+    #[test]
     fn register_rejects_future_dates_and_duplicates_are_prevented_by_state() {
         let db = db();
         let id = loan(&db);

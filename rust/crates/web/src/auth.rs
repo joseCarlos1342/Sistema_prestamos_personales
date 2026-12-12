@@ -625,7 +625,9 @@ pub fn check_two_factor_code(
     let TwoFactorStart::Verify(pending) = start else {
         return TwoFactorFactor::None;
     };
-    if code.chars().filter(char::is_ascii_digit).count() == 6 {
+    // Un TOTP es exactamente 6 dígitos; un código de respaldo de 10 caracteres
+    // puede contener 6 dígitos sin ser TOTP (flakiness y rechazo real).
+    if code.len() == 6 && code.chars().all(|character| character.is_ascii_digit()) {
         let unix = now.and_utc().timestamp();
         return pending
             .totp_secret
@@ -943,6 +945,28 @@ mod tests {
             )
             .unwrap(),
             TwoFactorOutcome::Invalid
+        );
+    }
+
+    #[test]
+    fn backup_code_with_six_digits_is_not_treated_as_totp() {
+        // Un código de respaldo de 10 caracteres con exactamente 6 dígitos
+        // caía en la rama TOTP y se rechazaba (además hacía flaky la suite).
+        let code = "234C5D6E7F";
+        assert_eq!(code.chars().filter(char::is_ascii_digit).count(), 6);
+        let hash = bcrypt::hash(code, 4).unwrap();
+        let start = TwoFactorStart::Verify(Box::new(TwoFactorPending {
+            pending_id: 1,
+            user_id: 1,
+            username: "admin".into(),
+            remember: false,
+            identifier: "127.0.0.1|2fa".into(),
+            totp_secret: None,
+            backup_hashes: vec![hash],
+        }));
+        assert_eq!(
+            check_two_factor_code(&start, code, &config(), now()),
+            TwoFactorFactor::Backup(0)
         );
     }
 

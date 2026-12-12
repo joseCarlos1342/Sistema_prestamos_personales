@@ -49,9 +49,11 @@
       </select>
     </div>
   </div>
-  <button class="button button--primary button--block" type="submit">Simular</button>
-  <button class="button button--secondary button--block" type="submit"
-          formaction="/prestamos/simulador/exportar-pdf">Exportar a PDF</button>
+  <div class="form-actions">
+    <button class="button button--secondary" type="submit"
+            formaction="/prestamos/simulador/exportar-pdf">Exportar a PDF</button>
+    <button class="button button--primary" type="submit">Simular</button>
+  </div>
 </form>
 
 {% if result %}

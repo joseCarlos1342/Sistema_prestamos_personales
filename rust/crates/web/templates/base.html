@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#16201b">
   <title>{% block title %}Préstamos{% endblock %} · Gestión de préstamos</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/favicon.ico" sizes="any">
@@ -22,67 +22,84 @@
 </head>
 <body>
   {% include "partials/icons.html" %}
+  {% set auth_pages = ["/login", "/login/2fa", "/bloqueo", ""] %}
+  {% set is_auth_page = current in auth_pages %}
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
-  <header class="app-header">
-    <div class="app-header__inner">
-      <a class="brand" href="/">
-        <span class="brand__mark" aria-hidden="true">
+
+  <div class="app-shell{% if is_auth_page %} app-shell--auth{% endif %}">
+    {% if not is_auth_page %}
+    <aside class="sidebar">
+      <a class="sidebar__brand" href="/">
+        <span class="sidebar__mark" aria-hidden="true">
           <svg class="icon" focusable="false"><use href="#icon-wallet"/></svg>
         </span>
-        <span class="brand__name">Préstamos</span>
+        <span class="sidebar__wordmark">
+          <span class="sidebar__name">Préstamos</span>
+          <span class="sidebar__tagline">Cartera personal</span>
+        </span>
       </a>
 
-      {% if current != "/login" and current != "/bloqueo" %}
-      <nav class="app-nav" aria-label="Navegación principal">
-        <a class="app-nav__link" href="/" {% if current == "/" %}aria-current="page"{% endif %}>Inicio</a>
-        <a class="app-nav__link" href="/prestamos" {% if current == "/prestamos" %}aria-current="page"{% endif %}>Cartera</a>
-        <a class="app-nav__link" href="/clientes" {% if current == "/clientes" %}aria-current="page"{% endif %}>Clientes</a>
-        <a class="app-nav__link" href="/abonar" {% if current == "/abonar" %}aria-current="page"{% endif %}>Abonar</a>
-        <a class="app-nav__link" href="/riesgo" {% if current == "/riesgo" %}aria-current="page"{% endif %}>Riesgo</a>
-        <a class="app-nav__link" href="/flujo_caja" {% if current == "/flujo_caja" %}aria-current="page"{% endif %}>Flujo</a>
-        <details class="menu-details menu-details--header">
-          <summary class="app-nav__link">Menú</summary>
-          {% set menu_scope = "header" %}
-          {% include "partials/menu_sheet.html" %}
-        </details>
-      </nav>
-      {% endif %}
+      <form class="sidebar__search" method="get" action="/buscar" role="search">
+        <label class="visually-hidden" for="sidebar-q">Buscar clientes o préstamos</label>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+        <input id="sidebar-q" name="q" type="search" placeholder="Buscar cliente o préstamo…" autocomplete="off">
+      </form>
 
-      <div class="app-actions">
-        {% if current != "/login" and current != "/bloqueo" %}
-        <a class="icon-link icon-link--desktop" href="/cuenta/2fa" aria-label="Seguridad de la cuenta">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-shield"/></svg>
-        </a>
-        {% if is_admin %}
-        <a class="icon-link icon-link--desktop" href="/admin" aria-label="Administración">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-settings"/></svg>
-        </a>
-        {% endif %}
-        <a class="icon-link" href="/alertas" aria-label="Centro de alertas"
-           {% if current == "/alertas" %}aria-current="page"{% endif %}>
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bell"/></svg>
-        </a>
-        {% endif %}
-        <button class="icon-link" type="button" data-theme-toggle
-                aria-label="Cambiar tema claro u oscuro">
+      <nav class="sidebar__nav" aria-label="Navegación principal">
+        {% set nav_scope = "sidebar" %}
+        {% include "partials/nav.html" %}
+      </nav>
+
+      <div class="sidebar__footer">
+        <button class="sidebar__action" type="button" data-theme-toggle>
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+          Cambiar tema
         </button>
-        {% if current != "/login" %}
         <form method="post" action="/logout">
-          <button class="icon-link icon-link--desktop" type="submit" aria-label="Cerrar sesión">
+          <button class="sidebar__action" type="submit">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-power"/></svg>
+            Cerrar sesión
           </button>
         </form>
-        {% endif %}
       </div>
+    </aside>
+    {% endif %}
+
+    <div class="app-body">
+      <header class="app-header">
+        <div class="app-header__inner">
+          <a class="brand" href="/">
+            <span class="brand__mark" aria-hidden="true">
+              <svg class="icon" focusable="false"><use href="#icon-wallet"/></svg>
+            </span>
+            <span class="brand__name">Préstamos</span>
+          </a>
+          <div class="app-actions">
+            {% if not is_auth_page %}
+            <a class="icon-link" href="/alertas" aria-label="Centro de alertas"
+               {% if current == "/alertas" %}aria-current="page"{% endif %}>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bell"/></svg>
+            </a>
+            {% endif %}
+            <button class="icon-link" type="button" data-theme-toggle
+                    aria-label="Cambiar tema claro u oscuro">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" class="app-main" tabindex="-1">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="app-footer">
+        <p>Sistema de gestión de préstamos personales · Rust · v{{ app_version }}</p>
+      </footer>
     </div>
-  </header>
+  </div>
 
-  <main id="main-content" class="app-main" tabindex="-1">
-    {% block content %}{% endblock %}
-  </main>
-
-  {% if current != "/login" and current != "/bloqueo" %}
+  {% if not is_auth_page %}
   <nav class="bottom-nav" aria-label="Navegación rápida">
     <a class="bottom-nav__item" href="/" {% if current == "/" %}aria-current="page"{% endif %}>
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg><span>Inicio</span>
@@ -105,9 +122,5 @@
     </details>
   </nav>
   {% endif %}
-
-  <footer class="app-footer">
-    <p>Sistema de gestión de préstamos personales · Rust · v{{ app_version }}</p>
-  </footer>
 </body>
 </html>
