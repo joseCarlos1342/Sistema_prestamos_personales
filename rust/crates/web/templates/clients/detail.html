@@ -1,125 +1,204 @@
 {% extends "base.html" %}
-{% block title %}{{ name }}{% endblock %}
+{% block title %}{{ name }} · Cliente{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/clientes">Clientes</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">{{ name }}</span>
+</nav>
+
 <div class="page-head">
-  <div>
-    <p class="page-kicker">Perfil de cliente</p>
+  <div class="page-head__copy">
     <h1>{{ name }}</h1>
-    <p class="text-muted">
-      Puntaje {{ score }} · {{ level }} ·
+    <p class="page-head__meta">
       <span class="badge badge--{{ 'danger' if risk == 'ALTO' else ('success' if risk == 'BAJO' else 'warning') }}">Riesgo {{ risk }}</span>
+      <span>Puntaje <strong>{{ score }}</strong> · {{ level }}</span>
     </p>
   </div>
   <div class="form-actions">
-    <a class="button button--secondary back-link" href="/clientes">Volver</a>
-    <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/estado_cuenta">Estado de cuenta</a>
+    {% if active_loans > 0 %}
+    <a class="button button--primary" href="/abonar?cliente={{ name | urlpath }}">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+      <span>Registrar abono</span>
+    </a>
+    {% endif %}
     <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/estado.pdf">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
-      Resumen del cliente (PDF)
+      <span>Resumen PDF</span>
     </a>
     {% if is_admin %}
     <a class="button button--secondary" href="/admin/clientes/{{ name | urlpath }}/informe.pdf">
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
-      Informe interno (PDF)
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-file"/></svg>
+      <span>Informe interno</span>
     </a>
     {% endif %}
   </div>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
-
-<section class="metric-grid" aria-label="Métricas del cliente">
-  <article class="metric">
-    <h2 class="metric__label">Puntaje</h2>
-    <p class="metric__value">{{ score }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Préstamos activos</h2>
-    <p class="metric__value">{{ active_loans }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Finalizados</h2>
-    <p class="metric__value">{{ finished_loans }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Promedio días de pago</h2>
-    <p class="metric__value">{{ average_days }}</p>
-  </article>
-</section>
-
-<section class="panel" aria-labelledby="loans-title">
-  <div class="panel__head">
-    <h2 id="loans-title">Préstamos</h2>
-    <a href="/prestamos/nuevo">Nuevo préstamo</a>
-  </div>
-  {% if loans %}
-  <ul class="list">
-    {% for loan in loans %}
-    <li class="list__item">
-      <a class="list__main" href="/prestamos/{{ loan.id }}">Préstamo #{{ loan.id }}</a>
-      <span class="list__meta">{{ loan.date }} · {{ loan.rate }} % · {{ loan.status }}</span>
-      <span class="list__amount">${{ loan.principal | money }}</span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <div class="empty-state">
-    <p>Sin préstamos.</p>
-    <p><a class="button button--secondary button--small" href="/prestamos/nuevo">Registrar el primero</a></p>
-  </div>
+<nav class="subnav" aria-label="Secciones del cliente">
+  <a class="subnav__link" href="/clientes/{{ name | urlpath }}" aria-current="page">Perfil y préstamos</a>
+  <a class="subnav__link" href="/clientes/{{ name | urlpath }}/detalle">Análisis crediticio</a>
+  <a class="subnav__link" href="/clientes/{{ name | urlpath }}/estado_cuenta">Estado de cuenta</a>
+  {% if active_loans >= 2 %}
+  <a class="subnav__link" href="/consolidacion?cliente={{ name | urlpath }}">Consolidar</a>
   {% endif %}
-</section>
+  {% if active_loans >= 1 %}
+  <a class="subnav__link" href="/refinanciamiento?cliente={{ name | urlpath }}">Refinanciar</a>
+  {% endif %}
+</nav>
 
-<div class="split">
-  <section class="panel" aria-labelledby="score-title">
-    <h2 id="score-title">Ajustar puntaje</h2>
-    <form method="post" action="/clientes/{{ name }}/puntaje" class="form">
-      <div class="form-row">
-        <div class="field">
-          <label class="field__label" for="puntaje">Nuevo puntaje (0–1000)</label>
-          <input class="input" id="puntaje" name="puntaje" type="number" min="0" max="1000"
-                 inputmode="numeric" required value="{{ score }}">
-        </div>
-        <div class="field">
-          <label class="field__label" for="motivo">Motivo</label>
-          <input class="input" id="motivo" name="motivo" type="text" maxlength="200"
-                 placeholder="Ajuste manual">
-        </div>
-      </div>
-      <button class="button button--primary button--block" type="submit">Guardar puntaje</button>
-    </form>
-    <form method="post" action="/clientes/{{ name }}/recalcular" class="form">
-      <p class="text-muted">Recalcula el puntaje con el motor de riesgo a partir del historial real.</p>
-      <button class="button button--secondary button--block" type="submit">Recalcular automáticamente</button>
-    </form>
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
+
+<div class="stack">
+  <section class="kpi-strip" aria-label="Indicadores del cliente">
+    <article class="kpi">
+      <h2 class="kpi__label">Puntaje crediticio</h2>
+      <p class="kpi__value">{{ score }}</p>
+      <p class="kpi__sub">{{ level }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Préstamos activos</h2>
+      <p class="kpi__value kpi__value--accent">{{ active_loans }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Finalizados</h2>
+      <p class="kpi__value kpi__value--success">{{ finished_loans }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Promedio días de pago</h2>
+      <p class="kpi__value">{{ average_days }}</p>
+    </article>
   </section>
 
-  <div class="stack">
-    {% if credit_limit %}
-    <section class="panel" aria-labelledby="limit-title">
-      <h2 id="limit-title">Límite de crédito sugerido</h2>
-      <p class="metric__value">${{ credit_limit.suggested | money }}</p>
-      <p class="text-muted">Confianza {{ credit_limit.confidence }} %</p>
-      <p>{{ credit_limit.justification }}</p>
-    </section>
+  <section class="panel panel--flush" aria-labelledby="loans-title">
+    <div class="panel__head">
+      <h2 id="loans-title">Obligaciones registradas</h2>
+      <a class="button button--secondary button--small" href="/prestamos/nuevo">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+        <span>Nuevo préstamo</span>
+      </a>
+    </div>
+    {% if loans %}
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Préstamos de {{ name }}">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Préstamo</th>
+            <th>Fecha</th>
+            <th>Estado</th>
+            <th class="num">Tasa mensual</th>
+            <th class="num">Monto original</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for loan in loans %}
+          <tr>
+            <td class="cell-primary"><a href="/prestamos/{{ loan.id }}"><span class="mono">#{{ loan.id }}</span></a></td>
+            <td class="mono">{{ loan.date }}</td>
+            <td>
+              <span class="badge badge--{{ 'success' if loan.status == 'pagado' else ('warning' if loan.status in ['anulado', 'refinanciado', 'consolidado'] else 'accent') }}">{{ loan.status }}</span>
+            </td>
+            <td class="num">{{ loan.rate }} %</td>
+            <td class="num"><strong>${{ loan.principal | money }}</strong></td>
+            <td>
+              <div class="cell-actions">
+                {% if loan.status == "activo" %}
+                <a class="button button--subtle button--small" href="/prestamos/{{ loan.id }}#registrar-abono">Abonar</a>
+                {% endif %}
+                <a class="button button--secondary button--small" href="/prestamos/{{ loan.id }}">Detalle</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="panel">
+      <div class="empty-state">
+        <p>Este cliente no tiene préstamos registrados.</p>
+        <a class="button button--primary button--small" href="/prestamos/nuevo">Registrar primer préstamo</a>
+      </div>
+    </div>
     {% endif %}
+  </section>
 
-    <section class="panel" aria-labelledby="history-title">
-      <h2 id="history-title">Historial de puntaje</h2>
-      {% if history %}
-      <ul class="list">
-        {% for change in history %}
-        <li class="list__item">
-          <span class="list__main">{{ change.previous }} → {{ change.new }}</span>
-          <span class="list__meta">{{ change.date }} · {{ change.reason }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="empty-state">Sin cambios de puntaje registrados.</p>
-      {% endif %}
+  <div class="split">
+    <section class="panel" aria-labelledby="score-title">
+      <div class="panel__head">
+        <h2 id="score-title">Gestión del puntaje</h2>
+      </div>
+      <div class="stack">
+        <form method="post" action="/clientes/{{ name }}/puntaje" class="form">
+          <div class="form-row">
+            <div class="field">
+              <label class="field__label" for="puntaje">Nuevo puntaje (0–1000)</label>
+              <input class="input num" id="puntaje" name="puntaje" type="number" min="0" max="1000"
+                     inputmode="numeric" required value="{{ score }}">
+            </div>
+            <div class="field">
+              <label class="field__label" for="motivo">Motivo del ajuste</label>
+              <input class="input" id="motivo" name="motivo" type="text" maxlength="200"
+                     placeholder="Ej. Comportamiento puntual">
+            </div>
+          </div>
+          <button class="button button--primary button--block" type="submit">Guardar ajuste manual</button>
+        </form>
+        <hr>
+        <form method="post" action="/clientes/{{ name }}/recalcular" class="form">
+          <p class="field__hint">Recalcula el puntaje automáticamente con el motor de riesgo a partir del historial real de pagos.</p>
+          <button class="button button--secondary button--block" type="submit">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
+            <span>Recalcular automáticamente</span>
+          </button>
+        </form>
+      </div>
     </section>
+
+    <div class="stack">
+      {% if credit_limit %}
+      <section class="panel" aria-labelledby="limit-title">
+        <div class="panel__head">
+          <h2 id="limit-title">Límite de crédito sugerido</h2>
+          <span class="badge badge--info">Confianza {{ credit_limit.confidence }} %</span>
+        </div>
+        <p class="kpi__value kpi__value--lg">${{ credit_limit.suggested | money }}</p>
+        <p class="text-muted">{{ credit_limit.justification }}</p>
+      </section>
+      {% endif %}
+
+      <section class="panel" aria-labelledby="history-title">
+        <div class="panel__head">
+          <h2 id="history-title">Historial de puntaje</h2>
+        </div>
+        {% if history %}
+        <ul class="list">
+          {% for change in history %}
+          <li class="list__item">
+            <span class="list__main num">{{ change.previous }} → {{ change.new }}</span>
+            <span class="list__meta">{{ change.date }} · {{ change.reason }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-state">Sin cambios de puntaje registrados.</p>
+        {% endif %}
+      </section>
+    </div>
   </div>
 </div>
 {% endblock %}

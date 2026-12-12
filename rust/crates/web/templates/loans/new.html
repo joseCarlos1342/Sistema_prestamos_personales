@@ -1,39 +1,65 @@
 {% extends "base.html" %}
 {% block title %}Nuevo préstamo{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/prestamos">Cartera</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Nuevo préstamo</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Nuevo préstamo</h1>
-    <p class="text-muted">La tasa se ingresa en porcentaje mensual.</p>
+    <p class="page-head__meta">Registra un desembolso con tasa mensual; funciona también en cola sin conexión.</p>
   </div>
-  <a class="button button--secondary back-link" href="/prestamos">Volver</a>
+  <div class="form-actions">
+    <a class="button button--secondary" href="/prestamos/simulador">Simular cuotas primero</a>
+    <a class="button button--secondary back-link" href="/prestamos">Volver a cartera</a>
+  </div>
 </div>
 
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
 <form method="post" action="/prestamos/nuevo" class="form panel"
       data-offline-queue="loan" data-offline-endpoint="/offline/sync/loan"
       data-offline-title="Nuevo préstamo">
   <div class="field">
-    <label class="field__label" for="nombre_cliente">Cliente</label>
+    <label class="field__label" for="nombre_cliente">Nombre del cliente</label>
     <input class="input" id="nombre_cliente" name="nombre_cliente" type="text"
            required maxlength="200" autocomplete="name"
+           placeholder="Nombre completo del cliente"
            value="{{ values.nombre_cliente or '' }}">
   </div>
+
   <div class="form-row">
     <div class="field">
-      <label class="field__label" for="monto">Monto ($)</label>
-      <input class="input" id="monto" name="monto" type="text"
-             inputmode="decimal" required placeholder="1000.00"
-             value="{{ values.monto or '' }}">
+      <label class="field__label" for="monto">Capital a desembolsar</label>
+      <div class="input-group">
+        <span class="input-group__addon" aria-hidden="true">$</span>
+        <input class="input num" id="monto" name="monto" type="text"
+               inputmode="decimal" required placeholder="1000000"
+               value="{{ values.monto or '' }}">
+      </div>
     </div>
     <div class="field">
-      <label class="field__label" for="interes">Interés mensual (%)</label>
-      <input class="input" id="interes" name="interes" type="text"
-             inputmode="decimal" required placeholder="3"
-             value="{{ values.interes or '' }}">
+      <label class="field__label" for="interes">Tasa de interés mensual</label>
+      <div class="input-group">
+        <input class="input num" id="interes" name="interes" type="text"
+               inputmode="decimal" required placeholder="3"
+               value="{{ values.interes or '' }}">
+        <span class="input-group__addon input-group__addon--end" aria-hidden="true">%</span>
+      </div>
+      <span class="field__hint">Ingresa el porcentaje mensual (ej. 3 para 3 %).</span>
     </div>
   </div>
+
   <div class="form-row">
     <div class="field">
       <label class="field__label" for="fecha">Fecha de otorgamiento</label>
@@ -46,25 +72,34 @@
              value="{{ values.fecha_vencimiento or '' }}">
     </div>
   </div>
+
   <div class="form-row">
     <div class="field">
-      <label class="field__label" for="cuotas">Cuotas (opcional)</label>
-      <input class="input" id="cuotas" name="cuotas" type="number" min="1" max="360"
-             inputmode="numeric" value="{{ values.cuotas or '' }}">
+      <label class="field__label" for="cuotas">Número de cuotas (opcional)</label>
+      <input class="input num" id="cuotas" name="cuotas" type="number" min="1" max="360"
+             inputmode="numeric" placeholder="Ej. 12" value="{{ values.cuotas or '' }}">
     </div>
     <div class="field">
-      <label class="field__label" for="frecuencia">Frecuencia</label>
+      <label class="field__label" for="frecuencia">Frecuencia de pago</label>
       <select class="select" id="frecuencia" name="frecuencia">
         <option value="mensual" {% if values.frecuencia == "mensual" %}selected{% endif %}>Mensual</option>
         <option value="quincenal" {% if values.frecuencia == "quincenal" %}selected{% endif %}>Quincenal</option>
       </select>
     </div>
   </div>
+
   <div class="field">
-    <label class="field__label" for="observaciones">Observaciones</label>
+    <label class="field__label" for="observaciones">Observaciones (opcional)</label>
     <textarea class="textarea" id="observaciones" name="observaciones" rows="3"
-              maxlength="500">{{ values.observaciones or '' }}</textarea>
+              maxlength="500" placeholder="Acuerdos de pago, garantía o notas internas…">{{ values.observaciones or '' }}</textarea>
   </div>
-  <button class="button button--primary button--block" type="submit">Registrar préstamo</button>
+
+  <div class="form-actions">
+    <a class="button button--secondary" href="/prestamos">Cancelar</a>
+    <button class="button button--primary" type="submit">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+      <span>Registrar préstamo</span>
+    </button>
+  </div>
 </form>
 {% endblock %}

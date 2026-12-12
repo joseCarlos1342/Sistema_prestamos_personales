@@ -502,6 +502,12 @@ pub async fn payment_landing(
             json!({
                 "id": item.loan.id,
                 "client": item.loan.client_name,
+                "date": item.loan.start_date.to_string(),
+                "rate_percent": (item.loan.monthly_rate.value() * Decimal::ONE_HUNDRED).to_string(),
+                "capital_pending": item.balance.capital_pending.to_string(),
+                "interest_pending": item.balance.current_interest.to_string(),
+                "late_interest": item.balance.late_interest.to_string(),
+                "days_overdue": item.balance.days_overdue,
                 "total_pending": item.balance.total().to_string(),
             })
         })
@@ -512,6 +518,7 @@ pub async fn payment_landing(
         json!({
             "loans": loans,
             "cliente": cliente,
+            "today": today.to_string(),
             "current": "/abonar",
             "is_admin": user.is_admin,
         }),

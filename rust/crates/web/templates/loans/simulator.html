@@ -1,99 +1,136 @@
 {% extends "base.html" %}
 {% block title %}Simulador de préstamo{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/prestamos">Cartera</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Simulador</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Simulador de préstamo</h1>
-    <p class="text-muted">
-      Cuota con capital constante e interés sobre saldo (sistema lineal),
-      igual que el plan del préstamo.
-    </p>
+    <p class="page-head__meta">Sistema lineal: capital constante e interés sobre saldo, idéntico al motor contable.</p>
   </div>
-  <a class="button button--secondary back-link" href="/prestamos">Volver</a>
+  <a class="button button--secondary" href="/prestamos/nuevo">Ir a nuevo préstamo</a>
 </div>
 
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
-
-<form method="post" action="/prestamos/simulador" class="form panel">
-  <div class="form-row">
-    <div class="field">
-      <label class="field__label" for="cliente">Cliente (opcional)</label>
-      <input class="input" id="cliente" name="cliente" type="text" maxlength="120"
-             placeholder="Nombre que aparecerá en la propuesta PDF"
-             value="{{ values.cliente or '' }}">
-    </div>
-  </div>
-  <div class="form-row">
-    <div class="field">
-      <label class="field__label" for="monto">Monto ($)</label>
-      <input class="input" id="monto" name="monto" type="text" inputmode="decimal"
-             required placeholder="1000.00" value="{{ values.monto or '' }}">
-    </div>
-    <div class="field">
-      <label class="field__label" for="interes">Interés mensual (%)</label>
-      <input class="input" id="interes" name="interes" type="text" inputmode="decimal"
-             required placeholder="3" value="{{ values.interes or '' }}">
-    </div>
-  </div>
-  <div class="form-row">
-    <div class="field">
-      <label class="field__label" for="cuotas">Cuotas</label>
-      <input class="input" id="cuotas" name="cuotas" type="number" min="1" max="360"
-             required inputmode="numeric" value="{{ values.cuotas or '' }}">
-    </div>
-    <div class="field">
-      <label class="field__label" for="frecuencia">Frecuencia</label>
-      <select class="select" id="frecuencia" name="frecuencia">
-        <option value="mensual" {% if values.frecuencia == "mensual" %}selected{% endif %}>Mensual</option>
-        <option value="quincenal" {% if values.frecuencia == "quincenal" %}selected{% endif %}>Quincenal</option>
-      </select>
-    </div>
-  </div>
-  <div class="form-actions">
-    <button class="button button--secondary" type="submit"
-            formaction="/prestamos/simulador/exportar-pdf">Exportar a PDF</button>
-    <button class="button button--primary" type="submit">Simular</button>
-  </div>
-</form>
-
-{% if result %}
-<section class="metric-grid" aria-label="Resumen de la simulación">
-  <article class="metric">
-    <h2 class="metric__label">Total a pagar</h2>
-    <p class="metric__value">${{ result.total | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Total intereses</h2>
-    <p class="metric__value">${{ result.interest | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Primera cuota</h2>
-    <p class="metric__value">${{ result.first | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Última cuota</h2>
-    <p class="metric__value">${{ result.last | money }}</p>
-  </article>
-</section>
-
-<div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de amortización">
-  <table class="table">
-    <thead>
-      <tr><th>#</th><th>Fecha</th><th>Cuota</th><th>Capital</th><th>Interés</th><th>Saldo</th></tr>
-    </thead>
-    <tbody>
-      {% for row in rows %}
-      <tr>
-        <td>{{ row.number }}</td>
-        <td>{{ row.date }}</td>
-        <td>${{ row.installment | money }}</td>
-        <td>${{ row.capital | money }}</td>
-        <td>${{ row.interest | money }}</td>
-        <td>${{ row.balance | money }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
 </div>
 {% endif %}
+
+<div class="stack">
+  <form method="post" action="/prestamos/simulador" class="form panel">
+    <div class="field">
+      <label class="field__label" for="cliente">Nombre del cliente (opcional, para propuesta PDF)</label>
+      <input class="input" id="cliente" name="cliente" type="text" maxlength="120"
+             placeholder="Ej. Ana Pérez" value="{{ values.cliente or '' }}">
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label class="field__label" for="monto">Monto del préstamo</label>
+        <div class="input-group">
+          <span class="input-group__addon" aria-hidden="true">$</span>
+          <input class="input num" id="monto" name="monto" type="text" inputmode="decimal"
+                 required placeholder="1000000" value="{{ values.monto or '' }}">
+        </div>
+      </div>
+      <div class="field">
+        <label class="field__label" for="interes">Tasa de interés mensual</label>
+        <div class="input-group">
+          <input class="input num" id="interes" name="interes" type="text" inputmode="decimal"
+                 required placeholder="3" value="{{ values.interes or '' }}">
+          <span class="input-group__addon input-group__addon--end" aria-hidden="true">%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label class="field__label" for="cuotas">Número de cuotas</label>
+        <input class="input num" id="cuotas" name="cuotas" type="number" min="1" max="360"
+               required inputmode="numeric" placeholder="12" value="{{ values.cuotas or '' }}">
+      </div>
+      <div class="field">
+        <label class="field__label" for="frecuencia">Frecuencia</label>
+        <select class="select" id="frecuencia" name="frecuencia">
+          <option value="mensual" {% if values.frecuencia == "mensual" %}selected{% endif %}>Mensual</option>
+          <option value="quincenal" {% if values.frecuencia == "quincenal" %}selected{% endif %}>Quincenal</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button class="button button--secondary" type="submit"
+              formaction="/prestamos/simulador/exportar-pdf">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+        <span>Exportar propuesta (PDF)</span>
+      </button>
+      <button class="button button--primary" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"/></svg>
+        <span>Calcular plan de pagos</span>
+      </button>
+    </div>
+  </form>
+
+  {% if result %}
+  <section class="kpi-strip" aria-label="Resumen de la simulación">
+    <article class="kpi">
+      <h2 class="kpi__label">Total a pagar</h2>
+      <p class="kpi__value">${{ result.total | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Total intereses</h2>
+      <p class="kpi__value kpi__value--accent">${{ result.interest | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Primera cuota</h2>
+      <p class="kpi__value">${{ result.first | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Última cuota</h2>
+      <p class="kpi__value">${{ result.last | money }}</p>
+    </article>
+  </section>
+
+  <section class="panel panel--flush" aria-labelledby="amort-title">
+    <div class="panel__head">
+      <h2 id="amort-title">Plan de amortización proyectado</h2>
+      <span class="badge">{{ rows | length }} cuotas</span>
+    </div>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de amortización">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Fecha</th>
+            <th class="num">Cuota</th>
+            <th class="num">Capital</th>
+            <th class="num">Interés</th>
+            <th class="num">Saldo restante</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td class="mono">{{ row.number }}</td>
+            <td class="mono">{{ row.date }}</td>
+            <td class="num"><strong>${{ row.installment | money }}</strong></td>
+            <td class="num">${{ row.capital | money }}</td>
+            <td class="num">${{ row.interest | money }}</td>
+            <td class="num">${{ row.balance | money }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

@@ -4,28 +4,36 @@
   <p class="search-empty">{{ empty }}</p>
   {% else %}
   {% if clients %}
-  <section aria-labelledby="htmx-clients">
-    <h2 id="htmx-clients" class="metric__label">Clientes</h2>
-    <ul class="card-list">
+  <section class="panel panel--flush" aria-labelledby="htmx-clients">
+    <div class="panel__head">
+      <h2 id="htmx-clients">Clientes</h2>
+      <span class="badge">{{ clients | length }}</span>
+    </div>
+    <ul class="list">
       {% for client in clients %}
-      <li class="loan-card">
-        <a class="loan-card__client" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
-        <span class="badge">{{ client.risk }}</span>
-        <span class="text-muted">Puntaje {{ client.score }}</span>
+      <li class="list__item">
+        <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+        <span class="list__meta">
+          <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
+          <span>Puntaje {{ client.score }}</span>
+        </span>
       </li>
       {% endfor %}
     </ul>
   </section>
   {% endif %}
   {% if loans %}
-  <section aria-labelledby="htmx-loans">
-    <h2 id="htmx-loans" class="metric__label">Préstamos</h2>
-    <ul class="card-list">
+  <section class="panel panel--flush" aria-labelledby="htmx-loans">
+    <div class="panel__head">
+      <h2 id="htmx-loans">Préstamos</h2>
+      <span class="badge">{{ loans | length }}</span>
+    </div>
+    <ul class="list">
       {% for loan in loans %}
-      <li class="loan-card">
-        <a class="loan-card__client" href="/prestamos/{{ loan.id }}">#{{ loan.id }} · {{ loan.client }}</a>
-        <span class="badge">{{ loan.status }}</span>
-        <span class="text-muted">${{ loan.principal | money }}</span>
+      <li class="list__item">
+        <a class="list__main" href="/prestamos/{{ loan.id }}">#{{ loan.id }} · {{ loan.client }}</a>
+        <span class="list__meta"><span class="badge">{{ loan.status }}</span></span>
+        <span class="list__amount">${{ loan.principal | money }}</span>
       </li>
       {% endfor %}
     </ul>

@@ -1,22 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Abonar{% endblock %}
+{% block title %}Registrar abono{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Abonar</h1>
-    <p class="text-muted">Busca al cliente y registra el abono de su préstamo activo.</p>
+  <div class="page-head__copy">
+    <h1>Registrar abono</h1>
+    <p class="page-head__meta">Filtra al cliente e ingresa el monto directamente sin cambiar de pantalla.</p>
   </div>
+  <a class="button button--secondary" href="/prestamos">Ver cartera</a>
 </div>
 
 <form class="filters filters--search" method="get" action="/abonar" role="search">
   <div class="field">
     <label class="field__label" for="cliente">Buscar cliente</label>
     <input class="input" id="cliente" name="cliente" type="search"
-           value="{{ cliente }}" placeholder="Nombre del cliente" autocomplete="off">
+           value="{{ cliente }}" placeholder="Escribe el nombre del cliente…"
+           data-live-filter="pay-loans" autocomplete="off">
   </div>
   <button class="button button--secondary" type="submit">
     <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
-    Buscar
+    <span>Buscar</span>
   </button>
   {% if cliente %}
   <a class="button button--secondary" href="/abonar">Limpiar</a>
@@ -24,31 +26,93 @@
 </form>
 
 {% if loans %}
-<p class="result-count" role="status">{{ loans | length }} préstamo(s) activo(s){% if cliente %} para «{{ cliente }}»{% endif %}.</p>
-<ul class="card-list" aria-label="Préstamos activos">
+<p class="result-count" role="status" data-filter-count="pay-loans">{{ loans | length }} préstamo(s) activo(s){% if cliente %} para «{{ cliente }}»{% endif %}</p>
+<ul class="card-list card-list--grid" aria-label="Préstamos activos">
   {% for loan in loans %}
-  <li class="loan-card loan-card--compact">
+  <li class="loan-card" data-filter-group="pay-loans" data-filter-text="{{ loan.client }} #{{ loan.id }}">
     <div class="loan-card__head">
-      <a class="loan-card__client" href="/prestamos/{{ loan.id }}">{{ loan.client }}</a>
-      <span class="badge">activo</span>
+      <div>
+        <a class="loan-card__client" href="/prestamos/{{ loan.id }}">{{ loan.client }}</a>
+        <p class="loan-card__meta">
+          <span class="mono">#{{ loan.id }}</span>
+          {% if loan.rate_percent %}· {{ loan.rate_percent }} % mensual{% endif %}
+        </p>
+      </div>
+      {% if loan.days_overdue and loan.days_overdue > 0 %}
+      <span class="badge badge--danger">{{ loan.days_overdue }} d mora</span>
+      {% else %}
+      <span class="badge badge--accent">Activo</span>
+      {% endif %}
     </div>
-    <p class="loan-card__meta">
-      Saldo pendiente <span class="loan-card__amount">${{ loan.total_pending | money }}</span>
-    </p>
-    <a class="button button--secondary" href="/prestamos/{{ loan.id }}">
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
-      Registrar abono
-    </a>
+
+    <dl class="loan-card__data">
+      <div><dt>Total pendiente</dt><dd><strong>${{ loan.total_pending | money }}</strong></dd></div>
+      <div><dt>Capital</dt><dd>${{ loan.capital_pending | money }}</dd></div>
+      <div><dt>Interés</dt><dd>${{ loan.interest_pending | money }}</dd></div>
+      <div>
+        <dt>Mora</dt>
+        <dd{% if loan.days_overdue and loan.days_overdue > 0 %} class="text-danger"{% endif %}>
+          ${{ loan.late_interest | money }}
+        </dd>
+      </div>
+    </dl>
+
+    <div class="pay-card__actions">
+      <a class="button button--secondary button--small" href="/prestamos/{{ loan.id }}">Ver detalle del préstamo</a>
+      <details class="pay-quick-box">
+        <summary class="button button--primary button--small">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+          <span>Registrar abono rápido</span>
+        </summary>
+
+        <div class="stack stack--sm pay-quick-box__body">
+          <div class="quick-amounts" aria-label="Importes rápidos para préstamo {{ loan.id }}">
+            {% if (loan.interest_pending | float) > 0 %}
+            <button class="quick-pill" type="button" data-fill-target="monto-{{ loan.id }}" data-fill-value="{{ loan.interest_pending }}">
+              <span>Interés</span><strong>${{ loan.interest_pending | money }}</strong>
+            </button>
+            {% endif %}
+            <button class="quick-pill" type="button" data-fill-target="monto-{{ loan.id }}" data-fill-value="{{ loan.total_pending }}">
+              <span>Total</span><strong>${{ loan.total_pending | money }}</strong>
+            </button>
+          </div>
+
+          <form method="post" action="/prestamos/{{ loan.id }}/abonos" class="form form--compact">
+            <div class="form-row">
+              <div class="field">
+                <label class="field__label" for="monto-{{ loan.id }}">Monto</label>
+                <div class="input-group">
+                  <span class="input-group__addon" aria-hidden="true">$</span>
+                  <input class="input num" id="monto-{{ loan.id }}" name="monto" type="text"
+                         inputmode="decimal" required placeholder="0">
+                </div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="fecha-{{ loan.id }}">Fecha</label>
+                <input class="input" id="fecha-{{ loan.id }}" name="fecha" type="date"
+                       required max="{{ today }}" value="{{ today }}">
+              </div>
+            </div>
+            <input type="hidden" name="observaciones" value="">
+            <button class="button button--primary button--block" type="submit">
+              Previsualizar abono
+            </button>
+          </form>
+        </div>
+      </details>
+    </div>
   </li>
   {% endfor %}
 </ul>
 {% else %}
 <div class="empty-state">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
   {% if cliente %}
-  <p>No hay préstamos activos de «{{ cliente }}».</p>
-  <p><a href="/abonar">Ver todos los préstamos</a></p>
+  <p>No hay préstamos activos para «{{ cliente }}».</p>
+  <a class="button button--secondary button--small" href="/abonar">Ver todos los préstamos activos</a>
   {% else %}
-  <p>No hay préstamos activos.</p>
+  <p>No hay préstamos activos pendientes de abono.</p>
+  <a class="button button--primary button--small" href="/prestamos/nuevo">Registrar nuevo préstamo</a>
   {% endif %}
 </div>
 {% endif %}
