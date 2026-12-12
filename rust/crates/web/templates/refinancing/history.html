@@ -2,42 +2,78 @@
 {% block title %}Historial de refinanciamientos{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Historial de refinanciamientos</h1>
-    <p class="text-muted">Reversible mientras el préstamo nuevo no tenga abonos reales.</p>
+    <p class="page-head__meta">Reversible desde el historial mientras el nuevo préstamo no registre abonos reales.</p>
   </div>
-  <a class="button button--secondary" href="/refinanciamiento">Nuevo</a>
+  <a class="button button--primary" href="/refinanciamiento">Nuevo refinanciamiento</a>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+<nav class="subnav" aria-label="Secciones de refinanciamiento">
+  <a class="subnav__link" href="/refinanciamiento">Nuevo refinanciamiento</a>
+  <a class="subnav__link" href="/refinanciamiento/historial" aria-current="page">Historial y reversiones</a>
+</nav>
+
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
 {% if items %}
-<ul class="card-list" aria-label="Refinanciamientos">
-  {% for item in items %}
-  <li class="loan-card">
-    <div class="loan-card__head">
-      <a class="loan-card__client" href="/refinanciamiento/detalle/{{ item.id }}">{{ item.client }}</a>
-      <span class="badge">{{ item.date }}</span>
-    </div>
-    <dl class="loan-card__data">
-      <div><dt>Original → nuevo</dt><dd>#{{ item.original_id }} → #{{ item.new_id }}</dd></div>
-      <div><dt>Saldo previo</dt><dd>${{ "%.2f" | format(item.previous_balance) | money }}</dd></div>
-      <div><dt>Capital adicional</dt><dd>${{ "%.2f" | format(item.additional) | money }}</dd></div>
-      <div><dt>Nuevo total</dt><dd>${{ "%.2f" | format(item.new_total) | money }}</dd></div>
-      <div><dt>Nueva tasa</dt><dd>{{ "%.2f" | format(item.new_rate * 100) }} %</dd></div>
-      <div><dt>Cuotas</dt><dd>{{ item.installments or "—" }}</dd></div>
-      <div><dt>Ahorro estimado</dt><dd>${{ "%.2f" | format(item.saving) | money }}</dd></div>
-    </dl>
-    <form method="post" action="/refinanciamiento/deshacer/{{ item.id }}"
-          data-confirm="¿Deshacer el refinanciamiento #{{ item.id }}?">
-      <button class="button button--danger" type="submit"
-              aria-label="Deshacer el refinanciamiento #{{ item.id }}">Deshacer refinanciamiento</button>
-    </form>
-  </li>
-  {% endfor %}
-</ul>
+<div class="table-wrapper" tabindex="0" role="region" aria-label="Refinanciamientos registrados">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Cliente / Vínculo</th>
+        <th>Fecha</th>
+        <th class="num">Saldo previo</th>
+        <th class="num">Adicional</th>
+        <th class="num">Nuevo total</th>
+        <th class="num">Tasa</th>
+        <th class="num">Ahorro est.</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td class="cell-primary">
+          <a href="/refinanciamiento/detalle/{{ item.id }}">{{ item.client }}</a>
+          <span class="table__sub"><span class="mono">#{{ item.original_id }} → #{{ item.new_id }}</span> · {{ item.installments or "—" }} cuotas</span>
+        </td>
+        <td class="mono">{{ item.date }}</td>
+        <td class="num">${{ "%.2f" | format(item.previous_balance) | money }}</td>
+        <td class="num">${{ "%.2f" | format(item.additional) | money }}</td>
+        <td class="num"><strong>${{ "%.2f" | format(item.new_total) | money }}</strong></td>
+        <td class="num">{{ "%.2f" | format(item.new_rate * 100) }} %</td>
+        <td class="num text-success">${{ "%.2f" | format(item.saving) | money }}</td>
+        <td>
+          <div class="cell-actions">
+            <a class="button button--secondary button--small" href="/refinanciamiento/detalle/{{ item.id }}">Detalle</a>
+            <form class="inline-form" method="post" action="/refinanciamiento/deshacer/{{ item.id }}"
+                  data-confirm="¿Deshacer el refinanciamiento #{{ item.id }}?">
+              <button class="button button--danger-outline button--small" type="submit"
+                      aria-label="Deshacer el refinanciamiento #{{ item.id }}">Deshacer</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% else %}
-<p class="empty-state">No hay refinanciamientos registrados.</p>
+<div class="empty-state">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
+  <p>No hay refinanciamientos registrados todavía.</p>
+</div>
 {% endif %}
 {% endblock %}

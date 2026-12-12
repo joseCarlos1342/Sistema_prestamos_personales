@@ -2,74 +2,109 @@
 {% block title %}Administración{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Administración</h1>
-    <p class="text-muted">Estado del sistema · v{{ app_version }}</p>
+    <p class="page-head__meta">Estado del sistema · v{{ app_version }}</p>
   </div>
 </div>
 
-<section class="metric-grid" aria-label="Resumen del sistema">
-  <article class="metric">
-    <h2 class="metric__label">Préstamos</h2>
-    <p class="metric__value">{{ loans }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Clientes</h2>
-    <p class="metric__value">{{ clients }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Usuarios</h2>
-    <p class="metric__value">{{ users }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Sesiones activas</h2>
-    <p class="metric__value">{{ sessions }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Eventos de auditoría</h2>
-    <p class="metric__value">{{ logs }}</p>
-  </article>
-</section>
-
-<section class="panel" aria-labelledby="push-title">
-  <h2 id="push-title">Notificaciones push</h2>
-  {% if onesignal_app_id %}
-  <p class="text-muted">
-    Recibe en este dispositivo los avisos diarios de clientes con pagos
-    pendientes (14:00, hora Bogotá).
-  </p>
-  <p id="push-status" class="text-muted" role="status">Comprobando estado…</p>
-  <button class="button button--primary" type="button" id="push-enable" hidden>
-    Activar notificaciones
-  </button>
-  {% else %}
-  <p class="text-muted">
-    Sin configurar: define <code class="mono">ONESIGNAL_APP_ID</code> en el
-    servidor para activar las notificaciones push.
-  </p>
-  {% endif %}
-</section>
-
-<nav class="admin-grid" aria-label="Secciones de administración">
-  <a class="admin-card" href="/admin/usuarios">
-    <span class="admin-card__title">Usuarios</span>
-    <span class="admin-card__hint">Altas, roles y estado de acceso</span>
-  </a>
-  <a class="admin-card" href="/admin/sesiones">
-    <span class="admin-card__title">Sesiones activas</span>
-    <span class="admin-card__hint">Dispositivos conectados ahora</span>
-  </a>
-  <a class="admin-card" href="/admin/auditoria">
-    <span class="admin-card__title">Auditoría</span>
-    <span class="admin-card__hint">Eventos y trazabilidad</span>
-  </a>
-  <a class="admin-card" href="/admin/backups">
-    <span class="admin-card__title">Backups</span>
-    <span class="admin-card__hint">Respaldos cifrados y restauración</span>
-  </a>
-  <a class="admin-card" href="/admin/sistema">
-    <span class="admin-card__title">Sistema</span>
-    <span class="admin-card__hint">Versión, salud y configuración</span>
-  </a>
+<nav class="subnav" aria-label="Secciones de administración">
+  <a class="subnav__link" href="/admin" aria-current="page">Resumen</a>
+  <a class="subnav__link" href="/admin/usuarios">Usuarios</a>
+  <a class="subnav__link" href="/admin/sesiones">Sesiones</a>
+  <a class="subnav__link" href="/admin/auditoria">Auditoría</a>
+  <a class="subnav__link" href="/admin/backups">Backups</a>
+  <a class="subnav__link" href="/admin/sistema">Sistema</a>
 </nav>
+
+<div class="stack">
+  <section class="kpi-strip kpi-strip--5" aria-label="Resumen del sistema">
+    <article class="kpi">
+      <h2 class="kpi__label">Préstamos</h2>
+      <p class="kpi__value">{{ loans }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Clientes</h2>
+      <p class="kpi__value">{{ clients }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Usuarios</h2>
+      <p class="kpi__value">{{ users }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Sesiones activas</h2>
+      <p class="kpi__value kpi__value--accent">{{ sessions }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Eventos auditoría</h2>
+      <p class="kpi__value">{{ logs }}</p>
+    </article>
+  </section>
+
+  <nav class="admin-grid" aria-label="Accesos de administración">
+    <a class="admin-card" href="/admin/usuarios">
+      <span class="admin-card__head">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg>
+        <span class="admin-card__title">Usuarios</span>
+      </span>
+      <span class="admin-card__hint">Altas, roles de administrador y estado de acceso</span>
+    </a>
+    <a class="admin-card" href="/admin/sesiones">
+      <span class="admin-card__head">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-clock"/></svg>
+        <span class="admin-card__title">Sesiones activas</span>
+      </span>
+      <span class="admin-card__hint">Dispositivos conectados y revocación remota</span>
+    </a>
+    <a class="admin-card" href="/admin/auditoria">
+      <span class="admin-card__head">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-file"/></svg>
+        <span class="admin-card__title">Auditoría</span>
+      </span>
+      <span class="admin-card__hint">Registro de eventos críticos y exportación CSV</span>
+    </a>
+    <a class="admin-card" href="/admin/backups">
+      <span class="admin-card__head">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-database"/></svg>
+        <span class="admin-card__title">Backups cifrados</span>
+      </span>
+      <span class="admin-card__hint">Copias online, verificación y descarga segura</span>
+    </a>
+    <a class="admin-card" href="/admin/sistema">
+      <span class="admin-card__head">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-activity"/></svg>
+        <span class="admin-card__title">Estado del sistema</span>
+      </span>
+      <span class="admin-card__hint">Runtime, integridad SQLite y uso de memoria</span>
+    </a>
+  </nav>
+
+  <section class="panel" aria-labelledby="push-title">
+    <div class="panel__head">
+      <h2 id="push-title">Notificaciones push</h2>
+      {% if onesignal_app_id %}
+      <span class="badge badge--success">Configurado</span>
+      {% else %}
+      <span class="badge">Sin configurar</span>
+      {% endif %}
+    </div>
+    {% if onesignal_app_id %}
+    <div class="stack stack--sm">
+      <p class="text-muted">
+        Recibe en este dispositivo los avisos diarios de clientes con pagos pendientes (14:00, hora Bogotá).
+      </p>
+      <p id="push-status" class="text-muted" role="status">Comprobando estado…</p>
+      <div>
+        <button class="button button--primary" type="button" id="push-enable" hidden>
+          Activar notificaciones
+        </button>
+      </div>
+    </div>
+    {% else %}
+    <p class="text-muted">
+      Define <code class="mono">ONESIGNAL_APP_ID</code> en las variables de entorno del servidor para activar notificaciones push.
+    </p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

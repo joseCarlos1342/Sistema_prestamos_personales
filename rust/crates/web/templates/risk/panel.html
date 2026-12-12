@@ -1,55 +1,134 @@
 {% extends "base.html" %}
-{% block title %}Riesgo{% endblock %}
+{% block title %}Panel de riesgo{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Panel de riesgo</h1>
-    <p class="text-muted">
-      Evaluación por saldo real, mora y puntaje del cliente. {{ total }} préstamos.
-    </p>
+  <div class="page-head__copy">
+    <h1>Panel de riesgo crediticio</h1>
+    <p class="page-head__meta">Evaluación automática sobre saldo real, días en mora y puntaje del cliente ({{ total }} préstamos).</p>
   </div>
+  <a class="button button--secondary" href="/clientes">Ver clientes</a>
 </div>
 
-<section class="metric-grid" aria-label="Distribución de riesgo">
-  <article class="metric">
-    <h2 class="metric__label">Riesgo bajo</h2>
-    <p class="metric__value">{{ low }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Riesgo medio</h2>
-    <p class="metric__value">{{ medium }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Riesgo alto</h2>
-    <p class="metric__value metric__value--danger">{{ high }}</p>
-  </article>
-</section>
+{% set r_tot = (low + medium + high) if (low + medium + high) > 0 else 1 %}
+{% set p_low = ((low / r_tot) * 100) | round(1) %}
+{% set p_med = ((medium / r_tot) * 100) | round(1) %}
+{% set p_high = ((high / r_tot) * 100) | round(1) %}
 
-{% if truncated %}
-<div class="alert" role="status">
-  Se muestran los {{ rows | length }} préstamos de mayor riesgo.
-</div>
-{% endif %}
-
-{% if rows %}
-<ul class="card-list" aria-label="Préstamos evaluados">
-  {% for row in rows %}
-  <li class="loan-card">
-    <div class="loan-card__head">
-      <a class="loan-card__client" href="/prestamos/{{ row.id }}">{{ row.client }}</a>
-      <span class="badge badge--{{ 'danger' if row.level == 'ALTO' else ('success' if row.level == 'BAJO' else 'warning') }}">{{ row.level }}</span>
+<div class="stack">
+  <section class="ledger-summary" aria-label="Distribución de riesgo">
+    <div class="kpi-strip kpi-strip--3">
+      <article class="kpi">
+        <h2 class="kpi__label">Riesgo bajo</h2>
+        <p class="kpi__value kpi__value--success">{{ low }}</p>
+        <p class="kpi__sub">{{ p_low }} % de la cartera evaluada</p>
+      </article>
+      <article class="kpi">
+        <h2 class="kpi__label">Riesgo medio</h2>
+        <p class="kpi__value kpi__value--warning">{{ medium }}</p>
+        <p class="kpi__sub">{{ p_med }} % de la cartera evaluada</p>
+      </article>
+      <article class="kpi">
+        <h2 class="kpi__label">Riesgo alto</h2>
+        <p class="kpi__value kpi__value--danger">{{ high }}</p>
+        <p class="kpi__sub">{{ p_high }} % requiere seguimiento</p>
+      </article>
     </div>
-    <dl class="loan-card__data">
-      <div><dt>Score</dt><dd>{{ row.score }} · {{ row.probability }} % impago</dd></div>
-      <div><dt>Mora</dt><dd>{{ row.days_overdue }} días</dd></div>
-      <div><dt>Saldo</dt><dd>${{ row.pending | money }}</dd></div>
-      <div><dt>Estado</dt><dd>{{ row.status }}</dd></div>
-    </dl>
-    <p class="loan-card__meta">{{ row.reason }}</p>
-  </li>
-  {% endfor %}
-</ul>
-{% else %}
-<p class="empty-state">No hay préstamos para evaluar.</p>
-{% endif %}
+    <div class="composition">
+      <svg class="composition__svg" viewBox="0 0 100 10" preserveAspectRatio="none"
+           role="img" aria-label="Distribución de riesgo: bajo {{ p_low }}%, medio {{ p_med }}%, alto {{ p_high }}%">
+        <rect class="seg--track" x="0" y="0" width="100" height="10" rx="3"/>
+        <rect class="seg--recovered" x="0" y="0" width="{{ p_low }}" height="10"/>
+        <rect class="seg--interest" x="{{ p_low }}" y="0" width="{{ p_med }}" height="10"/>
+        <rect class="seg--mora" x="{{ p_low + p_med }}" y="0" width="{{ p_high }}" height="10"/>
+      </svg>
+    </div>
+  </section>
+
+  {% if truncated %}
+  <div class="alert" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>Se muestran los {{ rows | length }} préstamos de mayor exposición al riesgo.</span>
+  </div>
+  {% endif %}
+
+  {% if rows %}
+  <div class="desktop-only">
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Préstamos evaluados por riesgo">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Cliente / Préstamo</th>
+            <th>Nivel</th>
+            <th class="num">Score</th>
+            <th class="num">Prob. impago</th>
+            <th class="num">Mora</th>
+            <th class="num">Saldo pendiente</th>
+            <th>Motivo</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td class="cell-primary">
+              <a href="/prestamos/{{ row.id }}">{{ row.client }}</a>
+              <span class="table__sub"><span class="mono">#{{ row.id }}</span> · {{ row.status }}</span>
+            </td>
+            <td>
+              <span class="badge badge--{{ 'danger' if row.level == 'ALTO' else ('success' if row.level == 'BAJO' else 'warning') }}">{{ row.level }}</span>
+            </td>
+            <td class="num"><strong>{{ row.score }}</strong></td>
+            <td class="num">{{ row.probability }} %</td>
+            <td class="num{% if row.days_overdue > 0 %} text-danger{% endif %}">{{ row.days_overdue }} d</td>
+            <td class="num"><strong>${{ row.pending | money }}</strong></td>
+            <td class="cell-notes">{{ row.reason }}</td>
+            <td>
+              <div class="cell-actions">
+                {% if row.status == "activo" %}
+                <a class="button button--subtle button--small" href="/prestamos/{{ row.id }}#registrar-abono">Abonar</a>
+                {% endif %}
+                <a class="button button--secondary button--small" href="/prestamos/{{ row.id }}">Ver</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mobile-only">
+    <ul class="card-list" aria-label="Préstamos evaluados">
+      {% for row in rows %}
+      <li class="loan-card">
+        <div class="loan-card__head">
+          <div>
+            <a class="loan-card__client" href="/prestamos/{{ row.id }}">{{ row.client }}</a>
+            <p class="loan-card__meta"><span class="mono">#{{ row.id }}</span> · {{ row.status }}</p>
+          </div>
+          <span class="badge badge--{{ 'danger' if row.level == 'ALTO' else ('success' if row.level == 'BAJO' else 'warning') }}">{{ row.level }}</span>
+        </div>
+        <dl class="loan-card__data">
+          <div><dt>Score / Impago</dt><dd>{{ row.score }} · {{ row.probability }} %</dd></div>
+          <div><dt>Mora</dt><dd{% if row.days_overdue > 0 %} class="text-danger"{% endif %}>{{ row.days_overdue }} días</dd></div>
+          <div><dt>Saldo pendiente</dt><dd><strong>${{ row.pending | money }}</strong></dd></div>
+          <div><dt>Motivo</dt><dd>{{ row.reason }}</dd></div>
+        </dl>
+        <div class="loan-card__foot">
+          {% if row.status == "activo" %}
+          <a class="button button--subtle button--small" href="/prestamos/{{ row.id }}#registrar-abono">Abonar</a>
+          {% endif %}
+          <a class="button button--secondary button--small" href="/prestamos/{{ row.id }}">Ver préstamo</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"/></svg>
+    <p>No hay préstamos disponibles para evaluar el riesgo.</p>
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

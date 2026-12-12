@@ -1,45 +1,67 @@
 {% extends "base.html" %}
 {% block title %}Sesión bloqueada{% endblock %}
 {% block content %}
-<section class="auth-card" aria-labelledby="lock-title">
-  <h1 id="lock-title">Sesión bloqueada</h1>
-  <p class="text-muted">
-    Pasó un rato sin actividad. Verifica tu identidad para continuar.
-  </p>
-
-  {% if error %}
-  <div class="alert alert--danger" role="alert">{{ error }}</div>
-  {% endif %}
-
-  {% if webauthn_enabled %}
-  <div data-webauthn-unlock data-next="{{ next }}" hidden>
-    <button class="button button--primary button--block" type="button"
-            data-webauthn-unlock-button>
-      Desbloquear con huella
-    </button>
-    <p class="field-hint" data-webauthn-message aria-live="polite"></p>
-  </div>
-  <p class="text-muted" data-webauthn-unsupported hidden>
-    Este navegador no admite el acceso con huella; usa tu contraseña.
-  </p>
-  {% endif %}
-
-  <hr>
-
-  <form method="post" action="/bloqueo/password" class="form">
-    <input type="hidden" name="next" value="{{ next }}">
-    <div class="field">
-      <label class="field__label" for="unlock-password">O desbloquea con tu contraseña</label>
-      <input class="input" id="unlock-password" name="password" type="password"
-             autocomplete="current-password" required>
+<div class="auth-split">
+  <aside class="auth-aside" aria-label="Bloqueo por inactividad">
+    <div class="auth-aside__brand">
+      <span class="sidebar__mark" aria-hidden="true">
+        <svg class="icon" focusable="false"><use href="#icon-fingerprint"/></svg>
+      </span>
+      <span class="sidebar__wordmark">
+        <span class="sidebar__name">Préstamos</span>
+        <span class="sidebar__tagline">Bloqueo por inactividad</span>
+      </span>
     </div>
-    <button class="button button--secondary button--block" type="submit">
-      Desbloquear
-    </button>
-  </form>
+    <div>
+      <p class="auth-aside__title">Tu sesión está protegida</p>
+      <p class="auth-aside__copy">
+        Al detectar inactividad se bloquea el acceso a los datos financieros. Reanuda exactamente donde estabas con tu huella o tu contraseña.
+      </p>
+    </div>
+    <p class="auth-aside__foot">Protección automática de cartera</p>
+  </aside>
 
-  <form method="post" action="/logout" class="inline-form">
-    <button class="link-button" type="submit">Cerrar sesión</button>
-  </form>
-</section>
+  <section class="auth-card" aria-labelledby="lock-title">
+    <h1 id="lock-title">Sesión bloqueada</h1>
+    <p class="text-muted">Pasó un rato sin actividad. Verifica tu identidad para continuar.</p>
+
+    {% if error %}
+    <div class="alert alert--danger" role="alert">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    {% if webauthn_enabled %}
+    <div class="stack stack--sm" data-webauthn-unlock data-next="{{ next }}" hidden>
+      <button class="button button--primary button--block" type="button"
+              data-webauthn-unlock-button>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-fingerprint"/></svg>
+        <span>Desbloquear con huella</span>
+      </button>
+      <p class="field-hint" data-webauthn-message aria-live="polite"></p>
+    </div>
+    <p class="text-muted" data-webauthn-unsupported hidden>
+      Este navegador no admite desbloqueo biométrico; usa tu contraseña.
+    </p>
+    <hr>
+    {% endif %}
+
+    <form method="post" action="/bloqueo/password" class="form">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        <label class="field__label" for="unlock-password">Desbloquear con tu contraseña</label>
+        <input class="input" id="unlock-password" name="password" type="password"
+               autocomplete="current-password" required placeholder="••••••••">
+      </div>
+      <button class="button button--secondary button--block" type="submit">Desbloquear sesión</button>
+    </form>
+
+    <div class="auth-note">
+      <form method="post" action="/logout" class="inline-form">
+        <button class="link-button" type="submit">Cerrar sesión por completo</button>
+      </form>
+    </div>
+  </section>
+</div>
 {% endblock %}

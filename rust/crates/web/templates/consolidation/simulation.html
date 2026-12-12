@@ -1,69 +1,84 @@
 {% extends "base.html" %}
 {% block title %}Simulación de consolidación{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/consolidacion">Consolidación</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Simulación</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Simulación de consolidación</h1>
-    <p class="text-muted">{{ cliente }} · {{ loans_count }} préstamos</p>
+    <p class="page-head__meta">
+      <span>{{ cliente }} · {{ loans_count }} préstamos seleccionados</span>
+      {% if is_beneficial %}
+      <span class="badge badge--success">Consolidación beneficiosa</span>
+      {% else %}
+      <span class="badge badge--warning">Revisar condiciones</span>
+      {% endif %}
+    </p>
   </div>
-  <a class="button button--secondary back-link" href="/consolidacion?cliente={{ cliente | urlpath }}">Volver</a>
+  <a class="button button--secondary back-link" href="/consolidacion?cliente={{ cliente | urlpath }}">Modificar parámetros</a>
 </div>
 
-<section class="metric-grid" aria-label="Resultado de la simulación">
-  <article class="metric">
-    <h2 class="metric__label">Capital pendiente</h2>
-    <p class="metric__value">${{ capital_pending | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Total a consolidar</h2>
-    <p class="metric__value">${{ total_pending | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Tasa media actual</h2>
-    <p class="metric__value">{{ current_average_rate }} %</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Nueva tasa</h2>
-    <p class="metric__value">{{ new_rate }} %</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Cuota estimada actual</h2>
-    <p class="metric__value">${{ current_estimate | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Coste nuevo</h2>
-    <p class="metric__value">${{ new_cost | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Ahorro estimado</h2>
-    <p class="metric__value">${{ estimated_saving | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">¿Beneficiosa?</h2>
-    <p class="metric__value">{{ "Sí" if is_beneficial else "No" }}</p>
-  </article>
-</section>
+<div class="stack">
+  <div class="compare-grid">
+    <section class="compare-card" aria-labelledby="cur-title">
+      <div class="compare-card__title">
+        <h2 id="cur-title">Situación actual</h2>
+        <span class="badge">{{ loans_count }} obligaciones</span>
+      </div>
+      <dl class="detail-list">
+        <div><dt>Capital pendiente</dt><dd>${{ capital_pending | money }}</dd></div>
+        <div><dt>Total a consolidar</dt><dd><strong>${{ total_pending | money }}</strong></dd></div>
+        <div><dt>Tasa media actual</dt><dd>{{ current_average_rate }} % mensual</dd></div>
+        <div><dt>Costo estimado actual</dt><dd>${{ current_estimate | money }}</dd></div>
+      </dl>
+    </section>
 
-{% if new_installment %}
-<p class="text-muted">Nueva cuota estimada: <strong>${{ new_installment | money }}</strong></p>
-{% endif %}
-
-<form method="post" action="/consolidacion/ejecutar" class="panel form">
-  <h2>Confirmar consolidación</h2>
-  <p class="text-muted">
-    Esta operación cierra los préstamos seleccionados y crea uno nuevo. Es
-    reversible desde el historial.
-  </p>
-  <input type="hidden" name="cliente" value="{{ cliente }}">
-  <input type="hidden" name="ids" value="{{ ids }}">
-  <input type="hidden" name="tasa" value="{{ tasa }}">
-  <input type="hidden" name="cuotas" value="{{ cuotas }}">
-  <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
-  <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
-  <input type="hidden" name="observaciones" value="{{ observaciones }}">
-  <div class="form-actions">
-    <a class="button button--secondary" href="/consolidacion?cliente={{ cliente | urlpath }}">Cancelar</a>
-    <button class="button button--primary" type="submit">Ejecutar consolidación</button>
+    <section class="compare-card compare-card--projected" aria-labelledby="new-title">
+      <div class="compare-card__title">
+        <h2 id="new-title">Consolidación proyectada</h2>
+        <span class="badge badge--accent">1 obligación</span>
+      </div>
+      <dl class="detail-list">
+        <div><dt>Nueva tasa mensual</dt><dd><strong>{{ new_rate }} %</strong></dd></div>
+        <div><dt>Costo nuevo estimado</dt><dd>${{ new_cost | money }}</dd></div>
+        {% if new_installment %}
+        <div><dt>Nueva cuota estimada</dt><dd><strong>${{ new_installment | money }}</strong></dd></div>
+        {% endif %}
+        <div>
+          <dt>Ahorro estimado</dt>
+          <dd class="{{ 'text-success' if is_beneficial else 'text-warning' }}"><strong>${{ estimated_saving | money }}</strong></dd>
+        </div>
+      </dl>
+    </section>
   </div>
-</form>
+
+  <form method="post" action="/consolidacion/ejecutar" class="panel form">
+    <div class="panel__head">
+      <h2>Confirmar consolidación</h2>
+    </div>
+    <p class="text-muted">
+      Esta operación cerrará los {{ loans_count }} préstamos seleccionados con estado «consolidado» y creará una única obligación nueva. Es reversible desde el historial mientras no registre abonos.
+    </p>
+    <input type="hidden" name="cliente" value="{{ cliente }}">
+    <input type="hidden" name="ids" value="{{ ids }}">
+    <input type="hidden" name="tasa" value="{{ tasa }}">
+    <input type="hidden" name="cuotas" value="{{ cuotas }}">
+    <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
+    <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
+    <input type="hidden" name="observaciones" value="{{ observaciones }}">
+    <div class="form-actions">
+      <a class="button button--secondary" href="/consolidacion?cliente={{ cliente | urlpath }}">Cancelar</a>
+      <button class="button button--primary" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+        <span>Ejecutar consolidación</span>
+      </button>
+    </div>
+  </form>
+</div>
 {% endblock %}

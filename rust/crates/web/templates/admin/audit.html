@@ -1,50 +1,85 @@
 {% extends "base.html" %}
-{% block title %}Auditoría{% endblock %}
+{% block title %}Auditoría · Administración{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Auditoría</h1>
-    <p class="text-muted">Últimos eventos registrados por el sistema.</p>
+  <div class="page-head__copy">
+    <h1>Registro de auditoría</h1>
+    <p class="page-head__meta">Trazabilidad completa de eventos financieros y administrativos.</p>
   </div>
-  <a class="button button--secondary back-link" href="/admin">Volver</a>
+  <div class="form-actions">
+    <a class="button button--secondary" href="/admin/auditoria/exportar.csv{% if accion %}?accion={{ accion | urlpath }}{% endif %}">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+      <span>Exportar CSV</span>
+    </a>
+    <form class="inline-form" method="post" action="/admin/auditoria/limpiar"
+          data-confirm="¿Eliminar los eventos de auditoría de más de 90 días?">
+      <button class="button button--danger-outline" type="submit">Limpiar &gt; 90 días</button>
+    </form>
+  </div>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+<nav class="subnav" aria-label="Secciones de administración">
+  <a class="subnav__link" href="/admin">Resumen</a>
+  <a class="subnav__link" href="/admin/usuarios">Usuarios</a>
+  <a class="subnav__link" href="/admin/sesiones">Sesiones</a>
+  <a class="subnav__link" href="/admin/auditoria" aria-current="page">Auditoría</a>
+  <a class="subnav__link" href="/admin/backups">Backups</a>
+  <a class="subnav__link" href="/admin/sistema">Sistema</a>
+</nav>
 
-<form class="filters" method="get" action="/admin/auditoria" role="search">
-  <div class="field">
-    <label class="field__label" for="accion">Acción</label>
-    <input class="input" id="accion" name="accion" type="search" value="{{ accion }}"
-           placeholder="p. ej. PRESTAMO_ANULADO">
+<div class="stack">
+  {% if ok %}
+  <div class="alert alert--success" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
   </div>
-  <button class="button button--secondary" type="submit">Filtrar</button>
-  <a class="button button--secondary" href="/admin/auditoria/exportar.csv{% if accion %}?accion={{ accion | urlpath }}{% endif %}">Exportar CSV</a>
-</form>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
 
-<form method="post" action="/admin/auditoria/limpiar" class="form-actions"
-      data-confirm="¿Eliminar los eventos de auditoría de más de 90 días?">
-  <button class="button button--danger" type="submit">Limpiar eventos antiguos</button>
-</form>
+  <form class="filters filters--search" method="get" action="/admin/auditoria" role="search">
+    <div class="field">
+      <label class="field__label" for="accion">Filtrar por código de acción</label>
+      <input class="input" id="accion" name="accion" type="search" value="{{ accion }}"
+             placeholder="p. ej. PRESTAMO_ANULADO, LOGIN…">
+    </div>
+    <button class="button button--secondary" type="submit">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-filter"/></svg>
+      <span>Filtrar</span>
+    </button>
+    {% if accion %}<a class="button button--secondary" href="/admin/auditoria">Limpiar</a>{% endif %}
+  </form>
 
-{% if entries %}
-<div class="table-wrapper" tabindex="0" role="region" aria-label="Eventos de auditoría">
-  <table class="table">
-    <thead>
-      <tr><th>Fecha</th><th>Acción</th><th>Detalle</th></tr>
-    </thead>
-    <tbody>
-      {% for entry in entries %}
-      <tr>
-        <td>{{ entry.date }}</td>
-        <td><span class="badge">{{ entry.action }}</span></td>
-        <td class="cell-notes">{{ entry.detail }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% if entries %}
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Eventos de auditoría">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Fecha y hora</th>
+          <th>Acción</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td class="mono">{{ entry.date }}</td>
+          <td><span class="badge">{{ entry.action }}</span></td>
+          <td class="cell-notes">{{ entry.detail }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-file"/></svg>
+    <p>No hay eventos de auditoría con ese filtro.</p>
+  </div>
+  {% endif %}
 </div>
-{% else %}
-<p class="empty-state">No hay eventos de auditoría con ese filtro.</p>
-{% endif %}
 {% endblock %}

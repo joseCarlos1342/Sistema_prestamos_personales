@@ -1,54 +1,74 @@
 {% extends "base.html" %}
 {% block title %}Activar 2FA{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/cuenta/2fa">Seguridad (2FA)</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Configuración</span>
+</nav>
+
 <div class="page-head">
-  <div>
-    <h1>Activar 2FA</h1>
-    <p class="text-muted">Escanea o introduce el secreto en tu app autenticadora.</p>
+  <div class="page-head__copy">
+    <h1>Activar verificación en dos pasos</h1>
+    <p class="page-head__meta">Vincula tu app autenticadora, resguarda los códigos de respaldo y confirma el primer código.</p>
   </div>
 </div>
 
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
-<section class="panel" aria-labelledby="setup-title">
-  <h2 id="setup-title">1 · Añade la cuenta a tu app</h2>
-  <p>Escanea este código con tu app autenticadora (Google Authenticator, Aegis, 1Password…):</p>
-  <div class="qr-box">{{ qr_svg | safe }}</div>
-  <dl class="detail-list">
-    <div><dt>Secreto</dt><dd><code class="mono">{{ secret }}</code></dd></div>
-    <div><dt>URI</dt><dd class="wrap-anywhere"><code class="mono">{{ uri }}</code></dd></div>
-  </dl>
-  <details>
-    <summary>¿No puedes escanear?</summary>
-    <p class="text-muted">
-      Introduce el secreto base32 manualmente en la app o pega la URI
-      <code>otpauth://</code>.
-    </p>
-  </details>
-</section>
+<div class="stack">
+  <div class="split">
+    <section class="panel" aria-labelledby="setup-title">
+      <div class="panel__head">
+        <h2 id="setup-title">Paso 1 · Escanea el código QR</h2>
+      </div>
+      <div class="stack stack--sm">
+        <p class="text-muted">Usa Google Authenticator, Aegis, 1Password o tu autenticador preferido:</p>
+        <div class="qr-box">{{ qr_svg | safe }}</div>
+        <details>
+          <summary>Introducir clave manualmente</summary>
+          <dl class="detail-list">
+            <div><dt>Secreto</dt><dd><code class="mono">{{ secret }}</code></dd></div>
+            <div><dt>URI</dt><dd class="wrap-anywhere"><code class="mono">{{ uri }}</code></dd></div>
+          </dl>
+        </details>
+      </div>
+    </section>
 
-<section class="panel" aria-labelledby="codes-title">
-  <h2 id="codes-title">2 · Guarda tus códigos de respaldo</h2>
-  <p class="text-muted">
-    Se muestran una sola vez. Cada código sirve un único uso si pierdes el acceso
-    a la app.
-  </p>
-  <ul class="code-grid" aria-label="Códigos de respaldo">
-    {% for code in backup_codes %}
-    <li><code class="mono">{{ code }}</code></li>
-    {% endfor %}
-  </ul>
-</section>
+    <div class="stack">
+      <section class="panel" aria-labelledby="codes-title">
+        <div class="panel__head">
+          <h2 id="codes-title">Paso 2 · Guarda los códigos de respaldo</h2>
+        </div>
+        <p class="text-muted">Se muestran una sola vez. Cada código permite un acceso de emergencia si pierdes tu dispositivo.</p>
+        <ul class="code-grid" aria-label="Códigos de respaldo">
+          {% for code in backup_codes %}
+          <li><code class="mono">{{ code }}</code></li>
+          {% endfor %}
+        </ul>
+      </section>
 
-<section class="panel" aria-labelledby="confirm-title">
-  <h2 id="confirm-title">3 · Confirma el primer código</h2>
-  <form method="post" action="/cuenta/2fa/confirmar" class="form">
-    <div class="field">
-      <label class="field__label" for="code">Código de 6 dígitos</label>
-      <input class="input" id="code" name="code" type="text" inputmode="numeric"
-             autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}">
+      <section class="panel" aria-labelledby="confirm-title">
+        <div class="panel__head">
+          <h2 id="confirm-title">Paso 3 · Confirma el primer código</h2>
+        </div>
+        <form method="post" action="/cuenta/2fa/confirmar" class="form">
+          <div class="field">
+            <label class="field__label" for="code">Código temporal de 6 dígitos</label>
+            <input class="input mono" id="code" name="code" type="text" inputmode="numeric"
+                   autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+          </div>
+          <button class="button button--primary button--block" type="submit">Confirmar y activar 2FA</button>
+        </form>
+      </section>
     </div>
-    <button class="button button--primary" type="submit">Activar 2FA</button>
-  </form>
-</section>
+  </div>
+</div>
 {% endblock %}

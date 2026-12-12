@@ -1,70 +1,100 @@
 {% extends "base.html" %}
-{% block title %}Backups{% endblock %}
+{% block title %}Backups · Administración{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Backups</h1>
-    <p class="text-muted">Copias cifradas en <code class="mono">{{ dir }}</code></p>
+  <div class="page-head__copy">
+    <h1>Backups cifrados</h1>
+    <p class="page-head__meta">Directorio de respaldo: <code class="mono">{{ dir }}</code></p>
   </div>
-  <a class="button button--secondary back-link" href="/admin">Volver</a>
+  <div class="form-actions">
+    <form class="inline-form" method="post" action="/admin/backups/crear">
+      <button class="button button--primary" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-database"/></svg>
+        <span>Crear backup ahora</span>
+      </button>
+    </form>
+  </div>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+<nav class="subnav" aria-label="Secciones de administración">
+  <a class="subnav__link" href="/admin">Resumen</a>
+  <a class="subnav__link" href="/admin/usuarios">Usuarios</a>
+  <a class="subnav__link" href="/admin/sesiones">Sesiones</a>
+  <a class="subnav__link" href="/admin/auditoria">Auditoría</a>
+  <a class="subnav__link" href="/admin/backups" aria-current="page">Backups</a>
+  <a class="subnav__link" href="/admin/sistema">Sistema</a>
+</nav>
 
-<section class="panel" aria-labelledby="create-title">
-  <h2 id="create-title">Crear backup</h2>
-  <p class="text-muted">
-    Copia online de la base de datos, cifrada con el mismo formato que el CLI.
-  </p>
-  <form method="post" action="/admin/backups/crear">
-    <button class="button button--primary" type="submit">Crear backup ahora</button>
-  </form>
-</section>
-
-<section class="panel" aria-labelledby="list-title">
-  <h2 id="list-title">Backups existentes</h2>
-  {% if entries %}
-  <div class="table-wrapper" tabindex="0" role="region" aria-label="Backups existentes">
-    <table class="table">
-      <thead>
-        <tr><th>Archivo</th><th>Fecha</th><th>Tamaño</th><th>Registros</th><th>Acciones</th></tr>
-      </thead>
-      <tbody>
-        {% for entry in entries %}
-        <tr>
-          <td class="mono">{{ entry.filename }}</td>
-          <td>{{ entry.date }}</td>
-          <td>{{ entry.size }} B</td>
-          <td>{{ entry.records if entry.records is not none else "—" }}</td>
-          <td>
-            <div class="form-actions">
-              <a class="button button--secondary button--small"
-                 href="/admin/backups/{{ entry.filename }}/descargar"
-                 aria-label="Descargar el backup {{ entry.filename }}">Descargar</a>
-              <form method="post" action="/admin/backups/{{ entry.filename }}/verificar">
-                <button class="button button--secondary button--small" type="submit"
-                        aria-label="Verificar el backup {{ entry.filename }}">Verificar</button>
-              </form>
-              <form method="post" action="/admin/backups/{{ entry.filename }}/eliminar"
-                    data-confirm="¿Eliminar el backup {{ entry.filename }}?">
-                <button class="button button--danger button--small" type="submit"
-                        aria-label="Eliminar el backup {{ entry.filename }}">Eliminar</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<div class="stack">
+  {% if ok %}
+  <div class="alert alert--success" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
   </div>
-  {% else %}
-  <p class="empty-state">No hay backups todavía.</p>
   {% endif %}
-  <p class="text-muted">
-    Restaurar un backup requiere detener el servicio y usar
-    <code class="mono">loan-cli backup restore</code>: sobrescribir la base de
-    datos en caliente podría corromperla.
-  </p>
-</section>
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  <section class="panel panel--flush" aria-labelledby="list-title">
+    <div class="panel__head">
+      <h2 id="list-title">Copias de seguridad existentes</h2>
+      <span class="badge">{{ entries | length }} archivo(s)</span>
+    </div>
+    {% if entries %}
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Backups existentes">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Archivo</th>
+            <th>Fecha</th>
+            <th class="num">Tamaño</th>
+            <th class="num">Registros</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in entries %}
+          <tr>
+            <td class="mono">{{ entry.filename }}</td>
+            <td class="mono">{{ entry.date }}</td>
+            <td class="num">{{ entry.size }} B</td>
+            <td class="num">{{ entry.records if entry.records is not none else "—" }}</td>
+            <td>
+              <div class="cell-actions">
+                <a class="button button--secondary button--small"
+                   href="/admin/backups/{{ entry.filename }}/descargar"
+                   aria-label="Descargar el backup {{ entry.filename }}">Descargar</a>
+                <form class="inline-form" method="post" action="/admin/backups/{{ entry.filename }}/verificar">
+                  <button class="button button--secondary button--small" type="submit"
+                          aria-label="Verificar el backup {{ entry.filename }}">Verificar</button>
+                </form>
+                <form class="inline-form" method="post" action="/admin/backups/{{ entry.filename }}/eliminar"
+                      data-confirm="¿Eliminar el backup {{ entry.filename }}?">
+                  <button class="button button--danger-outline button--small" type="submit"
+                          aria-label="Eliminar el backup {{ entry.filename }}">Eliminar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="panel">
+      <div class="empty-state">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-database"/></svg>
+        <p>No hay backups todavía.</p>
+      </div>
+    </div>
+    {% endif %}
+    <div class="panel__foot">
+      <span>Restaurar un backup requiere detener el servicio y ejecutar <code class="mono">loan-cli backup restore</code>.</span>
+    </div>
+  </section>
+</div>
 {% endblock %}
