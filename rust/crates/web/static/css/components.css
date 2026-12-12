@@ -1458,6 +1458,38 @@ a.chip:hover {
   }
 }
 
+/* ------------------------- Huellas registradas ------------------------ */
+/* En pantallas estrechas el formulario de eliminación baja debajo del
+   nombre en vez de comprimir la información de la huella. */
+.passkey-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.passkey-row > div {
+  grid-area: auto;
+}
+
+.passkey-row .form--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.passkey-row .field {
+  flex: 1 1 220px;
+}
+
+@media (min-width: 1024px) {
+  .passkey-row {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 0.62fr);
+    align-items: end;
+  }
+}
+
 /* --------------------- Enlaces con semántica de botón ------------------ */
 /* Acciones secundarias con aspecto de enlace (p. ej. cerrar sesión en la
    pantalla de bloqueo), manteniendo semántica de botón real. */
