@@ -53,6 +53,9 @@ IMPLEMENTED · VISUALLY_VERIFIED · FUNCTIONALLY_VERIFIED · COMPLETED · BLOCKE
 - Directorio de clientes con filas más separadas.
 - Flujo de caja con mayor ritmo vertical entre secciones.
 - Corregido el cierre accidental de las secciones del menú al abrirlo.
+- Movimiento tipo app nativa: View Transitions entre documentos (contenido
+  animado, chrome fijo), hojas y acordeones con curva iOS, feedback táctil y
+  capturas deterministas con `prefers-reduced-motion` emulado.
 
 ## Pendientes conocidos
 

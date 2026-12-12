@@ -112,6 +112,21 @@ bloque de saldo usa verde papel; en tema oscuro ambos son de tinta.
 - **Estados**: `.alert`, `.empty-state`, `.offline-banner`, `aria-busy` en
   botones y `[hidden]` siempre efectivo.
 
+## Movimiento
+
+- **Transiciones entre páginas**: View Transitions entre documentos
+  (`@view-transition { navigation: auto }`). El contenido (`.app-main`) entra
+  con un desplazamiento corto y fundido (260 ms, `cubic-bezier(0.22, 1, 0.36, 1)`)
+  y sale en 140 ms; la cabecera y la barra lateral conservan su nombre de
+  transición y no se mueven. Sin soporte, la navegación es instantánea.
+- **Hojas y acordeones**: curva tipo iOS `cubic-bezier(0.32, 0.72, 0, 1)`,
+  320 ms para la hoja inferior y 260 ms para secciones plegables
+  (`::details-content` + `interpolate-size`, mejora progresiva).
+- **Feedback táctil**: escala 0.96–0.99 al presionar, indicador de destino que
+  se despliega, sin resaltado azul del navegador (`touch-action: manipulation`).
+- Todo el movimiento se anula con `prefers-reduced-motion: reduce`; las
+  capturas de regresión se toman con esa preferencia emulada.
+
 ## Patrones de página
 
 - **Dashboard**: hero de saldo → acciones rápidas → libro de cartera y

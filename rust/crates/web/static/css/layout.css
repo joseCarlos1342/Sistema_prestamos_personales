@@ -489,18 +489,6 @@
   color: var(--color-accent);
 }
 
-.bottom-nav__item[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 20px;
-  height: 2px;
-  transform: translateX(-50%);
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-}
-
 .bottom-nav__item:active {
   transform: scale(0.96);
 }
@@ -726,7 +714,7 @@
     max-height: min(80vh, 720px);
     z-index: var(--z-bottom-nav);
     padding-bottom: var(--space-4);
-    animation: menu-slide-up var(--duration-normal) var(--ease-standard);
+    animation: menu-slide-up 320ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   .menu-details--bottom[open] .menu-backdrop {
@@ -742,11 +730,45 @@
 
 @keyframes menu-slide-up {
   from {
-    transform: translateY(14px);
+    transform: translateY(24px);
+    opacity: 0.4;
   }
   to {
     transform: none;
+    opacity: 1;
   }
+}
+
+/* Apertura y cierre animados de secciones plegables (mejora progresiva:
+   los navegadores sin soporte las muestran y ocultan al instante). */
+:root {
+  interpolate-size: allow-keywords;
+}
+
+.menu-section::details-content,
+.danger-zone::details-content,
+details:not(.menu-details):not(.menu-section):not(.danger-zone)::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    content-visibility 260ms allow-discrete;
+}
+
+details[open]::details-content {
+  block-size: auto;
+}
+
+.menu-section__chevron {
+  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.menu-sheet__link:active,
+.menu-section__summary:active,
+.nav-link:active,
+.quick-action:active,
+.admin-card:active {
+  transform: scale(0.99);
 }
 
 @keyframes menu-fade-in {
@@ -771,4 +793,124 @@
   .brand__name {
     display: none;
   }
+}
+
+/* ==========================================================================
+   Movimiento: transiciones entre documentos y microinteracciones
+   ========================================================================== */
+
+/* Transición de página tipo app nativa (View Transitions entre documentos).
+   Sin soporte, la navegación sigue siendo instantánea y normal. */
+@view-transition {
+  navigation: auto;
+}
+
+.app-header {
+  view-transition-name: app-header;
+}
+
+.sidebar {
+  view-transition-name: app-sidebar;
+}
+
+.app-main {
+  view-transition-name: app-main;
+}
+
+::view-transition-old(root) {
+  animation-duration: 140ms;
+}
+
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+::view-transition-old(app-main) {
+  animation: 140ms var(--ease-standard) both vt-main-out;
+}
+
+::view-transition-new(app-main) {
+  animation: 260ms cubic-bezier(0.22, 1, 0.36, 1) both vt-main-in;
+}
+
+/* El chrome persistente no se mueve entre páginas. */
+::view-transition-old(app-header),
+::view-transition-new(app-header),
+::view-transition-old(app-sidebar),
+::view-transition-new(app-sidebar) {
+  animation: none;
+}
+
+@keyframes vt-main-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes vt-main-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* La entrada animada de la vista solo aplica sin View Transitions: con ellas
+   habría dos animaciones superpuestas. */
+@supports at-rule(@view-transition) {
+  .app-main {
+    animation: none;
+  }
+}
+
+/* Respuesta táctil inmediata y sin resaltado azul del navegador. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+summary,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
+/* Cambio de tema con transición corta de color. */
+body {
+  transition:
+    background-color var(--duration-normal) var(--ease-standard),
+    color var(--duration-normal) var(--ease-standard);
+}
+
+/* Indicador de destino activo: aparece con un pequeño despliegue. */
+.bottom-nav__item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 20px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  transform: translateX(-50%) scaleX(0);
+  opacity: 0;
+  transition:
+    transform var(--duration-normal) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.bottom-nav__item[aria-current="page"]::after {
+  transform: translateX(-50%) scaleX(1);
+  opacity: 1;
 }

@@ -157,6 +157,10 @@ try {
   }
 
   const page = await browser.newPage();
+  // Capturas deterministas: sin animaciones de entrada ni transiciones.
+  await page.emulateMediaFeatures([
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ]);
   if (THEME === "dark") {
     await page.evaluateOnNewDocument(() => {
       try { localStorage.setItem("theme", "dark"); } catch { /* sin almacenamiento */ }
