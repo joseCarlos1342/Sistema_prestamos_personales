@@ -169,6 +169,13 @@ pub async fn delete_movement(
     })
 }
 
+/// GET /flujo_caja/alertas y GET /flujo_caja/configuracion: el sistema
+/// original tenía páginas separadas; en el rediseño ambos contenidos viven en
+/// `/flujo_caja`. Se redirige para no romper enlaces antiguos (PAR-01).
+pub async fn redirect_to_index() -> Redirect {
+    Redirect::to("/flujo_caja")
+}
+
 /// POST /flujo_caja/alertas/{id}/leer
 pub async fn mark_alert(
     State(state): State<AppState>,
