@@ -5,6 +5,11 @@
 - Worktree: `../Sistema_prestamos_personales-pdf-reports`
 - Rama: `feature/rust-professional-pdf-reports`
 - Base: `migration/full-rust` en `b06973b28e28c3670a549658cd75d0e19533cbff`
+- Al cerrar el trabajo la rama base ya estaba en `0af8eab`: avanzó con
+  correcciones financieras y de web durante la tarea. **Antes de integrar hay
+  que rebasar sobre la base actual y volver a validar**: un cambio en las
+  reglas de saldo/mora altera las cifras de todos los documentos a la vez
+  (es deseable, pero debe revisarse).
 - No se ejecutaron merges, rebases, cherry-picks, pushes ni despliegues.
 - El worktree y la rama se conservan para revisión.
 - Los otros worktrees (auditoría y `design/rust-impeccable-redesign`) no se
