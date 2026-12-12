@@ -1,88 +1,45 @@
-{# Menú completo de navegación agrupado por tarea en secciones plegables
-   (details/summary, sin JavaScript). La sección que contiene la página actual
-   queda abierta. Se incluye desde la cabecera (escritorio) y la barra inferior
-   (móvil); `menu_scope` (header/bottom) evita IDs duplicados. #}
-{% set ops_pages = ["/prestamos/nuevo", "/abonar", "/prestamos/simulador", "/consolidacion", "/refinanciamiento"] %}
-{% set consult_pages = ["/prestamos", "/clientes", "/riesgo", "/flujo_caja", "/flujo_caja/detallado", "/flujo_caja/analizar_prestamo", "/calendario", "/alertas", "/buscar"] %}
-{% set admin_pages = ["/admin", "/admin/usuarios", "/admin/sesiones", "/admin/auditoria", "/admin/backups", "/admin/sistema"] %}
-{% set account_pages = ["/cuenta/2fa", "/cuenta/huella", "/cuenta/password"] %}
+{# Hoja del menú completo en móvil: búsqueda, acciones rápidas y todos los
+   destinos agrupados por tarea (sin JavaScript: details/summary + backdrop).
+   `menu_scope` evita IDs duplicados si se incluye más de una vez. #}
 <div class="menu-backdrop"></div>
 <div class="menu-sheet">
   <div class="menu-sheet__handle" aria-hidden="true"></div>
+  <div class="menu-sheet__head">
+    <p class="menu-sheet__title">Menú</p>
+  </div>
+
   <form class="menu-sheet__search" method="get" action="/buscar" role="search">
     <label class="visually-hidden" for="menu-q-{{ menu_scope }}">Buscar clientes o préstamos</label>
     <input class="input" id="menu-q-{{ menu_scope }}" name="q" type="search"
            placeholder="Buscar cliente o préstamo…" autocomplete="off">
-    <button class="button button--secondary" type="submit">Buscar</button>
+    <button class="button button--secondary" type="submit">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+      Buscar
+    </button>
   </form>
 
+  <div class="menu-sheet__quick">
+    <a class="button button--primary" href="/prestamos/nuevo">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+      Nuevo préstamo
+    </a>
+    <a class="button button--secondary" href="/abonar">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+      Abonar
+    </a>
+  </div>
+
   <div class="menu-sheet__grid">
-    <details class="menu-section" {% if current in ops_pages %}open{% endif %}>
-      <summary class="menu-section__summary">
-        <span id="menu-ops-{{ menu_scope }}" class="menu-section__title">Operaciones</span>
-        {% if current in ops_pages %}<span class="menu-section__dot" aria-hidden="true"></span>{% endif %}
-        <svg class="icon menu-section__chevron" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
-      </summary>
-      <div class="menu-section__body">
-        <a class="menu-sheet__link" href="/prestamos/nuevo" {% if current == "/prestamos/nuevo" %}aria-current="page"{% endif %}>Nuevo préstamo</a>
-        <a class="menu-sheet__link" href="/abonar" {% if current == "/abonar" %}aria-current="page"{% endif %}>Registrar abono</a>
-        <a class="menu-sheet__link" href="/prestamos/simulador" {% if current == "/prestamos/simulador" %}aria-current="page"{% endif %}>Simulador</a>
-        <a class="menu-sheet__link" href="/consolidacion" {% if current == "/consolidacion" %}aria-current="page"{% endif %}>Consolidación</a>
-        <a class="menu-sheet__link" href="/refinanciamiento" {% if current == "/refinanciamiento" %}aria-current="page"{% endif %}>Refinanciamiento</a>
-      </div>
-    </details>
+    {% set nav_scope = "sheet" %}
+    {% include "partials/nav.html" %}
+  </div>
 
-    <details class="menu-section" {% if current in consult_pages %}open{% endif %}>
-      <summary class="menu-section__summary">
-        <span id="menu-consult-{{ menu_scope }}" class="menu-section__title">Consulta</span>
-        {% if current in consult_pages %}<span class="menu-section__dot" aria-hidden="true"></span>{% endif %}
-        <svg class="icon menu-section__chevron" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
-      </summary>
-      <div class="menu-section__body">
-        <a class="menu-sheet__link" href="/prestamos" {% if current == "/prestamos" %}aria-current="page"{% endif %}>Cartera</a>
-        <a class="menu-sheet__link" href="/clientes" {% if current == "/clientes" %}aria-current="page"{% endif %}>Clientes</a>
-        <a class="menu-sheet__link" href="/riesgo" {% if current == "/riesgo" %}aria-current="page"{% endif %}>Riesgo</a>
-        <a class="menu-sheet__link" href="/flujo_caja" {% if current == "/flujo_caja" %}aria-current="page"{% endif %}>Flujo de caja</a>
-        <a class="menu-sheet__link" href="/flujo_caja/detallado">Flujo detallado</a>
-        <a class="menu-sheet__link" href="/flujo_caja/analizar_prestamo">Analizar préstamo</a>
-        <a class="menu-sheet__link" href="/calendario" {% if current == "/calendario" %}aria-current="page"{% endif %}>Calendario</a>
-        <a class="menu-sheet__link" href="/alertas" {% if current == "/alertas" %}aria-current="page"{% endif %}>Alertas</a>
-        <a class="menu-sheet__link" href="/buscar" {% if current == "/buscar" %}aria-current="page"{% endif %}>Búsqueda global</a>
-      </div>
-    </details>
-
-    {% if is_admin %}
-    <details class="menu-section" {% if current in admin_pages %}open{% endif %}>
-      <summary class="menu-section__summary">
-        <span id="menu-admin-{{ menu_scope }}" class="menu-section__title">Administración</span>
-        {% if current in admin_pages %}<span class="menu-section__dot" aria-hidden="true"></span>{% endif %}
-        <svg class="icon menu-section__chevron" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
-      </summary>
-      <div class="menu-section__body">
-        <a class="menu-sheet__link" href="/admin" {% if current == "/admin" %}aria-current="page"{% endif %}>Panel</a>
-        <a class="menu-sheet__link" href="/admin/usuarios">Usuarios</a>
-        <a class="menu-sheet__link" href="/admin/sesiones">Sesiones</a>
-        <a class="menu-sheet__link" href="/admin/auditoria">Auditoría</a>
-        <a class="menu-sheet__link" href="/admin/backups">Backups</a>
-        <a class="menu-sheet__link" href="/admin/sistema">Sistema</a>
-      </div>
-    </details>
-    {% endif %}
-
-    <details class="menu-section" {% if current in account_pages %}open{% endif %}>
-      <summary class="menu-section__summary">
-        <span id="menu-account-{{ menu_scope }}" class="menu-section__title">Cuenta</span>
-        {% if current in account_pages %}<span class="menu-section__dot" aria-hidden="true"></span>{% endif %}
-        <svg class="icon menu-section__chevron" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
-      </summary>
-      <div class="menu-section__body">
-        <a class="menu-sheet__link" href="/cuenta/2fa" {% if current == "/cuenta/2fa" %}aria-current="page"{% endif %}>Seguridad (2FA)</a>
-        <a class="menu-sheet__link" href="/cuenta/huella" {% if current == "/cuenta/huella" %}aria-current="page"{% endif %}>Acceso con huella</a>
-        <a class="menu-sheet__link" href="/cuenta/password">Cambiar contraseña</a>
-        <form method="post" action="/logout">
-          <button class="menu-sheet__link menu-sheet__link--button" type="submit">Cerrar sesión</button>
-        </form>
-      </div>
-    </details>
+  <div class="menu-sheet__theme">
+    <form method="post" action="/logout">
+      <button class="menu-sheet__link menu-sheet__link--button" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-power"/></svg>
+        Cerrar sesión
+      </button>
+    </form>
   </div>
 </div>

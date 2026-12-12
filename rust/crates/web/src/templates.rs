@@ -70,6 +70,7 @@ pub fn environment() -> Environment<'static> {
     register!("admin/system.html");
     register!("components/search_results.html");
     register!("partials/menu_sheet.html");
+    register!("partials/nav.html");
     register!("partials/icons.html");
     register!("components/dashboard_kpis.html");
     register!("risk/panel.html");
@@ -172,20 +173,12 @@ mod tests {
             )
             .unwrap();
         assert!(html.contains("id=\"menu-q-header\""));
-        assert!(html.contains("id=\"menu-ops-header\""));
         assert!(!html.contains("id=\"menu-q\""));
-        // Secciones plegables: en la portada ninguna queda abierta.
-        assert!(html.contains("class=\"menu-section\""));
-        assert!(!html.contains("class=\"menu-section\" open"));
-        // En una página de operaciones esa sección se abre sola.
-        let ops = env
-            .render_str(
-                "{% set menu_scope = \"bottom\" %}{% include \"partials/menu_sheet.html\" %}",
-                json!({ "current": "/abonar", "is_admin": true }),
-            )
-            .unwrap();
-        assert!(ops.contains("class=\"menu-section\" open"));
-        assert!(ops.contains("id=\"menu-ops-bottom\""));
+        // Navegación agrupada: los destinos siguen disponibles en el menú.
+        assert!(html.contains("href=\"/abonar\""));
+        assert!(html.contains("href=\"/admin/auditoria\""));
+        // En la portada, Inicio queda marcado como página actual.
+        assert!(html.contains("href=\"/\" aria-current=\"page\""));
         // Sin rol de administrador la sección de administración no se muestra.
         let plain = env
             .render_str(
@@ -193,7 +186,7 @@ mod tests {
                 json!({ "current": "/", "is_admin": false }),
             )
             .unwrap();
-        assert!(!plain.contains("menu-admin-header"));
+        assert!(!plain.contains("href=\"/admin/usuarios\""));
     }
 
     #[test]

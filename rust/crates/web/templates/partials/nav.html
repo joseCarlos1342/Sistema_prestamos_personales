@@ -1,0 +1,75 @@
+{# Navegación agrupada por tarea. Se incluye desde la barra lateral
+   (nav_scope="sidebar") y desde la hoja del menú móvil (nav_scope="sheet").
+   Un solo origen para todos los destinos; el elemento activo se marca con
+   aria-current. `sheetOnly` reserva enlaces para el menú completo: en la
+   barra lateral se llega a ellos desde su módulo (p. ej. subsecciones de
+   administración desde el panel). #}
+{% set groups = [
+  {
+    "title": "Operación",
+    "links": [
+      {"href": "/", "label": "Inicio"},
+      {"href": "/prestamos", "label": "Cartera"},
+      {"href": "/clientes", "label": "Clientes"},
+      {"href": "/abonar", "label": "Registrar abono"}
+    ]
+  },
+  {
+    "title": "Herramientas",
+    "links": [
+      {"href": "/prestamos/nuevo", "label": "Nuevo préstamo"},
+      {"href": "/prestamos/simulador", "label": "Simulador"},
+      {"href": "/consolidacion", "label": "Consolidación"},
+      {"href": "/refinanciamiento", "label": "Refinanciamiento"}
+    ]
+  },
+  {
+    "title": "Análisis",
+    "links": [
+      {"href": "/riesgo", "label": "Riesgo"},
+      {"href": "/flujo_caja", "label": "Flujo de caja"},
+      {"href": "/calendario", "label": "Calendario"},
+      {"href": "/alertas", "label": "Alertas"},
+      {"href": "/buscar", "label": "Búsqueda global", "sheetOnly": true}
+    ]
+  },
+  {
+    "title": "Administración",
+    "admin": true,
+    "links": [
+      {"href": "/admin", "label": "Panel"},
+      {"href": "/admin/usuarios", "label": "Usuarios", "sheetOnly": true},
+      {"href": "/admin/sesiones", "label": "Sesiones", "sheetOnly": true},
+      {"href": "/admin/auditoria", "label": "Auditoría", "sheetOnly": true},
+      {"href": "/admin/backups", "label": "Backups", "sheetOnly": true},
+      {"href": "/admin/sistema", "label": "Sistema", "sheetOnly": true}
+    ]
+  },
+  {
+    "title": "Cuenta",
+    "links": [
+      {"href": "/cuenta/2fa", "label": "Seguridad (2FA)"},
+      {"href": "/cuenta/huella", "label": "Acceso con huella"},
+      {"href": "/cuenta/password", "label": "Cambiar contraseña", "sheetOnly": true}
+    ]
+  }
+] %}
+{% for group in groups %}
+{% if not group.admin or is_admin %}
+<div class="nav-group">
+  <p class="{{ 'nav-group__title' if nav_scope == 'sidebar' else 'menu-sheet__group-title' }}">{{ group.title }}</p>
+  {% for link in group.links %}
+  {% if nav_scope != "sidebar" or not link.sheetOnly %}
+  {% if nav_scope == "sidebar" %}
+  <a class="nav-link" href="{{ link.href | safe }}" {% if current == link.href %}aria-current="page"{% endif %}>
+    {{ link.label }}
+    {% if current == link.href %}<span class="nav-link__dot" aria-hidden="true"></span>{% endif %}
+  </a>
+  {% else %}
+  <a class="menu-sheet__link" href="{{ link.href | safe }}" {% if current == link.href %}aria-current="page"{% endif %}>{{ link.label }}</a>
+  {% endif %}
+  {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}
