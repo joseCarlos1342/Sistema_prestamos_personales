@@ -17,6 +17,14 @@
 <form method="post" action="/prestamos/simulador" class="form panel">
   <div class="form-row">
     <div class="field">
+      <label class="field__label" for="cliente">Cliente (opcional)</label>
+      <input class="input" id="cliente" name="cliente" type="text" maxlength="120"
+             placeholder="Nombre que aparecerá en la propuesta PDF"
+             value="{{ values.cliente or '' }}">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="field">
       <label class="field__label" for="monto">Monto ($)</label>
       <input class="input" id="monto" name="monto" type="text" inputmode="decimal"
              required placeholder="1000.00" value="{{ values.monto or '' }}">

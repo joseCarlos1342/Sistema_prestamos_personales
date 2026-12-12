@@ -8,12 +8,12 @@ authors.workspace = true
 
 [dependencies]
 chrono = "0.4"
-genpdf = "0.2"
 loan-domain = { version = "0.3.3", path = "../domain" }
 loan-storage = { version = "0.3.3", path = "../storage" }
 printpdf = "0.3"
 rusqlite = { version = "0.43", features = ["bundled", "backup", "functions"] }
 rust_decimal = "1"
+rusttype = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

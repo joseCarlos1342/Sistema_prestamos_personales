@@ -337,6 +337,44 @@ impl<'a> PaymentRepository<'a> {
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
+    /// Abonos más recientes de un conjunto de préstamos (máximo `limit`).
+    ///
+    /// Se consulta por bloques para respetar el límite de variables de SQLite
+    /// y se mezclan los resultados para conservar el orden global.
+    pub fn recent_for_loans(
+        &self,
+        loan_ids: &[i64],
+        limit: i64,
+    ) -> Result<Vec<Payment>, StorageError> {
+        if loan_ids.is_empty() || limit <= 0 {
+            return Ok(Vec::new());
+        }
+        let mut result = Vec::new();
+        for chunk in loan_ids.chunks(900) {
+            let placeholders = vec!["?"; chunk.len()].join(",");
+            let sql = format!(
+                "SELECT {COLUMNS} FROM abonos
+                 WHERE prestamo_id IN ({placeholders})
+                 ORDER BY fecha DESC, id DESC LIMIT ?"
+            );
+            let mut values: Vec<Value> = chunk.iter().map(|id| Value::Integer(*id)).collect();
+            values.push(Value::Integer(limit));
+            let mut stmt = self.conn.prepare(&sql)?;
+            let rows = stmt.query_map(params_from_iter(values), Self::map_row)?;
+            for row in rows {
+                result.push(row?);
+            }
+        }
+        result.sort_by_key(|payment| {
+            (
+                std::cmp::Reverse(payment.date),
+                std::cmp::Reverse(payment.id),
+            )
+        });
+        result.truncate(limit as usize);
+        Ok(result)
+    }
+
     /// Indica si el préstamo tiene algún abono (de cualquier tipo).
     pub fn has_payments(&self, loan_id: i64) -> Result<bool, StorageError> {
         let exists: bool = self.conn.query_row(

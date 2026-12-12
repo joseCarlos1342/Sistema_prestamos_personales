@@ -8,7 +8,8 @@
   </div>
   <div class="form-actions">
     <a class="button button--secondary back-link" href="/clientes">Volver</a>
-    <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/estado.pdf">Informe PDF</a>
+    <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/estado.pdf">Resumen para el cliente (PDF)</a>
+    {% if is_admin %}<a class="button button--secondary" href="/admin/clientes/{{ name | urlpath }}/informe.pdf">Informe interno (PDF)</a>{% endif %}
   </div>
 </div>
 

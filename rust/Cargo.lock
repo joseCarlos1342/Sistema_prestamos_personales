@@ -461,17 +461,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bstr"
-version = "1.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
-dependencies = [
- "memchr",
- "regex-automata",
- "serde_core",
-]
-
-[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -970,17 +959,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "derive_more"
-version = "0.99.20"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6edb4b64a43d977b8e99788fe3a04d483834fba1215a7e02caa415b626497f7f"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1342,18 +1320,6 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
-]
-
-[[package]]
-name = "genpdf"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a1c422344482708cb32db843cf3f55f27918cd24fec7b505bde895a1e8702c34"
-dependencies = [
- "derive_more",
- "lopdf 0.26.0",
- "printpdf",
- "rusttype",
 ]
 
 [[package]]
@@ -2038,13 +2004,13 @@ name = "loan-app"
 version = "0.3.3"
 dependencies = [
  "chrono",
- "genpdf",
  "loan-domain",
  "loan-storage",
  "lopdf 0.42.0",
  "printpdf",
  "rusqlite",
  "rust_decimal",
+ "rusttype",
  "serde",
  "serde_json",
  "tempfile",
@@ -2138,6 +2104,7 @@ dependencies = [
  "loan-backup",
  "loan-domain",
  "loan-storage",
+ "lopdf 0.42.0",
  "minijinja",
  "qrcode",
  "rand 0.9.5",
@@ -2171,7 +2138,6 @@ version = "0.26.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b49a0272112719d0037ab63d4bb67f73ba659e1e90bc38f235f163a457ac16f3"
 dependencies = [
- "chrono",
  "dtoa",
  "encoding",
  "flate2",
@@ -2179,7 +2145,6 @@ dependencies = [
  "linked-hash-map",
  "log",
  "lzw",
- "pom",
  "time 0.2.27",
 ]
 
@@ -2657,15 +2622,6 @@ dependencies = [
  "cpubits",
  "cpufeatures 0.3.1",
  "universal-hash",
-]
-
-[[package]]
-name = "pom"
-version = "3.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c972d8f86e943ad532d0b04e8965a749ad1d18bb981a9c7b3ae72fe7fd7744b"
-dependencies = [
- "bstr",
 ]
 
 [[package]]

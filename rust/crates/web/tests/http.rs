@@ -5045,3 +5045,221 @@ async fn passkey_unlock_without_valid_credentials_is_rejected() {
     .await;
     assert!(response.status().is_client_error());
 }
+
+// ---------------------------------------------------------------------------
+// Muestras PDF para inspección visual
+// ---------------------------------------------------------------------------
+
+/// Guarda una muestra PDF si `PDF_SAMPLE_DIR` está definido.
+fn save_sample(dir: Option<&std::path::Path>, name: &str, bytes: &[u8]) {
+    if let Some(dir) = dir {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(name), bytes).unwrap();
+    }
+}
+
+/// Descarga un PDF autenticado y comprueba que es un PDF real.
+async fn pdf_request(router: &axum::Router, request: Request<Body>) -> Vec<u8> {
+    let response = send(router, request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/pdf");
+    assert!(
+        response.headers()[header::CACHE_CONTROL]
+            .to_str()
+            .unwrap()
+            .contains("no-store")
+    );
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap()
+        .to_vec();
+    assert!(bytes.starts_with(b"%PDF"), "no es un PDF");
+    // Todo PDF debe abrirse con un lector/parser válido.
+    let document = lopdf::Document::load_mem(&bytes).expect("PDF parseable");
+    assert!(!document.get_pages().is_empty());
+    bytes
+}
+
+/// Registra un abono por el flujo HTTP real y devuelve su identificador.
+async fn register_payment(
+    router: &axum::Router,
+    state: &AppState,
+    cookie: &str,
+    loan_id: i64,
+    amount: &str,
+    date: &str,
+) -> i64 {
+    let response = send(
+        router,
+        post_form(
+            &format!("/prestamos/{loan_id}/abonos"),
+            &format!("monto={amount}&fecha={date}&observaciones="),
+            Some(cookie),
+        ),
+    )
+    .await;
+    let html = body_text(response).await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("clave de idempotencia")
+        .to_string();
+    let response = send(
+        router,
+        post_form(
+            &format!("/prestamos/{loan_id}/abonos/confirmar"),
+            &format!("monto={amount}&fecha={date}&observaciones=&idempotency_key={key}"),
+            Some(cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let db = state.db.lock().unwrap();
+    db.connection()
+        .query_row("SELECT MAX(id) FROM abonos", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn pdf_samples_are_valid_and_optionally_saved() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+    let today = chrono::Local::now().date_naive();
+    {
+        let db = state.db.lock().unwrap();
+        let repo = loan_storage::client_repo::ClientRepository::new(db.connection());
+        for name in ["Ana Perez", "Beto Gomez", "Carla Ruiz", "Diego Mora"] {
+            repo.get_or_create(name, today).unwrap();
+        }
+    }
+    let loans = [
+        "nombre_cliente=Ana Perez&monto=1000000&interes=3&fecha=2024-01-01&cuotas=10&frecuencia=mensual",
+        "nombre_cliente=Beto Gomez&monto=500000&interes=2.5&fecha=2024-03-15&cuotas=20&frecuencia=quincenal",
+        "nombre_cliente=Carla Ruiz&monto=2000000&interes=4&fecha=2024-01-01",
+        "nombre_cliente=Diego Mora&monto=300000&interes=2&fecha=2024-06-01&cuotas=6",
+    ];
+    for body in loans {
+        let response = send(&router, post_form("/prestamos/nuevo", body, Some(&cookie))).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    }
+    // Préstamo reciente para que la proyección del calendario tenga eventos.
+    let recent_start = today - chrono::Duration::days(40);
+    let recent_payment = today - chrono::Duration::days(20);
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            &format!(
+                "nombre_cliente=Ana Perez&monto=800000&interes=2.5&fecha={recent_start}&cuotas=6&frecuencia=mensual"
+            ),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    register_payment(
+        &router,
+        &state,
+        &cookie,
+        5,
+        "200000",
+        &recent_payment.to_string(),
+    )
+    .await;
+    let first_payment = register_payment(&router, &state, &cookie, 1, "300000", "2024-02-01").await;
+    register_payment(&router, &state, &cookie, 1, "150000", "2024-03-01").await;
+    register_payment(&router, &state, &cookie, 1, "500000", "2024-06-15").await;
+    register_payment(&router, &state, &cookie, 2, "100000", "2024-04-01").await;
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute("UPDATE prestamos SET estado = 'pagado' WHERE id = 4", [])
+            .unwrap();
+    }
+
+    let dir = std::env::var("PDF_SAMPLE_DIR")
+        .ok()
+        .map(std::path::PathBuf::from);
+    let dir = dir.as_deref();
+
+    let pdf = pdf_request(&router, get_with_cookie("/prestamos/1/estado.pdf", &cookie)).await;
+    save_sample(dir, "01-estado-cuenta.pdf", &pdf);
+
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie("/prestamos/1/comprobante.pdf", &cookie),
+    )
+    .await;
+    save_sample(dir, "02-comprobante-ultimo.pdf", &pdf);
+
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie(
+            &format!("/prestamos/1/comprobante.pdf?abono={first_payment}"),
+            &cookie,
+        ),
+    )
+    .await;
+    save_sample(dir, "03-comprobante-historico.pdf", &pdf);
+
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie("/clientes/Ana%20Perez/estado.pdf", &cookie),
+    )
+    .await;
+    save_sample(dir, "04-cliente-externo.pdf", &pdf);
+
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie("/admin/clientes/Ana%20Perez/informe.pdf", &cookie),
+    )
+    .await;
+    save_sample(dir, "05-cliente-interno.pdf", &pdf);
+
+    let pdf = pdf_request(&router, get_with_cookie("/exportar/cartera.pdf", &cookie)).await;
+    save_sample(dir, "06-cartera.pdf", &pdf);
+
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie("/exportar/informe-ejecutivo.pdf", &cookie),
+    )
+    .await;
+    save_sample(dir, "07-informe-ejecutivo.pdf", &pdf);
+
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie("/exportar/informe-economico.pdf", &cookie),
+    )
+    .await;
+    save_sample(dir, "08-informe-economico.pdf", &pdf);
+
+    let pdf = pdf_request(&router, get_with_cookie("/calendario.pdf", &cookie)).await;
+    save_sample(dir, "09-calendario.pdf", &pdf);
+
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/simulador/exportar-pdf",
+            "monto=1500000&interes=3&cuotas=12&frecuencia=mensual&cliente=Ana%20Perez",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/pdf");
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap()
+        .to_vec();
+    assert!(bytes.starts_with(b"%PDF"));
+    save_sample(dir, "10-simulacion.pdf", &bytes);
+
+    // Un abono de otro préstamo no puede servirse desde el comprobante pedido.
+    let response = send(
+        &router,
+        get_with_cookie("/prestamos/1/comprobante.pdf?abono=999999", &cookie),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}

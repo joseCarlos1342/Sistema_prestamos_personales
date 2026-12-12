@@ -6,7 +6,7 @@ use axum::extract::{Form, Path, Query, State};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use loan_app::consolidation_service::{RefinanceInput, RefinancingService};
 use loan_domain::entities::LoanStatus;
-use loan_storage::loan_repo::{LoanFilter, LoanOrder};
+use loan_storage::loan_repo::{LoanFilter, LoanOrder, LoanRepository};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::json;
@@ -363,96 +363,129 @@ pub async fn export_detail(
     Extension(_user): Extension<CurrentUser>,
     Path(id): Path<i64>,
 ) -> Result<Response, WebError> {
-    let item = with_db(&state, move |db| load_refinancing(db.connection(), id))
-        .await?
-        .ok_or(WebError::NotFound)?;
-    let mut report = loan_app::report_service::Report::new(
-        "Comprobante de refinanciamiento",
-        format!(
-            "Cliente: {} · préstamo #{} a #{}",
-            item["client"].as_str().unwrap_or_default(),
-            item["original_id"],
-            item["new_id"]
-        ),
-    );
-    report.generated_at = chrono::Local::now().format("%d/%m/%Y %H:%M").to_string();
-    report.metadata = vec![
-        loan_app::report_service::ReportRow::new(
-            "Fecha",
-            item["date"].as_str().unwrap_or_default(),
-        ),
-        loan_app::report_service::ReportRow::new(
-            "Usuario",
-            item["user"].as_str().unwrap_or_default(),
-        ),
-    ];
+    let today = state.today();
+    let (item, original_rate, new_loan_rate) = with_db(&state, move |db| {
+        let item = load_refinancing(db.connection(), id)?.ok_or(WebError::NotFound)?;
+        let original = item["original_id"].as_i64().and_then(|loan_id| {
+            LoanRepository::new(db.connection())
+                .get(loan_id)
+                .ok()
+                .flatten()
+        });
+        let new_loan = item["new_id"].as_i64().and_then(|loan_id| {
+            LoanRepository::new(db.connection())
+                .get(loan_id)
+                .ok()
+                .flatten()
+        });
+        let _ = today;
+        Ok((
+            item,
+            original.map(|loan| loan.monthly_rate),
+            new_loan.map(|loan| loan.monthly_rate),
+        ))
+    })
+    .await?;
     let money = |key: &str| {
-        let value = item[key]
+        item[key]
             .as_f64()
-            .and_then(Decimal::from_f64_retain)
-            .unwrap_or_default();
-        format!("${}", loan_app::format::format_amount(value))
+            .and_then(loan_domain::money::Money::from_f64_repr)
+            .unwrap_or_default()
     };
-    let percent = |key: &str| {
-        let value = item[key]
-            .as_f64()
-            .and_then(Decimal::from_f64_retain)
-            .unwrap_or_default();
-        format!(
-            "{} %",
-            loan_app::format::format_amount(value * Decimal::ONE_HUNDRED)
+    let rate = |key: &str| {
+        loan_domain::money::Rate::new(
+            item[key]
+                .as_f64()
+                .and_then(Decimal::from_f64_retain)
+                .unwrap_or_default(),
         )
     };
-    report.rows = vec![
-        loan_app::report_service::ReportRow::new("Saldo previo", money("previous_balance")),
-        loan_app::report_service::ReportRow::new("Interés original", money("original_interest")),
-        loan_app::report_service::ReportRow::new("Capital adicional", money("additional")),
-        loan_app::report_service::ReportRow::new("Nuevo capital total", money("new_total")),
-        loan_app::report_service::ReportRow::new("Nueva tasa mensual", percent("new_rate")),
-        loan_app::report_service::ReportRow::new(
-            "Cuotas",
-            item["installments"]
-                .as_i64()
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "—".into()),
-        ),
-        loan_app::report_service::ReportRow::new(
-            "Frecuencia",
+    let document = loan_app::reports::documents::refinancing::RefinancingReceipt {
+        id,
+        date: item["date"].as_str().unwrap_or_default().to_string(),
+        user: item["user"].as_str().unwrap_or("Sistema").to_string(),
+        client: item["client"].as_str().unwrap_or_default().to_string(),
+        original_id: item["original_id"].as_i64().unwrap_or_default(),
+        new_id: item["new_id"].as_i64().unwrap_or_default(),
+        previous_balance: money("previous_balance"),
+        original_interest: money("original_interest"),
+        additional: money("additional"),
+        new_total: money("new_total"),
+        original_rate,
+        new_rate: new_loan_rate.unwrap_or_else(|| rate("new_rate")),
+        installments: item["installments"].as_i64().map(|value| value as u32),
+        frequency: loan_domain::entities::Frequency::from_db(
             item["frequency"].as_str().unwrap_or("mensual"),
         ),
-        loan_app::report_service::ReportRow::new("Ahorro estimado", money("saving")),
-        loan_app::report_service::ReportRow::new(
-            "Observaciones",
-            item["notes"].as_str().unwrap_or_default(),
-        ),
-    ];
-    report.total = Some(loan_app::report_service::ReportRow::new(
-        "Diferencia de tasa",
-        format!(
-            "{} puntos",
-            loan_app::format::format_amount(
-                item["rate_difference"]
-                    .as_f64()
-                    .and_then(Decimal::from_f64_retain)
-                    .unwrap_or_default()
-                    * Decimal::ONE_HUNDRED
-            )
-        ),
-    ));
-    let pdf = loan_app::report_service::render(&report).map_err(WebError::from)?;
-    Ok((
-        [
-            (
-                axum::http::header::CONTENT_TYPE,
-                "application/pdf".to_string(),
-            ),
-            (
-                axum::http::header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"comprobante-refinanciamiento-{id}.pdf\""),
-            ),
-            (axum::http::header::CACHE_CONTROL, "no-store".to_string()),
-        ],
+        saving: money("saving"),
+        rate_difference: rate("rate_difference"),
+        notes: item["notes"].as_str().unwrap_or_default().to_string(),
+        generated_at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
+    };
+    let pdf = loan_app::reports::documents::refinancing::render_receipt(&document)
+        .map_err(WebError::from)?;
+    Ok(crate::routes::report_pages::pdf_response(
         pdf,
-    )
-        .into_response())
+        &format!("comprobante-refinanciamiento-{id}.pdf"),
+    ))
+}
+
+/// POST /refinanciamiento/propuesta.pdf
+///
+/// Genera la propuesta de la simulación actual. No ejecuta la operación: solo
+/// reproduce el cálculo validado por el servidor.
+pub async fn proposal_pdf(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Form(form): Form<RefinanceForm>,
+) -> Result<Response, WebError> {
+    let input = match parse_input(&form) {
+        Ok(input) => input,
+        Err(message) => return Ok(back(&form.cliente, false, &message)),
+    };
+    let installments = input.installments;
+    let include_interest = input.include_interest;
+    let notes = input.notes.clone();
+    let frequency =
+        loan_domain::entities::Frequency::from_db(form.frecuencia.as_deref().unwrap_or("mensual"));
+    let today = state.today();
+    match with_db(&state, move |db| {
+        Ok(RefinancingService::simulate(
+            db.connection(),
+            &input,
+            today,
+        )?)
+    })
+    .await
+    {
+        Ok(simulation) => {
+            let document = loan_app::reports::documents::refinancing::RefinancingProposal {
+                loan_id: simulation.loan_id,
+                client: simulation.client_name,
+                cutoff: today,
+                generated_at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
+                capital: simulation.capital,
+                interest: simulation.interest,
+                total_pending: simulation.total_pending,
+                additional: simulation.additional,
+                new_total: simulation.new_total,
+                current_rate: loan_domain::money::Rate::new(simulation.current_rate),
+                new_rate: loan_domain::money::Rate::new(simulation.new_rate),
+                new_installment: simulation.new_installment,
+                rate_difference: loan_domain::money::Rate::new(simulation.rate_difference),
+                estimated_saving: simulation.estimated_saving,
+                installments,
+                frequency,
+                include_interest,
+                notes,
+            };
+            let pdf = loan_app::reports::documents::refinancing::render_proposal(&document)
+                .map_err(WebError::from)?;
+            Ok(crate::routes::report_pages::pdf_response(
+                pdf,
+                &format!("propuesta-refinanciamiento-{}.pdf", simulation.loan_id),
+            ))
+        }
+        Err(error) => Ok(back(&form.cliente, false, &error.user_message())),
+    }
 }

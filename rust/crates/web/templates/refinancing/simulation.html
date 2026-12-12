@@ -44,6 +44,24 @@
   </article>
 </section>
 
+<form method="post" action="/refinanciamiento/propuesta.pdf" class="panel form">
+  <h2>Propuesta para el cliente</h2>
+  <p class="text-muted">
+    Descarga la simulación como documento informativo. No modifica el préstamo.
+  </p>
+  <input type="hidden" name="prestamo_id" value="{{ prestamo_id }}">
+  <input type="hidden" name="cliente" value="{{ cliente }}">
+  <input type="hidden" name="tasa" value="{{ tasa }}">
+  <input type="hidden" name="cuotas" value="{{ cuotas }}">
+  <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
+  <input type="hidden" name="capital_adicional" value="{{ capital_adicional }}">
+  <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
+  <input type="hidden" name="observaciones" value="{{ observaciones }}">
+  <div class="form-actions">
+    <button class="button button--secondary" type="submit">Descargar propuesta (PDF)</button>
+  </div>
+</form>
+
 <form method="post" action="/refinanciamiento/ejecutar" class="panel form">
   <h2>Confirmar refinanciamiento</h2>
   <p class="text-muted">

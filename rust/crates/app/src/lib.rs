@@ -9,7 +9,7 @@ pub mod format;
 pub mod loan_service;
 pub mod normalization;
 pub mod payment_service;
-pub mod report_service;
+pub mod reports;
 pub mod risk_service;
 pub mod search_service;
 pub mod statistics_service;

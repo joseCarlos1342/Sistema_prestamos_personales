@@ -7,7 +7,6 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use chrono::NaiveDate;
 use loan_app::loan_service::{CreateLoanInput, LoanService};
 use loan_app::payment_service::{PaymentService, RegisterPaymentInput};
-use loan_app::report_service::{Report, ReportRow};
 use loan_domain::amortization::{AmortizationKind, AmortizationRequest};
 use loan_domain::entities::{Frequency, LoanStatus};
 use loan_domain::money::{Money, Rate};
@@ -532,6 +531,9 @@ pub struct SimulationForm {
     pub cuotas: String,
     #[serde(default)]
     pub frecuencia: Option<String>,
+    /// Cliente destinatario (opcional, solo para la propuesta PDF).
+    #[serde(default)]
+    pub cliente: Option<String>,
 }
 
 /// GET /prestamos/simulador
@@ -593,6 +595,7 @@ pub async fn simulate(
                 "interes": form.interes,
                 "cuotas": form.cuotas,
                 "frecuencia": form.frecuencia.clone().unwrap_or_else(|| "mensual".into()),
+                "cliente": form.cliente.clone().unwrap_or_default(),
             },
             "result": {
                 "total": total.to_string(),
@@ -675,41 +678,22 @@ pub async fn simulate_pdf(
         Ok(value) => value,
         Err(message) => return Ok(simulator_error(&state, &form, &message, user.is_admin)),
     };
-    let mut report = Report::new(
-        "Simulación de préstamo",
-        format!(
-            "{} cuotas · frecuencia {}",
-            simulation.installments,
-            simulation.frequency.as_db()
-        ),
-    );
-    report.generated_at = chrono::Local::now().format("%Y-%m-%d %H:%M").to_string();
-    report.metadata = vec![
-        ReportRow::new("Monto", format!("${}", Money::new(simulation.amount))),
-        ReportRow::new(
-            "Tasa mensual",
-            format!("{} %", simulation.percent.normalize()),
-        ),
-        ReportRow::new("Cuotas", simulation.installments.to_string()),
-        ReportRow::new("Frecuencia", simulation.frequency.as_db()),
-    ];
-    for row in &simulation.table {
-        report.rows.push(ReportRow::new(
-            format!("Cuota {} · {}", row.number, row.date),
-            format!(
-                "{} · capital {} · interés {}",
-                row.installment, row.capital, row.interest
-            ),
-        ));
-    }
-    report.total = Some(ReportRow::new(
-        "Total a pagar",
-        format!(
-            "{} (intereses {})",
-            simulation.total, simulation.total_interest
-        ),
-    ));
-    let pdf = loan_app::report_service::render(&report)?;
+    let document = loan_app::reports::documents::simulation::SimulationDocument {
+        client: form
+            .cliente
+            .clone()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+        generated_at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
+        amount: Money::new(simulation.amount),
+        monthly_rate: Rate::new(simulation.percent / Decimal::ONE_HUNDRED),
+        installments: simulation.installments,
+        frequency: simulation.frequency,
+        kind: AmortizationKind::Linear,
+        start: state.today(),
+        rows: simulation.table,
+    };
+    let pdf = loan_app::reports::documents::simulation::render_simulation(&document)?;
     Ok(crate::routes::report_pages::pdf_response(
         pdf,
         "simulacion-prestamo.pdf",
@@ -735,6 +719,7 @@ fn simulator_error(
                 "interes": form.interes,
                 "cuotas": form.cuotas,
                 "frecuencia": form.frecuencia.clone().unwrap_or_else(|| "mensual".into()),
+                "cliente": form.cliente.clone().unwrap_or_default(),
             },
             "result": null,
             "rows": [],

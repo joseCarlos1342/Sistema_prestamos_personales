@@ -9,6 +9,7 @@ pub mod client_pages;
 pub mod consolidation_pages;
 pub mod dashboard;
 pub mod dashboard_pages;
+pub mod export_pages;
 pub mod loan_pages;
 pub mod passkey_pages;
 pub mod pwa;
@@ -171,6 +172,10 @@ pub fn router(state: AppState) -> Router {
             post(refinancing_pages::execute),
         )
         .route(
+            "/refinanciamiento/propuesta.pdf",
+            post(refinancing_pages::proposal_pdf),
+        )
+        .route(
             "/refinanciamiento/historial",
             get(refinancing_pages::history),
         )
@@ -206,6 +211,15 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/exportar/cartera.pdf", get(report_pages::portfolio))
         .route(
+            "/exportar/informe-ejecutivo.pdf",
+            get(export_pages::executive_report),
+        )
+        .route(
+            "/exportar/informe-economico.pdf",
+            get(export_pages::economic_report),
+        )
+        .route("/calendario.pdf", get(export_pages::calendar_report))
+        .route(
             "/clientes/{name}/estado.pdf",
             get(report_pages::client_report),
         )
@@ -231,6 +245,10 @@ pub fn router(state: AppState) -> Router {
             post(admin_pages::revoke_all_sessions),
         )
         .route("/admin/sistema", get(admin_pages::system_info))
+        .route(
+            "/admin/clientes/{name}/informe.pdf",
+            get(report_pages::client_report_internal),
+        )
         .route("/admin/auditoria", get(admin_pages::audit))
         .route("/admin/auditoria/limpiar", post(admin_pages::audit_cleanup))
         .route(

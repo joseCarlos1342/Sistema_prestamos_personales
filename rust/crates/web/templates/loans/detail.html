@@ -156,6 +156,9 @@
           <td>${{ payment.extra | money }}</td>
           <td class="cell-notes">{{ payment.notes }}</td>
           <td>
+            <a class="button button--secondary button--small"
+               href="/prestamos/{{ id }}/comprobante.pdf?abono={{ payment.id }}"
+               aria-label="Comprobante del abono del {{ payment.date }}">Comprobante</a>
             {% if status == "activo" and payment.kind not in ["refinanciamiento", "consolidacion"] %}
             <form method="post" action="/prestamos/{{ id }}/abonos/{{ payment.id }}/eliminar"
                   data-confirm="¿Revertir este abono de ${{ payment.amount | money }}?">
