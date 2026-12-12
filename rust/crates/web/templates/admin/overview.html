@@ -50,11 +50,26 @@
   {% endif %}
 </section>
 
-<nav class="admin-links" aria-label="Secciones de administración">
-  <a class="button button--secondary" href="/admin/usuarios">Usuarios</a>
-  <a class="button button--secondary" href="/admin/sesiones">Sesiones activas</a>
-  <a class="button button--secondary" href="/admin/auditoria">Auditoría</a>
-  <a class="button button--secondary" href="/admin/backups">Backups</a>
-  <a class="button button--secondary" href="/admin/sistema">Sistema</a>
+<nav class="admin-grid" aria-label="Secciones de administración">
+  <a class="admin-card" href="/admin/usuarios">
+    <span class="admin-card__title">Usuarios</span>
+    <span class="admin-card__hint">Altas, roles y estado de acceso</span>
+  </a>
+  <a class="admin-card" href="/admin/sesiones">
+    <span class="admin-card__title">Sesiones activas</span>
+    <span class="admin-card__hint">Dispositivos conectados ahora</span>
+  </a>
+  <a class="admin-card" href="/admin/auditoria">
+    <span class="admin-card__title">Auditoría</span>
+    <span class="admin-card__hint">Eventos y trazabilidad</span>
+  </a>
+  <a class="admin-card" href="/admin/backups">
+    <span class="admin-card__title">Backups</span>
+    <span class="admin-card__hint">Respaldos cifrados y restauración</span>
+  </a>
+  <a class="admin-card" href="/admin/sistema">
+    <span class="admin-card__title">Sistema</span>
+    <span class="admin-card__hint">Versión, salud y configuración</span>
+  </a>
 </nav>
 {% endblock %}

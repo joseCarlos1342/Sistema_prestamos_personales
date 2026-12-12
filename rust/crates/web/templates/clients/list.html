@@ -28,21 +28,25 @@
 </form>
 
 {% if clients %}
-<ul class="card-list" aria-label="Clientes">
-  {% for client in clients %}
-  <li class="loan-card">
-    <div class="loan-card__head">
-      <a class="loan-card__client" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
-      <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else '') }}">{{ client.risk }}</span>
-    </div>
-    <dl class="loan-card__data">
-      <div><dt>Puntaje</dt><dd><strong>{{ client.score }}</strong> · {{ client.level }}</dd></div>
-      <div><dt>Activos / finalizados</dt><dd>{{ client.active_loans }} / {{ client.finished_loans }}</dd></div>
-      <div><dt>Total abonado</dt><dd>${{ client.historical_paid | money }}</dd></div>
-    </dl>
-  </li>
-  {% endfor %}
-</ul>
+<section class="panel" aria-labelledby="clients-title">
+  <div class="panel__head">
+    <h2 id="clients-title">Directorio</h2>
+    <span class="text-muted">{{ clients | length }} cliente(s) · total abonado</span>
+  </div>
+  <ul class="list" aria-label="Clientes">
+    {% for client in clients %}
+    <li class="list__item client-row">
+      <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+      <span class="list__meta">
+        <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
+        Puntaje <strong>{{ client.score }}</strong> · {{ client.level }} ·
+        {{ client.active_loans }} activos / {{ client.finished_loans }} finalizados
+      </span>
+      <span class="list__amount">${{ client.historical_paid | money }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
 {% else %}
 <p class="empty-state">
   {% if buscar %}No hay clientes que coincidan con “{{ buscar }}”.{% else %}No hay clientes registrados todavía.{% endif %}

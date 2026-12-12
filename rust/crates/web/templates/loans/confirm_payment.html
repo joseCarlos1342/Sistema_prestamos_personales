@@ -3,23 +3,53 @@
 {% block content %}
 <div class="page-head">
   <div>
+    <p class="page-kicker">Préstamo #{{ loan_id }}</p>
     <h1>Confirmar abono</h1>
     <p class="text-muted">Revisa la distribución antes de registrar la operación.</p>
   </div>
+  <a class="button button--secondary back-link" href="/prestamos/{{ loan_id }}">Volver al préstamo</a>
 </div>
 
-<section class="panel" aria-labelledby="summary-title">
-  <h2 id="summary-title">Resumen del abono</h2>
-  <dl class="detail-list">
-    <div><dt>Préstamo</dt><dd>#{{ loan_id }}</dd></div>
-    <div><dt>Monto</dt><dd>${{ monto | money }}</dd></div>
-    <div><dt>Fecha</dt><dd>{{ fecha }}</dd></div>
-    <div><dt>Aplicado a mora</dt><dd>${{ mora | money }}</dd></div>
-    <div><dt>Aplicado a interés</dt><dd>${{ interes | money }}</dd></div>
-    <div><dt>Aplicado a capital</dt><dd>${{ capital | money }}</dd></div>
-    <div><dt>Excedente (interés extra)</dt><dd>${{ extra | money }}</dd></div>
-    <div><dt>Saldo tras el abono</dt><dd><strong>${{ saldo_final | money }}</strong></dd></div>
-  </dl>
+<section class="panel receipt" aria-labelledby="summary-title">
+  <div class="receipt__head">
+    <div>
+      <h2 id="summary-title">Resumen del abono</h2>
+      <p class="text-muted">Fecha {{ fecha }} · Préstamo #{{ loan_id }}</p>
+    </div>
+    <p class="receipt__amount">${{ monto | money }}</p>
+  </div>
+
+  <ul class="bar-chart receipt__split" aria-label="Distribución del abono">
+    <li class="bar-chart__row">
+      <span class="bar-chart__label">Mora</span>
+      <progress class="bar-chart__bar bar-chart__bar--danger" value="{{ mora }}" max="{{ monto }}"
+                aria-label="Aplicado a mora: ${{ mora | money }}"></progress>
+      <span class="bar-chart__value">${{ mora | money }}</span>
+    </li>
+    <li class="bar-chart__row">
+      <span class="bar-chart__label">Interés</span>
+      <progress class="bar-chart__bar bar-chart__bar--warning" value="{{ interes }}" max="{{ monto }}"
+                aria-label="Aplicado a interés: ${{ interes | money }}"></progress>
+      <span class="bar-chart__value">${{ interes | money }}</span>
+    </li>
+    <li class="bar-chart__row">
+      <span class="bar-chart__label">Capital</span>
+      <progress class="bar-chart__bar" value="{{ capital }}" max="{{ monto }}"
+                aria-label="Aplicado a capital: ${{ capital | money }}"></progress>
+      <span class="bar-chart__value">${{ capital | money }}</span>
+    </li>
+    <li class="bar-chart__row">
+      <span class="bar-chart__label">Extra</span>
+      <progress class="bar-chart__bar" value="{{ extra }}" max="{{ monto }}"
+                aria-label="Excedente a interés extra: ${{ extra | money }}"></progress>
+      <span class="bar-chart__value">${{ extra | money }}</span>
+    </li>
+  </ul>
+
+  <div class="receipt__final">
+    <span>Saldo tras el abono</span>
+    <strong>${{ saldo_final | money }}</strong>
+  </div>
 
   <form method="post" action="/prestamos/{{ loan_id }}/abonos/confirmar" class="form"
         data-offline-queue="payment" data-offline-endpoint="/offline/sync/payment"

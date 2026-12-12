@@ -151,8 +151,8 @@ async fn full_login_session_and_logout_flow() {
         .unwrap();
     assert_eq!(status, StatusCode::OK);
     let html = String::from_utf8(body.to_vec()).unwrap();
-    assert!(html.contains("<h1>Hola</h1>"));
-    assert!(html.contains("Préstamos activos"));
+    assert!(html.contains("<h1>Tu cartera</h1>"));
+    assert!(html.contains("Movimiento de cartera"));
 
     let response = send(&router, post_form("/logout", "", Some(&cookie))).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
