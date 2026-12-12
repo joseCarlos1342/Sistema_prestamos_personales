@@ -97,7 +97,8 @@ Documentado en `rust/DESIGN_SYSTEM.md`. Incluye:
 - **Tipografía**: Public Sans variable (SIL OFL 1.1) autoalojada; cifras
   tabulares; micro-etiquetas en mayúsculas.
 - **Color**: papel cálido + acento verde tinta; semánticos de éxito,
-  advertencia, peligro e información; barra lateral de tinta. Estrategia
+  advertencia, peligro e información; barra lateral de superficie en claro
+y de tinta en oscuro. Estrategia
   contenida propia de una superficie Operate.
 - **Componentes**: botones, campos, sellos, paneles, métricas, listas,
   tablas, hero de saldo, libro, acciones rápidas, comprobante, zona

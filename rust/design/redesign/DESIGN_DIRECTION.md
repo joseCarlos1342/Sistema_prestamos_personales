@@ -46,7 +46,8 @@ Estrategia contenida: neutros cálidos + un acento verde tinta.
 - Oscuro: fondo `#101312`, superficie `#171B19`, texto `#E8EBE9`,
   acento `#5ED4A8`.
 - Semánticos: éxito verde, advertencia ámbar, peligro rojo, información azul.
-- Barra lateral de escritorio en tinta oscura en ambos temas: ancla visual.
+- Barra lateral clara en tema claro y de tinta en oscuro; el bloque de saldo
+  usa verde papel en claro y tinta en oscuro.
 
 ## Tipografía
 

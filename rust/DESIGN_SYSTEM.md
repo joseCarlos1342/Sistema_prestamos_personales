@@ -59,10 +59,13 @@ del sistema).
 | Advertencia | `#7a5200` | `#f2c35b` |
 | Peligro | `#a3251d` | `#ff8e84` |
 | Información | `#1c568c` | `#9cc8f5` |
-| Barra lateral | `#16201b` | `#0a0d0c` |
+| Barra lateral | `#ffffff` | `#0a0d0c` |
+| Bloque de saldo | `#e6f0ea` | `#16201b` |
 
 Contraste verificado: texto ≥ 4.5:1 y bordes de control ≥ 3:1 en ambos
 temas. El color nunca comunica solo: siempre va con texto (sello, etiqueta).
+En tema claro no hay superficies oscuras: la barra lateral es blanca y el
+bloque de saldo usa verde papel; en tema oscuro ambos son de tinta.
 
 ## Espaciado, forma y profundidad
 
