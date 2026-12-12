@@ -1,5 +1,6 @@
-{# Hoja del menú completo en móvil: búsqueda, acciones rápidas y todos los
-   destinos agrupados por tarea (sin JavaScript: details/summary + backdrop).
+{# Hoja del menú completo en móvil: búsqueda, alta rápida y destinos
+   agrupados en secciones plegables (details/summary, sin JavaScript).
+   La sección que contiene la página actual queda abierta.
    `menu_scope` evita IDs duplicados si se incluye más de una vez. #}
 <div class="menu-backdrop"></div>
 <div class="menu-sheet">
@@ -18,16 +19,10 @@
     </button>
   </form>
 
-  <div class="menu-sheet__quick">
-    <a class="button button--primary" href="/prestamos/nuevo">
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
-      Nuevo préstamo
-    </a>
-    <a class="button button--secondary" href="/abonar">
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
-      Abonar
-    </a>
-  </div>
+  <a class="button button--primary button--block menu-sheet__create" href="/prestamos/nuevo">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+    Nuevo préstamo
+  </a>
 
   <div class="menu-sheet__grid">
     {% set nav_scope = "sheet" %}

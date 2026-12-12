@@ -121,13 +121,13 @@
   height: 38px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-sidebar-border);
-  background: rgb(255 255 255 / 0.04);
+  background: var(--color-surface-2);
   color: var(--color-sidebar-muted);
 }
 
 .sidebar__search:focus-within {
   border-color: var(--color-sidebar-accent);
-  box-shadow: 0 0 0 2px rgb(127 220 180 / 0.18);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
 }
 
 .sidebar__search .icon {
@@ -435,6 +435,14 @@
   min-width: 0;
 }
 
+/* En escritorio las secciones respiran: más aire entre bloques. */
+@media (min-width: 1024px) {
+  .stack,
+  .split {
+    gap: var(--space-6);
+  }
+}
+
 @media (min-width: 768px) {
   .split {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -586,12 +594,12 @@
   gap: var(--space-2);
 }
 
-@media (min-width: 480px) {
-  .menu-sheet__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
+/* El alta de préstamo es la acción principal de la hoja. */
+.menu-sheet__create {
+  min-height: 48px;
+  font-size: var(--text-base);
 }
+
 
 .menu-section {
   border: 1px solid var(--color-border);

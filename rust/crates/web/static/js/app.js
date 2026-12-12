@@ -19,9 +19,11 @@
     /* almacenamiento no disponible: se usa la preferencia del sistema */
   }
 
-  // Menús <details> (navegación): se cierran al hacer clic fuera o con Escape.
+  // Menús <details> de navegación: se cierran al hacer clic fuera o con
+  // Escape. Solo los menús de la barra (menu-details): las secciones
+  // plegables internas conservan su estado mientras el menú está abierto.
   document.addEventListener("click", (event) => {
-    for (const details of document.querySelectorAll("details[open]")) {
+    for (const details of document.querySelectorAll("details.menu-details[open]")) {
       if (!details.contains(event.target) || event.target.closest?.(".menu-backdrop")) {
         details.open = false;
       }
@@ -29,7 +31,7 @@
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    for (const details of document.querySelectorAll("details[open]")) {
+    for (const details of document.querySelectorAll("details.menu-details[open]")) {
       details.open = false;
       details.querySelector("summary")?.focus();
     }

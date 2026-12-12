@@ -109,12 +109,22 @@
   --color-on-soft: #1a1d1b;
 
   /* Barra lateral de escritorio: ancla de tinta en ambos temas. */
-  --color-sidebar-bg: #16201b;
-  --color-sidebar-text: #e9ede9;
-  --color-sidebar-muted: #a6b0a9;
-  --color-sidebar-border: #2a352f;
-  --color-sidebar-active: #24312b;
-  --color-sidebar-accent: #7fdcb4;
+  --color-sidebar-bg: #ffffff;
+  --color-sidebar-text: #1a1d1b;
+  --color-sidebar-muted: #575c56;
+  --color-sidebar-border: #ddd9ce;
+  --color-sidebar-active: #eceae3;
+  --color-sidebar-accent: #0e5b44;
+
+  /* Bloque de saldo: en tema claro no hay superficies oscuras. */
+  --color-hero-bg: #e6f0ea;
+  --color-hero-text: #14231d;
+  --color-hero-muted: #44604f;
+  --color-hero-border: #bcd6c9;
+  --color-hero-chip-bg: #ffffff;
+  --color-hero-danger-text: #a3251d;
+  --color-hero-danger-bg: #f8e5e2;
+  --color-hero-danger-border: #e7b3ad;
 }
 
 /* ------------------------------- Dark ------------------------------ */
@@ -153,6 +163,15 @@
     --color-sidebar-border: #1f2622;
     --color-sidebar-active: #1a211d;
     --color-sidebar-accent: #63d6a9;
+
+    --color-hero-bg: #16201b;
+    --color-hero-text: #e7ebe8;
+    --color-hero-muted: #a0a9a3;
+    --color-hero-border: #2a352f;
+    --color-hero-chip-bg: #1f2622;
+    --color-hero-danger-text: #ffb4ad;
+    --color-hero-danger-bg: #2f1512;
+    --color-hero-danger-border: #5a2a25;
   }
 }
 
@@ -186,12 +205,22 @@
   --color-info-soft: #e4eef8;
   --color-on-soft: #1a1d1b;
 
-  --color-sidebar-bg: #16201b;
-  --color-sidebar-text: #e9ede9;
-  --color-sidebar-muted: #a6b0a9;
-  --color-sidebar-border: #2a352f;
-  --color-sidebar-active: #24312b;
-  --color-sidebar-accent: #7fdcb4;
+  --color-sidebar-bg: #ffffff;
+  --color-sidebar-text: #1a1d1b;
+  --color-sidebar-muted: #575c56;
+  --color-sidebar-border: #ddd9ce;
+  --color-sidebar-active: #eceae3;
+  --color-sidebar-accent: #0e5b44;
+
+  /* Bloque de saldo: en tema claro no hay superficies oscuras. */
+  --color-hero-bg: #e6f0ea;
+  --color-hero-text: #14231d;
+  --color-hero-muted: #44604f;
+  --color-hero-border: #bcd6c9;
+  --color-hero-chip-bg: #ffffff;
+  --color-hero-danger-text: #a3251d;
+  --color-hero-danger-bg: #f8e5e2;
+  --color-hero-danger-border: #e7b3ad;
 }
 
 :root[data-theme="dark"] {
@@ -229,4 +258,13 @@
   --color-sidebar-border: #1f2622;
   --color-sidebar-active: #1a211d;
   --color-sidebar-accent: #63d6a9;
+
+  --color-hero-bg: #16201b;
+  --color-hero-text: #e7ebe8;
+  --color-hero-muted: #a0a9a3;
+  --color-hero-border: #2a352f;
+  --color-hero-chip-bg: #1f2622;
+  --color-hero-danger-text: #ffb4ad;
+  --color-hero-danger-bg: #2f1512;
+  --color-hero-danger-border: #5a2a25;
 }

@@ -1060,9 +1060,9 @@ details:not(.menu-details):not(.menu-section):not(.danger-zone)[open] > summary 
   gap: var(--space-2);
   padding: var(--space-5);
   border-radius: var(--radius-lg);
-  background: var(--color-sidebar-bg);
-  color: var(--color-sidebar-text);
-  border: 1px solid var(--color-sidebar-border);
+  background: var(--color-hero-bg);
+  color: var(--color-hero-text);
+  border: 1px solid var(--color-hero-border);
 }
 
 @media (min-width: 768px) {
@@ -1076,7 +1076,7 @@ details:not(.menu-details):not(.menu-section):not(.danger-zone)[open] > summary 
   font-weight: var(--weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: var(--color-sidebar-muted);
+  color: var(--color-hero-muted);
 }
 
 .balance-hero__value {
@@ -1087,12 +1087,12 @@ details:not(.menu-details):not(.menu-section):not(.danger-zone)[open] > summary 
 }
 
 .balance-hero__meta {
-  color: var(--color-sidebar-muted);
+  color: var(--color-hero-muted);
   font-size: var(--text-sm);
 }
 
 .balance-hero__meta strong {
-  color: var(--color-sidebar-text);
+  color: var(--color-hero-text);
   font-weight: var(--weight-semibold);
 }
 
@@ -1109,7 +1109,7 @@ details:not(.menu-details):not(.menu-section):not(.danger-zone)[open] > summary 
   gap: var(--space-3);
   margin-top: var(--space-3);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--color-sidebar-border);
+  border-top: 1px solid var(--color-hero-border);
 }
 
 .balance-hero__breakdown div {
@@ -1122,7 +1122,7 @@ details:not(.menu-details):not(.menu-section):not(.danger-zone)[open] > summary 
   font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-sidebar-muted);
+  color: var(--color-hero-muted);
   font-weight: var(--weight-semibold);
 }
 
@@ -1169,17 +1169,17 @@ details:not(.menu-details):not(.menu-section):not(.danger-zone)[open] > summary 
   color: var(--color-success);
 }
 
-/* Chips sobre el bloque de tinta. */
+/* Chips sobre el bloque de saldo. */
 .balance-hero .chip {
-  background: rgb(255 255 255 / 0.06);
-  border-color: var(--color-sidebar-border);
-  color: var(--color-sidebar-text);
+  background: var(--color-hero-chip-bg);
+  border-color: var(--color-hero-border);
+  color: var(--color-hero-text);
 }
 
 .balance-hero .chip--danger {
-  background: rgb(255 142 132 / 0.14);
-  border-color: rgb(255 142 132 / 0.4);
-  color: #ffb4ad;
+  background: var(--color-hero-danger-bg);
+  border-color: var(--color-hero-danger-border);
+  color: var(--color-hero-danger-text);
 }
 
 a.chip:hover {
@@ -1344,8 +1344,30 @@ a.chip:hover {
   font-weight: var(--weight-bold);
 }
 
+/* Directorio de clientes: filas más aireadas y separación perceptible. */
+.client-row {
+  padding-block: var(--space-3);
+  border-bottom-color: color-mix(in srgb, var(--color-border-strong) 38%, var(--color-border));
+}
+
 .client-row .list__meta {
   row-gap: var(--space-1);
+}
+
+.client-row .list__main {
+  font-weight: var(--weight-semibold);
+}
+
+@media (min-width: 768px) {
+  .client-row {
+    padding-block: var(--space-4);
+  }
+}
+
+@media (hover: hover) {
+  .client-row:hover {
+    background: var(--color-surface-2);
+  }
 }
 
 .scroll-hint {
@@ -1427,4 +1449,11 @@ a.chip:hover {
   .detail-grid__history { grid-area: history; }
   .detail-grid__data { grid-area: data; }
   .detail-grid__ops { grid-area: ops; }
+}
+
+/* En móvil los destinos de la barra inferior no se repiten aquí. */
+@media (max-width: 1023px) {
+  .quick-action--nav {
+    display: none;
+  }
 }
