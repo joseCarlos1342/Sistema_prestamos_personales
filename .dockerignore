@@ -64,5 +64,12 @@ docs/
 .DS_Store
 Thumbs.db
 
+# Rust build artifacts & local tools
+rust/target/
+target/
+node_modules/
+.agents/
+.kiro/
+
 # Gemini/AI
 .gemini/
