@@ -277,7 +277,10 @@ pub fn router(state: AppState) -> Router {
             tower::ServiceBuilder::new()
                 .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(
                     axum::http::header::CACHE_CONTROL,
-                    axum::http::HeaderValue::from_static("public, max-age=3600"),
+                    // Revalidación obligatoria: tras un despliegue, la
+                    // siguiente recarga ve el CSS/JS nuevos (304 si no
+                    // cambian). El service worker cubre el uso offline.
+                    axum::http::HeaderValue::from_static("no-cache"),
                 ))
                 .service(ServeDir::new(state.config.static_dir.clone())),
         )
