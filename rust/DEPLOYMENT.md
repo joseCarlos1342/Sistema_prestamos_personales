@@ -203,7 +203,7 @@ Ida y vuelta sobre la MISMA copia de la BD (nunca la real), en `/tmp`:
    → arranca, verifica el esquema, `GET /api/ping` **200** y `/` **302** a `/auth/login`.
 3. Runtime Rust sobre el mismo archivo:
    `DATABASE_PATH=/tmp/opencode/rollback/database.sqlite BIND_ADDRESS=127.0.0.1:18082 target/release/loan-web`
-   → aplica las 6 migraciones, `GET /api/ping` **200** y `/` **303** a `/login`.
+   → aplica las migraciones (8), `GET /api/ping` **200** y `/` **303** a `/login`.
 
 Resultado: la BD es legible y operable por ambos runtimes, así que el rollback
 (detener Rust → arrancar Python con la misma BD) está probado localmente. La

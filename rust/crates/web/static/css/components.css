@@ -1457,3 +1457,31 @@ a.chip:hover {
     display: none;
   }
 }
+
+/* --------------------- Enlaces con semántica de botón ------------------ */
+/* Acciones secundarias con aspecto de enlace (p. ej. cerrar sesión en la
+   pantalla de bloqueo), manteniendo semántica de botón real. */
+.inline-form {
+  display: inline;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.link-button:hover {
+  color: var(--color-accent-hover);
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}

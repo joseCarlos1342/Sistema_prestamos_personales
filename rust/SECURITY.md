@@ -19,7 +19,7 @@ divulgación.
   SHA-256 en la base de datos, expiración por inactividad y absoluta, cookie
   `HttpOnly`, `SameSite=Lax` y `Secure` en producción.
 - Rate limiting persistente por IP real de la conexión y bloqueo de cuenta.
-- 2FA TOTP (RFC 6238) con ventana ±1, anti-replay atómico y códigos de
+- 2FA TOTP (RFC 6238) con ventana de 1 intervalo hacia atrás y 2 hacia adelante, anti-replay atómico y códigos de
   respaldo de un solo uso.
 - Acceso con huella (WebAuthn/passkeys): la huella la valida el autenticador
   del dispositivo y el servidor verifica la firma con la clave pública; se

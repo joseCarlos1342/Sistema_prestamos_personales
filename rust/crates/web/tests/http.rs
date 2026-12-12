@@ -390,32 +390,51 @@ fn binary_refuses_to_start_without_secret() {
 
 #[test]
 fn binary_serves_and_shuts_down_gracefully_on_sigterm() {
-    use std::net::TcpStream;
+    use std::io::BufRead;
+    use std::time::Duration;
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("db.sqlite");
-    let port = {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.local_addr().unwrap().port()
-    };
+    // Puerto efímero elegido por el propio servidor: se lee del log de
+    // arranque. Sondear un puerto libre antes de lanzar el hijo tenía una
+    // carrera (otro proceso podía quedarse con él) que hacía que el SIGTERM
+    // llegara antes de instalar el manejador y el proceso muriera por señal.
     let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_loan-web"))
         .env("APP_ENV", "development")
         .env("SECRET_KEY", "clave-de-pruebas-suficientemente-larga")
         .env("DATABASE_PATH", &db)
-        .env("BIND_ADDRESS", format!("127.0.0.1:{port}"))
+        .env("BIND_ADDRESS", "127.0.0.1:0")
         .env("STATIC_DIR", "static")
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
         .unwrap();
-    let mut ready = false;
-    for _ in 0..300 {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            ready = true;
-            break;
+    let stdout = child.stdout.take().expect("stdout del servidor");
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let reader = std::io::BufReader::new(stdout);
+        for line in reader.lines().map_while(Result::ok) {
+            if line.contains("servidor escuchando") {
+                let _ = ready_tx.send(line);
+                return;
+            }
         }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    assert!(ready, "el servidor escucha");
+    });
+    let line = ready_rx
+        .recv_timeout(Duration::from_secs(60))
+        .unwrap_or_else(|_| {
+            let _ = child.kill();
+            panic!("el servidor anuncia su dirección de escucha");
+        });
+    let port: u16 = line
+        .rsplit("address=")
+        .next()
+        .and_then(|value| value.trim().rsplit(':').next())
+        .and_then(|value| value.parse().ok())
+        .unwrap_or_else(|| panic!("puerto legible en el log: {line}"));
+    assert!(
+        std::net::TcpStream::connect(("127.0.0.1", port)).is_ok(),
+        "el servidor escucha en {port}"
+    );
     // SIGTERM → apagado ordenado (exit 0).
     assert!(
         std::process::Command::new("kill")
@@ -755,6 +774,13 @@ async fn cashflow_movement_alert_and_config_actions() {
     ] {
         let response = send(&router, post_form(uri, body, Some(&cookie))).await;
         assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri} {body}");
+    }
+
+    // Las páginas separadas del original se consolidaron en /flujo_caja:
+    // los GET antiguos redirigen en vez de dar 404/405 (PAR-01).
+    for uri in ["/flujo_caja/alertas", "/flujo_caja/configuracion"] {
+        let response = send(&router, get_with_cookie(uri, &cookie)).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri}");
     }
 }
 
@@ -2982,6 +3008,37 @@ async fn admin_backup_ui_creates_verifies_lists_and_deletes() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    // PAS-02: un nombre válido por patrón pero con ".." tampoco sale del
+    // directorio (antes se leía el archivo externo).
+    std::fs::create_dir_all(cfg.backup_dir.join("secure_backup_evil.db.enc")).unwrap();
+    let outside = cfg.backup_dir.parent().unwrap().join("secret.db.enc");
+    std::fs::write(&outside, b"FUERA").unwrap();
+    let response = send(
+        &router,
+        get_with_cookie(
+            "/admin/backups/secure_backup_evil.db.enc%2F..%2Fsecret.db.enc/descargar",
+            &cookie,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    // Y un symlink con nombre válido se rechaza.
+    #[cfg(unix)]
+    {
+        let link = cfg.backup_dir.join("secure_backup_link.db.enc");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        let response = send(
+            &router,
+            get_with_cookie(
+                "/admin/backups/secure_backup_link.db.enc/descargar",
+                &cookie,
+            ),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
 }
 
 #[tokio::test]

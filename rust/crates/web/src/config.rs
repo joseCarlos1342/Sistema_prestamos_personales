@@ -51,7 +51,7 @@ pub struct WebConfig {
     pub backup_key: Option<String>,
     /// App ID de OneSignal; si falta, el SDK web no se carga.
     pub onesignal_app_id: Option<String>,
-    /// Origen público HTTPS para WebAuthn (p. ej. https://prestamos.example.com).
+    /// Origen público HTTPS para WebAuthn (p. ej. `https://prestamos.example.com`).
     /// Si falta, el acceso con huella queda deshabilitado (la app funciona igual).
     pub webauthn_origin: Option<String>,
     /// RP ID de WebAuthn; por defecto, el host del origen.

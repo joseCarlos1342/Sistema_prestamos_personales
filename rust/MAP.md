@@ -34,7 +34,7 @@
 
 ## Base de datos SQLite (`database.sqlite`)
 
-28 tablas: `abonos`, `active_sessions`, `alertas_flujo`, `alertas_flujo_caja`,
+28 tablas declaradas en el esquema de referencia (`rust/schema_reference.sql`); la BD local tiene 31 tras aplicar las 8 migraciones aditivas de Rust, incluidas las internas de SQLite: `abonos`, `active_sessions`, `alertas_flujo`, `alertas_flujo_caja`,
 `clientes`, `config_riesgo`, `configuracion`, `configuracion_flujo`,
 `consolidacion_prestamos`, `consolidaciones`, `historial_puntajes`, `logs`,
 `movimientos_flujo_caja`, `movimientos_proyectados`, `prestamos`,

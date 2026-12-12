@@ -136,22 +136,45 @@
 
   const processQueue = async () => {
     if (!navigator.onLine) return;
-    let queue = readQueue();
+    const now = Date.now();
+    const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+    const queue = readQueue();
+    const expired = queue.filter(
+      (item) => item.queuedAt && now - Date.parse(item.queuedAt) > MAX_AGE_MS,
+    );
     const remaining = [];
+    let sessionLost = false;
     for (const item of queue) {
+      if (expired.includes(item)) continue;
+      if (sessionLost) {
+        remaining.push(item);
+        continue;
+      }
       try {
         const response = await fetch(item.endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(item.payload),
         });
-        if (response.ok) {
-          // Confirmada por el servidor: se descarta de la cola.
+        const type = response.headers.get("content-type") || "";
+        // Solo se descarta cuando el servidor confirma en JSON. Una
+        // redirección al login llega como 200 HTML: la sesión se perdió y la
+        // operación NO debe borrarse (OFF-01).
+        if (response.ok && type.includes("application/json")) {
           continue;
         }
-        const data = await response.json().catch(() => ({}));
+        if (
+          response.status === 401 ||
+          response.status === 403 ||
+          (response.ok && type.includes("text/html"))
+        ) {
+          sessionLost = true;
+          remaining.push(item);
+          continue;
+        }
         if (response.status >= 400 && response.status < 500) {
           // Conflicto de negocio: no se reintenta en bucle; se avisa.
+          const data = await response.json().catch(() => ({}));
           window.alert(`No se pudo sincronizar "${item.title}": ${data.error || response.status}`);
           continue;
         }
@@ -162,10 +185,45 @@
     }
     writeQueue(remaining);
     banner();
-    if (queue.length && !remaining.length) {
+    if (expired.length) {
+      window.alert(
+        `${expired.length} operación(es) en cola caducaron (más de 7 días) y se descartaron.`,
+      );
+    }
+    if (sessionLost) {
+      window.alert(
+        "Tu sesión expiró: inicia sesión de nuevo para sincronizar las operaciones pendientes.",
+      );
+    } else if (queue.length && !remaining.length) {
       window.location.reload();
     }
   };
+
+  // Al cerrar sesión se descarta la cola (no debe sincronizarse nunca bajo
+  // otra cuenta, OFF-02), avisando si hay operaciones pendientes.
+  document.addEventListener(
+    "submit",
+    (event) => {
+      const form = event.target.closest?.('form[action="/logout"]');
+      if (!form) return;
+      const queue = readQueue();
+      if (
+        queue.length &&
+        !window.confirm(
+          `Tienes ${queue.length} operación(es) sin sincronizar. Si cierras sesión se descartarán. ¿Continuar?`,
+        )
+      ) {
+        event.preventDefault();
+        return;
+      }
+      try {
+        localStorage.removeItem(QUEUE_KEY);
+      } catch {
+        /* sin almacenamiento */
+      }
+    },
+    true,
+  );
 
   document.addEventListener(
     "submit",

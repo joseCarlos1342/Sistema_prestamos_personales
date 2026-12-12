@@ -1,7 +1,7 @@
 //! Endpoints JSON de salud y diagnóstico.
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::StatusCode;
 use chrono::NaiveDate;
 use loan_app::loan_service::LoanService;
@@ -13,6 +13,7 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::auth::CurrentUser;
 use crate::error::WebError;
 use crate::state::{AppState, with_db};
 
@@ -246,12 +247,13 @@ pub struct OfflinePaymentForm {
 
 /// Clave de idempotencia del cliente o, si no la envía, derivada del
 /// contenido para que un reintento de la misma operación no la duplique.
-fn offline_key(offline_id: Option<&str>, scope: &str, content: &str) -> String {
+/// Incluye el usuario: dos operadores con el mismo `offline_id` no colisionan.
+fn offline_key(offline_id: Option<&str>, scope: &str, user_id: i64, content: &str) -> String {
     match offline_id.map(str::trim).filter(|value| !value.is_empty()) {
-        Some(id) => format!("offline:{scope}:{id}"),
+        Some(id) => format!("offline:{scope}:{user_id}:{id}"),
         None => {
             use sha2::{Digest, Sha256};
-            let digest = Sha256::digest(format!("{scope}:{content}").as_bytes());
+            let digest = Sha256::digest(format!("{scope}:{user_id}:{content}").as_bytes());
             format!("offline:{scope}:{}", hex::encode(&digest[..16]))
         }
     }
@@ -261,6 +263,15 @@ fn offline_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>)
     (status, Json(json!({ "success": false, "error": message })))
 }
 
+/// Código HTTP de un fallo al sincronizar offline: los errores de negocio se
+/// descartan en el cliente (4xx) y los internos se reintentan (5xx, OFF-03).
+fn offline_status(error: &WebError) -> StatusCode {
+    match error {
+        WebError::App(loan_app::AppError::Domain(_)) => StatusCode::BAD_REQUEST,
+        _ => error.status(),
+    }
+}
+
 fn parse_offline_amount(text: &str, field: &str) -> Result<Decimal, String> {
     loan_app::format::parse_amount(text).ok_or_else(|| format!("{field} no es un número válido"))
 }
@@ -268,6 +279,7 @@ fn parse_offline_amount(text: &str, field: &str) -> Result<Decimal, String> {
 /// POST /offline/sync/loan — crea un préstamo encolado sin conexión.
 pub async fn offline_sync_loan(
     State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
     Json(form): Json<OfflineLoanForm>,
 ) -> (StatusCode, Json<Value>) {
     let amount = match parse_offline_amount(&form.monto, "El monto") {
@@ -306,6 +318,7 @@ pub async fn offline_sync_loan(
     let key = offline_key(
         form.offline_id.as_deref(),
         "loan",
+        user.user_id,
         &format!(
             "{}|{}|{}|{}|{:?}|{}",
             form.nombre_cliente.trim(),
@@ -341,7 +354,10 @@ pub async fn offline_sync_loan(
             .optional()?
         {
             if scope != "loan" {
-                return Err(WebError::Internal("clave offline reutilizada".into()));
+                return Err(loan_app::AppError::Business(
+                    "clave offline reutilizada para otra operación".into(),
+                )
+                .into());
             }
             if let Some(loan_id) = result_id {
                 return Ok(loan_id);
@@ -363,7 +379,7 @@ pub async fn offline_sync_loan(
             StatusCode::OK,
             Json(json!({ "success": true, "loan_id": loan_id, "offline_id": offline_id })),
         ),
-        Err(error) => offline_error(StatusCode::BAD_REQUEST, &error.user_message()),
+        Err(error) => offline_error(offline_status(&error), &error.user_message()),
     }
 }
 
@@ -374,6 +390,7 @@ fn form_id(key: &str) -> &str {
 /// POST /offline/sync/payment — registra un abono encolado sin conexión.
 pub async fn offline_sync_payment(
     State(state): State<AppState>,
+    Extension(user): Extension<CurrentUser>,
     Json(form): Json<OfflinePaymentForm>,
 ) -> (StatusCode, Json<Value>) {
     let amount = match parse_offline_amount(&form.monto, "El monto") {
@@ -396,6 +413,7 @@ pub async fn offline_sync_payment(
     let key = offline_key(
         form.offline_id.as_deref(),
         "payment",
+        user.user_id,
         &format!(
             "{}|{}|{}|{}",
             form.prestamo_id,
@@ -427,6 +445,6 @@ pub async fn offline_sync_payment(
             StatusCode::OK,
             Json(json!({ "success": true, "payment_id": payment_id, "offline_id": offline_id })),
         ),
-        Err(error) => offline_error(StatusCode::BAD_REQUEST, &error.user_message()),
+        Err(error) => offline_error(offline_status(&error), &error.user_message()),
     }
 }

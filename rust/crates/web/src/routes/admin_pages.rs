@@ -620,10 +620,26 @@ pub async fn download_backup(
     Extension(_user): Extension<CurrentUser>,
     Path(filename): Path<String>,
 ) -> Result<Response, WebError> {
-    if !loan_backup::is_valid_backup_name(&filename) {
+    // SEC (PAS-02): el nombre debe ser un nombre simple (sin separadores) y el
+    // archivo debe ser regular: no se siguen symlinks ni se sale del
+    // directorio de backups.
+    let simple = std::path::Path::new(&filename)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .is_some_and(|value| value == filename);
+    if !simple || !loan_backup::is_valid_backup_name(&filename) {
         return Err(WebError::NotFound);
     }
-    let path = state.config.backup_dir.join(&filename);
+    let directory = tokio::fs::canonicalize(&state.config.backup_dir)
+        .await
+        .map_err(|_| WebError::NotFound)?;
+    let path = directory.join(&filename);
+    let metadata = tokio::fs::symlink_metadata(&path)
+        .await
+        .map_err(|_| WebError::NotFound)?;
+    if !metadata.file_type().is_file() {
+        return Err(WebError::NotFound);
+    }
     let bytes = tokio::fs::read(&path)
         .await
         .map_err(|_| WebError::NotFound)?;
@@ -679,7 +695,10 @@ pub async fn audit_export(
 
 /// Escapa un campo CSV y neutraliza fórmulas (=, +, -, @) al inicio.
 fn csv_field(value: &str) -> String {
-    let guarded = if value.starts_with(['=', '+', '-', '@']) {
+    // Neutraliza fórmulas de hoja de cálculo, también tras tabulador o CR
+    // (Excel los ignora al inicio de celda).
+    let trimmed = value.trim_start_matches(['\t', '\r']);
+    let guarded = if trimmed.starts_with(['=', '+', '-', '@']) {
         format!("'{value}")
     } else {
         value.to_string()

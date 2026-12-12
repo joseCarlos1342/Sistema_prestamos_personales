@@ -179,6 +179,10 @@ pub struct Payment {
 
 impl Payment {
     /// Reduce el abono a la entrada mínima que consume el motor financiero.
+    ///
+    /// La mora es una parte del mismo interés (ARCH-15): el motor debe
+    /// acreditarla como interés pagado; si no, el abono se registra pero el
+    /// saldo no baja y la mora se puede acabar cobrando dos veces (FIN-01).
     pub fn to_entry(&self) -> PaymentEntry {
         PaymentEntry {
             id: self.id,
@@ -186,7 +190,7 @@ impl Payment {
             kind: self.kind.clone(),
             amount: self.amount,
             capital: self.capital,
-            interest: self.interest,
+            interest: Money::new(self.interest.value() + self.late_interest.value()),
             extra_interest: self.extra_interest,
         }
     }
@@ -450,6 +454,67 @@ mod tests {
         assert_eq!(entry.amount, payment.amount);
         assert_eq!(entry.capital, payment.capital);
         assert_eq!(entry.interest, payment.interest);
+    }
+
+    #[test]
+    fn late_interest_is_credited_as_interest_in_the_engine_entry() {
+        // FIN-01: la mora pagada es parte del mismo interés; si `to_entry` la
+        // descarta, el abono se registra pero el saldo no baja.
+        let payment = Payment {
+            id: 8,
+            loan_id: 1,
+            amount: Money::parse("1000").unwrap(),
+            date: NaiveDate::from_ymd_opt(2024, 4, 1).unwrap(),
+            kind: PaymentKind::Total,
+            notes: String::new(),
+            capital: Money::ZERO,
+            interest: Money::ZERO,
+            late_interest: Money::parse("1000").unwrap(),
+            extra_interest: Money::ZERO,
+        };
+        assert_eq!(payment.to_entry().interest, Money::parse("1000").unwrap());
+
+        // Y el motor descuenta ese interés del saldo.
+        let loan = Loan {
+            id: 1,
+            client_name: "Cliente".into(),
+            principal: Money::parse("1000").unwrap(),
+            monthly_rate: Rate::new(rust_decimal::Decimal::new(3, 2)),
+            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            notes: String::new(),
+            installments: Some(10),
+            frequency: Frequency::Monthly,
+            due_date: Some(NaiveDate::from_ymd_opt(2024, 2, 1).unwrap()),
+            status: LoanStatus::Active,
+            capital_condoned: Money::ZERO,
+            interest_condoned: Money::ZERO,
+            late_interest_condoned: Money::ZERO,
+            late_rate: None,
+        };
+        let until = NaiveDate::from_ymd_opt(2024, 4, 1).unwrap();
+        let balance = crate::financial::pending_balance(&loan, &[], until);
+        assert!(
+            balance.late_interest.is_positive(),
+            "el caso debe tener mora"
+        );
+        // Un abono que cubre el saldo completo (capital + interés + mora).
+        let settlement = Payment {
+            id: 9,
+            loan_id: 1,
+            amount: balance.total(),
+            date: until,
+            kind: PaymentKind::Total,
+            notes: String::new(),
+            capital: balance.capital_pending,
+            interest: balance.current_interest,
+            late_interest: balance.late_interest,
+            extra_interest: Money::ZERO,
+        };
+        assert_eq!(
+            crate::financial::pending_balance(&loan, &[settlement.to_entry()], until).total(),
+            Money::ZERO,
+            "la mora pagada debe acreditarse: sin FIN-01 el préstamo no liquida"
+        );
     }
 
     #[test]

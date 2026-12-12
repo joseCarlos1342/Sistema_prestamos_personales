@@ -6,44 +6,51 @@
 
 ## Checkpoint actual
 
+- **Auditoría independiente de cierre (2026-12-11):** informe completo en
+  `rust/audit/closure/` (00–13): dictamen de migración
+  `PARTIALLY_COMPLETED` y de producción `NO-GO` mientras no se cierre el
+  hallazgo P0 FIN-01 (un abono imputado a mora no reducía el saldo).
+- **Correcciones aplicadas tras la auditoría (2026-12-11):** FIN-01
+  acreditado en el motor con pruebas de regresión; OFF-01/02/03 (cola
+  offline: no se descarta sin confirmación JSON del servidor, se limpia al
+  cerrar sesión, caducidad de 7 días, 5xx reintenta); PAS-02 (descarga de
+  backups sin traversal ni symlinks); SEC-10 (`revert_payment` valida que el
+  abono pertenece al préstamo); SEC-11 (clave offline por usuario); PAR-01
+  (GET antiguos de flujo de caja redirigen); A11Y-02 (logout POST en
+  `/bloqueo`); TST-03 (test de SIGTERM sin carrera de puerto); TST-01 (umbral
+  de cobertura en CI y release dependiente de cobertura/seguridad); SEC-05
+  (`UMask=0077` en las unidades systemd); SEC-16 (CSV con tab/CR); DOC-03
+  (warning de rustdoc). Detalle en `rust/audit/closure/14-FIX-LOG.md`.
 - **Acceso con huella (2026-12-11):** WebAuthn/passkeys con `webauthn-rs`
   0.6.3: registro en `/cuenta/huella`, bloqueo de sesión por inactividad
   (`PASSKEY_LOCK_MINUTES`, 15) con desbloqueo por huella o contraseña en
   `/bloqueo`, ventana deslizante (no se pide en cada clic) y solo si hay
   huellas. Migración `0008_passkeys`, config `WEBAUTHN_ORIGIN`/RP_ID.
-  Verificado con `cargo test --workspace` (450 en verde), clippy, deny, audit
-  y la ceremonia real en Chromium (`rust/scripts/webauthn_check.sh`).
-- **Fecha:** 2026-12-11 (re-auditoría de la migración)
+- **Fecha:** 2026-12-11
 - **Rama:** `migration/full-rust` (creada desde `main` @ 66705d3)
-- **rust-anything:** `obligations . --check` → **exit 0** ("nothing blocks
-  `app lift`"). Las 6 familias se atestiguaron (ADR-009) y 1279 obligaciones
-  se renunciaron con razón por familia (ADR-010…014) en
-  `rust/obligations-decisions.toml`. No se manipuló ningún resultado.
-- **Rollback probado** sobre una copia de la BD: el Python original arranca
-  (`/api/ping` 200, `/`→login) y el binario Rust arranca sobre el mismo
-  archivo (`/api/ping` 200, `/`→login). Detalle en `DEPLOYMENT.md`.
-- **Bugs corregidos:** REV-M15 (consolidación con `include_interest=false`
-  creaba el préstamo nuevo con capital+interés pero asentaba interés 0) y
-  REV-M16 (`/admin/auditoria?accion=…` devolvía 500 por un filtro de plantilla
-  no registrado). Ambos con prueba de regresión.
-- **Pruebas añadidas en esta sesión:** domain, storage (esquemas corruptos,
-  locks, búsqueda), app (consolidación, riesgo, estadísticas, flujo, PDF,
-  pagos), backup, CLI (Dropbox local, usuarios, backups) y web (92 HTTP).
-- **Mora (ARCH-15):** implementada y probada (capital vencido, tasa del
-  préstamo, imputación prioritaria, condonación, cancelación al consolidar).
-- **Fase:** 4–9 completadas en lo esencial; queda pulido de la revisión,
-  cobertura al 100 % y ejecución real del CI.
-- **Gates:** `cargo fmt --check` ✓ · `cargo clippy --workspace --all-targets
-  -D warnings` ✓ · `cargo test --workspace` → **434 tests, 0 fallos** ·
+- **rust-anything:** `obligations . --check` sale **1** en HEAD: las
+  atestaciones de ADR-009 dejaron de cuadrar al cambiar el ledger (hay que
+  re-atestiguar o renunciar con revisión humana). 1279 obligaciones siguen
+  renunciadas con razón por familia en `rust/obligations-decisions.toml`.
+- **Rollback probado** sobre una copia de la BD: el Python original arranca y
+  el binario Rust arranca sobre el mismo archivo (formato aditivo). La
+  preservación de datos nuevos (mora, passkeys, idempotencia) está pendiente:
+  ver RB-01 en `rust/audit/closure/`.
+- **Fase:** implementación avanzada; quedan cobertura al 100 %, E2E/visuales/
+  accesibilidad automatizados, fuzz, ensayo de rollback completo y validación
+  física/lector de pantalla.
+- **Gates (2026-12-11, tras las correcciones):** `cargo fmt --check` ✓ ·
+  `cargo check --all-targets` ✓ · `cargo clippy --workspace --all-targets
+  -D warnings` ✓ · `cargo test --workspace` → **453 tests, 0 fallos** ·
   `cargo deny check` ✓ · `cargo audit` sin vulnerabilidades abiertas ·
   `cargo doc` ✓ · `cargo build --release` ✓ · cobertura `cargo llvm-cov` →
-  **94,11 % líneas / 98,21 % funciones / 98,67 % regiones** (objetivo 100 %
-  no alcanzado; exclusiones documentadas en `COVERAGE.md`).
-- **Re-auditoría 2026-12-11:** gates re-ejecutados y cobertura re-medida. Los
-  hallazgos externos CR-01, AL-01, AL-03 y ME-02 se verificaron en código y,
-  CR-01/AL-03, sobre copia de la BD real. Se añadieron 6 pruebas de propiedades
-  (`proptest`) al dominio y una prueba de abonos concurrentes; un `unused_mut`
-  en un test de `loan-web` rompía el gate de clippy y se corrigió.
+  **95,92 % líneas / 95,86 % funciones / 91,76 % regiones** (objetivo 100 %
+  no alcanzado; CI con umbral de trinquete del 95 %).
+- **CI en GitHub:** el workflow Rust del HEAD `b06973b` está en verde
+  (run 48898202519). Los 5 runs anteriores fallaron por el test de SIGTERM,
+  ya estabilizado.
+- **Despliegue:** el servicio Rust está operativo en
+  `https://vps30781.cubepath.net` (v0.3.3 verificada externamente).
 
 ## Hechos verificados
 
@@ -103,8 +110,9 @@
 - CI/CD: `.github/workflows/rust.yml` (fmt, clippy, tests, doc, cobertura,
   audit, deny, build release + artefactos), con `--locked` en todos los
   comandos de Cargo para builds reproducibles, y política `rust/deny.toml`.
-  El YAML está validado localmente; el workflow aún no se ha ejecutado en
-  GitHub (requiere push de la rama).
+  El YAML está validado localmente y el workflow se ha ejecutado en GitHub:
+  el run del HEAD está en verde (los anteriores fallaron por el test de
+  SIGTERM, ya estabilizado).
 - Rollback probado localmente en ambos sentidos (Python ↔ Rust con la misma
   BD); ver `DEPLOYMENT.md`.
 - Dependencias: `cargo audit` sin vulnerabilidades abiertas (rusqlite
@@ -126,11 +134,12 @@
   acciones destructivas, nombres accesibles únicos por fila, bordes de campos
   con contraste ≥ 3:1, `&`/URLs codificadas, skip link con foco real, service
   worker con todos los CSS precacheados y sin `min-width` forzado en tablas.
-- Validación visual real en navegador (Puppeteer/Chromium): **210 capturas**
-  (19 páginas × 11 anchos 320–1920 × light/dark) con 0 desbordamientos, 0
-  controles sin etiqueta, 0 errores de consola y **0 violaciones axe-core**
-  (WCAG A/AA, 114 análisis). Arnés reproducible: `rust/scripts/ui_check.sh`
-  (necesita `NODE_PATH` con puppeteer y axe-core).
+- Validación visual en navegador (Puppeteer/Chromium): **282 capturas**
+  (31 páginas: 6 a 11 anchos 320–1920 + 25 a 375/768/1440, × light/dark) con
+  0 desbordamientos, 0 controles sin etiqueta y 0 errores de consola en la
+  ejecución válida. La pasada de axe-core **no se pudo verificar** en la
+  auditoría de cierre porque `axe-core` no estaba instalado (el arnés lo omite
+  en silencio y siempre sale con código 0). Arnés: `rust/scripts/ui_check.sh`.
 - Benchmark medido y reproducible: cálculo de saldos de la cartera completa
   (112 préstamos) **0,337 ms/iteración en Rust vs 2,388 ms en Python**
   (~7,1× re-verificado 2026-12-11; capital e interés idénticos, la mora de
@@ -139,8 +148,8 @@
   RSS 15,6 MB en reposo y arranque en 7 ms (`PERFORMANCE.md`).
 - Despliegue preparado: units systemd endurecidos, temporizador de mantenimiento,
   `loan.env.example`, `Dockerfile` y guía con rollback (`DEPLOYMENT.md`).
-- Cobertura medida: **94,11 % líneas / 98,21 % funciones / 98,67 % regiones**
-  (`cargo llvm-cov`), objetivo 100 % pendiente (`rust/COVERAGE.md`).
+- Cobertura medida: **95,92 % líneas / 95,86 % funciones / 91,76 % regiones**
+  (`cargo llvm-cov` en `b06973b`), objetivo 100 % pendiente (`rust/COVERAGE.md`).
 - Búsqueda global (página + API JSON) sobre clientes y préstamos usando la
   normalización SQL compartida.
 - 2FA con QR SVG generado localmente, cabeceras de seguridad CSP sin inline,
@@ -188,11 +197,11 @@ Revalidado con `rust/scripts/ui_check.sh` (Puppeteer + axe-core), light y dark.
    `DEPLOYMENT.md`): binario `ef853cc` en el VPS, `WEBAUTHN_ORIGIN` configurado
    y migración 0008 aplicada. Falta que cada usuario registre su huella desde
    un dispositivo real.
-1. Cobertura: seguir subiendo el 93,74 % restante donde haya ramas
-   alcanzables (principalmente rutas web y servicios con errores de BD); las
+1. Cobertura: subir del 95,92 % al 100 % donde haya ramas alcanzables
+   (principalmente passkeys, `notify` y rutas web con errores de BD); las
    exclusiones inevitables están delimitadas en `COVERAGE.md`.
-2. Ejecutar el CI en GitHub (el workflow está definido, no probado allí):
-   requiere push de la rama con permiso del usuario.
+2. Resolver rust-anything: re-atestiguar las familias con revisión humana
+   (hoy `obligations . --check` sale 1).
 3. Despliegue real en el VPS de Oracle Cloud (systemd + Caddy). El rollback ya
    está probado localmente en ambos sentidos (`DEPLOYMENT.md`).
 4. Revisión manual de accesibilidad con lector de pantalla/dispositivo físico
