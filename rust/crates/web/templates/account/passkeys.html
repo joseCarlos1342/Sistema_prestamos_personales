@@ -66,6 +66,10 @@
           <label class="field__label" for="passkey-name">Nombre de este dispositivo</label>
           <input class="input" id="passkey-name" maxlength="60" placeholder="Ej. Teléfono personal, Portátil…">
         </div>
+        <div class="field">
+          <label class="field__label" for="passkey-password">Confirma tu contraseña</label>
+          <input class="input" id="passkey-password" type="password" autocomplete="current-password" required>
+        </div>
         <div>
           <button class="button button--primary" type="button" data-webauthn-register-button>
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-fingerprint"/></svg>

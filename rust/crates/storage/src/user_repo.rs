@@ -573,20 +573,34 @@ impl<'a> UserRepository<'a> {
     // ---------------------------------------------------------------------
 
     /// Registra un evento de seguridad (login, 2FA, administración...).
-    /// Los textos se truncan para no crecer sin límite.
+    /// Los textos se truncan para no crecer sin límite y el evento se
+    /// encadena por HMAC con el anterior (SEC-07).
     pub fn log_security_event(&self, event: &SecurityLogEntry) -> Result<(), StorageError> {
+        let action = truncate(&event.action, 80);
+        let ip = truncate(&event.ip_address, 64);
+        let agent = truncate(&event.user_agent, 300);
+        let details = truncate(&event.details, 500);
+        let timestamp = format_dt(event.timestamp);
         self.conn.execute(
             "INSERT INTO security_logs
-             (user_id, action, ip_address, user_agent, success, details, timestamp)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+             (user_id, action, ip_address, user_agent, success, details, timestamp,
+              prev_hmac, hmac)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
+                     (SELECT hmac FROM security_logs ORDER BY id DESC LIMIT 1),
+                     AUDIT_HMAC(
+                       COALESCE((SELECT hmac FROM security_logs ORDER BY id DESC LIMIT 1), '')
+                       || '|' || COALESCE(CAST(?1 AS TEXT),'') || '|' || ?2 || '|'
+                       || COALESCE(?3,'') || '|' || COALESCE(?4,'') || '|'
+                       || CAST(?5 AS TEXT) || '|' || COALESCE(?6,'') || '|'
+                       || COALESCE(CAST(?7 AS TEXT),'')))",
             params![
                 event.user_id,
-                truncate(&event.action, 80),
-                truncate(&event.ip_address, 64),
-                truncate(&event.user_agent, 300),
+                action,
+                ip,
+                agent,
                 i64::from(event.success),
-                truncate(&event.details, 500),
-                format_dt(event.timestamp),
+                details,
+                timestamp,
             ],
         )?;
         Ok(())

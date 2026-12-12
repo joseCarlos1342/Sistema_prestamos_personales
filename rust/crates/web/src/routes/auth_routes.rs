@@ -271,7 +271,7 @@ pub async fn logout(
     ConnectInfo(address): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> Result<Response, WebError> {
-    if let Some(token) = crate::middleware::session_token(&headers) {
+    if let Some(token) = crate::middleware::session_token(&headers, state.config.cookie_secure) {
         let ip = address.ip().to_string();
         let user_agent: String = headers
             .get(USER_AGENT)

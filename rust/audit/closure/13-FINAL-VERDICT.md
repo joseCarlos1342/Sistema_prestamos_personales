@@ -68,3 +68,30 @@ Con las condiciones actuales no puede recomendarse producción. La razón decisi
 14. **Decisiones que debe tomar usted:** política de mora (acreditación, condonación, refinanciamiento), aceptación de sustituciones (recuperación por email, setup inicial, restauración por CLI, `/api/lazy`), umbral de cobertura aceptable o excepción, re-atestación de rust-anything, plan de GitHub/estrategia de bloqueo de merges, Dropbox real y restauración histórica, validación en dispositivo físico/lector.
 15. **Próxima tarea:** **A1** (corregir la acreditación de la mora) con decisión previa sobre su representación compatible con Python.
 16. **Orden recomendado:** A1 → A2 → A3/A4 → A5/A6 → C3/C1 → B1–B4 → C4–C9 → D3/D4 → E1–E7 → F1–F3.
+
+---
+
+## Adenda (2026-12-12): tras las correcciones del propietario
+
+El propietario decidió la política de mora y el resto de correcciones pedidas
+(FIN-02/03/04, RB-01, PAS-01/03/04, SEC-06/07/12/13/14) y se implementaron en
+`migration/full-rust`. Detalle y pruebas en `14-FIX-LOG.md`.
+
+- **Dictamen de migración:** sigue **PARTIALLY_COMPLETED**. El P0 y los P1
+  conocidos están cerrados, pero no se alcanza el 100 % de cobertura, no hay
+  E2E/visual/a11y/fuzz/mutation automatizados, `rust-anything --check` sigue en
+  1 y falta validación física/manual.
+- **Dictamen de producción:** pasa de NO-GO a **CONDITIONAL GO**, con estas
+  condiciones explícitas antes de una sustitución definitiva del sistema
+  anterior:
+  1. Repetir una auditoría independiente sobre el nuevo commit (F1).
+  2. Validación en dispositivo físico y con lector de pantalla (D4).
+  3. Ejecutar el ensayo de rollback real en el VPS con una ventana aprobada
+     (RPO/RTO ya definidos en `DEPLOYMENT.md`).
+  4. Resolver `rust-anything` (re-atestiguación humana) o aceptar por escrito
+     la equivalencia alternativa.
+  5. Probar Dropbox real y restaurar un backup histórico con su clave
+     legítima.
+- **Por qué no GO completo:** esas cinco condiciones dependen de personas,
+  credenciales o de una nueva auditoría, no solo de código; y el plan exige
+  cobertura y pruebas de capas que aún no existen.

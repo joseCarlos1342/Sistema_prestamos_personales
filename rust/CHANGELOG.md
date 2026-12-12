@@ -20,11 +20,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 - Verificación real de la ceremonia en Chromium con autenticador virtual:
   `rust/scripts/webauthn_check.sh`.
 
-### Corregido (auditoría de cierre, 2026-12-11)
+### Corregido (auditoría de cierre, 2026-12-11/12)
 
 - **FIN-01 (P0):** un abono imputado a mora no reducía el saldo (doble cobro).
   La mora pagada se acredita ahora como interés del mismo préstamo, con
   pruebas de regresión y una propiedad `proptest`.
+- **FIN-02:** la mora no se condona por separado; el interés completo se
+  condona en la columna que Python entiende.
+- **FIN-03:** consolidación y refinanciamiento capitalizan la mora con el
+  interés, igual que Python.
 - **OFF-01:** la cola offline ya no descarta operaciones cuando la sesión
   expiró, está bloqueada o el servidor responde HTML de login; solo se
   descarta con confirmación JSON del servidor o conflicto de negocio 4xx.
@@ -41,10 +45,29 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y
 - **SEC-16:** la neutralización CSV cubre tabulador/CR inicial.
 - **SEC-05:** `UMask=0077` en las unidades systemd (BD/WAL con 600).
 - **TST-03:** el test de SIGTERM lee el puerto real del log del servidor y ya
-  no tiene la carrera que causó 5 runs de CI rojos.
+  no tiene la carrera que causó runs de CI rojos.
 - **TST-01:** el CI aplica un umbral de trinquete del 95 % de líneas y el job
   de release depende de cobertura y seguridad.
 - **DOC-03:** corregido el warning de rustdoc de `config.rs`.
+- **PAS-01:** el hash señuelo del login usa el coste bcrypt configurado.
+- **PAS-03:** la gestión de 2FA (regenerar códigos, confirmar, desactivar)
+  comparte rate limit persistente.
+- **PAS-04:** inscribir 2FA o una passkey exige la contraseña actual.
+- **SEC-06:** contraseñas de 12 a 72 caracteres (límite real de bcrypt).
+- **SEC-07:** cadena HMAC en `logs` y `security_logs`, verificable con
+  `loan-cli db audit-verify`; una manipulación se detecta.
+- **SEC-12:** cookie `__Host-session` con HTTPS y revocación de sesiones al
+  cambiar el rol.
+- **SEC-13:** ADR-018 y comando `user demote-all-admins --keep`.
+- **SEC-14:** comando `user reencrypt2fa` y módulo de cifrado TOTP movido a
+  `loan-app`.
+- **CR-02 (nuevo):** la lectura de `password_hash` (BLOB histórico) fallaba en
+  cambio de contraseña, desactivación de 2FA, borrado de passkey y desbloqueo
+  con contraseña; ahora todas usan la conversión tolerante.
+- **RB-01:** comando `db python-compat` y procedimiento de rollback con
+  RPO/RTO (`DEPLOYMENT.md`); ensayo completo ejecutado.
+- **TST-11:** el test de 2FA confundía un código de respaldo de 6 dígitos con
+  TOTP (flaky y rechazo real); corregido por formato exacto.
 
 ## [0.3.3] · 2026-12-11
 

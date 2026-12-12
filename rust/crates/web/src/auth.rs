@@ -22,6 +22,18 @@ use crate::password::verify_password;
 
 /// Cookie que transporta el token de sesión.
 pub const SESSION_COOKIE: &str = "session";
+/// Variante endurecida: el prefijo `__Host-` impide que un subdominio
+/// comprometido la fije (exige Secure, Path=/ y sin Domain).
+pub const HOST_SESSION_COOKIE: &str = "__Host-session";
+
+/// Nombre de la cookie de sesión según la configuración (SEC-12).
+pub fn session_cookie_name(config: &WebConfig) -> &'static str {
+    if config.cookie_secure {
+        HOST_SESSION_COOKIE
+    } else {
+        SESSION_COOKIE
+    }
+}
 /// Endpoint lógico para el rate limit del login.
 pub const LOGIN_ENDPOINT: &str = "login";
 
@@ -199,7 +211,7 @@ pub fn begin_login(
         );
         return Ok(LoginStart::Verify {
             user_id: None,
-            password_hash: crate::password::dummy_hash().to_string(),
+            password_hash: crate::password::dummy_hash(config.bcrypt_cost),
             totp_enabled: false,
             identifier,
         });
@@ -217,7 +229,7 @@ pub fn begin_login(
         );
         return Ok(LoginStart::Verify {
             user_id: None,
-            password_hash: crate::password::dummy_hash().to_string(),
+            password_hash: crate::password::dummy_hash(config.bcrypt_cost),
             totp_enabled: false,
             identifier,
         });
@@ -471,7 +483,8 @@ pub fn logout(conn: &Connection, token: &str) -> Result<bool, WebError> {
 
 /// Construye la cabecera `Set-Cookie` de sesión.
 pub fn session_cookie_header(config: &WebConfig, token: &str, remember: bool) -> String {
-    let mut header = format!("{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax");
+    let name = session_cookie_name(config);
+    let mut header = format!("{name}={token}; Path=/; HttpOnly; SameSite=Lax");
     if config.cookie_secure {
         header.push_str("; Secure");
     }
@@ -486,7 +499,8 @@ pub fn session_cookie_header(config: &WebConfig, token: &str, remember: bool) ->
 
 /// Cabecera para eliminar la cookie de sesión.
 pub fn clear_cookie_header(config: &WebConfig) -> String {
-    let mut header = format!("{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    let name = session_cookie_name(config);
+    let mut header = format!("{name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
     if config.cookie_secure {
         header.push_str("; Secure");
     }
@@ -1083,7 +1097,10 @@ mod tests {
             panic!("debe pedir verificación señuelo");
         };
         assert_eq!(*user_id, None);
-        assert_eq!(password_hash, crate::password::dummy_hash());
+        assert_eq!(
+            *password_hash,
+            crate::password::dummy_hash(config.bcrypt_cost)
+        );
         assert_eq!(
             finish_login(db.connection(), &config, &unknown, now(), start, false).unwrap(),
             LoginOutcome::InvalidCredentials

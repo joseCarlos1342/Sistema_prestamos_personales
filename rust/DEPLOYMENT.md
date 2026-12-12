@@ -183,31 +183,50 @@ docker exec -i <contenedor> sh -c 'printf "CONTRASEÑA\n" | loan-cli user create
 ## Rollback
 
 El sistema Flask original permanece intacto en `main` y la BD es el mismo
-archivo SQLite (formato compatible en ambos sentidos):
+archivo SQLite (formato compatible en ambos sentidos). **RPO y RTO:**
 
-1. `sudo systemctl stop loan-web`
-2. Desplegar/arrancar de nuevo el servicio Python original (WSGI) apuntando a
-   la misma BD.
-3. Si hiciera falta, restaurar el último backup verificado:
-   `loan-cli backup restore <archivo> --force` (guarda la BD actual como
-   `*.pre_restore_backup`).
-4. Las sesiones no se migran: los usuarios vuelven a iniciar sesión.
+- **RPO:** 0 para datos confirmados si se crea un backup justo antes del
+  rollback (`loan-cli backup create` + `backup verify`). Sin ese backup, el
+  RPO es el del último backup programado (diario a las 03:00: hasta 24 h).
+- **RTO medido en el ensayo:** ~1–2 minutos (parar el servicio, reconciliar,
+  arrancar Python y verificar). El arranque de Python medido fue 0,55 s y
+  crear/verificar/restaurar un backup, 42/9/6 ms.
 
-## Prueba de rollback local (2026-12-09)
+Procedimiento:
 
-Ida y vuelta sobre la MISMA copia de la BD (nunca la real), en `/tmp`:
+1. Drenar la cola offline de los clientes (o avisar de que se descartará) y
+   hacer un backup verificado: `loan-cli backup create && loan-cli backup verify <archivo>`.
+2. `sudo systemctl stop loan-web`.
+3. **Reconciliar antes de volver a Python** (RB-01):
+   `loan-cli --database /var/lib/loan/database.sqlite db python-compat`.
+   Mueve la mora pagada a `monto_interes` y la condonación de mora a la de
+   interés: Python las interpreta igual y el total no cambia. Sin este paso,
+   Python vería saldos de más por cada abono a mora.
+4. Arrancar el servicio Python original (WSGI) apuntando a la misma BD.
+5. Los usuarios vuelven a iniciar sesión (las sesiones no son compatibles).
+6. Verificar saldos de una muestra contra los esperados y, si algo no cuadra,
+   restaurar el backup: `loan-cli backup restore <archivo> --force` (guarda la
+   BD actual como `*.pre_restore_backup`).
 
-1. `cp database.sqlite /tmp/opencode/rollback/database.sqlite`.
-2. Runtime Python original:
-   `APP_ENV=development DATABASE_PATH=/tmp/opencode/rollback/database.sqlite PORT=18081 .venv/bin/python app.py`
-   → arranca, verifica el esquema, `GET /api/ping` **200** y `/` **302** a `/auth/login`.
-3. Runtime Rust sobre el mismo archivo:
-   `DATABASE_PATH=/tmp/opencode/rollback/database.sqlite BIND_ADDRESS=127.0.0.1:18082 target/release/loan-web`
-   → aplica las migraciones (8), `GET /api/ping` **200** y `/` **303** a `/login`.
+Qué se conserva tras el rollback: clientes, préstamos, abonos, condonaciones,
+usuarios y roles (Python ignora las tablas nuevas: passkeys, claves de
+idempotencia, notificaciones, `_rust_migrations`). Qué no: sesiones y la
+huella (passkeys) registrada; los usuarios siguen entrando con contraseña.
 
-Resultado: la BD es legible y operable por ambos runtimes, así que el rollback
-(detener Rust → arrancar Python con la misma BD) está probado localmente. La
-prueba real en el VPS queda pendiente de aprobación del despliegue.
+## Prueba de rollback local (2026-12-12)
+
+Ensayo sobre una copia aislada de la BD real (nunca la de producción):
+
+1. Operar en Rust (abono de 1.000 imputado a mora).
+2. Motor Python sobre la misma copia: checksum **1.000 más alto** (no ve el
+   abono a mora) → el riesgo de RB-01 es real.
+3. `loan-cli db python-compat` → reubica 1 abono.
+4. Python y Rust coinciden exactamente; el checksum de Rust no cambia (0 pérdida).
+5. Servidor Python sobre la BD reconciliada: `/api/ping` 200 y `/auth/login`
+   200 (opera correctamente).
+6. Backup cifrado creado, verificado y restaurado con volcado idéntico.
+7. Cadena de auditoría: `db audit-verify` → 0 rupturas; una fila manipulada →
+   1 ruptura y salida 1.
 
 ## Comprobaciones antes de producción
 

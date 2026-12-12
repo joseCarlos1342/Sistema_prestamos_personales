@@ -26,7 +26,7 @@
 | Seguridad: vulnerabilidades altas/críticas abiertas | **0** |
 | Cobertura | **95,92 % líneas / 95,86 % funciones / 0 % ramas** (objetivo 100 %) |
 | Dictamen de migración | **PARTIALLY_COMPLETED** |
-| Dictamen de producción | **NO-GO** |
+| Dictamen de producción | **NO-GO** en el commit auditado; **CONDITIONAL GO** tras las correcciones (ver 13) |
 
 ## Por qué NO-GO
 

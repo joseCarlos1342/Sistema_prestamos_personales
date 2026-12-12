@@ -41,7 +41,7 @@ pub enum ValidationError {
     InvalidUsername,
     #[error("La contraseña es requerida")]
     PasswordRequired,
-    #[error("Contraseña debe tener entre 8 y 128 caracteres")]
+    #[error("Contraseña debe tener entre 12 y 72 caracteres")]
     InvalidPasswordLength,
     #[error("Contraseña debe contener letras y números")]
     WeakPassword,
@@ -191,7 +191,9 @@ pub fn validate_password(password: &str) -> Result<String, ValidationError> {
         return Err(ValidationError::PasswordRequired);
     }
     let len = password.chars().count();
-    if !(8..=128).contains(&len) {
+    // 72 bytes es el límite real de bcrypt: más allá se truncaría en silencio
+    // y dos contraseñas distintas serían equivalentes (SEC-06).
+    if !(12..=72).contains(&len) || password.len() > 72 {
         return Err(ValidationError::InvalidPasswordLength);
     }
     let has_alpha = password.chars().any(|c| c.is_alphabetic());
@@ -407,13 +409,23 @@ mod tests {
 
     #[test]
     fn passwords_require_alpha_and_digit() {
-        assert!(validate_password("abc12345").is_ok());
+        assert!(validate_password("abc123456789").is_ok());
         assert_eq!(
-            validate_password("abcdefgh"),
+            validate_password("abcdefghijkl"),
             Err(ValidationError::WeakPassword)
         );
         assert_eq!(
             validate_password("a1"),
+            Err(ValidationError::InvalidPasswordLength)
+        );
+        // SEC-06: mínimo 12 y máximo 72 bytes (límite de bcrypt).
+        assert_eq!(
+            validate_password("a1corta"),
+            Err(ValidationError::InvalidPasswordLength)
+        );
+        let too_long = format!("a1{}", "x".repeat(71));
+        assert_eq!(
+            validate_password(&too_long),
             Err(ValidationError::InvalidPasswordLength)
         );
     }

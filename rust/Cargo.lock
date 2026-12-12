@@ -2003,16 +2003,23 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 name = "loan-app"
 version = "0.3.3"
 dependencies = [
+ "base64 0.22.1",
+ "bcrypt",
  "chrono",
+ "fernet",
+ "hex",
+ "hkdf 0.12.4",
  "loan-domain",
  "loan-storage",
  "lopdf 0.42.0",
  "printpdf",
+ "rand 0.9.5",
  "rusqlite",
  "rust_decimal",
  "rusttype",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -2081,9 +2088,11 @@ name = "loan-storage"
 version = "0.3.3"
 dependencies = [
  "chrono",
+ "hmac 0.12.1",
  "loan-domain",
  "rusqlite",
  "rust_decimal",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
 ]

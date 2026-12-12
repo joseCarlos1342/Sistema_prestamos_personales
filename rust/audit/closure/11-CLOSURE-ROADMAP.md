@@ -71,3 +71,35 @@ Cada tarea indica tipo: **[PLAN]** obligatoria para cumplir el plan original · 
 1. **A1** (corregir FIN-01) → 2. **A2** (decisión política de mora) → 3. **A3/A4** → 4. **A5/A6** → 5. **C3** y **C1** → 6. **B1–B4** → 7. **C4–C9** → 8. **D3/D4** → 9. **E1–E7** → 10. **F1–F3**.
 
 A1 es la única tarea que puede dejar de bloqueo financiero inmediato; A2 y A4 requieren al propietario y pueden paralelizarse con A5/C3.
+
+## Estado tras las correcciones (2026-12-12)
+
+| Tarea | Estado | Evidencia |
+|---|---|---|
+| A1 FIN-01 | **HECHO** | `14-FIX-LOG.md`; checksum baja por el importe abonado |
+| A2 FIN-02/03 | **HECHO** | ADR-016; pruebas de condonación y consolidación |
+| A3 FIN-04 | **PARCIAL** | Casos existentes con mora clasificada + regresión; un fixture de abonos con mora requiere que Python los entienda (RB-01) |
+| A4 RB-01 | **HECHO** (ensayo local) | `DEPLOYMENT.md`; queda el ensayo real en VPS con ventana |
+| A5 OFF-01 | **HECHO** (sin E2E automatizado) | `app.js`; falta prueba de navegador |
+| A6 OFF-02/03 | **HECHO** | `app.js`, `api.rs` |
+| B1 PAR-01 | **HECHO** | Redirecciones con prueba HTTP |
+| B2 sustituciones | **PENDIENTE** | Requiere aprobación formal del propietario |
+| B3 PDF | **PARCIAL** | Hay más documentos; validación visual manual pendiente |
+| B4 docs | **HECHO en lo esencial** | Cifras actualizadas; puede quedar algún residuo |
+| C1 cobertura | **PARCIAL** | 95,25 % y umbral del 95 % en CI; objetivo 100 % |
+| C2 ramas | **PENDIENTE** | Requiere nightly |
+| C3 SIGTERM | **HECHO** | Puerto leído del log |
+| C4–C7 E2E/visual/a11y/fuzz/mutation | **PENDIENTE** | Trabajo de la siguiente sesión |
+| C8 propiedades | **PARCIAL** | Añadida la propiedad de acreditación de mora |
+| C9 pruebas de seguridad | **PARCIAL** | Añadidas las de 2FA/passkey/descarga |
+| D3 accesibilidad | **PENDIENTE** | A11Y-01/03 |
+| D4 validación física/lector | **PENDIENTE (humano)** | Sin acceso a dispositivos |
+| E1 rust-anything | **PENDIENTE (humano)** | `--check` = 1 |
+| E2/E3 gates y protección | **PARCIAL** | Protección de rama configurada en `main` y `migration/full-rust`; faltan gates E2E/a11y/fuzz/secretos |
+| E4 toolchain | **HECHO** | 1.100.1 fijada en CI |
+| E5 observabilidad | **PENDIENTE** | Solo logs |
+| E6 permisos BD | **HECHO** | `UMask=0077` |
+| E7 integraciones reales | **PENDIENTE** | Dropbox y backup histórico |
+| F1 re-auditoría | **PENDIENTE** | Tras C/D/E |
+| F2 higiene | **PARCIAL** | Sin `*.profraw`; permisos locales ajustados |
+| F3 decisión de producción | **PENDIENTE (propietario)** | Dictamen condicional en 13 |

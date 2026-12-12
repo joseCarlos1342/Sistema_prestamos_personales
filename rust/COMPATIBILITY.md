@@ -29,8 +29,13 @@
 
 ## Sesiones y contraseñas
 
-- Hashes bcrypt existentes: verificables (`verify_password`).
-- Secrets TOTP históricos: descifrables (Fernet heredado) y re-cifrables en v2.
+- Hashes bcrypt existentes: verificables (`verify_password`), tanto TEXT como BLOB histórico; todas las rutas que leen `password_hash` usan la conversión tolerante.
+- Política nueva de contraseñas: 12–72 caracteres al crear o cambiar; las contraseñas existentes más cortas siguen sirviendo para iniciar sesión.
+- Secrets TOTP históricos: descifrables (Fernet heredado) y re-cifrables a v2 con `loan-cli --secret-key <clave> user reencrypt2fa`.
 - Códigos de respaldo históricos: hashes bcrypt en JSON, verificables.
 - Sesiones de Flask: **no** son compatibles (formato propio); los usuarios
   deberán iniciar sesión de nuevo tras el despliegue. Documentado.
+- Rollback: ejecutar `loan-cli db python-compat` antes de volver a Python
+  (mora pagada y condonada pasan a columnas que Python entiende). Las tablas
+  nuevas (passkeys, idempotencia, notificaciones, `_rust_migrations`) las
+  ignora Python. Ver `DEPLOYMENT.md`.

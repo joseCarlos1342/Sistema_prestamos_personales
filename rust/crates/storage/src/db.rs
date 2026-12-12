@@ -56,6 +56,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "passkeys",
         sql: include_str!("../migrations/0008_passkeys.sql"),
     },
+    Migration {
+        version: 9,
+        name: "audit_chain",
+        sql: include_str!("../migrations/0009_audit_chain.sql"),
+    },
 ];
 
 /// Resultado de aplicar migraciones.
@@ -65,9 +70,46 @@ pub struct AppliedMigration {
     pub name: &'static str,
 }
 
+/// Ruptura de la cadena de auditoría.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuditBreak {
+    pub table: String,
+    pub id: i64,
+    pub reason: String,
+}
+
+/// Resultado de verificar la cadena HMAC de auditoría.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuditChainStatus {
+    /// Si hay clave configurada (sin ella no se puede verificar).
+    pub key_configured: bool,
+    /// Registros encadenados comprobados.
+    pub checked: usize,
+    /// Registros alterados o fuera de cadena.
+    pub broken: Vec<AuditBreak>,
+    /// Registros que no se pudieron comprobar por falta de clave.
+    pub unverifiable: usize,
+}
+
 /// Base de datos abierta y configurada.
 pub struct Database {
     conn: Connection,
+    /// Clave de la cadena HMAC de auditoría (opcional: sin ella, `hmac` queda
+    /// NULL y no se puede verificar).
+    audit_key: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+}
+
+/// Deriva la clave de la cadena de auditoría a partir del secreto de la app.
+pub fn derive_audit_key(secret: &str) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("loan-audit-hmac-v1|{secret}").as_bytes());
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&digest);
+    key
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 impl Database {
@@ -75,14 +117,133 @@ impl Database {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StorageError> {
         let mut conn = Connection::open(path)?;
         Self::configure(&mut conn, true)?;
-        Ok(Self { conn })
+        let audit_key = std::sync::Arc::new(std::sync::Mutex::new(None));
+        Self::register_audit_hmac(&conn, audit_key.clone())?;
+        Ok(Self { conn, audit_key })
     }
 
     /// Abre una base de datos efímera en memoria (para pruebas).
     pub fn open_in_memory() -> Result<Self, StorageError> {
         let mut conn = Connection::open_in_memory()?;
         Self::configure(&mut conn, false)?;
-        Ok(Self { conn })
+        let audit_key = std::sync::Arc::new(std::sync::Mutex::new(None));
+        Self::register_audit_hmac(&conn, audit_key.clone())?;
+        Ok(Self { conn, audit_key })
+    }
+
+    /// Activa la cadena HMAC de auditoría con la clave derivada del secreto.
+    pub fn set_audit_key_from_secret(&self, secret: &str) {
+        let mut guard = self
+            .audit_key
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *guard = Some(derive_audit_key(secret).to_vec());
+    }
+
+    /// Función SQL `AUDIT_HMAC(texto)` usada por las inserciones y la
+    /// verificación de la cadena (una sola implementación del HMAC).
+    fn register_audit_hmac(
+        conn: &Connection,
+        key: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    ) -> Result<(), StorageError> {
+        conn.create_scalar_function(
+            "AUDIT_HMAC",
+            1,
+            rusqlite::functions::FunctionFlags::SQLITE_UTF8
+                | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+            move |context| {
+                use hmac::{Hmac, Mac};
+                use sha2::Sha256;
+                let text: Option<String> = context.get(0)?;
+                let guard = key
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let (Some(text), Some(secret)) = (text, guard.as_ref()) else {
+                    return Ok(None::<String>);
+                };
+                let mut mac = Hmac::<Sha256>::new_from_slice(secret)
+                    .map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
+                mac.update(text.as_bytes());
+                Ok(Some(hex(&mac.finalize().into_bytes())))
+            },
+        )?;
+        Ok(())
+    }
+
+    /// Estado de la cadena HMAC de auditoría.
+    pub fn verify_audit_chain(&self) -> Result<AuditChainStatus, StorageError> {
+        let mut status = AuditChainStatus {
+            key_configured: self
+                .audit_key
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some(),
+            ..AuditChainStatus::default()
+        };
+        for (table, canonical) in [
+            (
+                "security_logs",
+                "COALESCE(prev_hmac,'') || '|' || COALESCE(CAST(user_id AS TEXT),'') \
+                 || '|' || action || '|' || COALESCE(ip_address,'') || '|' \
+                 || COALESCE(user_agent,'') || '|' || CAST(success AS TEXT) || '|' \
+                 || COALESCE(details,'') || '|' || COALESCE(timestamp,'')",
+            ),
+            (
+                "logs",
+                "COALESCE(prev_hmac,'') || '|' || CAST(fecha AS TEXT) || '|' \
+                 || accion || '|' || COALESCE(detalle,'') || '|' \
+                 || COALESCE(datos_json,'')",
+            ),
+        ] {
+            let sql = format!(
+                "SELECT id, COALESCE(hmac,''), COALESCE(prev_hmac,''), {canonical} FROM {table}
+                 WHERE hmac IS NOT NULL ORDER BY id"
+            );
+            let mut stmt = self.conn.prepare(&sql)?;
+            let mut rows = stmt.query([])?;
+            let mut previous: Option<String> = None;
+            while let Some(row) = rows.next()? {
+                let id: i64 = row.get(0)?;
+                let stored: String = row.get(1)?;
+                let prev: String = row.get(2)?;
+                let canonical: String = row.get(3)?;
+                status.checked += 1;
+                // El primer registro que queda (los antiguos pueden haberse
+                // purgado por retención) es el ancla de la cadena.
+                if let Some(previous) = &previous
+                    && &prev != previous
+                {
+                    status.broken.push(AuditBreak {
+                        table: table.to_string(),
+                        id,
+                        reason: "enlace".into(),
+                    });
+                }
+                let expected: Option<String> =
+                    self.conn
+                        .query_row("SELECT AUDIT_HMAC(?1)", [&canonical], |row| row.get(0))?;
+                match expected {
+                    Some(expected) => {
+                        if expected != stored {
+                            status.broken.push(AuditBreak {
+                                table: table.to_string(),
+                                id,
+                                reason: "firma".into(),
+                            });
+                        }
+                        // Se encadena con la firma esperada, no con la
+                        // almacenada: una fila alterada invalida la siguiente.
+                        previous = Some(expected);
+                    }
+                    // Sin clave configurada no se puede verificar.
+                    None => {
+                        status.unverifiable += 1;
+                        previous = Some(stored);
+                    }
+                }
+            }
+        }
+        Ok(status)
     }
 
     fn configure(conn: &mut Connection, on_disk: bool) -> Result<(), StorageError> {

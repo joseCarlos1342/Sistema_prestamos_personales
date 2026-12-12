@@ -30,8 +30,15 @@ pub fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
 }
 
 /// Extrae el token de sesión de la cabecera `Cookie`.
-pub fn session_token(headers: &HeaderMap) -> Option<String> {
-    cookie_value(headers, SESSION_COOKIE)
+pub fn session_token(headers: &HeaderMap, secure: bool) -> Option<String> {
+    cookie_value(
+        headers,
+        if secure {
+            crate::auth::HOST_SESSION_COOKIE
+        } else {
+            SESSION_COOKIE
+        },
+    )
 }
 
 /// Middleware que exige sesión válida y adjunta [`CurrentUser`].
@@ -40,7 +47,7 @@ pub async fn require_auth(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let Some(token) = session_token(request.headers()) else {
+    let Some(token) = session_token(request.headers(), state.config.cookie_secure) else {
         return Redirect::to("/login").into_response();
     };
     let now = state.now();
@@ -241,8 +248,8 @@ mod tests {
             axum::http::header::COOKIE,
             HeaderValue::from_static("theme=dark; session=abc123; other=1"),
         );
-        assert_eq!(session_token(&headers), Some("abc123".into()));
-        assert_eq!(session_token(&HeaderMap::new()), None);
+        assert_eq!(session_token(&headers, false), Some("abc123".into()));
+        assert_eq!(session_token(&HeaderMap::new(), false), None);
     }
 
     #[test]
@@ -252,12 +259,12 @@ mod tests {
             axum::http::header::COOKIE,
             HeaderValue::from_static("theme=dark"),
         );
-        assert_eq!(session_token(&headers), None);
+        assert_eq!(session_token(&headers, false), None);
         headers.insert(
             axum::http::header::COOKIE,
             HeaderValue::from_static("session=; theme=dark"),
         );
-        assert_eq!(session_token(&headers), None);
+        assert_eq!(session_token(&headers, false), None);
     }
 
     #[test]

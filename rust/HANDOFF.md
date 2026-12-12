@@ -26,26 +26,37 @@
   (`PASSKEY_LOCK_MINUTES`, 15) con desbloqueo por huella o contraseña en
   `/bloqueo`, ventana deslizante (no se pide en cada clic) y solo si hay
   huellas. Migración `0008_passkeys`, config `WEBAUTHN_ORIGIN`/RP_ID.
-- **Fecha:** 2026-12-11
+- **Fecha:** 2026-12-12
 - **Rama:** `migration/full-rust` (creada desde `main` @ 66705d3)
 - **rust-anything:** `obligations . --check` sale **1** en HEAD: las
   atestaciones de ADR-009 dejaron de cuadrar al cambiar el ledger (hay que
   re-atestiguar o renunciar con revisión humana). 1279 obligaciones siguen
   renunciadas con razón por familia en `rust/obligations-decisions.toml`.
-- **Rollback probado** sobre una copia de la BD: el Python original arranca y
-  el binario Rust arranca sobre el mismo archivo (formato aditivo). La
-  preservación de datos nuevos (mora, passkeys, idempotencia) está pendiente:
-  ver RB-01 en `rust/audit/closure/`.
+- **Rollback (RB-01):** ensayo completo sobre copia aislada: tras operar en
+  Rust, Python veía 1.000 de más (mora pagada no acreditada); tras
+  `loan-cli db python-compat` ambos checksums coinciden y Python arranca
+  (ping y login 200, arranque ~0,55 s). RPO/RTO y procedimiento en
+  `DEPLOYMENT.md`. La cadena HMAC de auditoría se verifica con
+  `loan-cli db audit-verify`.
 - **Fase:** implementación avanzada; quedan cobertura al 100 %, E2E/visuales/
-  accesibilidad automatizados, fuzz, ensayo de rollback completo y validación
+  accesibilidad automatizados, fuzz, mutation testing y validación
   física/lector de pantalla.
-- **Gates (2026-12-11, tras las correcciones):** `cargo fmt --check` ✓ ·
-  `cargo check --all-targets` ✓ · `cargo clippy --workspace --all-targets
-  -D warnings` ✓ · `cargo test --workspace` → **453 tests, 0 fallos** ·
-  `cargo deny check` ✓ · `cargo audit` sin vulnerabilidades abiertas ·
-  `cargo doc` ✓ · `cargo build --release` ✓ · cobertura `cargo llvm-cov` →
-  **95,92 % líneas / 95,86 % funciones / 91,76 % regiones** (objetivo 100 %
-  no alcanzado; CI con umbral de trinquete del 95 %).
+- **Correcciones de la segunda ronda (2026-12-12):** política de mora
+  (FIN-02/03), rate limit de gestión 2FA, re-autenticación al inscribir
+  factores, contraseñas 12–72, cadena HMAC de auditoría con
+  `db audit-verify`, cookie `__Host-session`, rotación de sesión al cambiar
+  rol, `user demote-all-admins` y `user reencrypt2fa`, lectura tolerante de
+  `password_hash` BLOB en todas las rutas, y `db python-compat` para rollback.
+  Detalle y pruebas en `rust/audit/closure/14-FIX-LOG.md`.
+- **Pruebas:** 470 pruebas Rust en verde (2026-12-12).
+- **Cobertura:** 95,25 % líneas / 95,51 % funciones / 91,74 % regiones.
+- **Gates (2026-12-12):** `cargo fmt --check` ✓ · `cargo check --all-targets` ✓ ·
+  `cargo clippy --workspace --all-targets -D warnings` ✓ ·
+  `cargo test --workspace` → **470 tests, 0 fallos** · `cargo deny check` ✓ ·
+  `cargo audit` sin vulnerabilidades abiertas · `cargo doc` ✓ (sin warnings) ·
+  `cargo build --release` ✓ · cobertura `cargo llvm-cov` → **95,25 % líneas /
+  95,51 % funciones / 91,74 % regiones** (objetivo 100 % no alcanzado; CI con
+  umbral de trinquete del 95 %).
 - **CI en GitHub:** el workflow Rust del HEAD `b06973b` está en verde
   (run 48898202519). Los 5 runs anteriores fallaron por el test de SIGTERM,
   ya estabilizado.
@@ -148,7 +159,7 @@
   RSS 15,6 MB en reposo y arranque en 7 ms (`PERFORMANCE.md`).
 - Despliegue preparado: units systemd endurecidos, temporizador de mantenimiento,
   `loan.env.example`, `Dockerfile` y guía con rollback (`DEPLOYMENT.md`).
-- Cobertura medida: **95,92 % líneas / 95,86 % funciones / 91,76 % regiones**
+- Cobertura medida: **95,25 % líneas / 95,51 % funciones / 91,74 % regiones**
   (`cargo llvm-cov` en `b06973b`), objetivo 100 % pendiente (`rust/COVERAGE.md`).
 - Búsqueda global (página + API JSON) sobre clientes y préstamos usando la
   normalización SQL compartida.
@@ -197,7 +208,7 @@ Revalidado con `rust/scripts/ui_check.sh` (Puppeteer + axe-core), light y dark.
    `DEPLOYMENT.md`): binario `ef853cc` en el VPS, `WEBAUTHN_ORIGIN` configurado
    y migración 0008 aplicada. Falta que cada usuario registre su huella desde
    un dispositivo real.
-1. Cobertura: subir del 95,92 % al 100 % donde haya ramas alcanzables
+1. Cobertura: subir del 95,25 % al 100 % donde haya ramas alcanzables
    (principalmente passkeys, `notify` y rutas web con errores de BD); las
    exclusiones inevitables están delimitadas en `COVERAGE.md`.
 2. Resolver rust-anything: re-atestiguar las familias con revisión humana
