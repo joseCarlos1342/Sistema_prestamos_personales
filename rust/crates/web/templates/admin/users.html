@@ -1,80 +1,129 @@
 {% extends "base.html" %}
-{% block title %}Usuarios{% endblock %}
+{% block title %}Usuarios · Administración{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Usuarios</h1>
-    <p class="text-muted">Cuentas registradas. No se muestran hashes ni secretos.</p>
+  <div class="page-head__copy">
+    <h1>Gestión de usuarios</h1>
+    <p class="page-head__meta">Cuentas registradas y roles de acceso. Por seguridad nunca se exponen credenciales ni hashes.</p>
   </div>
-  <a class="button button--secondary back-link" href="/admin">Volver</a>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+<nav class="subnav" aria-label="Secciones de administración">
+  <a class="subnav__link" href="/admin">Resumen</a>
+  <a class="subnav__link" href="/admin/usuarios" aria-current="page">Usuarios</a>
+  <a class="subnav__link" href="/admin/sesiones">Sesiones</a>
+  <a class="subnav__link" href="/admin/auditoria">Auditoría</a>
+  <a class="subnav__link" href="/admin/backups">Backups</a>
+  <a class="subnav__link" href="/admin/sistema">Sistema</a>
+</nav>
 
-<section class="panel" aria-labelledby="new-user-title">
-  <h2 id="new-user-title">Nuevo usuario</h2>
-  <form method="post" action="/admin/usuarios/nuevo" class="form">
-    <div class="form-row">
-      <div class="field">
-        <label class="field__label" for="username">Usuario</label>
-        <input class="input" id="username" name="username" type="text"
-               required minlength="3" maxlength="30" autocapitalize="none"
-               autocomplete="off">
-        <p class="field__hint">3–30 caracteres: letras, números y _.</p>
-      </div>
-      <div class="field">
-        <label class="field__label" for="password">Contraseña temporal</label>
-        <input class="input" id="password" name="password" type="password"
-               required minlength="8" maxlength="128" autocomplete="new-password">
-        <p class="field__hint">Mínimo 8 caracteres con letras y números.</p>
-      </div>
+<div class="stack">
+  {% if ok %}
+  <div class="alert alert--success" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  <section class="panel" aria-labelledby="new-user-title">
+    <div class="panel__head">
+      <h2 id="new-user-title">Crear nuevo usuario</h2>
     </div>
-    <label class="checkbox">
-      <input type="checkbox" name="admin" value="1">
-      <span>Conceder rol de administrador</span>
-    </label>
-    <button class="button button--primary" type="submit">Crear usuario</button>
-  </form>
-</section>
+    <form method="post" action="/admin/usuarios/nuevo" class="form">
+      <div class="form-row">
+        <div class="field">
+          <label class="field__label" for="username">Usuario</label>
+          <input class="input" id="username" name="username" type="text"
+                 required minlength="3" maxlength="30" autocapitalize="none"
+                 autocomplete="off" placeholder="ej. operador_1">
+          <p class="field__hint">3–30 caracteres: letras, números y guion bajo (_).</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="password">Contraseña temporal</label>
+          <input class="input" id="password" name="password" type="password"
+                 required minlength="8" maxlength="128" autocomplete="new-password">
+          <p class="field__hint">Mínimo 8 caracteres combinando letras y números.</p>
+        </div>
+      </div>
+      <div class="loan-card__foot">
+        <label class="checkbox">
+          <input type="checkbox" name="admin" value="1">
+          <span>Conceder rol de administrador</span>
+        </label>
+        <button class="button button--primary" type="submit">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+          <span>Crear usuario</span>
+        </button>
+      </div>
+    </form>
+  </section>
 
-{% if users %}
-<div class="table-wrapper" tabindex="0" role="region" aria-label="Usuarios">
-  <table class="table">
-    <thead>
-      <tr><th>ID</th><th>Usuario</th><th>Activo</th><th>Admin</th><th>2FA</th><th>Último acceso</th><th>Acciones</th></tr>
-    </thead>
-    <tbody>
-      {% for user in users %}
-      <tr>
-        <td>{{ user.id }}</td>
-        <td>{{ user.username }}</td>
-        <td>{{ "Sí" if user.is_active else "No" }}</td>
-        <td>{{ "Sí" if user.is_admin else "No" }}</td>
-        <td>{{ "Sí" if user.totp_enabled else "No" }}</td>
-        <td>{{ user.last_login or "—" }}</td>
-        <td class="cell-actions">
-          <form method="post" action="/admin/usuarios/{{ user.id }}/estado"
-                data-confirm="¿Cambiar el estado de acceso de {{ user.username }}?">
-            <button class="button button--secondary" type="submit"
-                    aria-label="{{ 'Desactivar' if user.is_active else 'Activar' }} a {{ user.username }}">
-              {{ "Desactivar" if user.is_active else "Activar" }}
-            </button>
-          </form>
-          <form method="post" action="/admin/usuarios/{{ user.id }}/rol"
-                data-confirm="¿Cambiar el rol de {{ user.username }}?">
-            <button class="button button--secondary" type="submit"
-                    aria-label="{{ 'Quitar rol de administrador a' if user.is_admin else 'Dar rol de administrador a' }} {{ user.username }}">
-              {{ "Quitar admin" if user.is_admin else "Hacer admin" }}
-            </button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% if users %}
+  <section class="panel panel--flush" aria-label="Listado de usuarios">
+    <div class="panel__head">
+      <h2>Cuentas registradas</h2>
+      <span class="badge">{{ users | length }} usuario(s)</span>
+    </div>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Usuarios">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Usuario</th>
+            <th>Estado</th>
+            <th>Rol</th>
+            <th>2FA</th>
+            <th>Último acceso</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in users %}
+          <tr>
+            <td class="mono">#{{ user.id }}</td>
+            <td class="cell-primary"><strong>{{ user.username }}</strong></td>
+            <td>
+              <span class="badge badge--{{ 'success' if user.is_active else 'danger' }}">{{ "Activo" if user.is_active else "Inactivo" }}</span>
+            </td>
+            <td>
+              <span class="badge badge--{{ 'accent' if user.is_admin else '' }}">{{ "Admin" if user.is_admin else "Operador" }}</span>
+            </td>
+            <td>
+              <span class="badge badge--{{ 'success' if user.totp_enabled else 'warning' }}">{{ "Activo" if user.totp_enabled else "Sin 2FA" }}</span>
+            </td>
+            <td class="mono">{{ user.last_login or "—" }}</td>
+            <td>
+              <div class="cell-actions">
+                <form class="inline-form" method="post" action="/admin/usuarios/{{ user.id }}/estado"
+                      data-confirm="¿Cambiar el estado de acceso de {{ user.username }}?">
+                  <button class="button button--secondary button--small" type="submit"
+                          aria-label="{{ 'Desactivar' if user.is_active else 'Activar' }} a {{ user.username }}">
+                    {{ "Desactivar" if user.is_active else "Activar" }}
+                  </button>
+                </form>
+                <form class="inline-form" method="post" action="/admin/usuarios/{{ user.id }}/rol"
+                      data-confirm="¿Cambiar el rol de {{ user.username }}?">
+                  <button class="button button--secondary button--small" type="submit"
+                          aria-label="{{ 'Quitar rol de administrador a' if user.is_admin else 'Dar rol de administrador a' }} {{ user.username }}">
+                    {{ "Quitar admin" if user.is_admin else "Hacer admin" }}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <p class="empty-state">No hay usuarios registrados.</p>
+  {% endif %}
 </div>
-{% else %}
-<p class="empty-state">No hay usuarios registrados.</p>
-{% endif %}
 {% endblock %}

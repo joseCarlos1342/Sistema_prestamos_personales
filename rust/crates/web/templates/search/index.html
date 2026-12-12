@@ -1,54 +1,80 @@
 {% extends "base.html" %}
-{% block title %}Buscar{% endblock %}
+{% block title %}Búsqueda global{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Buscar</h1>
-    <p class="text-muted">Clientes por nombre y préstamos por cliente o número.</p>
+  <div class="page-head__copy">
+    <h1>Búsqueda global</h1>
+    <p class="page-head__meta">Encuentra clientes por nombre o préstamos por titular y número. En escritorio puedes pulsar <kbd>Ctrl</kbd> + <kbd>K</kbd>.</p>
   </div>
 </div>
 
-<form class="filters" method="get" action="/buscar" role="search">
+<form class="filters filters--search" method="get" action="/buscar" role="search">
   <div class="field">
-    <label class="field__label" for="q">Término</label>
+    <label class="field__label" for="q">Término de búsqueda</label>
     <input class="input" id="q" name="q" type="search" value="{{ q }}"
-           placeholder="Nombre del cliente o # de préstamo" autofocus>
+           placeholder="Nombre del cliente o # de préstamo…" autofocus>
   </div>
-  <button class="button button--primary" type="submit">Buscar</button>
+  <button class="button button--primary" type="submit">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+    <span>Buscar</span>
+  </button>
+  {% if q %}<a class="button button--secondary" href="/buscar">Limpiar</a>{% endif %}
 </form>
 
 {% if q %}
-<section class="panel" aria-labelledby="clients-results">
-  <h2 id="clients-results">Clientes ({{ clients | length }})</h2>
-  {% if clients %}
-  <ul class="list">
-    {% for client in clients %}
-    <li class="list__item">
-      <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
-      <span class="list__meta">Puntaje {{ client.score }} · {{ client.risk }}</span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="empty-state">Sin clientes que coincidan.</p>
-  {% endif %}
-</section>
+<div class="split">
+  <section class="panel panel--flush" aria-labelledby="clients-results">
+    <div class="panel__head">
+      <h2 id="clients-results">Clientes</h2>
+      <span class="badge">{{ clients | length }}</span>
+    </div>
+    {% if clients %}
+    <ul class="list">
+      {% for client in clients %}
+      <li class="list__item list__item--actionable">
+        <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+        <span class="list__meta">
+          <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
+          <span>Puntaje {{ client.score }}</span>
+        </span>
+        <span class="list__amount"></span>
+        <a class="button button--secondary button--small list__cta" href="/clientes/{{ client.name | urlpath }}">Perfil</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="panel"><p class="empty-state">Sin clientes que coincidan con «{{ q }}».</p></div>
+    {% endif %}
+  </section>
 
-<section class="panel" aria-labelledby="loans-results">
-  <h2 id="loans-results">Préstamos ({{ loans | length }})</h2>
-  {% if loans %}
-  <ul class="list">
-    {% for loan in loans %}
-    <li class="list__item">
-      <a class="list__main" href="/prestamos/{{ loan.id }}">#{{ loan.id }} · {{ loan.client }}</a>
-      <span class="list__meta">{{ loan.date }} · {{ loan.status }}</span>
-      <span class="list__amount">${{ loan.principal | money }}</span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="empty-state">Sin préstamos que coincidan.</p>
-  {% endif %}
-</section>
+  <section class="panel panel--flush" aria-labelledby="loans-results">
+    <div class="panel__head">
+      <h2 id="loans-results">Préstamos</h2>
+      <span class="badge">{{ loans | length }}</span>
+    </div>
+    {% if loans %}
+    <ul class="list">
+      {% for loan in loans %}
+      <li class="list__item list__item--actionable">
+        <a class="list__main" href="/prestamos/{{ loan.id }}">#{{ loan.id }} · {{ loan.client }}</a>
+        <span class="list__meta">
+          <span>{{ loan.date }}</span>
+          <span class="badge badge--{{ 'success' if loan.status == 'pagado' else 'accent' }}">{{ loan.status }}</span>
+        </span>
+        <span class="list__amount">${{ loan.principal | money }}</span>
+        <a class="button button--secondary button--small list__cta" href="/prestamos/{{ loan.id }}">Ver</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="panel"><p class="empty-state">Sin préstamos que coincidan con «{{ q }}».</p></div>
+    {% endif %}
+  </section>
+</div>
+{% else %}
+<div class="empty-state">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+  <p>Escribe el nombre de un cliente o un número de préstamo para iniciar la búsqueda.</p>
+</div>
 {% endif %}
 {% endblock %}

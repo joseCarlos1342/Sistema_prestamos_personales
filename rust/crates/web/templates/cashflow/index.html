@@ -1,155 +1,207 @@
 {% extends "base.html" %}
-{% block title %}Flujo de caja</div>
-{% endblock %}
+{% block title %}Flujo de caja{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Flujo de caja</h1>
-    <p class="text-muted">Proyección de {{ days }} días desde hoy.</p>
+    <p class="page-head__meta">Proyección de liquidez a {{ days }} días basada en vencimientos y movimientos registrados.</p>
   </div>
   <div class="form-actions">
-    <a class="button button--secondary" href="/flujo_caja/detallado">Flujo detallado</a>
-    <a class="button button--secondary" href="/flujo_caja/analizar_prestamo">Analizar préstamo</a>
-    <a class="button button--secondary" href="/exportar/informe-economico.pdf">Informe económico (PDF)</a>
+    <a class="button button--secondary" href="/exportar/informe-economico.pdf">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+      <span>Informe económico (PDF)</span>
+    </a>
   </div>
 </div>
 
+<nav class="subnav" aria-label="Secciones de flujo de caja">
+  <a class="subnav__link" href="/flujo_caja" aria-current="page">Resumen semanal</a>
+  <a class="subnav__link" href="/flujo_caja/detallado">Flujo diario detallado</a>
+  <a class="subnav__link" href="/flujo_caja/analizar_prestamo">Analizar viabilidad de préstamo</a>
+</nav>
+
 <div class="stack">
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
-
-<section class="metric-grid" aria-label="Resumen del flujo">
-  <article class="metric">
-    <h2 class="metric__label">Saldo inicial</h2>
-    <p class="metric__value">${{ initial_balance | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Saldo proyectado</h2>
-    <p class="metric__value">${{ projected_final | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Saldo mínimo</h2>
-    <p class="metric__value metric__value--danger">${{ minimum_balance | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Ingresos</h2>
-    <p class="metric__value">${{ total_income | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Egresos</h2>
-    <p class="metric__value">${{ total_expenses | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Intereses 30 días</h2>
-    <p class="metric__value">${{ interest_30d | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Salud financiera</h2>
-    <p class="metric__value">{{ health }}</p>
-  </article>
-</section>
-
-{% if alerts %}
-<section class="panel" aria-labelledby="flow-alerts">
-  <h2 id="flow-alerts">Alertas de liquidez</h2>
-  <ul class="list">
-    {% for alert in alerts %}
-    <li class="list__item">
-      <span class="list__main">{{ alert.message }}</span>
-      <span class="list__meta">{{ alert.date }} ·
-        <span class="badge badge--{{ 'danger' if alert.priority == 'ALTA' else 'warning' }}">{{ alert.priority }}</span>
-      </span>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
-<section class="panel" aria-labelledby="weekly-title">
-  <h2 id="weekly-title">Flujo semanal</h2>
-  {% if weekly %}
-  <div class="table-wrapper" tabindex="0" role="region" aria-label="Flujo semanal">
-    <table class="table">
-      <thead><tr><th>Semana desde</th><th>Ingresos</th><th>Egresos</th><th>Saldo</th></tr></thead>
-      <tbody>
-        {% for week in weekly %}
-        <tr>
-          <td>{{ week.start }}</td>
-          <td>${{ week.income | money }}</td>
-          <td>${{ week.expenses | money }}</td>
-          <td><strong>${{ week.balance | money }}</strong></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {% if ok %}
+  <div class="alert alert--success" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
   </div>
-  {% else %}
-  <p class="empty-state">Sin días proyectados.</p>
   {% endif %}
-</section>
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
 
-<div class="split">
-  <section class="panel" aria-labelledby="movement-title">
-    <h2 id="movement-title">Registrar movimiento manual</h2>
-    <form method="post" action="/flujo_caja/movimiento" class="form">
-      <div class="field">
-        <label class="field__label" for="fecha">Fecha</label>
-        <input class="input" id="fecha" name="fecha" type="date" required value="{{ today }}">
-      </div>
-      <div class="field">
-        <label class="field__label" for="tipo">Tipo</label>
-        <select class="select" id="tipo" name="tipo">
-          <option value="INGRESO">Ingreso</option>
-          <option value="EGRESO">Egreso</option>
-        </select>
-      </div>
-      <div class="field">
-        <label class="field__label" for="concepto">Concepto</label>
-        <input class="input" id="concepto" name="concepto" type="text" required maxlength="200">
-      </div>
-      <div class="field">
-        <label class="field__label" for="monto">Monto ($)</label>
-        <input class="input" id="monto" name="monto" type="text" inputmode="decimal" required>
-      </div>
-      <div class="field">
-        <label class="field__label" for="cliente">Cliente (opcional)</label>
-        <input class="input" id="cliente" name="cliente" type="text" maxlength="200">
-      </div>
-      <button class="button button--primary button--block" type="submit">Registrar</button>
-    </form>
+  <section class="metric-grid" aria-label="Indicadores de liquidez">
+    <article class="metric">
+      <h2 class="metric__label">Saldo inicial</h2>
+      <p class="metric__value">${{ initial_balance | money }}</p>
+    </article>
+    <article class="metric">
+      <h2 class="metric__label">Saldo proyectado</h2>
+      <p class="metric__value">${{ projected_final | money }}</p>
+    </article>
+    <article class="metric">
+      <h2 class="metric__label">Saldo mínimo</h2>
+      <p class="metric__value metric__value--danger">${{ minimum_balance | money }}</p>
+    </article>
+    <article class="metric">
+      <h2 class="metric__label">Salud financiera</h2>
+      <p class="metric__value">
+        <span class="badge badge--{{ 'danger' if health == 'DEFICIT' else ('success' if health == 'SALUDABLE' else 'warning') }}">{{ health }}</span>
+      </p>
+    </article>
+    <article class="metric">
+      <h2 class="metric__label">Ingresos proyectados</h2>
+      <p class="metric__value metric__value--success">${{ total_income | money }}</p>
+    </article>
+    <article class="metric">
+      <h2 class="metric__label">Egresos proyectados</h2>
+      <p class="metric__value">${{ total_expenses | money }}</p>
+    </article>
+    <article class="metric">
+      <h2 class="metric__label">Intereses próximos 30 días</h2>
+      <p class="metric__value">${{ interest_30d | money }}</p>
+    </article>
   </section>
 
-  <section class="panel" aria-labelledby="config-title">
-    <h2 id="config-title">Configuración</h2>
-    <form method="post" action="/flujo_caja/configuracion" class="form">
-      <div class="field">
-        <label class="field__label" for="dias_proyeccion">Días de proyección</label>
-        <input class="input" id="dias_proyeccion" name="dias_proyeccion" type="number"
-               min="1" max="730" inputmode="numeric" placeholder="{{ days }}">
-      </div>
-      <div class="field">
-        <label class="field__label" for="saldo_inicial">Saldo inicial configurado ($)</label>
-        <input class="input" id="saldo_inicial" name="saldo_inicial" type="text"
-               inputmode="decimal" placeholder="Opcional">
-      </div>
-      <button class="button button--secondary button--block" type="submit">Guardar</button>
-    </form>
-
-    {% if stored_alerts %}
-    <h2 id="stored-title">Alertas guardadas</h2>
-    <ul class="list" aria-labelledby="stored-title">
-      {% for alert in stored_alerts %}
+  {% if alerts %}
+  <section class="panel panel--flush" aria-labelledby="flow-alerts">
+    <div class="panel__head">
+      <h2 id="flow-alerts">Alertas de liquidez</h2>
+      <span class="badge badge--danger">{{ alerts | length }} activa(s)</span>
+    </div>
+    <ul class="list">
+      {% for alert in alerts %}
       <li class="list__item">
         <span class="list__main">{{ alert.message }}</span>
-        <span class="list__meta">{{ alert.date }} · {{ alert.kind }}</span>
-        <form method="post" action="/flujo_caja/alertas/{{ alert.id }}/leer">
-          <button class="button button--secondary" type="submit">Marcar leída</button>
-        </form>
+        <span class="list__meta">
+          <span class="mono">{{ alert.date }}</span>
+          <span class="badge badge--{{ 'danger' if alert.priority == 'ALTA' else 'warning' }}">{{ alert.priority }}</span>
+        </span>
       </li>
       {% endfor %}
     </ul>
+  </section>
+  {% endif %}
+
+  <section class="panel panel--flush" aria-labelledby="weekly-title">
+    <div class="panel__head">
+      <h2 id="weekly-title">Proyección semanal</h2>
+      <a href="/flujo_caja/detallado">Ver desglose diario →</a>
+    </div>
+    {% if weekly %}
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Flujo semanal">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Semana desde</th>
+            <th class="num">Ingresos</th>
+            <th class="num">Egresos</th>
+            <th class="num">Saldo proyectado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for week in weekly %}
+          <tr>
+            <td class="mono">{{ week.start }}</td>
+            <td class="num text-success">${{ week.income | money }}</td>
+            <td class="num">${{ week.expenses | money }}</td>
+            <td class="num"><strong>${{ week.balance | money }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="panel"><p class="empty-state">Sin días proyectados en este horizonte.</p></div>
     {% endif %}
   </section>
-</div>
+
+  <div class="split">
+    <section class="panel" aria-labelledby="movement-title">
+      <div class="panel__head">
+        <h2 id="movement-title">Registrar movimiento manual</h2>
+      </div>
+      <form method="post" action="/flujo_caja/movimiento" class="form">
+        <div class="form-row">
+          <div class="field">
+            <label class="field__label" for="fecha">Fecha</label>
+            <input class="input" id="fecha" name="fecha" type="date" required value="{{ today }}">
+          </div>
+          <div class="field">
+            <label class="field__label" for="tipo">Tipo</label>
+            <select class="select" id="tipo" name="tipo">
+              <option value="INGRESO">Ingreso</option>
+              <option value="EGRESO">Egreso</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="concepto">Concepto</label>
+          <input class="input" id="concepto" name="concepto" type="text" required maxlength="200"
+                 placeholder="Ej. Aporte de capital, gastos bancarios…">
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label class="field__label" for="monto">Monto</label>
+            <div class="input-group">
+              <span class="input-group__addon" aria-hidden="true">$</span>
+              <input class="input num" id="monto" name="monto" type="text" inputmode="decimal" required placeholder="0">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="cliente">Cliente (opcional)</label>
+            <input class="input" id="cliente" name="cliente" type="text" maxlength="200" placeholder="Opcional">
+          </div>
+        </div>
+        <button class="button button--primary button--block" type="submit">Registrar movimiento</button>
+      </form>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="config-title">
+        <div class="panel__head">
+          <h2 id="config-title">Parámetros de proyección</h2>
+        </div>
+        <form method="post" action="/flujo_caja/configuracion" class="form">
+          <div class="form-row">
+            <div class="field">
+              <label class="field__label" for="dias_proyeccion">Días de proyección</label>
+              <input class="input num" id="dias_proyeccion" name="dias_proyeccion" type="number"
+                     min="1" max="730" inputmode="numeric" placeholder="{{ days }}">
+            </div>
+            <div class="field">
+              <label class="field__label" for="saldo_inicial">Saldo inicial ($)</label>
+              <input class="input num" id="saldo_inicial" name="saldo_inicial" type="text"
+                     inputmode="decimal" placeholder="Opcional">
+            </div>
+          </div>
+          <button class="button button--secondary button--block" type="submit">Guardar configuración</button>
+        </form>
+      </section>
+
+      {% if stored_alerts %}
+      <section class="panel panel--flush" aria-labelledby="stored-title">
+        <div class="panel__head">
+          <h2 id="stored-title">Alertas guardadas</h2>
+        </div>
+        <ul class="list">
+          {% for alert in stored_alerts %}
+          <li class="list__item">
+            <span class="list__main">{{ alert.message }}</span>
+            <span class="list__meta">{{ alert.date }} · {{ alert.kind }}</span>
+            <form class="inline-form" method="post" action="/flujo_caja/alertas/{{ alert.id }}/leer">
+              <button class="button button--secondary button--small" type="submit">Marcar leída</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endblock %}

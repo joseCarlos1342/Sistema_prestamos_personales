@@ -1,141 +1,235 @@
 {% extends "base.html" %}
-{% block title %}Panel{% endblock %}
+{% block title %}Resumen de cartera{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Tu cartera</h1>
-    <p class="text-muted">Resumen real de tu cartera al día de hoy.</p>
+    <p class="page-head__meta">Estado financiero en tiempo real y cobros prioritarios.</p>
   </div>
   <div class="form-actions">
-    <a class="button button--secondary" href="/exportar/informe-ejecutivo.pdf">Informe ejecutivo (PDF)</a>
+    <a class="button button--secondary" href="/flujo_caja">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-activity"/></svg>
+      <span>Flujo de caja</span>
+    </a>
+    <a class="button button--secondary" href="/exportar/informe-ejecutivo.pdf">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+      <span>Informe ejecutivo (PDF)</span>
+    </a>
   </div>
 </div>
 
-<div class="dashboard">
-  <div class="dashboard__main">
-  <section class="balance-hero dashboard__hero" aria-labelledby="balance-title">
-    <p class="balance-hero__label" id="balance-title">Saldo pendiente de cartera</p>
-    <p class="balance-hero__value">${{ total_pending | money }}</p>
-    <p class="balance-hero__meta">
-      <strong>{{ active_loans }}</strong> préstamos activos · cartera activa
-      <strong>${{ active_portfolio | money }}</strong>
-    </p>
-    <div class="balance-hero__chips">
-      <a class="chip chip--danger" href="/alertas">
-        <svg class="icon" aria-hidden="true" focusable="false" width="14" height="14"><use href="#icon-alert"/></svg>
-        {{ overdue_loans }} en mora
-      </a>
-      <span class="chip">{{ paid_loans }} pagados</span>
-    </div>
-  </section>
+{% set lent_num = total_lent | float %}
+{% set rec_num = recovered_capital | float %}
+{% set act_num = active_portfolio | float %}
+{% set int_num = interest_collected | float %}
+{% set denom = lent_num if lent_num > 0 else 1 %}
+{% set rec_pct = ((rec_num / denom) * 100) | round(1) %}
+{% if rec_pct > 100 %}{% set rec_pct = 100 %}{% endif %}
+{% if rec_pct < 0 %}{% set rec_pct = 0 %}{% endif %}
+{% set act_pct = ((act_num / denom) * 100) | round(1) %}
+{% if act_pct > (100 - rec_pct) %}{% set act_pct = (100 - rec_pct) | round(1) %}{% endif %}
+{% if act_pct < 0 %}{% set act_pct = 0 %}{% endif %}
 
-  <section class="quick-actions quick-actions--row" aria-label="Acciones rápidas">
-      <a class="quick-action quick-action--primary quick-action--nav" href="/abonar">
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
-        Registrar abono
-      </a>
-      <a class="quick-action" href="/prestamos/nuevo">
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
-        Nuevo préstamo
-      </a>
-      <a class="quick-action quick-action--nav" href="/clientes">
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg>
-        Clientes
-      </a>
-      <a class="quick-action" href="/buscar">
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
-        Buscar
-      </a>
-    </section>
-
-  <section class="panel dashboard__ledger" aria-labelledby="ledger-title">
-    <div class="panel__head">
-      <h2 id="ledger-title">Movimiento de cartera</h2>
-      <a href="/prestamos">Ver cartera</a>
-    </div>
-    <dl class="ledger__rows">
-      <div class="ledger__row"><dt>Capital prestado</dt><dd>${{ total_lent | money }}</dd></div>
-      <div class="ledger__row"><dt>Cartera activa</dt><dd>${{ active_portfolio | money }}</dd></div>
-      <div class="ledger__row"><dt>Capital recuperado</dt><dd>${{ recovered_capital | money }}</dd></div>
-      <div class="ledger__row"><dt>Intereses cobrados</dt><dd>${{ interest_collected | money }}</dd></div>
-    </dl>
-  </section>
-
-  <section class="panel dashboard__earnings" aria-labelledby="earnings-title">
-    <div class="panel__head">
-      <h2 id="earnings-title">Ganancias por mes</h2>
-      <span class="text-muted">Intereses cobrados</span>
-    </div>
-    {% if earnings %}
-    <ul class="bar-chart" aria-label="Intereses cobrados por mes">
-      {% for item in earnings %}
-      <li class="bar-chart__row">
-        <span class="bar-chart__label">{{ item.month }}</span>
-        <progress class="bar-chart__bar" value="{{ item.percent }}" max="100"
-                  aria-label="{{ item.month }}: ${{ item.amount | money }}"></progress>
-        <span class="bar-chart__value">${{ item.amount | money }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty-state">Todavía no hay ganancias registradas.</p>
-    {% endif %}
-  </section>
-
-  </div>
-
-  <div class="dashboard__side">
-  <section class="panel dashboard__upcoming" aria-labelledby="upcoming-title">
-    <div class="panel__head">
-      <h2 id="upcoming-title">Próximos vencimientos</h2>
-      <a href="/calendario">Calendario</a>
-    </div>
-    {% if upcoming %}
-    <ul class="list">
-      {% for item in upcoming %}
-      <li class="list__item">
-        <a class="list__main" href="/prestamos/{{ item.loan_id }}">{{ item.client_name }}</a>
-        <span class="list__meta">
-          {{ item.due_date }}
-          {% if item.days < 0 %}
-          <span class="badge badge--danger">Vencido {{ item.days_abs }} días</span>
+<div class="stack">
+  <section class="ledger-summary" aria-labelledby="balance-title">
+    <div class="ledger-summary__top">
+      <div>
+        <p class="ledger-summary__title" id="balance-title">Movimiento de cartera · Saldo pendiente por cobrar</p>
+        <p class="ledger-summary__amount">${{ total_pending | money }}</p>
+        <div class="ledger-summary__meta">
+          <span class="badge badge--accent">{{ active_loans }} activos</span>
+          {% if overdue_loans > 0 %}
+          <a class="badge badge--danger" href="/alertas">{{ overdue_loans }} en mora</a>
           {% else %}
-          <span class="badge">En {{ item.days_abs }} días</span>
+          <span class="badge badge--success">Sin mora</span>
           {% endif %}
-        </span>
-        <span class="list__amount">${{ item.pending | money }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty-state">No hay vencimientos próximos.</p>
-    {% endif %}
+          <span class="badge badge--success">{{ paid_loans }} pagados</span>
+        </div>
+      </div>
+      <div class="ledger-summary__actions">
+        <a class="button button--primary" href="/abonar">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+          <span>Registrar abono</span>
+        </a>
+        <a class="button button--secondary" href="/prestamos/nuevo">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+          <span>Nuevo préstamo</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="composition">
+      <svg class="composition__svg" viewBox="0 0 100 10" preserveAspectRatio="none"
+           role="img" aria-label="Composición de capital: {{ rec_pct }}% recuperado y {{ act_pct }}% en cartera activa">
+        <rect class="seg--track" x="0" y="0" width="100" height="10" rx="3"/>
+        <rect class="seg--recovered" x="0" y="0" width="{{ rec_pct }}" height="10"/>
+        <rect class="seg--capital" x="{{ rec_pct }}" y="0" width="{{ act_pct }}" height="10"/>
+      </svg>
+      <dl class="composition__legend">
+        <div class="composition__item">
+          <dt class="composition__key"><span class="swatch swatch--capital" aria-hidden="true"></span>Capital prestado</dt>
+          <dd class="composition__val">${{ total_lent | money }}</dd>
+        </div>
+        <div class="composition__item">
+          <dt class="composition__key"><span class="swatch swatch--capital" aria-hidden="true"></span>Cartera activa</dt>
+          <dd class="composition__val">${{ active_portfolio | money }}</dd>
+        </div>
+        <div class="composition__item">
+          <dt class="composition__key"><span class="swatch swatch--recovered" aria-hidden="true"></span>Recuperado ({{ rec_pct }}%)</dt>
+          <dd class="composition__val text-success">${{ recovered_capital | money }}</dd>
+        </div>
+        <div class="composition__item">
+          <dt class="composition__key"><span class="swatch swatch--interest" aria-hidden="true"></span>Intereses cobrados</dt>
+          <dd class="composition__val">${{ interest_collected | money }}</dd>
+        </div>
+      </dl>
+    </div>
   </section>
 
-  <section class="panel dashboard__recent" aria-labelledby="recent-title">
-    <div class="panel__head">
-      <h2 id="recent-title">Abonos recientes</h2>
-    </div>
-    {% if recent_payments %}
-    <ul class="list">
-      {% for payment in recent_payments %}
-      <li class="list__item">
-        {% if payment.client %}
-        <a class="list__main" href="/clientes/{{ payment.client | urlpath }}">{{ payment.client }}</a>
-        <span class="list__meta">Préstamo #{{ payment.loan_id }} · {{ payment.date }} · {{ payment.kind }}</span>
+  <div class="workspace-grid">
+    <div class="stack">
+      <section class="panel panel--flush" aria-labelledby="upcoming-title">
+        <div class="panel__head">
+          <h2 id="upcoming-title">Próximos vencimientos y mora</h2>
+          <div class="cell-actions">
+            <a href="/alertas">Alertas</a>
+            <span class="text-subtle" aria-hidden="true">·</span>
+            <a href="/calendario">Calendario</a>
+          </div>
+        </div>
+        {% if upcoming %}
+        <ul class="list" aria-label="Obligaciones prioritarias">
+          {% for item in upcoming %}
+          <li class="list__item list__item--actionable">
+            <a class="list__main" href="/prestamos/{{ item.loan_id }}">{{ item.client_name }}</a>
+            <span class="list__meta">
+              <span class="mono">#{{ item.loan_id }}</span>
+              <span>Vence {{ item.due_date }}</span>
+              {% if item.days < 0 %}
+              <span class="badge badge--danger">Vencido {{ item.days_abs }} días</span>
+              {% elif item.days == 0 %}
+              <span class="badge badge--warning">Vence hoy</span>
+              {% else %}
+              <span class="badge badge--info">En {{ item.days_abs }} días</span>
+              {% endif %}
+            </span>
+            <span class="list__amount">${{ item.pending | money }}</span>
+            <a class="button button--subtle button--small list__cta"
+               href="/prestamos/{{ item.loan_id }}#registrar-abono"
+               aria-label="Registrar abono a {{ item.client_name }} (préstamo {{ item.loan_id }})">
+              Abonar
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
         {% else %}
-        <span class="list__main">Préstamo #{{ payment.loan_id }}</span>
-        <span class="list__meta">{{ payment.date }} · {{ payment.kind }}</span>
+        <div class="panel">
+          <div class="empty-state">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+            <p>No hay vencimientos inmediatos ni préstamos en mora.</p>
+          </div>
+        </div>
         {% endif %}
-        <span class="list__amount">${{ payment.amount | money }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty-state">Todavía no hay abonos registrados.</p>
-    {% endif %}
-  </section>
-</div>
+        <div class="panel__foot">
+          <span>Ordenado por urgencia de vencimiento</span>
+          <a href="/prestamos">Ver toda la cartera →</a>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="earnings-title">
+        <div class="panel__head">
+          <h2 id="earnings-title">Ganancias por mes</h2>
+          <span class="text-xs text-muted">Últimos periodos registrados</span>
+        </div>
+        {% if earnings %}
+        <ul class="bar-chart" aria-label="Intereses cobrados por mes">
+          {% for item in earnings %}
+          <li class="bar-chart__row">
+            <span class="bar-chart__label">{{ item.month }}</span>
+            <progress class="bar-chart__bar bar-chart__bar--success" value="{{ item.percent }}" max="100"
+                      aria-label="{{ item.month }}: ${{ item.amount | money }}"></progress>
+            <span class="bar-chart__value">${{ item.amount | money }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="empty-state">
+          <p>Todavía no hay intereses cobrados registrados.</p>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel panel--flush" aria-labelledby="recent-title">
+        <div class="panel__head">
+          <h2 id="recent-title">Abonos recientes</h2>
+          <a href="/abonar">Nuevo abono</a>
+        </div>
+        {% if recent_payments %}
+        <ul class="list" aria-label="Movimientos recientes">
+          {% for payment in recent_payments %}
+          <li class="list__item">
+            {% if payment.client %}
+            <a class="list__main" href="/clientes/{{ payment.client | urlpath }}">{{ payment.client }}</a>
+            <span class="list__meta">
+              <a href="/prestamos/{{ payment.loan_id }}">Préstamo #{{ payment.loan_id }}</a>
+              <span>· {{ payment.date }}</span>
+              <span class="badge">{{ payment.kind }}</span>
+            </span>
+            {% else %}
+            <a class="list__main" href="/prestamos/{{ payment.loan_id }}">Préstamo #{{ payment.loan_id }}</a>
+            <span class="list__meta">{{ payment.date }} · <span class="badge">{{ payment.kind }}</span></span>
+            {% endif %}
+            <span class="list__amount text-success">+${{ payment.amount | money }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="panel">
+          <div class="empty-state">
+            <p>Todavía no hay abonos registrados.</p>
+          </div>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="panel" aria-labelledby="shortcuts-title">
+        <div class="panel__head">
+          <h2 id="shortcuts-title">Operaciones frecuentes</h2>
+        </div>
+        <div class="admin-grid admin-grid--compact">
+          <a class="admin-card" href="/prestamos/simulador">
+            <span class="admin-card__head">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"/></svg>
+              <span class="admin-card__title">Simulador</span>
+            </span>
+            <span class="admin-card__hint">Calcula cuotas y genera propuesta PDF</span>
+          </a>
+          <a class="admin-card" href="/riesgo">
+            <span class="admin-card__head">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"/></svg>
+              <span class="admin-card__title">Riesgo crediticio</span>
+            </span>
+            <span class="admin-card__hint">Scoring y probabilidad de impago</span>
+          </a>
+          <a class="admin-card" href="/consolidacion">
+            <span class="admin-card__head">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-layers"/></svg>
+              <span class="admin-card__title">Consolidar</span>
+            </span>
+            <span class="admin-card__hint">Unifica obligaciones activas</span>
+          </a>
+          <a class="admin-card" href="/refinanciamiento">
+            <span class="admin-card__head">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
+              <span class="admin-card__title">Refinanciar</span>
+            </span>
+            <span class="admin-card__hint">Ajusta plazo, tasa o capital</span>
+          </a>
+        </div>
+      </section>
+    </div>
   </div>
 </div>
 {% endblock %}

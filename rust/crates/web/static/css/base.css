@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Base: reset mínimo, tipografía global y utilidades (mobile-first)
+   Base: reset, tipografía, superficies del navegador y utilidades
    ========================================================================== */
 
 *,
@@ -13,15 +13,11 @@
 }
 
 html {
-  scroll-padding-top: calc(var(--header-height) + env(safe-area-inset-top));
+  scroll-padding-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-4));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-}
-
-@media (min-width: 1024px) {
-  html {
-    scroll-padding-top: var(--space-6);
-  }
+  scrollbar-color: var(--color-border-strong) transparent;
+  scrollbar-width: thin;
 }
 
 body {
@@ -33,9 +29,16 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-normal);
-  font-feature-settings: "kern" 1;
+  font-feature-settings: "kern" 1, "cv02" 1, "cv03" 1, "cv04" 1;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  accent-color: var(--color-accent-solid);
+  caret-color: var(--color-accent);
+}
+
+::selection {
+  background: var(--color-selection-bg);
+  color: var(--color-selection-text);
 }
 
 img,
@@ -64,7 +67,8 @@ h3,
 h4 {
   line-height: var(--leading-tight);
   text-wrap: balance;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
 }
 
 p {
@@ -79,11 +83,13 @@ ol[class] {
 
 a {
   color: var(--color-accent);
-  text-underline-offset: 0.18em;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
 }
 
 a:hover {
-  text-decoration-thickness: 2px;
+  color: var(--color-accent-hover);
+  text-decoration-thickness: 1.5px;
 }
 
 hr {
@@ -96,17 +102,29 @@ code,
 kbd,
 samp {
   font-family: var(--font-mono);
-  font-size: 0.92em;
+  font-size: 0.9em;
 }
 
-/* Foco visible y de alto contraste en todos los interactivos (A11Y-02). */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-
-/* Nunca ocultar el foco sin sustituto: :focus sin :focus-visible mantiene el
-   indicador del navegador por defecto. */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -121,20 +139,20 @@ samp {
 
 .skip-link {
   position: absolute;
-  left: var(--space-2);
-  top: -100px;
+  left: var(--space-3);
+  top: -120px;
   z-index: var(--z-skip-link);
   padding: var(--space-2) var(--space-4);
   background: var(--color-surface);
   color: var(--color-text);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   text-decoration: none;
-  box-shadow: var(--shadow-2);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-float);
 }
 
 .skip-link:focus {
-  top: var(--space-2);
+  top: var(--space-3);
 }
 
 .visually-hidden {
@@ -149,13 +167,11 @@ samp {
   border: 0;
 }
 
-/* El atributo hidden debe ganar al display de los componentes (.button,
-   .metric…): sin esto un botón "hidden" seguiría visible. */
 [hidden] {
   display: none !important;
 }
 
-/* Iconos SVG propios (partials/icons.html): trazo uniforme y color heredado. */
+/* Sprite de iconos SVG propios (trazo 1.75 a 24x24) */
 .icon-sprite {
   position: absolute;
   width: 0;
@@ -164,46 +180,77 @@ samp {
 }
 
 .icon {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.icon-link .icon {
+.icon--sm {
+  width: 15px;
+  height: 15px;
+}
+
+.icon--lg {
   width: 22px;
   height: 22px;
 }
 
-.brand__mark .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.bottom-nav__item .icon {
-  width: 22px;
-  height: 22px;
-}
-
-.button .icon {
-  width: 18px;
-  height: 18px;
-}
-
-/* Cifras siempre tabulares y sin saltos al actualizar. */
+/* Cifras tabulares y alineación financiera consistente */
+.num,
 .metric__value,
+.kpi__value,
 .list__amount,
 .loan-card__amount,
 .loan-card__data dd,
 .detail-list dd,
-.table td,
-.balance-hero__value,
+.table td.num,
+.table th.num,
 .ledger__row dd,
+.receipt__amount,
+.receipt__final strong,
+.composition__val,
+.bar-chart__value,
+.bar-chart__label,
 .stat__value {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+}
+
+.table td.num,
+.table th.num {
+  text-align: right;
+}
+
+.text-muted {
+  color: var(--color-text-muted);
+}
+
+.text-subtle {
+  color: var(--color-text-subtle);
+}
+
+.text-danger {
+  color: var(--color-danger);
+}
+
+.text-success {
+  color: var(--color-success);
+}
+
+.text-warning {
+  color: var(--color-warning);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
 }

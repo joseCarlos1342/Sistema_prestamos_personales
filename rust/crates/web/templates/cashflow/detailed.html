@@ -1,23 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Flujo de caja detallado{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/flujo_caja">Flujo de caja</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Flujo detallado</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Flujo de caja detallado</h1>
-    <p class="text-muted">
-      Día a día con actividad · {{ total_items }} días · mostrando
-      {{ showing_start }}–{{ showing_end }}
-    </p>
-  </div>
-  <div class="form-actions">
-    <a class="button button--secondary" href="/flujo_caja">Resumen</a>
+    <p class="page-head__meta">Día a día con actividad · {{ total_items }} días · mostrando {{ showing_start }}–{{ showing_end }}</p>
   </div>
 </div>
 
-<form class="filters" method="get" action="/flujo_caja/detallado" role="search">
+<nav class="subnav" aria-label="Secciones de flujo de caja">
+  <a class="subnav__link" href="/flujo_caja">Resumen semanal</a>
+  <a class="subnav__link" href="/flujo_caja/detallado" aria-current="page">Flujo diario detallado</a>
+  <a class="subnav__link" href="/flujo_caja/analizar_prestamo">Analizar viabilidad de préstamo</a>
+</nav>
+
+<form class="filters filters--search" method="get" action="/flujo_caja/detallado" role="search">
   <div class="field">
-    <label class="field__label" for="dias">Días a proyectar</label>
-    <input class="input" id="dias" name="dias" type="number" min="1" max="730" value="{{ days }}">
+    <label class="field__label" for="dias">Horizonte en días (1–730)</label>
+    <input class="input num" id="dias" name="dias" type="number" min="1" max="730" value="{{ days }}">
   </div>
   <button class="button button--secondary" type="submit">Proyectar</button>
 </form>
@@ -26,16 +34,23 @@
 <div class="table-wrapper" tabindex="0" role="region" aria-label="Flujo de caja detallado">
   <table class="table">
     <thead>
-      <tr><th>Fecha</th><th>Saldo inicial</th><th>Ingresos</th><th>Egresos</th><th>Saldo final</th><th>Detalle</th></tr>
+      <tr>
+        <th>Fecha</th>
+        <th class="num">Saldo inicial</th>
+        <th class="num">Ingresos</th>
+        <th class="num">Egresos</th>
+        <th class="num">Saldo final</th>
+        <th>Detalle de movimientos</th>
+      </tr>
     </thead>
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ row.date }}</td>
-        <td>${{ row.initial | money }}</td>
-        <td>${{ row.income | money }}</td>
-        <td>${{ row.expenses | money }}</td>
-        <td><strong>${{ row.final | money }}</strong></td>
+        <td class="mono">{{ row.date }}</td>
+        <td class="num">${{ row.initial | money }}</td>
+        <td class="num text-success">${{ row.income | money }}</td>
+        <td class="num">${{ row.expenses | money }}</td>
+        <td class="num"><strong>${{ row.final | money }}</strong></td>
         <td class="cell-notes">
           {% for item in row.income_detail %}
           <div>{{ item.concept }}{% if item.client %} · {{ item.client }}{% endif %}: ${{ item.amount | money }}</div>
@@ -50,16 +65,25 @@
     </tbody>
   </table>
 </div>
+
 <nav class="pagination" aria-label="Paginación">
   {% if has_prev %}
-  <a class="button button--secondary" href="/flujo_caja/detallado?dias={{ days }}&amp;page={{ page - 1 }}">Anterior</a>
+  <a class="button button--secondary button--small" href="/flujo_caja/detallado?dias={{ days }}&amp;page={{ page - 1 }}">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-left"/></svg>
+    <span>Anterior</span>
+  </a>
   {% endif %}
-  <span class="text-muted">Página {{ page }} de {{ total_pages }}</span>
+  <span class="text-xs text-muted">Página {{ page }} de {{ total_pages }}</span>
   {% if has_next %}
-  <a class="button button--secondary" href="/flujo_caja/detallado?dias={{ days }}&amp;page={{ page + 1 }}">Siguiente</a>
+  <a class="button button--secondary button--small" href="/flujo_caja/detallado?dias={{ days }}&amp;page={{ page + 1 }}">
+    <span>Siguiente</span>
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
+  </a>
   {% endif %}
 </nav>
 {% else %}
-<p class="empty-state">No hay actividad proyectada en ese horizonte.</p>
+<div class="empty-state">
+  <p>No hay actividad proyectada en ese horizonte.</p>
+</div>
 {% endif %}
 {% endblock %}

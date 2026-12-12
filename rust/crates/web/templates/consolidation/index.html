@@ -2,54 +2,83 @@
 {% block title %}Consolidación{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Consolidación</h1>
-    <p class="text-muted">Une varios préstamos activos de un cliente en uno nuevo.</p>
+  <div class="page-head__copy">
+    <h1>Consolidación de préstamos</h1>
+    <p class="page-head__meta">Unifica varias obligaciones activas de un cliente en un único préstamo con trazabilidad completa.</p>
   </div>
-  <a class="button button--secondary" href="/consolidacion/historial">Historial</a>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+<nav class="subnav" aria-label="Secciones de consolidación">
+  <a class="subnav__link" href="/consolidacion" aria-current="page">Nueva consolidación</a>
+  <a class="subnav__link" href="/consolidacion/historial">Historial y reversiones</a>
+</nav>
 
-<form class="filters" method="get" action="/consolidacion" role="search">
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
+
+<form class="filters filters--search" method="get" action="/consolidacion" role="search">
   <div class="field">
-    <label class="field__label" for="cliente">Cliente</label>
+    <label class="field__label" for="cliente">Seleccionar cliente</label>
     <input class="input" id="cliente" name="cliente" type="search"
-           value="{{ cliente }}" placeholder="Nombre exacto del cliente">
+           value="{{ cliente }}" placeholder="Nombre exacto del cliente…">
   </div>
-  <button class="button button--secondary" type="submit">Buscar</button>
+  <button class="button button--secondary" type="submit">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
+    <span>Buscar</span>
+  </button>
+  {% if cliente %}<a class="button button--secondary" href="/consolidacion">Limpiar</a>{% endif %}
 </form>
 
 {% if loans %}
 <form method="post" action="/consolidacion/simular" class="panel form">
-  <h2>Préstamos activos de {{ loans[0].client }}</h2>
+  <div class="panel__head">
+    <h2>Préstamos activos de {{ loans[0].client }}</h2>
+    <span class="badge badge--accent">{{ loans | length }} disponibles</span>
+  </div>
   <input type="hidden" name="cliente" value="{{ loans[0].client }}">
+
   <fieldset class="fieldset">
-    <legend class="visually-hidden">Selecciona préstamos</legend>
+    <legend class="field__label">Selecciona al menos dos obligaciones a consolidar</legend>
     <ul class="list">
       {% for loan in loans %}
       <li class="list__item">
-        <label class="checkbox">
+        <label class="checkbox list__main">
           <input type="checkbox" name="ids" value="{{ loan.id }}">
-          <span class="list__main">#{{ loan.id }} · {{ loan.date }}</span>
+          <span><span class="mono">#{{ loan.id }}</span> · {{ loan.date }}</span>
         </label>
-        <span class="list__meta">{{ loan.rate_percent }} % · {{ loan.installments or "—" }} cuotas</span>
+        <span class="list__meta">{{ loan.rate_percent }} % mensual · {{ loan.installments or "—" }} cuotas</span>
         <span class="list__amount">${{ loan.total | money }}</span>
       </li>
       {% endfor %}
     </ul>
   </fieldset>
-  <div class="form-row">
+
+  <hr>
+
+  <div class="form-row form-row--3">
     <div class="field">
-      <label class="field__label" for="tasa">Nueva tasa mensual (%)</label>
-      <input class="input" id="tasa" name="tasa" type="text" inputmode="decimal"
-             placeholder="Media ponderada si se deja vacío">
+      <label class="field__label" for="tasa">Nueva tasa mensual</label>
+      <div class="input-group">
+        <input class="input num" id="tasa" name="tasa" type="text" inputmode="decimal"
+               placeholder="Media ponderada">
+        <span class="input-group__addon input-group__addon--end" aria-hidden="true">%</span>
+      </div>
+      <span class="field__hint">Vacío = promedio ponderado actual.</span>
     </div>
     <div class="field">
       <label class="field__label" for="cuotas">Cuotas</label>
-      <input class="input" id="cuotas" name="cuotas" type="number" min="1" max="360"
-             inputmode="numeric">
+      <input class="input num" id="cuotas" name="cuotas" type="number" min="1" max="360"
+             inputmode="numeric" placeholder="Ej. 12">
     </div>
     <div class="field">
       <label class="field__label" for="frecuencia">Frecuencia</label>
@@ -59,19 +88,29 @@
       </select>
     </div>
   </div>
+
   <label class="checkbox">
     <input type="checkbox" name="incluir_intereses" value="1" checked>
-    <span>Incluir intereses pendientes en el nuevo capital</span>
+    <span>Incluir intereses pendientes en el nuevo capital consolidado</span>
   </label>
+
   <div class="field">
     <label class="field__label" for="observaciones">Observaciones</label>
-    <textarea class="textarea" id="observaciones" name="observaciones" rows="2" maxlength="500"></textarea>
+    <textarea class="textarea" id="observaciones" name="observaciones" rows="2" maxlength="500"
+              placeholder="Acuerdo o motivo de la consolidación…"></textarea>
   </div>
-  <button class="button button--primary" type="submit">Simular</button>
+
+  <div class="form-actions">
+    <button class="button button--primary" type="submit">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"/></svg>
+      <span>Simular consolidación</span>
+    </button>
+  </div>
 </form>
 {% else %}
-<p class="empty-state">
-  {{ "No hay préstamos activos para ese cliente." if cliente else "Escribe el nombre de un cliente para ver sus préstamos activos." }}
-</p>
+<div class="empty-state">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-layers"/></svg>
+  <p>{{ "No hay préstamos activos para ese cliente." if cliente else "Busca un cliente por nombre para seleccionar sus obligaciones activas." }}</p>
+</div>
 {% endif %}
 {% endblock %}

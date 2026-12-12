@@ -1,84 +1,90 @@
 {% extends "base.html" %}
 {% block title %}Simulación de refinanciamiento{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/refinanciamiento">Refinanciamiento</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Simulación</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Simulación de refinanciamiento</h1>
-    <p class="text-muted">{{ client_name }} · préstamo #{{ prestamo_id }}</p>
+    <p class="page-head__meta">{{ client_name }} · Préstamo <span class="mono">#{{ prestamo_id }}</span></p>
   </div>
-  <a class="button button--secondary back-link" href="/refinanciamiento?cliente={{ cliente | urlpath }}">Volver</a>
+  <a class="button button--secondary back-link" href="/refinanciamiento?cliente={{ cliente | urlpath }}">Modificar parámetros</a>
 </div>
 
-<section class="metric-grid" aria-label="Resultado de la simulación">
-  <article class="metric">
-    <h2 class="metric__label">Capital pendiente</h2>
-    <p class="metric__value">${{ capital | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Interés pendiente</h2>
-    <p class="metric__value">${{ interest | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Total pendiente</h2>
-    <p class="metric__value">${{ total_pending | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Capital adicional</h2>
-    <p class="metric__value">${{ additional | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Nuevo capital</h2>
-    <p class="metric__value">${{ new_total | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Tasa actual / nueva</h2>
-    <p class="metric__value">{{ current_rate }} % → {{ new_rate }} %</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Nueva cuota estimada</h2>
-    <p class="metric__value">{% if new_installment %}${{ new_installment | money }}{% else %}—{% endif %}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Ahorro estimado</h2>
-    <p class="metric__value">${{ estimated_saving | money }}</p>
-  </article>
-</section>
+<div class="stack">
+  <div class="compare-grid">
+    <section class="compare-card" aria-labelledby="cur-ref-title">
+      <div class="compare-card__title">
+        <h2 id="cur-ref-title">Obligación actual (#{{ prestamo_id }})</h2>
+        <span class="badge">{{ current_rate }} % mensual</span>
+      </div>
+      <dl class="detail-list">
+        <div><dt>Capital pendiente</dt><dd>${{ capital | money }}</dd></div>
+        <div><dt>Interés pendiente</dt><dd>${{ interest | money }}</dd></div>
+        <div><dt>Total pendiente actual</dt><dd><strong>${{ total_pending | money }}</strong></dd></div>
+        <div><dt>Capital adicional solicitado</dt><dd>${{ additional | money }}</dd></div>
+      </dl>
+    </section>
 
-<form method="post" action="/refinanciamiento/propuesta.pdf" class="panel form">
-  <h2>Propuesta para el cliente</h2>
-  <p class="text-muted">
-    Descarga la simulación como documento informativo. No modifica el préstamo.
-  </p>
-  <input type="hidden" name="prestamo_id" value="{{ prestamo_id }}">
-  <input type="hidden" name="cliente" value="{{ cliente }}">
-  <input type="hidden" name="tasa" value="{{ tasa }}">
-  <input type="hidden" name="cuotas" value="{{ cuotas }}">
-  <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
-  <input type="hidden" name="capital_adicional" value="{{ capital_adicional }}">
-  <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
-  <input type="hidden" name="observaciones" value="{{ observaciones }}">
-  <div class="form-actions">
-    <button class="button button--secondary" type="submit">Descargar propuesta (PDF)</button>
+    <section class="compare-card compare-card--projected" aria-labelledby="new-ref-title">
+      <div class="compare-card__title">
+        <h2 id="new-ref-title">Nueva obligación proyectada</h2>
+        <span class="badge badge--accent">{{ new_rate }} % mensual</span>
+      </div>
+      <dl class="detail-list">
+        <div><dt>Nuevo capital total</dt><dd><strong>${{ new_total | money }}</strong></dd></div>
+        <div><dt>Cambio de tasa</dt><dd>{{ current_rate }} % → {{ new_rate }} %</dd></div>
+        <div><dt>Nueva cuota estimada</dt><dd><strong>{% if new_installment %}${{ new_installment | money }}{% else %}—{% endif %}</strong></dd></div>
+        <div><dt>Ahorro estimado</dt><dd class="text-success"><strong>${{ estimated_saving | money }}</strong></dd></div>
+      </dl>
+    </section>
   </div>
-</form>
 
-<form method="post" action="/refinanciamiento/ejecutar" class="panel form">
-  <h2>Confirmar refinanciamiento</h2>
-  <p class="text-muted">
-    El préstamo original quedará refinanciado y se creará uno nuevo. Es
-    reversible desde el historial.
-  </p>
-  <input type="hidden" name="prestamo_id" value="{{ prestamo_id }}">
-  <input type="hidden" name="cliente" value="{{ cliente }}">
-  <input type="hidden" name="tasa" value="{{ tasa }}">
-  <input type="hidden" name="cuotas" value="{{ cuotas }}">
-  <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
-  <input type="hidden" name="capital_adicional" value="{{ capital_adicional }}">
-  <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
-  <input type="hidden" name="observaciones" value="{{ observaciones }}">
-  <div class="form-actions">
-    <a class="button button--secondary" href="/refinanciamiento?cliente={{ cliente | urlpath }}">Cancelar</a>
-    <button class="button button--primary" type="submit">Ejecutar refinanciamiento</button>
+  <div class="split">
+    <form method="post" action="/refinanciamiento/propuesta.pdf" class="panel form">
+      <h2>Propuesta para el cliente</h2>
+      <p class="text-muted">Descarga un documento PDF informativo con las condiciones simuladas. No modifica ningún préstamo.</p>
+      <input type="hidden" name="prestamo_id" value="{{ prestamo_id }}">
+      <input type="hidden" name="cliente" value="{{ cliente }}">
+      <input type="hidden" name="tasa" value="{{ tasa }}">
+      <input type="hidden" name="cuotas" value="{{ cuotas }}">
+      <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
+      <input type="hidden" name="capital_adicional" value="{{ capital_adicional }}">
+      <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
+      <input type="hidden" name="observaciones" value="{{ observaciones }}">
+      <div class="form-actions">
+        <button class="button button--secondary button--block" type="submit">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+          <span>Descargar propuesta (PDF)</span>
+        </button>
+      </div>
+    </form>
+
+    <form method="post" action="/refinanciamiento/ejecutar" class="panel form">
+      <h2>Confirmar refinanciamiento</h2>
+      <p class="text-muted">El préstamo original quedará liquidado como «refinanciado» y se abrirá la nueva obligación. Reversible desde el historial.</p>
+      <input type="hidden" name="prestamo_id" value="{{ prestamo_id }}">
+      <input type="hidden" name="cliente" value="{{ cliente }}">
+      <input type="hidden" name="tasa" value="{{ tasa }}">
+      <input type="hidden" name="cuotas" value="{{ cuotas }}">
+      <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
+      <input type="hidden" name="capital_adicional" value="{{ capital_adicional }}">
+      <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
+      <input type="hidden" name="observaciones" value="{{ observaciones }}">
+      <div class="form-actions">
+        <a class="button button--secondary" href="/refinanciamiento?cliente={{ cliente | urlpath }}">Cancelar</a>
+        <button class="button button--primary" type="submit">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+          <span>Ejecutar refinanciamiento</span>
+        </button>
+      </div>
+    </form>
   </div>
-</form>
+</div>
 {% endblock %}

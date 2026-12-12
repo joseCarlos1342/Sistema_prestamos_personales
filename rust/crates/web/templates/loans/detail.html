@@ -1,188 +1,316 @@
 {% extends "base.html" %}
-{% block title %}Préstamo #{{ id }}{% endblock %}
+{% block title %}Préstamo #{{ id }} · {{ client }}{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/prestamos">Cartera</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Préstamo #{{ id }}</span>
+</nav>
+
 <div class="page-head">
-  <div>
-    <p class="page-kicker">Préstamo #{{ id }}</p>
-    <h1>{{ client }}</h1>
-    <p class="text-muted">
-      <span class="badge">{{ status }}</span>
-      {{ rate_percent }} % mensual · desde {{ start_date }}
+  <div class="page-head__copy">
+    <h1><a href="/clientes/{{ client | urlpath }}">{{ client }}</a></h1>
+    <p class="page-head__meta">
+      <span class="mono">#{{ id }}</span>
+      <span class="badge badge--{{ 'success' if status == 'pagado' else ('warning' if status in ['anulado', 'refinanciado', 'consolidado'] else 'accent') }}">{{ status }}</span>
+      {% if late_interest_positive %}
+      <span class="badge badge--danger">{{ days_overdue }} días en mora</span>
+      {% endif %}
+      <span>{{ rate_percent }} % mensual · otorgado el {{ start_date }}</span>
     </p>
   </div>
   <div class="form-actions">
-    <a class="button button--secondary back-link" href="/prestamos">Volver</a>
-    {% if status == "activo" %}<a class="button button--secondary" href="/prestamos/{{ id }}/editar">Editar</a>{% endif %}
+    {% if status == "activo" %}
+    <a class="button button--secondary" href="/prestamos/{{ id }}/editar">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-edit"/></svg>
+      <span>Editar</span>
+    </a>
+    {% endif %}
     <a class="button button--secondary" href="/prestamos/{{ id }}/estado.pdf">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
-      Estado de cuenta
+      <span>Estado de cuenta (PDF)</span>
     </a>
-    {% if payments %}<a class="button button--secondary" href="/prestamos/{{ id }}/comprobante.pdf">Último comprobante</a>{% endif %}
+    {% if payments %}
+    <a class="button button--secondary" href="/prestamos/{{ id }}/comprobante.pdf">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-file"/></svg>
+      <span>Último comprobante</span>
+    </a>
+    {% endif %}
   </div>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
-<div class="detail-grid">
-  <section class="balance-hero detail-grid__hero" aria-labelledby="balance-title">
-    <p class="balance-hero__label" id="balance-title">Total pendiente</p>
-    <p class="balance-hero__value">${{ total_pending | money }}</p>
-    <dl class="balance-hero__breakdown">
-      <div><dt>Capital</dt><dd>${{ capital_pending | money }}</dd></div>
-      <div><dt>Interés</dt><dd>${{ interest_pending | money }}</dd></div>
+{% set tot_num = total_pending | float %}
+{% set cap_num = capital_pending | float %}
+{% set int_num = interest_pending | float %}
+{% set mora_num = late_interest | float %}
+{% set denom = tot_num if tot_num > 0 else 1 %}
+{% set cap_pct = ((cap_num / denom) * 100) | round(1) %}
+{% set int_pct = ((int_num / denom) * 100) | round(1) %}
+{% set mora_pct = ((mora_num / denom) * 100) | round(1) %}
+{% if cap_pct < 0 %}{% set cap_pct = 0 %}{% endif %}
+{% if int_pct < 0 %}{% set int_pct = 0 %}{% endif %}
+{% if mora_pct < 0 %}{% set mora_pct = 0 %}{% endif %}
+
+<div class="stack">
+  <section class="ledger-summary" aria-labelledby="balance-title">
+    <div class="ledger-summary__top">
       <div>
-        <dt>Mora</dt>
-        {% if late_interest_positive %}
-        <dd class="is-danger">${{ late_interest | money }} · {{ days_overdue }} días</dd>
-        {% else %}
-        <dd>Sin mora</dd>
+        <p class="ledger-summary__title" id="balance-title">Total pendiente de liquidación</p>
+        <p class="ledger-summary__amount">${{ total_pending | money }}</p>
+        <p class="ledger-summary__meta">
+          <span>Capital original: <strong>${{ principal | money }}</strong></span>
+          {% if due_date %}<span>· Próximo vencimiento: <strong>{{ due_date }}</strong></span>{% endif %}
+        </p>
+      </div>
+      {% if status == "activo" %}
+      <div class="ledger-summary__actions">
+        <a class="button button--secondary" href="/clientes/{{ client | urlpath }}">Perfil del cliente</a>
+        <a class="button button--secondary" href="/refinanciamiento?cliente={{ client | urlpath }}">Refinanciar</a>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="composition">
+      <svg class="composition__svg" viewBox="0 0 100 10" preserveAspectRatio="none"
+           role="img" aria-label="Desglose del saldo: capital {{ cap_pct }}%, interés {{ int_pct }}%, mora {{ mora_pct }}%">
+        <rect class="seg--track" x="0" y="0" width="100" height="10" rx="3"/>
+        <rect class="seg--capital" x="0" y="0" width="{{ cap_pct }}" height="10"/>
+        <rect class="seg--interest" x="{{ cap_pct }}" y="0" width="{{ int_pct }}" height="10"/>
+        <rect class="seg--mora" x="{{ cap_pct + int_pct }}" y="0" width="{{ mora_pct }}" height="10"/>
+      </svg>
+      <dl class="composition__legend composition__legend--3">
+        <div class="composition__item">
+          <dt class="composition__key"><span class="swatch swatch--capital" aria-hidden="true"></span>Capital pendiente</dt>
+          <dd class="composition__val">${{ capital_pending | money }}</dd>
+        </div>
+        <div class="composition__item">
+          <dt class="composition__key"><span class="swatch swatch--interest" aria-hidden="true"></span>Interés corriente</dt>
+          <dd class="composition__val">${{ interest_pending | money }}</dd>
+        </div>
+        <div class="composition__item">
+          <dt class="composition__key"><span class="swatch swatch--mora" aria-hidden="true"></span>Interés de mora</dt>
+          {% if late_interest_positive %}
+          <dd class="composition__val text-danger">${{ late_interest | money }} ({{ days_overdue }} d)</dd>
+          {% else %}
+          <dd class="composition__val text-success">$0,00 · Al día</dd>
+          {% endif %}
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <div class="detail-grid">
+    {% if status == "activo" %}
+    <section class="panel" id="registrar-abono" aria-labelledby="pay-title">
+      <div class="panel__head">
+        <h2 id="pay-title">Registrar abono</h2>
+        <span class="text-xs text-muted">Previsualización antes de confirmar</span>
+      </div>
+
+      <div class="stack stack--sm">
+        {% if tot_num > 0 %}
+        <div class="quick-amounts" aria-label="Importes rápidos">
+          {% if int_num > 0 %}
+          <button class="quick-pill" type="button" data-fill-target="monto" data-fill-value="{{ interest_pending }}">
+            <span>Interés</span><strong>${{ interest_pending | money }}</strong>
+          </button>
+          {% endif %}
+          {% if late_interest_positive %}
+          <button class="quick-pill" type="button" data-fill-target="monto" data-fill-value="{{ late_interest }}">
+            <span>Mora</span><strong>${{ late_interest | money }}</strong>
+          </button>
+          {% endif %}
+          <button class="quick-pill" type="button" data-fill-target="monto" data-fill-value="{{ total_pending }}">
+            <span>Liquidar total</span><strong>${{ total_pending | money }}</strong>
+          </button>
+        </div>
         {% endif %}
-      </div>
-    </dl>
-  </section>
 
-  {% if status == "activo" %}
-  <section class="panel detail-grid__pay" aria-labelledby="pay-title">
-    <h2 id="pay-title">Registrar abono</h2>
-    <form method="post" action="/prestamos/{{ id }}/abonos" class="form">
-      <div class="form-row">
-        <div class="field">
-          <label class="field__label" for="monto">Monto ($)</label>
-          <input class="input" id="monto" name="monto" type="text" inputmode="decimal"
-                 required placeholder="100.00">
-        </div>
-        <div class="field">
-          <label class="field__label" for="fecha">Fecha del abono</label>
-          <input class="input" id="fecha" name="fecha" type="date" required
-                 max="{{ today }}" value="{{ today }}">
-        </div>
-      </div>
-      <div class="field">
-        <label class="field__label" for="observaciones">Observaciones (opcional)</label>
-        <textarea class="textarea" id="observaciones" name="observaciones" rows="2"
-                  maxlength="500"></textarea>
-      </div>
-      <button class="button button--primary button--block" type="submit">
-        Previsualizar abono
-      </button>
-    </form>
-  </section>
-  {% endif %}
-
-  <section class="panel detail-grid__history" aria-labelledby="history-title">
-    <div class="panel__head">
-      <h2 id="history-title">Historial de abonos</h2>
-      <span class="text-muted">{{ payments | length }} registro(s)</span>
-    </div>
-    {% if payments %}
-    <p class="scroll-hint scroll-hint--always text-muted">Desliza horizontalmente para ver todas las columnas.</p>
-    <div class="table-wrapper" tabindex="0" role="region" aria-label="Historial de abonos">
-      <table class="table">
-        <thead>
-          <tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Capital</th><th>Interés</th><th>Extra</th><th>Notas</th><th>Acciones</th></tr>
-        </thead>
-        <tbody>
-          {% for payment in payments %}
-          <tr>
-            <td>{{ payment.date }}</td>
-            <td>{{ payment.kind }}</td>
-            <td>${{ payment.amount | money }}</td>
-            <td>${{ payment.capital | money }}</td>
-            <td>${{ payment.interest | money }}</td>
-            <td>${{ payment.extra | money }}</td>
-            <td class="cell-notes">{{ payment.notes }}</td>
-            <td>
-              <a class="button button--secondary button--small"
-                 href="/prestamos/{{ id }}/comprobante.pdf?abono={{ payment.id }}"
-                 aria-label="Comprobante del abono del {{ payment.date }}">Comprobante</a>
-              {% if status == "activo" and payment.kind not in ["refinanciamiento", "consolidacion"] %}
-              <form method="post" action="/prestamos/{{ id }}/abonos/{{ payment.id }}/eliminar"
-                    data-confirm="¿Revertir este abono de ${{ payment.amount | money }}?">
-                <button class="button button--danger button--small" type="submit"
-                        aria-label="Revertir el abono del {{ payment.date }} por ${{ payment.amount | money }}">Revertir</button>
-              </form>
-              {% else %}—{% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <p class="empty-state">Todavía no hay abonos registrados.</p>
-    {% endif %}
-  </section>
-
-  <section class="panel detail-grid__data" aria-labelledby="data-title">
-    <h2 id="data-title">Datos del préstamo</h2>
-    <dl class="detail-list">
-      <div><dt>Monto original</dt><dd>${{ principal | money }}</dd></div>
-      <div><dt>Fecha</dt><dd>{{ start_date }}</dd></div>
-      <div><dt>Frecuencia</dt><dd>{{ frequency }}</dd></div>
-      <div><dt>Cuotas</dt><dd>{{ installments or "—" }}</dd></div>
-      <div><dt>Vencimiento</dt><dd>{{ due_date or "—" }}</dd></div>
-      <div><dt>Observaciones</dt><dd>{{ notes or "—" }}</dd></div>
-    </dl>
-  </section>
-
-  {% if status == "activo" %}
-  <details class="danger-zone detail-grid__ops">
-    <summary class="danger-zone__summary">Operaciones avanzadas</summary>
-    <p class="text-muted">Condonaciones, anulación y eliminación. Cada acción pide confirmación y queda registrada.</p>
-    <div class="stack">
-      <div class="form">
-        <h3 class="metric__label">Condonar saldo</h3>
-        <form method="post" action="/prestamos/{{ id }}/condonar" class="form"
-              data-confirm="¿Condonar saldo del préstamo #{{ id }}? Es una operación financiera irreversible.">
+        <form method="post" action="/prestamos/{{ id }}/abonos" class="form">
           <div class="form-row">
             <div class="field">
-              <label class="field__label" for="cond-tipo">Tipo</label>
-              <select class="select" id="cond-tipo" name="tipo">
-                <option value="interes">Interés</option>
-                <option value="mora">Mora</option>
-                <option value="capital">Capital</option>
-              </select>
+              <label class="field__label" for="monto">Monto a abonar</label>
+              <div class="input-group">
+                <span class="input-group__addon" aria-hidden="true">$</span>
+                <input class="input num" id="monto" name="monto" type="text" inputmode="decimal"
+                       required placeholder="Ej. 250000">
+              </div>
             </div>
             <div class="field">
-              <label class="field__label" for="cond-monto">Monto (vacío = todo)</label>
-              <input class="input" id="cond-monto" name="monto" type="text" inputmode="decimal">
+              <label class="field__label" for="fecha">Fecha del abono</label>
+              <input class="input" id="fecha" name="fecha" type="date" required
+                     max="{{ today }}" value="{{ today }}">
             </div>
           </div>
-          <button class="button button--secondary" type="submit">Condonar</button>
-        </form>
-        <form method="post" action="/prestamos/{{ id }}/condonaciones/eliminar" class="form"
-              data-confirm="¿Eliminar las condonaciones registradas?">
           <div class="field">
-            <label class="field__label" for="reset-tipo">Eliminar condonaciones</label>
-            <select class="select" id="reset-tipo" name="tipo">
-              <option value="">Todas</option>
-              <option value="interes">Interés</option>
-              <option value="capital">Capital</option>
-              <option value="mora">Mora</option>
-            </select>
+            <label class="field__label" for="observaciones">Observaciones (opcional)</label>
+            <textarea class="textarea" id="observaciones" name="observaciones" rows="2"
+                      maxlength="500" placeholder="Referencia de transferencia, efectivo o nota del cobro…"></textarea>
           </div>
-          <button class="button button--secondary" type="submit">Eliminar</button>
+          <button class="button button--primary button--block" type="submit">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"/></svg>
+            <span>Previsualizar distribución del abono</span>
+          </button>
         </form>
       </div>
+    </section>
+    {% endif %}
 
-      <div class="form">
-        <h3 class="metric__label">Anular o eliminar</h3>
-        <form method="post" action="/prestamos/{{ id }}/anular" class="form"
-              data-confirm="¿Anular el préstamo? Se conserva su historial financiero.">
-          <div class="field">
-            <label class="field__label" for="motivo">Motivo de anulación</label>
-            <input class="input" id="motivo" name="motivo" type="text" required maxlength="200">
-          </div>
-          <button class="button button--danger" type="submit">Anular préstamo</button>
-        </form>
-        <form method="post" action="/prestamos/{{ id }}/eliminar" class="form"
-              data-confirm="¿Eliminar definitivamente el préstamo #{{ id }}? Solo es posible sin abonos.">
-          <button class="button button--danger" type="submit">Eliminar préstamo</button>
-        </form>
+    <section class="panel" aria-labelledby="data-title">
+      <div class="panel__head">
+        <h2 id="data-title">Condiciones del préstamo</h2>
       </div>
-    </div>
-  </details>
-  {% endif %}
+      <dl class="detail-list">
+        <div><dt>Cliente</dt><dd><a href="/clientes/{{ client | urlpath }}">{{ client }}</a></dd></div>
+        <div><dt>Capital desembolsado</dt><dd>${{ principal | money }}</dd></div>
+        <div><dt>Tasa mensual</dt><dd>{{ rate_percent }} %</dd></div>
+        <div><dt>Fecha de otorgamiento</dt><dd>{{ start_date }}</dd></div>
+        <div><dt>Frecuencia</dt><dd>{{ frequency }}</dd></div>
+        <div><dt>Cuotas pactadas</dt><dd>{{ installments or "—" }}</dd></div>
+        <div><dt>Vencimiento</dt><dd>{{ due_date or "—" }}</dd></div>
+        <div><dt>Observaciones</dt><dd>{{ notes or "—" }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel panel--flush detail-grid__full" aria-labelledby="history-title">
+      <div class="panel__head">
+        <h2 id="history-title">Historial de abonos</h2>
+        <span class="badge">{{ payments | length }} registro(s)</span>
+      </div>
+      {% if payments %}
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Historial de abonos">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th class="num">Monto</th>
+              <th class="num">Capital</th>
+              <th class="num">Interés</th>
+              <th class="num">Extra</th>
+              <th>Notas</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for payment in payments %}
+            <tr>
+              <td class="mono">{{ payment.date }}</td>
+              <td>{{ payment.kind }}</td>
+              <td class="num"><strong>${{ payment.amount | money }}</strong></td>
+              <td class="num">${{ payment.capital | money }}</td>
+              <td class="num">${{ payment.interest | money }}</td>
+              <td class="num">${{ payment.extra | money }}</td>
+              <td class="cell-notes">{{ payment.notes or "—" }}</td>
+              <td>
+                <div class="cell-actions">
+                  <a class="button button--secondary button--small"
+                     href="/prestamos/{{ id }}/comprobante.pdf?abono={{ payment.id }}"
+                     aria-label="Comprobante del abono del {{ payment.date }}">Comprobante</a>
+                  {% if status == "activo" and payment.kind not in ["refinanciamiento", "consolidacion"] %}
+                  <form class="inline-form" method="post" action="/prestamos/{{ id }}/abonos/{{ payment.id }}/eliminar"
+                        data-confirm="¿Revertir este abono de ${{ payment.amount | money }}?">
+                    <button class="button button--danger-outline button--small" type="submit"
+                            aria-label="Revertir el abono del {{ payment.date }} por ${{ payment.amount | money }}">Revertir</button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="panel">
+        <div class="empty-state">
+          <p>Todavía no hay abonos registrados para este préstamo.</p>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    {% if status == "activo" %}
+    <details class="danger-zone detail-grid__full">
+      <summary class="danger-zone__summary">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+        <span>Operaciones excepcionales y zona sensible</span>
+      </summary>
+      <p class="text-muted">Condonaciones, anulación y eliminación definitiva. Toda operación exige confirmación y queda auditada.</p>
+      <div class="split danger-zone__grid">
+        <div class="stack">
+          <form method="post" action="/prestamos/{{ id }}/condonar" class="form"
+                data-confirm="¿Condonar saldo del préstamo #{{ id }}? Es una operación financiera irreversible.">
+            <h3>Condonar saldo</h3>
+            <div class="form-row">
+              <div class="field">
+                <label class="field__label" for="cond-tipo">Concepto</label>
+                <select class="select" id="cond-tipo" name="tipo">
+                  <option value="interes">Interés</option>
+                  <option value="mora">Mora</option>
+                  <option value="capital">Capital</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field__label" for="cond-monto">Monto (vacío = todo)</label>
+                <input class="input num" id="cond-monto" name="monto" type="text" inputmode="decimal" placeholder="Todo el concepto">
+              </div>
+            </div>
+            <button class="button button--secondary" type="submit">Aplicar condonación</button>
+          </form>
+
+          <form method="post" action="/prestamos/{{ id }}/condonaciones/eliminar" class="form"
+                data-confirm="¿Eliminar las condonaciones registradas?">
+            <div class="field">
+              <label class="field__label" for="reset-tipo">Revertir condonaciones</label>
+              <select class="select" id="reset-tipo" name="tipo">
+                <option value="">Todas</option>
+                <option value="interes">Interés</option>
+                <option value="capital">Capital</option>
+                <option value="mora">Mora</option>
+              </select>
+            </div>
+            <button class="button button--secondary" type="submit">Eliminar condonaciones</button>
+          </form>
+        </div>
+
+        <div class="stack">
+          <form method="post" action="/prestamos/{{ id }}/anular" class="form"
+                data-confirm="¿Anular el préstamo? Se conserva su historial financiero.">
+            <h3>Anular préstamo</h3>
+            <div class="field">
+              <label class="field__label" for="motivo">Motivo de anulación</label>
+              <input class="input" id="motivo" name="motivo" type="text" required maxlength="200"
+                     placeholder="Describe el motivo contable…">
+            </div>
+            <button class="button button--danger" type="submit">Anular préstamo</button>
+          </form>
+
+          <form method="post" action="/prestamos/{{ id }}/eliminar" class="form"
+                data-confirm="¿Eliminar definitivamente el préstamo #{{ id }}? Solo es posible sin abonos.">
+            <h3>Eliminación definitiva</h3>
+            <p class="field__hint">Solo permitida si el préstamo no tiene abonos registrados.</p>
+            <button class="button button--danger-outline" type="submit">Eliminar préstamo</button>
+          </form>
+        </div>
+      </div>
+    </details>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

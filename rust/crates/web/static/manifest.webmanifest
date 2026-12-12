@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#f4f3ef",
-  "theme_color": "#16201b",
+  "background_color": "#f3f5f8",
+  "theme_color": "#0f172a",
   "categories": ["finance", "business", "productivity"],
   "icons": [
     { "src": "/static/icons/icon-72x72.png?v=0.2.1", "sizes": "72x72", "type": "image/png", "purpose": "any" },
@@ -25,13 +25,13 @@
   ],
   "shortcuts": [
     {
-      "name": "Nuevo préstamo",
-      "url": "/prestamos/nuevo",
+      "name": "Registrar abono",
+      "url": "/abonar",
       "icons": [{ "src": "/static/icons/icon-192x192.png?v=0.2.1", "sizes": "192x192" }]
     },
     {
-      "name": "Abonar",
-      "url": "/abonar",
+      "name": "Nuevo préstamo",
+      "url": "/prestamos/nuevo",
       "icons": [{ "src": "/static/icons/icon-192x192.png?v=0.2.1", "sizes": "192x192" }]
     },
     {

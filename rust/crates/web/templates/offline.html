@@ -2,13 +2,18 @@
 {% block title %}Sin conexión{% endblock %}
 {% block content %}
 <section class="auth-card" aria-labelledby="offline-title">
-  <h1 id="offline-title">Sin conexión</h1>
-  <p class="text-muted">
-    No hay conexión con el servidor. Las operaciones financieras necesitan
-    conexión verificada: no se registran abonos ni préstamos offline.
-  </p>
-  <p>
-    <a class="button button--primary button--block" href="/">Reintentar</a>
-  </p>
+  <div class="stack">
+    <div>
+      <span class="badge badge--warning">Modo sin conexión</span>
+    </div>
+    <h1 id="offline-title">Sin conexión al servidor</h1>
+    <p class="text-muted">
+      No es posible contactar al servidor en este momento. Las operaciones financieras requieren confirmación del servidor; cualquier operación encolada localmente se sincronizará al recuperar la red.
+    </p>
+    <a class="button button--primary button--block" href="/">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
+      <span>Reintentar conexión</span>
+    </a>
+  </div>
 </section>
 {% endblock %}

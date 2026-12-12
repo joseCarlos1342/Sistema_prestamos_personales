@@ -1,36 +1,79 @@
 {% extends "base.html" %}
 {% block title %}Iniciar sesión{% endblock %}
 {% block content %}
-<section class="auth-card" aria-labelledby="login-title">
-  <h1 id="login-title">Iniciar sesión</h1>
-  <p class="text-muted">Accede con tus credenciales para gestionar la cartera.</p>
-
-  {% if error %}
-  <div class="alert alert--danger" role="alert">{{ error }}</div>
-  {% endif %}
-
-  <form method="post" action="/login" class="form" autocomplete="on">
-    <div class="field">
-      <label class="field__label" for="username">Usuario</label>
-      <input class="input" id="username" name="username" type="text"
-             autocomplete="username" required maxlength="30" autocapitalize="none">
+<div class="auth-split">
+  <aside class="auth-aside" aria-label="Resumen del sistema">
+    <div>
+      <div class="auth-aside__brand">
+        <span class="sidebar__mark" aria-hidden="true">
+          <svg class="icon" focusable="false"><use href="#icon-wallet"/></svg>
+        </span>
+        <span class="sidebar__wordmark">
+          <span class="sidebar__name">Préstamos</span>
+          <span class="sidebar__tagline">Cartera personal</span>
+        </span>
+      </div>
     </div>
-    <div class="field">
-      <label class="field__label" for="password">Contraseña</label>
-      <input class="input" id="password" name="password" type="password"
-             autocomplete="current-password" required maxlength="128">
+
+    <div>
+      <p class="auth-aside__title">Control preciso de tu cartera, cobros y liquidez en un solo lugar.</p>
+      <p class="auth-aside__copy">
+        Motor contable en Rust con cálculo exacto de intereses, mora, cascada de abonos e informes financieros en tiempo real.
+      </p>
+      <ul class="auth-aside__list">
+        <li>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-shield"/></svg>
+          <span>Autenticación protegida con 2FA, passkeys biométricos y auditoría completa</span>
+        </li>
+        <li>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+          <span>Abonos idempotentes con previsualización exacta de mora, interés y capital</span>
+        </li>
+        <li>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-activity"/></svg>
+          <span>Flujo de caja, scoring crediticio y exportación de estados de cuenta PDF</span>
+        </li>
+      </ul>
     </div>
-    <label class="checkbox">
-      <input type="checkbox" name="remember" value="1">
-      <span>Mantener sesión iniciada</span>
-    </label>
-    <button class="button button--primary button--block" type="submit">
-      Entrar
-    </button>
-  </form>
-  <p class="auth-note">
-    Acceso protegido: verificación en dos pasos y acceso con huella cuando
-    están activados en tu cuenta.
-  </p>
-</section>
+
+    <p class="auth-aside__foot">Sistema de gestión de préstamos personales · Rust</p>
+  </aside>
+
+  <section class="auth-card" aria-labelledby="login-title">
+    <h1 id="login-title">Iniciar sesión</h1>
+    <p class="text-muted">Accede con tus credenciales para administrar la cartera.</p>
+
+    {% if error %}
+    <div class="alert alert--danger" role="alert">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="post" action="/login" class="form" autocomplete="on">
+      <div class="field">
+        <label class="field__label" for="username">Usuario</label>
+        <input class="input" id="username" name="username" type="text"
+               autocomplete="username" required maxlength="30" autocapitalize="none"
+               placeholder="Tu nombre de usuario">
+      </div>
+      <div class="field">
+        <label class="field__label" for="password">Contraseña</label>
+        <input class="input" id="password" name="password" type="password"
+               autocomplete="current-password" required maxlength="128"
+               placeholder="••••••••">
+      </div>
+      <label class="checkbox">
+        <input type="checkbox" name="remember" value="1">
+        <span>Mantener sesión iniciada en este dispositivo</span>
+      </label>
+      <button class="button button--primary button--block" type="submit">
+        <span>Entrar a la cartera</span>
+      </button>
+    </form>
+    <p class="auth-note">
+      Acceso protegido mediante verificación en dos pasos y desbloqueo biométrico cuando están activados en tu cuenta.
+    </p>
+  </section>
+</div>
 {% endblock %}

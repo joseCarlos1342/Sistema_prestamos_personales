@@ -1,90 +1,128 @@
 {% extends "base.html" %}
 {% block title %}Estado de cuenta · {{ name }}{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/clientes">Clientes</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/clientes/{{ name | urlpath }}">{{ name }}</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Estado de cuenta</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Estado de cuenta · {{ name }}</h1>
-    <p class="text-muted">Saldo pendiente desglosado por préstamo y abonos registrados.</p>
+    <p class="page-head__meta">Saldo pendiente desglosado por obligación y detalle histórico de abonos.</p>
   </div>
   <div class="form-actions">
-    <a class="button button--secondary back-link" href="/clientes/{{ name | urlpath }}">Perfil</a>
-    <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/detalle">Análisis</a>
+    <a class="button button--secondary" href="/clientes/{{ name | urlpath }}/estado.pdf">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+      <span>Exportar PDF</span>
+    </a>
   </div>
 </div>
 
-<section class="metric-grid" aria-label="Totales del cliente">
-  <article class="metric">
-    <h2 class="metric__label">Capital pendiente</h2>
-    <p class="metric__value">${{ totals.capital | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Interés pendiente</h2>
-    <p class="metric__value">${{ totals.interest | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Mora pendiente</h2>
-    <p class="metric__value">${{ totals.late | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Total pendiente</h2>
-    <p class="metric__value">${{ totals.pending | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Total abonado</h2>
-    <p class="metric__value">${{ totals.paid | money }}</p>
-  </article>
-</section>
+<nav class="subnav" aria-label="Secciones del cliente">
+  <a class="subnav__link" href="/clientes/{{ name | urlpath }}">Perfil y préstamos</a>
+  <a class="subnav__link" href="/clientes/{{ name | urlpath }}/detalle">Análisis crediticio</a>
+  <a class="subnav__link" href="/clientes/{{ name | urlpath }}/estado_cuenta" aria-current="page">Estado de cuenta</a>
+</nav>
 
-{% if loans %}
-{% for loan in loans %}
-<section class="panel" aria-labelledby="loan-{{ loan.id }}-title">
-  <h2 id="loan-{{ loan.id }}-title">
-    Préstamo #{{ loan.id }}
-    <span class="badge">{{ loan.status }}</span>
-  </h2>
-  <p class="text-muted">{{ loan.date }} · {{ loan.rate }} % mensual · capital original ${{ loan.principal | money }}</p>
-  <div class="table-wrapper" tabindex="0" role="region" aria-label="Saldo del préstamo {{ loan.id }}">
-    <table class="table">
-      <thead><tr><th>Capital</th><th>Interés</th><th>Mora</th><th>Total pendiente</th></tr></thead>
-      <tbody><tr>
-        <td>${{ loan.capital | money }}</td>
-        <td>${{ loan.interest | money }}</td>
-        <td>${{ loan.late | money }}</td>
-        <td>${{ loan.total | money }}</td>
-      </tr></tbody>
-    </table>
-  </div>
-  <div class="form-actions">
-    <a class="button button--secondary" href="/prestamos/{{ loan.id }}">Ver préstamo</a>
-    <a class="button button--secondary" href="/prestamos/{{ loan.id }}/estado.pdf">Estado de cuenta PDF</a>
-  </div>
+<div class="stack">
+  <section class="kpi-strip kpi-strip--5" aria-label="Totales del cliente">
+    <article class="kpi">
+      <h2 class="kpi__label">Capital pendiente</h2>
+      <p class="kpi__value">${{ totals.capital | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Interés pendiente</h2>
+      <p class="kpi__value">${{ totals.interest | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Mora pendiente</h2>
+      <p class="kpi__value kpi__value--danger">${{ totals.late | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Total pendiente</h2>
+      <p class="kpi__value kpi__value--accent">${{ totals.pending | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Total abonado</h2>
+      <p class="kpi__value kpi__value--success">${{ totals.paid | money }}</p>
+    </article>
+  </section>
 
-  {% if loan.payments %}
-  <h3>Abonos</h3>
-  <div class="table-wrapper" tabindex="0" role="region" aria-label="Abonos del préstamo {{ loan.id }}">
-    <table class="table">
-      <thead><tr><th>#</th><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Capital</th><th>Interés</th><th>Mora</th></tr></thead>
-      <tbody>
-        {% for payment in loan.payments %}
-        <tr>
-          <td>{{ payment.id }}</td>
-          <td>{{ payment.date }}</td>
-          <td><span class="badge">{{ payment.kind }}</span></td>
-          <td>${{ payment.amount | money }}</td>
-          <td>${{ payment.capital | money }}</td>
-          <td>${{ payment.interest | money }}</td>
-          <td>${{ payment.late | money }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% if loans %}
+  {% for loan in loans %}
+  <section class="panel" aria-labelledby="loan-{{ loan.id }}-title">
+    <div class="panel__head">
+      <div>
+        <h2 id="loan-{{ loan.id }}-title">
+          Préstamo #{{ loan.id }}
+          <span class="badge badge--{{ 'success' if loan.status == 'pagado' else 'accent' }}">{{ loan.status }}</span>
+        </h2>
+        <p class="text-xs text-muted">{{ loan.date }} · {{ loan.rate }} % mensual · capital original ${{ loan.principal | money }}</p>
+      </div>
+      <div class="cell-actions">
+        {% if loan.status == "activo" %}
+        <a class="button button--subtle button--small" href="/prestamos/{{ loan.id }}#registrar-abono">Abonar</a>
+        {% endif %}
+        <a class="button button--secondary button--small" href="/prestamos/{{ loan.id }}">Abrir</a>
+        <a class="button button--secondary button--small" href="/prestamos/{{ loan.id }}/estado.pdf">PDF</a>
+      </div>
+    </div>
+
+    <div class="stack stack--sm">
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Saldo del préstamo {{ loan.id }}">
+        <table class="table">
+          <thead>
+            <tr><th class="num">Capital</th><th class="num">Interés</th><th class="num">Mora</th><th class="num">Total pendiente</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">${{ loan.capital | money }}</td>
+              <td class="num">${{ loan.interest | money }}</td>
+              <td class="num">${{ loan.late | money }}</td>
+              <td class="num"><strong>${{ loan.total | money }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {% if loan.payments %}
+      <h3>Abonos registrados ({{ loan.payments | length }})</h3>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Abonos del préstamo {{ loan.id }}">
+        <table class="table">
+          <thead>
+            <tr><th>#</th><th>Fecha</th><th>Tipo</th><th class="num">Monto</th><th class="num">Capital</th><th class="num">Interés</th><th class="num">Mora</th></tr>
+          </thead>
+          <tbody>
+            {% for payment in loan.payments %}
+            <tr>
+              <td class="mono">#{{ payment.id }}</td>
+              <td class="mono">{{ payment.date }}</td>
+              <td><span class="badge">{{ payment.kind }}</span></td>
+              <td class="num"><strong>${{ payment.amount | money }}</strong></td>
+              <td class="num">${{ payment.capital | money }}</td>
+              <td class="num">${{ payment.interest | money }}</td>
+              <td class="num">${{ payment.late | money }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty-state">Sin abonos registrados en este préstamo.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
   {% else %}
-  <p class="empty-state">Sin abonos.</p>
+  <div class="empty-state">
+    <p>Este cliente no tiene préstamos registrados.</p>
+  </div>
   {% endif %}
-</section>
-{% endfor %}
-{% else %}
-<p class="empty-state">Este cliente no tiene préstamos.</p>
-{% endif %}
+</div>
 {% endblock %}

@@ -1,22 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Nuevos códigos de respaldo{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/cuenta/2fa">Seguridad (2FA)</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Códigos de respaldo</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Nuevos códigos de respaldo</h1>
-    <p class="text-muted">Guárdalos en un lugar seguro: no se volverán a mostrar.</p>
+    <p class="page-head__meta">Guárdalos en un lugar seguro ahora mismo: no volverán a mostrarse.</p>
   </div>
 </div>
 
 <section class="panel" aria-labelledby="codes-title">
-  <h2 id="codes-title">Códigos (un solo uso)</h2>
-  <ul class="code-list">
-    {% for code in backup_codes %}<li><code class="mono">{{ code }}</code></li>{% endfor %}
-  </ul>
-  <p class="text-muted">
-    Cada código sirve una vez para entrar si pierdes el teléfono. Los anteriores
-    ya no son válidos.
-  </p>
-  <a class="button button--primary" href="/cuenta/2fa">He guardado los códigos</a>
+  <div class="panel__head">
+    <h2 id="codes-title">Códigos de un solo uso</h2>
+    <span class="badge badge--warning">Los anteriores quedaron invalidados</span>
+  </div>
+  <div class="stack">
+    <ul class="code-list">
+      {% for code in backup_codes %}<li><code class="mono">{{ code }}</code></li>{% endfor %}
+    </ul>
+    <p class="text-muted">Cada código sirve una única vez para recuperar el acceso si pierdes tu app autenticadora.</p>
+    <div>
+      <a class="button button--primary" href="/cuenta/2fa">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+        <span>He guardado los códigos</span>
+      </a>
+    </div>
+  </div>
 </section>
 {% endblock %}

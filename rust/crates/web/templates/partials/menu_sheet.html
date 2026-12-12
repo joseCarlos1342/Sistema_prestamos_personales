@@ -1,12 +1,9 @@
-{# Hoja del menú completo en móvil: búsqueda, alta rápida y destinos
-   agrupados en secciones plegables (details/summary, sin JavaScript).
-   La sección que contiene la página actual queda abierta.
-   `menu_scope` evita IDs duplicados si se incluye más de una vez. #}
+{# Hoja inferior móvil: búsqueda, alta rápida y navegación agrupada sin dependencia de JS. #}
 <div class="menu-backdrop"></div>
 <div class="menu-sheet">
   <div class="menu-sheet__handle" aria-hidden="true"></div>
   <div class="menu-sheet__head">
-    <p class="menu-sheet__title">Menú</p>
+    <p class="menu-sheet__title">Menú y herramientas</p>
   </div>
 
   <form class="menu-sheet__search" method="get" action="/buscar" role="search">
@@ -30,10 +27,14 @@
   </div>
 
   <div class="menu-sheet__theme">
+    <button class="menu-sheet__link menu-sheet__link--button" type="button" data-theme-toggle>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+      <span>Cambiar tema claro u oscuro</span>
+    </button>
     <form method="post" action="/logout">
       <button class="menu-sheet__link menu-sheet__link--button" type="submit">
         <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-power"/></svg>
-        Cerrar sesión
+        <span>Cerrar sesión</span>
       </button>
     </form>
   </div>

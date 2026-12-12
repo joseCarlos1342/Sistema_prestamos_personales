@@ -2,65 +2,88 @@
 {% block title %}Acceso con huella{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Acceso con huella</h1>
+  <div class="page-head__copy">
+    <h1>Acceso con huella y passkeys</h1>
+    <p class="page-head__meta">Desbloqueo rápido biométrico tras periodos de inactividad.</p>
   </div>
-  <a class="button button--secondary" href="/cuenta/2fa">Seguridad (2FA)</a>
 </div>
 
-{% if keys %}
-<section class="panel" aria-labelledby="keys-title">
-  <h2 id="keys-title">Huellas registradas</h2>
-  <ul class="list">
-    {% for key in keys %}
-    <li class="list__item passkey-row">
-      <div>
-        <strong>{{ key.name }}</strong>
-        <p class="text-muted">
-          Registrada el {{ key.created_at }}
-          {% if key.last_used_at %}· último uso {{ key.last_used_at }}{% endif %}
-        </p>
-      </div>
-      <form method="post" action="/cuenta/huella/{{ key.id }}/eliminar" class="form form--inline"
-            data-confirm="¿Eliminar la huella «{{ key.name }}»?">
-        <div class="field">
-          <label class="field__label" for="password-{{ key.id }}">Contraseña para eliminar</label>
-          <input class="input" id="password-{{ key.id }}" name="password" type="password"
-                 autocomplete="current-password" required>
-        </div>
-        <button class="button button--danger" type="submit">Eliminar</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
+<nav class="subnav" aria-label="Opciones de cuenta y seguridad">
+  <a class="subnav__link" href="/cuenta/2fa">Verificación 2FA</a>
+  <a class="subnav__link" href="/cuenta/huella" aria-current="page">Acceso con huella</a>
+  <a class="subnav__link" href="/cuenta/password">Cambiar contraseña</a>
+</nav>
 
-<section class="panel" aria-labelledby="register-title">
-  <h2 id="register-title">Agregar huella</h2>
-  {% if webauthn_enabled %}
-  <p class="text-muted">
-    Tras {{ lock_minutes }} minutos de inactividad la app pedirá tu huella, Face ID
-    o el PIN del dispositivo para volver a entrar. Nunca se pide en cada clic.
-  </p>
-  <div class="form" data-webauthn-register>
-    <div class="field">
-      <label class="field__label" for="passkey-name">Nombre de este dispositivo</label>
-      <input class="input" id="passkey-name" maxlength="60" placeholder="Teléfono, Portátil…">
+<div class="stack">
+  {% if keys %}
+  <section class="panel panel--flush" aria-labelledby="keys-title">
+    <div class="panel__head">
+      <h2 id="keys-title">Dispositivos registrados</h2>
+      <span class="badge badge--success">{{ keys | length }} activo(s)</span>
     </div>
-    <button class="button button--primary" type="button" data-webauthn-register-button>
-      Registrar huella
-    </button>
-    <p class="field-hint" data-webauthn-message aria-live="polite"></p>
-  </div>
-  <p class="text-muted" data-webauthn-unsupported hidden>
-    Este navegador no admite el acceso con huella (requiere HTTPS).
-  </p>
-  {% else %}
-  <div class="alert alert--warning" role="status">
-    El acceso con huella está deshabilitado en este servidor: falta configurar
-    WEBAUTHN_ORIGIN con la dirección HTTPS pública.
-  </div>
+    <ul class="list">
+      {% for key in keys %}
+      <li class="list__item passkey-row">
+        <div>
+          <strong>{{ key.name }}</strong>
+          <p class="text-xs text-muted">
+            Registrada el {{ key.created_at }}
+            {% if key.last_used_at %}· último uso {{ key.last_used_at }}{% endif %}
+          </p>
+        </div>
+        <form method="post" action="/cuenta/huella/{{ key.id }}/eliminar" class="form form--inline"
+              data-confirm="¿Eliminar la huella «{{ key.name }}»?">
+          <div class="field">
+            <label class="field__label" for="password-{{ key.id }}">Contraseña para eliminar</label>
+            <input class="input" id="password-{{ key.id }}" name="password" type="password"
+                   autocomplete="current-password" required>
+          </div>
+          <button class="button button--danger-outline button--small" type="submit">Eliminar</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% endif %}
-</section>
+
+  <section class="panel" aria-labelledby="register-title">
+    <div class="panel__head">
+      <h2 id="register-title">Registrar nuevo dispositivo</h2>
+      {% if webauthn_enabled %}
+      <span class="badge badge--info">Bloqueo tras {{ lock_minutes }} min</span>
+      {% else %}
+      <span class="badge badge--warning">Requiere HTTPS</span>
+      {% endif %}
+    </div>
+
+    {% if webauthn_enabled %}
+    <div class="stack">
+      <p class="text-muted">
+        Tras {{ lock_minutes }} minutos sin actividad, la aplicación solicitará tu huella, Face ID o PIN del dispositivo para reanudar tu sesión sin interrumpir tu trabajo.
+      </p>
+      <div class="form" data-webauthn-register>
+        <div class="field">
+          <label class="field__label" for="passkey-name">Nombre de este dispositivo</label>
+          <input class="input" id="passkey-name" maxlength="60" placeholder="Ej. Teléfono personal, Portátil…">
+        </div>
+        <div>
+          <button class="button button--primary" type="button" data-webauthn-register-button>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-fingerprint"/></svg>
+            <span>Registrar huella</span>
+          </button>
+        </div>
+        <p class="field-hint" data-webauthn-message aria-live="polite"></p>
+      </div>
+      <p class="text-muted" data-webauthn-unsupported hidden>
+        Este navegador no admite acceso biométrico WebAuthn (requiere contexto HTTPS).
+      </p>
+    </div>
+    {% else %}
+    <div class="alert alert--warning" role="status">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+      <span>El acceso con huella está deshabilitado en este servidor: configura <code class="mono">WEBAUTHN_ORIGIN</code> con la dirección HTTPS pública.</span>
+    </div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

@@ -2,54 +2,124 @@
 {% block title %}Clientes{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Clientes</h1>
-    <p class="text-muted">Historial crediticio y nivel de confianza.</p>
+  <div class="page-head__copy">
+    <h1>Directorio de clientes</h1>
+    <p class="page-head__meta">Historial crediticio, nivel de confianza y volumen abonado.</p>
   </div>
-  <form method="post" action="/clientes/actualizar">
-    <button class="button button--secondary" type="submit">Actualizar todos</button>
-  </form>
+  <div class="form-actions">
+    <form class="inline-form" method="post" action="/clientes/actualizar">
+      <button class="button button--secondary" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
+        <span>Sincronizar puntajes</span>
+      </button>
+    </form>
+    <a class="button button--primary" href="/prestamos/nuevo">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+      <span>Nuevo préstamo</span>
+    </a>
+  </div>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
 <form class="filters filters--search" method="get" action="/clientes" role="search">
   <div class="field">
     <label class="field__label" for="buscar">Buscar cliente</label>
     <input class="input" id="buscar" name="buscar" type="search"
-           value="{{ buscar }}" placeholder="Nombre del cliente" autocomplete="off">
+           value="{{ buscar }}" placeholder="Nombre del cliente…"
+           data-live-filter="clients" autocomplete="off">
   </div>
   <button class="button button--secondary" type="submit">
     <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"/></svg>
-    Buscar
+    <span>Buscar</span>
   </button>
   {% if buscar %}<a class="button button--secondary" href="/clientes">Limpiar</a>{% endif %}
 </form>
 
 {% if clients %}
-<section class="panel" aria-labelledby="clients-title">
-  <div class="panel__head">
-    <h2 id="clients-title">Directorio</h2>
-    <span class="text-muted">{{ clients | length }} cliente(s) · total abonado</span>
+<p class="result-count" role="status" data-filter-count="clients">{{ clients | length }} cliente(s) en directorio</p>
+
+<div class="desktop-only">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Directorio de clientes">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Cliente</th>
+          <th>Riesgo</th>
+          <th class="num">Puntaje</th>
+          <th>Nivel</th>
+          <th class="num">Activos / Finalizados</th>
+          <th class="num">Total abonado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for client in clients %}
+        <tr data-filter-group="clients" data-filter-text="{{ client.name }} {{ client.risk }} {{ client.level }}">
+          <td class="cell-primary">
+            <a href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+          </td>
+          <td>
+            <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
+          </td>
+          <td class="num"><strong>{{ client.score }}</strong></td>
+          <td class="text-muted">{{ client.level }}</td>
+          <td class="num">{{ client.active_loans }} / {{ client.finished_loans }}</td>
+          <td class="num"><strong>${{ client.historical_paid | money }}</strong></td>
+          <td>
+            <div class="cell-actions">
+              {% if client.active_loans > 0 %}
+              <a class="button button--subtle button--small" href="/abonar?cliente={{ client.name | urlpath }}">Abonar</a>
+              {% endif %}
+              <a class="button button--secondary button--small" href="/clientes/{{ client.name | urlpath }}">Perfil</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
-  <ul class="list" aria-label="Clientes">
-    {% for client in clients %}
-    <li class="list__item client-row">
-      <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
-      <span class="list__meta">
-        <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
-        Puntaje <strong>{{ client.score }}</strong> · {{ client.level }} ·
-        {{ client.active_loans }} activos / {{ client.finished_loans }} finalizados
-      </span>
-      <span class="list__amount">${{ client.historical_paid | money }}</span>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
+</div>
+
+<div class="mobile-only">
+  <section class="panel panel--flush" aria-label="Listado móvil de clientes">
+    <ul class="list">
+      {% for client in clients %}
+      <li class="list__item list__item--actionable" data-filter-group="clients" data-filter-text="{{ client.name }} {{ client.risk }} {{ client.level }}">
+        <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+        <span class="list__meta">
+          <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
+          <span>Puntaje <strong>{{ client.score }}</strong></span>
+          <span>· {{ client.active_loans }} act. / {{ client.finished_loans }} fin.</span>
+        </span>
+        <span class="list__amount">${{ client.historical_paid | money }}</span>
+        <a class="button button--secondary button--small list__cta" href="/clientes/{{ client.name | urlpath }}">Ver</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
 {% else %}
-<p class="empty-state">
-  {% if buscar %}No hay clientes que coincidan con “{{ buscar }}”.{% else %}No hay clientes registrados todavía.{% endif %}
-</p>
+<div class="empty-state">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg>
+  {% if buscar %}
+  <p>No hay clientes que coincidan con «{{ buscar }}».</p>
+  <a class="button button--secondary button--small" href="/clientes">Ver todos los clientes</a>
+  {% else %}
+  <p>No hay clientes registrados todavía. Se crean automáticamente al registrar un préstamo.</p>
+  <a class="button button--primary button--small" href="/prestamos/nuevo">Registrar primer préstamo</a>
+  {% endif %}
+</div>
 {% endif %}
 {% endblock %}

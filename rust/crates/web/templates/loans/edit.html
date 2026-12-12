@@ -1,37 +1,60 @@
 {% extends "base.html" %}
 {% block title %}Editar préstamo #{{ id }}{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/prestamos">Cartera</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/prestamos/{{ id }}">Préstamo #{{ id }}</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Editar</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Editar préstamo #{{ id }}</h1>
-    <p class="text-muted">La tasa se ingresa en porcentaje mensual.</p>
+    <p class="page-head__meta">Modifica los parámetros contractuales; el saldo se recalculará con la nueva configuración.</p>
   </div>
-  <a class="button button--secondary back-link" href="/prestamos/{{ id }}">Volver</a>
+  <a class="button button--secondary back-link" href="/prestamos/{{ id }}">Volver al préstamo</a>
 </div>
 
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
 <form method="post" action="/prestamos/{{ id }}/editar" class="form panel">
   <div class="field">
-    <label class="field__label" for="nombre_cliente">Cliente</label>
+    <label class="field__label" for="nombre_cliente">Nombre del cliente</label>
     <input class="input" id="nombre_cliente" name="nombre_cliente" type="text"
            required maxlength="100" autocomplete="name"
            value="{{ values.nombre_cliente or '' }}">
   </div>
+
   <div class="form-row">
     <div class="field">
-      <label class="field__label" for="monto">Monto ($)</label>
-      <input class="input" id="monto" name="monto" type="text"
-             inputmode="decimal" required placeholder="1000.00"
-             value="{{ values.monto or '' }}">
+      <label class="field__label" for="monto">Capital desembolsado</label>
+      <div class="input-group">
+        <span class="input-group__addon" aria-hidden="true">$</span>
+        <input class="input num" id="monto" name="monto" type="text"
+               inputmode="decimal" required placeholder="1000000"
+               value="{{ values.monto or '' }}">
+      </div>
     </div>
     <div class="field">
-      <label class="field__label" for="interes">Interés mensual (%)</label>
-      <input class="input" id="interes" name="interes" type="text"
-             inputmode="decimal" required placeholder="3"
-             value="{{ values.interes or '' }}">
+      <label class="field__label" for="interes">Tasa de interés mensual</label>
+      <div class="input-group">
+        <input class="input num" id="interes" name="interes" type="text"
+               inputmode="decimal" required placeholder="3"
+               value="{{ values.interes or '' }}">
+        <span class="input-group__addon input-group__addon--end" aria-hidden="true">%</span>
+      </div>
     </div>
   </div>
+
   <div class="form-row">
     <div class="field">
       <label class="field__label" for="fecha">Fecha de otorgamiento</label>
@@ -44,10 +67,11 @@
              value="{{ values.fecha_vencimiento or '' }}">
     </div>
   </div>
+
   <div class="form-row">
     <div class="field">
       <label class="field__label" for="cuotas">Cuotas (opcional)</label>
-      <input class="input" id="cuotas" name="cuotas" type="number" min="1" max="360"
+      <input class="input num" id="cuotas" name="cuotas" type="number" min="1" max="360"
              inputmode="numeric" value="{{ values.cuotas or '' }}">
     </div>
     <div class="field">
@@ -58,11 +82,16 @@
       </select>
     </div>
   </div>
+
   <div class="field">
     <label class="field__label" for="observaciones">Observaciones</label>
     <textarea class="textarea" id="observaciones" name="observaciones" rows="3"
               maxlength="500">{{ values.observaciones or '' }}</textarea>
   </div>
-  <button class="button button--primary button--block" type="submit">Guardar cambios</button>
+
+  <div class="form-actions">
+    <a class="button button--secondary" href="/prestamos/{{ id }}">Cancelar</a>
+    <button class="button button--primary" type="submit">Guardar cambios</button>
+  </div>
 </form>
 {% endblock %}

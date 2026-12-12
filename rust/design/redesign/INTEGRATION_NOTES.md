@@ -1,45 +1,29 @@
-# Notas de integración con la auditoría
+# Notas de integración y coordinación con auditoría paralela
 
-El rediseño vive en la rama `design/rust-impeccable-redesign` (worktree
-`../Sistema_prestamos_personales-ui-redesign`), partiendo de
-`migration/full-rust` en `b06973b`. No se ha mergeado, rebasado ni
-cherry-pickeado nada del trabajo de auditoría.
+## 1. Alcance verificado y excepción mínima en backend
 
-## Archivos con posible coincidencia
+- **Modificaciones fuera de `rust/`**: **Ninguna (0 archivos)**. El sistema Python (`app.py`, `app/`, `templates/`, `static/`, `requirements.txt`, pruebas Python) permanece 100 % intacto.
+- **Crates de negocio protegidos (`loan-domain`, `loan-storage`, `loan-app`, `loan-backup`, `loan-cli`)**: **0 modificaciones**.
+- **Única modificación en código Rust (`rust/crates/web/src/routes/loan_pages.rs`, función `payment_landing`)**:
+  - **Cambio**: +7 líneas puramente aditivas de presentación en el contexto JSON pasado a `loans/payment_landing.html` (`date`, `rate_percent`, `capital_pending`, `interest_pending`, `late_interest`, `days_overdue`, `today`), todos valores ya calculados por `LoanService::list_with_balances` en la misma función.
+  - **Justificación**: Permitir que `/abonar` muestre el desglose real de capital/interés/mora y habilite el formulario de abono rápido en línea (`POST /prestamos/{id}/abonos`) sin duplicar cálculos en JS ni cambiar contratos HTTP.
+  - **Riesgo de conflicto**: Bajo y localizado únicamente en las líneas 500–524 de `rust/crates/web/src/routes/loan_pages.rs`.
 
-| Archivo | Cambio del rediseño | Riesgo |
+## 2. Áreas de posible cruce con cambios de auditoría
+
+| Área | Riesgo de conflicto | Estrategia de integración recomendada |
 |---|---|---|
-| `rust/crates/web/templates/*`, `static/css/*`, `static/js/*` | Rediseño visual completo | Bajo: la auditoría se centra en backend, pruebas y documentación. |
-| `rust/crates/web/src/templates.rs` | Registro de `partials/nav.html` y actualización de la prueba del menú | Medio: si la auditoría añade plantillas, conflicto aditivo simple. |
-| `rust/crates/web/tests/http.rs` | Una aserción de contenido (`Hola` → `Tu cartera`) | Bajo/medio: conservar ambas intenciones al resolver. |
-| `rust/scripts/ui_check.mjs` | La captura del menú ya solo aplica a móvil | Bajo. |
-| `rust/DESIGN_SYSTEM.md` | Reescrito para la interfaz Rust | Medio: coordinar si la auditoría también lo actualiza. |
-| `rust/crates/web/static/manifest.webmanifest`, `sw.js` | Tema y versión de caché `loan-shell-v9` | Bajo: conservar la versión más nueva si ambas ramas la suben. |
+| `rust/crates/web/templates/**/*.html` | Medio si la auditoría añadió campos o atributos de seguridad en formularios. | Revisar `git diff` por archivo antes de fusionar; conservar cualquier atributo `name`, `required`, `maxlength`, `data-confirm` o `idempotency_key` añadido por auditoría. |
+| `rust/crates/web/static/js/app.js` y `sw.js` | Medio si la auditoría endureció cola offline o `CACHE_VERSION`. | Conservar `loan-shell-v10` (o superior) y todas las guardas `OFF-01`/`OFF-02` (ya preservadas en V2). |
+| `rust/crates/web/src/routes/loan_pages.rs` | Bajo (solo bloque `json!` de `payment_landing`). | Resolución trivial en 3 vías manteniendo los campos aditivos de presentación. |
+| `rust/crates/web/static/css/*` y `fonts/*` | Muy bajo (propiedad exclusiva del rediseño). | Integración directa sin conflicto esperado. |
 
-## Sin cambios (verificado)
+## 3. Protocolo sugerido para integración futura (NO ejecutado automáticamente)
 
-- Nada fuera de `rust/`: el sistema Python (`app.py`, `app/`, `templates/`,
-  `static/`, `tests/` de la raíz) permanece intacto.
-- Crates `loan-domain`, `loan-storage`, `loan-app`, `loan-backup`,
-  `loan-cli`: sin modificaciones.
-- Contratos HTTP, rutas, autorización, cálculos e idempotencia: sin
-  modificaciones (los tests existentes lo cubren).
-
-## Integración propuesta
-
-1. Esperar a que la auditoría cierre y actualice `migration/full-rust`.
-2. Rebase de `design/rust-impeccable-redesign` sobre esa rama (o merge
-   revisado), resolviendo `templates.rs` y `http.rs` conservando ambas
-   intenciones.
-3. Repetir `cargo test --workspace` y `cargo clippy` del área web.
-4. Repetir `rust/scripts/ui_check.sh` en claro y oscuro sobre el árbol
-   combinado (el rediseño cambió selectores de menú y estilos).
-5. Revisar visualmente la combinación antes de un merge definitivo.
-
-## Limitaciones
-
-- La captura visual usa Chromium (Puppeteer); no sustituye una revisión
-  manual con lector de pantalla.
-- `axe-core` no está instalado en el entorno: la pasada automática de
-  accesibilidad se complementa con revisión manual y las comprobaciones de
-  la herramienta (etiquetas, h1, overflow, foco).
+1. Revisar los hallazgos finales de la auditoría y fusionar primero las correcciones de seguridad/dominio en la rama destino.
+2. Integrar `design/rust-impeccable-redesign` de forma controlada (`git merge --no-ff` en una rama de integración dedicada).
+3. Repetir obligatoriamente tras la fusión:
+   - `cargo test --workspace`
+   - `cargo clippy --workspace --all-targets -- -D warnings`
+   - Validación visual en navegador real (`rust/scripts/ui_check.sh` o suite Playwright + `axe-core` en light/dark y móvil 320–430 px).
+   - Prueba E2E de cola offline, paleta `Ctrl+K`, 2FA, passkeys y confirmación idempotente de abonos.

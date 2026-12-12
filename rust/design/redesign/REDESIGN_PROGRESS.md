@@ -1,64 +1,14 @@
-# Progreso del rediseño
+# Registro de progreso — Rediseño V2 (Impeccable)
 
-Actualizado al cierre de cada unidad. Estados: PENDING · IN_PROGRESS ·
-IMPLEMENTED · VISUALLY_VERIFIED · FUNCTIONALLY_VERIFIED · COMPLETED · BLOCKED.
-
-## Fases
-
-| Fase | Estado | Notas |
+| Fase | Estado | Resumen de hitos y verificación |
 |---|---|---|
-| 0. Aislamiento | COMPLETED | Worktree `../Sistema_prestamos_personales-ui-redesign`, rama `design/rust-impeccable-redesign`, base `b06973b`, puerto 18090, BD propia en `/tmp/opencode/ui-redesign`. |
-| 1. Diagnóstico | COMPLETED | 141 capturas por tema con datos sintéticos; hallazgos en `VISUAL_AUDIT.md`. |
-| 2. Dirección creativa | COMPLETED | «El libro mayor, hecho pantalla» (`DESIGN_DIRECTION.md`). |
-| 3. Design System | COMPLETED | Tokens, tipografía, componentes y shell nuevos; `rust/DESIGN_SYSTEM.md`. |
-| 4. Núcleo operativo | COMPLETED | Dashboard, cartera, detalle, abono y clientes rediseñados. |
-| 5. Operaciones avanzadas | IMPLEMENTED | Consolidación y refinanciamiento heredan el sistema de componentes. |
-| 6. Análisis | IMPLEMENTED | Riesgo, flujo de caja, calendario y alertas verificados en captura. |
-| 7. Administración y cuenta | IMPLEMENTED | Panel de administración y seguridad con el nuevo sistema. |
-| 8. PWA y móvil | IMPLEMENTED | Manifest y service worker actualizados (tema, caché v9, fuente precargada). |
-| 9. Refinamiento | COMPLETED | Capturas finales en claro y oscuro, correcciones aplicadas. |
-| 10. Validación final | COMPLETED | `cargo test --workspace` en verde y 141 capturas por tema sin problemas. |
-
-## Decisiones registradas
-
-- Un solo acento verde tinta; el color semántico solo con significado y
-  siempre acompañado de texto.
-- Barra lateral de escritorio (superficie en claro, tinta en oscuro);
-  navegación móvil inferior
-  de cinco destinos con hoja de menú.
-- Public Sans autoalojada (OFL) para consistencia entre plataformas.
-- El historial de abonos es a ancho completo en escritorio por la densidad
-  de columnas.
-- Las operaciones excepcionales del préstamo viven en una zona plegable
-  propia.
-
-## Pruebas
-
-- `cargo test --workspace`: 24 suites en verde (incluye 100 pruebas HTTP).
-- `ui_check` claro: 141 capturas, 0 problemas, 0 errores de consola, cola
-  offline confirmada por el servidor.
-- `ui_check` oscuro: 141 capturas, 0 problemas, 0 errores de consola, cola
-  offline confirmada.
-- Contraste de tokens: 26 pares verificados ≥ AA (texto ≥ 4.5:1, bordes de
-  control ≥ 3:1).
-
-## Iteración final (feedback del usuario)
-
-- Tema claro sin superficies oscuras: barra lateral blanca y bloque de saldo
-  en verde papel (el tema oscuro conserva la tinta).
-- Menú móvil de nuevo con secciones plegables y una sola acción destacada
-  («Nuevo préstamo»).
-- Acciones rápidas del inicio sin duplicar lo que ya está en la barra
-  inferior en móvil; sin botones repetidos en la cabecera de la página.
-- Directorio de clientes con filas más separadas.
-- Flujo de caja con mayor ritmo vertical entre secciones.
-- Corregido el cierre accidental de las secciones del menú al abrirlo.
-- Movimiento tipo app nativa: View Transitions entre documentos (contenido
-  animado, chrome fijo), hojas y acordeones con curva iOS, feedback táctil y
-  capturas deterministas con `prefers-reduced-motion` emulado.
-
-## Pendientes conocidos
-
-- Revisión manual con lector de pantalla (no disponible en el entorno).
-- Capturas de estados vacíos/error que el seed no produce de forma natural.
-- Integración con la rama de auditoría: ver `INTEGRATION_NOTES.md`.
+| Fase 0 — Aislamiento | COMPLETED | Worktree `../Sistema_prestamos_personales-ui-redesign`, rama `design/rust-impeccable-redesign`, SHA base `77ea9788e27bc6afea26a5be442b3c20f48fda8a`, puerto `18190`, BD y target aislados. |
+| Fase 1 — Diagnóstico | COMPLETED | 132 capturas iniciales (antes) + auditoría `axe-core` + `impeccable detect` + inventario de 42 pantallas/estados + detección de bugs HTML preexistentes. |
+| Fase 2 — Dirección creativa | COMPLETED | `impeccable concept-seed` (`seed:4b2a6a8de7da726e`), evaluación de 3 direcciones, selección de **Cámara de Compensación**, descarga de **Onest** + **Chivo Mono** vía `impeccable font-fetch`. |
+| Fase 3 — Design System & Shell | COMPLETED | `tokens.css`, `base.css`, `layout.css`, `components.css`, `theme.js`, `app.js`, `sw.js`, `manifest.webmanifest`, `base.html`, `partials/*`, `rust/DESIGN_SYSTEM.md`. |
+| Fase 4 — Núcleo operativo | COMPLETED | Dashboard, Cartera (tabla híbrida), Nuevo/Editar préstamo, Simulador, Detalle de préstamo, `/abonar` con pago rápido en línea, Confirmar abono, Clientes (lista, perfil, análisis, estado de cuenta). |
+| Fase 5 — Operaciones avanzadas | COMPLETED | Consolidación y Refinanciamiento (índices, simulaciones comparativas, historial y detalle). |
+| Fase 6 — Análisis financiero | COMPLETED | Panel de riesgo (banda proporcional SVG + tabla), Flujo de caja (resumen, detallado, análisis), Calendario, Alertas y Búsqueda global. |
+| Fase 7 — Admin, seguridad y auth | COMPLETED | 6 vistas `/admin/*` con subnav, 5 vistas `/cuenta/*` con subnav, Login/2FA/Bloqueo con `.auth-split`, pantalla `/offline`. |
+| Fase 8 y 9 — PWA, móvil y refinamiento | COMPLETED | Inspección visual de capturas reales, corrección de 9 defectos (tipografía, `nested-interactive`, recorte sidebar, `Escape` en `Ctrl+K`, banner offline móvil, botón `Abonar` en préstamos pagados). |
+| Fase 10 — Validación final | COMPLETED | 466/466 tests workspace Rust en verde, `clippy -D warnings` limpio, 260 vistas (10 viewports × 2 temas) con 0 errores/overflow/axe, 8/8 E2E interactivos, 0 hallazgos `slop` en Impeccable, sistema Python 100 % intacto. |

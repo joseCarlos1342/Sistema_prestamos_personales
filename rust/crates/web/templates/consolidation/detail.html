@@ -1,53 +1,80 @@
 {% extends "base.html" %}
 {% block title %}Consolidación #{{ c.id }}{% endblock %}
 {% block content %}
+<nav class="breadcrumb" aria-label="Ruta de navegación">
+  <a href="/">Inicio</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <a href="/consolidacion/historial">Consolidaciones</a>
+  <span class="breadcrumb__sep" aria-hidden="true">/</span>
+  <span class="breadcrumb__current">Consolidación #{{ c.id }}</span>
+</nav>
+
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Consolidación #{{ c.id }}</h1>
-    <p class="text-muted">{{ c.client }} · {{ c.date }}</p>
+    <p class="page-head__meta">{{ c.client }} · {{ c.date }}</p>
   </div>
-  <a class="button button--secondary back-link" href="/consolidacion/historial">Volver</a>
+  <div class="form-actions">
+    <a class="button button--secondary" href="/prestamos/{{ c.new_loan_id }}">Ver préstamo nuevo #{{ c.new_loan_id }}</a>
+    <a class="button button--secondary back-link" href="/consolidacion/historial">Volver al historial</a>
+  </div>
 </div>
 
-{% if ok %}<div class="alert alert--success" role="status">{{ ok }}</div>{% endif %}
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
-<section class="metric-grid" aria-label="Datos de la consolidación">
-  <article class="metric">
-    <h2 class="metric__label">Préstamos originales</h2>
-    <p class="metric__value">{{ c.originals }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Saldo original</h2>
-    <p class="metric__value">${{ "%.2f" | format(c.original_balance) | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Nuevo capital</h2>
-    <p class="metric__value">${{ "%.2f" | format(c.new_capital) | money }}</p>
-  </article>
-  <article class="metric">
-    <h2 class="metric__label">Nueva tasa</h2>
-    <p class="metric__value">{{ "%.2f" | format(c.new_rate * 100) }} %</p>
-  </article>
-</section>
+<div class="stack">
+  <section class="kpi-strip" aria-label="Datos de la consolidación">
+    <article class="kpi">
+      <h2 class="kpi__label">Préstamos originales</h2>
+      <p class="kpi__value">{{ c.originals }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Saldo original</h2>
+      <p class="kpi__value">${{ "%.2f" | format(c.original_balance) | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Nuevo capital</h2>
+      <p class="kpi__value kpi__value--accent">${{ "%.2f" | format(c.new_capital) | money }}</p>
+    </article>
+    <article class="kpi">
+      <h2 class="kpi__label">Nueva tasa mensual</h2>
+      <p class="kpi__value">{{ "%.2f" | format(c.new_rate * 100) }} %</p>
+    </article>
+  </section>
 
-<section class="panel" aria-labelledby="originals-title">
-  <h2 id="originals-title">Préstamos consolidados</h2>
-  <div class="table-wrapper" tabindex="0" role="region" aria-label="Préstamos consolidados">
-    <table class="table">
-      <thead><tr><th>Préstamo</th><th>Cliente</th><th>Saldo al consolidar</th><th>Tasa original</th><th>Fecha original</th></tr></thead>
-      <tbody>
-        {% for item in c.details %}
-        <tr>
-          <td>{{ item.loan_id }}</td>
-          <td>{{ item.client }}</td>
-          <td>${{ "%.2f" | format(item.balance) | money }}</td>
-          <td>{{ "%.2f" | format(item.rate * 100) }} %</td>
-          <td>{{ item.date or "—" }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+  <section class="panel panel--flush" aria-labelledby="originals-title">
+    <div class="panel__head">
+      <h2 id="originals-title">Préstamos consolidados</h2>
+    </div>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Préstamos consolidados">
+      <table class="table">
+        <thead>
+          <tr><th>Préstamo</th><th>Cliente</th><th class="num">Saldo al consolidar</th><th class="num">Tasa original</th><th>Fecha original</th></tr>
+        </thead>
+        <tbody>
+          {% for item in c.details %}
+          <tr>
+            <td class="cell-primary"><a href="/prestamos/{{ item.loan_id }}"><span class="mono">#{{ item.loan_id }}</span></a></td>
+            <td>{{ item.client }}</td>
+            <td class="num"><strong>${{ "%.2f" | format(item.balance) | money }}</strong></td>
+            <td class="num">{{ "%.2f" | format(item.rate * 100) }} %</td>
+            <td class="mono">{{ item.date or "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 {% endblock %}

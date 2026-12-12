@@ -1,45 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Sesiones activas{% endblock %}
+{% block title %}Sesiones activas · Administración{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Sesiones activas</h1>
-    <p class="text-muted">Por seguridad, los tokens de sesión no se muestran.</p>
+    <p class="page-head__meta">Dispositivos autenticados actualmente. Por seguridad los tokens no se exponen.</p>
   </div>
   <div class="form-actions">
-    <a class="button button--secondary back-link" href="/admin">Volver</a>
-    <form method="post" action="/admin/sesiones/cerrar-todas"
+    <form class="inline-form" method="post" action="/admin/sesiones/cerrar-todas"
           data-confirm="¿Cerrar todas las sesiones excepto la actual?">
       <button class="button button--danger" type="submit">Cerrar todas menos la actual</button>
     </form>
   </div>
 </div>
 
+<nav class="subnav" aria-label="Secciones de administración">
+  <a class="subnav__link" href="/admin">Resumen</a>
+  <a class="subnav__link" href="/admin/usuarios">Usuarios</a>
+  <a class="subnav__link" href="/admin/sesiones" aria-current="page">Sesiones</a>
+  <a class="subnav__link" href="/admin/auditoria">Auditoría</a>
+  <a class="subnav__link" href="/admin/backups">Backups</a>
+  <a class="subnav__link" href="/admin/sistema">Sistema</a>
+</nav>
+
 {% if sessions %}
-<ul class="card-list" aria-label="Sesiones activas">
-  {% for session in sessions %}
-  <li class="loan-card">
-    <div class="loan-card__head">
-      <span class="loan-card__client">Usuario {{ session.user_id }}</span>
-      {% if session.remember %}<span class="badge">Recordarme</span>{% endif %}
-    </div>
-    <dl class="loan-card__data">
-      <div><dt>Última actividad</dt><dd>{{ session.last_seen }}</dd></div>
-      <div><dt>Expira</dt><dd>{{ session.expires_at }}</dd></div>
-      <div><dt>IP</dt><dd>{{ session.ip_address or "—" }}</dd></div>
-    </dl>
-    <p class="loan-card__meta">Agente: {{ session.user_agent or "—" }}</p>
-    <form method="post" action="/admin/sesiones/{{ session.id }}/cerrar"
-          data-confirm="¿Cerrar esta sesión remotamente?">
-      <button class="button button--danger" type="submit"
-              aria-label="Cerrar la sesión #{{ session.id }} del usuario {{ session.user_id }}">
-        Cerrar sesión
-      </button>
-    </form>
-  </li>
-  {% endfor %}
-</ul>
+<div class="table-wrapper" tabindex="0" role="region" aria-label="Sesiones activas">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Usuario</th>
+        <th>Última actividad</th>
+        <th>Expira</th>
+        <th>IP</th>
+        <th>Tipo</th>
+        <th>Agente</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for session in sessions %}
+      <tr>
+        <td class="cell-primary"><strong>Usuario #{{ session.user_id }}</strong></td>
+        <td class="mono">{{ session.last_seen }}</td>
+        <td class="mono">{{ session.expires_at }}</td>
+        <td class="mono">{{ session.ip_address or "—" }}</td>
+        <td>
+          {% if session.remember %}
+          <span class="badge badge--info">Recordarme</span>
+          {% else %}
+          <span class="badge">Estándar</span>
+          {% endif %}
+        </td>
+        <td class="cell-notes">{{ session.user_agent or "—" }}</td>
+        <td>
+          <form class="inline-form" method="post" action="/admin/sesiones/{{ session.id }}/cerrar"
+                data-confirm="¿Cerrar esta sesión remotamente?">
+            <button class="button button--danger-outline button--small" type="submit"
+                    aria-label="Cerrar la sesión #{{ session.id }} del usuario {{ session.user_id }}">
+              Revocar
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% else %}
-<p class="empty-state">No hay sesiones activas.</p>
+<div class="empty-state">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-clock"/></svg>
+  <p>No hay sesiones activas registradas.</p>
+</div>
 {% endif %}
 {% endblock %}

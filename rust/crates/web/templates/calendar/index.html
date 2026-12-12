@@ -2,52 +2,85 @@
 {% block title %}Calendario de pagos{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Calendario de pagos</h1>
-    <p class="text-muted">
-      {{ month_label }} · {{ upcoming_total }} próximos · {{ overdue_total }} vencidos
+    <p class="page-head__meta">
+      <span class="mono">{{ month_label }}</span>
+      <span class="badge badge--info">{{ upcoming_total }} próximos</span>
+      {% if overdue_total > 0 %}
+      <a class="badge badge--danger" href="/alertas">{{ overdue_total }} vencidos</a>
+      {% else %}
+      <span class="badge badge--success">0 vencidos</span>
+      {% endif %}
     </p>
   </div>
   <nav class="month-nav" aria-label="Cambiar de mes">
-    <a class="button button--secondary" href="/calendario.pdf">Exportar PDF</a>
+    <a class="button button--secondary" href="/calendario.pdf">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+      <span>Exportar PDF</span>
+    </a>
     <a class="button button--secondary" href="/calendario?mes={{ previous_month }}">
-      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-left"/></svg> Anterior
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-left"/></svg>
+      <span>Anterior</span>
     </a>
     <a class="button button--secondary" href="/calendario?mes={{ next_month }}">
-      Siguiente <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
+      <span>Siguiente</span>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
     </a>
   </nav>
 </div>
 
-{% if items %}
-<div class="table-wrapper" tabindex="0" role="region" aria-label="Pagos del mes">
-  <table class="table">
-    <thead>
-      <tr><th>Vence</th><th>Cliente</th><th>Días</th><th>Pendiente</th></tr>
-    </thead>
-    <tbody>
-      {% for item in items %}
-      <tr>
-        <td>{{ item.due_date }}</td>
-        <td><a href="/prestamos/{{ item.loan_id }}">{{ item.client }}</a></td>
-        <td>
-          {% if item.overdue %}
-          <span class="badge badge--danger">{{ item.days_abs }}</span>
-          {% else %}
-          <span class="badge">{{ item.days_abs }}</span>
-          {% endif %}
-        </td>
-        <td>${{ item.pending | money }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% else %}
-<p class="empty-state">No hay vencimientos en {{ month_label }}.</p>
-{% endif %}
+<div class="stack">
+  {% if items %}
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Pagos del mes">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Fecha vencimiento</th>
+          <th>Cliente</th>
+          <th>Estado</th>
+          <th class="num">Saldo pendiente</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="mono">{{ item.due_date }}</td>
+          <td class="cell-primary">
+            <a href="/prestamos/{{ item.loan_id }}">{{ item.client }}</a>
+            <span class="table__sub">Préstamo <span class="mono">#{{ item.loan_id }}</span></span>
+          </td>
+          <td>
+            {% if item.overdue %}
+            <span class="badge badge--danger">Vencido {{ item.days_abs }} días</span>
+            {% elif item.days_abs == 0 %}
+            <span class="badge badge--warning">Vence hoy</span>
+            {% else %}
+            <span class="badge badge--info">En {{ item.days_abs }} días</span>
+            {% endif %}
+          </td>
+          <td class="num"><strong>${{ item.pending | money }}</strong></td>
+          <td>
+            <div class="cell-actions">
+              <a class="button button--subtle button--small" href="/prestamos/{{ item.loan_id }}#registrar-abono">Abonar</a>
+              <a class="button button--secondary button--small" href="/prestamos/{{ item.loan_id }}">Ver</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg>
+    <p>No hay vencimientos programados en {{ month_label }}.</p>
+  </div>
+  {% endif %}
 
-<p class="text-muted">
-  El calendario muestra el siguiente vencimiento contractual de cada préstamo activo.
-</p>
+  <p class="text-xs text-muted">
+    El calendario muestra el siguiente vencimiento contractual de cada préstamo activo.
+  </p>
+</div>
 {% endblock %}

@@ -1,62 +1,85 @@
 {% extends "base.html" %}
-{% block title %}Seguridad de la cuenta{% endblock %}
+{% block title %}Seguridad (2FA){% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
+  <div class="page-head__copy">
     <h1>Seguridad de la cuenta</h1>
+    <p class="page-head__meta">Verificación en dos pasos, biometría del dispositivo y credenciales.</p>
   </div>
-  <a class="button button--secondary" href="/cuenta/password">Cambiar contraseña</a>
 </div>
 
-{% if error %}<div class="alert alert--danger" role="alert">{{ error }}</div>{% endif %}
-
-<section class="panel" aria-labelledby="twofa-title">
-  <h2 id="twofa-title">Verificación en dos pasos (TOTP)</h2>
-  {% if enabled %}
-  <p><span class="badge badge--success">Activada</span> · {{ backup_count }} códigos de respaldo restantes.</p>
-  <p class="text-muted">Para desactivarla necesitas tu contraseña y un código válido.</p>
-  <form method="post" action="/cuenta/2fa/desactivar" class="form"
-        data-confirm="¿Desactivar la verificación en dos pasos?">
-    <div class="field">
-      <label class="field__label" for="password">Contraseña</label>
-      <input class="input" id="password" name="password" type="password"
-             autocomplete="current-password" required>
-    </div>
-    <div class="field">
-      <label class="field__label" for="code">Código TOTP o de respaldo</label>
-      <input class="input" id="code" name="code" type="text" inputmode="numeric"
-             autocomplete="one-time-code" required maxlength="16">
-    </div>
-    <button class="button button--danger" type="submit">Desactivar 2FA</button>
-  </form>
-
-  <h3>Regenerar códigos de respaldo</h3>
-  <p class="text-muted">
-    Invalida los códigos anteriores y genera 8 nuevos (se muestran una sola vez).
-  </p>
-  <form method="post" action="/cuenta/2fa/codigos/regenerar" class="form"
-        data-confirm="¿Regenerar los códigos de respaldo? Los anteriores dejarán de servir.">
-    <div class="field">
-      <label class="field__label" for="regen-code">Código TOTP actual</label>
-      <input class="input" id="regen-code" name="code" type="text" inputmode="numeric"
-             autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}">
-    </div>
-    <button class="button button--secondary" type="submit">Regenerar códigos</button>
-  </form>
-  {% else %}
-  <p><span class="badge">Desactivada</span></p>
-  <p class="text-muted">
-    Protege tu cuenta con un código temporal además de la contraseña.
-    Necesitarás una app autenticadora (Google Authenticator, Aegis, 1Password…).
-  </p>
-  <form method="post" action="/cuenta/2fa/iniciar">
-    <button class="button button--primary" type="submit">Activar 2FA</button>
-  </form>
-  {% endif %}
-</section>
-
-<nav class="admin-links" aria-label="Otras opciones de seguridad">
-  <a class="button button--secondary" href="/cuenta/huella">Acceso con huella</a>
-  <a class="button button--secondary" href="/cuenta/password">Cambiar contraseña</a>
+<nav class="subnav" aria-label="Opciones de cuenta y seguridad">
+  <a class="subnav__link" href="/cuenta/2fa" aria-current="page">Verificación 2FA</a>
+  <a class="subnav__link" href="/cuenta/huella">Acceso con huella</a>
+  <a class="subnav__link" href="/cuenta/password">Cambiar contraseña</a>
 </nav>
+
+<div class="stack">
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  <section class="panel" aria-labelledby="twofa-title">
+    <div class="panel__head">
+      <h2 id="twofa-title">Verificación en dos pasos (TOTP)</h2>
+      {% if enabled %}
+      <span class="badge badge--success">Activada · {{ backup_count }} códigos restantes</span>
+      {% else %}
+      <span class="badge badge--warning">Desactivada</span>
+      {% endif %}
+    </div>
+
+    {% if enabled %}
+    <div class="split">
+      <div class="stack stack--sm">
+        <h3>Regenerar códigos de respaldo</h3>
+        <p class="text-muted">Invalida los códigos anteriores y genera 8 nuevos de un solo uso.</p>
+        <form method="post" action="/cuenta/2fa/codigos/regenerar" class="form"
+              data-confirm="¿Regenerar los códigos de respaldo? Los anteriores dejarán de servir.">
+          <div class="field">
+            <label class="field__label" for="regen-code">Código TOTP actual</label>
+            <input class="input mono" id="regen-code" name="code" type="text" inputmode="numeric"
+                   autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+          </div>
+          <button class="button button--secondary" type="submit">Regenerar códigos</button>
+        </form>
+      </div>
+
+      <div class="stack stack--sm">
+        <h3>Desactivar verificación en dos pasos</h3>
+        <p class="text-muted">Requiere confirmar tu contraseña actual y un código TOTP o de respaldo válido.</p>
+        <form method="post" action="/cuenta/2fa/desactivar" class="form"
+              data-confirm="¿Desactivar la verificación en dos pasos?">
+          <div class="field">
+            <label class="field__label" for="password">Contraseña</label>
+            <input class="input" id="password" name="password" type="password"
+                   autocomplete="current-password" required>
+          </div>
+          <div class="field">
+            <label class="field__label" for="code">Código TOTP o de respaldo</label>
+            <input class="input mono" id="code" name="code" type="text" inputmode="numeric"
+                   autocomplete="one-time-code" required maxlength="16">
+          </div>
+          <button class="button button--danger" type="submit">Desactivar 2FA</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="stack">
+      <p class="text-muted">
+        Protege el acceso a tu cartera con un código temporal de 6 dígitos además de tu contraseña. Compatible con Google Authenticator, Aegis, 1Password y Authy.
+      </p>
+      <form method="post" action="/cuenta/2fa/iniciar">
+        <button class="button button--primary" type="submit">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-shield"/></svg>
+          <span>Activar verificación en dos pasos</span>
+        </button>
+      </form>
+    </div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
