@@ -6,7 +6,13 @@
     <h1>Panel de riesgo crediticio</h1>
     <p class="page-head__meta">Evaluación automática sobre saldo real, días en mora y puntaje del cliente ({{ total }} préstamos).</p>
   </div>
-  <a class="button button--secondary" href="/clientes">Ver clientes</a>
+  <div class="form-actions">
+    <a class="button button--secondary" href="/exportar/riesgo.pdf">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+      <span>Informe de riesgo (PDF)</span>
+    </a>
+    <a class="button button--secondary" href="/clientes">Ver clientes</a>
+  </div>
 </div>
 
 {% set r_tot = (low + medium + high) if (low + medium + high) > 0 else 1 %}

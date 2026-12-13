@@ -5294,23 +5294,128 @@ async fn pdf_samples_are_valid_and_optionally_saved() {
     let pdf = pdf_request(&router, get_with_cookie("/calendario.pdf", &cookie)).await;
     save_sample(dir, "09-calendario.pdf", &pdf);
 
-    let response = send(
+    let pdf = pdf_request(
         &router,
         post_form(
             "/prestamos/simulador/exportar-pdf",
-            "monto=1500000&interes=3&cuotas=12&frecuencia=mensual&cliente=Ana%20Perez",
+            "monto=1500000&interes=3&cuotas=12&frecuencia=mensual&sistema=lineal&cliente=Ana%20Perez",
             Some(&cookie),
         ),
     )
     .await;
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/pdf");
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap()
-        .to_vec();
-    assert!(bytes.starts_with(b"%PDF"));
-    save_sample(dir, "10-simulacion.pdf", &bytes);
+    save_sample(dir, "10-simulacion-lineal.pdf", &pdf);
+
+    let pdf = pdf_request(
+        &router,
+        post_form(
+            "/prestamos/simulador/exportar-pdf",
+            "monto=2500000&interes=2.5&cuotas=18&frecuencia=mensual&sistema=frances&cliente=Ana%20Perez",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    save_sample(dir, "11-simulacion-frances.pdf", &pdf);
+
+    // Cartera filtrada por estado y cliente.
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie(
+            "/exportar/cartera.pdf?estado=activo&cliente=Ana%20Perez",
+            &cookie,
+        ),
+    )
+    .await;
+    save_sample(dir, "12-cartera-filtrada.pdf", &pdf);
+
+    // Actividad financiera cronológica + validación de rango de fechas.
+    let pdf = pdf_request(&router, get_with_cookie("/exportar/actividad.pdf", &cookie)).await;
+    save_sample(dir, "13-actividad-financiera.pdf", &pdf);
+
+    let bad_date = send(
+        &router,
+        get_with_cookie(
+            "/exportar/actividad.pdf?desde=2026-12-31&hasta=2026-01-01",
+            &cookie,
+        ),
+    )
+    .await;
+    assert_eq!(bad_date.status(), StatusCode::BAD_REQUEST);
+
+    // Informe de riesgo crediticio.
+    let pdf = pdf_request(&router, get_with_cookie("/exportar/riesgo.pdf", &cookie)).await;
+    save_sample(dir, "14-informe-riesgo.pdf", &pdf);
+
+    // Propuesta de refinanciamiento (no debe modificar la base de datos).
+    let loans_before: i64 = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row("SELECT COUNT(*) FROM prestamos", [], |r| r.get(0))
+            .unwrap()
+    };
+    let pdf = pdf_request(
+        &router,
+        post_form(
+            "/refinanciamiento/propuesta.pdf",
+            "prestamo_id=1&cliente=Ana%20Perez&nueva_tasa=2.5&monto_adicional=100000&cuotas=12&frecuencia=mensual&incluir_intereses=1&observaciones=Propuesta%20acordada",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    save_sample(dir, "15-propuesta-refinanciamiento.pdf", &pdf);
+
+    // Propuesta de consolidación (no debe modificar la base de datos).
+    let pdf = pdf_request(
+        &router,
+        post_form(
+            "/consolidacion/propuesta.pdf",
+            "cliente=Ana%20Perez&ids=1,5&tasa=2.2&cuotas=12&frecuencia=mensual&incluir_intereses=1&observaciones=Unificacion%20mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    save_sample(dir, "16-propuesta-consolidacion.pdf", &pdf);
+
+    let loans_after_proposals: i64 = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row("SELECT COUNT(*) FROM prestamos", [], |r| r.get(0))
+            .unwrap()
+    };
+    assert_eq!(
+        loans_before, loans_after_proposals,
+        "exportar propuestas no debe crear préstamos ni mutar la BD"
+    );
+
+    // Ejecución de consolidación + descarga de comprobante PDF.
+    let exec_resp = send(
+        &router,
+        post_form(
+            "/consolidacion/ejecutar",
+            "cliente=Ana%20Perez&ids=1,5&tasa=2.2&cuotas=12&frecuencia=mensual&incluir_intereses=1",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(exec_resp.status(), StatusCode::SEE_OTHER);
+    let new_cons_loan_id: i64 = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT prestamo_consolidado_id FROM consolidaciones ORDER BY id DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+    let pdf = pdf_request(
+        &router,
+        get_with_cookie(
+            &format!("/consolidacion/detalle/{new_cons_loan_id}/exportar"),
+            &cookie,
+        ),
+    )
+    .await;
+    save_sample(dir, "17-comprobante-consolidacion.pdf", &pdf);
 
     // Un abono de otro préstamo no puede servirse desde el comprobante pedido.
     let response = send(
@@ -5319,4 +5424,18 @@ async fn pdf_samples_are_valid_and_optionally_saved() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    // Rutas PDF nuevas exigen autenticación.
+    for path in ["/exportar/actividad.pdf", "/exportar/riesgo.pdf"] {
+        let resp = send(
+            &router,
+            Request::builder().uri(path).body(Body::empty()).unwrap(),
+        )
+        .await;
+        assert_eq!(
+            resp.status(),
+            StatusCode::SEE_OTHER,
+            "{path} debe exigir sesión"
+        );
+    }
 }

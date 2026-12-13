@@ -422,8 +422,10 @@ pub async fn export_detail(
         notes: item["notes"].as_str().unwrap_or_default().to_string(),
         generated_at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
     };
-    let pdf = loan_app::reports::documents::refinancing::render_receipt(&document)
-        .map_err(WebError::from)?;
+    let pdf = crate::routes::report_pages::render_pdf_blocking(move || {
+        loan_app::reports::documents::refinancing::render_receipt(&document)
+    })
+    .await?;
     Ok(crate::routes::report_pages::pdf_response(
         pdf,
         &format!("comprobante-refinanciamiento-{id}.pdf"),
@@ -479,11 +481,14 @@ pub async fn proposal_pdf(
                 include_interest,
                 notes,
             };
-            let pdf = loan_app::reports::documents::refinancing::render_proposal(&document)
-                .map_err(WebError::from)?;
+            let loan_id = simulation.loan_id;
+            let pdf = crate::routes::report_pages::render_pdf_blocking(move || {
+                loan_app::reports::documents::refinancing::render_proposal(&document)
+            })
+            .await?;
             Ok(crate::routes::report_pages::pdf_response(
                 pdf,
-                &format!("propuesta-refinanciamiento-{}.pdf", simulation.loan_id),
+                &format!("propuesta-refinanciamiento-{loan_id}.pdf"),
             ))
         }
         Err(error) => Ok(back(&form.cliente, false, &error.user_message())),

@@ -11,7 +11,10 @@
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calculator"/></svg>
       <span>Simulador</span>
     </a>
-    <a class="button button--secondary" href="/exportar/cartera.pdf">
+    {% set pdf_q = "" %}
+    {% if estado %}{% set pdf_q = pdf_q ~ ("&" if pdf_q else "?") ~ "estado=" ~ (estado | urlpath) %}{% endif %}
+    {% if cliente %}{% set pdf_q = pdf_q ~ ("&" if pdf_q else "?") ~ "cliente=" ~ (cliente | urlpath) %}{% endif %}
+    <a class="button button--secondary" href="/exportar/cartera.pdf{{ pdf_q }}">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
       <span>Exportar PDF</span>
     </a>

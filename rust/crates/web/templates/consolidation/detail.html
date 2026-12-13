@@ -15,6 +15,10 @@
     <p class="page-head__meta">{{ c.client }} · {{ c.date }}</p>
   </div>
   <div class="form-actions">
+    <a class="button button--secondary" href="/consolidacion/detalle/{{ c.new_loan_id }}/exportar">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+      <span>Comprobante (PDF)</span>
+    </a>
     <a class="button button--secondary" href="/prestamos/{{ c.new_loan_id }}">Ver préstamo nuevo #{{ c.new_loan_id }}</a>
     <a class="button button--secondary back-link" href="/consolidacion/historial">Volver al historial</a>
   </div>

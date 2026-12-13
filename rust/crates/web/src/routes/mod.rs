@@ -155,12 +155,20 @@ pub fn router(state: AppState) -> Router {
             post(consolidation_pages::execute),
         )
         .route(
+            "/consolidacion/propuesta.pdf",
+            post(consolidation_pages::proposal_pdf),
+        )
+        .route(
             "/consolidacion/historial",
             get(consolidation_pages::history),
         )
         .route(
             "/consolidacion/detalle/{id}",
             get(consolidation_pages::detail),
+        )
+        .route(
+            "/consolidacion/detalle/{id}/exportar",
+            get(consolidation_pages::export_detail),
         )
         .route(
             "/consolidacion/deshacer/{id}",
@@ -222,6 +230,11 @@ pub fn router(state: AppState) -> Router {
             "/exportar/informe-economico.pdf",
             get(export_pages::economic_report),
         )
+        .route(
+            "/exportar/actividad.pdf",
+            get(export_pages::activity_report),
+        )
+        .route("/exportar/riesgo.pdf", get(export_pages::risk_report))
         .route("/calendario.pdf", get(export_pages::calendar_report))
         .route(
             "/clientes/{name}/estado.pdf",
