@@ -100,6 +100,66 @@ pub fn reset_two_factor(path: &Path, username: &str) -> Result<(), CliError> {
     Ok(())
 }
 
+/// Retira el rol de administrador a todos los usuarios salvo `keep`.
+///
+/// La migración desde el sistema original concede administración a todas las
+/// cuentas existentes (SEC-13); tras validar quién debe conservarla, este
+/// comando aplica el mínimo privilegio y revoca las sesiones de los retirados.
+pub fn demote_all_admins(path: &Path, keep: &str) -> Result<usize, CliError> {
+    let mut db = Database::open(path)?;
+    db.migrate()?;
+    let repo = UserRepository::new(db.connection());
+    let keep_user = repo
+        .get_by_username(keep.trim())?
+        .ok_or_else(|| CliError::Config(format!("el usuario '{keep}' no existe")))?;
+    if !keep_user.is_admin || !keep_user.is_active {
+        return Err(CliError::Config(format!(
+            "el usuario '{keep}' debe ser administrador activo"
+        )));
+    }
+    let mut demoted = 0;
+    for user in repo.admin_list()? {
+        if user.is_admin && user.id != keep_user.id {
+            repo.set_admin(user.id, false)?;
+            repo.revoke_user_sessions(user.id, None)?;
+            demoted += 1;
+        }
+    }
+    Ok(demoted)
+}
+
+/// Re-cifra los secretos TOTP heredados al formato `v2:` (HKDF + sal por
+/// registro), sin cambiar los códigos que generan. Devuelve cuántos actualizó.
+pub fn reencrypt_two_factor_secrets(path: &Path, secret_key: &str) -> Result<usize, CliError> {
+    let mut db = Database::open(path)?;
+    db.migrate()?;
+    let entries: Vec<(i64, String)> = {
+        let mut statement = db
+            .connection()
+            .prepare("SELECT id, totp_secret FROM usuarios WHERE totp_secret IS NOT NULL AND totp_secret != ''")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    let mut updated = 0;
+    for (id, stored) in entries {
+        if stored.starts_with("v2:") {
+            continue;
+        }
+        let Some(plain) = loan_app::two_factor::decrypt_secret(&stored, secret_key) else {
+            return Err(CliError::Config(format!(
+                "no se pudo descifrar el secreto 2FA del usuario {id}: ¿SECRET_KEY incorrecta?"
+            )));
+        };
+        let encrypted = loan_app::two_factor::encrypt_secret(&plain, secret_key);
+        db.connection().execute(
+            "UPDATE usuarios SET totp_secret = ?1 WHERE id = ?2",
+            rusqlite::params![encrypted, id],
+        )?;
+        updated += 1;
+    }
+    Ok(updated)
+}
+
 /// Lista los usuarios registrados (sin exponer hashes ni secretos).
 pub fn list(path: &Path) -> Result<Vec<UserSummary>, CliError> {
     let mut db = Database::open(path)?;
@@ -126,7 +186,7 @@ mod tests {
     fn creates_and_lists_users_with_validation() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("db.sqlite");
-        let id = create(&path, "Admin", "clave12345", 4, false).unwrap();
+        let id = create(&path, "Admin", "clave123456789", 4, false).unwrap();
         assert!(id > 0);
 
         let users = list(&path).unwrap();
@@ -136,18 +196,18 @@ mod tests {
         assert!(!users[0].totp_enabled);
 
         // Duplicado y contraseñas débiles se rechazan.
-        assert!(create(&path, "admin", "clave12345", 4, false).is_err());
+        assert!(create(&path, "admin", "clave123456789", 4, false).is_err());
         assert!(create(&path, "otro", "corta", 4, false).is_err());
         assert!(create(&path, "otro", "sinNumeros", 4, false).is_err());
-        assert!(create(&path, "a b", "clave12345", 4, false).is_err());
+        assert!(create(&path, "a b", "clave123456789", 4, false).is_err());
     }
 
     #[test]
     fn reset_password_and_two_factor() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("db.sqlite");
-        create(&path, "ana", "clave12345", 4, true).unwrap();
-        reset_password(&path, "ana", "otraClave99", 4).unwrap();
+        create(&path, "ana", "clave123456789", 4, true).unwrap();
+        reset_password(&path, "ana", "otraClave987654", 4).unwrap();
         let users = list(&path).unwrap();
         assert_eq!(users.len(), 1);
         let db = Database::open(&path).unwrap();
@@ -155,8 +215,8 @@ mod tests {
             .connection()
             .query_row("SELECT password_hash FROM usuarios", [], |row| row.get(0))
             .unwrap();
-        assert!(bcrypt::verify("otraClave99", &hash).unwrap());
-        assert!(!bcrypt::verify("clave12345", &hash).unwrap());
+        assert!(bcrypt::verify("otraClave987654", &hash).unwrap());
+        assert!(!bcrypt::verify("clave123456789", &hash).unwrap());
 
         reset_two_factor(&path, "ana").unwrap();
         assert!(reset_two_factor(&path, "nadie").is_err());
@@ -164,17 +224,75 @@ mod tests {
     }
 
     #[test]
+    fn demotes_all_admins_except_the_kept_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db.sqlite");
+        create(&path, "ana", "clave123456789", 4, true).unwrap();
+        create(&path, "beto", "clave123456789", 4, true).unwrap();
+        create(&path, "carla", "clave123456789", 4, false).unwrap();
+        assert!(demote_all_admins(&path, "nadie").is_err());
+        let demoted = demote_all_admins(&path, "ana").unwrap();
+        assert_eq!(demoted, 1, "solo beto pierde el rol");
+        let db = Database::open(&path).unwrap();
+        let admins: i64 = db
+            .connection()
+            .query_row(
+                "SELECT COUNT(*) FROM usuarios WHERE is_admin = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(admins, 1);
+    }
+
+    #[test]
+    fn reencrypts_legacy_two_factor_secrets() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db.sqlite");
+        create(&path, "ana", "clave123456789", 4, false).unwrap();
+        let secret = loan_domain::totp::encode_secret(&[7u8; 20]);
+        {
+            let db = Database::open(&path).unwrap();
+            // Formato heredado en claro (el re-cifrado debe envolverlo en v2).
+            db.connection()
+                .execute(
+                    "UPDATE usuarios SET totp_secret = ?1 WHERE username = 'ana'",
+                    [&secret],
+                )
+                .unwrap();
+        }
+        let key = "clave-de-pruebas-suficientemente-larga";
+        assert_eq!(reencrypt_two_factor_secrets(&path, key).unwrap(), 1);
+        let db = Database::open(&path).unwrap();
+        let stored: String = db
+            .connection()
+            .query_row(
+                "SELECT totp_secret FROM usuarios WHERE username = 'ana'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(stored.starts_with("v2:"), "{stored}");
+        assert_eq!(
+            loan_app::two_factor::decrypt_secret(&stored, key).unwrap(),
+            secret
+        );
+        // Ya en v2: no se vuelve a tocar.
+        assert_eq!(reencrypt_two_factor_secrets(&path, key).unwrap(), 0);
+    }
+
+    #[test]
     fn password_hash_is_bcrypt() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("db.sqlite");
-        create(&path, "ana", "clave12345", 4, false).unwrap();
+        create(&path, "ana", "clave123456789", 4, false).unwrap();
         let db = Database::open(&path).unwrap();
         let hash: String = db
             .connection()
             .query_row("SELECT password_hash FROM usuarios", [], |row| row.get(0))
             .unwrap();
         assert!(hash.starts_with("$2"));
-        assert!(bcrypt::verify("clave12345", &hash).unwrap());
-        assert!(!hash.contains("clave12345"));
+        assert!(bcrypt::verify("clave123456789", &hash).unwrap());
+        assert!(!hash.contains("clave123456789"));
     }
 }

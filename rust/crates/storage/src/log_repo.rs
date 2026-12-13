@@ -1,7 +1,7 @@
 //! Repositorio de logs de auditoría simples (`logs`).
 
 use chrono::NaiveDate;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::StorageError;
 use crate::mappers::date_from_text;
@@ -34,9 +34,22 @@ impl<'a> LogRepository<'a> {
         data_json: Option<&str>,
     ) -> Result<i64, StorageError> {
         let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let previous: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT hmac FROM logs ORDER BY id DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
         self.conn.execute(
-            "INSERT INTO logs (fecha, accion, detalle, datos_json) VALUES (?1, ?2, ?3, ?4)",
-            params![now, action, detail, data_json],
+            "INSERT INTO logs (fecha, accion, detalle, datos_json, prev_hmac, hmac)
+             VALUES (?1, ?2, ?3, ?4, ?5,
+                     AUDIT_HMAC(COALESCE(?5,'') || '|' || COALESCE(CAST(?1 AS TEXT),'')
+                                || '|' || ?2 || '|' || COALESCE(?3,'')
+                                || '|' || COALESCE(?4,'')))",
+            params![now, action, detail, data_json, previous],
         )?;
         Ok(self.conn.last_insert_rowid())
     }

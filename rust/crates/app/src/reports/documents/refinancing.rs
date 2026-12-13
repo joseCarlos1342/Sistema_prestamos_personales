@@ -313,3 +313,67 @@ fn compose_receipt(canvas: &mut Canvas, document: &RefinancingReceipt) {
     );
     components::signature_lines(canvas, "Firma del cliente", "Firma del negocio");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    fn money(text: &str) -> Money {
+        Money::parse(text).unwrap()
+    }
+
+    #[test]
+    fn renders_proposal_and_receipt_as_pdf() {
+        let proposal = RefinancingProposal {
+            loan_id: 7,
+            client: "Ana Pérez".into(),
+            cutoff: date(2026, 12, 11),
+            generated_at: "2026-12-11 10:00:00".into(),
+            capital: money("1000"),
+            interest: money("120"),
+            total_pending: money("1120"),
+            additional: money("100"),
+            new_total: money("1220"),
+            current_rate: Rate::new(rust_decimal::Decimal::new(3, 2)),
+            new_rate: Rate::new(rust_decimal::Decimal::new(25, 3)),
+            new_installment: Some(money("200")),
+            rate_difference: Rate::new(rust_decimal::Decimal::new(5, 3)),
+            estimated_saving: money("30"),
+            installments: Some(6),
+            frequency: Frequency::Monthly,
+            include_interest: true,
+            notes: "Propuesta".into(),
+        };
+        let bytes = render_proposal(&proposal).unwrap();
+        assert!(bytes.starts_with(b"%PDF"));
+        assert!(bytes.len() > 1000);
+
+        let receipt = RefinancingReceipt {
+            id: 3,
+            date: "2026-12-11".into(),
+            user: "admin".into(),
+            client: "Ana Pérez".into(),
+            original_id: 7,
+            new_id: 8,
+            previous_balance: money("1120"),
+            original_interest: money("120"),
+            additional: money("100"),
+            new_total: money("1220"),
+            original_rate: Some(Rate::new(rust_decimal::Decimal::new(3, 2))),
+            new_rate: Rate::new(rust_decimal::Decimal::new(25, 3)),
+            installments: Some(6),
+            frequency: Frequency::Biweekly,
+            saving: money("30"),
+            rate_difference: Rate::new(rust_decimal::Decimal::new(5, 3)),
+            notes: "Comprobante".into(),
+            generated_at: "2026-12-11 10:00:00".into(),
+        };
+        let bytes = render_receipt(&receipt).unwrap();
+        assert!(bytes.starts_with(b"%PDF"));
+        assert!(bytes.len() > 1000);
+    }
+}

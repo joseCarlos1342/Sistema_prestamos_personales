@@ -155,6 +155,16 @@ enum UserCommand {
         #[arg(long)]
         username: String,
     },
+    /// Retira el rol de administrador a todos salvo al indicado (tras migrar
+    /// desde el sistema original, que concedía administración a toda sesión).
+    DemoteAllAdmins {
+        /// Usuario que conserva el rol (debe ser administrador activo).
+        #[arg(long)]
+        keep: String,
+    },
+    /// Re-cifra los secretos 2FA heredados al formato actual (requiere
+    /// SECRET_KEY).
+    Reencrypt2fa,
 }
 
 #[derive(Subcommand)]
@@ -218,6 +228,11 @@ enum DbCommand {
         #[arg(long)]
         strict: bool,
     },
+    /// Verifica la cadena HMAC de la auditoría (requiere SECRET_KEY).
+    AuditVerify,
+    /// Prepara la BD para volver al sistema Python (mueve la mora a las
+    /// columnas que Python interpreta). No borra datos.
+    PythonCompat,
 }
 
 fn run(cli: Cli) -> Result<(), CliError> {
@@ -360,6 +375,38 @@ fn run(cli: Cli) -> Result<(), CliError> {
                     );
                 }
             }
+            DbCommand::AuditVerify => {
+                let secret = cli.secret_key.as_deref().ok_or_else(|| {
+                    CliError::Config("SECRET_KEY es necesaria para verificar la auditoría".into())
+                })?;
+                let status = loan_cli::db::audit_verify(&cli.database, secret)?;
+                if !status.key_configured {
+                    return Err(CliError::Config(
+                        "no se pudo configurar la clave de auditoría".into(),
+                    ));
+                }
+                println!("Registros verificados: {}", status.checked);
+                println!("Sin verificar (sin clave): {}", status.unverifiable);
+                println!("Rupturas: {}", status.broken.len());
+                for broken in &status.broken {
+                    println!(
+                        "  · {} fila {} ({})",
+                        broken.table, broken.id, broken.reason
+                    );
+                }
+                if !status.broken.is_empty() {
+                    return Err(CliError::Config(
+                        "la cadena de auditoría no verifica".into(),
+                    ));
+                }
+            }
+            DbCommand::PythonCompat => {
+                let summary = loan_cli::db::reconcile_for_python(&cli.database)?;
+                println!(
+                    "Preparado para Python: {} abono(s) y {} condonación(es) reubicados.",
+                    summary.payments, summary.condonations
+                );
+            }
         },
         Command::Bench { command } => match command {
             BenchCommand::Balances { iterations } => {
@@ -439,6 +486,17 @@ fn run(cli: Cli) -> Result<(), CliError> {
             UserCommand::Reset2fa { username } => {
                 loan_cli::users::reset_two_factor(&cli.database, &username)?;
                 println!("2FA desactivado para {username} (sesiones revocadas).");
+            }
+            UserCommand::DemoteAllAdmins { keep } => {
+                let demoted = loan_cli::users::demote_all_admins(&cli.database, &keep)?;
+                println!("Administradores retirados: {demoted} (se conserva {keep}).");
+            }
+            UserCommand::Reencrypt2fa => {
+                let secret = cli.secret_key.as_deref().ok_or_else(|| {
+                    CliError::Config("SECRET_KEY es necesaria para re-cifrar el 2FA".into())
+                })?;
+                let updated = loan_cli::users::reencrypt_two_factor_secrets(&cli.database, secret)?;
+                println!("Secretos 2FA re-cifrados: {updated}.");
             }
             UserCommand::List => {
                 let users = loan_cli::users::list(&cli.database)?;

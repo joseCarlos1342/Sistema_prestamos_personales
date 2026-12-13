@@ -124,6 +124,7 @@
     const button = container.querySelector("[data-webauthn-register-button]");
     const message = document.querySelector("[data-webauthn-message]");
     const nameInput = document.getElementById("passkey-name");
+    const passwordInput = document.getElementById("passkey-password");
     const unsupported = document.querySelector("[data-webauthn-unsupported]");
     if (!supported()) {
       container.hidden = true;
@@ -136,7 +137,8 @@
       setMessage(message, "Pide la huella en el diálogo del sistema…");
       try {
         const name = (nameInput && nameInput.value.trim()) || "Huella";
-        const options = await postJson("/cuenta/huella/iniciar", { name });
+        const password = passwordInput ? passwordInput.value : "";
+        const options = await postJson("/cuenta/huella/iniciar", { name, password });
         const credential = await navigator.credentials.create({
           publicKey: decodeCreationOptions(options),
         });

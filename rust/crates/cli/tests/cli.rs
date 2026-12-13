@@ -61,7 +61,7 @@ fn db_migrate_check_and_user_management() {
             .stdin
             .as_mut()
             .unwrap()
-            .write_all(b"clave12345\n")
+            .write_all(b"clave123456789\n")
             .unwrap();
     }
     let output = child.wait_with_output().unwrap();
@@ -270,7 +270,7 @@ fn user_reset_2fa_and_empty_list_from_the_binary() {
             .stdin
             .as_mut()
             .unwrap()
-            .write_all(b"clave12345\n")
+            .write_all(b"clave123456789\n")
             .unwrap();
     }
     assert!(child.wait_with_output().unwrap().status.success());
@@ -529,7 +529,7 @@ fn user_reset_password_success_from_the_binary() {
     };
     let output = run_with_stdin(
         &["user", "create", "--username", "ana", "--bcrypt-cost", "4"],
-        "clave12345\n",
+        "clave123456789\n",
     );
     assert!(output.status.success(), "{}", text(&output));
     let output = run_with_stdin(
@@ -590,7 +590,7 @@ fn user_password_input_and_hash_errors() {
             "--bcrypt-cost",
             "100",
         ],
-        b"clave12345\n",
+        b"clave123456789\n",
     );
     assert!(!output.status.success());
     assert!(
@@ -602,7 +602,7 @@ fn user_password_input_and_hash_errors() {
     assert!(
         run(
             &["user", "create", "--username", "ana", "--bcrypt-cost", "4"],
-            b"clave12345\n"
+            b"clave123456789\n"
         )
         .status
         .success()
@@ -657,6 +657,89 @@ fn db_check_fails_on_integrity_problems() {
     assert!(!output.status.success());
     assert!(
         text(&output).contains("no pasó la verificación de integridad"),
+        "{}",
+        text(&output)
+    );
+}
+
+#[test]
+fn audit_chain_rollback_and_admin_commands_from_the_binary() {
+    const SECRET: &str = "clave-de-pruebas-suficientemente-larga";
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db.sqlite");
+    assert!(cli(&db, &["db", "migrate"]).status.success());
+
+    // Dos administradores heredados: se conserva solo el indicado.
+    loan_cli::users::create(&db, "ana", "clave123456789", 4, true).unwrap();
+    loan_cli::users::create(&db, "beto", "clave123456789", 4, true).unwrap();
+    let output = cli(&db, &["user", "demote-all-admins", "--keep", "ana"]);
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(text(&output).contains("Administradores retirados: 1"));
+
+    // Un evento encadenado (con clave) y su verificación desde el CLI.
+    {
+        let dbh = loan_storage::db::Database::open(&db).unwrap();
+        dbh.set_audit_key_from_secret(SECRET);
+        let mut event = loan_storage::user_repo::SecurityLogEntry::new(
+            "login",
+            chrono::NaiveDateTime::parse_from_str("2026-12-11 10:00:00", "%Y-%m-%d %H:%M:%S")
+                .unwrap(),
+        );
+        event.details = "evento de prueba".into();
+        loan_storage::user_repo::UserRepository::new(dbh.connection())
+            .log_security_event(&event)
+            .unwrap();
+    }
+    let output = cli(&db, &["--secret-key", SECRET, "db", "audit-verify"]);
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(text(&output).contains("Rupturas: 0"), "{}", text(&output));
+
+    // Manipular el evento hace fallar la verificación.
+    {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute(
+            "UPDATE security_logs SET details = 'manipulado' WHERE hmac IS NOT NULL",
+            [],
+        )
+        .unwrap();
+    }
+    let output = cli(&db, &["--secret-key", SECRET, "db", "audit-verify"]);
+    assert!(!output.status.success());
+    assert!(text(&output).contains("Rupturas: 1"), "{}", text(&output));
+
+    // Preparación para Python: reubica la mora sin borrar nada.
+    {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute(
+            "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha, estado)
+             VALUES ('Ana', 1000, 0.03, '2024-01-01', 'activo')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_interes, monto_interes_mora)
+             VALUES (1, 100, '2024-02-01', 'total', 60, 40)",
+            [],
+        )
+        .unwrap();
+    }
+    let output = cli(&db, &["db", "python-compat"]);
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(text(&output).contains("1 abono(s)"), "{}", text(&output));
+
+    // Re-cifrado de 2FA: un secreto heredado en claro pasa a v2.
+    {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute(
+            "UPDATE usuarios SET totp_secret = 'JBSWY3DPEHPK3PXP' WHERE username = 'ana'",
+            [],
+        )
+        .unwrap();
+    }
+    let output = cli(&db, &["--secret-key", SECRET, "user", "reencrypt2fa"]);
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(
+        text(&output).contains("re-cifrados: 1"),
         "{}",
         text(&output)
     );

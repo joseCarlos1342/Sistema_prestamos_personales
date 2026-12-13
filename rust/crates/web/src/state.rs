@@ -26,6 +26,8 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(db: Database, config: WebConfig) -> Self {
+        // Cadena HMAC de auditoría con la clave derivada del secreto (SEC-07).
+        db.set_audit_key_from_secret(&config.secret_key);
         let mut templates = crate::templates::environment();
         // El SDK de OneSignal solo se incrusta si hay App ID configurado.
         templates.add_global(
@@ -40,6 +42,9 @@ impl AppState {
             },
         );
         let webauthn = crate::passkey::build_webauthn(&config).map(std::sync::Arc::new);
+        // Precalienta el hash señuelo al coste configurado: el login no debe
+        // hashear dentro del lock de la BD (SEC-R-01 / REV-M14).
+        let _ = crate::password::dummy_hash(config.bcrypt_cost);
         if webauthn.is_none() {
             tracing::warn!(
                 "WEBAUTHN_ORIGIN no configurado o inválido: acceso con huella deshabilitado"

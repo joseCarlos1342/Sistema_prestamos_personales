@@ -113,6 +113,62 @@ Context: no recorded case exercises 141 obligations: `error:app/__init__.py#crea
 Decision: waived, because Deliberate Python raises. Rust models them as typed errors (thiserror domain, app and web errors) with explicit handlers; corrected bugs carry regression tests (rust/BUG_REGISTER.md) and intentional behaviour changes are documented in rust/BEHAVIOR_CHANGES.md.
 Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
 
+## ADR-016 · Política de mora: un solo interés, sin columnas exclusivas de Rust (2026-12-12)
+
+- **Contexto:** la auditoría de cierre detectó que un abono a mora no acreditaba
+  saldo (FIN-01), que la condonación de mora no era representable en Python
+  (FIN-02) y que consolidar/refinanciar condonaba la mora de facto (FIN-03).
+- **Decisión:** la mora es una clasificación del mismo interés.
+  1. La mora pagada se acredita como interés (el motor suma
+     `monto_interes + monto_interes_mora` al leer el abono).
+  2. No se condona mora por separado: se condona el interés completo en
+     `interes_corriente_condonado`, que Python también entiende. La columna
+     `interes_mora_condonado` solo se conserva para datos históricos y reset.
+  3. Al consolidar/refinanciar con intereses, la mora se capitaliza junto al
+     interés, igual que el `interes_corriente` de Python.
+- **Consecuencia:** el saldo total coincide con Python en los tres flujos; para
+  un rollback, `loan-cli db python-compat` reubica la mora en las columnas que
+  Python interpreta. El límite de 72 bytes y mínimo 12 de contraseña se decide
+  aparte (SEC-06).
+
+## ADR-017 · Cadena HMAC de la auditoría (2026-12-12)
+
+- **Contexto:** SEC-07/SEC-23: las tablas `logs` y `security_logs` podían
+  alterarse sin dejar rastro.
+- **Decisión:** migración 0009 añade `prev_hmac` y `hmac`. Cada inserción firma
+  (HMAC-SHA256) el contenido canónico con la clave derivada de `SECRET_KEY`
+  mediante la función SQL `AUDIT_HMAC`, encadenando el HMAC anterior. La
+  verificación (`loan-cli db audit-verify`) recalcula la cadena y señala la
+  primera fila rota.
+- **Alternativas descartadas:** guardar la clave en la BD (anularía la
+  garantía) o un hash sin clave (no protege ante un atacante con acceso a la BD).
+- **Consecuencia:** una edición o borrado del contenido se detecta mientras el
+  atacante no tenga también `SECRET_KEY`. Un truncado por retención se tolera:
+  la verificación ancla en el primer registro que queda. Los registros previos
+  a la migración (sin HMAC) no se verifican, no se declaran válidos.
+
+## ADR-018 · Retirada masiva del rol de administrador tras migrar (2026-12-12)
+
+- **Contexto:** la migración 0005 marca `is_admin = 1` a todas las cuentas
+  existentes para conservar la capacidad del sistema original (donde cualquier
+  sesión administraba). Eso deja como admin cuentas históricas inactivas.
+- **Decisión:** se documenta como decisión deliberada y se añade
+  `loan-cli user demote-all-admins --keep <usuario>` para aplicar mínimo
+  privilegio tras validar quién debe conservarlo; revoca las sesiones de los
+  retirados.
+- **Consecuencia:** el propietario decide cuándo ejecutarlo; por defecto nada
+  cambia y no se puede eliminar el último administrador.
+
+## ADR-019 · Política de contraseñas y cookies endurecidas (2026-12-12)
+
+- **Decisión:** contraseñas de 12 a 72 caracteres (límite real de bcrypt, sin
+  truncamiento silencioso); cookie de sesión `__Host-session` cuando hay
+  HTTPS (imposible de fijar desde un subdominio); la rotación de sesión al
+  cambiar el rol se implementa revocando las sesiones del afectado.
+- **Consecuencia:** los usuarios con contraseñas más cortas siguen pudiendo
+  entrar (solo se valida al crear o cambiar); el próximo cambio exige 12.
+  Los despliegues por HTTP en LAN conservan la cookie `session`.
+
 ## ADR-015 · Acceso con huella vía WebAuthn y bloqueo de sesión por inactividad (2026-12-11)
 
 - **Contexto:** el usuario quiere que la app pida la huella al entrar, sin pedirla

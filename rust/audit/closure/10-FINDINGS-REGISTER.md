@@ -9,6 +9,14 @@ Los hallazgos de los informes de dominio se han verificado contra código/ejecuc
 > siguen abiertos por requerir decisión humana o trabajo planificado. El
 > detalle de cada corrección y su prueba está en `14-FIX-LOG.md`.
 
+> **Actualización (2026-12-12, decisiones del propietario):** también
+> corregidos FIN-02, FIN-03, RB-01 (ensayo + `db python-compat`), PAS-01,
+> PAS-03, PAS-04, SEC-06, SEC-07 (cadena HMAC + `db audit-verify`), SEC-12,
+> SEC-13 y SEC-14; y un nuevo CR-02 (lectura de `password_hash` BLOB en
+> cambio de contraseña, 2FA, passkeys y desbloqueo). Siguen abiertos, entre
+> otros, la cobertura al 100 %, E2E/visual/a11y/fuzz/mutation, la validación
+> física/lector, `rust-anything` y Dropbox real.
+
 **Resumen:** P0 **1** · P1 **2** · P2 **17** · P3 **18** · P4 **16** (total 54).
 
 ## P0

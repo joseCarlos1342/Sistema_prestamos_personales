@@ -119,13 +119,16 @@ pub async fn manage(
 pub struct RegisterStart {
     #[serde(default)]
     pub name: String,
+    /// Re-autenticación: inscribir una huella exige la contraseña (PAS-04).
+    #[serde(default)]
+    pub password: String,
 }
 
 /// POST /cuenta/huella/iniciar
 pub async fn register_start(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
-    Json(_form): Json<RegisterStart>,
+    Json(form): Json<RegisterStart>,
 ) -> Result<Response, WebError> {
     let Some(webauthn) = state.webauthn.clone() else {
         return Ok(json_error(
@@ -133,6 +136,25 @@ pub async fn register_start(
             "El acceso con huella no está habilitado en este servidor.",
         ));
     };
+    let user_id = user.user_id;
+    let stored: Option<String> = with_db(&state, move |db| {
+        let value = db
+            .connection()
+            .query_row(
+                "SELECT password_hash FROM usuarios WHERE id = ?1",
+                [user_id],
+                |row| row.get(0),
+            )
+            .ok();
+        Ok(loan_storage::mappers::text_from_value(value).ok().flatten())
+    })
+    .await?;
+    if !crate::password::verify_password(&form.password, stored.as_deref().unwrap_or_default()) {
+        return Ok(json_error(
+            StatusCode::UNAUTHORIZED,
+            "La contraseña no es correcta.",
+        ));
+    }
     let user_id = user.user_id;
     let username = user.username.clone();
     let now = state.now();
@@ -288,14 +310,15 @@ pub async fn delete(
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
     let stored: Option<String> = with_db(&state, move |db| {
-        Ok(db
+        let value = db
             .connection()
             .query_row(
                 "SELECT password_hash FROM usuarios WHERE id = ?1",
                 [user_id],
                 |row| row.get(0),
             )
-            .ok())
+            .ok();
+        Ok(loan_storage::mappers::text_from_value(value).ok().flatten())
     })
     .await?;
     let Some(stored) = stored else {
@@ -632,14 +655,15 @@ pub async fn unlock_password(
         .map(IntoResponse::into_response);
     }
     let stored: Option<String> = with_db(&state, move |db| {
-        Ok(db
+        let value = db
             .connection()
             .query_row(
                 "SELECT password_hash FROM usuarios WHERE id = ?1",
                 [user_id],
                 |row| row.get(0),
             )
-            .ok())
+            .ok();
+        Ok(loan_storage::mappers::text_from_value(value).ok().flatten())
     })
     .await?;
     let Some(stored) = stored else {

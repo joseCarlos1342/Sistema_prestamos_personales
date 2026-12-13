@@ -13,5 +13,6 @@ pub mod reports;
 pub mod risk_service;
 pub mod search_service;
 pub mod statistics_service;
+pub mod two_factor;
 
 pub use error::AppError;

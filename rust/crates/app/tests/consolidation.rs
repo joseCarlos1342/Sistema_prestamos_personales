@@ -54,7 +54,7 @@ fn consolidation_creates_new_loan_and_closes_originals() {
     )
     .unwrap();
     assert_eq!(simulation.loans_count, 2);
-    assert_eq!(simulation.total_pending.to_string(), "2060.00");
+    assert_eq!(simulation.total_pending.to_string(), "2062.00");
 
     let result = ConsolidationService::consolidate(
         db.connection(),
@@ -62,7 +62,7 @@ fn consolidation_creates_new_loan_and_closes_originals() {
         today,
     )
     .unwrap();
-    assert_eq!(result.consolidated_amount.to_string(), "2060.00");
+    assert_eq!(result.consolidated_amount.to_string(), "2062.00");
     assert_eq!(result.closed_loans.len(), 2);
 
     let loans = LoanRepository::new(db.connection());
@@ -76,7 +76,7 @@ fn consolidation_creates_new_loan_and_closes_originals() {
     );
     let new_loan = loans.get(result.new_loan_id).unwrap().unwrap();
     assert_eq!(new_loan.status, LoanStatus::Active);
-    assert_eq!(new_loan.principal.to_string(), "2060.00");
+    assert_eq!(new_loan.principal.to_string(), "2062.00");
 
     let payments = PaymentRepository::new(db.connection());
     for id in [first, second] {
@@ -266,12 +266,12 @@ fn refinancing_creates_new_loan_and_liquidates_original() {
     input.installments = Some(6);
 
     let simulation = RefinancingService::simulate(db.connection(), &input, today).unwrap();
-    assert_eq!(simulation.total_pending.to_string(), "1030.00");
-    assert_eq!(simulation.new_total.to_string(), "1230.00");
+    assert_eq!(simulation.total_pending.to_string(), "1031.00");
+    assert_eq!(simulation.new_total.to_string(), "1231.00");
 
     let result = RefinancingService::refinance(db.connection(), &input, today).unwrap();
-    assert_eq!(result.previous_amount.to_string(), "1030.00");
-    assert_eq!(result.new_amount.to_string(), "1230.00");
+    assert_eq!(result.previous_amount.to_string(), "1031.00");
+    assert_eq!(result.new_amount.to_string(), "1231.00");
 
     let loans = LoanRepository::new(db.connection());
     let original_loan = loans.get(original).unwrap().unwrap();
@@ -279,7 +279,7 @@ fn refinancing_creates_new_loan_and_liquidates_original() {
     assert!(original_loan.notes.contains("[REFINANCIADO"));
     let new_loan = loans.get(result.new_loan_id).unwrap().unwrap();
     assert_eq!(new_loan.status, LoanStatus::Active);
-    assert_eq!(new_loan.principal.to_string(), "1230.00");
+    assert_eq!(new_loan.principal.to_string(), "1231.00");
 
     let entries = PaymentRepository::new(db.connection())
         .entries_by_loan(original)
@@ -363,7 +363,7 @@ fn simulation_optional_branches() {
     let simulation = RefinancingService::simulate(db.connection(), &no_interest, today).unwrap();
     // El saldo informativo sigue siendo el total; el nuevo préstamo solo
     // incorpora capital cuando no se incluyen intereses.
-    assert_eq!(simulation.total_pending.to_string(), "1030.00");
+    assert_eq!(simulation.total_pending.to_string(), "1031.00");
     assert_eq!(simulation.new_total.to_string(), "1000.00");
 }
 

@@ -266,6 +266,10 @@ pub async fn toggle_admin(
             .into());
         }
         repo.set_admin(id, promote)?;
+        // Un cambio de privilegios invalida las sesiones del afectado: el rol
+        // se relee de la BD, pero rotar el token evita reutilizar una sesión
+        // emitida con otro nivel de privilegio (SEC-12).
+        repo.revoke_user_sessions(id, None)?;
         crate::audit::record(
             db.connection(),
             if promote {

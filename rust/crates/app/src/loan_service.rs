@@ -229,11 +229,10 @@ impl LoanService {
                 "estado_nuevo": "anulado",
             })
             .to_string();
-            let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-            tx.execute(
-                "INSERT INTO logs (fecha, accion, detalle, datos_json)
-                 VALUES (?1, 'PRESTAMO_ANULADO', ?2, ?3)",
-                rusqlite::params![now, detail, audit],
+            loan_storage::log_repo::LogRepository::new(&tx).append(
+                "PRESTAMO_ANULADO",
+                &detail,
+                Some(&audit),
             )?;
             Ok(true)
         })()?;
@@ -281,8 +280,9 @@ impl LoanService {
             .collect())
     }
 
-    /// Condona interés corriente pendiente (optimista, dentro de una
-    /// transacción).
+    /// Condona interés pendiente (optimista, dentro de una transacción).
+    /// Incluye la mora clasificada: es el mismo interés y se guarda en la
+    /// columna que Python también entiende (decisión FIN-02).
     pub fn condone_interest(
         conn: &Connection,
         loan_id: i64,
@@ -300,22 +300,6 @@ impl LoanService {
         reference: NaiveDate,
     ) -> Result<bool, AppError> {
         Self::condone(conn, loan_id, CondonationKind::Capital, amount, reference)
-    }
-
-    /// Condona interés de mora pendiente.
-    pub fn condone_late_interest(
-        conn: &Connection,
-        loan_id: i64,
-        amount: Option<Decimal>,
-        reference: NaiveDate,
-    ) -> Result<bool, AppError> {
-        Self::condone_storage(
-            conn,
-            loan_id,
-            StorageCondonationKind::LateInterest,
-            amount,
-            reference,
-        )
     }
 
     fn condone(
@@ -352,7 +336,11 @@ impl LoanService {
             let entries = PaymentRepository::new(&tx).entries_by_loan(loan_id)?;
             let balance = pending_balance(&loan, &entries, reference);
             let limit = match kind {
-                StorageCondonationKind::Interest => balance.current_interest,
+                // El interés completo incluye la mora clasificada: se condona
+                // como un único interés representable en ambos runtimes.
+                StorageCondonationKind::Interest => {
+                    Money::new(balance.current_interest.value() + balance.late_interest.value())
+                }
                 StorageCondonationKind::LateInterest => balance.late_interest,
                 _ => balance.capital_pending,
             };
@@ -823,9 +811,10 @@ mod tests {
             )
             .unwrap()
         );
-        // Mora pendiente con cuotas y fecha tardía.
+        // Mora pendiente con cuotas y fecha tardía: se condona como parte del
+        // interés único (FIN-02), nunca en su columna propia.
         assert!(
-            LoanService::condone_late_interest(
+            LoanService::condone_interest(
                 db.connection(),
                 id,
                 Some(Decimal::from(1)),
@@ -833,6 +822,15 @@ mod tests {
             )
             .unwrap()
         );
+        let mora_condonada: f64 = db
+            .connection()
+            .query_row(
+                "SELECT COALESCE(interes_mora_condonado, 0) FROM prestamos WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(mora_condonada, 0.0, "la mora no se condona por separado");
         // El mapeo `All` apunta a capital.
         assert!(
             LoanService::condone(

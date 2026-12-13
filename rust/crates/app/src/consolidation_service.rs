@@ -214,11 +214,7 @@ fn decimal_to_f64(value: Decimal) -> f64 {
 }
 
 fn log(conn: &Connection, action: &str, detail: &str) -> Result<(), AppError> {
-    let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-    conn.execute(
-        "INSERT INTO logs (fecha, accion, detalle) VALUES (?1, ?2, ?3)",
-        rusqlite::params![now, action, detail],
-    )?;
+    loan_storage::log_repo::LogRepository::new(conn).append(action, detail, None)?;
     Ok(())
 }
 
@@ -239,10 +235,10 @@ impl ConsolidationService {
         for loan_id in &input.loan_ids {
             let (loan, balance) = balance_of(conn, *loan_id, today)?;
             let amount = if input.include_interest {
-                // El total de la simulación no incluye la mora: el capital
-                // nuevo propuesto no debe incorporarla (se sigue devengando
-                // en el préstamo original hasta consolidar).
-                balance.capital_pending + balance.current_interest
+                // El interés completo (corriente + mora) se capitaliza igual
+                // que en Python, que no distingue la mora: si no, consolidar
+                // condonaría la mora (FIN-03).
+                balance.total()
             } else {
                 balance.capital_pending
             };
@@ -399,15 +395,13 @@ impl ConsolidationService {
                 rates.push(loan.monthly_rate.value());
             }
             let total: Decimal = details.iter().map(|detail| detail.total.value()).sum();
-            // Importe consolidado sin mora (la mora viaja en el asiento para
-            // no perderse al cerrar, pero no es capital del préstamo nuevo).
-            // Debe cuadrar con la simulación y con el asiento: sin interés
-            // solo pasa el capital al préstamo nuevo.
+            // Capital del préstamo nuevo: con intereses, el saldo completo
+            // (capital + interés corriente + mora) como en Python (FIN-03).
             let consolidated: Decimal = details
                 .iter()
                 .map(|detail| {
                     if input.include_interest {
-                        (detail.capital + detail.interest).value()
+                        detail.total.value()
                     } else {
                         detail.capital.value()
                     }
@@ -744,10 +738,10 @@ impl RefinancingService {
             ));
         }
         let (loan, balance) = balance_of(conn, input.loan_id, today)?;
-        // Base del préstamo nuevo: sin mora (se cancela al liquidar, pero no
-        // es capital). Igual que en la ejecución.
+        // Base del préstamo nuevo: el saldo completo con intereses, incluida
+        // la mora, igual que Python (que no la distingue) (FIN-03).
         let base = if input.include_interest {
-            balance.capital_pending + balance.current_interest
+            balance.total()
         } else {
             balance.capital_pending
         };
@@ -771,7 +765,7 @@ impl RefinancingService {
             loan.frequency,
         );
         if input.include_interest {
-            current_cost += balance.current_interest;
+            current_cost += balance.current_interest + balance.late_interest;
         }
         let new_cost = total_linear_plan(
             new_total,
@@ -785,9 +779,9 @@ impl RefinancingService {
             client_name: loan.client_name.clone(),
             capital: balance.capital_pending,
             interest: balance.current_interest,
-            // Sin mora: es la base del préstamo nuevo (la mora se cancela
-            // al liquidar el original).
-            total_pending: balance.capital_pending + balance.current_interest,
+            // Saldo informativo completo (con la mora clasificada); el
+            // préstamo nuevo solo incorpora intereses si se piden.
+            total_pending: balance.total(),
             additional: Money::new(input.additional_capital),
             new_total,
             current_rate: loan.monthly_rate.value(),
@@ -828,10 +822,10 @@ impl RefinancingService {
                     input.loan_id
                 )));
             }
-            // La mora se cancela en el asiento de liquidación, pero no es
-            // capital del préstamo nuevo.
+            // La mora se incluye en el préstamo nuevo cuando se capitalizan
+            // intereses, igual que Python (FIN-03).
             let base = if input.include_interest {
-                balance.capital_pending + balance.current_interest
+                balance.total()
             } else {
                 balance.capital_pending
             };

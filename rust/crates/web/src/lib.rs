@@ -10,7 +10,10 @@ pub mod password;
 pub mod routes;
 pub mod state;
 pub mod templates;
-pub mod two_factor;
+
+// El cifrado de secretos TOTP vive en `loan-app` para que también lo use el CLI
+// (re-cifrado masivo); se reexporta para no cambiar las rutas internas.
+pub use loan_app::two_factor;
 
 use std::net::SocketAddr;
 

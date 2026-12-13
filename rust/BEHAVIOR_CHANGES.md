@@ -17,6 +17,10 @@
 
 | ID | Original | Nuevo | Motivo | Impacto | Estado |
 |----|----------|-------|--------|---------|--------|
+| FIX-16 | Un abono imputado a mora se guardaba pero no reducía el saldo (doble cobro). | La mora pagada se acredita como parte del mismo interés. | FIN-01 (auditoría de cierre) | El saldo baja por el importe abonado; el total coincide con Python. | VERIFIED |
+| FIX-17 | La condonación de mora se guardaba en una columna que Python no conoce. | Solo se condona el interés completo (corriente + mora) en la columna de interés corriente; no hay condonación separada de mora. | Decisión FIN-02 | La condonación es representable en ambos runtimes. | VERIFIED |
+| FIX-18 | Al consolidar/refinanciar con intereses, la mora no se capitalizaba (se condonaba de facto). | El préstamo nuevo incluye capital + interés completo, como Python. | Decisión FIN-03 | El principal nuevo coincide con el original. | VERIFIED |
+| FIX-19 | Contraseña mínima de 8 y sin límite de 72 bytes (truncamiento de bcrypt). | Mínimo 12 caracteres y máximo 72 bytes, con mensaje explícito. | SEC-06 | Contraseñas nuevas más fuertes; los logins existentes no cambian. | VERIFIED |
 | FIX-01 | Sin autorización real en `/admin` (todo usuario era admin). | Verificación de sesión y, en Rust, operaciones administrativas con rol explícito (pendiente de rol en BD). | SEC-04 | Ninguno para el usuario legítimo | IN_PROGRESS |
 | FIX-02 | Sesiones sin expiración absoluta ni revocación. | Sesiones server-side con expiración idle + absoluta, revocación en logout/cambio de factor. | SEC-09 | Sesiones más cortas por defecto (12 h o 30 días con «recordarme»). | VERIFIED |
 | FIX-03 | IP de rate limit tomada de cabeceras falsificables. | Se usa la IP de la conexión (`ConnectInfo`). | SEC-06 | Requiere proxy de confianza bien configurado en despliegue. | VERIFIED |
@@ -56,12 +60,13 @@
   el tramo de atraso.
 - Los campos son disjuntos: interés corriente + mora = interés total; la mora
   nunca supera el interés realmente pendiente.
-- Un abono se imputa en orden **mora → interés → capital → excedente**.
+- Un abono se imputa en orden **mora → interés → capital → excedente**, y la
+  mora pagada se acredita como interés (antes se perdía, FIN-01).
 - Se muestra en el detalle del préstamo, la previsualización del abono y los PDF.
-- Se puede condonar (`/prestamos/{id}/condonar` con tipo mora): reduce el total
-  pendiente y se restablece.
-- En consolidación/refinanciamiento la mora forma parte del interés del
-  préstamo original que se liquida en el asiento de cierre.
+- Solo se condona el interés completo (corriente + mora), no la mora por
+  separado (FIN-02): queda en la columna que Python también entiende.
+- En consolidación/refinanciamiento la mora se capitaliza con el interés, igual
+  que Python (FIN-03).
 - Verificación diferencial: los checksums de cartera de Python y Rust
   coinciden (136 préstamos, 25.613.152,18 al 2026-12-11).
 
@@ -70,4 +75,5 @@
 - BUG-04: **decidido** (días reales 7/1).
 - Umbrales de categoría de riesgo del cliente (el original usa 4 niveles con
   cortes 750/650/500; el modelo de puntaje de préstamos usa 650/450).
-- Política de mora: **decidida e implementada** (ver ARCH-15).
+- Política de mora: **decidida e implementada** (ARCH-15 + FIN-01/02/03, ver
+  `rust/audit/closure/14-FIX-LOG.md`).

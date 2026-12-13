@@ -40,7 +40,7 @@ fn config() -> WebConfig {
 fn app() -> (axum::Router, AppState) {
     let mut db = Database::open_in_memory().unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -134,7 +134,7 @@ async fn full_login_session_and_logout_flow() {
     let (router, _) = app();
     let response = send(
         &router,
-        post_form("/login", "username=admin&password=clave12345", None),
+        post_form("/login", "username=admin&password=clave123456789", None),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
@@ -202,7 +202,7 @@ async fn lockout_and_rate_limit_are_explained_on_login() {
     // Cupo de 1 intento por IP y bloqueo tras 1 fallo.
     let mut db = Database::open_in_memory().unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -222,7 +222,7 @@ async fn lockout_and_rate_limit_are_explained_on_login() {
     // Siguiente intento: rate limit.
     let response = send(
         &router,
-        post_form("/login", "username=admin&password=clave12345", None),
+        post_form("/login", "username=admin&password=clave123456789", None),
     )
     .await;
     let html = body_text(response).await;
@@ -239,7 +239,7 @@ async fn forged_session_cookie_is_rejected() {
 #[tokio::test]
 async fn cross_origin_post_is_forbidden() {
     let (router, _) = app();
-    let request = post_form("/login", "username=admin&password=clave12345", None)
+    let request = post_form("/login", "username=admin&password=clave123456789", None)
         .into_parts()
         .0;
     let request = Request::from_parts(
@@ -253,7 +253,7 @@ async fn cross_origin_post_is_forbidden() {
                 .insert(header::ORIGIN, "http://evil.example".parse().unwrap());
             parts
         },
-        Body::from("username=admin&password=clave12345"),
+        Body::from("username=admin&password=clave123456789"),
     );
     let response = send(&router, request).await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -264,7 +264,7 @@ async fn post_without_origin_is_forbidden() {
     let (router, _) = app();
     let mut parts = post_form("/login", "", None).into_parts().0;
     parts.headers.remove(header::ORIGIN);
-    let request = Request::from_parts(parts, Body::from("username=admin&password=clave12345"));
+    let request = Request::from_parts(parts, Body::from("username=admin&password=clave123456789"));
     let response = send(&router, request).await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
@@ -272,7 +272,7 @@ async fn post_without_origin_is_forbidden() {
 #[tokio::test]
 async fn same_origin_post_is_allowed() {
     let (router, _) = app();
-    let mut parts = post_form("/login", "username=admin&password=clave12345", None)
+    let mut parts = post_form("/login", "username=admin&password=clave123456789", None)
         .into_parts()
         .0;
     parts
@@ -281,7 +281,7 @@ async fn same_origin_post_is_allowed() {
     parts
         .headers
         .insert(header::ORIGIN, "http://localhost:8080".parse().unwrap());
-    let request = Request::from_parts(parts, Body::from("username=admin&password=clave12345"));
+    let request = Request::from_parts(parts, Body::from("username=admin&password=clave123456789"));
     let response = send(&router, request).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
 }
@@ -490,7 +490,7 @@ async fn body_text(response: axum::response::Response) -> String {
 async fn login_cookie(router: &axum::Router) -> String {
     let response = send(
         router,
-        post_form("/login", "username=admin&password=clave12345", None),
+        post_form("/login", "username=admin&password=clave123456789", None),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
@@ -562,7 +562,15 @@ async fn account_and_two_factor_edges() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
     // Inicia y confirma con un código inválido (no activa).
-    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/iniciar",
+            "password=clave123456789",
+            Some(&cookie),
+        ),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let response = send(
         &router,
@@ -588,7 +596,15 @@ async fn account_and_two_factor_edges() {
 async fn two_factor_setup_conflicts_and_disable_with_backup_code() {
     let (router, _) = app();
     let cookie = login_cookie(&router).await;
-    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/iniciar",
+            "password=clave123456789",
+            Some(&cookie),
+        ),
+    )
+    .await;
     let html = body_text(response).await;
     let codes: Vec<String> = html
         .split("<code class=\"mono\">")
@@ -625,7 +641,15 @@ async fn two_factor_setup_conflicts_and_disable_with_backup_code() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
     // Reutilizar el mismo código para activar otro setup: ya está activo (409).
-    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/iniciar",
+            "password=clave123456789",
+            Some(&cookie),
+        ),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::CONFLICT);
 
     // Regenerar reutilizando el mismo intervalo: anti-replay.
@@ -645,7 +669,7 @@ async fn two_factor_setup_conflicts_and_disable_with_backup_code() {
         &router,
         post_form(
             "/cuenta/2fa/desactivar",
-            &format!("password=clave12345&code={backup_code}"),
+            &format!("password=clave123456789&code={backup_code}"),
             Some(&cookie),
         ),
     )
@@ -669,7 +693,7 @@ async fn inactive_user_cannot_log_in() {
     }
     let response = send(
         &router,
-        post_form("/login", "username=admin&password=clave12345", None),
+        post_form("/login", "username=admin&password=clave123456789", None),
     )
     .await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -790,7 +814,7 @@ async fn admin_creation_validates_input() {
     let cookie = login_cookie(&router).await;
     for body in [
         "username=operador&password=corta",
-        "username=a&password=clave12345",
+        "username=a&password=clave123456789",
         "username=operador&password=sin_numeros",
     ] {
         let response = send(
@@ -1072,7 +1096,15 @@ async fn two_factor_setup_and_login_flow() {
     let cookie = login_cookie(&router).await;
 
     // Inicia el setup: la página muestra secreto y códigos de respaldo.
-    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/iniciar",
+            "password=clave123456789",
+            Some(&cookie),
+        ),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     let codes: Vec<String> = html
@@ -1105,7 +1137,7 @@ async fn two_factor_setup_and_login_flow() {
     // Nuevo login: la contraseña sola ya no crea sesión.
     let response = send(
         &router,
-        post_form("/login", "username=admin&password=clave12345", None),
+        post_form("/login", "username=admin&password=clave123456789", None),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
@@ -1154,7 +1186,15 @@ async fn backup_codes_can_be_regenerated_with_a_valid_totp() {
     let (router, state) = app();
     let cookie = login_cookie(&router).await;
     // Activa 2FA.
-    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/iniciar",
+            "password=clave123456789",
+            Some(&cookie),
+        ),
+    )
+    .await;
     let html = body_text(response).await;
     let secret = html
         .split("<code class=\"mono\">")
@@ -1241,7 +1281,15 @@ async fn account_security_pages_and_disable_flow() {
     }
 
     // Activa 2FA y desactívalo re-autenticándose.
-    let response = send(&router, post_form("/cuenta/2fa/iniciar", "", Some(&cookie))).await;
+    let response = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/iniciar",
+            "password=clave123456789",
+            Some(&cookie),
+        ),
+    )
+    .await;
     let html = body_text(response).await;
     let secret = html
         .split("<code class=\"mono\">")
@@ -1286,7 +1334,7 @@ async fn account_security_pages_and_disable_flow() {
         &router,
         post_form(
             "/cuenta/2fa/desactivar",
-            "password=clave12345&code=000000",
+            "password=clave123456789&code=000000",
             Some(&cookie),
         ),
     )
@@ -1304,7 +1352,7 @@ async fn account_security_pages_and_disable_flow() {
         &router,
         post_form(
             "/cuenta/2fa/desactivar",
-            &format!("password=clave12345&code={code}"),
+            &format!("password=clave123456789&code={code}"),
             Some(&cookie),
         ),
     )
@@ -1746,7 +1794,7 @@ async fn calendar_and_alerts_pages_render() {
 async fn require_2fa_blocks_navigation_until_enrolled() {
     let mut db = Database::open_in_memory().unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -2349,7 +2397,7 @@ async fn admin_user_management_respects_last_admin() {
         &router,
         post_form(
             "/admin/usuarios/nuevo",
-            "username=operador&password=clave12345",
+            "username=operador&password=clave123456789",
             Some(&admin_cookie),
         ),
     )
@@ -2361,7 +2409,7 @@ async fn admin_user_management_respects_last_admin() {
         &router,
         post_form(
             "/admin/usuarios/nuevo",
-            "username=operador&password=clave12345",
+            "username=operador&password=clave123456789",
             Some(&admin_cookie),
         ),
     )
@@ -2381,19 +2429,17 @@ async fn admin_user_management_respects_last_admin() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    // Tras esto solo queda el usuario 2 como admin.
-    let admins: i64 = {
-        let response = send(&router, get_with_cookie("/admin/usuarios", &admin_cookie)).await;
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
-        1
-    };
-    assert_eq!(admins, 1);
+    // Tras esto solo queda el usuario 2 como admin y la sesión del 1 queda
+    // revocada: el cambio de rol rota el token (SEC-12).
+    let response = send(&router, get_with_cookie("/admin/usuarios", &admin_cookie)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/login");
 
     // El operador (ahora admin) no puede desactivar al último administrador
     // (él mismo).
     let response = send(
         &router,
-        post_form("/login", "username=operador&password=clave12345", None),
+        post_form("/login", "username=operador&password=clave123456789", None),
     )
     .await;
     let operator_cookie = session_cookie(&response).unwrap();
@@ -2424,7 +2470,7 @@ async fn deactivated_user_loses_sessions() {
         &router,
         post_form(
             "/admin/usuarios/nuevo",
-            "username=operador&password=clave12345",
+            "username=operador&password=clave123456789",
             Some(&admin_cookie),
         ),
     )
@@ -2432,7 +2478,7 @@ async fn deactivated_user_loses_sessions() {
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     let response = send(
         &router,
-        post_form("/login", "username=operador&password=clave12345", None),
+        post_form("/login", "username=operador&password=clave123456789", None),
     )
     .await;
     let operator_cookie = session_cookie(&response).unwrap();
@@ -2466,7 +2512,7 @@ async fn security_events_are_audited() {
         &router,
         post_form(
             "/admin/usuarios/nuevo",
-            "username=operador&password=clave12345",
+            "username=operador&password=clave123456789",
             Some(&cookie),
         ),
     )
@@ -2495,7 +2541,7 @@ async fn security_events_are_audited() {
     assert!(
         events
             .iter()
-            .all(|event| !event.details.contains("clave12345"))
+            .all(|event| !event.details.contains("clave123456789"))
     );
 }
 
@@ -2933,7 +2979,7 @@ async fn admin_backup_ui_creates_verifies_lists_and_deletes() {
     let db_path = dir.path().join("db.sqlite");
     let mut db = Database::open(&db_path).unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -3083,7 +3129,7 @@ async fn admin_pages_require_admin_role() {
 
     // Una cuenta sin rol de administrador recibe 403.
     {
-        let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+        let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
         let db = state.db.lock().unwrap();
         UserRepository::new(db.connection())
             .create_with_role("operador", &hash, false)
@@ -3091,7 +3137,7 @@ async fn admin_pages_require_admin_role() {
     }
     let response = send(
         &router,
-        post_form("/login", "username=operador&password=clave12345", None),
+        post_form("/login", "username=operador&password=clave123456789", None),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
@@ -3448,8 +3494,8 @@ async fn loan_condonation_variants_and_reset() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    // Sin monto (None) y tipo mora/capital.
-    for tipo in ["interes", "mora", "capital"] {
+    // Sin monto (None) y tipo interes/capital. La mora no se condona aparte.
+    for tipo in ["interes", "capital"] {
         let response = send(
             &router,
             post_form(
@@ -3461,6 +3507,19 @@ async fn loan_condonation_variants_and_reset() {
         .await;
         assert_eq!(response.status(), StatusCode::SEE_OTHER, "{tipo}");
     }
+    let response = send(
+        &router,
+        post_form("/prestamos/1/condonar", "tipo=mora&monto=", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let location = response
+        .headers()
+        .get("location")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    assert!(location.contains("error"), "{location}");
     // Eliminar condonaciones por tipo y todas.
     for tipo in ["interes", "capital", "mora", ""] {
         let response = send(
@@ -3569,7 +3628,7 @@ async fn admin_actions_cover_activation_demotion_and_self_deactivation() {
         &router,
         post_form(
             "/admin/usuarios/nuevo",
-            "username=op2&password=clave12345&admin=on",
+            "username=op2&password=clave123456789&admin=on",
             Some(&cookie),
         ),
     )
@@ -3643,7 +3702,7 @@ async fn admin_revokes_own_session_and_backup_errors() {
     let db_path = dir.path().join("db.sqlite");
     let mut db = Database::open(&db_path).unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -4293,18 +4352,21 @@ async fn password_change_validates_and_revokes_sessions() {
     let cookie = login_cookie(&router).await;
     for (body, expected) in [
         (
-            "current=clave12345&password=nueva12345&repeat=otra12345",
+            "current=clave123456789&password=nueva123456789&repeat=otra123456789",
             "no coinciden",
         ),
         (
-            "current=mala&password=nueva12345&repeat=nueva12345",
+            "current=mala&password=nueva123456789&repeat=nueva123456789",
             "no es correcta",
         ),
         (
-            "current=clave12345&password=clave12345&repeat=clave12345",
+            "current=clave123456789&password=clave123456789&repeat=clave123456789",
             "distinta",
         ),
-        ("current=clave12345&password=corta&repeat=corta", "8 y 128"),
+        (
+            "current=clave123456789&password=corta&repeat=corta",
+            "12 y 72",
+        ),
     ] {
         let response = send(&router, post_form("/cuenta/password", body, Some(&cookie))).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body}");
@@ -4315,7 +4377,7 @@ async fn password_change_validates_and_revokes_sessions() {
         &router,
         post_form(
             "/cuenta/password",
-            "current=clave12345&password=nueva12345&repeat=nueva12345",
+            "current=clave123456789&password=nueva123456789&repeat=nueva123456789",
             Some(&cookie),
         ),
     )
@@ -4332,14 +4394,14 @@ async fn password_change_validates_and_revokes_sessions() {
     // La contraseña nueva funciona y la vieja ya no.
     let response = send(
         &router,
-        post_form("/login", "username=admin&password=nueva12345", None),
+        post_form("/login", "username=admin&password=nueva123456789", None),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     assert_eq!(response.headers()[header::LOCATION], "/");
     let response = send(
         &router,
-        post_form("/login", "username=admin&password=clave12345", None),
+        post_form("/login", "username=admin&password=clave123456789", None),
     )
     .await;
     assert_eq!(
@@ -4377,7 +4439,7 @@ async fn two_factor_submit_invalid_locked_and_rate_limited() {
             })
             .expect("cookie pendiente")
     };
-    let login = || post_form("/login", "username=admin&password=clave12345", None);
+    let login = || post_form("/login", "username=admin&password=clave123456789", None);
     let response = send(&router, login()).await;
     let cookie = pending_cookie(&response);
     // Código inválido: 401 con el formulario.
@@ -4431,7 +4493,7 @@ async fn two_factor_submit_invalid_locked_and_rate_limited() {
 async fn secure_config_marks_pending_cookie_secure() {
     let mut db = Database::open_in_memory().unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -4447,7 +4509,7 @@ async fn secure_config_marks_pending_cookie_secure() {
     let router = loan_web::routes::router(state);
     let response = send(
         &router,
-        post_form("/login", "username=admin&password=clave12345", None),
+        post_form("/login", "username=admin&password=clave123456789", None),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
@@ -4580,7 +4642,7 @@ async fn admin_last_admin_guard_audit_and_production_info() {
     let dir = tempfile::tempdir().unwrap();
     let mut db = Database::open(dir.path().join("db.sqlite")).unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -4864,7 +4926,7 @@ async fn corrupt_user_row_redirects_to_login_without_panic() {
         let request = if method == "GET" {
             get_with_cookie(uri, &cookie)
         } else {
-            post_form(uri, "code=123456", Some(&cookie))
+            post_form(uri, "password=clave123456789&code=123456", Some(&cookie))
         };
         let response = send(&router, request).await;
         assert_eq!(response.status(), StatusCode::SEE_OTHER, "{uri}");
@@ -4876,7 +4938,7 @@ async fn corrupt_user_row_redirects_to_login_without_panic() {
 async fn admin_create_user_with_invalid_bcrypt_cost_reports_error() {
     let mut db = Database::open_in_memory().unwrap();
     db.migrate().unwrap();
-    let hash = loan_web::password::hash_password("clave12345", 4).unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
     UserRepository::new(db.connection())
         .create_with_role("admin", &hash, true)
         .unwrap();
@@ -4890,7 +4952,7 @@ async fn admin_create_user_with_invalid_bcrypt_cost_reports_error() {
         &router,
         post_form(
             "/admin/usuarios/nuevo",
-            "username=larga&password=clave12345",
+            "username=larga&password=clave123456789",
             Some(&cookie),
         ),
     )
@@ -5001,7 +5063,7 @@ async fn passkey_lock_after_inactivity_and_password_unlock() {
         &router,
         post_form(
             "/bloqueo/password",
-            "password=clave12345&next=%2Fprestamos",
+            "password=clave123456789&next=%2Fprestamos",
             Some(&cookie),
         ),
     )
@@ -5059,6 +5121,31 @@ async fn passkey_management_requires_auth_and_origin_config() {
 }
 
 #[tokio::test]
+async fn passkey_registration_requires_the_password() {
+    // PAS-04: inscribir una huella exige re-autenticarse.
+    let mut cfg = config();
+    cfg.webauthn_origin = Some("http://localhost:8080".into());
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state);
+    let cookie = login_cookie(&router).await;
+    for password in ["", "incorrecta"] {
+        let body = format!("{{\"name\":\"Teléfono\",\"password\":\"{password}\"}}");
+        let response = send(&router, post_json("/cuenta/huella/iniciar", &body, &cookie)).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNAUTHORIZED,
+            "contraseña {password:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn deleting_passkey_requires_password() {
     let (router, state) = app();
     seed_passkey(&state);
@@ -5076,7 +5163,7 @@ async fn deleting_passkey_requires_password() {
         &router,
         post_form(
             "/cuenta/huella/1/eliminar",
-            "password=clave12345",
+            "password=clave123456789",
             Some(&cookie),
         ),
     )

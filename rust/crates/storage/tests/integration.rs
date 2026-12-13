@@ -488,6 +488,50 @@ fn user_repository_admin_guards_and_2fa_state() {
 }
 
 #[test]
+fn audit_chain_detects_tampering() {
+    use loan_storage::user_repo::SecurityLogEntry;
+    let db = database();
+    db.set_audit_key_from_secret("clave-de-pruebas-suficientemente-larga");
+    let now =
+        chrono::NaiveDateTime::parse_from_str("2026-12-11 10:00:00", "%Y-%m-%d %H:%M:%S").unwrap();
+    let users = loan_storage::user_repo::UserRepository::new(db.connection());
+    let logs = LogRepository::new(db.connection());
+    for index in 0..3 {
+        let mut event = SecurityLogEntry::new(format!("evento-{index}"), now);
+        event.details = format!("detalle {index}");
+        users.log_security_event(&event).unwrap();
+        logs.append("PRESTAMO_ANULADO", &format!("detalle {index}"), None)
+            .unwrap();
+    }
+    let status = db.verify_audit_chain().unwrap();
+    assert_eq!(status.checked, 6);
+    assert!(status.broken.is_empty(), "{status:?}");
+    assert_eq!(status.unverifiable, 0);
+
+    // Alterar un detalle rompe la firma de esa fila y el enlace de la siguiente.
+    db.connection()
+        .execute(
+            "UPDATE security_logs SET details = 'manipulado' WHERE id = 2",
+            [],
+        )
+        .unwrap();
+    let status = db.verify_audit_chain().unwrap();
+    assert!(status.broken.iter().any(|broken| broken.id == 2));
+    assert!(status.broken.iter().any(|broken| broken.id == 3));
+
+    // Sin clave no se puede verificar (no se declara válido).
+    let other = database();
+    let mut event = SecurityLogEntry::new("login", now);
+    event.details = "x".into();
+    loan_storage::user_repo::UserRepository::new(other.connection())
+        .log_security_event(&event)
+        .unwrap();
+    let status = other.verify_audit_chain().unwrap();
+    assert!(!status.key_configured);
+    assert_eq!(status.checked, 0);
+}
+
+#[test]
 fn loan_condonations_and_status_transitions() {
     use loan_domain::entities::LoanStatus;
     use loan_storage::loan_repo::{CondonationKind, NewLoan};

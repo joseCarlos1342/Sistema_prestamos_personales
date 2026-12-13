@@ -918,7 +918,7 @@ pub async fn condone(
         None => None,
     };
     let kind = form.tipo.trim().to_lowercase();
-    if kind != "interes" && kind != "capital" && kind != "mora" {
+    if kind != "interes" && kind != "capital" {
         return Ok(back_to_detail(
             loan_id,
             "El tipo de condonación no es válido",
@@ -927,7 +927,6 @@ pub async fn condone(
     let result = with_db(&state, move |db| {
         let done = match kind.as_str() {
             "interes" => LoanService::condone_interest(db.connection(), loan_id, amount, today)?,
-            "mora" => LoanService::condone_late_interest(db.connection(), loan_id, amount, today)?,
             _ => LoanService::condone_capital(db.connection(), loan_id, amount, today)?,
         };
         Ok(done)

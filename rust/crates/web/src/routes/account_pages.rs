@@ -11,11 +11,52 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::auth::CurrentUser;
+use crate::config::WebConfig;
 use crate::error::WebError;
 use crate::password::{hash_password, verify_password};
 use crate::state::{AppState, with_db};
 use crate::templates::render;
 use crate::two_factor;
+
+/// Intentos permitidos por ventana en la gestión de 2FA (PAS-03).
+const MANAGE_ATTEMPTS: i64 = 10;
+
+/// Rate limit persistente compartido por las operaciones sensibles de 2FA.
+///
+/// Sin él, un código TOTP de 6 dígitos podía probarse sin límite con una
+/// sesión robada (regenerar códigos de respaldo o desactivar el factor).
+fn consume_manage_rate(
+    conn: &rusqlite::Connection,
+    config: &WebConfig,
+    ip: &str,
+    now: chrono::NaiveDateTime,
+) -> Result<(), WebError> {
+    let repo = UserRepository::new(conn);
+    let identifier = format!("{ip}|2fa-manage");
+    let epoch = now.and_utc().timestamp() as f64;
+    let since = epoch - (config.login_window_minutes.max(1) as f64) * 60.0;
+    let count = repo.record_rate_event(&identifier, "2fa_manage", epoch, since)?;
+    if count > MANAGE_ATTEMPTS {
+        crate::audit::record(
+            conn,
+            "2fa_manage_rate_limited",
+            None,
+            ip,
+            "",
+            false,
+            "límite de intentos de gestión 2FA alcanzado",
+            now,
+        );
+        return Err(WebError::RateLimited);
+    }
+    Ok(())
+}
+
+/// Formulario de re-autenticación antes de inscribir un factor nuevo.
+#[derive(Debug, Deserialize)]
+pub struct ReauthForm {
+    pub password: String,
+}
 
 /// Formulario de confirmación.
 #[derive(Debug, Deserialize)]
@@ -87,14 +128,15 @@ pub async fn change_password(
     // bcrypt (lento a propósito) se ejecuta FUERA del lock de la conexión
     // SQLite: solo se toma para leer el hash y para escribir el resultado.
     let stored: Option<String> = with_db(&state, move |db| {
-        Ok(db
+        let value = db
             .connection()
             .query_row(
                 "SELECT password_hash FROM usuarios WHERE id = ?1",
                 [user_id],
                 |row| row.get(0),
             )
-            .ok())
+            .ok();
+        Ok(loan_storage::mappers::text_from_value(value).ok().flatten())
     })
     .await?;
     let Some(stored) = stored else {
@@ -163,8 +205,11 @@ pub async fn regenerate_backup_codes(
     let now = state.now();
     let ip = address.ip().to_string();
     let code = form.code.trim().to_string();
+    let config = state.config.clone();
+    let rate_ip = ip.clone();
 
     let stored: Option<String> = with_db(&state, move |db| {
+        consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         Ok(db
             .connection()
             .query_row(
@@ -264,8 +309,38 @@ pub async fn status(
 pub async fn start_setup(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
+    Form(form): Form<ReauthForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
+    // PAS-04: inscribir un factor nuevo exige re-autenticarse; si no, una
+    // sesión robada podría añadir su propio autenticador y conservar acceso.
+    let stored: Option<String> = with_db(&state, move |db| {
+        let value = db
+            .connection()
+            .query_row(
+                "SELECT password_hash FROM usuarios WHERE id = ?1",
+                [user_id],
+                |row| row.get(0),
+            )
+            .ok();
+        Ok(loan_storage::mappers::text_from_value(value).ok().flatten())
+    })
+    .await?;
+    if !verify_password(&form.password, stored.as_deref().unwrap_or_default()) {
+        let html = render(
+            &state.templates,
+            "account/two_factor.html",
+            json!({
+                "current": "/cuenta/2fa",
+                "is_admin": user.is_admin,
+                "username": user.username,
+                "enabled": false,
+                "backup_count": 0,
+                "error": "La contraseña no es correcta.",
+            }),
+        )?;
+        return Ok((axum::http::StatusCode::UNAUTHORIZED, html).into_response());
+    }
     // Si el 2FA ya está activo no se puede reiniciar sin re-autenticarse:
     // hacerlo permitiría degradar el factor desde una sesión robada (H-1).
     let enabled = with_db(&state, move |db| {
@@ -347,7 +422,10 @@ pub async fn confirm_setup(
     let secret_key = state.config.secret_key.clone();
     let code = form.code;
     let now = state.now();
+    let config = state.config.clone();
+    let rate_ip = address.ip().to_string();
     let ok = with_db(&state, move |db| {
+        consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let repo = UserRepository::new(db.connection());
         let stored: Option<String> = db.connection().query_row(
             "SELECT totp_secret FROM usuarios WHERE id = ?1",
@@ -420,13 +498,22 @@ pub async fn disable(
 
     // Lectura primero; bcrypt de contraseña y de código de respaldo se
     // verifica FUERA del lock; la escritura final vuelve a tomarlo.
+    let config = state.config.clone();
+    let rate_ip = ip.clone();
     let (password_hash, stored_secret, backup_codes): (String, Option<String>, Option<String>) =
         with_db(&state, move |db| {
+            consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
             let row = db.connection().query_row(
                 "SELECT password_hash, totp_secret, totp_backup_codes
                  FROM usuarios WHERE id = ?1",
                 [user_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| {
+                    Ok((
+                        loan_storage::mappers::text_from_value(row.get(0)?)?.unwrap_or_default(),
+                        row.get(1)?,
+                        row.get(2)?,
+                    ))
+                },
             )?;
             Ok(row)
         })
