@@ -1,86 +1,62 @@
-# Design System documental
+# Design System documental (V2 — Typst)
 
-Sistema visual propio de los PDF: no es una captura de la aplicación, sino una
-composición editorial pensada para imprimir y compartir.
+Identidad editorial propia armonizada con el rediseño web V2 (`DESIGN_SYSTEM.md`),
+construida en `crates/app/src/reports/templates/components.typ` e inspirada en
+estándares fintech modernos (Stripe, Mercury, Wise).
 
 ## Página y retícula
 
-- **Tamaño**: carta (215,9 × 279,4 mm), contexto colombiano. Sin horizontal:
-  ninguna tabla actual lo justifica.
-- **Márgenes**: 16 mm lateral, 17 mm superior e inferior.
-- **Área de contenido**: 183,9 mm de ancho.
-- **Rejilla**: flujo vertical de una columna; tablas con anchos de columna
-  fijos que suman exactamente el ancho útil.
-- **Multipágina**: cabecera y pie se repiten; la tabla repite su cabecera en
-  cada página; los totales no quedan aislados (se exige espacio para el total
-  junto a la última fila de datos).
+- **Formato**: US Letter (215,9 × 279,4 mm), estándar colombiano.
+- **Márgenes**: `14,5 mm` laterales, `16 mm` superior, `16,5 mm` inferior.
+- **Encabezado corriente**: suprimido en página 1 (donde gobierna el bloque
+  hero); activo desde página 2 con marca geométrica, nombre del documento y
+  referencia.
+- **Pie de página**: referencia, fecha de generación y `Página X de Y` en
+  `Chivo Mono` en todas las páginas.
 
-## Paleta
+## Paleta editorial y accesibilidad
 
 | Token | Hex | Uso |
 |---|---|---|
-| Brand | `#0F766E` | acento, cifras clave, barras de sección |
-| Brand deep | `#0D4A45` | títulos de sección y totales |
-| Ink | `#0F172A` | títulos y valores |
-| Body | `#334155` | texto de cuerpo |
-| Muted | `#64748B` | texto secundario, notas |
-| Border | `#D6DDE6` | separadores y bordes de tarjetas |
-| Surface | `#F6F8FA` | fondos suaves, filas alternas, notas |
-| Header fill | `#EEF3F3` | cabecera de tabla |
-| Success | `#157F4B` | positivo, pagado, recuperado |
-| Warning | `#8A5300` | atención, interés, pendiente |
-| Danger | `#B3261E` | mora, vencido, riesgo |
-| Info | `#1D4ED8` | notas informativas |
+| Ink (Midnight Indigo) | `#0F172A` | Encabezado hero, tarjeta KPI destacada, reglas de totales |
+| Brand (Cobalt) | `#1D4ED8` | Acento funcional, índices de sección, serie principal de gráficos |
+| Slate / Body / Muted | `#1E293B` / `#334155` / `#64748B` | Jerarquía tipográfica de 3 niveles |
+| Surface / Surface 2 / Border | `#F8FAFC` / `#F1F5F9` / `#DCE2EA` | Paneles, cabeceras de tabla, zebra sutil y bordes finos |
+| Success (Emerald) | `#047857` / `#ECFDF5` | Al día, pagado, recuperado, entradas |
+| Warning (Amber) | `#B45309` / `#FFFBEB` | Interés corriente, proyecciones informativas, riesgo medio |
+| Danger (Rose) | `#BE123C` / `#FFF1F2` | Mora, vencido, déficit, riesgo alto, confidencialidad |
+| Info (Sky) | `#0369A1` / `#F0F9FF` | Criterios de cálculo, condonaciones |
 
-Regla de accesibilidad: **el color nunca es la única señal**. Todo estado lleva
-su etiqueta textual ("Vencido", "Al día", "Pagado"). Los documentos se
-verifican en escala de grises.
+**Accesibilidad en impresión B/N**: ningún estado depende únicamente del color;
+todas las píldoras incluyen texto explícito y borde diferenciado, validado en
+escala de grises (`pdftoppm -gray`).
 
 ## Tipografía
 
-- Familia única: Helvetica estándar de PDF (Regular, Bold, Italic,
-  BoldItalic), con métricas de medición de Liberation Sans embebida en el
-  binario. Resultado: archivos pequeños, sin fuentes incrustadas y con
-  cobertura completa del español (WinAnsi).
-- Escala (pt): título 20 · subtítulo 10,5 · sección 11,5 · encabezado 9,5 ·
-  cuerpo 9 · tabla 7,8 · pequeño 7,6 · micro 6,8 · KPI 14.
-- Interlineado: 1,38 em en cuerpo; 1,28 em en tablas; 1,4 em en notas.
-- Cifras monetarias alineadas a la derecha y con separadores es-CO
-  (`$1.234.567,89`); nunca se parte un valor monetario entre líneas (anchos de
-  columna dimensionados para el peor caso).
+- **Onest** (`Onest-Variable.ttf`, SIL OFL 1.1) con `number-width: "tabular"`
+  global: encabezados, cuerpo, tablas y cifras monetarias alineadas por dígito.
+- **Chivo Mono** (`ChivoMono-Variable.ttf`, SIL OFL 1.1): identificadores
+  (`#12`, `CONS-#1`), fechas (`12/12/2026`), folios y numeración de páginas.
+- **Formato monetario es-CO**: `$1.234.567,89` y negativos `-$3.350.000,00`
+  (signo antes de `$`).
 
-## Componentes
+## Componentes reutilizables (`components.typ`)
 
-1. **Bloque de título**: kicker en mayúsculas, título, subtítulo, meta
-   (fecha/corte/estado) y regla de acento de 1,2 mm.
-2. **Sección numerada**: número en brand + título + regla fina; puede exigir
-   espacio para el contenido siguiente (evita títulos huérfanos).
-3. **Tarjetas KPI**: borde suave, barra de acento semántica, etiqueta en
-   mayúsculas, valor grande y nota breve.
-4. **Rejilla de definiciones**: pares etiqueta/valor en 2–3 columnas para
-   condiciones del préstamo u operación.
-5. **Tabla**: cabecera con fondo, filas alternas, fila de total con borde
-   superior de acento, alineación por tipo, cabecera repetida por página.
-6. **Nota**: bloque con barra de acento y título (informativa, advertencia,
-   legal, éxito).
-7. **Banda de total**: etiqueta, detalle y cifra destacada.
-8. **Leyenda**: muestra de color + etiqueta.
-9. **Líneas de firma**: dos columnas con etiqueta.
-10. **Gráficos vectoriales**: barras horizontales con valor, línea de evolución
-    con eje y etiquetas, barra de participación 100 % con leyenda.
-
-## Cabecera y pie
-
-- Cabecera: marca a la izquierda, nombre del documento a la derecha, regla.
-- Pie: referencia + fecha de generación a la izquierda; `Página X de Y` a la
-  derecha. El total se conoce por una primera pasada de maquetación.
-
-## Reglas editoriales
-
-- Sin portadas en documentos cortos; el bloque de título hace de portada.
-- Sin decoración sin función; sin gráficos sin pregunta que responder.
-- Fechas `dd/mm/aaaa` en tablas y `31 de enero de 2024` en portadas.
-- Se distingue fecha de corte, fecha de operación y fecha de generación.
-- Documentos externos sin datos internos (riesgo, puntaje, notas privadas).
-- Nunca se presenta una cifra no disponible: se omite o se marca `—` con su
-  explicación.
+1. `hero-banner`: cabecera Midnight Indigo con emblema vectorial, kicker,
+   título, subtítulo, píldora de estado/audiencia y tira de metadatos.
+2. `section-head`: sección numerada (`01`, `02`, …) con `sticky: true` para
+   eliminar títulos huérfanos.
+3. `kpi-grid` / `kpi-card`: rejilla de 2–4 tarjetas con altura uniforme por
+   fila y variante destacada oscura (`featured: true`) para jerarquía clara.
+4. `kv-card`: panel suave de condiciones en 2–3 columnas.
+5. `progress-card`: barra de avance de amortización con porcentaje y extremos.
+6. `share-bar`: barra apilada 100 % con porcentajes normalizados (suma exacta
+   `100,0 %`) y leyenda con importes.
+7. `area-line-chart`, `vbar-chart`, `hbar-chart`: gráficos vectoriales puros
+   en Typst con ejes formateados y texto seleccionable.
+8. `score-gauge`: medidor visual de puntaje interno `0–1000` con bandas de
+   riesgo.
+9. `fin-table`: tabla 100 % ancho con cabeceras alineadas al tipo de dato,
+   `table.header(repeat: true)` multipágina, notas de ancho completo y totales
+   cohesivos.
+10. `callout` y `signature-block`.

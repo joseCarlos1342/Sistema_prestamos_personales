@@ -1,69 +1,39 @@
 # Notas de integración con los otros agentes
 
-## Aislamiento
+## Aislamiento del worktree
 
-- Worktree: `../Sistema_prestamos_personales-pdf-reports`
-- Rama: `feature/rust-professional-pdf-reports`
-- Base: `migration/full-rust` en `b06973b28e28c3670a549658cd75d0e19533cbff`
-- Al cerrar el trabajo la rama base ya estaba en `0af8eab`: avanzó con
-  correcciones financieras y de web durante la tarea. **Antes de integrar hay
-  que rebasar sobre la base actual y volver a validar**: un cambio en las
-  reglas de saldo/mora altera las cifras de todos los documentos a la vez
-  (es deseable, pero debe revisarse).
-- No se ejecutaron merges, rebases, cherry-picks, pushes ni despliegues.
-- El worktree y la rama se conservan para revisión.
-- Los otros worktrees (auditoría y `design/rust-impeccable-redesign`) no se
-  tocaron. No se usaron sus bases de datos ni procesos.
+- **Worktree**: `../Sistema_prestamos_personales-pdf-reports`
+- **Rama**: `feature/rust-professional-pdf-reports`
+- **Base real**: `main` en `28b296cb91fcf88fa66559285b25dae3ae20e960` (la rama
+  `migration/full-rust` ya había sido integrada en `main` mediante `77ea978`,
+  junto con el rediseño UI V2 en `ef64f04`).
+- No se modificó ningún archivo de Python (`app.py`, `app/`, `templates/`,
+  `static/`, `requirements.txt`, pruebas Python) ni del otro worktree.
+- No se tocaron reglas financieras de `crates/domain` ni estilos CSS de la
+  interfaz web.
+- No se realizaron merges, rebases, pushes ni despliegues.
 
-## Archivos compartidos que pueden generar conflictos
+## Archivos compartidos modificados (posibles puntos de revisión)
 
-Alto riesgo de conflicto (los tocan otros agentes):
-
-| Archivo | Cambio realizado |
+| Archivo | Motivo del cambio |
 |---|---|
-| `rust/crates/web/src/routes/mod.rs` | 5 rutas nuevas + módulo `export_pages` |
-| `rust/crates/web/src/routes/loan_pages.rs` | Reescritura de `simulate_pdf`, campo `cliente` en el simulador |
-| `rust/crates/web/src/routes/refinancing_pages.rs` | Comprobante tipado y propuesta PDF |
-| `rust/crates/web/src/routes/report_pages.rs` | Reescritura completa |
-| `rust/crates/web/tests/http.rs` | Nuevo test de muestras PDF |
-| `rust/crates/web/templates/dashboard.html` | Botón de informe ejecutivo |
-| `rust/crates/web/templates/clients/detail.html` | Botones de informe externo/interno |
-| `rust/crates/web/templates/loans/detail.html` | Enlace de comprobante por abono |
-| `rust/crates/web/templates/loans/simulator.html` | Campo opcional "Cliente" |
-| `rust/crates/web/templates/calendar/index.html` | Botón "Exportar PDF" |
-| `rust/crates/web/templates/cashflow/index.html` | Botón de informe económico |
-| `rust/crates/web/templates/refinancing/simulation.html` | Formulario de propuesta PDF |
-| `rust/crates/storage/src/payment_repo.rs` | `recent_for_loans` |
-| `rust/crates/app/src/lib.rs`, `Cargo.toml`, `web/Cargo.toml`, `Cargo.lock` | Módulo `reports`, dependencia `rusttype`, eliminación de `genpdf`, `lopdf` de pruebas |
+| `rust/crates/app/Cargo.toml` y `rust/Cargo.lock` | Sustitución de `printpdf` + `rusttype` por `typst 0.15`, `typst-layout 0.15`, `typst-pdf 0.15` |
+| `rust/deny.toml` | Eliminación de `RUSTSEC-2026-0187` (ya no existe); documentación de `RUSTSEC-2026-0194`/`0195` no alcanzables |
+| `rust/crates/web/src/routes/mod.rs` | Alta de 4 rutas PDF (`/consolidacion/propuesta.pdf`, `/consolidacion/detalle/{id}/exportar`, `/exportar/actividad.pdf`, `/exportar/riesgo.pdf`) |
+| `rust/crates/web/src/routes/report_pages.rs` | `render_pdf_blocking`, cabeceras `nosniff`/`private`, filtros `?estado=&cliente=` en cartera |
+| `rust/crates/web/src/routes/export_pages.rs` | `render_pdf_blocking`, `?dias=N` en calendario, nuevos handlers `activity_report` y `risk_report` |
+| `rust/crates/web/src/routes/loan_pages.rs` | Campo opcional `sistema` (`lineal`/`frances`) en simulador + `render_pdf_blocking` |
+| `rust/crates/web/src/routes/refinancing_pages.rs` | `render_pdf_blocking` |
+| `rust/crates/web/src/routes/consolidation_pages.rs` | `proposal_pdf`, `export_detail` y soporte de `ids` separados por coma en `parse_raw_form` |
+| `rust/crates/web/templates/loans/simulator.html` | Selector de sistema de amortización (`lineal` / `frances`) y frecuencia semanal |
+| `rust/crates/web/templates/loans/list.html` | Propagación de filtros `?estado=&cliente=` al botón `Exportar PDF` |
+| `rust/crates/web/templates/consolidation/{simulation,detail}.html` | Botones contextuales de propuesta y comprobante PDF |
+| `rust/crates/web/templates/risk/panel.html` | Botón `Informe de riesgo (PDF)` |
+| `rust/crates/web/templates/cashflow/index.html` | Botón `Actividad financiera (PDF)` |
+| `rust/crates/web/tests/http.rs` | Ampliación de pruebas a 17 muestras PDF + pruebas de seguridad y no mutación |
 
-No se modificaron:
+## Recomendación para la integración final
 
-- Nada del sistema Python (`app.py`, `app/`, `templates/`, `static/`,
-  `requirements.txt`, pruebas).
-- Reglas financieras del dominio (`crates/domain`).
-- Tokens ni CSS de la aplicación.
-- `BUG_REGISTER.md`.
-
-## Rutas añadidas
-
-| Ruta | Método | Permiso |
-|---|---|---|
-| `/exportar/informe-ejecutivo.pdf` | GET | Sesión |
-| `/exportar/informe-economico.pdf` | GET | Sesión |
-| `/calendario.pdf` | GET | Sesión |
-| `/admin/clientes/{name}/informe.pdf` | GET | Administrador |
-| `/refinanciamiento/propuesta.pdf` | POST | Sesión |
-| `/prestamos/{id}/comprobante.pdf?abono=N` | GET | Sesión (abono del préstamo) |
-
-## Estrategia de integración sugerida
-
-1. Integrar primero la auditoría (dominio), luego el rediseño UI y por último
-   este trabajo, que depende de las plantillas.
-2. Resolver conflictos de plantillas a mano: los cambios son bloques pequeños
-   (botones y un campo), fáciles de recolocar sobre el rediseño.
-3. En `routes/mod.rs` conservar todas las rutas: las de este trabajo son
-   adiciones al bloque protegido y al de admin.
-4. Re-ejecutar `cargo test --workspace` y una inspección visual de las muestras
-   después de integrar los tres agentes.
-5. Si el rediseño cambia los tokens de color de la web, decidir si el tema PDF
-   se alinea; hoy usa la identidad teal vigente.
+1. Al integrar con los cambios pendientes del repo principal (`consolidation_service.rs`, `loan_service.rs`, `loan_pages.rs`, `loans/detail.html`, `http.rs`), conservar las adiciones de rutas y los bloques de botones de exportación.
+2. Revisar junto con el auditor la discrepancia documentada en `FINANCIAL_DATA_CONTRACTS.md` sobre `ConsolidationService::simulate` vs. `execute` con mora.
+3. Re-ejecutar `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo deny check` y regenerar las muestras visuales.

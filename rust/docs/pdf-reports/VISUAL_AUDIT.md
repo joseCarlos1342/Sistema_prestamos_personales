@@ -1,52 +1,43 @@
-# Auditoría visual
+# Auditoría visual de los documentos PDF
 
-Método: se generaron muestras reales por HTTP con datos sintéticos
-(`PDF_SAMPLE_DIR=/tmp/opencode/pdf-samples cargo test -p loan-web --test http
-pdf_samples_are_valid`), se rasterizaron todas las páginas con
-`pdftoppm -r 110` y se inspeccionaron una por una. Se verificaron también las
-coordenadas reales del texto con `pdftotext -bbox` cuando hubo duda de
-desbordes.
+## Metodología
 
-## Documentos inspeccionados
+1. Generación de línea base antes de cambios (`/tmp/pdfreports/before`, 10 PDFs)
+   y rasterización con `pdftoppm`.
+2. Generación de todas las muestras tras la migración a Typst 0.15
+   (`/tmp/pdfreports/after`, 17 PDFs, 25 páginas totales).
+3. Inspección visual página por página en color (`-r 95`) y validación de
+   impresión en escala de grises (`pdftoppm -gray`).
 
-Los 10 documentos del sistema: estado de cuenta, comprobante (reciente e
-histórico), resumen de cliente, informe interno de cliente, cartera, ejecutivo,
-económico, calendario y simulación. Todas sus páginas fueron revisadas tras la
-última corrección.
+## Defectos de la línea base (`printpdf`) resueltos
 
-## Defectos encontrados y corregidos
+- Cabeceras de columnas numéricas alineadas a la izquierda sobre cifras
+  alineadas a la derecha → **resuelto** (`fin-table` hereda alineación por columna).
+- Tablas más angostas que el área útil dejando franjas grises sobrantes en
+  simulación, comprobante y resumen de cliente → **resuelto** (100 % del ancho).
+- Paleta Teal y Helvetica desconectadas del Design System V2 → **resuelto**
+  (Midnight Indigo + Cobalt + Onest tabular + Chivo Mono).
+- Signo negativo mal ubicado (`$-3.350.000,00`) → **resuelto** (`-$3.350.000,00`).
+- Porcentajes que sumaban `101 %` en ejecutivo → **resuelto** (residuo mayor = `100,0 %`).
+- Documentos de cliente (simulación, estado de cuenta, comprobante, resumen)
+  visualmente planos sin jerarquía → **resuelto** (hero banners, KPIs destacados,
+  barras de avance de amortización, gráficos vectoriales de área y composición).
 
-| Documento | Defecto | Corrección |
+## Defectos detectados y corregidos durante el ciclo visual V2
+
+| Documento | Hallazgo visual / de datos | Corrección aplicada |
 |---|---|---|
-| Todos | El texto desbordaba el margen derecho (~12 %) | `rusttype::Scale` se interpreta sobre la altura de píxel, no sobre el em: se corrige la escala con `(ascendente − descendente) / units_per_em`; prueba de regresión contra el ancho real del PDF |
-| Todos | Secciones huérfanas al final de página (título sin su gráfico) | `section_keep`: la sección exige espacio para el bloque que la sigue |
-| Todos | El PDF pesaba ~670 KB | Conformidad mínima de printpdf: sin perfil ICC FOGRA39 → 9–30 KB |
-| Comprobante | El tipo de abono se superponía al valor grande | Reubicación del bloque y altura ajustada |
-| Comprobante | Tres tarjetas KPI ocupaban solo 3/4 del ancho | La rejilla usa el número real de tarjetas |
-| Estado de cuenta | Las notas se comprimían dentro de una columna estrecha, creando filas gigantes | Nuevo tipo de fila `Note` a todo el ancho |
-| Estado de cuenta | Segunda página casi vacía con una nota sola | La nota explicativa se movió antes de la tabla |
-| Estado de cuenta | Faltaban días de atraso | Añadidos a las condiciones |
-| Cliente externo | La mora ($146.914,38) se partía en dos líneas | Anchos de columna dimensionados para el peor valor monetario |
-| Cliente interno | El subtítulo de dos líneas se superponía con la línea meta | El bloque de título avanza según las líneas reales envueltas |
-| Cliente interno | Justificación del límite truncada | Se muestra a todo el ancho como párrafo |
-| Cliente interno | Nota final sola en la segunda página | La nota de confidencialidad va al inicio |
-| Cartera | Importes y fechas partidos en dos líneas | Rebalanceo de columnas con anchos mínimos |
-| Cartera | La barra de distribución usaba conteos y la tabla importes (porcentajes incoherentes) | Ambas usan saldo; si no hay saldo, conteos |
-| Cartera | Cliente con saldo cero en concentración | Se filtran saldos no positivos |
-| Cartera | "Al día" se pintaba en rojo en la antigüedad | Color semántico por rango (verde/ámbar/rojo) |
-| Ejecutivo | Los meses del gráfico salían en orden inverso | Orden cronológico |
-| Económico | Faltaban ingresos, egresos y flujo neto en la sección de flujo | Añadidos como KPIs |
-| Calendario | La proyección semanal salía vacía con obligaciones vencidas | Lo vencido se agrega por obligación (cuotas, esperado, mora, saldo) y las semanas muestran solo el futuro |
-| Calendario | La cabecera "Cuota" se partía | Columna ampliada |
+| Todos (tarjetas KPI) | Tarjetas sin `hint` quedaban más bajas que sus vecinas en la misma fila | `kpi-grid` detecta filas con `hint` y reserva altura uniforme (`reserve-hint`) |
+| Cartera pág. 2 (`06-cartera-2.png`) | Columnas `Interés`, `Mora`, `Saldo` se tocaban y `1046 d` / `Al día` se partían en 2 líneas | Rebalanceo de anchos exactos (100 %) + `cell-pad-x: 3.2pt` y `font-size: 6.7pt` |
+| Económico pág. 2 (`08-informe-economico-2.png`) | Meses del gráfico aparecían en orden cronológico inverso | Ordenamiento ascendente por `YYYY-MM` antes de renderizar tabla y gráfico |
+| Riesgo (`14-informe-riesgo-1.png`) | Filas ordenadas con `BAJO` antes de `ALTO` | Ordenamiento explícito `ALTO → MEDIO → BAJO`, luego mora y saldo descendente |
+| Propuesta consolidación (`16-propuesta-consolidacion-1.png`) | Suma de columna `Saldo total` incluía mora mientras el total del simulador usaba interés corriente | Alineación exacta con `ConsolidationService::simulate` y registro de hallazgo en `FINANCIAL_DATA_CONTRACTS.md` |
+| Comprobante consolidación (`17`) | Consulta usaba `p.frecuencia` en lugar de `p.frecuencia_pago` | Corrección de columna SQL y verificación 200 OK |
+| Simulación gráfico (`10-simulacion-lineal-1.png`) | Etiqueta inicial y fechas X muy próximas al trazo | Ajuste fino de desplazamiento (`dx: 8pt`) y padding superior de eje X (`5pt`) |
 
-## Iteraciones
+## Impresión en escala de grises
 
-Se realizaron cuatro ciclos completos generar → rasterizar → inspeccionar →
-corregir → regenerar. Cada página del estado final fue revisada.
-
-## Pendiente
-
-- Documentos con cientos de páginas (cartera muy grande): no se inspeccionó a
-  esa escala por falta de un conjunto de datos sintético masivo.
-- Comparación lado a lado con los PDF históricos de Python: el sistema Python
-  no se ejecutó en esta tarea (solo lectura del código y plantillas).
+Verificada sobre `01-estado-cuenta.pdf` y `10-simulacion-lineal.pdf` con
+`pdftoppm -png -gray`: todos los encabezados, KPIs, píldoras de estado, barras
+de progreso, gráficos vectoriales y tablas conservan contraste nítido sin
+depender del color.
