@@ -99,12 +99,17 @@ pub fn build_message(
 }
 
 /// Envía una notificación push a todos los suscriptores del app.
-fn send_push(options: &NotifyOptions, heading: &str, content: &str) -> Result<(), CliError> {
+fn send_push(
+    endpoint: &str,
+    options: &NotifyOptions,
+    heading: &str,
+    content: &str,
+) -> Result<(), CliError> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()?;
     let response = client
-        .post(ONESIGNAL_API)
+        .post(endpoint)
         .header("Authorization", format!("Key {}", options.api_key))
         .json(&json!({
             "app_id": options.app_id,
@@ -132,6 +137,15 @@ fn send_push(options: &NotifyOptions, heading: &str, content: &str) -> Result<()
 
 /// Ejecuta el envío diario (o una prueba).
 pub fn run(options: &NotifyOptions) -> Result<NotifyReport, CliError> {
+    run_with_endpoint(options, ONESIGNAL_API)
+}
+
+/// Igual que [`run`] pero permite inyectar el endpoint HTTP (para pruebas con
+/// servidor mock local).
+pub fn run_with_endpoint(
+    options: &NotifyOptions,
+    endpoint: &str,
+) -> Result<NotifyReport, CliError> {
     if options.app_id.trim().is_empty() || options.api_key.trim().is_empty() {
         return Err(CliError::Config(
             "faltan ONESIGNAL_APP_ID u ONESIGNAL_REST_API_KEY".into(),
@@ -139,6 +153,7 @@ pub fn run(options: &NotifyOptions) -> Result<NotifyReport, CliError> {
     }
     if options.test {
         send_push(
+            endpoint,
             options,
             "Prueba",
             "Notificación de prueba del sistema de préstamos",
@@ -172,7 +187,7 @@ pub fn run(options: &NotifyOptions) -> Result<NotifyReport, CliError> {
             report.skipped += 1;
             continue;
         }
-        match send_push(options, &heading, &content) {
+        match send_push(endpoint, options, &heading, &content) {
             Ok(()) => {
                 repo.mark_sent(
                     &key,
@@ -248,5 +263,90 @@ mod tests {
         assert_eq!(heading, "Pago vencido");
         assert!(content.contains("desde el 05/12/2026"));
         assert!(content.contains("1.250,50"));
+    }
+
+    fn mock_onesignal(responses: Vec<(&'static str, &'static str)>) -> String {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for (status, body) in responses {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(reply.as_bytes());
+            }
+        });
+        format!("http://{addr}/notifications")
+    }
+
+    #[test]
+    fn run_covers_validation_test_mode_dry_run_dedup_force_and_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("notify.sqlite");
+        let mut opts = NotifyOptions {
+            database_path: db_path.clone(),
+            app_id: String::new(),
+            api_key: String::new(),
+            url: "https://example.com/alertas".into(),
+            window_days: 0,
+            dry_run: false,
+            force: false,
+            test: false,
+        };
+        assert!(run_with_endpoint(&opts, "http://127.0.0.1:1").is_err());
+
+        opts.app_id = "app-1".into();
+        opts.api_key = "secret-key".into();
+
+        // --test exitoso, error HTTP 500 y error en campo JSON `errors`.
+        let ep = mock_onesignal(vec![
+            ("200 OK", r#"{"id":"notif-1"}"#),
+            ("500 Internal Server Error", r#"{}"#),
+            ("200 OK", r#"{"errors":["no subscribers"]}"#),
+        ]);
+        opts.test = true;
+        assert_eq!(run_with_endpoint(&opts, &ep).unwrap().sent, 1);
+        assert!(run_with_endpoint(&opts, &ep).is_err());
+        assert!(run_with_endpoint(&opts, &ep).is_err());
+
+        // Crear BD con un préstamo vencido (genera 1 alerta).
+        let mut db = Database::open(&db_path).unwrap();
+        db.migrate().unwrap();
+        let past = Local::now().date_naive() - chrono::Duration::days(45);
+        db.connection()
+            .execute(
+                "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha, estado, cuotas, frecuencia_pago)
+                 VALUES ('Ana Atraso', 1000, 0.03, ?1, 'activo', 1, 'mensual')",
+                [past.to_string()],
+            )
+            .unwrap();
+        drop(db);
+
+        // dry_run omite envío pero cuenta skipped.
+        opts.test = false;
+        opts.dry_run = true;
+        let dry = run_with_endpoint(&opts, "http://127.0.0.1:1").unwrap();
+        assert_eq!((dry.sent, dry.skipped, dry.failed), (0, 1, 0));
+
+        // Envío real -> 1 enviado; segunda ejecución -> 1 omitido por deduplicación;
+        // --force con error remoto -> 1 fallido.
+        opts.dry_run = false;
+        let ep = mock_onesignal(vec![
+            ("200 OK", r#"{"id":"n-2"}"#),
+            ("500 Internal Server Error", r#"{"errors":["boom"]}"#),
+        ]);
+        let first = run_with_endpoint(&opts, &ep).unwrap();
+        assert_eq!((first.sent, first.skipped, first.failed), (1, 0, 0));
+        let second = run_with_endpoint(&opts, &ep).unwrap();
+        assert_eq!((second.sent, second.skipped, second.failed), (0, 1, 0));
+        opts.force = true;
+        let forced = run_with_endpoint(&opts, &ep).unwrap();
+        assert_eq!((forced.sent, forced.skipped, forced.failed), (0, 0, 1));
     }
 }

@@ -44,7 +44,7 @@
     <p class="text-muted">Accede con tus credenciales para administrar la cartera.</p>
 
     {% if error %}
-    <div class="alert alert--danger" role="alert">
+    <div id="form-error" class="alert alert--danger" role="alert">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
       <span>{{ error }}</span>
     </div>
@@ -55,13 +55,15 @@
         <label class="field__label" for="username">Usuario</label>
         <input class="input" id="username" name="username" type="text"
                autocomplete="username" required maxlength="30" autocapitalize="none"
-               placeholder="Tu nombre de usuario">
+               placeholder="Tu nombre de usuario"
+               {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
       </div>
       <div class="field">
         <label class="field__label" for="password">Contraseña</label>
         <input class="input" id="password" name="password" type="password"
                autocomplete="current-password" required maxlength="128"
-               placeholder="••••••••">
+               placeholder="••••••••"
+               {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
       </div>
       <label class="checkbox">
         <input type="checkbox" name="remember" value="1">

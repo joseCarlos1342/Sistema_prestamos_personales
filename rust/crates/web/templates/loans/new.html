@@ -21,7 +21,7 @@
 </div>
 
 {% if error %}
-<div class="alert alert--danger" role="alert">
+<div id="form-error" class="alert alert--danger" role="alert">
   <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
   <span>{{ error }}</span>
 </div>
@@ -35,7 +35,8 @@
     <input class="input" id="nombre_cliente" name="nombre_cliente" type="text"
            required maxlength="200" autocomplete="name"
            placeholder="Nombre completo del cliente"
-           value="{{ values.nombre_cliente or '' }}">
+           value="{{ values.nombre_cliente or '' }}"
+           {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
   </div>
 
   <div class="form-row">
@@ -45,7 +46,8 @@
         <span class="input-group__addon" aria-hidden="true">$</span>
         <input class="input num" id="monto" name="monto" type="text"
                inputmode="decimal" required placeholder="1000000"
-               value="{{ values.monto or '' }}">
+               value="{{ values.monto or '' }}"
+               {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
       </div>
     </div>
     <div class="field">
@@ -53,10 +55,12 @@
       <div class="input-group">
         <input class="input num" id="interes" name="interes" type="text"
                inputmode="decimal" required placeholder="3"
-               value="{{ values.interes or '' }}">
+               value="{{ values.interes or '' }}"
+               aria-describedby="{% if error %}form-error {% endif %}interes-hint"
+               {% if error %}aria-invalid="true"{% endif %}>
         <span class="input-group__addon input-group__addon--end" aria-hidden="true">%</span>
       </div>
-      <span class="field__hint">Ingresa el porcentaje mensual (ej. 3 para 3 %).</span>
+      <span class="field__hint" id="interes-hint">Ingresa el porcentaje mensual (ej. 3 para 3 %).</span>
     </div>
   </div>
 
@@ -64,7 +68,8 @@
     <div class="field">
       <label class="field__label" for="fecha">Fecha de otorgamiento</label>
       <input class="input" id="fecha" name="fecha" type="date" required
-             value="{{ values.fecha or today }}">
+             value="{{ values.fecha or today }}"
+             {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
     </div>
     <div class="field">
       <label class="field__label" for="fecha_vencimiento">Primer vencimiento (opcional)</label>

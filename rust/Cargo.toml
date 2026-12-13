@@ -8,6 +8,7 @@ members = [
     "crates/web",
     "crates/cli",
 ]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.3.3"

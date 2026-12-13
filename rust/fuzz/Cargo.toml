@@ -1,0 +1,34 @@
+[package]
+name = "loan-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+loan-domain = { path = "../crates/domain" }
+loan-storage = { path = "../crates/storage" }
+
+[[bin]]
+name = "money_parse"
+path = "fuzz_targets/money_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "date_from_text"
+path = "fuzz_targets/date_from_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "validators"
+path = "fuzz_targets/validators.rs"
+test = false
+doc = false
+bench = false

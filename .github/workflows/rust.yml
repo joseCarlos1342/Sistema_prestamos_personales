@@ -7,6 +7,10 @@ on:
       - "rust/**"
       - ".github/workflows/rust.yml"
   pull_request:
+  schedule:
+    # Cobertura de ramas en nightly (informativo semanal, TST-08).
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,6 +42,8 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Pruebas
         run: cargo test --locked --workspace
+      - name: Pruebas JS (cola offline)
+        run: node --check crates/web/static/js/app.js && node --test scripts/offline_queue.test.mjs
       - name: Documentación
         run: cargo doc --workspace --no-deps
 
@@ -106,3 +112,21 @@ jobs:
           path: |
             rust/target/release/loan-web
             rust/target/release/loan-cli
+
+  branch-coverage:
+    name: ramas (nightly informativo)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Instalar cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Medir cobertura de ramas (nightly)
+        run: cargo +nightly llvm-cov --branch --locked --workspace --summary-only

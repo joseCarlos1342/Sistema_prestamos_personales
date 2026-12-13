@@ -116,14 +116,21 @@ proptest! {
         let before = pending_balance(&l, &[], reference);
         let mora = before.late_interest;
         prop_assume!(mora.is_positive());
-        let entry = PaymentEntry::new(
-            1,
-            reference,
-            PaymentKind::Total,
-            mora,
-            Money::ZERO,
-            mora,
-        );
+        // PROP-01: pasar por `Payment::to_entry()` para garantizar que el mapeo
+        // de `late_interest` -> interés acreditado se ejerce en la propiedad.
+        let payment = loan_domain::entities::Payment {
+            id: 1,
+            loan_id: l.id,
+            amount: mora,
+            date: reference,
+            kind: PaymentKind::Total,
+            notes: String::new(),
+            capital: Money::ZERO,
+            interest: Money::ZERO,
+            late_interest: mora,
+            extra_interest: Money::ZERO,
+        };
+        let entry = payment.to_entry();
         let after = pending_balance(&l, &[entry], reference);
         prop_assert_eq!(before.total() - after.total(), mora);
     }

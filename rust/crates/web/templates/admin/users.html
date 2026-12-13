@@ -25,7 +25,7 @@
   </div>
   {% endif %}
   {% if error %}
-  <div class="alert alert--danger" role="alert">
+  <div id="form-error" class="alert alert--danger" role="alert">
     <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
     <span>{{ error }}</span>
   </div>
@@ -41,14 +41,18 @@
           <label class="field__label" for="username">Usuario</label>
           <input class="input" id="username" name="username" type="text"
                  required minlength="3" maxlength="30" autocapitalize="none"
-                 autocomplete="off" placeholder="ej. operador_1">
-          <p class="field__hint">3–30 caracteres: letras, números y guion bajo (_).</p>
+                 autocomplete="off" placeholder="ej. operador_1"
+                 aria-describedby="{% if error %}form-error {% endif %}username-hint"
+                 {% if error %}aria-invalid="true"{% endif %}>
+          <p class="field__hint" id="username-hint">3–30 caracteres: letras, números y guion bajo (_).</p>
         </div>
         <div class="field">
           <label class="field__label" for="password">Contraseña temporal</label>
           <input class="input" id="password" name="password" type="password"
-                 required minlength="8" maxlength="128" autocomplete="new-password">
-          <p class="field__hint">Mínimo 8 caracteres combinando letras y números.</p>
+                 required minlength="12" maxlength="72" autocomplete="new-password"
+                 aria-describedby="{% if error %}form-error {% endif %}password-hint"
+                 {% if error %}aria-invalid="true"{% endif %}>
+          <p class="field__hint" id="password-hint">12–72 caracteres combinando letras y números.</p>
         </div>
       </div>
       <div class="loan-card__foot">

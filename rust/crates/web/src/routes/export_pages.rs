@@ -433,10 +433,11 @@ fn build_activity(
 
     // Refinanciamientos
     if let Ok(mut stmt) = conn.prepare(
-        "SELECT id, fecha_refinanciamiento, prestamo_original_id, prestamo_nuevo_id,
-                nombre_cliente, monto_adicional, nuevo_total
-         FROM historial_refinanciamientos
-         ORDER BY fecha_refinanciamiento ASC, id ASC",
+        "SELECT r.id, r.fecha_refinanciamiento, r.prestamo_original_id, r.prestamo_refinanciado_id,
+                p.nombre_cliente, r.capital_adicional, r.nuevo_capital_total
+         FROM refinanciamientos r
+         JOIN prestamos p ON p.id = r.prestamo_refinanciado_id
+         ORDER BY r.fecha_refinanciamiento ASC, r.id ASC",
     ) {
         let rows = stmt.query_map([], |row| {
             Ok((

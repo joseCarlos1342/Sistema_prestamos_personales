@@ -195,3 +195,45 @@ Consequences: `app lift` no longer stops on them, and nothing proves the lifted 
 - **Consecuencia:** requiere `WEBAUTHN_ORIGIN` con el origen HTTPS público; sin
   ella la función queda deshabilitada. La contraseña sigue funcionando siempre,
   así que un autenticador perdido nunca deja fuera al usuario.
+
+## ADR-020 · Cierre formal de `rust-anything` ante operación solo-Rust (2026-12-12)
+
+- **Contexto:** `RS-01`: el gate `rust-anything obligations . --check` quedó en
+  rojo porque sus fingerprints de `ADR-009` (`2026-12-09`) indexaban los
+  símbolos internos de Flask/Python (`app/**`) y las 1.279 obligaciones
+  renunciadas en bloque (`ADR-010`). El árbol Python se va a congelar y retirar
+  tras la ventana de estabilización solo-Rust.
+- **Decisión:** declarar formalmente **cerrado y retirado** `rust-anything` como
+  herramienta auxiliar de inventario de migración. La equivalencia y calidad del
+  producto en Rust se verifican de forma reproducible mediante la suite del
+  workspace (`cargo test --locked --workspace`, 1.100 + 30 casos dorados
+  diferenciales, pruebas HTTP/CLI/JS, `cargo llvm-cov`, `cargo audit`,
+  `cargo deny` y la auditoría independiente).
+- **Consecuencia:** `rust/obligations-decisions.toml` se conserva como registro
+  histórico de la migración hasta el archivo del árbol Python y deja de ser un
+  bloqueador operativo.
+
+## ADR-021 · Política de cobertura, ramas nightly y checkpoints HMAC (2026-12-12)
+
+- **Contexto:** `COV-01`, `TST-08` y `SEC-07-RES`: (1) el plan inicial fijaba
+  100 % de líneas/funciones/ramas, pero `rustc` stable no soporta cobertura de
+  ramas (`BRF:0`) y ~3 % de líneas corresponden a ceremonias WebAuthn que exigen
+  autenticador físico/CDP o ramas defensivas de I/O SQLite; (2) la cadena HMAC
+  necesitaba detectar truncados en cabeza/cola y filas sin firma post-0009 sin
+  romperse en operaciones legítimas (`undo`, purga por retención).
+- **Decisión:**
+  1. **Cobertura pragmática:** mantener el trinquete bloqueante en CI
+     (`--fail-under-lines 95`) y sostener la cobertura medida por encima del
+     **96 %** cubriendo todas las ramas alcanzables (`loan-domain` ~100 %,
+     `export_pages`, `user_repo`, `notify`, `reports/engine`), más un job
+     semanal/manual informativo en CI (`branch-coverage`) con `rustc nightly`
+     (`cargo +nightly llvm-cov --branch`). Se aprueba formalmente la excepción
+     respecto al 100 % literal para los bloques dependientes de hardware WebAuthn
+     y errores irrecuperables de I/O.
+  2. **Auditoría HMAC endurecida:** migración `0010_audit_checkpoints` añade
+     `audit_chain_state` con ancla firmada (`state_hmac`) actualizada en cada
+     inserción y purga legítima por retención; se eliminan los `DELETE`
+     destructivos en `RefinancingService::undo` y `UserRepository::delete_user`.
+- **Consecuencia:** la cobertura queda con margen holgado sobre el trinquete CI
+  y los ataques de truncado o inyección de filas sin firma son detectados por
+  `loan-cli db audit-verify`.

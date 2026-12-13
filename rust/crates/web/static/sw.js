@@ -1,7 +1,7 @@
 /* Service worker del sistema de préstamos (V2 — shell estático público). */
 "use strict";
 
-const CACHE_VERSION = "loan-shell-v10";
+const CACHE_VERSION = "__SW_CACHE_VERSION__";
 const OFFLINE_URL = "/offline";
 const PRECACHE = [
   "/static/css/app.css",

@@ -316,5 +316,65 @@ mod tests {
         assert!(text.contains("-$700.000,00"), "flujo neto esperado: {text}");
         assert!(text.contains("Ana Pérez"));
         assert!(text.contains("Desembolso"));
+
+        // Cubre filtros parciales (desde / hasta / histórico) y tipos de reestructuración.
+        let cutoff = NaiveDate::from_ymd_opt(2026, 12, 12).unwrap();
+        for (from, to, expected_label) in [
+            (
+                NaiveDate::from_ymd_opt(2026, 1, 1),
+                None,
+                "Desde 01/01/2026",
+            ),
+            (
+                None,
+                NaiveDate::from_ymd_opt(2026, 12, 12),
+                "Hasta 12/12/2026",
+            ),
+            (None, None, "Histórico completo"),
+        ] {
+            let full = ActivityDocument {
+                cutoff,
+                generated_at: "2026-12-12 10:00".into(),
+                from,
+                to,
+                entries: vec![
+                    ActivityEntry {
+                        date: NaiveDate::from_ymd_opt(2026, 3, 1).unwrap(),
+                        kind: ActivityKind::Refinancing,
+                        reference: "REF-#1".into(),
+                        client: "Ana Pérez".into(),
+                        inflow: Money::ZERO,
+                        outflow: Money::parse("50000").unwrap(),
+                        interest_collected: Money::ZERO,
+                        detail: "#1 → #2".into(),
+                    },
+                    ActivityEntry {
+                        date: NaiveDate::from_ymd_opt(2026, 4, 1).unwrap(),
+                        kind: ActivityKind::Consolidation,
+                        reference: "CONS-#1".into(),
+                        client: "Ana Pérez".into(),
+                        inflow: Money::ZERO,
+                        outflow: Money::ZERO,
+                        interest_collected: Money::ZERO,
+                        detail: "2 obl. → #3".into(),
+                    },
+                    ActivityEntry {
+                        date: NaiveDate::from_ymd_opt(2026, 5, 1).unwrap(),
+                        kind: ActivityKind::Payment,
+                        reference: "AB-#2".into(),
+                        client: "Ana Pérez".into(),
+                        inflow: Money::parse("100000").unwrap(),
+                        outflow: Money::ZERO,
+                        interest_collected: Money::parse("10000").unwrap(),
+                        detail: "Abono".into(),
+                    },
+                ],
+            };
+            let bytes = render_activity(&full).unwrap();
+            let rendered = text_of(&bytes);
+            assert!(rendered.contains(expected_label), "{rendered}");
+            assert!(rendered.contains("Refinanciamiento"), "{rendered}");
+            assert!(rendered.contains("Consolidación"), "{rendered}");
+        }
     }
 }

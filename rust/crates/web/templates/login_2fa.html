@@ -26,7 +26,7 @@
     <p class="text-muted">Introduce el código de 6 dígitos de tu app autenticadora o un código de respaldo.</p>
 
     {% if error %}
-    <div class="alert alert--danger" role="alert">
+    <div id="form-error" class="alert alert--danger" role="alert">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
       <span>{{ error }}</span>
     </div>
@@ -37,7 +37,9 @@
         <label class="field__label" for="code">Código de verificación</label>
         <input class="input mono" id="code" name="code" type="text" inputmode="numeric"
                autocomplete="one-time-code" required maxlength="16"
-               aria-describedby="code-hint" placeholder="000000" autofocus>
+               aria-describedby="{% if error %}form-error {% endif %}code-hint"
+               {% if error %}aria-invalid="true"{% endif %}
+               placeholder="000000" autofocus>
         <p class="field__hint" id="code-hint">
           Código TOTP de 6 dígitos o uno de tus códigos de respaldo.
         </p>

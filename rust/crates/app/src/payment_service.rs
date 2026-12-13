@@ -111,12 +111,22 @@ impl PaymentService {
             }
 
             let notes = if notes.is_empty() {
-                format!(
-                    "Distribución automática: Interés ${}, Capital ${}, Excedente ${}",
-                    format_amount(split.interest.value()),
-                    format_amount(split.capital.value()),
-                    format_amount(split.extra_interest.value()),
-                )
+                if split.late_interest.is_positive() {
+                    format!(
+                        "Distribución automática: Mora ${}, Interés ${}, Capital ${}, Excedente ${}",
+                        format_amount(split.late_interest.value()),
+                        format_amount(split.interest.value()),
+                        format_amount(split.capital.value()),
+                        format_amount(split.extra_interest.value()),
+                    )
+                } else {
+                    format!(
+                        "Distribución automática: Interés ${}, Capital ${}, Excedente ${}",
+                        format_amount(split.interest.value()),
+                        format_amount(split.capital.value()),
+                        format_amount(split.extra_interest.value()),
+                    )
+                }
             } else {
                 notes.to_string()
             };

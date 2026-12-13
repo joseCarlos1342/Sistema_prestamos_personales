@@ -929,4 +929,15 @@ mod tests {
             Err(FinancialError::InvalidCondonationKind)
         );
     }
+
+    #[test]
+    fn overdue_capital_handles_no_installments_and_before_first_due() {
+        // Sin cuotas configuradas o fecha <= inicio -> 0.
+        let mut l = loan("1000", "0.03");
+        assert_eq!(overdue_capital(&l, &[], d(2024, 6, 1)), Money::ZERO);
+        l.installments = Some(10);
+        assert_eq!(overdue_capital(&l, &[], d(2024, 1, 1)), Money::ZERO);
+        // Fecha posterior al inicio pero anterior a la primera cuota -> planned_capital == 0.
+        assert_eq!(overdue_capital(&l, &[], d(2024, 1, 15)), Money::ZERO);
+    }
 }

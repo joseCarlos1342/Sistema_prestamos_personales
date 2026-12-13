@@ -19,7 +19,7 @@ pub struct UserSummary {
 }
 
 /// Crea un usuario validando la contraseña con la misma política que la web
-/// (mínimo 8, letras y números) y la hashea con bcrypt.
+/// (12–72 caracteres, letras y números) y la hashea con bcrypt.
 pub fn create(
     path: &Path,
     username: &str,
@@ -129,14 +129,16 @@ pub fn demote_all_admins(path: &Path, keep: &str) -> Result<usize, CliError> {
 }
 
 /// Re-cifra los secretos TOTP heredados al formato `v2:` (HKDF + sal por
-/// registro), sin cambiar los códigos que generan. Devuelve cuántos actualizó.
+/// registro) en una única transacción atómica, sin cambiar los códigos que
+/// generan. Devuelve cuántos actualizó (SEC-14).
 pub fn reencrypt_two_factor_secrets(path: &Path, secret_key: &str) -> Result<usize, CliError> {
     let mut db = Database::open(path)?;
     db.migrate()?;
+    let tx = db.connection_mut().unchecked_transaction()?;
     let entries: Vec<(i64, String)> = {
-        let mut statement = db
-            .connection()
-            .prepare("SELECT id, totp_secret FROM usuarios WHERE totp_secret IS NOT NULL AND totp_secret != ''")?;
+        let mut statement = tx.prepare(
+            "SELECT id, totp_secret FROM usuarios WHERE totp_secret IS NOT NULL AND totp_secret != ''",
+        )?;
         let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
         rows.collect::<Result<Vec<_>, _>>()?
     };
@@ -151,12 +153,13 @@ pub fn reencrypt_two_factor_secrets(path: &Path, secret_key: &str) -> Result<usi
             )));
         };
         let encrypted = loan_app::two_factor::encrypt_secret(&plain, secret_key);
-        db.connection().execute(
+        tx.execute(
             "UPDATE usuarios SET totp_secret = ?1 WHERE id = ?2",
             rusqlite::params![encrypted, id],
         )?;
         updated += 1;
     }
+    tx.commit()?;
     Ok(updated)
 }
 
