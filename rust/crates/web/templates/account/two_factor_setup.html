@@ -17,7 +17,7 @@
 </div>
 
 {% if error %}
-<div class="alert alert--danger" role="alert">
+<div id="form-error" class="alert alert--danger" role="alert">
   <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
   <span>{{ error }}</span>
 </div>
@@ -63,7 +63,8 @@
           <div class="field">
             <label class="field__label" for="code">Código temporal de 6 dígitos</label>
             <input class="input mono" id="code" name="code" type="text" inputmode="numeric"
-                   autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+                   autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="000000"
+                   {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
           </div>
           <button class="button button--primary button--block" type="submit">Confirmar y activar 2FA</button>
         </form>

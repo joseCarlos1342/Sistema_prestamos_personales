@@ -46,17 +46,27 @@ enum Command {
         #[command(subcommand)]
         command: BackupCommand,
     },
-    /// Mantenimiento diario (backup + retención + limpiezas).
+    /// Mantenimiento periódico (backup local/Dropbox + retención + limpiezas).
     Maintenance {
         /// Ejecutar optimización de BD (solo sin tráfico).
         #[arg(long)]
         optimize: bool,
-        /// Días de retención de backups.
-        #[arg(long, default_value_t = 30)]
+        /// Días de retención de backups (local y Dropbox).
+        #[arg(long, default_value_t = 15)]
         backup_retention_days: i64,
         /// Días de retención de logs.
         #[arg(long, default_value_t = 90)]
         logs_retention_days: i64,
+        /// Subir el backup cifrado a Dropbox y purgar copias remotas vencidas.
+        #[arg(long)]
+        dropbox: bool,
+        /// Carpeta remota en Dropbox para backups cifrados.
+        #[arg(
+            long,
+            env = "DROPBOX_BACKUP_FOLDER",
+            default_value = loan_cli::dropbox::DEFAULT_BACKUP_FOLDER
+        )]
+        dropbox_folder: String,
     },
     /// Integración con Dropbox.
     Dropbox {
@@ -215,6 +225,19 @@ enum DropboxCommand {
     },
     /// Verifica las credenciales y la conexión.
     Verify,
+    /// Elimina backups cifrados antiguos de una carpeta en Dropbox.
+    Prune {
+        /// Carpeta remota en Dropbox.
+        #[arg(
+            long,
+            env = "DROPBOX_BACKUP_FOLDER",
+            default_value = loan_cli::dropbox::DEFAULT_BACKUP_FOLDER
+        )]
+        folder: String,
+        /// Días de retención de backups remotos.
+        #[arg(long, default_value_t = 15)]
+        days: i64,
+    },
 }
 
 #[derive(Subcommand)]
@@ -230,8 +253,9 @@ enum DbCommand {
     },
     /// Verifica la cadena HMAC de la auditoría (requiere SECRET_KEY).
     AuditVerify,
-    /// Prepara la BD para volver al sistema Python (mueve la mora a las
-    /// columnas que Python interpreta). No borra datos.
+    /// Prepara la BD para volver al sistema Python (reconcilia mora,
+    /// `password_hash` TEXT→BLOB y secretos 2FA `v2:`→Fernet heredado con
+    /// SECRET_KEY). No borra datos.
     PythonCompat,
 }
 
@@ -309,6 +333,8 @@ fn run(cli: Cli) -> Result<(), CliError> {
             optimize,
             backup_retention_days,
             logs_retention_days,
+            dropbox,
+            dropbox_folder,
         } => {
             let report = maintenance::run(&MaintenanceOptions {
                 database_path: cli.database,
@@ -318,6 +344,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 backup_retention_days,
                 optimize,
                 logs_retention_days,
+                dropbox_folder: dropbox.then_some(dropbox_folder),
             })?;
             if let Some(backup) = report.backup {
                 println!("Backup: {} ({} bytes)", backup.filename, backup.size_bytes);
@@ -326,6 +353,13 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 "Backups antiguos eliminados: {}",
                 report.pruned_backups.len()
             );
+            if let Some(uploaded) = report.dropbox_uploaded {
+                println!("Subido a Dropbox: {uploaded}");
+                println!(
+                    "Backups antiguos eliminados en Dropbox: {}",
+                    report.dropbox_pruned.len()
+                );
+            }
             println!("Optimización ejecutada: {}", report.optimized);
             println!("Logs eliminados: {}", report.deleted_logs);
             println!("Sesiones eliminadas: {}", report.deleted_sessions);
@@ -345,6 +379,13 @@ fn run(cli: Cli) -> Result<(), CliError> {
                     Some(email) => println!("Conexión correcta: {email}"),
                     None => println!("Conexión correcta."),
                 },
+                DropboxCommand::Prune { folder, days } => {
+                    let deleted = client.prune_folder(&folder, days, None)?;
+                    println!("Backups eliminados en Dropbox: {}", deleted.len());
+                    for name in deleted {
+                        println!("- {name}");
+                    }
+                }
             }
         }
         Command::Db { command } => match command {
@@ -401,10 +442,15 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 }
             }
             DbCommand::PythonCompat => {
-                let summary = loan_cli::db::reconcile_for_python(&cli.database)?;
+                let summary =
+                    loan_cli::db::reconcile_for_python(&cli.database, cli.secret_key.as_deref())?;
                 println!(
-                    "Preparado para Python: {} abono(s) y {} condonación(es) reubicados.",
-                    summary.payments, summary.condonations
+                    "Preparado para Python: {} abono(s), {} condonación(es), \
+                     {} contraseña(s) y {} secreto(s) 2FA reconciliados.",
+                    summary.payments,
+                    summary.condonations,
+                    summary.password_hashes,
+                    summary.totp_secrets
                 );
             }
         },

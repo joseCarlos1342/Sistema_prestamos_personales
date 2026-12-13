@@ -239,3 +239,37 @@ pub fn render_template<T: Serialize>(
         ))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_template_and_compile_errors_are_reported() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 12).unwrap();
+        let err = render_template("/no-existe.typ", &serde_json::json!({}), today).unwrap_err();
+        assert!(err.to_string().contains("desconocida"), "{err}");
+
+        // Plantilla válida con estructura JSON incompatible produce error formateado con ubicación.
+        let err = render_template("/activity.typ", &serde_json::json!({"invalido": 1}), today)
+            .unwrap_err();
+        assert!(err.to_string().contains("Error al componer"), "{err}");
+
+        // Cobertura directa de World::today, source NotFound y file NotFound.
+        let rt = runtime();
+        let world = DocumentWorld {
+            rt,
+            main: rt.template_ids["/activity.typ"],
+            data: Bytes::from_string("{}".to_string()),
+            today,
+        };
+        let dt = world.today(None).unwrap();
+        assert_eq!(
+            (dt.year(), dt.month(), dt.day()),
+            (Some(2026), Some(12), Some(12))
+        );
+        let missing = file_id("/inexistente.typ");
+        assert!(world.source(missing).is_err());
+        assert!(world.file(missing).is_err());
+    }
+}

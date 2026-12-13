@@ -55,6 +55,15 @@ pub fn encrypt_secret(secret: &str, secret_key: &str) -> String {
     format!("v2:{}:{}", hex::encode(salt), token)
 }
 
+/// Cifra un secreto TOTP con el esquema Fernet heredado del sistema Python
+/// (`secret_key[:32]` rellenada con ceros). Usado únicamente para reconciliar
+/// secretos `v2:` durante un rollback controlado (`db python-compat`, RB-03).
+pub fn encrypt_legacy_secret(secret: &str, secret_key: &str) -> String {
+    Fernet::new(&legacy_key(secret_key))
+        .expect("clave Fernet heredada válida")
+        .encrypt(secret.as_bytes())
+}
+
 /// Descifra un secreto TOTP aceptando v2, el formato heredado y valores en
 /// claro (migración histórica). Devuelve `None` si no puede.
 pub fn decrypt_secret(stored: &str, secret_key: &str) -> Option<String> {
@@ -178,9 +187,10 @@ mod tests {
     fn legacy_fernet_secrets_are_decrypted() {
         // Simula un secreto cifrado por el sistema Python original.
         let secret = generate_secret();
-        let fernet = Fernet::new(&legacy_key(KEY)).unwrap();
-        let legacy = fernet.encrypt(secret.as_bytes());
+        let legacy = encrypt_legacy_secret(&secret, KEY);
+        assert!(!legacy.starts_with("v2:"));
         assert_eq!(decrypt_secret(&legacy, KEY).unwrap(), secret);
+        assert!(decrypt_secret(&legacy, "otra-clave").is_none());
     }
 
     #[test]

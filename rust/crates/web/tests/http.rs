@@ -5526,3 +5526,446 @@ async fn pdf_samples_are_valid_and_optionally_saved() {
         );
     }
 }
+
+#[tokio::test]
+async fn closure_block2_security_2fa_bcrypt_and_offline_user_binding() {
+    let (router, state) = app();
+
+    // OFF-02: /login no expone data-user-id; páginas autenticadas sí, distinto por usuario.
+    let login_html = body_text(
+        send(
+            &router,
+            Request::builder()
+                .uri("/login")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await,
+    )
+    .await;
+    assert!(!login_html.contains("data-user-id="));
+
+    // Crear segundo usuario (coste bcrypt 5 frente al configurado 4) para probar PAS-01 y OFF-02.
+    let cost5_hash = loan_web::password::hash_password("ClaveCostoCinco2026!", 5).unwrap();
+    let second_id = {
+        let db = state.db.lock().unwrap();
+        let repo = UserRepository::new(db.connection());
+        let id = repo.create("cost5user", &cost5_hash).unwrap();
+        // PAS-01: effective_dummy_cost sube al máximo presente en BD (5).
+        assert_eq!(
+            loan_web::password::effective_dummy_cost(db.connection(), state.config.bcrypt_cost),
+            5
+        );
+        id
+    };
+
+    // Iniciar sesión como cost5user -> rehash transparente al coste configurado (4).
+    let resp = send(
+        &router,
+        post_form(
+            "/login",
+            "username=cost5user&password=ClaveCostoCinco2026!",
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    let cookie_b = session_cookie(&resp).unwrap();
+    {
+        let db = state.db.lock().unwrap();
+        let stored_hash: String = db
+            .connection()
+            .query_row(
+                "SELECT password_hash FROM usuarios WHERE id = ?1",
+                [second_id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            loan_web::password::bcrypt_cost_of(&stored_hash),
+            Some(state.config.bcrypt_cost),
+            "el login debe rehashear transparentemente al coste configurado"
+        );
+    }
+
+    // Dos sesiones del admin para verificar PAS-04 (revocación al activar 2FA) y OFF-02.
+    let cookie_a1 = login_cookie(&router).await;
+    let cookie_a2 = login_cookie(&router).await;
+    let html_a = body_text(send(&router, get_with_cookie("/", &cookie_a1)).await).await;
+    let html_b = body_text(send(&router, get_with_cookie("/", &cookie_b)).await).await;
+    let tag_a = html_a
+        .split("data-user-id=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .expect("página autenticada A debe incluir data-user-id");
+    let tag_b = html_b
+        .split("data-user-id=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .expect("página autenticada B debe incluir data-user-id");
+    assert_eq!(tag_a.len(), 16);
+    assert_ne!(tag_a, tag_b);
+
+    // Activar 2FA en sesión a1 -> sesión a2 queda revocada (PAS-04).
+    let start_resp = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/iniciar",
+            "password=clave123456789",
+            Some(&cookie_a1),
+        ),
+    )
+    .await;
+    assert_eq!(start_resp.status(), StatusCode::OK);
+    let setup_html = body_text(start_resp).await;
+    let secret = setup_html
+        .split("<code class=\"mono\">")
+        .nth(1)
+        .and_then(|s| s.split("</code>").next())
+        .unwrap()
+        .trim()
+        .to_string();
+    let now_unix = state.now().and_utc().timestamp();
+    let raw_secret = loan_domain::totp::decode_secret(&secret).unwrap();
+    let totp_code = loan_domain::totp::totp(&raw_secret, now_unix).unwrap();
+    let confirm_resp = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/confirmar",
+            &format!("code={totp_code}"),
+            Some(&cookie_a1),
+        ),
+    )
+    .await;
+    assert_eq!(confirm_resp.status(), StatusCode::SEE_OTHER);
+
+    // Sesión a2 fue revocada al confirmar 2FA; sesión a1 sigue activa.
+    let check_a2 = send(&router, get_with_cookie("/", &cookie_a2)).await;
+    assert_eq!(check_a2.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        send(&router, get_with_cookie("/", &cookie_a1))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    // TST-11-RES: /login/2fa acepta código TOTP con espacios externos (" 123456 ").
+    let login_2fa_resp = send(
+        &router,
+        post_form("/login", "username=admin&password=clave123456789", None),
+    )
+    .await;
+    assert_eq!(login_2fa_resp.status(), StatusCode::SEE_OTHER);
+    let pending_cookie = login_2fa_resp
+        .headers()
+        .get_all(axum::http::header::SET_COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find_map(|s| {
+            s.split(';')
+                .next()
+                .filter(|p| p.starts_with("pending_2fa="))
+        })
+        .expect("debe emitir cookie pending_2fa")
+        .to_string();
+    let next_totp = loan_domain::totp::totp(&raw_secret, now_unix + 30).unwrap();
+    let padded_resp = send(
+        &router,
+        post_form(
+            "/login/2fa",
+            &format!("code=+{next_totp}+"),
+            Some(&pending_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(
+        padded_resp.status(),
+        StatusCode::SEE_OTHER,
+        "/login/2fa debe aceptar TOTP con espacios externos"
+    );
+
+    // TST-11-RES: anti-replay en /cuenta/2fa/desactivar rechaza el mismo código TOTP ya consumido.
+    let replay_resp = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/desactivar",
+            &format!("password=clave123456789&code={totp_code}"),
+            Some(&cookie_a1),
+        ),
+    )
+    .await;
+    assert_eq!(replay_resp.status(), StatusCode::BAD_REQUEST);
+    assert!(body_text(replay_resp).await.contains("ya fue utilizado"));
+
+    // TST-11-RES: código de respaldo de 10 caracteres con 6 dígitos ('234567ABCD') es aceptado al desactivar.
+    let six_digit_backup = "234567ABCD";
+    let backup_hash = loan_web::password::hash_password(six_digit_backup, 4).unwrap();
+    {
+        let db = state.db.lock().unwrap();
+        let json_hashes = loan_web::two_factor::hashes_to_json(&[backup_hash]);
+        UserRepository::new(db.connection())
+            .set_backup_codes(1, &json_hashes)
+            .unwrap();
+    }
+    let disable_resp = send(
+        &router,
+        post_form(
+            "/cuenta/2fa/desactivar",
+            &format!("password=clave123456789&code={six_digit_backup}"),
+            Some(&cookie_a1),
+        ),
+    )
+    .await;
+    assert_eq!(
+        disable_resp.status(),
+        StatusCode::SEE_OTHER,
+        "código de respaldo con 6 dígitos debe desactivar 2FA"
+    );
+
+    // PAS-04-RES y PAS-03-COV: superar 10 intentos en /cuenta/2fa/iniciar devuelve 429 y audita.
+    let fresh_cookie = login_cookie(&router).await;
+    let mut saw_429 = false;
+    for _ in 0..12 {
+        let r = send(
+            &router,
+            post_form(
+                "/cuenta/2fa/iniciar",
+                "password=incorrecta",
+                Some(&fresh_cookie),
+            ),
+        )
+        .await;
+        if r.status() == StatusCode::TOO_MANY_REQUESTS {
+            saw_429 = true;
+            break;
+        }
+    }
+    assert!(saw_429, "debe disparar 429 Too Many Requests");
+    {
+        let db = state.db.lock().unwrap();
+        let count: i64 = db
+            .connection()
+            .query_row(
+                "SELECT COUNT(*) FROM security_logs WHERE action = '2fa_manage_rate_limited'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(count >= 1, "debe auditar 2fa_manage_rate_limited");
+    }
+
+    // TST-11-RES: is_totp_format con espacios y /login/2fa con código con espacios.
+    assert!(loan_web::auth::is_totp_format(" 123456 "));
+    assert!(!loan_web::auth::is_totp_format("234567ABCD"));
+    assert!(!loan_web::auth::is_totp_format("12345"));
+
+    // FIN-03-RES: /refinanciamiento/simular muestra explícitamente Interés de mora.
+    {
+        let db = state.db.lock().unwrap();
+        loan_storage::loan_repo::LoanRepository::new(db.connection())
+            .create(&loan_storage::loan_repo::NewLoan {
+                client_name: "Mora Web".into(),
+                principal: loan_domain::money::Money::parse("10000").unwrap(),
+                monthly_rate: loan_domain::money::Rate::new(rust_decimal::Decimal::new(5, 2)),
+                start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+                notes: String::new(),
+                installments: Some(2),
+                frequency: loan_domain::entities::Frequency::Monthly,
+                due_date: None,
+                status: loan_domain::entities::LoanStatus::Active,
+            })
+            .unwrap();
+    }
+    let sim_resp = send(
+        &router,
+        post_form(
+            "/refinanciamiento/simular",
+            "cliente=Mora+Web&prestamo_id=1&tasa=3&cuotas=6&frecuencia=mensual&capital_adicional=0&incluir_intereses=1",
+            Some(&fresh_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(sim_resp.status(), StatusCode::OK);
+    let sim_html = body_text(sim_resp).await;
+    assert!(sim_html.contains("Interés de mora"), "{sim_html}");
+}
+
+#[tokio::test]
+async fn closure_block3_p3_a11y_sw_hash_and_export_activity_filters() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+
+    // A11Y-01: formulario /login con error asocia aria-invalid="true" y aria-describedby="form-error".
+    let bad_login = send(
+        &router,
+        post_form("/login", "username=admin&password=mala", None),
+    )
+    .await;
+    assert_eq!(bad_login.status(), StatusCode::UNAUTHORIZED);
+    let bad_html = body_text(bad_login).await;
+    assert!(bad_html.contains("id=\"form-error\""));
+    assert!(bad_html.contains("aria-invalid=\"true\""));
+    assert!(bad_html.contains("aria-describedby=\"form-error\""));
+
+    // SEC-06-UI: /cuenta/password y /admin/usuarios indican 12–72 caracteres.
+    let pw_html =
+        body_text(send(&router, get_with_cookie("/cuenta/password", &cookie)).await).await;
+    assert!(pw_html.contains("minlength=\"12\" maxlength=\"72\""));
+    let users_html =
+        body_text(send(&router, get_with_cookie("/admin/usuarios", &cookie)).await).await;
+    assert!(users_html.contains("minlength=\"12\" maxlength=\"72\""));
+
+    // UI-01: /sw.js genera CACHE_VERSION con versión y hash (sin placeholder).
+    let sw_resp = send(
+        &router,
+        Request::builder()
+            .uri("/sw.js")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(sw_resp.status(), StatusCode::OK);
+    let sw_body = body_text(sw_resp).await;
+    assert!(!sw_body.contains("__SW_CACHE_VERSION__"));
+    assert!(sw_body.contains("loan-shell-v"));
+
+    // COV-01: export_pages.rs (actividad con refinanciamiento, consolidación, filtros válidos e inválidos + calendario).
+    let today = state.today();
+    let l1 = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=Actividad+Test&monto=2000&interes=3&fecha=2024-01-01&cuotas=6",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(l1.status(), StatusCode::SEE_OTHER);
+    let l2 = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=Actividad+Test&monto=1500&interes=3&fecha=2024-02-01&cuotas=6",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(l2.status(), StatusCode::SEE_OTHER);
+    let l3 = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=Actividad+Test&monto=1000&interes=3&fecha=2024-03-01&cuotas=6",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(l3.status(), StatusCode::SEE_OTHER);
+
+    // Registrar abono con mora en préstamo #1 y verificar nota automática FIN-01-NOTE.
+    let pay_resp = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos",
+            &format!("monto=50&fecha={today}&observaciones="),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(pay_resp.status(), StatusCode::OK);
+    let confirm_html = body_text(pay_resp).await;
+    let idemp = confirm_html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .unwrap()
+        .to_string();
+    let done_pay = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=50&fecha={today}&observaciones=&idempotency_key={idemp}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(done_pay.status(), StatusCode::SEE_OTHER);
+    {
+        let db = state.db.lock().unwrap();
+        let note: String = db
+            .connection()
+            .query_row(
+                "SELECT observaciones FROM abonos ORDER BY id DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(
+            note.contains("Mora $"),
+            "nota automática debe incluir mora: {note}"
+        );
+    }
+
+    // Refinanciar préstamo #1 y consolidar préstamos #2 y #3.
+    let ref_resp = send(
+        &router,
+        post_form(
+            "/refinanciamiento/ejecutar",
+            "cliente=Actividad+Test&prestamo_id=1&tasa=2.5&cuotas=6&frecuencia=mensual&capital_adicional=100&incluir_intereses=1",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(ref_resp.status(), StatusCode::SEE_OTHER);
+    let cons_resp = send(
+        &router,
+        post_form(
+            "/consolidacion/ejecutar",
+            "cliente=Actividad+Test&ids=2,3&tasa=2.5&cuotas=6&frecuencia=mensual&incluir_intereses=1",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(cons_resp.status(), StatusCode::SEE_OTHER);
+
+    // Filtros inválidos en /exportar/actividad.pdf -> 400/422 error de negocio.
+    let bad_date = send(
+        &router,
+        get_with_cookie("/exportar/actividad.pdf?desde=no-es-fecha", &cookie),
+    )
+    .await;
+    assert_eq!(bad_date.status(), StatusCode::BAD_REQUEST);
+    let inverted = send(
+        &router,
+        get_with_cookie(
+            "/exportar/actividad.pdf?desde=2026-12-31&hasta=2024-01-01",
+            &cookie,
+        ),
+    )
+    .await;
+    assert_eq!(inverted.status(), StatusCode::BAD_REQUEST);
+
+    // Rango válido con refinanciamiento, consolidación y abonos (y rango estrecho que excluye fechas).
+    let act_pdf = pdf_request(
+        &router,
+        get_with_cookie(
+            &format!("/exportar/actividad.pdf?desde=2024-01-15&hasta={today}"),
+            &cookie,
+        ),
+    )
+    .await;
+    assert!(act_pdf.starts_with(b"%PDF"));
+    let act_narrow = pdf_request(
+        &router,
+        get_with_cookie(
+            "/exportar/actividad.pdf?desde=2024-01-01&hasta=2024-01-31",
+            &cookie,
+        ),
+    )
+    .await;
+    assert!(act_narrow.starts_with(b"%PDF"));
+
+    // Calendario PDF con horizonte personalizado.
+    let cal_pdf = pdf_request(&router, get_with_cookie("/calendario.pdf?dias=60", &cookie)).await;
+    assert!(cal_pdf.starts_with(b"%PDF"));
+}

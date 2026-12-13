@@ -128,6 +128,7 @@ pub struct RegisterStart {
 pub async fn register_start(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
+    ConnectInfo(address): ConnectInfo<SocketAddr>,
     Json(form): Json<RegisterStart>,
 ) -> Result<Response, WebError> {
     let Some(webauthn) = state.webauthn.clone() else {
@@ -137,7 +138,11 @@ pub async fn register_start(
         ));
     };
     let user_id = user.user_id;
+    let now = state.now();
+    let config = state.config.clone();
+    let rate_ip = address.ip().to_string();
     let stored: Option<String> = with_db(&state, move |db| {
+        crate::routes::account_pages::consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let value = db
             .connection()
             .query_row(
@@ -251,6 +256,7 @@ pub async fn register_complete(
         form.name.trim().to_string()
     };
     let ip = address.ip().to_string();
+    let session_id = user.session_id;
     let user_agent = headers
         .get(axum::http::header::USER_AGENT)
         .and_then(|value| value.to_str().ok())
@@ -271,6 +277,8 @@ pub async fn register_complete(
                 other => Err(other.into()),
             };
         }
+        // Revoca el resto de sesiones activas al registrar una huella (PAS-04).
+        repo.revoke_other_sessions(user_id, session_id)?;
         crate::audit::record(
             conn,
             crate::audit::actions::PASSKEY_ADDED,
@@ -309,7 +317,11 @@ pub async fn delete(
     Form(form): Form<DeletePasskeyForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
+    let now = state.now();
+    let config = state.config.clone();
+    let rate_ip = address.ip().to_string();
     let stored: Option<String> = with_db(&state, move |db| {
+        crate::routes::account_pages::consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let value = db
             .connection()
             .query_row(
@@ -330,7 +342,6 @@ pub async fn delete(
             "La contraseña no es correcta.",
         ));
     }
-    let now = state.now();
     let ip = address.ip().to_string();
     let user_agent = headers
         .get(axum::http::header::USER_AGENT)

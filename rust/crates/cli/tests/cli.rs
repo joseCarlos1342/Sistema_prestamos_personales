@@ -492,6 +492,79 @@ fn dropbox_upload_and_verify_from_the_binary() {
     assert!(text(&output).contains("Conexión correcta: ana@example.com"));
     handle.join().unwrap();
 
+    // Purga remota en Dropbox desde el binario.
+    let (base, handle) = mock_server(vec![
+        ("200 OK", r#"{"access_token":"abc"}"#),
+        (
+            "200 OK",
+            r#"{"entries":[
+                {".tag":"file","name":"secure_backup_20200101_000000.db.enc","path_display":"/backups/rust/secure_backup_20200101_000000.db.enc","server_modified":"2020-01-01T00:00:00Z"}
+            ],"cursor":"c","has_more":false}"#,
+        ),
+        (
+            "200 OK",
+            r#"{"metadata":{"name":"secure_backup_20200101_000000.db.enc"}}"#,
+        ),
+    ]);
+    let output = run(&base, &["dropbox", "prune", "--days", "15"], None);
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(
+        text(&output).contains("Backups eliminados en Dropbox: 1"),
+        "{}",
+        text(&output)
+    );
+    handle.join().unwrap();
+
+    // Mantenimiento integrado con Dropbox (crea local + sube + purga >15 días).
+    let (base, handle) = mock_server(vec![
+        ("200 OK", r#"{"access_token":"abc"}"#),
+        ("200 OK", r#"{"name":"secure_backup_nuevo.db.enc"}"#),
+        ("200 OK", r#"{"access_token":"abc"}"#),
+        (
+            "200 OK",
+            r#"{"entries":[
+                {".tag":"file","name":"secure_backup_20200101_000000.db.enc","path_display":"/backups/rust/secure_backup_20200101_000000.db.enc","server_modified":"2020-01-01T00:00:00Z"}
+            ],"cursor":"c","has_more":false}"#,
+        ),
+        (
+            "200 OK",
+            r#"{"metadata":{"name":"secure_backup_20200101_000000.db.enc"}}"#,
+        ),
+    ]);
+    let output = Command::new(env!("CARGO_BIN_EXE_loan-cli"))
+        .arg("--database")
+        .arg(&db)
+        .arg("--backup-dir")
+        .arg(dir.path().join("backups_dropbox"))
+        .arg("--secret-key")
+        .arg("clave-de-pruebas-suficientemente-larga")
+        .args([
+            "maintenance",
+            "--backup-retention-days",
+            "15",
+            "--dropbox",
+            "--dropbox-folder",
+            "/backups/rust",
+        ])
+        .env("DROPBOX_APP_KEY", "key")
+        .env("DROPBOX_APP_SECRET", "secret")
+        .env("DROPBOX_REFRESH_TOKEN", "refresh")
+        .env("DROPBOX_API_BASE", &base)
+        .env("DROPBOX_CONTENT_BASE", &base)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", text(&output));
+    let out = text(&output);
+    assert!(
+        out.contains("Subido a Dropbox: secure_backup_nuevo.db.enc"),
+        "{out}"
+    );
+    assert!(
+        out.contains("Backups antiguos eliminados en Dropbox: 1"),
+        "{out}"
+    );
+    handle.join().unwrap();
+
     // Cuenta sin correo.
     let (base, handle) = mock_server(vec![
         ("200 OK", r#"{"access_token":"abc"}"#),
@@ -726,6 +799,7 @@ fn audit_chain_rollback_and_admin_commands_from_the_binary() {
     let output = cli(&db, &["db", "python-compat"]);
     assert!(output.status.success(), "{}", text(&output));
     assert!(text(&output).contains("1 abono(s)"), "{}", text(&output));
+    assert!(text(&output).contains("contraseña(s)"), "{}", text(&output));
 
     // Re-cifrado de 2FA: un secreto heredado en claro pasa a v2.
     {
@@ -740,6 +814,19 @@ fn audit_chain_rollback_and_admin_commands_from_the_binary() {
     assert!(output.status.success(), "{}", text(&output));
     assert!(
         text(&output).contains("re-cifrados: 1"),
+        "{}",
+        text(&output)
+    );
+
+    // Con secretos v2:, python-compat exige SECRET_KEY y los reconvierte a Fernet heredado.
+    let output = cli(&db, &["db", "python-compat"]);
+    assert!(!output.status.success(), "{}", text(&output));
+    assert!(text(&output).contains("SECRET_KEY"), "{}", text(&output));
+
+    let output = cli(&db, &["--secret-key", SECRET, "db", "python-compat"]);
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(
+        text(&output).contains("1 secreto(s) 2FA reconciliados"),
         "{}",
         text(&output)
     );

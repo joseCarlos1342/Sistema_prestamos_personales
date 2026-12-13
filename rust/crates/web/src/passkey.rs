@@ -205,4 +205,65 @@ mod tests {
         assert_eq!(safe_next(Some("/\\evil")), "/");
         assert_eq!(safe_next(None), "/");
     }
+
+    #[test]
+    fn webauthn_builder_cookies_and_discard() {
+        let mut cfg = WebConfig {
+            environment: Environment::Development,
+            bind_address: "127.0.0.1:0".into(),
+            database_path: std::path::PathBuf::from(":memory:"),
+            secret_key: "clave-de-pruebas-suficientemente-larga".into(),
+            cookie_secure: false,
+            session_idle_minutes: 60,
+            session_absolute_hours: 12,
+            remember_days: 30,
+            login_max_attempts: 3,
+            login_window_minutes: 15,
+            max_failed_attempts: 2,
+            lockout_minutes: 30,
+            bcrypt_cost: 4,
+            static_dir: std::path::PathBuf::from("static"),
+            require_2fa: false,
+            backup_dir: std::path::PathBuf::from("secure_backups"),
+            backup_key: None,
+            onesignal_app_id: None,
+            webauthn_origin: None,
+            webauthn_rp_id: None,
+            passkey_lock_minutes: 15,
+        };
+        assert!(build_webauthn(&cfg).is_none());
+
+        cfg.webauthn_origin = Some("not a url".into());
+        assert!(build_webauthn(&cfg).is_none());
+
+        cfg.webauthn_origin = Some("https://prestamos.example.com".into());
+        cfg.webauthn_rp_id = Some(String::new());
+        assert!(build_webauthn(&cfg).is_none());
+
+        cfg.webauthn_rp_id = None;
+        cfg.environment = Environment::Development;
+        assert!(build_webauthn(&cfg).is_some());
+
+        cfg.environment = Environment::Production;
+        cfg.cookie_secure = true;
+        assert!(build_webauthn(&cfg).is_some());
+
+        let c_sec = challenge_cookie(&cfg, "tok123");
+        assert!(c_sec.contains("tok123") && c_sec.contains("; Secure"));
+        let clr_sec = clear_challenge_cookie(&cfg);
+        assert!(clr_sec.contains("Max-Age=0") && clr_sec.contains("; Secure"));
+
+        cfg.cookie_secure = false;
+        assert!(!challenge_cookie(&cfg, "tok123").contains("; Secure"));
+        assert!(!clear_challenge_cookie(&cfg).contains("; Secure"));
+
+        let store = ChallengeStore::new();
+        let token = store.insert(
+            1,
+            PendingState::Registration(webauthn_registration_state()),
+            now(),
+        );
+        store.discard(&token);
+        assert!(store.take(&token, 1, now()).is_none());
+    }
 }

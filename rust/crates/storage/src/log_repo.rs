@@ -51,7 +51,9 @@ impl<'a> LogRepository<'a> {
                                 || '|' || COALESCE(?4,'')))",
             params![now, action, detail, data_json, previous],
         )?;
-        Ok(self.conn.last_insert_rowid())
+        let id = self.conn.last_insert_rowid();
+        crate::db::update_audit_checkpoint(self.conn, "logs")?;
+        Ok(id)
     }
 
     /// Entradas recientes, opcionalmente filtradas por acción.
@@ -96,6 +98,9 @@ impl<'a> LogRepository<'a> {
             "DELETE FROM logs WHERE date(fecha) < date(?1)",
             [cutoff.to_string()],
         )?;
+        if deleted > 0 {
+            crate::db::update_audit_checkpoint(self.conn, "logs")?;
+        }
         Ok(deleted)
     }
 

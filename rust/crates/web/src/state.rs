@@ -42,9 +42,11 @@ impl AppState {
             },
         );
         let webauthn = crate::passkey::build_webauthn(&config).map(std::sync::Arc::new);
-        // Precalienta el hash señuelo al coste configurado: el login no debe
-        // hashear dentro del lock de la BD (SEC-R-01 / REV-M14).
-        let _ = crate::password::dummy_hash(config.bcrypt_cost);
+        // Precalienta el hash señuelo al coste efectivo (máximo entre el
+        // configurado y el detectado en `usuarios`): el login no debe hashear
+        // dentro del lock de la BD ni filtrar por diferencia de coste (PAS-01).
+        let dummy_cost = crate::password::effective_dummy_cost(db.connection(), config.bcrypt_cost);
+        let _ = crate::password::dummy_hash(dummy_cost);
         if webauthn.is_none() {
             tracing::warn!(
                 "WEBAUTHN_ORIGIN no configurado o inválido: acceso con huella deshabilitado"

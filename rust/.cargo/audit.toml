@@ -1,15 +1,15 @@
 # Configuración de cargo audit.
-# Cada ignorado queda justificado aquí y en rust/SECURITY_AUDIT.md.
+# Cada ignorado queda justificado aquí y en rust/deny.toml.
 
 [advisories]
 ignore = [
     # chrono unmaintained (no vulnerable). Plan: migrar a `time`.
     "RUSTSEC-2026-0543",
-    # lopdf stack overflow al PARSEAR PDFs anidados maliciosos. La app solo
-    # escribe PDFs; el parseo solo ocurre en pruebas sobre nuestra salida.
-    # Plan: sustituir genpdf/printpdf por un backend mantenido.
-    "RUSTSEC-2026-0187",
-    # adler unmaintained (dependencia transitiva de printpdf 0.3 vía tiff).
-    # No se usa para entradas no confiables. Plan: ídem.
-    "RUSTSEC-2025-0056",
+    # quick-xml 0.38.4 (DoS al parsear XML no confiable con miles de atributos o
+    # namespaces): dependencia transitiva de `typst 0.15` vía `citationberg 0.7`.
+    # En este sistema Typst solo compila plantillas `.typ` estáticas embebidas
+    # con datos JSON propios; nunca parsea XML, CSL ni SVG de usuarios.
+    # Excepción temporal hasta que `typst`/`citationberg` actualice a quick-xml >= 0.41.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
 ]

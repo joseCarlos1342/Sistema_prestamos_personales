@@ -18,13 +18,18 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import puppeteer from "puppeteer";
 
-// axe-core es opcional: si no está disponible se omite la auditoría
-// automática de accesibilidad (el resto de comprobaciones sigue).
+// axe-core es obligatorio por defecto para auditoría de accesibilidad (A11Y-03).
+// Solo puede omitirse explícitamente con ALLOW_NO_AXE=1 en entornos sin npm.
 let axeSource = null;
 try {
   axeSource = createRequire(import.meta.url)("axe-core").source;
 } catch {
-  console.warn("axe-core no disponible: se omite la auditoría de accesibilidad");
+  if (process.env.ALLOW_NO_AXE === "1") {
+    console.warn("axe-core no disponible (ALLOW_NO_AXE=1): se omite la auditoría axe");
+  } else {
+    console.error("axe-core es obligatorio para la auditoría de accesibilidad (instala axe-core o usa ALLOW_NO_AXE=1).");
+    process.exit(1);
+  }
 }
 
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:18082";

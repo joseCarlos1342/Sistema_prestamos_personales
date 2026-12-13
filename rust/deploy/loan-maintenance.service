@@ -1,6 +1,7 @@
 [Unit]
-Description=Mantenimiento diario: backup cifrado y limpieza del sistema de préstamos
+Description=Mantenimiento periódico: backup cifrado (local + Dropbox) y retención 15 días
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot
@@ -8,7 +9,7 @@ User=loan
 Group=loan
 UMask=0077
 EnvironmentFile=/etc/loan/loan.env
-ExecStart=/opt/loan/bin/loan-cli --database /var/lib/loan/database.sqlite --backup-dir /var/backups/loan maintenance --backup-retention-days 30 --logs-retention-days 90
+ExecStart=/opt/loan/bin/loan-cli --database /var/lib/loan/database.sqlite --backup-dir /var/backups/loan maintenance --backup-retention-days 15 --logs-retention-days 90 --dropbox
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

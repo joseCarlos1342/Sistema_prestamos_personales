@@ -17,6 +17,7 @@ pub struct RefinancingProposal {
     pub generated_at: String,
     pub capital: Money,
     pub interest: Money,
+    pub late_interest: Money,
     pub total_pending: Money,
     pub additional: Money,
     pub new_total: Money,
@@ -171,8 +172,7 @@ pub fn render_proposal(document: &RefinancingProposal) -> Result<Vec<u8>, crate:
         ),
     };
 
-    let late_interest =
-        (document.total_pending - document.capital - document.interest).max(Money::ZERO);
+    let late_interest = document.late_interest;
 
     let mut before_items = vec![
         PairItem {
@@ -446,6 +446,7 @@ mod tests {
             generated_at: "2026-12-12 10:00".into(),
             capital: Money::parse("500000").unwrap(),
             interest: Money::parse("45000").unwrap(),
+            late_interest: Money::ZERO,
             total_pending: Money::parse("545000").unwrap(),
             additional: Money::parse("100000").unwrap(),
             new_total: Money::parse("645000").unwrap(),
@@ -477,6 +478,7 @@ mod tests {
             generated_at: "2026-12-11 10:00:00".into(),
             capital: money("1000"),
             interest: money("100"),
+            late_interest: money("20"),
             total_pending: money("1120"),
             additional: money("100"),
             new_total: money("1220"),

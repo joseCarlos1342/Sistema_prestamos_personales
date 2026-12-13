@@ -7,6 +7,7 @@ use chrono::{Local, Utc};
 use loan_storage::db::Database;
 
 use crate::backup::{BackupManager, CreatedBackup};
+use crate::dropbox::{DropboxClient, DropboxConfig, remote_backup_path};
 use crate::error::CliError;
 
 /// Opciones del mantenimiento.
@@ -16,12 +17,15 @@ pub struct MaintenanceOptions {
     pub backup_dir: PathBuf,
     pub secret_key: Option<String>,
     pub backup_key: Option<String>,
-    /// Días de retención de backups.
+    /// Días de retención de backups (local y Dropbox).
     pub backup_retention_days: i64,
     /// Ejecutar `PRAGMA optimize`/`ANALYZE` (puede bloquear con tráfico).
     pub optimize: bool,
     /// Días de retención de logs.
     pub logs_retention_days: i64,
+    /// Si es `Some`, sube el backup cifrado a esa carpeta de Dropbox y purga
+    /// las copias remotas más antiguas que `backup_retention_days`.
+    pub dropbox_folder: Option<String>,
 }
 
 /// Informe del mantenimiento.
@@ -29,6 +33,8 @@ pub struct MaintenanceOptions {
 pub struct MaintenanceReport {
     pub backup: Option<CreatedBackup>,
     pub pruned_backups: Vec<String>,
+    pub dropbox_uploaded: Option<String>,
+    pub dropbox_pruned: Vec<String>,
     pub optimized: bool,
     pub deleted_logs: usize,
     pub deleted_sessions: usize,
@@ -39,28 +45,44 @@ pub struct MaintenanceReport {
 pub fn run(options: &MaintenanceOptions) -> Result<MaintenanceReport, CliError> {
     let mut report = MaintenanceReport::default();
 
-    // 1. Backup cifrado + retención.
+    // 1. Backup cifrado + retención local.
     let manager = BackupManager::new(
         &options.database_path,
         &options.backup_dir,
         options.secret_key.as_deref(),
         options.backup_key.as_deref(),
     )?;
-    report.backup = Some(manager.create(true, 6)?);
+    let created = manager.create(true, 6)?;
     report.pruned_backups = manager.prune(options.backup_retention_days)?;
+
+    // 1b. Subida opcional del backup cifrado a Dropbox + purga remota.
+    if let Some(folder) = options.dropbox_folder.as_deref() {
+        let client = DropboxClient::new(DropboxConfig::from_env()?)?;
+        let remote = remote_backup_path(folder, &created.filename);
+        let uploaded = client.upload(&created.path, &remote)?;
+        let pruned_remote = client.prune_folder(
+            folder,
+            options.backup_retention_days,
+            Some(&created.filename),
+        )?;
+        report.dropbox_uploaded = Some(uploaded);
+        report.dropbox_pruned = pruned_remote;
+    }
+    report.backup = Some(created);
 
     // 2. Optimización opcional (ventana sin tráfico) y limpiezas.
     let db = Database::open(&options.database_path)?;
+    if let Some(secret) = options.secret_key.as_deref() {
+        db.set_audit_key_from_secret(secret);
+    }
     if options.optimize {
         db.connection().execute_batch("PRAGMA optimize; ANALYZE;")?;
         report.optimized = true;
     }
 
     let today = Local::now().date_naive();
-    let logs_deleted = db.connection().execute(
-        "DELETE FROM logs WHERE date(fecha) < date(?1)",
-        [today - chrono::Duration::days(options.logs_retention_days.max(0))],
-    )?;
+    let logs_deleted = loan_storage::log_repo::LogRepository::new(db.connection())
+        .cleanup_old(options.logs_retention_days, today)?;
     report.deleted_logs = logs_deleted;
 
     let now_text = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
@@ -131,6 +153,7 @@ mod tests {
             backup_retention_days: 30,
             optimize: true,
             logs_retention_days: 90,
+            dropbox_folder: None,
         };
         let report = run(&options).unwrap();
         assert!(report.backup.is_some());

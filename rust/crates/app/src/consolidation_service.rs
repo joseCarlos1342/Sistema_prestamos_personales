@@ -137,6 +137,7 @@ pub struct RefinanceSimulation {
     pub client_name: String,
     pub capital: Money,
     pub interest: Money,
+    pub late_interest: Money,
     pub total_pending: Money,
     pub additional: Money,
     pub new_total: Money,
@@ -301,7 +302,7 @@ impl ConsolidationService {
                 )
                 .value()
                     + if input.include_interest {
-                        detail.interest.value()
+                        detail.interest.value() + detail.late_interest.value()
                     } else {
                         Decimal::ZERO
                     }
@@ -488,7 +489,7 @@ impl ConsolidationService {
                             )
                             .value()
                                 + if input.include_interest {
-                                    detail.interest.value()
+                                    detail.interest.value() + detail.late_interest.value()
                                 } else {
                                     Decimal::ZERO
                                 }
@@ -779,6 +780,7 @@ impl RefinancingService {
             client_name: loan.client_name.clone(),
             capital: balance.capital_pending,
             interest: balance.current_interest,
+            late_interest: balance.late_interest,
             // Saldo informativo completo (con la mora clasificada); el
             // préstamo nuevo solo incorpora intereses si se piden.
             total_pending: balance.total(),
@@ -807,12 +809,10 @@ impl RefinancingService {
                 "El capital adicional no puede ser negativo".into(),
             ));
         }
-        // La simulación (solo lectura) se calcula antes de la transacción.
-        let simulation = Self::simulate(conn, input, today)?;
 
-        // La transacción es IMMEDIATE: el saldo se recalcula dentro para que
-        // ningún escritor concurrente pueda cambiarlo entre el cálculo y la
-        // inserción del asiento de liquidación.
+        // La transacción es IMMEDIATE: el saldo y el ahorro estimado se
+        // calculan íntegramente dentro para que ningún escritor concurrente
+        // pueda cambiar el estado entre la lectura y la liquidación (FIN-03).
         let tx = conn.unchecked_transaction()?;
         let result = (|| -> Result<RefinanceResult, AppError> {
             let (loan, balance) = balance_of(&tx, input.loan_id, today)?;
@@ -887,7 +887,27 @@ impl RefinancingService {
                 rusqlite::params![observation, input.loan_id],
             )?;
 
-            let simulation = simulation;
+            let mut current_cost = total_linear_plan(
+                loan.principal,
+                loan.monthly_rate,
+                balance.capital_pending,
+                loan.installments,
+                loan.frequency,
+            );
+            if input.include_interest {
+                current_cost += balance.current_interest + balance.late_interest;
+            }
+            let new_cost = total_linear_plan(
+                new_total,
+                Rate::new(new_rate),
+                new_total,
+                input.installments,
+                Frequency::from_db(&frequency),
+            );
+            let estimated_saving =
+                Money::new((current_cost.value() - new_cost.value()).max(Decimal::ZERO));
+            let rate_difference = loan.monthly_rate.value() - new_rate;
+
             tx.execute(
                 "INSERT INTO refinanciamientos (
                     prestamo_original_id, prestamo_refinanciado_id,
@@ -911,8 +931,8 @@ impl RefinancingService {
                     decimal_to_f64(new_rate),
                     input.installments.map(i64::from),
                     frequency,
-                    loan_storage::mappers::money_to_real(simulation.estimated_saving),
-                    decimal_to_f64(simulation.rate_difference),
+                    loan_storage::mappers::money_to_real(estimated_saving),
+                    decimal_to_f64(rate_difference),
                 ],
             )?;
 
@@ -1028,12 +1048,9 @@ impl RefinancingService {
                 |row| row.get(0),
             )?;
             if payments == 0 {
-                tx.execute(
-                    "DELETE FROM logs WHERE detalle LIKE ?1",
-                    [format!(
-                        "%Préstamo {original_id} refinanciado como {new_id}%"
-                    )],
-                )?;
+                // La tabla `logs` es append-only encadenada por HMAC (SEC-07):
+                // nunca borrar filas históricas; el asiento REFINANCIAMIENTO_DESHECHO
+                // deja constancia de la reversión.
                 tx.execute("DELETE FROM prestamos WHERE id = ?1", [new_id])?;
             } else {
                 tx.execute(

@@ -1,10 +1,13 @@
 //! PWA: manifest, service worker y página offline servidos desde el binario.
 
+use std::sync::OnceLock;
+
 use axum::Router;
 use axum::extract::State;
 use axum::http::header;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use sha2::{Digest, Sha256};
 
 use crate::error::WebError;
 use crate::state::AppState;
@@ -40,12 +43,26 @@ pub async fn manifest() -> Response {
     response
 }
 
+/// Versión de caché del Service Worker derivada de la versión del paquete y
+/// del contenido embebido de los activos principales (UI-01).
+fn service_worker_body() -> &'static str {
+    static BODY: OnceLock<String> = OnceLock::new();
+    BODY.get_or_init(|| {
+        let mut hasher = Sha256::new();
+        hasher.update(env!("CARGO_PKG_VERSION").as_bytes());
+        hasher.update(include_bytes!("../../static/sw.js"));
+        hasher.update(include_bytes!("../../static/js/app.js"));
+        hasher.update(include_bytes!("../../static/css/app.css"));
+        let digest = hasher.finalize();
+        let short = hex::encode(&digest[..6]);
+        let version = format!("loan-shell-v{}-{short}", env!("CARGO_PKG_VERSION"));
+        include_str!("../../static/sw.js").replace("__SW_CACHE_VERSION__", &version)
+    })
+}
+
 /// GET /sw.js (servido desde la raíz para tener scope global).
 pub async fn service_worker() -> Response {
-    let mut response = asset(
-        "text/javascript; charset=utf-8",
-        include_str!("../../static/sw.js"),
-    );
+    let mut response = asset("text/javascript; charset=utf-8", service_worker_body());
     response.headers_mut().insert(
         header::CACHE_CONTROL,
         header::HeaderValue::from_static("no-cache"),
