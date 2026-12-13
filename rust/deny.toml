@@ -6,12 +6,12 @@
 # Se mantiene temporalmente porque su semántica de fechas es equivalente a la
 # del sistema original (dateutil). Plan: migrar a `time` en una fase posterior.
 #
-# RUSTSEC-2026-0187 (lopdf, stack overflow al parsear PDFs anidados): llega de
-# printpdf 0.3 vía genpdf. La aplicación solo ESCRIBE PDFs; nunca parsea PDFs
-# de terceros en producción (el parseo ocurre únicamente en pruebas sobre
-# nuestra propia salida). Plan: sustituir genpdf/printpdf por un backend de
-# layout mantenido.
-ignore = ["RUSTSEC-2026-0543", "RUSTSEC-2026-0187"]
+# RUSTSEC-2026-0194 y RUSTSEC-2026-0195 (quick-xml 0.38, DoS al parsear XML no
+# confiable con miles de atributos/namespaces): llegan de forma transitiva desde
+# `typst` para sus capacidades de lectura de SVG/XML. En este sistema Typst solo
+# compila plantillas estáticas embebidas en el binario con datos JSON puros;
+# nunca parsea XML ni SVG proveniente de usuarios.
+ignore = ["RUSTSEC-2026-0543", "RUSTSEC-2026-0194", "RUSTSEC-2026-0195"]
 yanked = "warn"
 
 [licenses]

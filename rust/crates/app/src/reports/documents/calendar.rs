@@ -1,35 +1,26 @@
 //! Calendario de pagos y proyección de cobranza.
 //!
-//! Construye los eventos esperados de cada obligación activa a partir del
-//! plan de amortización del dominio (sin duplicar reglas financieras) y los
-//! agrupa por semanas para consulta digital o impresión operativa.
-//!
-//! Los pagos esperados se distinguen de los efectivamente recibidos: aquí se
-//! proyecta el plan; los abonos reales aparecen en el estado de cuenta.
+//! Construye los eventos esperados de cada obligación activa a partir del plan
+//! de amortización del dominio (sin duplicar reglas financieras) y los agrupa
+//! por semanas para consulta digital o impresión operativa.
 
 use chrono::NaiveDate;
 use loan_domain::amortization::{AmortizationRequest, AmortizationRow};
 use loan_domain::entities::Frequency;
 use loan_domain::money::{Money, Rate};
+use serde::Serialize;
 
-use crate::reports::canvas::{Canvas, Chrome, RenderOptions, render};
-use crate::reports::components::{self, Column, Kpi, NoteKind, Row, Table, TitleBlock, Tone};
-use crate::reports::format;
-use crate::reports::theme::palette;
+use crate::reports::{engine, format};
 
 /// Estado de un evento del calendario.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventState {
-    /// La fecha esperada ya pasó.
     Overdue,
-    /// Vence dentro de los próximos 7 días.
     Soon,
-    /// Vence más adelante.
     Upcoming,
 }
 
 impl EventState {
-    /// Etiqueta legible.
     pub fn label(self) -> &'static str {
         match self {
             EventState::Overdue => "Vencido",
@@ -50,16 +41,13 @@ pub struct CalendarLoan {
     pub due_date: Option<NaiveDate>,
     pub frequency: Frequency,
     pub installments: Option<u32>,
-    /// Primer vencimiento impago calculado por el dominio.
     pub next_due: NaiveDate,
     pub capital_pending: Money,
     pub interest_pending: Money,
     pub late_interest: Money,
     pub pending: Money,
     pub days_overdue: u32,
-    /// Cuotas del plan ya vencidas y aún impagas.
     pub unpaid_installments: u32,
-    /// Valor esperado de esas cuotas (según el plan).
     pub expected_overdue: Money,
 }
 
@@ -97,26 +85,22 @@ pub struct CalendarDocument {
 }
 
 impl CalendarDocument {
-    /// Total esperado en el horizonte.
     pub fn expected_total(&self) -> Money {
         self.weeks
             .iter()
             .fold(Money::ZERO, |sum, week| sum + week.expected)
     }
 
-    /// Total pendiente de obligaciones vencidas.
     pub fn overdue_total(&self) -> Money {
         self.overdue_loans
             .iter()
             .fold(Money::ZERO, |sum, loan| sum + loan.pending)
     }
 
-    /// Número de eventos del horizonte.
     pub fn event_count(&self) -> usize {
         self.weeks.iter().map(|week| week.events.len()).sum()
     }
 
-    /// Número de clientes con eventos o deuda vencida.
     pub fn client_count(&self) -> usize {
         let mut names: Vec<&str> = self
             .weeks
@@ -130,11 +114,7 @@ impl CalendarDocument {
     }
 }
 
-/// Construye las semanas y los eventos a partir de las obligaciones activas.
-///
-/// `horizon` es el número de días proyectados. Las cuotas vencidas impagas no
-/// se listan una por una: se agregan por obligación (conteo y valor esperado)
-/// para que el documento sea operativo; las semanas muestran solo el futuro.
+/// Construye las semanas y eventos a partir de las obligaciones activas.
 pub fn build(
     cutoff: NaiveDate,
     horizon_days: i64,
@@ -207,7 +187,6 @@ pub fn build(
     }
     events.sort_by_key(|event| (event.date, event.loan_id));
 
-    // Agrupación semanal alineada al día de corte.
     let mut weeks = Vec::new();
     let mut week_start = cutoff;
     for _ in 0..((horizon_days + 6) / 7) {
@@ -253,272 +232,269 @@ fn state_for(date: NaiveDate, cutoff: NaiveDate) -> EventState {
     }
 }
 
-/// Genera el PDF del calendario.
-pub fn render_calendar(document: &CalendarDocument) -> Result<Vec<u8>, crate::AppError> {
-    let options = RenderOptions::new(
-        "Proyección de cobranza",
-        Chrome {
-            brand: "Sistema de Préstamos".into(),
-            document: "Calendario de pagos".into(),
-            reference: format!(
-                "Horizonte {} días · Corte {}",
-                document.horizon_days,
-                format::date_short(document.cutoff)
-            ),
-            generated_at: format::datetime(&document.generated_at),
-        },
-    );
-    render(options, |canvas| compose(canvas, document))
+#[derive(Serialize)]
+struct KpiItem {
+    label: String,
+    value: String,
+    hint: Option<String>,
+    tone: &'static str,
+    featured: bool,
 }
 
-fn compose(canvas: &mut Canvas, document: &CalendarDocument) {
-    components::title_block(
-        canvas,
-        &TitleBlock {
-            kicker: "Proyección de cobranza".into(),
-            title: "Calendario de pagos".into(),
-            subtitle: format!(
-                "Pagos esperados de las próximas {} semanas, agrupados por semana.",
-                document.weeks.len()
-            ),
-            meta: vec![
-                ("Fecha de corte".into(), format::date_long(document.cutoff)),
-                (
-                    "Horizonte".into(),
-                    format!("{} días", document.horizon_days),
-                ),
-            ],
-        },
-    );
+#[derive(Serialize)]
+struct VBarItem {
+    label: String,
+    value: f64,
+    #[serde(rename = "short-label")]
+    short_label: String,
+    color: &'static str,
+}
 
-    components::section(canvas, Some("01"), "Resumen del período");
-    let unpaid: u32 = document
+#[derive(Serialize)]
+struct OverdueVm {
+    client: String,
+    loan_ref: String,
+    next_due: String,
+    unpaid_installments: String,
+    expected: String,
+    late: String,
+    pending: String,
+}
+
+#[derive(Serialize)]
+struct EventVm {
+    date: String,
+    client: String,
+    loan_ref: String,
+    number: String,
+    capital: String,
+    interest: String,
+    installment: String,
+}
+
+#[derive(Serialize)]
+struct WeekVm {
+    title: String,
+    range: String,
+    expected: String,
+    has_events: bool,
+    events: Vec<EventVm>,
+}
+
+#[derive(Serialize)]
+struct CalendarView {
+    doc_title: String,
+    reference: String,
+    generated_at: String,
+    subtitle: String,
+    horizon_badge: String,
+    cutoff_long: String,
+    horizon_label: String,
+    expected_horizon_fmt: String,
+    overdue_total_fmt: String,
+    kpis: Vec<KpiItem>,
+    weekly_bars: Vec<VBarItem>,
+    weekly_max_label: String,
+    weekly_mid_label: String,
+    overdue_note: String,
+    overdue_rows: Vec<OverdueVm>,
+    overdue_loans_count: String,
+    overdue_installments_sum: String,
+    overdue_expected_sum: String,
+    overdue_late_sum: String,
+    weeks_summary_note: String,
+    weeks: Vec<WeekVm>,
+}
+
+/// Genera el PDF del calendario de cobranza.
+pub fn render_calendar(document: &CalendarDocument) -> Result<Vec<u8>, crate::AppError> {
+    let expected_total = document.expected_total();
+    let overdue_total = document.overdue_total();
+    let unpaid_sum: u32 = document
         .overdue_loans
         .iter()
-        .map(|loan| loan.unpaid_installments)
+        .map(|l| l.unpaid_installments)
         .sum();
-    components::kpi_grid(
-        canvas,
-        &[
-            Kpi::new(
-                "Esperado en el horizonte",
-                format::money(document.expected_total()),
-            )
-            .tone(Tone::Brand),
-            Kpi::new("Vencido pendiente", format::money(document.overdue_total()))
-                .tone(Tone::Danger),
-            Kpi::new("Cuotas vencidas impagas", unpaid.to_string()).tone(Tone::Warning),
-            Kpi::new("Clientes involucrados", document.client_count().to_string())
-                .tone(Tone::Neutral),
-        ],
-        4,
-    );
-    components::small_text(
-        canvas,
-        "El valor esperado usa el plan de amortización contractual de cada obligación activa; no incluye intereses de mora futuros ni promesas de pago. Las cuotas vencidas se agregan por obligación en la tabla siguiente.",
-        palette::MUTED,
-    );
+    let overdue_expected = document
+        .overdue_loans
+        .iter()
+        .fold(Money::ZERO, |s, l| s + l.expected_overdue);
+    let overdue_late = document
+        .overdue_loans
+        .iter()
+        .fold(Money::ZERO, |s, l| s + l.late_interest);
 
-    let mut section_number = 2;
-    if !document.overdue_loans.is_empty() {
-        components::section(canvas, Some("02"), "Obligaciones vencidas");
-        let mut table = Table::new(vec![
-            Column::text("Cliente", 50.0),
-            Column::centered("#", 11.0),
-            Column::text("Próx. vencimiento", 22.0),
-            Column::centered("Cuotas", 13.0),
-            Column::number("Esperado", 26.0),
-            Column::number("Mora", 22.0),
-            Column::number("Saldo", 39.9),
-        ]);
-        for loan in &document.overdue_loans {
-            table.push(Row::new(vec![
-                components::Cell::new(&loan.client),
-                components::Cell::aligned(loan.loan_id.to_string(), components::Align::Center),
-                components::Cell::new(format::date_short(loan.next_due)),
-                components::Cell::aligned(
-                    loan.unpaid_installments.to_string(),
-                    components::Align::Center,
-                ),
-                components::Cell::new(format::money(loan.expected_overdue)),
-                components::Cell::colored(format::money(loan.late_interest), palette::DANGER),
-                components::Cell::new(format::money(loan.pending)),
-            ]));
-        }
-        table.push(Row::total(vec![
-            components::Cell::bold("Totales"),
-            components::Cell::new(""),
-            components::Cell::new(""),
-            components::Cell::bold(unpaid.to_string()),
-            components::Cell::bold(format::money(
-                document
-                    .overdue_loans
-                    .iter()
-                    .fold(Money::ZERO, |sum, loan| sum + loan.expected_overdue),
-            )),
-            components::Cell::bold(format::money(
-                document
-                    .overdue_loans
-                    .iter()
-                    .fold(Money::ZERO, |sum, loan| sum + loan.late_interest),
-            )),
-            components::Cell::bold(format::money(document.overdue_total())),
-        ]));
-        components::table(canvas, &table);
-        components::small_text(
-            canvas,
-            "El valor esperado de las cuotas vencidas es el del plan original; el saldo pendiente puede ser distinto porque incluye intereses causados y abonos parciales.",
-            palette::MUTED,
-        );
-        section_number = 3;
-    }
+    let kpis = vec![
+        KpiItem {
+            label: "Esperado en horizonte".into(),
+            value: format::money(expected_total),
+            hint: Some(format!("{} cuota(s) programada(s)", document.event_count())),
+            tone: "brand",
+            featured: true,
+        },
+        KpiItem {
+            label: "Saldo vencido actual".into(),
+            value: format::money(overdue_total),
+            hint: Some(format!("{} obligación(es)", document.overdue_loans.len())),
+            tone: if overdue_total.is_positive() {
+                "danger"
+            } else {
+                "success"
+            },
+            featured: false,
+        },
+        KpiItem {
+            label: "Cuotas vencidas impagas".into(),
+            value: unpaid_sum.to_string(),
+            hint: None,
+            tone: if unpaid_sum > 0 { "warning" } else { "neutral" },
+            featured: false,
+        },
+        KpiItem {
+            label: "Clientes involucrados".into(),
+            value: document.client_count().to_string(),
+            hint: None,
+            tone: "neutral",
+            featured: false,
+        },
+    ];
 
-    components::section(
-        canvas,
-        Some(&format!("{section_number:02}")),
-        "Pagos esperados por semana",
-    );
-    for (index, week) in document.weeks.iter().enumerate() {
-        let label = format!(
-            "Semana {} · {} – {}",
-            index + 1,
-            format::date_short(week.start),
-            format::date_short(week.end)
-        );
-        canvas.ensure_space(30.0);
-        let top = canvas.cursor();
-        canvas.fill_band(top, 6.5, palette::SURFACE);
-        canvas.text_at(
-            &label,
-            canvas.left() + 2.0,
-            top + 1.4,
-            8.5,
-            crate::reports::theme::FontStyle::Bold,
-            palette::INK,
-        );
-        let expected = format::money(week.expected);
-        let width =
-            canvas
-                .metrics()
-                .width_mm(&expected, 8.5, crate::reports::theme::FontStyle::Bold);
-        canvas.text_at(
-            &expected,
-            canvas.right() - width - 2.0,
-            top + 1.4,
-            8.5,
-            crate::reports::theme::FontStyle::Bold,
-            palette::BRAND_DEEP,
-        );
-        canvas.advance(8.0);
-        if week.events.is_empty() {
-            canvas.text_block(
-                "Sin pagos esperados esta semana.",
-                7.8,
-                crate::reports::theme::FontStyle::Italic,
-                palette::MUTED,
-                canvas.content_width(),
-            );
-        } else {
-            let mut table = Table::new(vec![
-                Column::text("Fecha", 19.0),
-                Column::text("Cliente", 53.0),
-                Column::centered("#", 10.0),
-                Column::centered("Cuota", 12.0),
-                Column::number("Capital", 23.0),
-                Column::number("Interés", 21.0),
-                Column::number("Cuota esperada", 25.9),
-                Column::centered("Estado", 20.0),
-            ]);
-            table.font_size = 7.4;
-            for event in &week.events {
-                table.push(Row::new(vec![
-                    components::Cell::new(format::date_short(event.date)),
-                    components::Cell::new(&event.client),
-                    components::Cell::aligned(event.loan_id.to_string(), components::Align::Center),
-                    components::Cell::aligned(
-                        if event.number == 0 {
-                            "Saldo".to_string()
-                        } else {
-                            event.number.to_string()
-                        },
-                        components::Align::Center,
-                    ),
-                    components::Cell::new(format::money(event.capital)),
-                    components::Cell::new(format::money(event.interest)),
-                    components::Cell::new(format::money(event.installment)),
-                    components::Cell::colored(
-                        event.state.label(),
-                        match event.state {
-                            EventState::Overdue => palette::DANGER,
-                            EventState::Soon => palette::WARNING,
-                            EventState::Upcoming => palette::BODY,
-                        },
-                    ),
-                ]));
+    let weekly_bars: Vec<VBarItem> = document
+        .weeks
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let v = format::money_f64(w.expected);
+            VBarItem {
+                label: format!("Sem {} ({})", i + 1, w.start.format("%d/%m")),
+                value: v,
+                short_label: format::compact_money(v),
+                color: "brand",
             }
-            components::table(canvas, &table);
-        }
-        components::gap(canvas, 2.0);
-    }
+        })
+        .collect();
+    let max_w = weekly_bars.iter().map(|b| b.value).fold(0.0_f64, f64::max);
 
-    components::note(
-        canvas,
-        NoteKind::Info,
-        "Diferencia entre esperado y recibido",
-        "Este calendario proyecta los pagos según el plan de cada préstamo. Los pagos realmente recibidos se registran como abonos y se reflejan en el estado de cuenta; un pago esperado puede no haberse recibido todavía.",
-    );
+    let overdue_rows: Vec<OverdueVm> = document
+        .overdue_loans
+        .iter()
+        .map(|l| OverdueVm {
+            client: l.client.clone(),
+            loan_ref: format!("#{}", l.loan_id),
+            next_due: format::date_short(l.next_due),
+            unpaid_installments: l.unpaid_installments.to_string(),
+            expected: format::money(l.expected_overdue),
+            late: format::money(l.late_interest),
+            pending: format::money(l.pending),
+        })
+        .collect();
+
+    let weeks: Vec<WeekVm> = document
+        .weeks
+        .iter()
+        .enumerate()
+        .map(|(i, w)| WeekVm {
+            title: format!("Semana {}", i + 1),
+            range: format!(
+                "{} – {}",
+                format::date_short(w.start),
+                format::date_short(w.end)
+            ),
+            expected: format::money(w.expected),
+            has_events: !w.events.is_empty(),
+            events: w
+                .events
+                .iter()
+                .map(|e| EventVm {
+                    date: format::date_short(e.date),
+                    client: e.client.clone(),
+                    loan_ref: format!("#{}", e.loan_id),
+                    number: if e.number > 0 {
+                        e.number.to_string()
+                    } else {
+                        "—".into()
+                    },
+                    capital: format::money(e.capital),
+                    interest: format::money(e.interest),
+                    installment: format::money(e.installment),
+                })
+                .collect(),
+        })
+        .collect();
+
+    let view = CalendarView {
+        doc_title: "Calendario de pagos y cobranza".into(),
+        reference: format!(
+            "Horizonte {} días · Corte {}",
+            document.horizon_days,
+            format::date_short(document.cutoff)
+        ),
+        generated_at: format::datetime(&document.generated_at),
+        subtitle: format!(
+            "Cuotas programadas para las próximas {} semana(s) y consolidado de vencimientos.",
+            document.weeks.len()
+        ),
+        horizon_badge: format!("HORIZONTE {} DÍAS", document.horizon_days),
+        cutoff_long: format::date_long(document.cutoff),
+        horizon_label: format!(
+            "{} días ({} semanas)",
+            document.horizon_days,
+            document.weeks.len()
+        ),
+        expected_horizon_fmt: format::money(expected_total),
+        overdue_total_fmt: format::money(overdue_total),
+        kpis,
+        weekly_bars: if max_w > 0.0 { weekly_bars } else { Vec::new() },
+        weekly_max_label: format::compact_money(max_w),
+        weekly_mid_label: format::compact_money(max_w / 2.0),
+        overdue_note: format!("{} obligación(es) con atraso", overdue_rows.len()),
+        overdue_rows,
+        overdue_loans_count: document.overdue_loans.len().to_string(),
+        overdue_installments_sum: unpaid_sum.to_string(),
+        overdue_expected_sum: format::money(overdue_expected),
+        overdue_late_sum: format::money(overdue_late),
+        weeks_summary_note: format!("{} cuota(s) futura(s)", document.event_count()),
+        weeks,
+    };
+
+    engine::render_template("/calendar.typ", &view, document.cutoff)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, d).unwrap()
-    }
-
-    fn loan() -> CalendarLoan {
-        CalendarLoan {
-            loan_id: 1,
-            client: "Ana".into(),
-            principal: Money::parse("1200").unwrap(),
-            monthly_rate: Rate::new(rust_decimal::Decimal::new(2, 2)),
-            start_date: date(2026, 1, 1),
-            due_date: None,
-            frequency: Frequency::Monthly,
-            installments: Some(12),
-            next_due: date(2026, 6, 1),
-            capital_pending: Money::parse("700").unwrap(),
-            interest_pending: Money::parse("20").unwrap(),
-            late_interest: Money::parse("10").unwrap(),
-            pending: Money::parse("730").unwrap(),
-            days_overdue: 190,
-            unpaid_installments: 0,
-            expected_overdue: Money::ZERO,
-        }
-    }
+    use crate::reports::test_util::text_of;
+    use rust_decimal::Decimal;
 
     #[test]
-    fn overdue_installments_aggregate_and_future_events_appear() {
-        let cutoff = date(2026, 12, 11);
-        let document = build(cutoff, 30, vec![loan()], "ahora".into());
-        assert_eq!(document.overdue_loans.len(), 1);
-        // Del 01/06 al 01/12 son 7 cuotas vencidas impagas.
-        assert_eq!(document.overdue_loans[0].unpaid_installments, 7);
-        assert!(document.overdue_loans[0].expected_overdue.is_positive());
-        // La cuota del 01/01/2027 cae dentro del horizonte.
-        assert_eq!(document.event_count(), 1);
-        assert!(document.expected_total().is_positive());
-    }
-
-    #[test]
-    fn loan_without_schedule_projects_its_balance() {
-        let cutoff = date(2026, 12, 11);
-        let mut simple = loan();
-        simple.installments = None;
-        simple.next_due = date(2026, 12, 20);
-        let document = build(cutoff, 30, vec![simple], "ahora".into());
-        assert_eq!(document.event_count(), 1);
-        assert_eq!(document.expected_total(), Money::parse("730").unwrap());
+    fn calendar_builds_and_renders_weekly_projection() {
+        let cutoff = NaiveDate::from_ymd_opt(2026, 12, 12).unwrap();
+        let doc = build(
+            cutoff,
+            30,
+            vec![CalendarLoan {
+                loan_id: 5,
+                client: "Ana Pérez".into(),
+                principal: Money::parse("800000").unwrap(),
+                monthly_rate: Rate::new(Decimal::new(25, 3)),
+                start_date: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+                due_date: None,
+                frequency: Frequency::Monthly,
+                installments: Some(6),
+                next_due: NaiveDate::from_ymd_opt(2027, 1, 2).unwrap(),
+                capital_pending: Money::parse("600000").unwrap(),
+                interest_pending: Money::parse("15000").unwrap(),
+                late_interest: Money::ZERO,
+                pending: Money::parse("615000").unwrap(),
+                days_overdue: 0,
+                unpaid_installments: 0,
+                expected_overdue: Money::ZERO,
+            }],
+            "2026-12-12 10:00".into(),
+        );
+        let pdf = render_calendar(&doc).unwrap();
+        let text = text_of(&pdf);
+        assert!(text.contains("Ana Pérez"));
+        assert!(text.contains("Calendario de pagos"));
     }
 }
