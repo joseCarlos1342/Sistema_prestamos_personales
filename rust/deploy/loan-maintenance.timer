@@ -1,8 +1,9 @@
 [Unit]
-Description=Mantenimiento diario del sistema de préstamos (03:00)
+Description=Backup cifrado (local + Dropbox) y mantenimiento cada 5 horas
 
 [Timer]
-OnCalendar=*-*-* 03:00:00
+OnBootSec=15min
+OnUnitActiveSec=5h
 Persistent=true
 RandomizedDelaySec=300
 

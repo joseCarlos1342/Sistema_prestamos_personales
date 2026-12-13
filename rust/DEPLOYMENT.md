@@ -53,7 +53,7 @@ tiene 2 vCPU y 4 GB; nunca se ejecuta `cargo build` allí.
 - Antes de sustituirla: parar `loan-web`, borrar `-wal`/`-shm` viejos, copiar
   la actual a `/var/backups/loan/pre-swap-<fecha>.db`, instalar la nueva y
   ejecutar `loan-cli db migrate` y `db check`.
-- Los backups cifrados diarios los hace `loan-maintenance.timer` (03:00).
+- Los backups cifrados periódicos (cada 5 horas, retención 15 días local y Dropbox) los hace `loan-maintenance.timer`.
 
 ### Servicios persistentes
 `loan-web.service`, `loan-maintenance.timer` y `loan-notify.timer` están
@@ -102,7 +102,7 @@ reinicio.
 ## Artefactos
 
 - `deploy/loan-web.service` · servidor HTTP endurecido.
-- `deploy/loan-maintenance.service` + `.timer` · backup diario y limpieza.
+- `deploy/loan-maintenance.service` + `.timer` · backup cada 5 h (local + Dropbox) y limpieza (15 días).
 - `deploy/loan-notify.service` + `.timer` · avisos push diarios (14:00 Bogotá).
 - `deploy/loan.env.example` · variables (copiar a `/etc/loan/loan.env`, 600).
 - `Dockerfile` · alternativa en contenedor.
@@ -174,9 +174,14 @@ docker exec -i <contenedor> sh -c 'printf "CONTRASEÑA\n" | loan-cli user create
 
 ## Backups
 
-- Diarios: `loan-maintenance.timer` (03:00) crea backup cifrado, aplica
-  retención de 30 días y limpia logs > 90 días.
-- Manual: `loan-cli backup create` y verificación con `backup verify`.
+- Periódicos (cada 5 horas): `loan-maintenance.timer` (`OnBootSec=15min`,
+  `OnUnitActiveSec=5h`, `Persistent=true`) crea backup cifrado local, lo sube a
+  Dropbox (`DROPBOX_BACKUP_FOLDER`, por defecto `/backups/rust`), purga copias
+  con más de **15 días** tanto en disco local como en Dropbox y limpia logs > 90
+  días.
+- Manual: `loan-cli backup create`, verificación con `backup verify`, purga
+  remota con `loan-cli dropbox prune --days 15` y comprobación de credenciales
+  con `loan-cli dropbox verify`.
 - Un backup no es válido hasta verificarlo (`backup verify` pasa
   `integrity_check`).
 
@@ -187,7 +192,7 @@ archivo SQLite (formato compatible en ambos sentidos). **RPO y RTO:**
 
 - **RPO:** 0 para datos confirmados si se crea un backup justo antes del
   rollback (`loan-cli backup create` + `backup verify`). Sin ese backup, el
-  RPO es el del último backup programado (diario a las 03:00: hasta 24 h).
+  RPO es el del último backup programado (cada 5 horas: hasta 5 h).
 - **RTO medido en el ensayo:** ~1–2 minutos (parar el servicio, reconciliar,
   arrancar Python y verificar). El arranque de Python medido fue 0,55 s y
   crear/verificar/restaurar un backup, 42/9/6 ms.
@@ -197,11 +202,16 @@ Procedimiento:
 1. Drenar la cola offline de los clientes (o avisar de que se descartará) y
    hacer un backup verificado: `loan-cli backup create && loan-cli backup verify <archivo>`.
 2. `sudo systemctl stop loan-web`.
-3. **Reconciliar antes de volver a Python** (RB-01):
-   `loan-cli --database /var/lib/loan/database.sqlite db python-compat`.
-   Mueve la mora pagada a `monto_interes` y la condonación de mora a la de
-   interés: Python las interpreta igual y el total no cambia. Sin este paso,
-   Python vería saldos de más por cada abono a mora.
+3. **Reconciliar antes de volver a Python** (RB-01, RB-02 y RB-03):
+   `SECRET_KEY=... loan-cli --database /var/lib/loan/database.sqlite db python-compat`
+   (o cargando `/etc/loan/loan.env`).
+   - Mueve la mora pagada a `monto_interes` y la condonación de mora a la de
+     interés (sin alterar el total contable).
+   - Convierte los `password_hash` creados/actualizados en Rust (`TEXT`) a
+     `BLOB` para `bcrypt.checkpw` en Python.
+   - Reconvierte los secretos 2FA `v2:` al formato Fernet heredado de Python
+     usando `SECRET_KEY` (si hay secretos `v2:` y falta `SECRET_KEY`, aborta de
+     forma atómica sin modificar la BD).
 4. Arrancar el servicio Python original (WSGI) apuntando a la misma BD.
 5. Los usuarios vuelven a iniciar sesión (las sesiones no son compatibles).
 6. Verificar saldos de una muestra contra los esperados y, si algo no cuadra,
