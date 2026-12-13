@@ -99,6 +99,46 @@ reinicio.
 - Pendiente manual: cada usuario registra su huella desde su dispositivo en
   **Cuenta → Acceso con huella** (requiere un autenticador real).
 
+### Registro de despliegue de cierre de auditoría y backups Dropbox 5h/15d (2026-12-13 UTC)
+
+- **Commit desplegado:** `1641ade` (`main`, PR #3 fusionado; CI `main` 100 % verde en
+  run `49071057366` incluyendo `fmt · clippy · test`, `cobertura`, `audit · deny`
+  y `release`; branch protection activada sobre `main`).
+- **Artefactos compilados (Docker Debian bookworm):**
+  - `loan-web` (55 MB) sha256
+    `6be70ccc8032ff85c766babb48fdd9ea06fa397370ef2e6d8495c47f39abb357`
+  - `loan-cli` (7,9 MB) sha256
+    `cf00b768cb3e8eb541ef64ccb6573acf09bba275bc8f05f1d663573106412317`
+  - Respaldo previo conservado en `/opt/loan/bin/*.bak-20261213052020` y
+    `/var/backups/loan/secure_backup_20261213_052020.db.enc`.
+- **Migración y servicios:**
+  - Migración `0010_audit_checkpoints` aplicada sobre
+    `/var/lib/loan/database.sqlite` (32 tablas, `db check`: `Integridad: ok`).
+  - Units `loan-maintenance.service` y `loan-maintenance.timer` (cada 5 h,
+    retención 15 días local + Dropbox `/backups/rust`) instalados y activos.
+  - Verificado: `loan-web`, `loan-maintenance.timer` y `loan-notify.timer`
+    `active`; `/api/ping` `200 {"runtime":"rust","status":"ok"}`;
+    `https://vps30781.cubepath.net/login` `200`; `/sw.js` sirviendo
+    `loan-shell-v0.3.3-5ef8aa4fcd68`.
+- **Presupuesto de memoria (`PERF-MEM`):** 3.191 MB de RAM disponible sobre
+  3.896 MB totales (0 MB swap usado; >20× de margen ante el RSS post-PDF de
+  ~157 MB de Typst).
+- **Evidencia operativa `OPS-01` (en copia aislada `/tmp` eliminada tras la prueba):**
+  - `loan-cli dropbox verify`: conexión verificada contra Dropbox real.
+  - `systemctl start loan-maintenance.service`: creado
+    `secure_backup_20261213_052043.db.enc` (146.316 bytes) y subido a Dropbox
+    con purga remota 15 d ejecutada.
+  - Restauración probada tanto del backup histórico `secure_backup_20261211_162154.db.enc`
+    (29 tablas, 1.553 registros, `integridad ok`) como del recién subido
+    `secure_backup_20261213_052043.db.enc` (32 tablas, 1.354 registros,
+    `integridad ok`, `db audit-verify`: 0 rupturas).
+  - `db audit-verify` sobre producción: `Registros verificados: 3 · Rupturas: 0`.
+- **Limpieza:** detenido el proceso huérfano de smoke test `PID 15292` (puerto
+  `127.0.0.1:18099`, sesión abandonada del 2026-12-12) y eliminado `/tmp/deploy4/`.
+- **Pendiente humano previo al retiro de Python:** validación manual en móvil
+  físico + lector de pantalla (`A11Y-01`) y completar ventana estable solo-Rust
+  de 14–30 días antes de crear `archive/python-final` + `legacy/python-freeze`.
+
 ## Artefactos
 
 - `deploy/loan-web.service` · servidor HTTP endurecido.
