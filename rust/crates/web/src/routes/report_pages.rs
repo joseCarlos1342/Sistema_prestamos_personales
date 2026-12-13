@@ -41,20 +41,48 @@ const LOAN_PAGE: i64 = 500;
 /// error explícito en lugar de truncar el documento.
 const PORTFOLIO_MAX: i64 = 50_000;
 
-/// Respuesta de descarga PDF privada.
+/// Respuesta de descarga PDF privada con cabeceras de seguridad.
 pub(crate) fn pdf_response(bytes: Vec<u8>, filename: &str) -> Response {
+    let safe_name: String = filename
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let safe_name = if safe_name.is_empty() {
+        "documento.pdf".to_string()
+    } else {
+        safe_name
+    };
     (
         [
             (header::CONTENT_TYPE, "application/pdf".to_string()),
             (
                 header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{filename}\""),
+                format!("attachment; filename=\"{safe_name}\""),
             ),
-            (header::CACHE_CONTROL, "no-store".to_string()),
+            (header::CACHE_CONTROL, "no-store, private".to_string()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
         ],
         bytes,
     )
         .into_response()
+}
+
+/// Ejecuta la composición PDF en un hilo bloqueante de Tokio (sin bloquear el
+/// runtime asíncrono y con el candado de SQLite ya liberado).
+pub(crate) async fn render_pdf_blocking<F>(render: F) -> Result<Vec<u8>, WebError>
+where
+    F: FnOnce() -> Result<Vec<u8>, loan_app::AppError> + Send + 'static,
+{
+    tokio::task::spawn_blocking(render)
+        .await
+        .map_err(|err| WebError::Internal(format!("Fallo al generar PDF: {err}")))?
+        .map_err(WebError::from)
 }
 
 fn generated_at() -> String {
@@ -101,7 +129,7 @@ pub async fn statement(
         build_statement(db.connection(), loan_id, today)
     })
     .await?;
-    let pdf = render_statement(&document).map_err(WebError::from)?;
+    let pdf = render_pdf_blocking(move || render_statement(&document)).await?;
     Ok(pdf_response(pdf, &format!("estado-cuenta-{loan_id}.pdf")))
 }
 
@@ -218,10 +246,11 @@ pub async fn receipt(
         build_receipt(db.connection(), loan_id, payment_id, today)
     })
     .await?;
-    let pdf = render_receipt(&document).map_err(WebError::from)?;
+    let receipt_id = document.payment_id;
+    let pdf = render_pdf_blocking(move || render_receipt(&document)).await?;
     Ok(pdf_response(
         pdf,
-        &format!("comprobante-{loan_id}-{}.pdf", document.payment_id),
+        &format!("comprobante-{loan_id}-{receipt_id}.pdf"),
     ))
 }
 
@@ -296,10 +325,11 @@ pub async fn client_report(
         build_client_document(db.connection(), &name, today)
     })
     .await?;
-    let pdf = render_client_external(&document).map_err(WebError::from)?;
+    let file_slug = slug(&document.name);
+    let pdf = render_pdf_blocking(move || render_client_external(&document)).await?;
     Ok(pdf_response(
         pdf,
-        &format!("resumen-cliente-{}.pdf", slug(&document.name)),
+        &format!("resumen-cliente-{file_slug}.pdf"),
     ))
 }
 
@@ -316,10 +346,11 @@ pub async fn client_report_internal(
         Ok((document, internal))
     })
     .await?;
-    let pdf = render_client_internal(&document, &internal).map_err(WebError::from)?;
+    let file_slug = slug(&document.name);
+    let pdf = render_pdf_blocking(move || render_client_internal(&document, &internal)).await?;
     Ok(pdf_response(
         pdf,
-        &format!("informe-interno-cliente-{}.pdf", slug(&document.name)),
+        &format!("informe-interno-cliente-{file_slug}.pdf"),
     ))
 }
 
@@ -457,20 +488,59 @@ fn slug(name: &str) -> String {
 // Informe de cartera
 // ---------------------------------------------------------------------------
 
-/// GET /exportar/cartera.pdf
+/// Filtros opcionales para el informe de cartera (alineados con `/prestamos`).
+#[derive(Debug, Default, Deserialize)]
+pub struct PortfolioExportQuery {
+    pub estado: Option<String>,
+    pub cliente: Option<String>,
+}
+
+/// GET /exportar/cartera.pdf[?estado=...&cliente=...]
 pub async fn portfolio(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
+    Query(query): Query<PortfolioExportQuery>,
 ) -> Result<Response, WebError> {
     let today = state.today();
-    let document = with_db(&state, move |db| build_portfolio(db.connection(), today)).await?;
-    let pdf = render_portfolio(&document).map_err(WebError::from)?;
+    let document = with_db(&state, move |db| {
+        build_portfolio(db.connection(), today, &query)
+    })
+    .await?;
+    let pdf = render_pdf_blocking(move || render_portfolio(&document)).await?;
     Ok(pdf_response(pdf, "informe-cartera.pdf"))
 }
 
-fn build_portfolio(conn: &Connection, today: NaiveDate) -> Result<PortfolioDocument, WebError> {
+fn build_portfolio(
+    conn: &Connection,
+    today: NaiveDate,
+    query: &PortfolioExportQuery,
+) -> Result<PortfolioDocument, WebError> {
+    use loan_domain::entities::LoanStatus;
+    let status = query
+        .estado
+        .as_deref()
+        .map(str::trim)
+        .and_then(|value| match value {
+            "activo" => Some(LoanStatus::Active),
+            "pagado" => Some(LoanStatus::Paid),
+            "refinanciado" => Some(LoanStatus::Refinanced),
+            "consolidado" => Some(LoanStatus::Consolidated),
+            "anulado" => Some(LoanStatus::Annulled),
+            _ => None,
+        });
+    let client_filter = query
+        .cliente
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(ToString::to_string);
+    let base_filter = LoanFilter {
+        status,
+        client: client_filter.clone(),
+        ..Default::default()
+    };
     let repo = LoanRepository::new(conn);
-    let count = repo.count(&LoanFilter::default())?;
+    let count = repo.count(&base_filter)?;
     if count > PORTFOLIO_MAX {
         return Err(WebError::App(loan_app::AppError::Business(format!(
             "El informe de cartera tiene {count} préstamos y el máximo soportado es {PORTFOLIO_MAX}. No se generó un documento truncado."
@@ -482,6 +552,8 @@ fn build_portfolio(conn: &Connection, today: NaiveDate) -> Result<PortfolioDocum
         // Por lotes: se cargan los abonos del lote, se calculan los saldos y se
         // liberan antes del siguiente lote (memoria acotada).
         let batch = repo.list(&LoanFilter {
+            status,
+            client: client_filter.clone(),
             limit: LOAN_PAGE,
             offset,
             ..Default::default()
@@ -513,6 +585,8 @@ fn build_portfolio(conn: &Connection, today: NaiveDate) -> Result<PortfolioDocum
     Ok(PortfolioDocument {
         cutoff: today,
         generated_at: generated_at(),
+        filter_status: status.map(|s| s.as_db().to_string()),
+        filter_client: client_filter,
         loans,
     })
 }

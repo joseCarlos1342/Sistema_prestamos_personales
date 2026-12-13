@@ -538,6 +538,9 @@ pub struct SimulationForm {
     pub cuotas: String,
     #[serde(default)]
     pub frecuencia: Option<String>,
+    /// Sistema de amortización: `lineal` (capital constante) o `frances` (cuota fija).
+    #[serde(default)]
+    pub sistema: Option<String>,
     /// Cliente destinatario (opcional, solo para la propuesta PDF).
     #[serde(default)]
     pub cliente: Option<String>,
@@ -602,6 +605,7 @@ pub async fn simulate(
                 "interes": form.interes,
                 "cuotas": form.cuotas,
                 "frecuencia": form.frecuencia.clone().unwrap_or_else(|| "mensual".into()),
+                "sistema": form.sistema.clone().unwrap_or_else(|| "lineal".into()),
                 "cliente": form.cliente.clone().unwrap_or_default(),
             },
             "result": {
@@ -625,6 +629,7 @@ struct Simulation {
     percent: Decimal,
     installments: u32,
     frequency: Frequency,
+    kind: AmortizationKind,
 }
 
 /// Valida el formulario del simulador y calcula el plan de amortización.
@@ -637,6 +642,17 @@ fn compute_simulation(form: &SimulationForm, today: NaiveDate) -> Result<Simulat
         .parse::<u32>()
         .map_err(|_| "El número de cuotas debe ser entero".to_string())?;
     let frequency = Frequency::from_db(form.frecuencia.as_deref().unwrap_or("mensual"));
+    let kind = match form
+        .sistema
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("lineal")
+        .to_lowercase()
+        .as_str()
+    {
+        "frances" | "francés" | "cuota_fija" => AmortizationKind::French,
+        _ => AmortizationKind::Linear,
+    };
     if amount <= Decimal::ZERO || installments == 0 {
         return Err("El monto y las cuotas deben ser mayores a 0".into());
     }
@@ -652,7 +668,7 @@ fn compute_simulation(form: &SimulationForm, today: NaiveDate) -> Result<Simulat
         installments,
         start: today,
         frequency,
-        kind: AmortizationKind::Linear,
+        kind,
         first_payment: None,
         initial_balance: None,
         capital_per_period: None,
@@ -672,6 +688,7 @@ fn compute_simulation(form: &SimulationForm, today: NaiveDate) -> Result<Simulat
         percent,
         installments,
         frequency,
+        kind,
     })
 }
 
@@ -696,11 +713,14 @@ pub async fn simulate_pdf(
         monthly_rate: Rate::new(simulation.percent / Decimal::ONE_HUNDRED),
         installments: simulation.installments,
         frequency: simulation.frequency,
-        kind: AmortizationKind::Linear,
+        kind: simulation.kind,
         start: state.today(),
         rows: simulation.table,
     };
-    let pdf = loan_app::reports::documents::simulation::render_simulation(&document)?;
+    let pdf = crate::routes::report_pages::render_pdf_blocking(move || {
+        loan_app::reports::documents::simulation::render_simulation(&document)
+    })
+    .await?;
     Ok(crate::routes::report_pages::pdf_response(
         pdf,
         "simulacion-prestamo.pdf",
@@ -726,6 +746,7 @@ fn simulator_error(
                 "interes": form.interes,
                 "cuotas": form.cuotas,
                 "frecuencia": form.frecuencia.clone().unwrap_or_else(|| "mensual".into()),
+                "sistema": form.sistema.clone().unwrap_or_else(|| "lineal".into()),
                 "cliente": form.cliente.clone().unwrap_or_default(),
             },
             "result": null,

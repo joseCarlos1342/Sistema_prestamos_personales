@@ -1,20 +1,15 @@
-//! Sistema documental PDF: motor de composición, tema visual y documentos.
+//! Sistema documental PDF basado en Typst 0.15 embebido en Rust.
 //!
-//! El flujo separa datos, modelo financiero, formateo y composición:
-//! - [`canvas`] paginan y dibujan con `printpdf` (fuentes estándar de PDF).
-//! - [`components`] y [`charts`] aportan las piezas visuales reutilizables.
-//! - [`documents`] construye cada informe a partir de modelos tipados que
-//!   reciben importes exactos (`Money`) y los formatean solo al dibujar.
+//! Arquitectura de capas:
+//! 1. Obtención de datos (capa web / servicios de aplicación).
+//! 2. Modelos financieros tipados (`documents::*`) con `Money` y `Rate` exactos.
+//! 3. Formateo es-CO (`format`) y serialización JSON segura (sin inyección de marcado).
+//! 4. Composición editorial (`templates/components.typ` + plantilla por documento).
+//! 5. Compilación y exportación PDF nativa (`engine`) con fuentes Onest y Chivo Mono embebidas.
 
-pub mod canvas;
-pub mod charts;
-pub mod components;
 pub mod documents;
+pub mod engine;
 pub mod format;
-pub mod text;
-pub mod theme;
 
 #[cfg(test)]
 pub(crate) mod test_util;
-
-pub use canvas::{Canvas, Chrome, RenderOptions, render};

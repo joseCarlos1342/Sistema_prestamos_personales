@@ -58,6 +58,26 @@
     </section>
   </div>
 
+  <form method="post" action="/consolidacion/propuesta.pdf" class="panel form">
+    <div class="panel__head">
+      <h2>Propuesta para compartir</h2>
+    </div>
+    <p class="text-muted">Descarga un documento PDF informativo con las obligaciones seleccionadas y las condiciones simuladas. No ejecuta la consolidación.</p>
+    <input type="hidden" name="cliente" value="{{ cliente }}">
+    <input type="hidden" name="ids" value="{{ ids }}">
+    <input type="hidden" name="tasa" value="{{ tasa }}">
+    <input type="hidden" name="cuotas" value="{{ cuotas }}">
+    <input type="hidden" name="frecuencia" value="{{ frecuencia }}">
+    <input type="hidden" name="incluir_intereses" value="{{ '1' if incluir else '0' }}">
+    <input type="hidden" name="observaciones" value="{{ observaciones }}">
+    <div class="form-actions">
+      <button class="button button--secondary" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+        <span>Descargar propuesta (PDF)</span>
+      </button>
+    </div>
+  </form>
+
   <form method="post" action="/consolidacion/ejecutar" class="panel form">
     <div class="panel__head">
       <h2>Confirmar consolidación</h2>

@@ -1,20 +1,16 @@
 //! Propuesta de financiación: simulación de préstamo para el cliente.
 //!
-//! El documento es comercial, no técnico: condiciones claras, indicadores,
-//! tabla de amortización completa y explicación breve. Todos los valores
-//! provienen del mismo motor de amortización que valida el servidor.
+//! Todos los valores provienen del mismo motor de amortización que valida el
+//! servidor (`loan_domain::amortization::table`).
 
 use chrono::NaiveDate;
 use loan_domain::amortization::{AmortizationKind, AmortizationRow};
 use loan_domain::entities::Frequency;
 use loan_domain::money::{Money, Rate};
-use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
+use serde::Serialize;
 
-use crate::reports::canvas::{Canvas, Chrome, RenderOptions, render};
-use crate::reports::charts::{self, Point};
-use crate::reports::components::{self, Column, Kpi, NoteKind, Row, Table, TitleBlock, Tone};
-use crate::reports::format;
-use crate::reports::theme::palette;
+use crate::reports::{engine, format};
 
 /// Datos de una simulación ya calculada por el motor financiero.
 #[derive(Debug, Clone)]
@@ -89,229 +85,356 @@ impl SimulationDocument {
         }
     }
 
+    /// Etiqueta breve del sistema.
+    pub fn kind_short(&self) -> &'static str {
+        match self.kind {
+            AmortizationKind::Linear => "Sistema lineal · cuota decreciente",
+            AmortizationKind::French => "Sistema francés · cuota constante",
+        }
+    }
+
     /// Plazo en unidades de la frecuencia.
     pub fn term_label(&self) -> String {
         let unit = match self.frequency {
-            Frequency::Monthly => "meses",
-            Frequency::Biweekly => "quincenas",
-            Frequency::Weekly => "semanas",
-            Frequency::Daily => "días",
+            Frequency::Monthly => {
+                if self.installments == 1 {
+                    "mes"
+                } else {
+                    "meses"
+                }
+            }
+            Frequency::Biweekly => {
+                if self.installments == 1 {
+                    "quincena"
+                } else {
+                    "quincenas"
+                }
+            }
+            Frequency::Weekly => {
+                if self.installments == 1 {
+                    "semana"
+                } else {
+                    "semanas"
+                }
+            }
+            Frequency::Daily => {
+                if self.installments == 1 {
+                    "día"
+                } else {
+                    "días"
+                }
+            }
         };
         format!("{} {unit}", self.installments)
     }
 }
 
-/// Genera el PDF de la simulación.
-pub fn render_simulation(document: &SimulationDocument) -> Result<Vec<u8>, crate::AppError> {
-    let options = RenderOptions::new(
-        "Simulación de préstamo",
-        Chrome {
-            brand: "Sistema de Préstamos".into(),
-            document: "Simulación de préstamo".into(),
-            reference: document
-                .client
-                .as_ref()
-                .map(|client| format!("Cliente: {client}"))
-                .unwrap_or_else(|| "Propuesta de financiación".into()),
-            generated_at: format::datetime(&document.generated_at),
-        },
-    );
-    render(options, |canvas| compose(canvas, document))
+#[derive(Serialize)]
+struct KpiItem {
+    label: String,
+    value: String,
+    hint: Option<String>,
+    tone: &'static str,
+    featured: bool,
 }
 
-fn compose(canvas: &mut Canvas, document: &SimulationDocument) {
-    components::title_block(
-        canvas,
-        &TitleBlock {
-            kicker: "Propuesta de financiación".into(),
-            title: "Simulación de préstamo".into(),
-            subtitle: document
-                .client
-                .as_ref()
-                .map(|client| format!("Preparada para: {client}"))
-                .unwrap_or_else(|| {
-                    "Proyección informativa del plan de pagos de un préstamo.".into()
-                }),
-            meta: vec![
-                ("Fecha".into(), format::date_long(document.start)),
-                ("Moneda".into(), "Peso colombiano (COP)".into()),
-            ],
-        },
-    );
+#[derive(Serialize)]
+struct KvItem {
+    label: String,
+    value: String,
+    mono: bool,
+    tone: &'static str,
+}
 
-    // Indicadores principales.
+#[derive(Serialize)]
+struct ShareSeg {
+    label: String,
+    pct: f64,
+    #[serde(rename = "pct-label")]
+    pct_label: String,
+    amount: String,
+    color: &'static str,
+}
+
+#[derive(Serialize)]
+struct CurvePt {
+    label: String,
+    value: f64,
+}
+
+#[derive(Serialize)]
+struct RowVm {
+    number: String,
+    date: String,
+    installment: String,
+    capital: String,
+    interest: String,
+    balance: String,
+}
+
+#[derive(Serialize)]
+struct SimulationView {
+    doc_title: String,
+    reference: String,
+    generated_at: String,
+    subtitle: String,
+    amount_fmt: String,
+    rate_fmt: String,
+    term_summary: String,
+    start_long: String,
+    system_short: String,
+    kpis: Vec<KpiItem>,
+    conditions: Vec<KvItem>,
+    composition: Vec<ShareSeg>,
+    curve_points: Vec<CurvePt>,
+    curve_max_label: String,
+    curve_mid_label: String,
+    curve_start_label: String,
+    rows_count_label: String,
+    rows: Vec<RowVm>,
+    total_fmt: String,
+    total_capital_fmt: String,
+    total_interest_fmt: String,
+    explanation: Vec<String>,
+}
+
+/// Genera el PDF de la simulación.
+pub fn render_simulation(document: &SimulationDocument) -> Result<Vec<u8>, crate::AppError> {
     let fixed = document.kind == AmortizationKind::French;
+    let total_capital = document.total_capital();
+    let total_interest = document.total_interest();
+    let total = document.total();
+
     let mut kpis = Vec::new();
     if fixed {
-        kpis.push(
-            Kpi::new(
-                "Cuota fija",
-                format::money(document.first_installment().unwrap_or(Money::ZERO)),
-            )
-            .hint("Misma cuota cada período"),
-        );
+        kpis.push(KpiItem {
+            label: "Cuota fija estimada".into(),
+            value: format::money(document.first_installment().unwrap_or(Money::ZERO)),
+            hint: Some("Mismo valor en cada período".into()),
+            tone: "brand",
+            featured: true,
+        });
     } else {
-        kpis.push(
-            Kpi::new(
-                "Cuota inicial",
-                format::money(document.first_installment().unwrap_or(Money::ZERO)),
-            )
-            .hint("La cuota disminuye cada período"),
-        );
-        kpis.push(
-            Kpi::new(
-                "Última cuota",
-                format::money(document.last_installment().unwrap_or(Money::ZERO)),
-            )
-            .hint("Cuota final del plan"),
-        );
+        kpis.push(KpiItem {
+            label: "Primera cuota".into(),
+            value: format::money(document.first_installment().unwrap_or(Money::ZERO)),
+            hint: Some("Cuota más alta; baja cada período".into()),
+            tone: "brand",
+            featured: true,
+        });
+        kpis.push(KpiItem {
+            label: "Última cuota".into(),
+            value: format::money(document.last_installment().unwrap_or(Money::ZERO)),
+            hint: Some("Cuota final del plan".into()),
+            tone: "neutral",
+            featured: false,
+        });
     }
-    kpis.push(
-        Kpi::new("Total intereses", format::money(document.total_interest()))
-            .tone(Tone::Warning)
-            .hint("Costo del crédito"),
-    );
-    kpis.push(
-        Kpi::new("Total a pagar", format::money(document.total()))
-            .tone(Tone::Brand)
-            .hint("Capital + intereses"),
-    );
-    components::kpi_grid(canvas, &kpis, if fixed { 3 } else { 4 });
+    kpis.push(KpiItem {
+        label: "Total intereses".into(),
+        value: format::money(total_interest),
+        hint: Some("Costo financiero proyectado".into()),
+        tone: "warning",
+        featured: false,
+    });
+    kpis.push(KpiItem {
+        label: "Total a pagar".into(),
+        value: format::money(total),
+        hint: Some("Capital + intereses".into()),
+        tone: "brand",
+        featured: false,
+    });
 
-    // Condiciones.
-    components::section(canvas, Some("01"), "Condiciones de la simulación");
+    let period_days = document.frequency.period_days();
+    let period_rate = document.monthly_rate.period_rate(period_days) * Decimal::ONE_HUNDRED;
+
     let mut conditions = vec![
-        (
-            "Monto solicitado".to_string(),
-            format::money(document.amount),
-        ),
-        (
-            "Tasa de interés mensual".to_string(),
-            format::rate_percent(document.monthly_rate),
-        ),
-        ("Periodicidad de la tasa".to_string(), "Mensual".to_string()),
-        (
-            "Frecuencia de pago".to_string(),
-            format::frequency_label(document.frequency).to_string(),
-        ),
-        (
-            "Número de cuotas".to_string(),
-            document.installments.to_string(),
-        ),
-        (
-            "Sistema de amortización".to_string(),
-            document.kind_label().to_string(),
-        ),
-        ("Plazo".to_string(), document.term_label()),
+        KvItem {
+            label: "Monto solicitado".into(),
+            value: format::money(document.amount),
+            mono: false,
+            tone: "brand",
+        },
+        KvItem {
+            label: "Tasa de interés mensual".into(),
+            value: format::rate_percent(document.monthly_rate),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Tasa por período".into(),
+            value: format!(
+                "{} ({})",
+                format::percent(period_rate),
+                format::frequency_label(document.frequency).to_lowercase()
+            ),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Frecuencia de pago".into(),
+            value: format::frequency_label(document.frequency).into(),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Número de cuotas".into(),
+            value: format!("{} ({})", document.installments, document.term_label()),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Sistema de amortización".into(),
+            value: document.kind_label().into(),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Primera fecha estimada".into(),
+            value: document
+                .first_due()
+                .map(format::date_short)
+                .unwrap_or_else(|| "—".into()),
+            mono: true,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Última fecha estimada".into(),
+            value: document
+                .last_due()
+                .map(format::date_short)
+                .unwrap_or_else(|| "—".into()),
+            mono: true,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Cargos y comisiones".into(),
+            value: "$0,00 (sin cargos adicionales)".into(),
+            mono: false,
+            tone: "success",
+        },
     ];
-    if let Some(first) = document.first_due() {
-        conditions.push((
-            "Primera fecha de pago".to_string(),
-            format::date_short(first),
-        ));
+    if let Some(client) = &document.client {
+        conditions.insert(
+            0,
+            KvItem {
+                label: "Destinatario".into(),
+                value: client.clone(),
+                mono: false,
+                tone: "neutral",
+            },
+        );
     }
-    if let Some(last) = document.last_due() {
-        conditions.push(("Última fecha de pago".to_string(), format::date_short(last)));
-    }
-    components::definition_grid(canvas, &conditions, 3);
-    components::gap(canvas, 2.0);
 
-    // Tabla de amortización.
-    components::section(canvas, Some("02"), "Plan de amortización");
-    let mut table = Table::new(vec![
-        Column::centered("#", 10.0),
-        Column::text("Fecha", 24.0),
-        Column::number("Cuota", 32.0),
-        Column::number("Capital", 32.0),
-        Column::number("Interés", 30.0),
-        Column::number("Saldo", 33.0),
-    ]);
-    for row in &document.rows {
-        table.push(Row::new(vec![
-            components::Cell::aligned(row.number.to_string(), components::Align::Center),
-            components::Cell::new(format::date_short(row.date)),
-            components::Cell::new(format::money(row.installment)),
-            components::Cell::new(format::money(row.capital)),
-            components::Cell::new(format::money(row.interest)),
-            components::Cell::new(format::money(row.balance)),
-        ]));
-    }
-    table.push(Row::total(vec![
-        components::Cell::new(""),
-        components::Cell::bold("Totales"),
-        components::Cell::bold(format::money(document.total())),
-        components::Cell::bold(format::money(document.total_capital())),
-        components::Cell::bold(format::money(document.total_interest())),
-        components::Cell::bold(format::money(Money::ZERO)),
-    ]));
-    components::table(canvas, &table);
+    let cap_f = format::money_f64(total_capital);
+    let int_f = format::money_f64(total_interest);
+    let pcts = format::normalized_percentages(&[cap_f, int_f]);
+    let composition = vec![
+        ShareSeg {
+            label: "Capital prestado".into(),
+            pct: pcts[0],
+            pct_label: format::percent_1dp(pcts[0]),
+            amount: format::money(total_capital),
+            color: "brand",
+        },
+        ShareSeg {
+            label: "Intereses del plan".into(),
+            pct: pcts[1],
+            pct_label: format::percent_1dp(pcts[1]),
+            amount: format::money(total_interest),
+            color: "warning",
+        },
+    ];
 
-    // Gráficos.
-    components::section_keep(canvas, Some("03"), "Evolución del saldo", 55.0);
-    let step = (document.rows.len() / 8).max(1);
-    let points: Vec<Point> = document
+    // Puntos de evolución del saldo (incluye saldo inicial en fecha de simulación).
+    let mut curve_points = Vec::new();
+    let max_val = format::money_f64(document.amount);
+    if !document.rows.is_empty() {
+        curve_points.push(CurvePt {
+            label: format::date_short(document.start),
+            value: max_val,
+        });
+        let step = (document.rows.len() / 12).max(1);
+        for (idx, row) in document.rows.iter().enumerate() {
+            if (idx + 1) % step == 0 || idx == document.rows.len() - 1 {
+                curve_points.push(CurvePt {
+                    label: format::date_short(row.date),
+                    value: format::money_f64(row.balance),
+                });
+            }
+        }
+    }
+
+    let rows: Vec<RowVm> = document
         .rows
         .iter()
-        .enumerate()
-        .filter(|(index, _)| index % step == 0 || *index == document.rows.len() - 1)
-        .map(|(_, row)| {
-            Point::new(
-                format::date_short(row.date),
-                row.balance.value().to_f64().unwrap_or(0.0),
-                format::money(row.balance),
-            )
+        .map(|row| RowVm {
+            number: row.number.to_string(),
+            date: format::date_short(row.date),
+            installment: format::money(row.installment),
+            capital: format::money(row.capital),
+            interest: format::money(row.interest),
+            balance: format::money(row.balance),
         })
         .collect();
-    charts::line(canvas, None, &points, palette::BRAND);
-    charts::caption(
-        canvas,
-        "Saldo de capital pendiente después de cada cuota. La última cuota liquida el saldo.",
-    );
 
-    charts::share(
-        canvas,
-        Some("Composición del total a pagar"),
-        &[
-            (
-                "Capital",
-                document.total_capital().value().to_f64().unwrap_or(0.0),
-                palette::BRAND,
-            ),
-            (
-                "Intereses",
-                document.total_interest().value().to_f64().unwrap_or(0.0),
-                palette::WARNING,
-            ),
-        ],
-    );
-
-    // Cómo funciona.
-    components::section(canvas, Some("04"), "Cómo leer esta propuesta");
-    let explanation = [
+    let explanation = vec![
         format!(
-            "El préstamo es de {} con una tasa de interés mensual de {}. Los pagos se realizan con frecuencia {}.",
+            "El crédito proyectado es por {} con una tasa mensual de {} y pagos con frecuencia {} durante {}.",
             format::money(document.amount),
             format::rate_percent(document.monthly_rate),
-            format::frequency_label(document.frequency).to_lowercase()
+            format::frequency_label(document.frequency).to_lowercase(),
+            document.term_label()
         ),
-        "Cada pago cubre primero los intereses causados en el período y el resto se aplica al capital, por lo que el saldo pendiente disminuye con cada cuota.".to_string(),
+        "Cada pago cubre primero los intereses causados sobre el saldo vigente del período y el resto amortiza directamente el capital.".into(),
         if fixed {
-            "En el sistema de cuota fija el valor del pago es constante; cambia la proporción que se aplica a intereses y a capital.".to_string()
+            "Bajo el sistema de cuota fija (francés), el valor de la cuota se mantiene constante y la proporción destinada a capital aumenta con cada pago.".into()
         } else {
-            "En el sistema de capital constante el abono al capital es igual en cada cuota; por eso la cuota total disminuye a medida que baja el saldo.".to_string()
+            "Bajo el sistema de capital constante (lineal), el abono a capital es igual en cada período y la cuota total disminuye progresivamente a medida que baja el saldo.".into()
         },
-        "La tabla no incluye cargos, comisiones ni seguros: el sistema no registra cargos distintos de los intereses.".to_string(),
+        "Esta tabla no incluye cargos, seguros ni comisiones adicionales: el sistema únicamente liquida intereses sobre saldo.".into(),
     ];
-    for item in &explanation {
-        components::paragraph(canvas, item, palette::BODY);
-    }
 
-    components::note(
-        canvas,
-        NoteKind::Warning,
-        "Esta simulación es una proyección",
-        "No constituye por sí misma una aprobación, un desembolso ni una oferta vinculante. Las condiciones definitivas del crédito se acuerdan en el contrato y pueden variar según la evaluación del negocio. Los valores corresponden exactamente al plan calculado por el sistema con los datos ingresados.",
-    );
+    let view = SimulationView {
+        doc_title: "Simulación de préstamo".into(),
+        reference: document
+            .client
+            .as_ref()
+            .map(|c| format!("Propuesta · Cliente: {c}"))
+            .unwrap_or_else(|| "Propuesta de financiación".into()),
+        generated_at: format::datetime(&document.generated_at),
+        subtitle: document
+            .client
+            .as_ref()
+            .map(|c| format!("Preparada especialmente para {c}"))
+            .unwrap_or_else(|| {
+                "Proyección comercial informativa del plan de pagos y amortización.".into()
+            }),
+        amount_fmt: format::money(document.amount),
+        rate_fmt: format::rate_percent(document.monthly_rate),
+        term_summary: format!(
+            "{} · {}",
+            document.term_label(),
+            format::frequency_label(document.frequency)
+        ),
+        start_long: format::date_long(document.start),
+        system_short: document.kind_short().into(),
+        kpis,
+        conditions,
+        composition,
+        curve_points,
+        curve_max_label: format::compact_money(max_val),
+        curve_mid_label: format::compact_money(max_val / 2.0),
+        curve_start_label: format!("Inicio {}", format::money(document.amount)),
+        rows_count_label: format!("{} cuotas proyectadas", document.rows.len()),
+        rows,
+        total_fmt: format::money(total),
+        total_capital_fmt: format::money(total_capital),
+        total_interest_fmt: format::money(total_interest),
+        explanation,
+    };
+
+    engine::render_template("/simulation.typ", &view, document.start)
 }
 
 #[cfg(test)]
@@ -322,18 +445,18 @@ mod tests {
     fn sample() -> SimulationDocument {
         let start = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
         let request = loan_domain::amortization::AmortizationRequest::new(
-            Money::parse("1000").unwrap(),
-            Rate::new(rust_decimal::Decimal::new(3, 2)),
-            4,
+            Money::parse("1000000").unwrap(),
+            Rate::new(Decimal::new(3, 2)),
+            12,
             start,
         );
         let rows = loan_domain::amortization::table(&request);
         SimulationDocument {
             client: Some("Ana Pérez".into()),
             generated_at: "2026-12-11 10:00".into(),
-            amount: Money::parse("1000").unwrap(),
-            monthly_rate: Rate::new(rust_decimal::Decimal::new(3, 2)),
-            installments: 4,
+            amount: Money::parse("1000000").unwrap(),
+            monthly_rate: Rate::new(Decimal::new(3, 2)),
+            installments: 12,
             frequency: Frequency::Monthly,
             kind: AmortizationKind::Linear,
             start,
@@ -344,10 +467,8 @@ mod tests {
     #[test]
     fn totals_match_the_amortization_table() {
         let document = sample();
-        let capital: rust_decimal::Decimal =
-            document.rows.iter().map(|row| row.capital.value()).sum();
-        let interest: rust_decimal::Decimal =
-            document.rows.iter().map(|row| row.interest.value()).sum();
+        let capital: Decimal = document.rows.iter().map(|row| row.capital.value()).sum();
+        let interest: Decimal = document.rows.iter().map(|row| row.interest.value()).sum();
         assert_eq!(document.total_capital().value(), capital);
         assert_eq!(document.total_interest().value(), interest);
         assert_eq!(
@@ -364,10 +485,10 @@ mod tests {
         for expected in [
             "Ana Pérez",
             "Condiciones de la simulación",
-            "Plan de amortización",
+            "Plan de amortización completo",
             "Capital constante",
-            "Esta simulación es una proyección",
-            "no incluye cargos",
+            "proyección informativa",
+            "sin cargos adicionales",
         ] {
             assert!(text.contains(expected), "falta {expected}: {text}");
         }
@@ -375,21 +496,40 @@ mod tests {
     }
 
     #[test]
+    fn french_amortization_renders_fixed_installment() {
+        let mut doc = sample();
+        doc.kind = AmortizationKind::French;
+        let mut req = loan_domain::amortization::AmortizationRequest::new(
+            doc.amount,
+            doc.monthly_rate,
+            doc.installments,
+            doc.start,
+        );
+        req.kind = AmortizationKind::French;
+        doc.rows = loan_domain::amortization::table(&req);
+        let pdf = render_simulation(&doc).unwrap();
+        let text = text_of(&pdf);
+        assert!(text.contains("Cuota fija"), "falta Cuota fija: {text}");
+        assert!(text.contains("sistema francés"), "falta sistema francés");
+    }
+
+    #[test]
     fn many_installments_paginate() {
         let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
         let request = loan_domain::amortization::AmortizationRequest::new(
-            Money::parse("100000").unwrap(),
-            Rate::new(rust_decimal::Decimal::new(2, 2)),
+            Money::parse("10000000").unwrap(),
+            Rate::new(Decimal::new(2, 2)),
             360,
             start,
         );
         let mut document = sample();
+        document.amount = Money::parse("10000000").unwrap();
         document.rows = loan_domain::amortization::table(&request);
         document.installments = 360;
         let pdf = render_simulation(&document).unwrap();
         assert!(pages_of(&pdf) > 5, "360 cuotas deben ocupar varias páginas");
         let text = text_of(&pdf);
         assert!(text.contains("360"));
-        assert!(text.contains("Totales"));
+        assert!(text.contains("Totales del plan"));
     }
 }

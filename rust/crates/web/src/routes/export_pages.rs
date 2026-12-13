@@ -7,17 +7,22 @@
 use std::collections::HashSet;
 
 use axum::Extension;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::response::Response;
 use chrono::NaiveDate;
 use loan_app::cashflow_service::CashflowService;
 use loan_app::dashboard_service::DashboardService;
 use loan_app::loan_service::LoanService;
+use loan_app::reports::documents::activity::{
+    ActivityDocument, ActivityEntry, ActivityKind, render_activity,
+};
 use loan_app::reports::documents::business::{
     EconomicDocument, ExecutiveDocument, LiquidityInfo, MonthEarning, RecentPayment, UpcomingDue,
     WeekFlow, render_economic, render_executive,
 };
 use loan_app::reports::documents::calendar::{self, CalendarDocument, CalendarLoan};
+use loan_app::reports::documents::risk::{RiskDocument, RiskLoanItem, render_risk};
+use loan_app::risk_service::RiskService;
 use loan_app::statistics_service::StatisticsService;
 use loan_domain::dates::next_due_date;
 use loan_domain::entities::LoanStatus;
@@ -26,10 +31,11 @@ use loan_domain::money::Money;
 use loan_storage::loan_repo::{LoanFilter, LoanRepository};
 use loan_storage::payment_repo::PaymentRepository;
 use rusqlite::Connection;
+use serde::Deserialize;
 
 use crate::auth::CurrentUser;
 use crate::error::WebError;
-use crate::routes::report_pages::pdf_response;
+use crate::routes::report_pages::{pdf_response, render_pdf_blocking};
 use crate::state::{AppState, with_db};
 
 /// Tamaño de lote al recorrer préstamos.
@@ -112,7 +118,7 @@ pub async fn executive_report(
 ) -> Result<Response, WebError> {
     let today = state.today();
     let document = with_db(&state, move |db| build_executive(db.connection(), today)).await?;
-    let pdf = render_executive(&document).map_err(WebError::from)?;
+    let pdf = render_pdf_blocking(move || render_executive(&document)).await?;
     Ok(pdf_response(pdf, "informe-ejecutivo.pdf"))
 }
 
@@ -198,7 +204,7 @@ pub async fn economic_report(
 ) -> Result<Response, WebError> {
     let today = state.today();
     let document = with_db(&state, move |db| build_economic(db.connection(), today)).await?;
-    let pdf = render_economic(&document).map_err(WebError::from)?;
+    let pdf = render_pdf_blocking(move || render_economic(&document)).await?;
     Ok(pdf_response(pdf, "informe-economico.pdf"))
 }
 
@@ -268,18 +274,33 @@ fn build_economic(conn: &Connection, today: NaiveDate) -> Result<EconomicDocumen
 // Calendario de cobranza
 // ---------------------------------------------------------------------------
 
-/// GET /calendario.pdf
+/// Parámetro opcional de horizonte para el calendario PDF.
+#[derive(Debug, Default, Deserialize)]
+pub struct CalendarExportQuery {
+    pub dias: Option<i64>,
+}
+
+/// GET /calendario.pdf[?dias=N]
 pub async fn calendar_report(
     State(state): State<AppState>,
     Extension(_user): Extension<CurrentUser>,
+    Query(query): Query<CalendarExportQuery>,
 ) -> Result<Response, WebError> {
     let today = state.today();
-    let document = with_db(&state, move |db| build_calendar(db.connection(), today)).await?;
-    let pdf = calendar::render_calendar(&document).map_err(WebError::from)?;
+    let horizon = query.dias.unwrap_or(30).clamp(7, 365);
+    let document = with_db(&state, move |db| {
+        build_calendar(db.connection(), today, horizon)
+    })
+    .await?;
+    let pdf = render_pdf_blocking(move || calendar::render_calendar(&document)).await?;
     Ok(pdf_response(pdf, "proyeccion-cobranza.pdf"))
 }
 
-fn build_calendar(conn: &Connection, today: NaiveDate) -> Result<CalendarDocument, WebError> {
+fn build_calendar(
+    conn: &Connection,
+    today: NaiveDate,
+    horizon_days: i64,
+) -> Result<CalendarDocument, WebError> {
     let payments = PaymentRepository::new(conn);
     let mut loans = Vec::new();
     let mut offset = 0;
@@ -332,5 +353,292 @@ fn build_calendar(conn: &Connection, today: NaiveDate) -> Result<CalendarDocumen
         }
         offset += LOAN_PAGE;
     }
-    Ok(calendar::build(today, 30, loans, generated_at()))
+    Ok(calendar::build(today, horizon_days, loans, generated_at()))
+}
+
+// ---------------------------------------------------------------------------
+// Informe de actividad económica y movimientos
+// ---------------------------------------------------------------------------
+
+/// Filtros opcionales de fecha para el informe de actividad financiera.
+#[derive(Debug, Default, Deserialize)]
+pub struct ActivityExportQuery {
+    pub desde: Option<String>,
+    pub hasta: Option<String>,
+}
+
+/// GET /exportar/actividad.pdf[?desde=YYYY-MM-DD&hasta=YYYY-MM-DD]
+pub async fn activity_report(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Query(query): Query<ActivityExportQuery>,
+) -> Result<Response, WebError> {
+    let from = parse_opt_date(query.desde.as_deref())?;
+    let to = parse_opt_date(query.hasta.as_deref())?;
+    if let (Some(f), Some(t)) = (from, to)
+        && f > t
+    {
+        return Err(WebError::App(loan_app::AppError::Business(
+            "La fecha inicial no puede ser posterior a la fecha final.".into(),
+        )));
+    }
+    let today = state.today();
+    let document = with_db(&state, move |db| {
+        build_activity(db.connection(), today, from, to)
+    })
+    .await?;
+    let pdf = render_pdf_blocking(move || render_activity(&document)).await?;
+    Ok(pdf_response(pdf, "actividad-financiera.pdf"))
+}
+
+fn parse_opt_date(raw: Option<&str>) -> Result<Option<NaiveDate>, WebError> {
+    match raw.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(text) => NaiveDate::parse_from_str(text, "%Y-%m-%d")
+            .map(Some)
+            .map_err(|_| {
+                WebError::App(loan_app::AppError::Business(format!(
+                    "Fecha inválida '{text}'; use el formato AAAA-MM-DD."
+                )))
+            }),
+        None => Ok(None),
+    }
+}
+
+fn in_range(date: NaiveDate, from: Option<NaiveDate>, to: Option<NaiveDate>) -> bool {
+    if let Some(f) = from
+        && date < f
+    {
+        return false;
+    }
+    if let Some(t) = to
+        && date > t
+    {
+        return false;
+    }
+    true
+}
+
+fn build_activity(
+    conn: &Connection,
+    today: NaiveDate,
+    from: Option<NaiveDate>,
+    to: Option<NaiveDate>,
+) -> Result<ActivityDocument, WebError> {
+    let mut entries = Vec::new();
+
+    // Identificadores de préstamos originados por refinanciamiento o
+    // consolidación: sus montos provienen de saldos existentes, no de una
+    // nueva salida de caja completa.
+    let mut restructured_new_loans: HashSet<i64> = HashSet::new();
+
+    // Refinanciamientos
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT id, fecha_refinanciamiento, prestamo_original_id, prestamo_nuevo_id,
+                nombre_cliente, monto_adicional, nuevo_total
+         FROM historial_refinanciamientos
+         ORDER BY fecha_refinanciamiento ASC, id ASC",
+    ) {
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, Option<String>>(4)?.unwrap_or_default(),
+                row.get::<_, Option<f64>>(5)?.unwrap_or(0.0),
+                row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
+            ))
+        })?;
+        for row in rows.flatten() {
+            let (id, date_str, orig_id, new_id, client, additional, new_total) = row;
+            restructured_new_loans.insert(new_id);
+            if let Ok(date) = NaiveDate::parse_from_str(
+                date_str.split_whitespace().next().unwrap_or(&date_str),
+                "%Y-%m-%d",
+            ) && in_range(date, from, to)
+            {
+                let add_money = Money::from_f64_repr(additional).unwrap_or(Money::ZERO);
+                let tot_money = Money::from_f64_repr(new_total).unwrap_or(Money::ZERO);
+                entries.push(ActivityEntry {
+                    date,
+                    kind: ActivityKind::Refinancing,
+                    reference: format!("REF-#{id}"),
+                    client,
+                    inflow: Money::ZERO,
+                    outflow: add_money.max(Money::ZERO),
+                    interest_collected: Money::ZERO,
+                    detail: format!(
+                        "#{orig_id} → #{new_id} (Total {})",
+                        loan_app::reports::format::money(tot_money)
+                    ),
+                });
+            }
+        }
+    }
+
+    // Consolidaciones
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT c.id, c.fecha_consolidacion, c.prestamo_consolidado_id,
+                p.nombre_cliente, c.total_prestamos_originales, c.nuevo_capital
+         FROM consolidaciones c
+         JOIN prestamos p ON p.id = c.prestamo_consolidado_id
+         ORDER BY c.fecha_consolidacion ASC, c.id ASC",
+    ) {
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, i64>(4)?,
+                row.get::<_, Option<f64>>(5)?.unwrap_or(0.0),
+            ))
+        })?;
+        for row in rows.flatten() {
+            let (id, date_str, new_id, client, count, new_cap) = row;
+            restructured_new_loans.insert(new_id);
+            if let Ok(date) = NaiveDate::parse_from_str(
+                date_str.split_whitespace().next().unwrap_or(&date_str),
+                "%Y-%m-%d",
+            ) && in_range(date, from, to)
+            {
+                let cap_money = Money::from_f64_repr(new_cap).unwrap_or(Money::ZERO);
+                entries.push(ActivityEntry {
+                    date,
+                    kind: ActivityKind::Consolidation,
+                    reference: format!("CONS-#{id}"),
+                    client,
+                    inflow: Money::ZERO,
+                    outflow: Money::ZERO,
+                    interest_collected: Money::ZERO,
+                    detail: format!(
+                        "{count} obl. → #{new_id} ({})",
+                        loan_app::reports::format::money(cap_money)
+                    ),
+                });
+            }
+        }
+    }
+
+    // Desembolsos de préstamos (excluyendo anulados y los creados por reestructuración)
+    let loan_repo = LoanRepository::new(conn);
+    let pay_repo = PaymentRepository::new(conn);
+    let mut offset = 0;
+    loop {
+        let batch = loan_repo.list(&LoanFilter {
+            limit: LOAN_PAGE,
+            offset,
+            ..Default::default()
+        })?;
+        if batch.is_empty() {
+            break;
+        }
+        for loan in &batch {
+            if loan.status != LoanStatus::Annulled
+                && !restructured_new_loans.contains(&loan.id)
+                && in_range(loan.start_date, from, to)
+            {
+                entries.push(ActivityEntry {
+                    date: loan.start_date,
+                    kind: ActivityKind::Disbursement,
+                    reference: format!("P-#{}", loan.id),
+                    client: loan.client_name.clone(),
+                    inflow: Money::ZERO,
+                    outflow: loan.principal,
+                    interest_collected: Money::ZERO,
+                    detail: format!(
+                        "{} · {}",
+                        loan_app::reports::format::rate_percent(loan.monthly_rate),
+                        loan_app::reports::format::frequency_label(loan.frequency)
+                    ),
+                });
+            }
+            let payments = pay_repo.list_by_loan(loan.id)?;
+            for payment in payments {
+                if !in_range(payment.date, from, to) {
+                    continue;
+                }
+                let interest_total =
+                    payment.interest + payment.late_interest + payment.extra_interest;
+                entries.push(ActivityEntry {
+                    date: payment.date,
+                    kind: ActivityKind::Payment,
+                    reference: format!("AB-#{}", payment.id),
+                    client: loan.client_name.clone(),
+                    inflow: payment.amount,
+                    outflow: Money::ZERO,
+                    interest_collected: interest_total,
+                    detail: format!(
+                        "P-#{} · Cap {} · Int {}",
+                        loan.id,
+                        loan_app::reports::format::compact_money(
+                            loan_app::reports::format::money_f64(payment.capital)
+                        ),
+                        loan_app::reports::format::compact_money(
+                            loan_app::reports::format::money_f64(interest_total)
+                        ),
+                    ),
+                });
+            }
+        }
+        if (batch.len() as i64) < LOAN_PAGE {
+            break;
+        }
+        offset += LOAN_PAGE;
+    }
+
+    entries.sort_by(|a, b| {
+        a.date
+            .cmp(&b.date)
+            .then_with(|| a.reference.cmp(&b.reference))
+    });
+
+    Ok(ActivityDocument {
+        cutoff: today,
+        generated_at: generated_at(),
+        from,
+        to,
+        entries,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Informe de riesgo crediticio
+// ---------------------------------------------------------------------------
+
+/// GET /exportar/riesgo.pdf
+pub async fn risk_report(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+) -> Result<Response, WebError> {
+    let today = state.today();
+    let document = with_db(&state, move |db| build_risk(db.connection(), today)).await?;
+    let pdf = render_pdf_blocking(move || render_risk(&document)).await?;
+    Ok(pdf_response(pdf, "informe-riesgo.pdf"))
+}
+
+fn build_risk(conn: &Connection, today: NaiveDate) -> Result<RiskDocument, WebError> {
+    let results = RiskService::evaluate_batch(conn, None, today)?;
+    let counts = RiskService::risk_counts(conn, today)?;
+    let items = results
+        .into_iter()
+        .map(|item| RiskLoanItem {
+            loan_id: item.loan.id,
+            client: item.loan.client_name,
+            level: item.result.level.as_db().to_string(),
+            score: item.result.score,
+            default_probability: f64::from(item.result.default_probability),
+            days_overdue: item.balance.days_overdue,
+            pending: item.balance.total(),
+            reason: item.result.reason,
+        })
+        .collect();
+    Ok(RiskDocument {
+        cutoff: today,
+        generated_at: generated_at(),
+        low_count: counts.low,
+        medium_count: counts.medium,
+        high_count: counts.high,
+        items,
+    })
 }

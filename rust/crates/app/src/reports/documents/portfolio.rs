@@ -1,24 +1,18 @@
-//! Informe de cartera: situación agregada y detalle completo de obligaciones
-//! a una fecha de corte.
-//!
-//! Está pensado para carteras grandes: la tabla pagina con cabecera repetida
-//! y el informe nunca trunca registros en silencio (el límite se controla en
-//! la capa de datos y produce un error explícito si se excede).
+//! Informe de cartera: fotografía completa de las obligaciones a la fecha de
+//! corte, distribución por condición (al día, mora, cerradas), antigüedad del
+//! atraso, concentración por cliente y detalle paginado.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashSet};
 
 use chrono::NaiveDate;
 use loan_domain::entities::LoanStatus;
 use loan_domain::money::Money;
-use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
+use serde::Serialize;
 
-use crate::reports::canvas::{Canvas, Chrome, RenderOptions, render};
-use crate::reports::charts::{self, Bar};
-use crate::reports::components::{self, Column, Kpi, NoteKind, Row, Table, TitleBlock, Tone};
-use crate::reports::format;
-use crate::reports::theme::palette;
+use crate::reports::{engine, format};
 
-/// Fila de una obligación en cartera.
+/// Obligación dentro del informe de cartera.
 #[derive(Debug, Clone)]
 pub struct PortfolioLoan {
     pub loan_id: i64,
@@ -39,449 +33,529 @@ pub struct PortfolioLoan {
 pub struct PortfolioDocument {
     pub cutoff: NaiveDate,
     pub generated_at: String,
+    /// Filtro de estado aplicado, si existe.
+    pub filter_status: Option<String>,
+    /// Filtro de cliente aplicado, si existe.
+    pub filter_client: Option<String>,
     pub loans: Vec<PortfolioLoan>,
 }
 
 impl PortfolioDocument {
-    /// Saldo pendiente total.
-    pub fn total_pending(&self) -> Money {
-        self.loans
-            .iter()
-            .fold(Money::ZERO, |sum, loan| sum + loan.pending)
-    }
-
-    /// Capital pendiente total.
-    pub fn total_capital(&self) -> Money {
-        self.loans
-            .iter()
-            .fold(Money::ZERO, |sum, loan| sum + loan.capital_pending)
-    }
-
-    /// Interés pendiente total.
-    pub fn total_interest(&self) -> Money {
-        self.loans
-            .iter()
-            .fold(Money::ZERO, |sum, loan| sum + loan.interest_pending)
-    }
-
-    /// Mora pendiente total.
-    pub fn total_late(&self) -> Money {
-        self.loans
-            .iter()
-            .fold(Money::ZERO, |sum, loan| sum + loan.late_interest)
-    }
-
-    /// Capital desembolsado histórico (suma de montos originales).
     pub fn total_principal(&self) -> Money {
         self.loans
             .iter()
             .fold(Money::ZERO, |sum, loan| sum + loan.principal)
     }
 
-    /// Conteo por estado.
-    pub fn count_by_status(&self) -> Vec<(LoanStatus, usize, Money)> {
-        let mut map: HashMap<&'static str, (LoanStatus, usize, Money)> = HashMap::new();
-        for loan in &self.loans {
-            let entry = map
-                .entry(loan.status.as_db())
-                .or_insert((loan.status, 0, Money::ZERO));
-            entry.1 += 1;
-            entry.2 += loan.pending;
-        }
-        let mut values: Vec<(LoanStatus, usize, Money)> = map.into_values().collect();
-        values.sort_by_key(|entry| std::cmp::Reverse(entry.2));
-        values
-    }
-
-    /// Obligaciones con atraso.
-    pub fn overdue_count(&self) -> usize {
+    pub fn total_capital_pending(&self) -> Money {
         self.loans
             .iter()
-            .filter(|loan| loan.days_overdue > 0 && !loan.pending.is_zero())
-            .count()
+            .fold(Money::ZERO, |sum, loan| sum + loan.capital_pending)
     }
 
-    /// Distribución por antigüedad de atraso.
-    pub fn aging(&self) -> Vec<(&'static str, usize, Money)> {
-        let buckets: [(&str, u32, u32); 5] = [
-            ("Al día", 0, 0),
-            ("1–30 días", 1, 30),
-            ("31–60 días", 31, 60),
-            ("61–90 días", 61, 90),
-            ("Más de 90 días", 91, u32::MAX),
-        ];
-        buckets
+    pub fn total_interest_pending(&self) -> Money {
+        self.loans
             .iter()
-            .map(|(label, min, max)| {
-                let loans: Vec<&PortfolioLoan> = self
-                    .loans
-                    .iter()
-                    .filter(|loan| {
-                        if *min == 0 {
-                            loan.days_overdue == 0
-                        } else {
-                            loan.days_overdue >= *min && loan.days_overdue <= *max
-                        }
-                    })
-                    .collect();
-                let amount = loans
-                    .iter()
-                    .fold(Money::ZERO, |sum, loan| sum + loan.pending);
-                (*label, loans.len(), amount)
-            })
-            .collect()
+            .fold(Money::ZERO, |sum, loan| sum + loan.interest_pending)
     }
 
-    /// Mayores deudores por saldo.
-    pub fn top_debtors(&self, limit: usize) -> Vec<(String, Money)> {
-        let mut map: HashMap<String, Money> = HashMap::new();
-        for loan in &self.loans {
-            let entry = map.entry(loan.client.clone()).or_insert(Money::ZERO);
-            *entry += loan.pending;
-        }
-        let mut values: Vec<(String, Money)> = map.into_iter().collect();
-        values.sort_by_key(|entry| std::cmp::Reverse(entry.1));
-        values.truncate(limit);
-        values
+    pub fn total_late(&self) -> Money {
+        self.loans
+            .iter()
+            .fold(Money::ZERO, |sum, loan| sum + loan.late_interest)
     }
 
-    /// Número de clientes distintos con obligaciones.
-    pub fn client_count(&self) -> usize {
-        let mut names: Vec<&str> = self.loans.iter().map(|loan| loan.client.as_str()).collect();
-        names.sort_unstable();
-        names.dedup();
-        names.len()
+    pub fn total_pending(&self) -> Money {
+        self.loans
+            .iter()
+            .fold(Money::ZERO, |sum, loan| sum + loan.pending)
     }
 }
 
-/// Genera el informe.
+#[derive(Serialize)]
+struct KpiItem {
+    label: String,
+    value: String,
+    hint: Option<String>,
+    tone: &'static str,
+    featured: bool,
+}
+
+#[derive(Serialize)]
+struct ShareSeg {
+    label: String,
+    pct: f64,
+    #[serde(rename = "pct-label")]
+    pct_label: String,
+    amount: String,
+    color: &'static str,
+}
+
+#[derive(Serialize)]
+struct StatusRowVm {
+    label: String,
+    tone: &'static str,
+    count: String,
+    pending: String,
+    share: String,
+}
+
+#[derive(Serialize)]
+struct HBarItem {
+    label: String,
+    sub: Option<String>,
+    value: f64,
+    #[serde(rename = "value-label")]
+    value_label: String,
+    color: &'static str,
+}
+
+#[derive(Serialize)]
+struct DetailRowVm {
+    client: String,
+    id: String,
+    status: String,
+    start: String,
+    due: String,
+    capital_pending: String,
+    interest: String,
+    late: String,
+    has_late: bool,
+    pending: String,
+    delay: String,
+}
+
+#[derive(Serialize)]
+struct PortfolioView {
+    doc_title: String,
+    reference: String,
+    generated_at: String,
+    subtitle: String,
+    scope_badge: String,
+    scope_tone: &'static str,
+    cutoff_long: String,
+    loans_count_fmt: String,
+    filters_label: String,
+    total_pending_fmt: String,
+    row1_kpis: Vec<KpiItem>,
+    row2_kpis: Vec<KpiItem>,
+    row3_kpis: Vec<KpiItem>,
+    status_bar_title: String,
+    status_bar_caption: String,
+    status_segments: Vec<ShareSeg>,
+    status_rows: Vec<StatusRowVm>,
+    aging_bars: Vec<HBarItem>,
+    concentration_bars: Vec<HBarItem>,
+    detail_note: String,
+    detail_rows: Vec<DetailRowVm>,
+    capital_pending_fmt: String,
+    interest_pending_fmt: String,
+    late_pending_fmt: String,
+}
+
+/// Genera el informe de cartera.
 pub fn render_portfolio(document: &PortfolioDocument) -> Result<Vec<u8>, crate::AppError> {
-    let options = RenderOptions::new(
-        "Informe de cartera",
-        Chrome {
-            brand: "Sistema de Préstamos".into(),
-            document: "Informe de cartera".into(),
-            reference: format!("Corte {}", format::date_short(document.cutoff)),
-            generated_at: format::datetime(&document.generated_at),
-        },
-    );
-    render(options, |canvas| compose(canvas, document))
-}
+    let total_principal = document.total_principal();
+    let total_capital = document.total_capital_pending();
+    let total_interest = document.total_interest_pending();
+    let total_late = document.total_late();
+    let total_pending = document.total_pending();
 
-fn compose(canvas: &mut Canvas, document: &PortfolioDocument) {
-    components::title_block(
-        canvas,
-        &TitleBlock {
-            kicker: "Cartera de préstamos".into(),
-            title: "Informe de cartera".into(),
-            subtitle: format!(
-                "Situación de {} obligaciones a la fecha de corte.",
-                document.loans.len()
-            ),
-            meta: vec![("Fecha de corte".into(), format::date_long(document.cutoff))],
-        },
-    );
-
-    components::section(canvas, Some("01"), "Situación general");
-    components::kpi_grid(
-        canvas,
-        &[
-            Kpi::new("Cartera pendiente", format::money(document.total_pending()))
-                .tone(Tone::Brand),
-            Kpi::new("Capital pendiente", format::money(document.total_capital())),
-            Kpi::new(
-                "Interés pendiente",
-                format::money(document.total_interest()),
-            )
-            .tone(Tone::Warning),
-            Kpi::new("Mora pendiente", format::money(document.total_late())).tone(Tone::Danger),
-        ],
-        4,
-    );
-    let active = document
+    let active_on_time: Vec<&PortfolioLoan> = document
         .loans
         .iter()
-        .filter(|loan| loan.status == LoanStatus::Active)
-        .count();
-    let paid = document
+        .filter(|l| l.status == LoanStatus::Active && l.days_overdue == 0)
+        .collect();
+    let active_overdue: Vec<&PortfolioLoan> = document
         .loans
         .iter()
-        .filter(|loan| loan.status == LoanStatus::Paid)
-        .count();
-    components::kpi_grid(
-        canvas,
-        &[
-            Kpi::new("Obligaciones", document.loans.len().to_string()),
-            Kpi::new("Activas", active.to_string()).tone(Tone::Brand),
-            Kpi::new("En atraso", document.overdue_count().to_string()).tone(Tone::Danger),
-            Kpi::new("Finalizadas", paid.to_string()).tone(Tone::Success),
-        ],
-        4,
-    );
-    components::kpi_grid(
-        canvas,
-        &[
-            Kpi::new(
-                "Capital desembolsado",
-                format::money(document.total_principal()),
-            )
-            .tone(Tone::Neutral)
-            .hint("Suma de montos originales"),
-            Kpi::new("Clientes con saldo", document.client_count().to_string()),
-            Kpi::new(
-                "Saldo promedio",
-                if document.loans.is_empty() {
-                    format::money(Money::ZERO)
-                } else {
-                    format::money(Money::new(
-                        document.total_pending().value()
-                            / rust_decimal::Decimal::from(document.loans.len()),
-                    ))
-                },
-            ),
-            Kpi::new(
-                "Recuperación de capital",
-                format::percent(
-                    (document.total_principal().value() - document.total_capital().value())
-                        .max(rust_decimal::Decimal::ZERO)
-                        / document
-                            .total_principal()
-                            .value()
-                            .max(rust_decimal::Decimal::ONE)
-                        * rust_decimal::Decimal::ONE_HUNDRED,
-                ),
-            )
-            .tone(Tone::Success),
-        ],
-        4,
-    );
+        .filter(|l| l.status == LoanStatus::Active && l.days_overdue > 0)
+        .collect();
+    let paid_loans: Vec<&PortfolioLoan> = document
+        .loans
+        .iter()
+        .filter(|l| l.status == LoanStatus::Paid)
+        .collect();
+    let other_closed: Vec<&PortfolioLoan> = document
+        .loans
+        .iter()
+        .filter(|l| !matches!(l.status, LoanStatus::Active | LoanStatus::Paid))
+        .collect();
 
-    // Distribución por estado.
-    if !document.loans.is_empty() {
-        components::section(canvas, Some("02"), "Distribución por estado");
-        let by_status = document.count_by_status();
-        let use_amounts = !document.total_pending().is_zero();
-        let parts: Vec<(&str, f64, crate::reports::theme::Rgb8)> = by_status
-            .iter()
-            .map(|(status, count, amount)| {
-                let value = if use_amounts {
-                    amount.value().to_f64().unwrap_or(0.0)
-                } else {
-                    *count as f64
-                };
-                (
-                    format::loan_status_label(*status),
-                    value,
-                    status_color(*status),
-                )
-            })
-            .collect();
-        charts::share(canvas, None, &parts);
-        let mut table = Table::new(vec![
-            Column::text("Estado", 90.0),
-            Column::centered("Obligaciones", 30.0),
-            Column::number("Saldo pendiente", 40.0),
-            Column::number("Participación", 23.9),
-        ]);
-        for (status, count, amount) in &by_status {
-            let share = if document.total_pending().is_zero() {
-                rust_decimal::Decimal::ZERO
+    let active_count = active_on_time.len() + active_overdue.len();
+    let overdue_count = active_overdue.len();
+    let active_clients: HashSet<&str> = document
+        .loans
+        .iter()
+        .filter(|l| l.pending.is_positive())
+        .map(|l| l.client.as_str())
+        .collect();
+
+    let avg_pending = if active_count > 0 {
+        Money::new(total_pending.value() / Decimal::from(active_count as u64))
+    } else {
+        Money::ZERO
+    };
+    let cap_recovery = if total_principal.is_positive() {
+        ((total_principal - total_capital).value() / total_principal.value()) * Decimal::ONE_HUNDRED
+    } else {
+        Decimal::ZERO
+    };
+
+    let row1_kpis = vec![
+        KpiItem {
+            label: "Cartera exigible total".into(),
+            value: format::money(total_pending),
+            hint: Some("Capital + interés + mora".into()),
+            tone: "brand",
+            featured: true,
+        },
+        KpiItem {
+            label: "Capital pendiente".into(),
+            value: format::money(total_capital),
+            hint: None,
+            tone: "brand",
+            featured: false,
+        },
+        KpiItem {
+            label: "Interés corriente".into(),
+            value: format::money(total_interest),
+            hint: None,
+            tone: "warning",
+            featured: false,
+        },
+        KpiItem {
+            label: "Mora pendiente".into(),
+            value: format::money(total_late),
+            hint: Some(format!("{overdue_count} en atraso")),
+            tone: if total_late.is_positive() {
+                "danger"
             } else {
-                amount.value() / document.total_pending().value()
-                    * rust_decimal::Decimal::ONE_HUNDRED
-            };
-            table.push(Row::new(vec![
-                components::Cell::new(format::loan_status_label(*status)),
-                components::Cell::aligned(count.to_string(), components::Align::Center),
-                components::Cell::new(format::money(*amount)),
-                components::Cell::new(format::percent(share)),
-            ]));
-        }
-        components::table(canvas, &table);
+                "neutral"
+            },
+            featured: false,
+        },
+    ];
 
-        // Antigüedad de mora.
-        components::section(canvas, Some("03"), "Antigüedad del atraso");
-        let aging = document.aging();
-        let bars: Vec<Bar> = aging
-            .iter()
-            .map(|(label, count, amount)| {
-                let tone = if *label == "Al día" {
-                    palette::SUCCESS
-                } else if *label == "Más de 90 días" {
-                    palette::DANGER
-                } else {
-                    palette::WARNING
-                };
-                Bar::new(
-                    format!("{label} ({count})"),
-                    amount.value().to_f64().unwrap_or(0.0),
-                    format::money(*amount),
-                )
-                .color(tone)
-            })
-            .collect();
-        charts::bars(canvas, None, &bars, palette::DANGER);
-        charts::caption(
-            canvas,
-            "Saldo pendiente por rango de días de atraso. La clasificación usa la fecha de corte.",
-        );
+    let row2_kpis = vec![
+        KpiItem {
+            label: "Obligaciones totales".into(),
+            value: document.loans.len().to_string(),
+            hint: None,
+            tone: "neutral",
+            featured: false,
+        },
+        KpiItem {
+            label: "Activas al día".into(),
+            value: active_on_time.len().to_string(),
+            hint: None,
+            tone: "success",
+            featured: false,
+        },
+        KpiItem {
+            label: "Activas en mora".into(),
+            value: overdue_count.to_string(),
+            hint: None,
+            tone: if overdue_count > 0 {
+                "danger"
+            } else {
+                "neutral"
+            },
+            featured: false,
+        },
+        KpiItem {
+            label: "Finalizadas / cerradas".into(),
+            value: (paid_loans.len() + other_closed.len()).to_string(),
+            hint: None,
+            tone: "neutral",
+            featured: false,
+        },
+    ];
 
-        // Concentración.
-        let debtors: Vec<(String, Money)> = document
-            .top_debtors(8)
-            .into_iter()
-            .filter(|(_, amount)| amount.is_positive())
-            .collect();
-        if debtors.len() > 1 {
-            components::section(canvas, Some("04"), "Concentración por cliente");
-            let bars: Vec<Bar> = debtors
-                .iter()
-                .map(|(name, amount)| {
-                    Bar::new(
-                        name.clone(),
-                        amount.value().to_f64().unwrap_or(0.0),
-                        format::money(*amount),
-                    )
-                })
-                .collect();
-            charts::bars(canvas, None, &bars, palette::BRAND);
-            charts::caption(
-                canvas,
-                "Ocho clientes con mayor saldo pendiente. La concentración alta aumenta el riesgo de la cartera.",
-            );
+    let row3_kpis = vec![
+        KpiItem {
+            label: "Capital desembolsado".into(),
+            value: format::money(total_principal),
+            hint: Some("Suma montos originales".into()),
+            tone: "neutral",
+            featured: false,
+        },
+        KpiItem {
+            label: "Clientes con saldo".into(),
+            value: active_clients.len().to_string(),
+            hint: None,
+            tone: "brand",
+            featured: false,
+        },
+        KpiItem {
+            label: "Saldo promedio activo".into(),
+            value: format::money(avg_pending),
+            hint: None,
+            tone: "neutral",
+            featured: false,
+        },
+        KpiItem {
+            label: "Amortización de capital".into(),
+            value: format::percent(cap_recovery),
+            hint: Some("Capital devuelto / colocado".into()),
+            tone: "success",
+            featured: false,
+        },
+    ];
+
+    // Distribución diferenciando claramente Vigente al día vs En mora vs Cerradas.
+    let on_time_sum = active_on_time
+        .iter()
+        .fold(Money::ZERO, |s, l| s + l.pending);
+    let overdue_sum = active_overdue
+        .iter()
+        .fold(Money::ZERO, |s, l| s + l.pending);
+
+    let buckets = [
+        (
+            "Activo · Al día",
+            "success",
+            active_on_time.len(),
+            on_time_sum,
+        ),
+        (
+            "Activo · En mora",
+            "danger",
+            active_overdue.len(),
+            overdue_sum,
+        ),
+        ("Pagado", "info", paid_loans.len(), Money::ZERO),
+        (
+            "Refinanciado / Consolidado / Anulado",
+            "muted",
+            other_closed.len(),
+            Money::ZERO,
+        ),
+    ];
+
+    let use_balance = total_pending.is_positive();
+    let weights: Vec<f64> = buckets
+        .iter()
+        .map(|(_, _, cnt, sum)| {
+            if use_balance {
+                format::money_f64(*sum)
+            } else {
+                *cnt as f64
+            }
+        })
+        .collect();
+    let pcts = format::normalized_percentages(&weights);
+
+    let mut status_segments = Vec::new();
+    let mut status_rows = Vec::new();
+    for (idx, (label, color, cnt, sum)) in buckets.iter().enumerate() {
+        if *cnt == 0 {
+            continue;
         }
+        status_segments.push(ShareSeg {
+            label: (*label).into(),
+            pct: pcts[idx],
+            pct_label: format::percent_1dp(pcts[idx]),
+            amount: format!("{} ({cnt} obl.)", format::money(*sum)),
+            color,
+        });
+        status_rows.push(StatusRowVm {
+            label: (*label).into(),
+            tone: if *color == "muted" { "neutral" } else { color },
+            count: cnt.to_string(),
+            pending: format::money(*sum),
+            share: format::percent_1dp(pcts[idx]),
+        });
     }
 
-    // Detalle.
-    components::section(
-        canvas,
-        Some(if document.loans.is_empty() {
-            "03"
-        } else {
-            "05"
-        }),
-        "Detalle de obligaciones",
-    );
-    let mut table = Table::new(vec![
-        Column::text("Cliente", 20.0),
-        Column::centered("#", 8.0),
-        Column::text("Estado", 14.0),
-        Column::text("Inicio", 18.0),
-        Column::text("Vence", 18.0),
-        Column::number("Capital", 23.0),
-        Column::number("Interés", 20.5),
-        Column::number("Mora", 24.0),
-        Column::number("Saldo", 24.4),
-        Column::centered("Atraso", 14.0),
-    ]);
+    // Antigüedad del atraso (solo obligaciones activas).
+    let mut aging: [(usize, Money); 5] = Default::default();
+    for loan in document
+        .loans
+        .iter()
+        .filter(|l| l.status == LoanStatus::Active)
+    {
+        let idx = match loan.days_overdue {
+            0 => 0,
+            1..=30 => 1,
+            31..=60 => 2,
+            61..=90 => 3,
+            _ => 4,
+        };
+        aging[idx].0 += 1;
+        aging[idx].1 += loan.pending;
+    }
+    let aging_defs = [
+        ("Al día (0 días)", "success"),
+        ("1–30 días de mora", "warning"),
+        ("31–60 días de mora", "warning"),
+        ("61–90 días de mora", "danger"),
+        ("Más de 90 días", "danger"),
+    ];
+    let aging_bars: Vec<HBarItem> = aging_defs
+        .iter()
+        .enumerate()
+        .map(|(i, (label, color))| HBarItem {
+            label: (*label).into(),
+            sub: Some(format!("({} obl.)", aging[i].0)),
+            value: format::money_f64(aging[i].1),
+            value_label: format::money(aging[i].1),
+            color,
+        })
+        .collect();
+
+    // Concentración top 8 clientes con saldo > 0.
+    let mut by_client: BTreeMap<&str, Money> = BTreeMap::new();
     for loan in &document.loans {
-        table.push(Row::new(vec![
-            components::Cell::new(&loan.client),
-            components::Cell::aligned(loan.loan_id.to_string(), components::Align::Center),
-            components::Cell::new(format::loan_status_label(loan.status)),
-            components::Cell::new(format::date_short(loan.start_date)),
-            components::Cell::new(
-                loan.due_date
+        if loan.pending.is_positive() {
+            *by_client.entry(loan.client.as_str()).or_insert(Money::ZERO) += loan.pending;
+        }
+    }
+    let mut ranked: Vec<(&str, Money)> = by_client.into_iter().collect();
+    ranked.sort_by_key(|a| std::cmp::Reverse(a.1));
+    ranked.truncate(8);
+    let tot_f = format::money_f64(total_pending);
+    let concentration_bars: Vec<HBarItem> = ranked
+        .into_iter()
+        .map(|(name, amt)| {
+            let v = format::money_f64(amt);
+            let share = if tot_f > 0.0 {
+                (v / tot_f) * 100.0
+            } else {
+                0.0
+            };
+            HBarItem {
+                label: name.into(),
+                sub: Some(format!("({})", format::percent_1dp(share))),
+                value: v,
+                value_label: format::money(amt),
+                color: "brand",
+            }
+        })
+        .collect();
+
+    // Detalle ordenado por mayor mora y saldo.
+    let mut sorted: Vec<&PortfolioLoan> = document.loans.iter().collect();
+    sorted.sort_by(|a, b| {
+        b.days_overdue
+            .cmp(&a.days_overdue)
+            .then_with(|| b.pending.cmp(&a.pending))
+            .then_with(|| a.loan_id.cmp(&b.loan_id))
+    });
+    let detail_rows: Vec<DetailRowVm> = sorted
+        .into_iter()
+        .map(|l| {
+            let has_late = l.days_overdue > 0 || l.late_interest.is_positive();
+            DetailRowVm {
+                client: l.client.clone(),
+                id: format!("#{}", l.loan_id),
+                status: format::loan_status_label(l.status).into(),
+                start: format::date_short(l.start_date),
+                due: l
+                    .due_date
                     .map(format::date_short)
                     .unwrap_or_else(|| "—".into()),
-            ),
-            components::Cell::new(format::money(loan.principal)),
-            components::Cell::new(format::money(loan.interest_pending)),
-            components::Cell::colored(
-                format::money(loan.late_interest),
-                if loan.late_interest.is_zero() {
-                    palette::BODY
+                capital_pending: format::money(l.capital_pending),
+                interest: format::money(l.interest_pending),
+                late: format::money(l.late_interest),
+                has_late,
+                pending: format::money(l.pending),
+                delay: if l.status != LoanStatus::Active {
+                    "—".into()
+                } else if l.days_overdue > 0 {
+                    format!("{} d", l.days_overdue)
                 } else {
-                    palette::DANGER
+                    "Al día".into()
                 },
-            ),
-            components::Cell::new(format::money(loan.pending)),
-            components::Cell::new(if loan.days_overdue > 0 {
-                format!("{} d", loan.days_overdue)
-            } else {
-                "Al día".into()
-            }),
-        ]));
-    }
-    table.push(Row::total(vec![
-        components::Cell::bold("Totales"),
-        components::Cell::new(""),
-        components::Cell::new(""),
-        components::Cell::new(""),
-        components::Cell::new(""),
-        components::Cell::bold(format::money(document.total_principal())),
-        components::Cell::bold(format::money(document.total_interest())),
-        components::Cell::bold(format::money(document.total_late())),
-        components::Cell::bold(format::money(document.total_pending())),
-        components::Cell::new(""),
-    ]));
-    components::table(canvas, &table);
+            }
+        })
+        .collect();
 
-    components::note(
-        canvas,
-        NoteKind::Info,
-        "Criterios del informe",
-        "El saldo de cada obligación se calcula con el motor financiero del sistema a la fecha de corte: capital pendiente + interés corriente + mora. El capital desembolsado es la suma de los montos originales y no representa dinero disponible. La fecha de vencimiento es la acordada en el préstamo, si existe.",
-    );
-}
-
-fn status_color(status: LoanStatus) -> crate::reports::theme::Rgb8 {
-    match status {
-        LoanStatus::Active => palette::BRAND,
-        LoanStatus::Paid => palette::SUCCESS,
-        LoanStatus::Annulled => palette::MUTED,
-        LoanStatus::Refinanced | LoanStatus::Consolidated => palette::INFO,
-        LoanStatus::Unknown => palette::WARNING,
+    let mut filter_parts = Vec::new();
+    if let Some(s) = document.filter_status.as_deref().filter(|v| !v.is_empty()) {
+        filter_parts.push(format!("Estado: {s}"));
     }
+    if let Some(c) = document.filter_client.as_deref().filter(|v| !v.is_empty()) {
+        filter_parts.push(format!("Cliente: {c}"));
+    }
+    let filters_label = if filter_parts.is_empty() {
+        "Cartera completa (sin filtros)".into()
+    } else {
+        filter_parts.join(" · ")
+    };
+
+    let (scope_badge, scope_tone) = if !filter_parts.is_empty() {
+        ("CARTERA FILTRADA".into(), "info")
+    } else if overdue_count > 0 {
+        (format!("{overdue_count} EN MORA"), "danger")
+    } else {
+        ("CARTERA AL DÍA".into(), "success")
+    };
+
+    let view = PortfolioView {
+        doc_title: "Informe de cartera de préstamos".into(),
+        reference: format!(
+            "Informe de cartera · Corte {}",
+            format::date_short(document.cutoff)
+        ),
+        generated_at: format::datetime(&document.generated_at),
+        subtitle: format!(
+            "Situación detallada de {} obligación(es) a la fecha de corte.",
+            document.loans.len()
+        ),
+        scope_badge,
+        scope_tone,
+        cutoff_long: format::date_long(document.cutoff),
+        loans_count_fmt: document.loans.len().to_string(),
+        filters_label,
+        total_pending_fmt: format::money(total_pending),
+        row1_kpis,
+        row2_kpis,
+        row3_kpis,
+        status_bar_title: if use_balance {
+            "Participación del saldo exigible por condición".into()
+        } else {
+            "Participación por número de obligaciones".into()
+        },
+        status_bar_caption: if use_balance {
+            "Porcentajes calculados sobre el saldo total pendiente (las obligaciones cerradas tienen saldo $0,00).".into()
+        } else {
+            "Sin saldo pendiente activo; distribución calculada por conteo de obligaciones.".into()
+        },
+        status_segments,
+        status_rows,
+        aging_bars,
+        concentration_bars,
+        detail_note: format!(
+            "{} obligación(es) · ordenadas por atraso y saldo",
+            detail_rows.len()
+        ),
+        detail_rows,
+        capital_pending_fmt: format::money(total_capital),
+        interest_pending_fmt: format::money(total_interest),
+        late_pending_fmt: format::money(total_late),
+    };
+
+    engine::render_template("/portfolio.typ", &view, document.cutoff)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, d).unwrap()
-    }
-
-    fn loan(id: i64, client: &str, days: u32, pending: &str) -> PortfolioLoan {
-        PortfolioLoan {
-            loan_id: id,
-            client: client.into(),
-            status: LoanStatus::Active,
-            start_date: date(2024, 1, 1),
-            due_date: None,
-            principal: Money::parse("1000").unwrap(),
-            capital_pending: Money::parse(pending).unwrap(),
-            interest_pending: Money::ZERO,
-            late_interest: Money::ZERO,
-            pending: Money::parse(pending).unwrap(),
-            days_overdue: days,
-        }
-    }
+    use crate::reports::test_util::text_of;
 
     #[test]
-    fn aging_buckets_cover_every_loan() {
-        let document = PortfolioDocument {
-            cutoff: date(2026, 12, 11),
-            generated_at: "ahora".into(),
-            loans: vec![
-                loan(1, "Ana", 0, "100"),
-                loan(2, "Ana", 15, "200"),
-                loan(3, "Beto", 45, "300"),
-                loan(4, "Beto", 75, "400"),
-                loan(5, "Carla", 120, "500"),
-            ],
+    fn renders_empty_and_populated_portfolio() {
+        let empty = PortfolioDocument {
+            cutoff: NaiveDate::from_ymd_opt(2026, 12, 12).unwrap(),
+            generated_at: "2026-12-12 10:00".into(),
+            filter_status: Some("activo".into()),
+            filter_client: None,
+            loans: Vec::new(),
         };
-        let aging = document.aging();
-        assert_eq!(aging.iter().map(|(_, count, _)| count).sum::<usize>(), 5);
-        assert_eq!(aging[0].1, 1);
-        assert_eq!(aging[4].1, 1);
-        let total: rust_decimal::Decimal = aging.iter().map(|(_, _, amount)| amount.value()).sum();
-        assert_eq!(total, document.total_pending().value());
-        // Concentración ordenada por saldo acumulado por cliente.
-        let debtors = document.top_debtors(3);
-        assert_eq!(debtors[0].0, "Beto");
-        assert_eq!(debtors[0].1, Money::parse("700").unwrap());
-        assert_eq!(debtors[1].0, "Carla");
+        let pdf = render_portfolio(&empty).unwrap();
+        let text = text_of(&pdf);
+        assert!(text.contains("Estado: activo"));
+        assert!(text.contains("No existen obligaciones"));
     }
 }

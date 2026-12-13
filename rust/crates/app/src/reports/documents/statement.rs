@@ -1,16 +1,12 @@
-//! Estado de cuenta de un préstamo: resumen del saldo a la fecha de corte y
-//! movimientos cronológicos con saldo reconstruido tras cada abono.
+//! Estado de cuenta de un préstamo: resumen del saldo a la fecha de corte,
+//! avance de amortización y movimientos cronológicos con saldo reconstruido.
 
 use chrono::NaiveDate;
 use loan_domain::entities::{Frequency, LoanStatus};
 use loan_domain::money::{Money, Rate};
+use serde::Serialize;
 
-use crate::reports::canvas::{Canvas, Chrome, RenderOptions, render};
-use crate::reports::components::{
-    self, Align, Cell, Column, Kpi, NoteKind, Row, Table, TitleBlock, Tone,
-};
-use crate::reports::format;
-use crate::reports::theme::palette;
+use crate::reports::{engine, format};
 
 /// Movimiento del estado de cuenta.
 #[derive(Debug, Clone)]
@@ -65,222 +61,388 @@ pub struct StatementDocument {
     pub entries: Vec<StatementEntry>,
 }
 
-impl StatementDocument {
-    /// Etiqueta legible del tipo de movimiento.
-    fn kind_label(kind: &str) -> &str {
-        match kind {
-            "total" => "Abono total",
-            "capital" => "Capital",
-            "interes" | "interest" => "Interés",
-            "mixto" | "mixed" => "Mixto",
-            "capital_interes" => "Capital + interés",
-            "condonacion" => "Condonación",
-            other => other,
-        }
-    }
+#[derive(Serialize)]
+struct KpiItem {
+    label: String,
+    value: String,
+    hint: Option<String>,
+    tone: &'static str,
+    featured: bool,
+}
+
+#[derive(Serialize)]
+struct KvItem {
+    label: String,
+    value: String,
+    mono: bool,
+    tone: &'static str,
+}
+
+#[derive(Serialize)]
+struct RowVm {
+    kind: &'static str,
+    date: String,
+    label: String,
+    ref_code: String,
+    amount: String,
+    capital: String,
+    interest: String,
+    late: String,
+    has_late: bool,
+    balance: String,
+    text: String,
+}
+
+#[derive(Serialize)]
+struct StatementView {
+    doc_title: String,
+    reference: String,
+    generated_at: String,
+    title: String,
+    subtitle: String,
+    status_badge: String,
+    status_tone: &'static str,
+    cutoff_long: String,
+    start_short: String,
+    principal_fmt: String,
+    next_due_fmt: String,
+    is_overdue: bool,
+    primary_kpis: Vec<KpiItem>,
+    paid_kpis: Vec<KpiItem>,
+    repaid_pct: f64,
+    repaid_pct_label: String,
+    repaid_left: String,
+    repaid_right: String,
+    conditions: Vec<KvItem>,
+    criteria_note: String,
+    entries_count_label: String,
+    payments_count_short: String,
+    rows: Vec<RowVm>,
+    total_paid_fmt: String,
+    capital_paid_fmt: String,
+    interest_only_paid_fmt: String,
+    late_paid_fmt: String,
+    total_pending_fmt: String,
 }
 
 /// Genera el estado de cuenta.
 pub fn render_statement(document: &StatementDocument) -> Result<Vec<u8>, crate::AppError> {
-    let options = RenderOptions::new(
-        "Estado de cuenta",
-        Chrome {
-            brand: "Sistema de Préstamos".into(),
-            document: "Estado de cuenta".into(),
-            reference: format!(
-                "Préstamo #{} · Corte {}",
-                document.loan_id,
-                format::date_short(document.cutoff)
-            ),
-            generated_at: format::datetime(&document.generated_at),
-        },
-    );
-    render(options, |canvas| compose(canvas, document))
-}
+    let is_overdue = document.status == LoanStatus::Active && document.days_overdue > 0;
+    let (status_badge, status_tone) = match document.status {
+        LoanStatus::Active if is_overdue => (
+            format!("ACTIVO · EN MORA ({} DÍAS)", document.days_overdue),
+            "danger",
+        ),
+        LoanStatus::Active => ("ACTIVO · AL DÍA".to_string(), "success"),
+        LoanStatus::Paid => ("PAGADO · SALDO EN CERO".to_string(), "success"),
+        LoanStatus::Refinanced => ("REFINANCIADO".to_string(), "warning"),
+        LoanStatus::Consolidated => ("CONSOLIDADO".to_string(), "warning"),
+        LoanStatus::Annulled => ("ANULADO".to_string(), "neutral"),
+        LoanStatus::Unknown => ("ESTADO DESCONOCIDO".to_string(), "neutral"),
+    };
 
-fn compose(canvas: &mut Canvas, document: &StatementDocument) {
-    components::title_block(
-        canvas,
-        &TitleBlock {
-            kicker: "Estado de cuenta".into(),
-            title: format!("Préstamo #{}", document.loan_id),
-            subtitle: format!("Cliente: {}", document.client),
-            meta: vec![
-                ("Corte".into(), format::date_long(document.cutoff)),
-                (
-                    "Estado".into(),
-                    format::loan_status_label(document.status).into(),
-                ),
-            ],
+    let primary_kpis = vec![
+        KpiItem {
+            label: "Saldo total a corte".into(),
+            value: format::money(document.total_pending),
+            hint: Some(format!("Al {}", format::date_short(document.cutoff))),
+            tone: if is_overdue { "danger" } else { "brand" },
+            featured: true,
         },
-    );
-
-    // Condiciones del préstamo.
-    components::section(canvas, Some("01"), "Condiciones del préstamo");
-    let mut conditions = vec![
-        (
-            "Monto original".to_string(),
-            format::money(document.principal),
-        ),
-        (
-            "Tasa mensual".to_string(),
-            format::rate_percent(document.monthly_rate),
-        ),
-        (
-            "Frecuencia".to_string(),
-            format::frequency_label(document.frequency).to_string(),
-        ),
-        (
-            "Fecha de otorgamiento".to_string(),
-            format::date_short(document.start_date),
-        ),
+        KpiItem {
+            label: "Capital pendiente".into(),
+            value: format::money(document.capital_pending),
+            hint: Some("Principal por devolver".into()),
+            tone: "brand",
+            featured: false,
+        },
+        KpiItem {
+            label: "Interés corriente".into(),
+            value: format::money(document.interest_pending),
+            hint: Some("Causado al corte".into()),
+            tone: "warning",
+            featured: false,
+        },
+        KpiItem {
+            label: "Mora pendiente".into(),
+            value: format::money(document.late_interest_pending),
+            hint: Some(if is_overdue {
+                format!("{} días de atraso", document.days_overdue)
+            } else {
+                "Sin intereses moratorios".into()
+            }),
+            tone: if document.late_interest_pending.is_positive() {
+                "danger"
+            } else {
+                "neutral"
+            },
+            featured: false,
+        },
     ];
-    if let Some(installments) = document.installments {
-        conditions.push(("Cuotas".to_string(), installments.to_string()));
-    }
-    if let Some(due) = document.due_date {
-        conditions.push((
-            "Primer vencimiento acordado".to_string(),
-            format::date_short(due),
-        ));
-    }
-    if let Some(next) = document.next_due {
-        conditions.push(("Próximo vencimiento".to_string(), format::date_short(next)));
-    }
-    if document.days_overdue > 0 {
-        conditions.push((
-            "Días de atraso".to_string(),
-            document.days_overdue.to_string(),
-        ));
-    }
-    components::definition_grid(canvas, &conditions, 3);
 
-    // Saldo a la fecha de corte.
-    components::section(canvas, Some("02"), "Saldo a la fecha de corte");
-    components::kpi_grid(
-        canvas,
-        &[
-            Kpi::new("Capital pendiente", format::money(document.capital_pending)),
-            Kpi::new(
-                "Interés pendiente",
-                format::money(document.interest_pending),
-            ),
-            Kpi::new(
-                "Mora pendiente",
-                format::money(document.late_interest_pending),
-            )
-            .tone(Tone::Danger),
-            Kpi::new("Saldo total", format::money(document.total_pending)).tone(Tone::Brand),
-        ],
-        4,
-    );
-    components::kpi_grid(
-        canvas,
-        &[
-            Kpi::new("Capital abonado", format::money(document.capital_paid)).tone(Tone::Success),
-            Kpi::new("Intereses pagados", format::money(document.interest_paid))
-                .tone(Tone::Success),
-            Kpi::new("Total abonado", format::money(document.total_paid)),
-            Kpi::new("Condonado", format::money(document.condoned)).tone(Tone::Neutral),
-        ],
-        4,
-    );
-    components::small_text(
-        canvas,
-        &format!(
-            "Saldo calculado con las reglas financieras del sistema a la fecha de corte {}. Los importes pendientes son informativos y pueden variar con nuevos abonos o causación de intereses.",
+    let paid_kpis = vec![
+        KpiItem {
+            label: "Total abonado".into(),
+            value: format::money(document.total_paid),
+            hint: Some(format!("{} abono(s)", document.entries.len())),
+            tone: "success",
+            featured: false,
+        },
+        KpiItem {
+            label: "Capital abonado".into(),
+            value: format::money(document.capital_paid),
+            hint: None,
+            tone: "success",
+            featured: false,
+        },
+        KpiItem {
+            label: "Intereses pagados".into(),
+            value: format::money(document.interest_paid),
+            hint: Some("Incluye mora cobrada".into()),
+            tone: "neutral",
+            featured: false,
+        },
+        KpiItem {
+            label: "Condonaciones".into(),
+            value: format::money(document.condoned),
+            hint: None,
+            tone: if document.condoned.is_positive() {
+                "info"
+            } else {
+                "neutral"
+            },
+            featured: false,
+        },
+    ];
+
+    let principal_f = format::money_f64(document.principal);
+    let repaid_cap = if document.status == LoanStatus::Paid {
+        principal_f
+    } else {
+        (principal_f - format::money_f64(document.capital_pending)).clamp(0.0, principal_f)
+    };
+    let repaid_pct = if principal_f > 0.0 {
+        ((repaid_cap / principal_f) * 100.0).clamp(0.0, 100.0)
+    } else {
+        0.0
+    };
+
+    let conditions = vec![
+        KvItem {
+            label: "Titular".into(),
+            value: document.client.clone(),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Monto original".into(),
+            value: format::money(document.principal),
+            mono: false,
+            tone: "brand",
+        },
+        KvItem {
+            label: "Tasa de interés mensual".into(),
+            value: format::rate_percent(document.monthly_rate),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Frecuencia de pago".into(),
+            value: format::frequency_label(document.frequency).into(),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Cuotas pactadas".into(),
+            value: document
+                .installments
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "Sin plazo fijo".into()),
+            mono: false,
+            tone: "neutral",
+        },
+        KvItem {
+            label: "Estado / Atraso".into(),
+            value: if is_overdue {
+                format!(
+                    "{} · {} días en mora",
+                    format::loan_status_label(document.status),
+                    document.days_overdue
+                )
+            } else {
+                format::loan_status_label(document.status).into()
+            },
+            mono: false,
+            tone: if is_overdue { "danger" } else { "success" },
+        },
+    ];
+
+    let mut rows = Vec::with_capacity(document.entries.len() * 2 + 1);
+    rows.push(RowVm {
+        kind: "disbursement",
+        date: format::date_short(document.start_date),
+        label: "Desembolso inicial".into(),
+        ref_code: "—".into(),
+        amount: format::money(document.principal),
+        capital: format::money(document.principal),
+        interest: "—".into(),
+        late: "—".into(),
+        has_late: false,
+        balance: format::money(document.principal),
+        text: String::new(),
+    });
+
+    let mut interest_only_sum = Money::ZERO;
+    let mut late_sum = Money::ZERO;
+
+    for entry in &document.entries {
+        interest_only_sum += entry.interest;
+        late_sum += entry.late_interest;
+        rows.push(RowVm {
+            kind: "payment",
+            date: format::date_short(entry.date),
+            label: format::payment_kind_label(&entry.kind).into(),
+            ref_code: format!("#{}", entry.id),
+            amount: format::money(entry.amount),
+            capital: format::money(entry.capital),
+            interest: format::money(entry.interest),
+            late: format::money(entry.late_interest),
+            has_late: entry.late_interest.is_positive(),
+            balance: entry
+                .balance_after
+                .map(format::money)
+                .unwrap_or_else(|| "—".into()),
+            text: String::new(),
+        });
+        let trimmed = entry.notes.trim();
+        if !trimmed.is_empty() {
+            rows.push(RowVm {
+                kind: "note",
+                date: String::new(),
+                label: String::new(),
+                ref_code: String::new(),
+                amount: String::new(),
+                capital: String::new(),
+                interest: String::new(),
+                late: String::new(),
+                has_late: false,
+                balance: String::new(),
+                text: format!("Nota abono #{}: {trimmed}", entry.id),
+            });
+        }
+    }
+
+    let next_due_fmt = if document.status == LoanStatus::Active {
+        document
+            .next_due
+            .or(document.due_date)
+            .map(format::date_short)
+            .unwrap_or_else(|| "—".into())
+    } else {
+        "Finalizado".into()
+    };
+
+    let view = StatementView {
+        doc_title: format!("Estado de cuenta · Préstamo #{}", document.loan_id),
+        reference: format!(
+            "Préstamo #{} · Corte {}",
+            document.loan_id,
             format::date_short(document.cutoff)
         ),
-        palette::MUTED,
-    );
-    components::gap(canvas, 2.0);
-    components::note(
-        canvas,
-        NoteKind::Info,
-        "Cómo leer este estado de cuenta",
-        "Capital es dinero prestado que aún no se ha devuelto; interés es el costo causado por el tiempo de uso del capital; mora es la parte del interés causada por atrasos. El saldo total es la suma de los tres.",
-    );
+        generated_at: format::datetime(&document.generated_at),
+        title: format!("Préstamo #{}", document.loan_id),
+        subtitle: format!("Titular: {}", document.client),
+        status_badge,
+        status_tone,
+        cutoff_long: format::date_long(document.cutoff),
+        start_short: format::date_short(document.start_date),
+        principal_fmt: format::money(document.principal),
+        next_due_fmt,
+        is_overdue,
+        primary_kpis,
+        paid_kpis,
+        repaid_pct,
+        repaid_pct_label: format::percent_1dp(repaid_pct),
+        repaid_left: format!(
+            "Amortizado: {} de {}",
+            format::money(document.capital_paid),
+            format::money(document.principal)
+        ),
+        repaid_right: format!(
+            "Capital pendiente: {}",
+            format::money(document.capital_pending)
+        ),
+        conditions,
+        criteria_note: format!(
+            "Saldos calculados con el motor financiero del sistema al {}. Capital es el dinero prestado aún pendiente; interés es el costo corriente del período; mora es el interés causado por atraso. El saldo total es la suma exacta de los tres conceptos.",
+            format::date_short(document.cutoff)
+        ),
+        entries_count_label: format!("{} movimiento(s) de abono", document.entries.len()),
+        payments_count_short: format!("{} reg.", document.entries.len()),
+        rows,
+        total_paid_fmt: format::money(document.total_paid),
+        capital_paid_fmt: format::money(document.capital_paid),
+        interest_only_paid_fmt: format::money(interest_only_sum),
+        late_paid_fmt: format::money(late_sum),
+        total_pending_fmt: format::money(document.total_pending),
+    };
 
-    // Movimientos.
-    components::section(canvas, Some("03"), "Movimientos del préstamo");
-    let mut table = Table::new(vec![
-        Column::text("Fecha", 19.0),
-        Column::text("Tipo", 21.0),
-        Column::centered("Ref.", 10.0),
-        Column::number("Valor", 26.0),
-        Column::number("Capital", 26.0),
-        Column::number("Interés", 24.0),
-        Column::number("Mora", 18.0),
-        Column::number("Saldo", 39.9),
-    ]);
-    table.push(Row::muted(vec![
-        Cell::new(format::date_short(document.start_date)),
-        Cell::new("Desembolso"),
-        Cell::new(""),
-        Cell::new(format::money(document.principal)),
-        Cell::new(format::money(document.principal)),
-        Cell::new(""),
-        Cell::new(""),
-        Cell::new(""),
-    ]));
-    for entry in &document.entries {
-        table.push(Row::new(vec![
-            Cell::new(format::date_short(entry.date)),
-            Cell::new(StatementDocument::kind_label(&entry.kind)),
-            Cell::aligned(format!("#{}", entry.id), Align::Center),
-            Cell::new(format::money(entry.amount)),
-            Cell::new(format::money(entry.capital)),
-            Cell::new(format::money(entry.interest)),
-            Cell::new(format::money(entry.late_interest)),
-            Cell::new(
-                entry
-                    .balance_after
-                    .map(format::money)
-                    .unwrap_or_else(|| "—".into()),
-            ),
-        ]));
-        if !entry.extra_interest.is_zero() {
-            table.push(Row::muted(vec![
-                Cell::new(""),
-                Cell::new("Excedente"),
-                Cell::new(""),
-                Cell::new(format::money(entry.extra_interest)),
-                Cell::new(""),
-                Cell::new(""),
-                Cell::new(""),
-                Cell::new(""),
-            ]));
-        }
-        if !entry.notes.trim().is_empty() {
-            table.push(Row::note(entry.notes.clone()));
+    engine::render_template("/statement.typ", &view, document.cutoff)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reports::test_util::{pages_of, text_of};
+    use rust_decimal::Decimal;
+
+    fn sample() -> StatementDocument {
+        StatementDocument {
+            client: "Ana Pérez".into(),
+            loan_id: 7,
+            start_date: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            due_date: NaiveDate::from_ymd_opt(2026, 2, 1).unwrap().into(),
+            principal: Money::parse("1000000").unwrap(),
+            monthly_rate: Rate::new(Decimal::new(3, 2)),
+            frequency: Frequency::Monthly,
+            installments: Some(10),
+            status: LoanStatus::Active,
+            cutoff: NaiveDate::from_ymd_opt(2026, 3, 1).unwrap(),
+            generated_at: "2026-03-01 09:00".into(),
+            capital_pending: Money::parse("800000").unwrap(),
+            interest_pending: Money::parse("24000").unwrap(),
+            late_interest_pending: Money::ZERO,
+            total_pending: Money::parse("824000").unwrap(),
+            total_paid: Money::parse("230000").unwrap(),
+            interest_paid: Money::parse("30000").unwrap(),
+            capital_paid: Money::parse("200000").unwrap(),
+            condoned: Money::ZERO,
+            next_due: NaiveDate::from_ymd_opt(2026, 4, 1),
+            days_overdue: 0,
+            entries: vec![StatementEntry {
+                id: 1,
+                date: NaiveDate::from_ymd_opt(2026, 2, 1).unwrap(),
+                kind: "total".into(),
+                amount: Money::parse("230000").unwrap(),
+                capital: Money::parse("200000").unwrap(),
+                interest: Money::parse("30000").unwrap(),
+                late_interest: Money::ZERO,
+                extra_interest: Money::ZERO,
+                notes: "Pago oportuno".into(),
+                balance_after: Some(Money::parse("800000").unwrap()),
+            }],
         }
     }
-    if document.entries.is_empty() {
-        table.push(Row::muted(vec![
-            Cell::new("Sin movimientos registrados a la fecha de corte."),
-            Cell::new(""),
-            Cell::new(""),
-            Cell::new(""),
-            Cell::new(""),
-            Cell::new(""),
-            Cell::new(""),
-            Cell::new(""),
-        ]));
+
+    #[test]
+    fn renders_statement_with_disbursement_and_totals() {
+        let pdf = render_statement(&sample()).unwrap();
+        let text = text_of(&pdf);
+        assert!(text.contains("Préstamo #7"));
+        assert!(text.contains("Ana Pérez"));
+        assert!(text.contains("Desembolso inicial"));
+        assert!(text.contains("Pago oportuno"));
+        assert!(text.contains("$824.000,00"));
+        assert_eq!(pages_of(&pdf), 1);
     }
-    table.push(Row::total(vec![
-        Cell::bold("Totales"),
-        Cell::new(""),
-        Cell::new(""),
-        Cell::bold(format::money(document.total_paid)),
-        Cell::new(""),
-        Cell::new(""),
-        Cell::new(""),
-        Cell::bold(format::money(document.total_pending)),
-    ]));
-    components::table(canvas, &table);
-    components::small_text(
-        canvas,
-        "El saldo de cada fila se reconstruye con el motor financiero a la fecha del movimiento; un guion indica que no pudo reconstruirse con exactitud. Los abonos son definitivos: el sistema elimina el registro cuando un abono se revierte, por lo que no aparecen movimientos reversados.",
-        palette::MUTED,
-    );
 }

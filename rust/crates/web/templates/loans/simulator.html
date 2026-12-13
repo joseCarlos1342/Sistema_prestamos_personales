@@ -12,7 +12,7 @@
 <div class="page-head">
   <div class="page-head__copy">
     <h1>Simulador de préstamo</h1>
-    <p class="page-head__meta">Sistema lineal: capital constante e interés sobre saldo, idéntico al motor contable.</p>
+    <p class="page-head__meta">Proyección idéntica al motor financiero: admite sistema lineal (capital constante) o francés (cuota fija).</p>
   </div>
   <a class="button button--secondary" href="/prestamos/nuevo">Ir a nuevo préstamo</a>
 </div>
@@ -62,6 +62,14 @@
         <select class="select" id="frecuencia" name="frecuencia">
           <option value="mensual" {% if values.frecuencia == "mensual" %}selected{% endif %}>Mensual</option>
           <option value="quincenal" {% if values.frecuencia == "quincenal" %}selected{% endif %}>Quincenal</option>
+          <option value="semanal" {% if values.frecuencia == "semanal" %}selected{% endif %}>Semanal</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="field__label" for="sistema">Sistema de amortización</label>
+        <select class="select" id="sistema" name="sistema">
+          <option value="lineal" {% if not values.sistema or values.sistema == "lineal" %}selected{% endif %}>Capital constante (cuota decreciente)</option>
+          <option value="frances" {% if values.sistema == "frances" %}selected{% endif %}>Cuota fija (sistema francés)</option>
         </select>
       </div>
     </div>

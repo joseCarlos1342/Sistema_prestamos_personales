@@ -75,10 +75,13 @@ fn parse_raw_form(raw: &[u8]) -> Result<ConsolidationForm, String> {
         let value = value.into_owned();
         match key.as_ref() {
             "ids" | "seleccion" => {
-                let id: i64 = value
-                    .parse()
-                    .map_err(|_| "Los préstamos seleccionados no son válidos".to_string())?;
-                ids.push(id);
+                for part in value.split(',').filter(|p| !p.trim().is_empty()) {
+                    let id: i64 = part
+                        .trim()
+                        .parse()
+                        .map_err(|_| "Los préstamos seleccionados no son válidos".to_string())?;
+                    ids.push(id);
+                }
             }
             "cliente" => form.cliente = value,
             "tasa" => form.tasa = Some(value),
@@ -401,6 +404,198 @@ pub async fn detail(
         "consolidation/detail.html",
         json!({ "current": "/consolidacion", "is_admin": user.is_admin, "c": data, "ok": query.ok, "error": query.error }),
     )
+}
+
+/// POST /consolidacion/propuesta.pdf
+///
+/// Genera el PDF informativo de la propuesta de consolidación sin modificar la
+/// base de datos ni cerrar obligaciones.
+pub async fn proposal_pdf(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    RawForm(raw): RawForm,
+) -> Result<Response, WebError> {
+    let form = match parse_raw_form(&raw) {
+        Ok(form) => form,
+        Err(message) => return Ok(back("", false, &message)),
+    };
+    let input = match parse_input(&form) {
+        Ok(input) => input,
+        Err(message) => return Ok(back(&form.cliente, false, &message)),
+    };
+    let installments = input.installments;
+    let include_interest = input.include_interest;
+    let notes = input.notes.clone();
+    let frequency =
+        loan_domain::entities::Frequency::from_db(form.frecuencia.as_deref().unwrap_or("mensual"));
+    let today = state.today();
+    let ids = input.loan_ids.clone();
+    match with_db(&state, move |db| {
+        let sim = ConsolidationService::simulate(db.connection(), &input, today)?;
+        let loan_repo = loan_storage::loan_repo::LoanRepository::new(db.connection());
+        let pay_repo = loan_storage::payment_repo::PaymentRepository::new(db.connection());
+        let mut entries = pay_repo.entries_for_loans(&ids)?;
+        let mut source_loans = Vec::with_capacity(ids.len());
+        for loan_id in &ids {
+            if let Some(loan) = loan_repo.get(*loan_id)? {
+                let pays = entries.remove(loan_id).unwrap_or_default();
+                let bal = loan_domain::financial::pending_balance(&loan, &pays, today);
+                source_loans.push(
+                    loan_app::reports::documents::consolidation::ConsolidationSourceLoan {
+                        loan_id: loan.id,
+                        start_date: loan.start_date,
+                        rate: loan.monthly_rate,
+                        capital_pending: bal.capital_pending,
+                        interest_pending: bal.current_interest + bal.late_interest,
+                        total_pending: bal.total(),
+                    },
+                );
+            }
+        }
+        Ok((sim, source_loans))
+    })
+    .await
+    {
+        Ok((sim, source_loans)) => {
+            let document = loan_app::reports::documents::consolidation::ConsolidationProposal {
+                client: form.cliente.clone(),
+                cutoff: today,
+                generated_at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
+                loans: source_loans,
+                capital_pending: sim.capital_pending,
+                total_pending: sim.total_pending,
+                current_average_rate: loan_domain::money::Rate::new(sim.current_average_rate),
+                new_rate: loan_domain::money::Rate::new(sim.new_rate),
+                current_estimate: sim.current_estimate,
+                new_cost: sim.new_cost,
+                new_installment: sim.new_installment,
+                estimated_saving: sim.estimated_saving,
+                is_beneficial: sim.is_beneficial,
+                installments,
+                frequency,
+                include_interest,
+                notes,
+            };
+            let pdf = crate::routes::report_pages::render_pdf_blocking(move || {
+                loan_app::reports::documents::consolidation::render_proposal(&document)
+            })
+            .await?;
+            Ok(crate::routes::report_pages::pdf_response(
+                pdf,
+                "propuesta-consolidacion.pdf",
+            ))
+        }
+        Err(error) => Ok(back(&form.cliente, false, &error.user_message())),
+    }
+}
+
+/// GET /consolidacion/detalle/{id}/exportar (PDF)
+pub async fn export_detail(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(loan_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let document = with_db(&state, move |db| {
+        use rusqlite::OptionalExtension;
+        let row = db
+            .connection()
+            .query_row(
+                "SELECT c.id, p.nombre_cliente, c.fecha_consolidacion,
+                        c.total_prestamos_originales, c.total_saldo_original,
+                        c.nuevo_capital, c.nueva_tasa_interes, c.nuevas_cuotas,
+                        p.frecuencia_pago
+                 FROM consolidaciones c
+                 JOIN prestamos p ON c.prestamo_consolidado_id = p.id
+                 WHERE c.prestamo_consolidado_id = ?1
+                 ORDER BY c.id DESC LIMIT 1",
+                [loan_id],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, Option<f64>>(4)?.unwrap_or(0.0),
+                        row.get::<_, Option<f64>>(5)?.unwrap_or(0.0),
+                        row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
+                        loan_storage::mappers::int_from_value(row.get(7)?),
+                        row.get::<_, Option<String>>(8)?
+                            .unwrap_or_else(|| "mensual".into()),
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((
+            id,
+            client,
+            date,
+            original_count,
+            original_balance,
+            new_capital,
+            new_rate,
+            installments,
+            freq,
+        )) = row
+        else {
+            return Err(WebError::NotFound);
+        };
+        let mut statement = db.connection().prepare(
+            "SELECT cp.prestamo_original_id, cp.saldo_al_consolidar,
+                    cp.interes_original, cp.fecha_original, p.nombre_cliente
+             FROM consolidacion_prestamos cp
+             JOIN prestamos p ON p.id = cp.prestamo_original_id
+             WHERE cp.consolidacion_id = ?1
+             ORDER BY cp.prestamo_original_id",
+        )?;
+        let originals = statement
+            .query_map([id], |row| {
+                let bal = row.get::<_, Option<f64>>(1)?.unwrap_or(0.0);
+                let rate = row.get::<_, Option<f64>>(2)?.unwrap_or(0.0);
+                Ok(
+                    loan_app::reports::documents::consolidation::ConsolidatedOriginalLoan {
+                        loan_id: row.get::<_, i64>(0)?,
+                        client: row.get::<_, String>(4)?,
+                        original_date: row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                        original_rate: loan_domain::money::Rate::new(
+                            Decimal::from_f64_retain(rate).unwrap_or_default(),
+                        ),
+                        balance_at_consolidation: loan_domain::money::Money::from_f64_repr(bal)
+                            .unwrap_or_default(),
+                    },
+                )
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(
+            loan_app::reports::documents::consolidation::ConsolidationReceipt {
+                id,
+                date,
+                client,
+                new_loan_id: loan_id,
+                original_count,
+                original_balance: loan_domain::money::Money::from_f64_repr(original_balance)
+                    .unwrap_or_default(),
+                new_capital: loan_domain::money::Money::from_f64_repr(new_capital)
+                    .unwrap_or_default(),
+                new_rate: loan_domain::money::Rate::new(
+                    Decimal::from_f64_retain(new_rate).unwrap_or_default(),
+                ),
+                installments: installments.map(|v| v as u32),
+                frequency: loan_domain::entities::Frequency::from_db(&freq),
+                originals,
+                generated_at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
+            },
+        )
+    })
+    .await?;
+    let cons_id = document.id;
+    let pdf = crate::routes::report_pages::render_pdf_blocking(move || {
+        loan_app::reports::documents::consolidation::render_receipt(&document)
+    })
+    .await?;
+    Ok(crate::routes::report_pages::pdf_response(
+        pdf,
+        &format!("comprobante-consolidacion-{cons_id}.pdf"),
+    ))
 }
 
 /// POST /consolidacion/deshacer/{id}
