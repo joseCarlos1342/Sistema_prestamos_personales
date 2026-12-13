@@ -762,3 +762,80 @@ fn refinancing_undo_without_payments_table_is_an_error() {
     db.connection().execute("DROP TABLE abonos", []).unwrap();
     assert!(RefinancingService::undo(db.connection(), 1).is_err());
 }
+
+#[test]
+fn refinancing_undo_preserves_hmac_audit_chain_and_simulation_exposes_late_interest() {
+    use loan_domain::money::{Money, Rate};
+    let db = db();
+    db.set_audit_key_from_secret("clave-auditoria-refinanciamiento-2026");
+
+    // Préstamo vencido con mora (inicio 2024-01-01, 2 cuotas mensuales, evaluado 2025-01-01).
+    let overdue_loan = loan_storage::loan_repo::LoanRepository::new(db.connection())
+        .create(&loan_storage::loan_repo::NewLoan {
+            client_name: "Ana Mora".into(),
+            principal: Money::parse("10000").unwrap(),
+            monthly_rate: Rate::new(Decimal::new(5, 2)),
+            start_date: date(2024, 1, 1),
+            notes: String::new(),
+            installments: Some(2),
+            frequency: loan_domain::entities::Frequency::Monthly,
+            due_date: None,
+            status: LoanStatus::Active,
+        })
+        .unwrap();
+    let second_overdue = loan_storage::loan_repo::LoanRepository::new(db.connection())
+        .create(&loan_storage::loan_repo::NewLoan {
+            client_name: "Ana Mora".into(),
+            principal: Money::parse("5000").unwrap(),
+            monthly_rate: Rate::new(Decimal::new(5, 2)),
+            start_date: date(2024, 1, 1),
+            notes: String::new(),
+            installments: Some(2),
+            frequency: loan_domain::entities::Frequency::Monthly,
+            due_date: None,
+            status: LoanStatus::Active,
+        })
+        .unwrap();
+
+    // FIN-03-RES: RefinanceSimulation incluye late_interest y suma exactamente total_pending.
+    let mut input = RefinanceInput::new(overdue_loan);
+    input.new_rate = Some(Decimal::new(2, 2));
+    input.installments = Some(6);
+    let sim = RefinancingService::simulate(db.connection(), &input, date(2025, 1, 1)).unwrap();
+    assert!(sim.late_interest.is_positive(), "debe haber mora vencida");
+    assert_eq!(
+        sim.capital + sim.interest + sim.late_interest,
+        sim.total_pending
+    );
+
+    // FIN-03-RES: ConsolidationService incluye late_interest en cost_current.
+    let mut cons_in = ConsolidationInput::new(vec![overdue_loan, second_overdue], "Ana Mora");
+    cons_in.new_rate = Some(Decimal::new(1, 2));
+    cons_in.installments = Some(1);
+    let cons_sim =
+        ConsolidationService::simulate(db.connection(), &cons_in, date(2025, 1, 1)).unwrap();
+    assert!(cons_sim.estimated_saving.is_positive());
+
+    // SEC-07-RES: Refinanciar y luego deshacer no rompe la cadena HMAC de `logs`.
+    let ref_res = RefinancingService::refinance(db.connection(), &input, date(2025, 1, 1)).unwrap();
+    let _ = ref_res;
+    // Añadir un evento posterior para comprobar enlace tras undo.
+    loan_storage::log_repo::LogRepository::new(db.connection())
+        .append("POST_REF", "control", None)
+        .unwrap();
+    let ref_id: i64 = db
+        .connection()
+        .query_row(
+            "SELECT id FROM refinanciamientos ORDER BY id DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    RefinancingService::undo(db.connection(), ref_id).unwrap();
+    let status = db.verify_audit_chain().unwrap();
+    assert!(
+        status.broken.is_empty(),
+        "undo no debe romper la cadena HMAC: {:?}",
+        status.broken
+    );
+}

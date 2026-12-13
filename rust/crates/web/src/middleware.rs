@@ -4,11 +4,13 @@
 //! host; sin ninguno de los dos se rechaza (defensa CSRF complementaria a
 //! `SameSite=Lax`).
 
+use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::header::{ORIGIN, REFERER};
+use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE, ORIGIN, REFERER};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
+use sha2::{Digest, Sha256};
 
 use crate::auth::{CurrentUser, SESSION_COOKIE};
 use crate::state::AppState;
@@ -87,11 +89,48 @@ pub async fn require_auth(
                     url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
                 return Redirect::to(&format!("/bloqueo?next={encoded}")).into_response();
             }
+            let user_tag = opaque_user_tag(&state.config.secret_key, user.user_id);
             request.extensions_mut().insert(user);
-            next.run(request).await
+            let response = next.run(request).await;
+            inject_user_id_attr(response, &user_tag).await
         }
         _ => Redirect::to("/login").into_response(),
     }
+}
+
+/// Identificador opaco y estable del usuario para vincular la cola offline
+/// local (`localStorage`) sin exponer el ID ni el nombre de usuario (OFF-02).
+pub fn opaque_user_tag(secret_key: &str, user_id: i64) -> String {
+    let digest = Sha256::digest(format!("loan-offline-user-v1|{secret_key}|{user_id}").as_bytes());
+    hex::encode(&digest[..8])
+}
+
+/// Inyecta `data-user-id` en el `<body>` de las respuestas HTML autenticadas.
+async fn inject_user_id_attr(response: Response, user_tag: &str) -> Response {
+    let is_html = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|ct| ct.starts_with("text/html"));
+    if !is_html {
+        return response;
+    }
+    let (mut parts, body) = response.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 4 * 1024 * 1024).await else {
+        return Response::from_parts(parts, Body::empty());
+    };
+    let Ok(html) = std::str::from_utf8(&bytes) else {
+        return Response::from_parts(parts, Body::from(bytes));
+    };
+    if let Some(pos) = html.find("<body>") {
+        let mut updated = String::with_capacity(html.len() + 32);
+        updated.push_str(&html[..pos]);
+        updated.push_str(&format!("<body data-user-id=\"{user_tag}\">"));
+        updated.push_str(&html[pos + "<body>".len()..]);
+        parts.headers.remove(CONTENT_LENGTH);
+        return Response::from_parts(parts, Body::from(updated));
+    }
+    Response::from_parts(parts, Body::from(bytes))
 }
 
 /// Rutas accesibles con la sesión bloqueada (desbloqueo y salida).

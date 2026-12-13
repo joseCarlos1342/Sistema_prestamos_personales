@@ -26,7 +26,10 @@
       </div>
       <dl class="detail-list">
         <div><dt>Capital pendiente</dt><dd>${{ capital | money }}</dd></div>
-        <div><dt>Interés pendiente</dt><dd>${{ interest | money }}</dd></div>
+        <div><dt>Interés corriente</dt><dd>${{ interest | money }}</dd></div>
+        {% if has_late_interest %}
+        <div><dt>Interés de mora</dt><dd class="text-danger">${{ late_interest | money }}</dd></div>
+        {% endif %}
         <div><dt>Total pendiente actual</dt><dd><strong>${{ total_pending | money }}</strong></dd></div>
         <div><dt>Capital adicional solicitado</dt><dd>${{ additional | money }}</dd></div>
       </dl>

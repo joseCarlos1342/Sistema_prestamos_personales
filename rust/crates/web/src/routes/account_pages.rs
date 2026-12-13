@@ -21,11 +21,12 @@ use crate::two_factor;
 /// Intentos permitidos por ventana en la gestión de 2FA (PAS-03).
 const MANAGE_ATTEMPTS: i64 = 10;
 
-/// Rate limit persistente compartido por las operaciones sensibles de 2FA.
+/// Rate limit persistente compartido por las operaciones sensibles de cuenta
+/// (gestión de 2FA, passkeys y cambio de contraseña; PAS-03 / PAS-04).
 ///
-/// Sin él, un código TOTP de 6 dígitos podía probarse sin límite con una
-/// sesión robada (regenerar códigos de respaldo o desactivar el factor).
-fn consume_manage_rate(
+/// Sin él, un código TOTP o la contraseña actual podían probarse sin límite
+/// con una sesión robada.
+pub(crate) fn consume_manage_rate(
     conn: &rusqlite::Connection,
     config: &WebConfig,
     ip: &str,
@@ -127,7 +128,10 @@ pub async fn change_password(
 
     // bcrypt (lento a propósito) se ejecuta FUERA del lock de la conexión
     // SQLite: solo se toma para leer el hash y para escribir el resultado.
+    let config = state.config.clone();
+    let rate_ip = ip.clone();
     let stored: Option<String> = with_db(&state, move |db| {
+        consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let value = db
             .connection()
             .query_row(
@@ -309,12 +313,18 @@ pub async fn status(
 pub async fn start_setup(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
+    ConnectInfo(address): ConnectInfo<SocketAddr>,
     Form(form): Form<ReauthForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
-    // PAS-04: inscribir un factor nuevo exige re-autenticarse; si no, una
-    // sesión robada podría añadir su propio autenticador y conservar acceso.
+    let now = state.now();
+    let config = state.config.clone();
+    let rate_ip = address.ip().to_string();
+    // PAS-04: inscribir un factor nuevo exige re-autenticarse con rate limit;
+    // si no, una sesión robada podría probar contraseñas o añadir su propio
+    // autenticador y conservar acceso.
     let stored: Option<String> = with_db(&state, move |db| {
+        consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let value = db
             .connection()
             .query_row(
@@ -452,7 +462,10 @@ pub async fn confirm_setup(
 
     if ok {
         let ip = address.ip().to_string();
+        let session_id = user.session_id;
         with_db(&state, move |db| {
+            // Revoca el resto de sesiones activas al activar 2FA (PAS-04).
+            UserRepository::new(db.connection()).revoke_other_sessions(user_id, session_id)?;
             crate::audit::record(
                 db.connection(),
                 crate::audit::actions::TWO_FACTOR_ENABLED,
@@ -519,27 +532,31 @@ pub async fn disable(
         })
         .await?;
 
+    enum DisableFactor {
+        Totp(u64),
+        Backup,
+    }
+
     let code = form.code.trim().to_uppercase();
     let verification = if !verify_password(&form.password, &password_hash) {
         Err((false, "Contraseña incorrecta."))
+    } else if crate::auth::is_totp_format(&code) {
+        match stored_secret
+            .as_deref()
+            .and_then(|stored| two_factor::decrypt_secret(stored, &secret_key))
+            .and_then(|secret| two_factor::verify_code(&secret, &code, now.and_utc().timestamp()))
+        {
+            Some(counter) => Ok(DisableFactor::Totp(counter)),
+            None => Err((true, "El código de verificación no es válido.")),
+        }
     } else {
-        let valid = if code.chars().filter(char::is_ascii_digit).count() == 6 {
-            stored_secret
-                .as_deref()
-                .and_then(|stored| two_factor::decrypt_secret(stored, &secret_key))
-                .and_then(|secret| {
-                    two_factor::verify_code(&secret, &code, now.and_utc().timestamp())
-                })
-                .is_some()
-        } else {
-            backup_codes
-                .as_deref()
-                .map(two_factor::hashes_from_json)
-                .and_then(|hashes| two_factor::verify_backup_code(&hashes, &code))
-                .is_some()
-        };
+        let valid = backup_codes
+            .as_deref()
+            .map(two_factor::hashes_from_json)
+            .and_then(|hashes| two_factor::verify_backup_code(&hashes, &code))
+            .is_some();
         if valid {
-            Ok(())
+            Ok(DisableFactor::Backup)
         } else {
             Err((true, "El código de verificación no es válido."))
         }
@@ -548,7 +565,22 @@ pub async fn disable(
     let outcome = with_db(&state, move |db| {
         let repo = UserRepository::new(db.connection());
         match verification {
-            Ok(()) => {
+            Ok(factor) => {
+                if let DisableFactor::Totp(counter) = factor
+                    && !repo.claim_totp_counter(user_id, counter)?
+                {
+                    crate::audit::record(
+                        db.connection(),
+                        crate::audit::actions::TWO_FACTOR_DISABLE_FAILED,
+                        Some(user_id),
+                        &ip,
+                        "",
+                        false,
+                        "código TOTP ya utilizado al desactivar 2FA",
+                        now,
+                    );
+                    return Ok("El código de verificación ya fue utilizado.".to_string());
+                }
                 repo.disable_totp(user_id)?;
                 // Revocar otras sesiones tras un cambio de factor.
                 repo.revoke_user_sessions(user_id, None)?;

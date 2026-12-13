@@ -14,7 +14,7 @@ use crate::auth::{
     session_cookie_header,
 };
 use crate::error::WebError;
-use crate::password::verify_password;
+use crate::password::{verify_and_rehash, verify_password};
 use crate::state::{AppState, with_db};
 use crate::templates::render;
 
@@ -73,14 +73,29 @@ pub async fn login_submit(
         move |db| crate::auth::begin_login(db.connection(), &config, &attempt, now)
     })
     .await?;
-    let password_ok = match &start {
-        LoginStart::Verify { password_hash, .. } => {
-            verify_password(&attempt.password, password_hash)
-        }
-        LoginStart::Resolved(_) => false,
+    let (password_ok, rehashed) = match &start {
+        LoginStart::Verify {
+            user_id: Some(_),
+            password_hash,
+            ..
+        } => verify_and_rehash(&attempt.password, password_hash, config.bcrypt_cost),
+        LoginStart::Verify {
+            user_id: None,
+            password_hash,
+            ..
+        } => (verify_password(&attempt.password, password_hash), None),
+        LoginStart::Resolved(_) => (false, None),
     };
     let outcome = with_db(&state, move |db| {
-        crate::auth::finish_login(db.connection(), &config, &attempt, now, start, password_ok)
+        crate::auth::finish_login_with_rehash(
+            db.connection(),
+            &config,
+            &attempt,
+            now,
+            start,
+            password_ok,
+            rehashed.as_deref(),
+        )
     })
     .await?;
 

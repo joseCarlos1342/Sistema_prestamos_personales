@@ -898,3 +898,200 @@ fn payment_fecha_queries_with_broken_column_are_errors() {
     assert!(payments.monthly_earnings(6, reference).is_err());
     assert!(payments.recent(5, reference).is_err());
 }
+
+#[test]
+fn audit_chain_detects_truncation_unsigned_rows_and_preserves_cleanup() {
+    use loan_storage::log_repo::LogRepository;
+    use loan_storage::user_repo::{SecurityLogEntry, UserRepository};
+
+    let db = database();
+    db.set_audit_key_from_secret("clave-auditoria-muy-segura-2026");
+    let users = UserRepository::new(db.connection());
+    let logs = LogRepository::new(db.connection());
+    let now = date(2026, 12, 12).and_hms_opt(10, 0, 0).unwrap();
+
+    let admin = users.create("admin_sec7", "$2b$04$hash").unwrap();
+    let other = users.create("user_sec7", "$2b$04$hash").unwrap();
+
+    for i in 0..3 {
+        users
+            .log_security_event(&SecurityLogEntry {
+                user_id: Some(other),
+                action: format!("login_{i}"),
+                ip_address: "127.0.0.1".into(),
+                user_agent: "test".into(),
+                success: true,
+                details: format!("evento {i}"),
+                timestamp: now + chrono::Duration::seconds(i),
+            })
+            .unwrap();
+        logs.append("OPERACION", &format!("detalle {i}"), None)
+            .unwrap();
+    }
+    let status = db.verify_audit_chain().unwrap();
+    assert!(status.key_configured);
+    assert!(status.broken.is_empty(), "{:?}", status.broken);
+    assert_eq!(status.checked, 6);
+
+    // SEC-07: delete_user no borra security_logs ni rompe la cadena.
+    let err = users.delete_user(other).unwrap_err();
+    assert!(matches!(err, loan_storage::StorageError::Conflict(_)));
+    let _ = admin;
+    assert!(db.verify_audit_chain().unwrap().broken.is_empty());
+
+    // Purga legítima por retención actualiza checkpoint y la cadena sigue válida.
+    db.connection()
+        .execute(
+            "INSERT INTO logs (fecha, accion, detalle) VALUES ('2020-01-01 00:00:00', 'OLD', 'pre')",
+            [],
+        )
+        .unwrap();
+    // La fila sin firma con id mayor que las firmadas debe detectarse como "sin firma".
+    let unsigned = db.verify_audit_chain().unwrap();
+    assert!(
+        unsigned
+            .broken
+            .iter()
+            .any(|b| b.table == "logs" && b.reason == "sin firma"),
+        "{:?}",
+        unsigned.broken
+    );
+    // Purgarla legítimamente por retención deja la cadena limpia.
+    assert_eq!(logs.cleanup_old(90, date(2026, 12, 12)).unwrap(), 1);
+    assert!(db.verify_audit_chain().unwrap().broken.is_empty());
+
+    // Borrar primera fila de security_logs sin checkpoint -> truncado inicio.
+    let first_id: i64 = db
+        .connection()
+        .query_row("SELECT MIN(id) FROM security_logs", [], |r| r.get(0))
+        .unwrap();
+    db.connection()
+        .execute("DELETE FROM security_logs WHERE id = ?1", [first_id])
+        .unwrap();
+    let head_broken = db.verify_audit_chain().unwrap();
+    assert!(
+        head_broken
+            .broken
+            .iter()
+            .any(|b| b.table == "security_logs" && b.reason == "truncado inicio"),
+        "{:?}",
+        head_broken.broken
+    );
+
+    // Borrar última fila de logs -> truncado fin.
+    let last_id: i64 = db
+        .connection()
+        .query_row("SELECT MAX(id) FROM logs", [], |r| r.get(0))
+        .unwrap();
+    db.connection()
+        .execute("DELETE FROM logs WHERE id = ?1", [last_id])
+        .unwrap();
+    let tail_broken = db.verify_audit_chain().unwrap();
+    assert!(
+        tail_broken
+            .broken
+            .iter()
+            .any(|b| b.table == "logs" && b.reason == "truncado fin"),
+        "{:?}",
+        tail_broken.broken
+    );
+}
+
+#[test]
+fn user_repo_passkey_crud_sessions_and_security_log_cleanup() {
+    use loan_storage::user_repo::{NewSession, SecurityLogEntry, UserRepository};
+    let db = database();
+    db.set_audit_key_from_secret("clave-passkey-crud-2026");
+    let repo = UserRepository::new(db.connection());
+    let now = date(2026, 12, 12).and_hms_opt(12, 0, 0).unwrap();
+    let user = repo.create("passkey_user", "$2b$04$hash").unwrap();
+
+    assert!(repo.webauthn_user_id(user).unwrap().is_none());
+    repo.set_webauthn_user_id(user, "uuid-1").unwrap();
+    // Segunda llamada no sobrescribe el UUID existente.
+    repo.set_webauthn_user_id(user, "uuid-2").unwrap();
+    assert_eq!(
+        repo.webauthn_user_id(user).unwrap().as_deref(),
+        Some("uuid-1")
+    );
+
+    assert_eq!(repo.count_passkeys(user).unwrap(), 0);
+    let pk_id = repo
+        .add_passkey(
+            user,
+            "cred-hex-1",
+            r#"{"mock":true}"#,
+            "Huella Pixel",
+            0,
+            now,
+        )
+        .unwrap();
+    assert_eq!(repo.count_passkeys(user).unwrap(), 1);
+    let list = repo.list_passkeys(user).unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].id, pk_id);
+    assert_eq!(list[0].name, "Huella Pixel");
+
+    repo.update_passkey_use(
+        pk_id,
+        r#"{"mock":true,"c":5}"#,
+        5,
+        now + chrono::Duration::minutes(2),
+    )
+    .unwrap();
+    let updated = repo.list_passkeys(user).unwrap();
+    assert_eq!(updated[0].counter, 5);
+    assert!(updated[0].last_used_at.is_some());
+
+    // Sesiones + desbloqueo + revoke_other_sessions.
+    let s1 = NewSession {
+        user_id: user,
+        token_hash: "tok-1".into(),
+        ip_address: "127.0.0.1".into(),
+        user_agent: "ua".into(),
+        now,
+        expires_at: now + chrono::Duration::hours(2),
+        remember_me: false,
+    };
+    let s2 = NewSession {
+        token_hash: "tok-2".into(),
+        ..s1.clone()
+    };
+    let s1_id = repo.create_session(&s1).unwrap();
+    let _s2_id = repo.create_session(&s2).unwrap();
+    repo.set_session_unlocked(s1_id, now + chrono::Duration::minutes(15))
+        .unwrap();
+    assert_eq!(repo.revoke_other_sessions(user, s1_id).unwrap(), 1);
+
+    // Eliminar passkey (ajeno devuelve false; propio true).
+    assert!(!repo.delete_passkey(user + 99, pk_id).unwrap());
+    assert!(repo.delete_passkey(user, pk_id).unwrap());
+    assert_eq!(repo.count_passkeys(user).unwrap(), 0);
+
+    // Purga de security_logs antiguos mantiene cadena HMAC válida.
+    repo.log_security_event(&SecurityLogEntry {
+        user_id: Some(user),
+        action: "old_evt".into(),
+        ip_address: "127.0.0.1".into(),
+        user_agent: "ua".into(),
+        success: true,
+        details: "antiguo".into(),
+        timestamp: date(2025, 1, 1).and_hms_opt(10, 0, 0).unwrap(),
+    })
+    .unwrap();
+    repo.log_security_event(&SecurityLogEntry {
+        user_id: Some(user),
+        action: "new_evt".into(),
+        ip_address: "127.0.0.1".into(),
+        user_agent: "ua".into(),
+        success: true,
+        details: "reciente".into(),
+        timestamp: now,
+    })
+    .unwrap();
+    assert_eq!(
+        repo.cleanup_security_logs(90, date(2026, 12, 12)).unwrap(),
+        1
+    );
+    assert!(db.verify_audit_chain().unwrap().broken.is_empty());
+}

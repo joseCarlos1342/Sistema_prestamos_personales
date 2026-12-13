@@ -489,10 +489,8 @@ pub async fn audit_cleanup(State(state): State<AppState>) -> Result<Response, We
     let deleted = with_db(&state, move |db| {
         let logs =
             loan_storage::log_repo::LogRepository::new(db.connection()).cleanup_old(90, today)?;
-        let security = db.connection().execute(
-            "DELETE FROM security_logs WHERE date(timestamp) < date(?1)",
-            [today - chrono::Duration::days(90)],
-        )?;
+        let security = loan_storage::user_repo::UserRepository::new(db.connection())
+            .cleanup_security_logs(90, today)?;
         Ok(logs + security)
     })
     .await?;

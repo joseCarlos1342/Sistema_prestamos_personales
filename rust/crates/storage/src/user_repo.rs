@@ -179,11 +179,24 @@ impl<'a> UserRepository<'a> {
     }
 
     /// Elimina un usuario y sus datos dependientes en una transacción.
-    /// No permite eliminar la última cuenta de administrador.
+    /// No permite eliminar la última cuenta de administrador ni usuarios con
+    /// historial de auditoría (`security_logs` es inmutable para preservar la
+    /// cadena HMAC, SEC-07).
     pub fn delete_user(&self, id: i64) -> Result<bool, StorageError> {
         if self.count_active_admins()? <= 1 && self.is_admin_active(id)? {
             return Err(StorageError::Conflict(
                 "no se puede eliminar el último administrador".into(),
+            ));
+        }
+        let has_audit: bool = self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM security_logs WHERE user_id = ?1)",
+            [id],
+            |row| row.get(0),
+        )?;
+        if has_audit {
+            return Err(StorageError::Conflict(
+                "no se puede eliminar un usuario con historial de auditoría; desactívalo en su lugar"
+                    .into(),
             ));
         }
         let tx = self.conn.unchecked_transaction()?;
@@ -192,7 +205,6 @@ impl<'a> UserRepository<'a> {
         tx.execute("DELETE FROM active_sessions WHERE user_id = ?1", [&user_id])?;
         tx.execute("DELETE FROM security_sessions WHERE user_id = ?1", [id])?;
         tx.execute("DELETE FROM security_questions WHERE user_id = ?1", [id])?;
-        tx.execute("DELETE FROM security_logs WHERE user_id = ?1", [id])?;
         let deleted = tx.execute("DELETE FROM usuarios WHERE id = ?1", [id])? > 0;
         tx.commit()?;
         Ok(deleted)
@@ -509,6 +521,21 @@ impl<'a> UserRepository<'a> {
         Ok(changed)
     }
 
+    /// Revoca todas las sesiones activas del usuario excepto la sesión actual
+    /// identificada por `keep_session_id` (PAS-04).
+    pub fn revoke_other_sessions(
+        &self,
+        user_id: i64,
+        keep_session_id: i64,
+    ) -> Result<usize, StorageError> {
+        let changed = self.conn.execute(
+            "UPDATE active_sessions SET is_active = 0
+             WHERE user_id = ?1 AND is_active = 1 AND id != ?2",
+            params![user_id.to_string(), keep_session_id],
+        )?;
+        Ok(changed)
+    }
+
     /// Revoca todas las sesiones activas excepto la indicada (la actual).
     /// Con `user_id` solo las de ese usuario; sin él, de todo el sistema.
     pub fn revoke_sessions_except(
@@ -603,7 +630,26 @@ impl<'a> UserRepository<'a> {
                 timestamp,
             ],
         )?;
+        crate::db::update_audit_checkpoint(self.conn, "security_logs")?;
         Ok(())
+    }
+
+    /// Elimina eventos de seguridad anteriores a `days` días y actualiza el
+    /// checkpoint firmado de la cadena HMAC (SEC-07).
+    pub fn cleanup_security_logs(
+        &self,
+        days: i64,
+        today: chrono::NaiveDate,
+    ) -> Result<usize, StorageError> {
+        let cutoff = today - chrono::Duration::days(days.max(0));
+        let deleted = self.conn.execute(
+            "DELETE FROM security_logs WHERE date(timestamp) < date(?1)",
+            [cutoff.to_string()],
+        )?;
+        if deleted > 0 {
+            crate::db::update_audit_checkpoint(self.conn, "security_logs")?;
+        }
+        Ok(deleted)
     }
 
     /// Eventos de seguridad recientes (para administración).

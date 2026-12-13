@@ -281,21 +281,35 @@
   );
 
   // ---------------------------------------------------------------------
-  // Cola offline: operaciones locales nunca confirmadas hasta validación del servidor.
+  // Cola offline: operaciones locales nunca confirmadas hasta validación del
+  // servidor, estrictamente vinculadas al usuario autenticado (OFF-02).
   // ---------------------------------------------------------------------
   const QUEUE_KEY = "offline_queue";
 
+  const currentUserId = () => (document.body?.dataset?.userId || "").trim();
+
   const readQueue = () => {
     try {
-      return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
+      const parsed = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   };
 
+  const readOwnQueue = () => {
+    const uid = currentUserId();
+    if (!uid) return [];
+    return readQueue().filter((item) => item && item.userId === uid);
+  };
+
   const writeQueue = (queue) => {
     try {
-      localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+      if (!queue.length) {
+        localStorage.removeItem(QUEUE_KEY);
+      } else {
+        localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+      }
     } catch {
       /* sin almacenamiento */
     }
@@ -314,7 +328,7 @@
       element.setAttribute("role", "status");
       document.body.appendChild(element);
     }
-    const queue = readQueue();
+    const queue = readOwnQueue();
     if (!queue.length && navigator.onLine) {
       element.hidden = true;
       return;
@@ -338,18 +352,38 @@
 
   const processQueue = async () => {
     if (!navigator.onLine) return;
+    const uid = currentUserId();
+    if (!uid) return;
     const now = Date.now();
     const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
     const queue = readQueue();
-    const expired = queue.filter(
-      (item) => item.queuedAt && now - Date.parse(item.queuedAt) > MAX_AGE_MS,
-    );
     const remaining = [];
+    let expiredOwn = 0;
+    let ownTotal = 0;
+    let ownSynced = 0;
+    let ownRemaining = 0;
     let sessionLost = false;
+
     for (const item of queue) {
-      if (expired.includes(item)) continue;
+      if (!item || typeof item !== "object") continue;
+      const isExpired = Boolean(
+        item.queuedAt && now - Date.parse(item.queuedAt) > MAX_AGE_MS,
+      );
+      // Descartar ítems heredados sin propietario o caducados (>7 días).
+      if (!item.userId) continue;
+      if (isExpired) {
+        if (item.userId === uid) expiredOwn += 1;
+        continue;
+      }
+      // Nunca sincronizar ítems de otro usuario bajo la sesión actual (OFF-02).
+      if (item.userId !== uid) {
+        remaining.push(item);
+        continue;
+      }
+      ownTotal += 1;
       if (sessionLost) {
         remaining.push(item);
+        ownRemaining += 1;
         continue;
       }
       try {
@@ -360,6 +394,7 @@
         });
         const type = response.headers.get("content-type") || "";
         if (response.ok && type.includes("application/json")) {
+          ownSynced += 1;
           continue;
         }
         if (
@@ -369,6 +404,7 @@
         ) {
           sessionLost = true;
           remaining.push(item);
+          ownRemaining += 1;
           continue;
         }
         if (response.status >= 400 && response.status < 500) {
@@ -379,22 +415,24 @@
           continue;
         }
         remaining.push(item);
+        ownRemaining += 1;
       } catch {
         remaining.push(item);
+        ownRemaining += 1;
       }
     }
     writeQueue(remaining);
     banner();
-    if (expired.length) {
+    if (expiredOwn) {
       window.alert(
-        `${expired.length} operación(es) en cola caducaron (más de 7 días) y se descartaron.`,
+        `${expiredOwn} operación(es) en cola caducaron (más de 7 días) y se descartaron.`,
       );
     }
     if (sessionLost) {
       window.alert(
         "Tu sesión expiró: inicia sesión de nuevo para sincronizar las operaciones pendientes.",
       );
-    } else if (queue.length && !remaining.length) {
+    } else if (ownTotal && ownSynced && !ownRemaining) {
       window.location.reload();
     }
   };
@@ -404,21 +442,21 @@
     (event) => {
       const form = event.target.closest?.('form[action="/logout"]');
       if (!form) return;
-      const queue = readQueue();
+      const uid = currentUserId();
+      const own = readOwnQueue();
       if (
-        queue.length &&
+        own.length &&
         !window.confirm(
-          `Tienes ${queue.length} operación(es) sin sincronizar. Si cierras sesión se descartarán. ¿Continuar?`,
+          `Tienes ${own.length} operación(es) sin sincronizar. Si cierras sesión se descartarán. ¿Continuar?`,
         )
       ) {
         event.preventDefault();
         return;
       }
-      try {
-        localStorage.removeItem(QUEUE_KEY);
-      } catch {
-        /* sin almacenamiento */
-      }
+      const others = uid
+        ? readQueue().filter((item) => item && item.userId && item.userId !== uid)
+        : [];
+      writeQueue(others);
     },
     true,
   );
@@ -428,6 +466,8 @@
     (event) => {
       const form = event.target.closest("form[data-offline-queue]");
       if (!form || navigator.onLine) return;
+      const uid = currentUserId();
+      if (!uid) return;
       event.preventDefault();
       const data = Object.fromEntries(new FormData(form).entries());
       const payload = { ...data, offline_id: newId() };
@@ -441,6 +481,7 @@
         title: form.dataset.offlineTitle || "operación",
         payload,
         queuedAt: new Date().toISOString(),
+        userId: uid,
       });
       writeQueue(queue);
       banner();
@@ -451,6 +492,19 @@
     },
     true,
   );
+
+  // API interna para pruebas automatizadas (node --test).
+  if (typeof globalThis !== "undefined") {
+    globalThis.__loanOfflineQueue = {
+      QUEUE_KEY,
+      currentUserId,
+      readQueue,
+      readOwnQueue,
+      writeQueue,
+      processQueue,
+      banner,
+    };
+  }
 
   window.addEventListener("online", () => {
     banner();

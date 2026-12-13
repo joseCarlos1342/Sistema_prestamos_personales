@@ -18,7 +18,7 @@ use loan_storage::user_repo::{NewSession, UserRepository};
 
 use crate::config::WebConfig;
 use crate::error::WebError;
-use crate::password::verify_password;
+use crate::password::{verify_and_rehash, verify_password};
 
 /// Cookie que transporta el token de sesión.
 pub const SESSION_COOKIE: &str = "session";
@@ -157,13 +157,28 @@ pub fn login(
 ) -> Result<LoginOutcome, WebError> {
     let attempt = LoginAttempt::from(request);
     let start = begin_login(conn, config, &attempt, now)?;
-    let password_ok = match &start {
-        LoginStart::Verify { password_hash, .. } => {
-            verify_password(&attempt.password, password_hash)
-        }
-        LoginStart::Resolved(_) => false,
+    let (password_ok, rehashed) = match &start {
+        LoginStart::Verify {
+            user_id: Some(_),
+            password_hash,
+            ..
+        } => verify_and_rehash(&attempt.password, password_hash, config.bcrypt_cost),
+        LoginStart::Verify {
+            user_id: None,
+            password_hash,
+            ..
+        } => (verify_password(&attempt.password, password_hash), None),
+        LoginStart::Resolved(_) => (false, None),
     };
-    finish_login(conn, config, &attempt, now, start, password_ok)
+    finish_login_with_rehash(
+        conn,
+        config,
+        &attempt,
+        now,
+        start,
+        password_ok,
+        rehashed.as_deref(),
+    )
 }
 
 /// Primera fase del login: rate limit, usuario y hash a verificar.
@@ -211,7 +226,10 @@ pub fn begin_login(
         );
         return Ok(LoginStart::Verify {
             user_id: None,
-            password_hash: crate::password::dummy_hash(config.bcrypt_cost),
+            password_hash: crate::password::dummy_hash(crate::password::effective_dummy_cost(
+                conn,
+                config.bcrypt_cost,
+            )),
             totp_enabled: false,
             identifier,
         });
@@ -229,7 +247,10 @@ pub fn begin_login(
         );
         return Ok(LoginStart::Verify {
             user_id: None,
-            password_hash: crate::password::dummy_hash(config.bcrypt_cost),
+            password_hash: crate::password::dummy_hash(crate::password::effective_dummy_cost(
+                conn,
+                config.bcrypt_cost,
+            )),
             totp_enabled: false,
             identifier,
         });
@@ -251,6 +272,20 @@ pub fn finish_login(
     now: NaiveDateTime,
     start: LoginStart,
     password_ok: bool,
+) -> Result<LoginOutcome, WebError> {
+    finish_login_with_rehash(conn, config, attempt, now, start, password_ok, None)
+}
+
+/// Igual que [`finish_login`], pero actualiza el `password_hash` si se generó
+/// un rehash transparente al coste configurado (PAS-01).
+pub fn finish_login_with_rehash(
+    conn: &Connection,
+    config: &WebConfig,
+    attempt: &LoginAttempt,
+    now: NaiveDateTime,
+    start: LoginStart,
+    password_ok: bool,
+    rehashed: Option<&str>,
 ) -> Result<LoginOutcome, WebError> {
     let repo = UserRepository::new(conn);
     let request = attempt.request();
@@ -326,6 +361,11 @@ pub fn finish_login(
 
     // Un login correcto no consume el cupo del rate limit (solo los intentos).
     repo.clear_rate_events(&identifier, LOGIN_ENDPOINT)?;
+
+    // Rehash transparente al coste configurado (PAS-01).
+    if let Some(new_hash) = rehashed {
+        repo.update_password(user_id, new_hash)?;
+    }
 
     // Segundo factor: no se crea sesión completa sin verificarlo (SEC-10/11).
     if totp_enabled {
@@ -628,6 +668,14 @@ pub fn start_two_factor_verification(
     })))
 }
 
+/// Un código TOTP consta de exactamente 6 dígitos ASCII (ignorando espacios
+/// externos). Un código de respaldo de 10 caracteres puede contener 6 dígitos
+/// sin ser un TOTP (TST-11).
+pub fn is_totp_format(code: &str) -> bool {
+    let trimmed = code.trim();
+    trimmed.len() == 6 && trimmed.chars().all(|character| character.is_ascii_digit())
+}
+
 /// Comprueba el código fuera del lock: TOTP (barato) o código de respaldo
 /// (bcrypt, el caso lento).
 pub fn check_two_factor_code(
@@ -639,18 +687,17 @@ pub fn check_two_factor_code(
     let TwoFactorStart::Verify(pending) = start else {
         return TwoFactorFactor::None;
     };
-    // Un TOTP es exactamente 6 dígitos; un código de respaldo de 10 caracteres
-    // puede contener 6 dígitos sin ser TOTP (flakiness y rechazo real).
-    if code.len() == 6 && code.chars().all(|character| character.is_ascii_digit()) {
+    let trimmed = code.trim();
+    if is_totp_format(trimmed) {
         let unix = now.and_utc().timestamp();
         return pending
             .totp_secret
             .as_deref()
             .and_then(|stored| crate::two_factor::decrypt_secret(stored, &config.secret_key))
-            .and_then(|secret| crate::two_factor::verify_code(&secret, code, unix))
+            .and_then(|secret| crate::two_factor::verify_code(&secret, trimmed, unix))
             .map_or(TwoFactorFactor::None, TwoFactorFactor::Totp);
     }
-    crate::two_factor::verify_backup_code(&pending.backup_hashes, code)
+    crate::two_factor::verify_backup_code(&pending.backup_hashes, trimmed)
         .map_or(TwoFactorFactor::None, TwoFactorFactor::Backup)
 }
 
