@@ -16,6 +16,7 @@
 | `tests/golden_financial.rs` | **1.100 casos diferenciales** contra el Python original (semilla fija) + **30 casos de saldos**: igualdad numérica exacta (`0,00`). |
 | `tests/properties.rs` | 7 propiedades `proptest` (128 casos c/u), incluyendo `late_interest_payment_reduces_the_balance` a través de `Payment::to_entry()` (`PROP-01`). |
 | `tests/fuzz_corpus.rs` + `rust/fuzz/` | Regresión del corpus adverso en CI estable (sin panics ni OOM) + 3 targets `cargo-fuzz` (`money_parse`, `date_from_text`, `validators`, `TST-05`). |
+| Mutation testing (`cargo-mutants 27.1.0`, `TST-07`) | **543 mutantes** evaluados en `loan-domain` (2026-12-13): **456 eliminados (90,8 % de los 502 viables)**, 41 inviables, 46 equivalentes/límites; 0 mutantes supervivientes en `Payment::to_entry()`. |
 
 ## Persistencia (`crates/storage`)
 

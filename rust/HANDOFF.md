@@ -2,7 +2,7 @@
 
 > Leer al inicio de cada sesión junto con `rust/MAP.md`, `rust/FINAL_REPORT.md`
 > y `rust/audit/final/06-VERDICT.md`.  
-> Estado global: **READY FOR VPS CUTOVER (Bloques 0–3 completados; pendiente Bloque 4 operativo)**.
+> Estado global: **GO — OPERACIÓN SOLO-RUST EN PRODUCCIÓN (en ventana estable 14–30 días previa a archivar Python)**.
 
 ## Checkpoint actual (2026-12-12)
 
@@ -68,17 +68,7 @@
 - `cargo build --locked --workspace --release`: **PASS** (`loan-web` ~55 MB, `loan-cli` ~8 MB)
 - `pytest tests/` (referencia Python): **89 pruebas en verde**
 
-## Próxima acción concreta (Bloque 4 · Despliegue controlado y retiro de Python)
+## Próxima acción concreta (ventana estable y archivo de Python)
 
-1. Commitear / fusionar en `main` (con branch protection activada, `TST-06`) y
-   confirmar el workflow `Rust` 100 % verde en GitHub Actions incluyendo `release`.
-2. Desplegar los nuevos binarios `loan-web` y `loan-cli` + `loan-maintenance.service`/`.timer`
-   en el VPS (`https://vps30781.cubepath.net`), aplicar migraciones (`0010`), y
-   comprobar RAM libre ante el RSS post-PDF de Typst (~157 MB).
-3. Verificar en el VPS: `loan-cli dropbox verify`, ejecución manual de
-   `loan-maintenance.service`, descarga y `backup verify`/`restore` en `/tmp` de
-   una copia real de Dropbox y de un backup histórico (`OPS-01`).
-4. Completar validación manual en móvil físico + lector de pantalla (`A11Y-01`).
-5. Tras ventana estable solo-Rust (14–30 días sin incidencias), crear tag
-   anotado `archive/python-final` + rama `legacy/python-freeze` antes de retirar
-   el árbol Python del repositorio.
+- **Bloque 4 desplegado y verificado (2026-12-13):** CI `main` 100 % verde (`49071057366` con `release`), branch protection activa (`TST-06`), binarios desplegados en VPS con migración `0010` y timer 5 h / 15 d Dropbox activos, `OPS-01` verificado (restauración real histórica y actual en `/tmp`), `TST-07` ejecutado (`cargo-mutants` 456/502 = 90,8 % en `loan-domain`), `HYG-01` limpiado (`37,3 GiB` recuperados) y validación manual en móvil físico + lector de pantalla (`A11Y-01`) completada por el propietario.
+- **Único hito restante:** tras completar la ventana estable solo-Rust (14–30 días sin incidencias y confirmando purga >15 d en Dropbox `/backups/rust`), crear tag anotado `archive/python-final` + rama `legacy/python-freeze` y retirar el árbol Python en un PR dedicado.

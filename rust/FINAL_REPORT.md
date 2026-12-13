@@ -1,7 +1,7 @@
 # FINAL REPORT — Informe vivo de la migración (Python → Rust)
 
-> Estado: **CANDIDATO A GO (código y gates cerrados; pendiente validación operativa en VPS/dispositivo físico)**.  
-> Última actualización: 2026-12-12.
+> Estado: **GO PARA OPERACIÓN SOLO-RUST EN PRODUCCIÓN (en ventana estable de 14–30 días previa al retiro del árbol Python)**.  
+> Última actualización: 2026-12-13.
 
 ## Resumen ejecutivo
 
@@ -87,17 +87,10 @@ estable solo-Rust y archivar el árbol Python.
   `cargo doc --workspace --no-deps`, `cargo test --locked --workspace`,
   `cargo audit`, `cargo deny check`, `node --test`, `cargo build --release`.
 
-## Pendientes operativos para retiro definitivo de Python (Bloque 4)
+## Estado operativo y paso final para retirar Python
 
-1. Activar branch protection en GitHub sobre `main` (`TST-06`) y verificar el
-   pipeline `Rust` 100 % verde incluyendo `release`.
-2. Desplegar los nuevos binarios `loan-web` y `loan-cli` + `loan-maintenance.*`
-   (cada 5 h, retención 15 d local + Dropbox) en el VPS y validar RAM libre ante
-   los ~157 MB RSS de Typst (`PERF-MEM`).
-3. Ejecutar ensayo real de subida y restauración desde Dropbox (`/backups/rust`)
-   y restauración de un backup histórico en directorio aislado (`OPS-01`).
-4. Completar validación manual en dispositivo móvil físico y lector de pantalla
-   (`A11Y-01`).
-5. Tras una ventana estable solo-Rust (14–30 días sin incidencias), crear tag
-   anotado `archive/python-final` + rama `legacy/python-freeze` antes de retirar
-   el árbol Python del repositorio.
+- **Despliegue y CI cerrados (2026-12-13):** PR #3 fusionado (`1641ade`), CI `main` 100 % verde (`49071057366`, incluyendo `release`), branch protection activa en `main` (`TST-06`), nuevos binarios `loan-web`/`loan-cli` + migración `0010` + timer `loan-maintenance` (5 h / 15 d Dropbox) activos en producción (`https://vps30781.cubepath.net/`), RAM libre `3.193 MB` (`RSS` `21,3 MB`), `0` errores/warnings en logs, `db audit-verify`: `0` rupturas.
+- **Evidencia `OPS-01` cerrada:** `dropbox verify`, subida real en vivo (`secure_backup_20261213_052043.db.enc`), restauración verificada en `/tmp` tanto del backup histórico (`2026-12-11`) como del nuevo (`2026-12-13`).
+- **Mutation testing `TST-07` ejecutado (`cargo-mutants 27.1.0` sobre `loan-domain`):** 543 mutantes evaluados · **456 eliminados (90,8 % sobre 502 viables)** · 0 supervivientes en `Payment::to_entry()`.
+- **Validación manual `A11Y-01` completada por el propietario (2026-12-13):** recorrido táctil y lector de pantalla en móvil físico sobre producción aprobado (comportamiento offline de bloqueo por huella verificado como invariante de seguridad: WebAuthn exige reto/verificación en servidor y el Service Worker no cachea datos autenticados).
+- **Único paso pendiente (tras ventana estable solo-Rust de 14–30 días):** crear tag anotado `archive/python-final` + rama `legacy/python-freeze`, subirlos al remoto y retirar el árbol Python en un PR dedicado.
