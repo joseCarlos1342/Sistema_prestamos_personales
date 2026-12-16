@@ -300,6 +300,11 @@ pub fn router(state: AppState) -> Router {
             "/login/2fa",
             get(auth_routes::two_factor_form).post(auth_routes::two_factor_submit),
         )
+        .route("/login/huella/iniciar", post(passkey_pages::login_start))
+        .route(
+            "/login/huella/completar",
+            post(passkey_pages::login_complete),
+        )
         .route("/logout", post(auth_routes::logout))
         .route("/api/ping", get(api::ping))
         .merge(pwa::routes())

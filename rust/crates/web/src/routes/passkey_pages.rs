@@ -289,14 +289,20 @@ pub async fn register_complete(
             &format!("huella registrada: {name}"),
             now,
         );
-        Ok(())
+        Ok(repo.webauthn_user_id(user_id)?)
     })
     .await;
     match stored {
-        Ok(()) => Ok(json_with_cookie(
-            json!({ "ok": true }),
-            Some(passkey::clear_challenge_cookie(&state.config)),
-        )),
+        Ok(hint) => {
+            let mut response = json_with_cookie(
+                json!({ "ok": true }),
+                Some(passkey::clear_challenge_cookie(&state.config)),
+            );
+            if let Some(hint) = hint {
+                passkey::set_hint(&mut response, &state.config, &hint);
+            }
+            Ok(response)
+        }
         Err(error) => Ok(json_error(StatusCode::CONFLICT, &error.user_message())),
     }
 }
@@ -412,11 +418,55 @@ fn render_lock(
     )
 }
 
+// El navegador conserva solo el UUID WebAuthn. Se vuelve a comprobar la
+// cuenta en ambas fases y la clave concreta al verificar la firma.
+pub(super) async fn hint_owner(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<Option<i64>, WebError> {
+    use rusqlite::OptionalExtension;
+    let Some(hint) = cookie_value(headers, passkey::hint_name(&state.config)) else {
+        return Ok(None);
+    };
+    with_db(state, move |db| {
+        Ok(db
+            .connection()
+            .query_row(
+                "SELECT id FROM usuarios WHERE webauthn_user_id = ?1 AND is_active = 1
+             AND EXISTS (SELECT 1 FROM passkeys WHERE user_id = usuarios.id)",
+                [hint],
+                |row| row.get(0),
+            )
+            .optional()?)
+    })
+    .await
+}
+
+pub async fn login_start(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ConnectInfo(address): ConnectInfo<SocketAddr>,
+) -> Result<Response, WebError> {
+    let user_id = hint_owner(&state, &headers)
+        .await?
+        .ok_or(WebError::Unauthorized)?;
+    start_authentication(state, user_id, address, true).await
+}
+
 /// POST /bloqueo/huella/iniciar
 pub async fn unlock_start(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+) -> Result<Response, WebError> {
+    start_authentication(state, user.user_id, address, false).await
+}
+
+async fn start_authentication(
+    state: AppState,
+    user_id: i64,
+    address: SocketAddr,
+    login: bool,
 ) -> Result<Response, WebError> {
     let Some(webauthn) = state.webauthn.clone() else {
         return Ok(json_error(
@@ -424,7 +474,7 @@ pub async fn unlock_start(
             "El acceso con huella no está habilitado en este servidor.",
         ));
     };
-    let user_id = user.user_id;
+
     let now = state.now();
     let ip = address.ip().to_string();
     let identifier = format!("{ip}|unlock");
@@ -462,7 +512,11 @@ pub async fn unlock_start(
     };
     let token = state.challenges.insert(
         user_id,
-        passkey::PendingState::Authentication(authentication),
+        if login {
+            passkey::PendingState::Login(authentication)
+        } else {
+            passkey::PendingState::Authentication(authentication)
+        },
         now,
     );
     Ok(json_with_cookie(
@@ -476,6 +530,8 @@ pub async fn unlock_start(
 pub struct UnlockComplete {
     pub credential: PublicKeyCredential,
     #[serde(default)]
+    pub remember: bool,
+    #[serde(default)]
     pub next: Option<String>,
 }
 
@@ -486,6 +542,43 @@ pub async fn unlock_complete(
     ConnectInfo(address): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(form): Json<UnlockComplete>,
+) -> Result<Response, WebError> {
+    complete_authentication(
+        state,
+        user.user_id,
+        Some(user.session_id),
+        address,
+        headers,
+        form,
+    )
+    .await
+}
+
+pub async fn login_complete(
+    State(state): State<AppState>,
+    ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(form): Json<UnlockComplete>,
+) -> Result<Response, WebError> {
+    let user_id = hint_owner(&state, &headers)
+        .await?
+        .ok_or(WebError::Unauthorized)?;
+    complete_authentication(state, user_id, None, address, headers, form).await
+}
+
+enum VerifiedAccess {
+    Unlocked,
+    PendingTotp(String),
+    SignedIn(String),
+}
+
+async fn complete_authentication(
+    state: AppState,
+    user_id: i64,
+    session_id: Option<i64>,
+    address: SocketAddr,
+    headers: HeaderMap,
+    form: UnlockComplete,
 ) -> Result<Response, WebError> {
     let Some(webauthn) = state.webauthn.clone() else {
         return Ok(json_error(
@@ -500,16 +593,22 @@ pub async fn unlock_complete(
         ));
     };
     let now = state.now();
-    let user_id = user.user_id;
-    let session_id = user.session_id;
+    let config = state.config.clone();
+    let agent = headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
     let ip = address.ip().to_string();
-    let Some(passkey::PendingState::Authentication(authentication)) =
-        state.challenges.take(&token, user_id, now)
-    else {
-        return Ok(json_error(
-            StatusCode::BAD_REQUEST,
-            "El desafío expiró. Inténtalo de nuevo.",
-        ));
+    let authentication = match (session_id, state.challenges.take(&token, user_id, now)) {
+        (Some(_), Some(passkey::PendingState::Authentication(auth)))
+        | (None, Some(passkey::PendingState::Login(auth))) => auth,
+        _ => {
+            return Ok(json_error(
+                StatusCode::BAD_REQUEST,
+                "El desafío expiró. Inténtalo de nuevo.",
+            ));
+        }
     };
     let result = match webauthn.finish_passkey_authentication(&form.credential, &authentication) {
         Ok(value) => value,
@@ -549,27 +648,53 @@ pub async fn unlock_complete(
                 .into_iter()
                 .find(|key| key.credential_id == credential_id)
             else {
-                return Ok(false);
+                return Ok(None);
             };
             // Anti-clonación: si el autenticador lleva contador, debe crecer.
-            if counter > 0 && counter <= stored.counter {
-                return Ok(false);
+            if (counter > 0 || stored.counter > 0) && counter <= stored.counter {
+                return Ok(None);
             }
             let mut key: Passkey = match serde_json::from_str(&stored.passkey_json) {
                 Ok(key) => key,
-                Err(_) => return Ok(false),
+                Err(_) => return Ok(None),
             };
             key.update_credential(&result);
             let updated = serde_json::to_string(&key)
                 .map_err(|error| WebError::Internal(format!("passkey: {error}")))?;
             repo.update_passkey_use(stored.id, &updated, counter, now)?;
-            repo.set_session_unlocked(session_id, now + chrono::Duration::minutes(lock_minutes))?;
             repo.clear_rate_events(&format!("{ip_for_clear}|unlock"), passkey::UNLOCK_ENDPOINT)?;
-            Ok(true)
+            if let Some(id) = session_id {
+                repo.set_session_unlocked(id, now + chrono::Duration::minutes(lock_minutes))?;
+                return Ok(Some(VerifiedAccess::Unlocked));
+            }
+            let Some(owner) = crate::auth::repo_user_by_id(conn, user_id)? else {
+                return Ok(None);
+            };
+            if !owner.is_active || repo.is_locked(user_id, now)? {
+                return Ok(None);
+            }
+            if owner.totp_enabled {
+                let pending = crate::auth::begin_two_factor(conn, user_id, form.remember, now)?;
+                return Ok(Some(VerifiedAccess::PendingTotp(pending)));
+            }
+            let token = crate::auth::start_session(
+                conn,
+                &config,
+                user_id,
+                crate::auth::LoginRequest {
+                    username: &owner.username,
+                    password: "",
+                    remember: form.remember,
+                    ip: &ip_for_clear,
+                    user_agent: &agent,
+                },
+                now,
+            )?;
+            Ok(Some(VerifiedAccess::SignedIn(token)))
         }
     })
     .await?;
-    if !outcome {
+    let Some(access) = outcome else {
         audit_unlock(
             &state,
             user_id,
@@ -583,20 +708,41 @@ pub async fn unlock_complete(
             StatusCode::UNAUTHORIZED,
             "La huella no es válida. Usa tu contraseña.",
         ));
-    }
-    audit_unlock(
-        &state,
-        user_id,
-        &ip,
-        true,
-        "sesión desbloqueada con huella",
-        now,
-    )
-    .await;
-    Ok(json_with_cookie(
-        json!({ "redirect": passkey::safe_next(form.next.as_deref()) }),
+    };
+    let (redirect, cookie) = match access {
+        VerifiedAccess::PendingTotp(token) => (
+            "/login/2fa".to_owned(),
+            Some(super::auth_routes::pending_header(&state, &token)),
+        ),
+        VerifiedAccess::SignedIn(token) => (
+            "/".to_owned(),
+            Some(crate::auth::session_cookie_header(
+                &state.config,
+                &token,
+                form.remember,
+            )),
+        ),
+        VerifiedAccess::Unlocked => {
+            audit_unlock(
+                &state,
+                user_id,
+                &ip,
+                true,
+                "sesión desbloqueada con huella",
+                now,
+            )
+            .await;
+            (passkey::safe_next(form.next.as_deref()), None)
+        }
+    };
+    let mut response = json_with_cookie(
+        json!({ "redirect": redirect }),
         Some(passkey::clear_challenge_cookie(&state.config)),
-    ))
+    );
+    if let Some(cookie) = cookie {
+        append_cookie(&mut response, &cookie);
+    }
+    Ok(response)
 }
 
 async fn audit_unlock(

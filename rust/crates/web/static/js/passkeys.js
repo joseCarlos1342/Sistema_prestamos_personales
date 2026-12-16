@@ -1,5 +1,6 @@
 /* WebAuthn (huella/Face ID/PIN) sin dependencias externas.
  *
+ * - Inicio de sesión sin contraseña en /login.
  * - Registro de huellas en /cuenta/huella.
  * - Desbloqueo de la sesión en /bloqueo tras inactividad.
  *
@@ -156,12 +157,13 @@
   });
 
   // ---------------------------------------------------------------
-  // Desbloqueo (/bloqueo)
+  // Inicio de sesión (/login) y desbloqueo (/bloqueo)
   // ---------------------------------------------------------------
   document.querySelectorAll("[data-webauthn-unlock]").forEach((container) => {
     const button = container.querySelector("[data-webauthn-unlock-button]");
     const message = document.querySelector("[data-webauthn-message]");
     const unsupported = document.querySelector("[data-webauthn-unsupported]");
+    const endpoint = container.hasAttribute("data-login") ? "/login/huella" : "/bloqueo/huella";
     const next = container.dataset.next || "/";
     if (!supported()) {
       container.hidden = true;
@@ -175,12 +177,13 @@
       button.disabled = true;
       setMessage(message, "Esperando tu huella…");
       try {
-        const options = await postJson("/bloqueo/huella/iniciar", {});
+        const options = await postJson(endpoint + "/iniciar", {});
         const credential = await navigator.credentials.get({
           publicKey: decodeRequestOptions(options),
         });
-        const data = await postJson("/bloqueo/huella/completar", {
+        const data = await postJson(endpoint + "/completar", {
           credential: encodeAuthentication(credential),
+          remember: Boolean(document.querySelector('input[name="remember"]:checked')),
           next,
         });
         window.location.assign(data.redirect || "/");

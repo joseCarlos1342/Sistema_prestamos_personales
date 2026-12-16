@@ -431,7 +431,7 @@ impl<'a> UserRepository<'a> {
                  FROM active_sessions
                  WHERE session_token = ?1 AND is_active = 1
                    AND expires_at IS NOT NULL AND expires_at > ?2
-                   AND last_seen > ?3",
+                   AND (remember_me = 1 OR last_seen > ?3)",
                 params![token_hash, format_dt(now), format_dt(idle_cutoff)],
                 |row| {
                     Ok(SessionRecord {
@@ -457,12 +457,19 @@ impl<'a> UserRepository<'a> {
         session_id: i64,
         now: NaiveDateTime,
         unlocked_until: Option<NaiveDateTime>,
+        renewed_expiry: Option<NaiveDateTime>,
     ) -> Result<(), StorageError> {
         self.conn.execute(
             "UPDATE active_sessions
-             SET last_seen = ?1, unlocked_until = COALESCE(?2, unlocked_until)
-             WHERE id = ?3",
-            params![format_dt(now), unlocked_until.map(format_dt), session_id],
+             SET last_seen = ?1, unlocked_until = COALESCE(?2, unlocked_until),
+                 expires_at = COALESCE(?4, expires_at)
+             WHERE id = ?3 AND is_active = 1",
+            params![
+                format_dt(now),
+                unlocked_until.map(format_dt),
+                session_id,
+                renewed_expiry.map(format_dt)
+            ],
         )?;
         Ok(())
     }

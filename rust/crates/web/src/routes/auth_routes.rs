@@ -27,11 +27,26 @@ pub struct LoginForm {
 }
 
 /// GET /login
-pub async fn login_form(State(state): State<AppState>) -> Result<Html<String>, WebError> {
+pub async fn login_form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Html<String>, WebError> {
+    render_login(&state, &headers, None).await
+}
+
+async fn render_login(
+    state: &AppState,
+    headers: &HeaderMap,
+    error: Option<&str>,
+) -> Result<Html<String>, WebError> {
+    let has_passkey = state.webauthn.is_some()
+        && super::passkey_pages::hint_owner(state, headers)
+            .await?
+            .is_some();
     render(
         &state.templates,
         "login.html",
-        json!({ "error": null, "current": "/login" }),
+        json!({ "error": error, "current": "/login", "has_passkey": has_passkey }),
     )
 }
 
@@ -43,7 +58,8 @@ pub async fn login_submit(
     Form(form): Form<LoginForm>,
 ) -> Result<Response, WebError> {
     if form.username.trim().is_empty() || form.password.is_empty() {
-        return render_login_error(&state, "Usuario y contraseña son obligatorios.");
+        return render_login_error(&state, &headers, "Usuario y contraseña son obligatorios.")
+            .await;
     }
 
     let now = state.now();
@@ -109,16 +125,24 @@ pub async fn login_submit(
             Ok(response)
         }
         LoginOutcome::InvalidCredentials => {
-            render_login_error(&state, "Usuario o contraseña incorrectos.")
+            render_login_error(&state, &headers, "Usuario o contraseña incorrectos.").await
         }
-        LoginOutcome::Locked => render_login_error(
-            &state,
-            "La cuenta está bloqueada temporalmente por demasiados intentos.",
-        ),
-        LoginOutcome::RateLimited => render_login_error(
-            &state,
-            "Demasiados intentos. Espere unos minutos antes de reintentar.",
-        ),
+        LoginOutcome::Locked => {
+            render_login_error(
+                &state,
+                &headers,
+                "La cuenta está bloqueada temporalmente por demasiados intentos.",
+            )
+            .await
+        }
+        LoginOutcome::RateLimited => {
+            render_login_error(
+                &state,
+                &headers,
+                "Demasiados intentos. Espere unos minutos antes de reintentar.",
+            )
+            .await
+        }
         LoginOutcome::RequiresTwoFactor { user_id, remember } => {
             let now = state.now();
             let token = with_db(&state, move |db| {
@@ -126,14 +150,7 @@ pub async fn login_submit(
             })
             .await?;
             let mut response = Redirect::to("/login/2fa").into_response();
-            let header = format!(
-                "{PENDING_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600{}",
-                if state.config.cookie_secure {
-                    "; Secure"
-                } else {
-                    ""
-                }
-            );
+            let header = pending_header(&state, &token);
             if let Ok(value) = HeaderValue::from_str(&header) {
                 response.headers_mut().append(SET_COOKIE, value);
             }
@@ -142,13 +159,24 @@ pub async fn login_submit(
     }
 }
 
-fn render_login_error(state: &AppState, message: &str) -> Result<Response, WebError> {
-    let html = render(
-        &state.templates,
-        "login.html",
-        json!({ "error": message, "current": "/login" }),
-    )?;
+async fn render_login_error(
+    state: &AppState,
+    headers: &HeaderMap,
+    message: &str,
+) -> Result<Response, WebError> {
+    let html = render_login(state, headers, Some(message)).await?;
     Ok((StatusCode::UNAUTHORIZED, html).into_response())
+}
+
+pub(super) fn pending_header(state: &AppState, token: &str) -> String {
+    format!(
+        "{PENDING_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600{}",
+        if state.config.cookie_secure {
+            "; Secure"
+        } else {
+            ""
+        }
+    )
 }
 
 /// Formulario del segundo factor.

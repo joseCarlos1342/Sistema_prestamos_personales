@@ -50,6 +50,15 @@
     </div>
     {% endif %}
 
+    {% if has_passkey %}
+    <div data-webauthn-unlock data-login hidden>
+      <button type="button" class="button button--primary button--block" data-webauthn-unlock-button>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-fingerprint"/></svg>
+        <span>Entrar con huella o passkey</span>
+      </button>
+      <p class="text-muted" role="status" data-webauthn-message></p>
+    </div>
+    {% endif %}
     <form method="post" action="/login" class="form" autocomplete="on">
       <div class="field">
         <label class="field__label" for="username">Usuario</label>

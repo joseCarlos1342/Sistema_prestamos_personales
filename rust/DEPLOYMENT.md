@@ -70,6 +70,38 @@ reinicio.
   `/push/onesignal/OneSignalSDKWorker.js` para no chocar con el `sw.js` de la PWA.
 - Prueba manual: `loan-cli notify --test` (o `--dry-run` para ver los avisos).
 
+### Persistencia de sesión
+
+- Sin marcar «Mantener sesión», la cookie y la sesión duran siete días por
+  defecto. Los mínimos efectivos son `SESSION_ABSOLUTE_HOURS=168` y
+  `SESSION_IDLE_MINUTES=10080`, incluso con valores heredados de 12 horas.
+- Con la casilla marcada, cada acceso autenticado sin bloqueo renueva el
+  vencimiento en SQLite y en el navegador. `SESSION_REMEMBER_DAYS` admite
+  de 30 a 400 días (400 por defecto). Si el entorno conserva 30, la ventana
+  seguirá siendo de 30 días renovables. El cierre manual revoca el token.
+- Actualizar el binario y los archivos estáticos juntos. Las sesiones estándar
+  anteriores conservan su vencimiento original. No hace falta migrar la BD.
+
+### Despliegue de sesiones y WebAuthn del 15 de diciembre de 2026 (UTC)
+
+- A las 03:32 UTC se instaló la compilación Docker de `loan-web` junto con
+  `static/js/passkeys.js`. Se verificó el SHA-256 del proceso en ejecución
+  (`03e3e5629b05c27945a78712ab4ae844fb90ba32fed9485b01f56b73bbcf4b95`)
+  y del JS público (`ffe6a09a14c00da00bb86eb9c5f8ab1f1d7f85cb43ebc5108a2a89fba9a7214c`).
+- El proceso confirmó 10080 minutos, 168 horas, 400 días renovables,
+  cookie segura y 2FA obligatorio. HTTPS devolvió 200 en login y ping,
+  303 al pedir la portada sin sesión y 401 al iniciar WebAuthn sin identificador.
+- En el mismo VPS, una instancia aislada del binario con SQLite temporal,
+  túnel SSH y HTTPS de prueba validó con Chromium la cookie de siete días,
+  la renovación de 400 días, el registro de una passkey virtual, el segundo
+  factor y el reingreso tras logout y caducidad simulada. Se retiró la instancia.
+- Se conservaron las cuatro sesiones vigentes y las tres advertencias de
+  referencias huérfanas preexistentes de `prestamos_riesgo`.
+- Reversión inmediata de esta versión con
+  `sudo bash /var/backups/loan-deploy/auth-20261215-0331/restore.sh`.
+  Repone el ejecutable, el JS y la configuración anterior y reinicia el servicio.
+  Antes de usarlo en otra fecha, revisar cambios posteriores del entorno.
+
 ### Acceso con huella (WebAuthn)
 
 - En `/etc/loan/loan.env` define `WEBAUTHN_ORIGIN` con el **origen público
@@ -80,8 +112,15 @@ reinicio.
 - Los navegadores solo permiten WebAuthn en contextos seguros: **HTTPS con el
   dominio** (o `localhost` en desarrollo). Abrir la app por la IP no habilita la
   huella, aunque la contraseña sigue funcionando.
-- Tras reiniciar, cada usuario registra sus huellas en
-  **Cuenta → Acceso con huella**. Sin huellas registradas no cambia nada.
+- Las huellas se registran en **Cuenta → Acceso con huella**. Al registrar una
+  huella o navegar con una cuenta que ya tiene passkeys, el servidor guarda
+  una cookie HttpOnly independiente con el UUID WebAuthn de la cuenta.
+  Si la sesión anterior ya venció antes de actualizar o el usuario borró
+  todas las cookies, puede necesitar entrar una vez con contraseña para
+  restablecer ese identificador. No necesita volver a registrar la huella.
+- El bloqueo de pantalla conserva la sesión. Tras vencer o cerrar la sesión,
+  «Entrar con huella o passkey» inicia una autenticación nueva. Se mantiene
+  el paso TOTP cuando está configurado.
 - La migración `0008_passkeys` es aditiva: el binario anterior puede seguir
   usando la misma BD si se hace rollback.
 

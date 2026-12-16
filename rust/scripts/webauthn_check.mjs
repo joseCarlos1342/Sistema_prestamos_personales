@@ -9,14 +9,14 @@
  *  4. desbloqueo con la huella → vuelve a la página pedida
  *  5. navegación inmediata posterior → NO vuelve a pedir la huella
  *
- * Uso: BASE_URL=http://localhost:18083 APP_USER=admin APP_PASSWORD=clave12345 \
+ * Uso: BASE_URL=http://localhost:18083 APP_USER=admin APP_PASSWORD=clave123456789 \
  *      node rust/scripts/webauthn_check.mjs
  */
 import puppeteer from "puppeteer";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:18083";
 const USER = process.env.APP_USER ?? "admin";
-const PASSWORD = process.env.APP_PASSWORD ?? "clave12345";
+const PASSWORD = process.env.APP_PASSWORD ?? "clave123456789";
 // Segundos de espera: debe superar la ventana (PASSKEY_LOCK_MINUTES, mínimo 1).
 const IDLE_WAIT_MS = Number(process.env.IDLE_WAIT_MS ?? 65000);
 
@@ -61,6 +61,7 @@ try {
 
   // 2. Registro de la huella.
   await page.goto(`${BASE}/cuenta/huella`, { waitUntil: "networkidle0" });
+  await page.type("#passkey-password", PASSWORD);
   await page.type("#passkey-name", "Navegador de prueba");
   await Promise.all([
     page.waitForNavigation({ waitUntil: "networkidle0" }),
@@ -97,6 +98,61 @@ try {
     fail("volvió a pedir la huella demasiado pronto");
   }
   step("acceso inmediato sin pedir huella de nuevo");
+  const session = async () => (await page.cookies()).find(c => c.name === "session");
+  const original = await session();
+  if (!original?.httpOnly || Math.abs(original.expires - Date.now()/1000 - 604800) > 180) {
+    fail("la sesión estándar no dura siete días");
+  }
+  await page.evaluate(() => fetch("/logout", { method: "POST" }));
+  await page.goto(BASE + "/", { waitUntil: "networkidle0" });
+  if (await session() || !page.url().endsWith("/login")) fail("logout no eliminó la sesión");
+
+  const biometricLogin = async () => {
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "networkidle0", timeout: 10000 }),
+      page.click("[data-login] button"),
+    ]);
+    if (page.url() !== BASE + "/" || !(await session())) fail("falló login con huella");
+  };
+  await page.click('input[name="remember"]');
+  await biometricLogin();
+  const remembered = await session();
+  if (remembered.value === original.value || remembered.expires - Date.now()/1000 < 2591900) {
+    fail("no creó una nueva sesión persistente");
+  }
+  step("reingreso biométrico tras logout con Mantener sesión");
+  await page.deleteCookie({ name: "session", url: BASE });
+  await page.goto(BASE + "/", { waitUntil: "networkidle0" });
+  await biometricLogin();
+  if ((await session()).value === remembered.value) fail("se reutilizó la sesión anterior");
+  step("reingreso biométrico tras pérdida de cookie sin usuario ni contraseña");
+  // Solo el script local de pruebas proporciona la base temporal.
+  if (process.env.WEBAUTHN_TEST_DB) {
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(process.env.WEBAUTHN_TEST_DB);
+    try {
+      db.exec("UPDATE active_sessions SET expires_at = '2000-01-01 00:00:00'");
+      await page.goto(BASE + "/", { waitUntil: "networkidle0" });
+      if (!page.url().endsWith("/login")) fail("se aceptó una sesión vencida");
+      await biometricLogin();
+      step("reingreso tras expiración en el servidor");
+      await page.evaluate(() => fetch("/logout", { method: "POST" }));
+      db.exec("UPDATE usuarios SET totp_enabled = 1 WHERE id = 1");
+      await page.goto(BASE + "/login", { waitUntil: "networkidle0" });
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "networkidle0", timeout: 10000 }),
+        page.click("[data-login] button"),
+      ]);
+      if (!page.url().endsWith("/login/2fa") || await session()) fail("se omitió TOTP");
+      step("la huella respeta la verificación en dos pasos");
+      db.exec("DELETE FROM passkeys");
+      await page.goto(BASE + "/login", { waitUntil: "networkidle0" });
+      if (await page.$("[data-login]")) fail("se ofreció una passkey eliminada");
+      step("la huella eliminada ya no se ofrece");
+    } finally {
+      db.close();
+    }
+  }
   step("TODO CORRECTO");
 } catch (error) {
   failed = true;

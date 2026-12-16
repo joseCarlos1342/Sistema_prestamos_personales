@@ -686,6 +686,8 @@ mod tests {
             is_admin: false,
             totp_enabled: false,
             locked: false,
+            remember: false,
+            passkey_hint: None,
         }
     }
 

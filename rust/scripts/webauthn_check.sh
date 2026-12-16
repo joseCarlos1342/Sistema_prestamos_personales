@@ -28,7 +28,7 @@ rm -f "$DB" "$DB-wal" "$DB-shm"
 
 cd "$RUST"
 echo "· Creando usuario de prueba..."
-printf 'clave12345\n' | cargo run -q -p loan-cli -- --database "$DB" user create --username admin --admin --bcrypt-cost 4
+printf 'clave123456789\n' | cargo run -q -p loan-cli -- --database "$DB" user create --username admin --admin --bcrypt-cost 4
 
 echo "· Levantando servidor en $BASE ..."
 cargo build -q -p loan-web
@@ -42,7 +42,7 @@ done
 
 echo "· Ejecutando la ceremonia WebAuthn en Chromium..."
 cd "$ROOT"
-BASE_URL="$BASE" APP_USER=admin APP_PASSWORD=clave12345 \
+WEBAUTHN_TEST_DB="$DB" BASE_URL="$BASE" APP_USER=admin APP_PASSWORD=clave123456789 \
   CHROME="${CHROME:-/usr/bin/chromium}" node rust/scripts/webauthn_check.mjs
 
 kill "$SERVER_PID" 2>/dev/null || true

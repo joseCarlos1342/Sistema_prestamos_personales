@@ -4,7 +4,31 @@
 > y `rust/audit/final/06-VERDICT.md`.  
 > Estado global: **GO — OPERACIÓN SOLO-RUST EN PRODUCCIÓN (en ventana estable 14–30 días previa a archivar Python)**.
 
-## Checkpoint actual (2026-12-12)
+## Integridad de producción (2026-12-15 03:36 UTC)
+
+- Se verificó y restauró en un destino temporal el respaldo cifrado
+  `/var/backups/loan/riesgo-20261215T033553Z-l6dX/secure_backup_20261215_033553.db.enc`.
+- Tras el ensayo en memoria se eliminaron en una transacción solo las filas
+  huérfanas 13, 19 y 26 de `prestamos_riesgo`. Quedaron 44 clasificaciones.
+  Se compararon todas las tablas. Los 136 préstamos y 327 abonos quedaron
+  idénticos. `loan-cli db check --strict` confirmó integridad y cero violaciones
+  de claves foráneas. Se retiró la restauración temporal.
+
+## Persistencia y acceso con huella (2026-12-15 UTC, producción)
+
+- La sesión estándar y su cookie duran siete días por defecto. La sesión
+  recordada renueva su vencimiento en SQLite y en el navegador. Consultar
+  `DEPLOYMENT.md` para la configuración y la transición de sesiones existentes.
+- `/login/huella/iniciar` y `/login/huella/completar` permiten iniciar sesión
+  con WebAuthn tras logout o caducidad. El desafío de desbloqueo solo sirve
+  para reanudar la sesión existente. TOTP sigue vigente.
+- Validación local con 489 pruebas Rust, Clippy de loan-web, rustfmt y
+  cuatro pruebas JS de cola offline. Prueba de navegador en
+  `scripts/webauthn_check.sh` con Chromium, Puppeteer y Node con `node:sqlite`.
+- Desplegados `loan-web`, `passkeys.js` y los plazos 10080 min / 168 h /
+  400 días. Sin cambios de esquema. Verificación y reversión en `DEPLOYMENT.md`.
+
+## Checkpoint anterior (2026-12-12)
 
 - **Auditoría final independiente:** `rust/audit/final/00-EXECUTIVE-SUMMARY.md`
   a `07-EVIDENCE-INDEX.md` (sobre `main` `d6707da`, que había emitido `NO-GO`

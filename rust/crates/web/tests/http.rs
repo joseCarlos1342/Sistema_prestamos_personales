@@ -403,6 +403,7 @@ fn binary_serves_and_shuts_down_gracefully_on_sigterm() {
         .env("SECRET_KEY", "clave-de-pruebas-suficientemente-larga")
         .env("DATABASE_PATH", &db)
         .env("BIND_ADDRESS", "127.0.0.1:0")
+        .env("RUST_LOG", "info") // La prueba espera el anuncio del puerto por stdout.
         .env("STATIC_DIR", "static")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -5968,4 +5969,114 @@ async fn closure_block3_p3_a11y_sw_hash_and_export_activity_filters() {
     // Calendario PDF con horizonte personalizado.
     let cal_pdf = pdf_request(&router, get_with_cookie("/calendario.pdf?dias=60", &cookie)).await;
     assert!(cal_pdf.starts_with(b"%PDF"));
+}
+
+#[tokio::test]
+async fn remembered_cookie_renews_until_revoked_or_expired() {
+    let (router, state) = app();
+    let response = send(
+        &router,
+        post_form(
+            "/login",
+            "username=admin&password=clave123456789&remember=1",
+            None,
+        ),
+    )
+    .await;
+    let cookie = session_cookie(&response).unwrap();
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(session_cookie(&response).as_ref(), Some(&cookie));
+    assert!(
+        response.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .contains("Max-Age=2592000")
+    );
+    state
+        .db
+        .lock()
+        .unwrap()
+        .connection()
+        .execute(
+            "UPDATE active_sessions SET expires_at = '2000-01-01 00:00:00'",
+            [],
+        )
+        .unwrap();
+    let response = send(&router, get_with_cookie("/", &cookie)).await;
+    assert_eq!(response.headers()[header::LOCATION], "/login");
+    assert!(session_cookie(&response).is_none());
+}
+
+#[tokio::test]
+async fn unknown_passkey_hint_grants_no_access() {
+    let (router, _) = app();
+    for hint in ["", "passkey_hint=unknown"] {
+        let response = send(&router, post_json("/login/huella/iniciar", "{}", hint)).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(session_cookie(&response).is_none());
+    }
+}
+
+#[tokio::test]
+async fn loan_detail_shows_installment_schedule_dialog() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+
+    // 1000 al 3 % en 4 cuotas lineales: cuota 1 = 250 capital + 30 interés.
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01\
+             &cuotas=4&frecuencia=mensual&fecha_vencimiento=2024-02-01",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let html = body_text(send(&router, get_with_cookie("/prestamos/1", &cookie)).await).await;
+    assert!(html.contains("data-dialog-open=\"schedule-dialog\""));
+    assert!(html.contains("0/4 pagadas"));
+    assert!(html.contains("Cuota 4/4"));
+    assert!(html.contains("$250,00"), "capital por cuota");
+    assert!(html.contains("$30,00"), "interés de la primera cuota");
+
+    // Abono que cubre exactamente la primera cuota.
+    let html = body_text(
+        send(
+            &router,
+            post_form(
+                "/prestamos/1/abonos",
+                "monto=280&fecha=2024-02-01&observaciones=",
+                Some(&cookie),
+            ),
+        )
+        .await,
+    )
+    .await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("clave de idempotencia")
+        .to_string();
+    let response = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=280&fecha=2024-02-01&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let html = body_text(send(&router, get_with_cookie("/prestamos/1", &cookie)).await).await;
+    assert!(
+        html.contains("1/4 pagadas"),
+        "la primera cuota queda pagada"
+    );
+    assert!(html.contains("schedule-item--pagada"));
+    assert!(html.contains("schedule-item--pendiente"));
 }

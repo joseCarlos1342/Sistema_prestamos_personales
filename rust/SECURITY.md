@@ -17,7 +17,8 @@ divulgación.
   12 a 72 caracteres (límite real de bcrypt); verificación en tiempo comparable
   contra un hash señuelo del mismo coste cuando el usuario no existe.
 - Sesiones server-side revocables: token aleatorio de 256 bits, solo su
-  SHA-256 en la base de datos, expiración por inactividad y absoluta, cookie
+  SHA-256 en la base de datos, duración estándar de siete días y ventana
+  renovable de 30 a 400 días cuando se solicita persistencia. Cookie
   `HttpOnly`, `SameSite=Lax` y `Secure` en producción (nombre `__Host-session`
   con HTTPS); rotación al cambiar privilegios.
 - Rate limiting persistente por IP real de la conexión y bloqueo de cuenta,
@@ -28,8 +29,11 @@ divulgación.
   del dispositivo y el servidor verifica la firma con la clave pública; se
   exige verificación de usuario, se comprueba el contador (anti-clonación) y
   los desafíos son de un solo uso, ligados al usuario y con TTL corto. La
-  contraseña sigue siendo alternativa, así que perder el autenticador no
-  bloquea la cuenta.
+  cookie de identificación de cuenta sobrevive al cierre de sesión.
+  El inicio de sesión y el desbloqueo usan desafíos separados. El servidor
+  exige una firma válida de una passkey vigente y conserva el segundo
+  factor TOTP para los nuevos inicios de sesión. La contraseña sigue
+  disponible como alternativa.
 - Autorización por rol verificada en la base de datos en cada petición.
 - CSRF: `SameSite=Lax` + validación de `Origin`/`Referer` en métodos no seguros.
 - Cabeceras: CSP sin inline, `nosniff`, `X-Frame-Options: DENY`,

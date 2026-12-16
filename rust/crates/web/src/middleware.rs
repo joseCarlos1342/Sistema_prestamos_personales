@@ -16,6 +16,15 @@ use crate::auth::{CurrentUser, SESSION_COOKIE};
 use crate::state::AppState;
 use crate::state::with_db;
 
+fn sets_cookie(response: &Response, name: &str) -> bool {
+    response
+        .headers()
+        .get_all(axum::http::header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok()?.split_once('='))
+        .any(|(key, _)| key == name)
+}
+
 /// Extrae el valor de una cookie por nombre.
 pub fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
     let raw = headers.get(axum::http::header::COOKIE)?.to_str().ok()?;
@@ -54,6 +63,7 @@ pub async fn require_auth(
     };
     let now = state.now();
     let config = state.config.clone();
+    let renewal_token = token.clone();
     let loaded = with_db(&state, move |db| {
         crate::auth::load_session(db.connection(), &config, &token, now)
     })
@@ -90,8 +100,26 @@ pub async fn require_auth(
                 return Redirect::to(&format!("/bloqueo?next={encoded}")).into_response();
             }
             let user_tag = opaque_user_tag(&state.config.secret_key, user.user_id);
+            let renew = user.remember && !user.locked;
+            let hint = user.passkey_hint.clone();
             request.extensions_mut().insert(user);
-            let response = next.run(request).await;
+            let mut response = next.run(request).await;
+            // Una respuesta puede emitir otras cookies, por ejemplo el reto
+            // WebAuthn. Respetar siempre una rotación o borrado explícito.
+            if renew && !sets_cookie(&response, crate::auth::session_cookie_name(&state.config)) {
+                let cookie =
+                    crate::auth::session_cookie_header(&state.config, &renewal_token, true);
+                if let Ok(value) = cookie.parse() {
+                    response
+                        .headers_mut()
+                        .append(axum::http::header::SET_COOKIE, value);
+                }
+            }
+            if let Some(hint) = hint
+                && !sets_cookie(&response, crate::passkey::hint_name(&state.config))
+            {
+                crate::passkey::set_hint(&mut response, &state.config, &hint);
+            }
             inject_user_id_attr(response, &user_tag).await
         }
         _ => Redirect::to("/login").into_response(),

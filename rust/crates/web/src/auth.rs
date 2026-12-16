@@ -49,6 +49,8 @@ pub struct CurrentUser {
     pub totp_enabled: bool,
     /// Si la ventana de desbloqueo con huella venció (solo si tiene huellas).
     pub locked: bool,
+    pub remember: bool,
+    pub passkey_hint: Option<String>,
 }
 
 /// Datos de un intento de login.
@@ -392,6 +394,15 @@ pub fn finish_login_with_rehash(
     })
 }
 
+// El mínimo protege instalaciones que aún conservan los límites antiguos.
+fn session_duration(config: &WebConfig, remember: bool) -> chrono::Duration {
+    if remember {
+        chrono::Duration::days(config.remember_days.clamp(30, 400))
+    } else {
+        chrono::Duration::hours(config.session_absolute_hours.clamp(168, 400 * 24))
+    }
+}
+
 /// Crea una sesión server-side para un usuario ya autenticado.
 pub fn start_session(
     conn: &Connection,
@@ -413,11 +424,7 @@ pub fn start_session(
         now,
     );
     let token = generate_token();
-    let expires_at = if request.remember {
-        now + chrono::Duration::days(config.remember_days.max(1))
-    } else {
-        now + chrono::Duration::hours(config.session_absolute_hours.max(1))
-    };
+    let expires_at = now + session_duration(config, request.remember);
     repo.create_session(&NewSession {
         user_id,
         token_hash: hash_token(&token),
@@ -438,7 +445,8 @@ pub fn load_session(
     now: NaiveDateTime,
 ) -> Result<Option<CurrentUser>, WebError> {
     let repo = UserRepository::new(conn);
-    let idle_cutoff = now - chrono::Duration::minutes(config.session_idle_minutes.max(1));
+    let idle_cutoff =
+        now - chrono::Duration::minutes(config.session_idle_minutes.clamp(7 * 1440, 400 * 1440));
     let Some(session) = repo.find_valid_session(&hash_token(token), now, idle_cutoff)? else {
         return Ok(None);
     };
@@ -471,7 +479,10 @@ pub fn load_session(
         } else {
             None
         };
-        repo.touch_session(session.id, now, next_unlock)?;
+        let renewal = session
+            .remember_me
+            .then(|| now + session_duration(config, true));
+        repo.touch_session(session.id, now, next_unlock, renewal)?;
     }
     Ok(Some(CurrentUser {
         user_id,
@@ -480,10 +491,16 @@ pub fn load_session(
         is_admin: user.is_admin,
         totp_enabled: user.totp_enabled,
         locked,
+        remember: session.remember_me,
+        passkey_hint: if passkey_count > 0 {
+            repo.webauthn_user_id(user_id)?
+        } else {
+            None
+        },
     }))
 }
 
-fn repo_user_by_id(
+pub(crate) fn repo_user_by_id(
     conn: &Connection,
     user_id: i64,
 ) -> Result<Option<loan_storage::user_repo::User>, WebError> {
@@ -528,12 +545,10 @@ pub fn session_cookie_header(config: &WebConfig, token: &str, remember: bool) ->
     if config.cookie_secure {
         header.push_str("; Secure");
     }
-    if remember {
-        header.push_str(&format!(
-            "; Max-Age={}",
-            config.remember_days.max(1) * 24 * 60 * 60
-        ));
-    }
+    header.push_str(&format!(
+        "; Max-Age={}",
+        session_duration(config, remember).num_seconds()
+    ));
     header
 }
 
@@ -1263,32 +1278,24 @@ mod tests {
         .unwrap() else {
             panic!();
         };
-        // Inactividad mayor al límite: sesión inválida.
+        // Incluso con la configuración heredada de 12 h, dura una semana.
+        let deadline = now() + chrono::Duration::days(7);
         assert!(
             load_session(
                 db.connection(),
                 &config,
                 &token,
-                now() + chrono::Duration::minutes(61)
+                deadline - chrono::Duration::seconds(1)
             )
             .unwrap()
-            .is_none()
+            .is_some()
         );
-        // Expiración absoluta: aunque se use justo antes, no supera 12h.
-        let config2 = WebConfig {
-            session_idle_minutes: 10_000,
-            ..config
-        };
         assert!(
-            load_session(
-                db.connection(),
-                &config2,
-                &token,
-                now() + chrono::Duration::hours(13)
-            )
-            .unwrap()
-            .is_none()
+            load_session(db.connection(), &config, &token, deadline)
+                .unwrap()
+                .is_none()
         );
+        assert!(session_cookie_header(&config, &token, false).contains("Max-Age=604800"));
     }
 
     #[test]
@@ -1350,6 +1357,29 @@ mod tests {
             .unwrap();
         // 30 días después del instante de prueba (2026-12-08).
         assert!(expires.starts_with("2027-01-07"), "{expires}");
+        // La configuración antigua de 30 días se renueva sin límite absoluto.
+        for day in [29, 58, 87, 116] {
+            let user = load_session(
+                db.connection(),
+                &config,
+                &token,
+                now() + chrono::Duration::days(day),
+            )
+            .unwrap()
+            .unwrap();
+            assert!(user.remember);
+        }
+        logout(db.connection(), &token).unwrap();
+        assert!(
+            load_session(
+                db.connection(),
+                &config,
+                &token,
+                now() + chrono::Duration::days(117)
+            )
+            .unwrap()
+            .is_none()
+        );
         // now_utc también se usa en los handlers.
         assert!(now_utc().and_utc().timestamp() > 0);
     }

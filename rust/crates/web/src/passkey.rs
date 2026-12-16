@@ -17,6 +17,28 @@ use webauthn_rs::prelude::{PasskeyAuthentication, PasskeyRegistration, Webauthn,
 
 use crate::config::{Environment, WebConfig};
 
+/// Identificador opaco de cuenta. No autoriza acceso ni sustituye la firma.
+pub fn hint_name(config: &WebConfig) -> &'static str {
+    if config.cookie_secure {
+        "__Host-passkey_hint"
+    } else {
+        "passkey_hint"
+    }
+}
+
+pub fn set_hint(response: &mut axum::response::Response, config: &WebConfig, hint: &str) {
+    let secure = if config.cookie_secure { "; Secure" } else { "" };
+    let cookie = format!(
+        "{}={hint}; Path=/; HttpOnly; SameSite=Lax; Max-Age=34560000{secure}",
+        hint_name(config)
+    );
+    if let Ok(value) = cookie.parse() {
+        response
+            .headers_mut()
+            .append(axum::http::header::SET_COOKIE, value);
+    }
+}
+
 /// Validez de un desafío WebAuthn.
 pub const CHALLENGE_MINUTES: i64 = 5;
 /// Cookie que transporta el token del desafío pendiente.
@@ -53,6 +75,7 @@ pub fn build_webauthn(config: &WebConfig) -> Option<Webauthn> {
 pub enum PendingState {
     Registration(PasskeyRegistration),
     Authentication(PasskeyAuthentication),
+    Login(PasskeyAuthentication),
 }
 
 struct PendingChallenge {

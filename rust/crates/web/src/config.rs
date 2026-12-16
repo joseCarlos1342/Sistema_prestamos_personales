@@ -134,9 +134,9 @@ impl WebConfig {
             database_path,
             secret_key,
             cookie_secure,
-            session_idle_minutes: env_int("SESSION_IDLE_MINUTES", 720)?,
-            session_absolute_hours: env_int("SESSION_ABSOLUTE_HOURS", 12)?,
-            remember_days: env_int("SESSION_REMEMBER_DAYS", 30)?,
+            session_idle_minutes: env_int("SESSION_IDLE_MINUTES", 10080)?,
+            session_absolute_hours: env_int("SESSION_ABSOLUTE_HOURS", 168)?,
+            remember_days: env_int("SESSION_REMEMBER_DAYS", 400)?,
             login_max_attempts: env_int("LOGIN_MAX_ATTEMPTS", 8)?,
             login_window_minutes: env_int("LOGIN_WINDOW_MINUTES", 15)?,
             max_failed_attempts: env_int("MAX_FAILED_ATTEMPTS", 5)?,
@@ -322,9 +322,9 @@ mod tests {
         assert_eq!(config.environment, Environment::Development);
         assert_eq!(config.bind_address, "127.0.0.1:8080");
         assert!(!config.cookie_secure);
-        assert_eq!(config.session_idle_minutes, 720);
-        assert_eq!(config.session_absolute_hours, 12);
-        assert_eq!(config.remember_days, 30);
+        assert_eq!(config.session_idle_minutes, 10080);
+        assert_eq!(config.session_absolute_hours, 168);
+        assert_eq!(config.remember_days, 400);
         assert_eq!(config.login_max_attempts, 8);
         assert_eq!(config.max_failed_attempts, 5);
         assert_eq!(config.bcrypt_cost, 12);
