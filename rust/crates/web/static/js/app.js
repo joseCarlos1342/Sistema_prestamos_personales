@@ -521,3 +521,40 @@
     processQueue();
   }
 })();
+
+// Diálogos genéricos: [data-dialog-open="id"] abre, [data-dialog-close] cierra,
+// clic en el fondo o Esc también cierran. El foco vuelve al disparador.
+(() => {
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest("[data-dialog-open]");
+    if (opener) {
+      const dialog = document.getElementById(opener.dataset.dialogOpen);
+      if (dialog && typeof dialog.showModal === "function" && !dialog.open) {
+        event.preventDefault();
+        dialog._opener = opener;
+        dialog.showModal();
+        document.documentElement.classList.add("has-dialog");
+      }
+      return;
+    }
+    const closer = event.target.closest("[data-dialog-close]");
+    if (closer) {
+      const dialog = closer.closest("dialog");
+      if (dialog) dialog.close();
+      return;
+    }
+    if (event.target instanceof HTMLDialogElement && event.target.matches(".sheet-dialog")) {
+      event.target.close();
+    }
+  });
+  document.addEventListener(
+    "close",
+    (event) => {
+      const dialog = event.target;
+      if (!(dialog instanceof HTMLDialogElement) || !dialog.matches(".sheet-dialog")) return;
+      document.documentElement.classList.remove("has-dialog");
+      if (dialog._opener) dialog._opener.focus();
+    },
+    true,
+  );
+})();

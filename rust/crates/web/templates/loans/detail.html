@@ -181,7 +181,17 @@
         <div><dt>Tasa mensual</dt><dd>{{ rate_percent }} %</dd></div>
         <div><dt>Fecha de otorgamiento</dt><dd>{{ start_date }}</dd></div>
         <div><dt>Frecuencia</dt><dd>{{ frequency }}</dd></div>
-        <div><dt>Cuotas pactadas</dt><dd>{{ installments or "—" }}</dd></div>
+        <div><dt>Cuotas pactadas</dt><dd>
+          {% if schedule %}
+          <button type="button" class="schedule-trigger" data-dialog-open="schedule-dialog"
+                  aria-haspopup="dialog" aria-controls="schedule-dialog"
+                  aria-label="Ver cronograma de {{ installments }} cuotas: {{ schedule.paid }} pagadas">
+            <span>{{ installments }}</span>
+            <span class="schedule-trigger__meta">{{ schedule.paid }}/{{ schedule.count }} pagadas</span>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
+          </button>
+          {% else %}{{ installments or "—" }}{% endif %}
+        </dd></div>
         <div><dt>Vencimiento</dt><dd>{{ due_date or "—" }}</dd></div>
         <div><dt>Observaciones</dt><dd>{{ notes or "—" }}</dd></div>
       </dl>
@@ -311,4 +321,59 @@
     {% endif %}
   </div>
 </div>
+
+{% if schedule %}
+{% set sched_pct = ((schedule.paid / schedule.count) * 100) | round(0) %}
+<dialog id="schedule-dialog" class="sheet-dialog" aria-labelledby="schedule-title">
+  <div class="sheet-dialog__head">
+    <div>
+      <h2 id="schedule-title">Cronograma de cuotas</h2>
+      <p class="sheet-dialog__sub">Préstamo #{{ id }} · capital constante · {{ frequency }}</p>
+    </div>
+    <button type="button" class="icon-link" data-dialog-close aria-label="Cerrar cronograma">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-x"/></svg>
+    </button>
+  </div>
+
+  <div class="sheet-dialog__body">
+    <div class="schedule-summary">
+      <div class="schedule-summary__stat"><span class="schedule-summary__num schedule-summary__num--paid">{{ schedule.paid }}</span><span>Pagadas</span></div>
+      <div class="schedule-summary__stat"><span class="schedule-summary__num schedule-summary__num--partial">{{ schedule.partial }}</span><span>Parciales</span></div>
+      <div class="schedule-summary__stat"><span class="schedule-summary__num">{{ schedule.pending }}</span><span>Pendientes</span></div>
+    </div>
+    <svg class="schedule-progress" viewBox="0 0 100 6" preserveAspectRatio="none"
+         role="img" aria-label="{{ schedule.paid }} de {{ schedule.count }} cuotas pagadas ({{ sched_pct }} %)">
+      <rect class="schedule-progress__track" x="0" y="0" width="100" height="6" rx="3"/>
+      <rect class="schedule-progress__fill" x="0" y="0" width="{{ sched_pct }}" height="6" rx="3"/>
+    </svg>
+
+    <ol class="schedule-list">
+      {% for row in schedule.rows %}
+      <li class="schedule-item schedule-item--{{ row.state }}">
+        <div class="schedule-item__head">
+          <span class="schedule-item__num">Cuota {{ row.number }}/{{ schedule.count }}</span>
+          <span class="schedule-item__date mono">{{ row.date }}</span>
+          <span class="badge badge--{{ 'success' if row.state == 'pagada' else ('warning' if row.state == 'parcial' else 'info') }}">{{ row.state }}</span>
+        </div>
+        <dl class="schedule-item__grid">
+          <div><dt>Capital</dt><dd>${{ row.capital | money }}</dd></div>
+          <div><dt>Interés</dt><dd>${{ row.interest | money }}</dd></div>
+          <div><dt>Cuota</dt><dd class="schedule-item__total">${{ row.total | money }}</dd></div>
+          <div><dt>Saldo después</dt><dd>${{ row.balance | money }}</dd></div>
+        </dl>
+        {% if row.state == 'parcial' %}
+        <p class="schedule-item__note">Abonado ${{ row.covered | money }} de ${{ row.total | money }}</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+
+  <dl class="sheet-dialog__foot">
+    <div><dt>Capital</dt><dd>${{ schedule.total_capital | money }}</dd></div>
+    <div><dt>Interés</dt><dd>${{ schedule.total_interest | money }}</dd></div>
+    <div><dt>Total plan</dt><dd>${{ schedule.total | money }}</dd></div>
+  </dl>
+</dialog>
+{% endif %}
 {% endblock %}

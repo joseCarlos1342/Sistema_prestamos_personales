@@ -316,6 +316,7 @@ pub async fn detail(
     })
     .await?;
     let (item, payments) = data;
+    let schedule = installment_schedule(&item.loan, item.balance.total(), &payments);
     let history: Vec<_> = payments
         .iter()
         .map(|payment| {
@@ -354,11 +355,95 @@ pub async fn detail(
             "late_interest": item.balance.late_interest.to_string(),
             "late_interest_positive": !item.balance.late_interest.is_zero(),
             "payments": history,
+            "schedule": schedule,
             "today": today.to_string(),
             "ok": query.ok,
             "error": query.error,
         }),
     )
+}
+
+/// Cronograma de cuotas pactadas con su estado (Pagada / Parcial / Pendiente).
+///
+/// Equivale a `_procesar_prestamos_cliente` de la versión Python: la tabla se
+/// genera con capital constante y el total abonado se aplica cuota a cuota en
+/// orden, con una tolerancia del 1 % por redondeos. Un préstamo pagado (o con
+/// saldo ≤ 0,01) marca todas las cuotas como pagadas.
+fn installment_schedule(
+    loan: &loan_domain::entities::Loan,
+    total_pending: Money,
+    payments: &[loan_domain::entities::Payment],
+) -> serde_json::Value {
+    let Some(installments) = loan.installments.filter(|n| *n > 0) else {
+        return serde_json::Value::Null;
+    };
+    let request = AmortizationRequest {
+        amount: loan.principal,
+        monthly_rate: loan.monthly_rate,
+        installments,
+        start: loan.start_date,
+        frequency: loan.frequency,
+        kind: AmortizationKind::Linear,
+        first_payment: loan.due_date,
+        initial_balance: None,
+        capital_per_period: None,
+    };
+    let rows = loan_domain::amortization::table(&request);
+    let fully_paid = loan.status == LoanStatus::Paid || total_pending.value() <= Decimal::new(1, 2);
+    let mut remaining: Decimal = payments.iter().map(|p| p.amount.value()).sum();
+    let tolerance_factor = Decimal::new(1, 2);
+
+    let (mut paid_count, mut partial_count) = (0u32, 0u32);
+    let (mut sum_capital, mut sum_interest, mut sum_total) =
+        (Decimal::ZERO, Decimal::ZERO, Decimal::ZERO);
+    let items: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            let due = row.installment.value();
+            let tolerance = due * tolerance_factor;
+            let (state, covered) = if fully_paid {
+                ("pagada", due)
+            } else if remaining >= due - tolerance {
+                remaining -= due;
+                ("pagada", due)
+            } else if remaining > tolerance {
+                let covered = remaining;
+                remaining = Decimal::ZERO;
+                ("parcial", covered)
+            } else {
+                remaining = Decimal::ZERO;
+                ("pendiente", Decimal::ZERO)
+            };
+            match state {
+                "pagada" => paid_count += 1,
+                "parcial" => partial_count += 1,
+                _ => {}
+            }
+            sum_capital += row.capital.value();
+            sum_interest += row.interest.value();
+            sum_total += due;
+            json!({
+                "number": row.number,
+                "date": row.date.to_string(),
+                "capital": row.capital.to_string(),
+                "interest": row.interest.to_string(),
+                "total": row.installment.to_string(),
+                "balance": row.balance.to_string(),
+                "covered": Money::new(covered).to_string(),
+                "state": state,
+            })
+        })
+        .collect();
+    json!({
+        "rows": items,
+        "count": installments,
+        "paid": paid_count,
+        "partial": partial_count,
+        "pending": installments - paid_count - partial_count,
+        "total_capital": Money::new(sum_capital).to_string(),
+        "total_interest": Money::new(sum_interest).to_string(),
+        "total": Money::new(sum_total).to_string(),
+    })
 }
 
 /// POST /prestamos/{id}/abonos → previsualización.
