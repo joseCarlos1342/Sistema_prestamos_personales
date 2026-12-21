@@ -4,6 +4,8 @@
 //! host; sin ninguno de los dos se rechaza (defensa CSRF complementaria a
 //! `SameSite=Lax`).
 
+use std::net::IpAddr;
+
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE, ORIGIN, REFERER};
@@ -300,6 +302,58 @@ fn origin_host(url: &str) -> &str {
     rest.split('/').next().unwrap_or_default()
 }
 
+/// Extrae la IP real del cliente respetando `TRUSTED_PROXIES` (SEC-06).
+///
+/// Solo inspecciona cabeceras de proxy si la IP TCP directa (`peer`) figura en
+/// `trusted_proxies`. En ese caso:
+/// 1. Recorre `X-Forwarded-For` de derecha a izquierda (incluyendo múltiples
+///    cabeceras en orden inverso) saltando proxies de confianza y toma la
+///    primera IP válida ajena a ellos (inmune a cabeceras falsificadas al
+///    inicio).
+/// 2. Si no hubo `X-Forwarded-For`, acepta `X-Real-IP` si es una IP válida.
+///
+/// Si no hay proxy de confianza o las cabeceras son inválidas, devuelve `peer`.
+pub fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted_proxies: &[IpAddr]) -> String {
+    let peer = peer.to_canonical();
+    if !trusted_proxies.contains(&peer) {
+        return peer.to_string();
+    }
+    let mut saw_xff = false;
+    for value in headers.get_all("x-forwarded-for").iter().rev() {
+        saw_xff = true;
+        let Ok(text) = value.to_str() else {
+            return peer.to_string();
+        };
+        for raw in text.rsplit(',') {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            match trimmed.parse::<IpAddr>() {
+                Ok(ip) => {
+                    let ip = ip.to_canonical();
+                    if trusted_proxies.contains(&ip) {
+                        continue;
+                    }
+                    return ip.to_string();
+                }
+                Err(_) => return peer.to_string(),
+            }
+        }
+    }
+    if !saw_xff
+        && let Some(real_ip) = headers
+            .get_all("x-real-ip")
+            .iter()
+            .next_back()
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.trim().parse::<IpAddr>().ok())
+    {
+        return real_ip.to_canonical().to_string();
+    }
+    peer.to_string()
+}
+
 /// Helper de extracción del usuario autenticado.
 pub type AuthUser = axum::Extension<CurrentUser>;
 
@@ -338,5 +392,52 @@ mod tests {
     fn origin_host_parsing() {
         assert_eq!(origin_host("http://127.0.0.1:8080"), "127.0.0.1:8080");
         assert_eq!(origin_host("https://example.com/path?q=1"), "example.com");
+    }
+
+    #[test]
+    fn client_ip_ignores_headers_without_trusted_proxy() {
+        let mut headers = HeaderMap::new();
+        headers.insert("x-forwarded-for", HeaderValue::from_static("198.51.100.42"));
+        headers.insert("x-real-ip", HeaderValue::from_static("198.51.100.99"));
+        let peer: IpAddr = "127.0.0.1".parse().unwrap();
+        assert_eq!(client_ip(peer, &headers, &[]), "127.0.0.1");
+
+        let untrusted_peer: IpAddr = "203.0.113.5".parse().unwrap();
+        let trusted = vec!["127.0.0.1".parse().unwrap()];
+        assert_eq!(client_ip(untrusted_peer, &headers, &trusted), "203.0.113.5");
+    }
+
+    #[test]
+    fn client_ip_reads_rightmost_untrusted_xff_from_trusted_proxy() {
+        let trusted: Vec<IpAddr> = vec!["127.0.0.1".parse().unwrap(), "::1".parse().unwrap()];
+        let peer: IpAddr = "127.0.0.1".parse().unwrap();
+
+        // Cabecera falsificada a la izquierda + IP real añadida por el proxy.
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("1.2.3.4, 198.51.100.7, 127.0.0.1"),
+        );
+        assert_eq!(client_ip(peer, &headers, &trusted), "198.51.100.7");
+
+        // Múltiples líneas X-Forwarded-For: la última fue añadida por el proxy.
+        let mut multi = HeaderMap::new();
+        multi.append("x-forwarded-for", HeaderValue::from_static("1.2.3.4"));
+        multi.append("x-forwarded-for", HeaderValue::from_static("203.0.113.88"));
+        assert_eq!(client_ip(peer, &multi, &trusted), "203.0.113.88");
+
+        // Valor inválido en el extremo derecho: fail-closed al peer.
+        let mut bad = HeaderMap::new();
+        bad.insert("x-forwarded-for", HeaderValue::from_static("not-an-ip"));
+        assert_eq!(client_ip(peer, &bad, &trusted), "127.0.0.1");
+
+        // Sin XFF, usa X-Real-IP si es válida.
+        let mut real = HeaderMap::new();
+        real.insert("x-real-ip", HeaderValue::from_static("198.51.100.55"));
+        assert_eq!(client_ip(peer, &real, &trusted), "198.51.100.55");
+
+        // IPv4 mapeada en IPv6 se canonicaliza antes de comparar.
+        let mapped: IpAddr = "::ffff:127.0.0.1".parse().unwrap();
+        assert_eq!(client_ip(mapped, &real, &trusted), "198.51.100.55");
     }
 }

@@ -7,7 +7,7 @@ use axum::Extension;
 use std::net::SocketAddr;
 
 use axum::extract::{ConnectInfo, Form, Path, Query, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use loan_storage::loan_repo::LoanRepository;
 use loan_storage::user_repo::UserRepository;
@@ -135,6 +135,7 @@ pub async fn create_user(
     State(state): State<AppState>,
     Extension(current): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(form): Form<NewUserForm>,
 ) -> Result<Response, WebError> {
     let username = form.username;
@@ -142,7 +143,7 @@ pub async fn create_user(
     let admin = form.admin.is_some();
     let cost = state.config.bcrypt_cost;
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     // Validación y bcrypt FUERA del lock de la conexión (REV-M14).
     let username = match loan_domain::validators::validate_username(&username) {
         Ok(username) => username,
@@ -191,10 +192,11 @@ pub async fn toggle_active(
     State(state): State<AppState>,
     Extension(admin): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> Result<Response, WebError> {
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let result = with_db(&state, move |db| {
         let repo = UserRepository::new(db.connection());
         let users = repo.admin_list()?;
@@ -248,10 +250,11 @@ pub async fn toggle_admin(
     State(state): State<AppState>,
     Extension(admin): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> Result<Response, WebError> {
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let result = with_db(&state, move |db| {
         let repo = UserRepository::new(db.connection());
         let users = repo.admin_list()?;
@@ -415,10 +418,11 @@ pub async fn revoke_session(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Path(session_id): Path<i64>,
 ) -> Result<Response, WebError> {
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     with_db(&state, move |db| {
         UserRepository::new(db.connection()).revoke_session(session_id)?;
         crate::audit::record(
@@ -576,13 +580,27 @@ pub async fn backups(
 /// POST /admin/backups/crear
 pub async fn create_backup(
     State(state): State<AppState>,
-    Extension(_user): Extension<CurrentUser>,
+    Extension(user): Extension<CurrentUser>,
 ) -> Result<Response, WebError> {
     match run_backup(&state, |manager| manager.create(true, 6)).await {
-        Ok(created) => Ok(backups_back(
-            true,
-            &format!("Backup creado: {}", created.filename),
-        )),
+        Ok(created) => {
+            let filename = created.filename.clone();
+            let username = user.username.clone();
+            let _ = with_db(&state, move |db| {
+                let audit = json!({ "archivo": filename, "actor": username }).to_string();
+                let _ = loan_storage::log_repo::LogRepository::new(db.connection()).append(
+                    "BACKUP",
+                    &format!("Backup manual creado por {username}: {filename}"),
+                    Some(&audit),
+                );
+                Ok(())
+            })
+            .await;
+            Ok(backups_back(
+                true,
+                &format!("Backup creado: {}", created.filename),
+            ))
+        }
         Err(error) => Ok(backups_back(false, &error.user_message())),
     }
 }
@@ -606,12 +624,26 @@ pub async fn verify_backup(
 /// POST /admin/backups/{filename}/eliminar
 pub async fn delete_backup(
     State(state): State<AppState>,
-    Extension(_user): Extension<CurrentUser>,
+    Extension(user): Extension<CurrentUser>,
     Path(filename): Path<String>,
 ) -> Result<Response, WebError> {
     let name = filename.clone();
     match run_backup(&state, move |manager| manager.delete(&name)).await {
-        Ok(()) => Ok(backups_back(true, &format!("Backup eliminado: {filename}"))),
+        Ok(()) => {
+            let logged_name = filename.clone();
+            let username = user.username.clone();
+            let _ = with_db(&state, move |db| {
+                let audit = json!({ "archivo": logged_name, "actor": username }).to_string();
+                let _ = loan_storage::log_repo::LogRepository::new(db.connection()).append(
+                    "BACKUP_ELIMINADO",
+                    &format!("Backup eliminado por {username}: {logged_name}"),
+                    Some(&audit),
+                );
+                Ok(())
+            })
+            .await;
+            Ok(backups_back(true, &format!("Backup eliminado: {filename}")))
+        }
         Err(error) => Ok(backups_back(false, &error.user_message())),
     }
 }

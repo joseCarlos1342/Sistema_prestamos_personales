@@ -64,7 +64,7 @@ pub async fn login_submit(
 
     let now = state.now();
     let config = state.config.clone();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let user_agent: String = headers
         .get(USER_AGENT)
         .and_then(|value| value.to_str().ok())
@@ -206,7 +206,7 @@ pub async fn two_factor_submit(
     };
     let now = state.now();
     let config = state.config.clone();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let user_agent: String = headers
         .get(USER_AGENT)
         .and_then(|value| value.to_str().ok())
@@ -315,7 +315,8 @@ pub async fn logout(
     headers: HeaderMap,
 ) -> Result<Response, WebError> {
     if let Some(token) = crate::middleware::session_token(&headers, state.config.cookie_secure) {
-        let ip = address.ip().to_string();
+        let ip =
+            crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
         let user_agent: String = headers
             .get(USER_AGENT)
             .and_then(|value| value.to_str().ok())

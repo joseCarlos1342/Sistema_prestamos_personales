@@ -834,6 +834,7 @@ mod tests {
             webauthn_origin: None,
             webauthn_rp_id: None,
             passkey_lock_minutes: 15,
+            trusted_proxies: Vec::new(),
         }
     }
 

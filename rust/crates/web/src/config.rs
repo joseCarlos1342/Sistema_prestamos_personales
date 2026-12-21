@@ -2,6 +2,7 @@
 //! fail-closed (sin secretos por defecto).
 
 use std::env;
+use std::net::IpAddr;
 use std::path::PathBuf;
 
 use thiserror::Error;
@@ -58,6 +59,10 @@ pub struct WebConfig {
     pub webauthn_rp_id: Option<String>,
     /// Minutos de inactividad antes de volver a pedir la huella.
     pub passkey_lock_minutes: i64,
+    /// IPs de proxies inversos de confianza (p. ej. `127.0.0.1,::1`).
+    /// Vacío por defecto (fail-closed): solo se leen cabeceras `X-Forwarded-For`
+    /// o `X-Real-IP` si la conexión TCP proviene de una IP de esta lista.
+    pub trusted_proxies: Vec<IpAddr>,
 }
 
 fn env_int(key: &str, default: i64) -> Result<i64, ConfigError> {
@@ -81,6 +86,25 @@ fn env_bool(key: &str, default: bool) -> bool {
         ),
         Err(_) => default,
     }
+}
+
+fn parse_trusted_proxies(raw: &str) -> Result<Vec<IpAddr>, ConfigError> {
+    let mut ips = Vec::new();
+    let without_comment = raw.split('#').next().unwrap_or_default();
+    for entry in without_comment.split(',') {
+        let trimmed = entry.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let ip = trimmed
+            .parse::<IpAddr>()
+            .map_err(|_| ConfigError::InvalidValue(format!("TRUSTED_PROXIES={trimmed}")))?
+            .to_canonical();
+        if !ips.contains(&ip) {
+            ips.push(ip);
+        }
+    }
+    Ok(ips)
 }
 
 impl WebConfig {
@@ -165,6 +189,10 @@ impl WebConfig {
                 .ok()
                 .filter(|rp_id| !rp_id.trim().is_empty()),
             passkey_lock_minutes: env_int("PASSKEY_LOCK_MINUTES", 15)?,
+            trusted_proxies: match env::var("TRUSTED_PROXIES") {
+                Ok(raw) => parse_trusted_proxies(&raw)?,
+                Err(_) => Vec::new(),
+            },
         })
     }
 }
@@ -197,6 +225,7 @@ mod tests {
         "BACKUP_DIR",
         "BACKUP_KEY",
         "ONESIGNAL_APP_ID",
+        "TRUSTED_PROXIES",
     ];
 
     fn with_env<T>(vars: &[(&str, Option<&str>)], operation: impl FnOnce() -> T) -> T {
@@ -394,6 +423,39 @@ mod tests {
         blank.push(("ONESIGNAL_APP_ID", Some("   ")));
         let config = with_env(&blank, WebConfig::from_env).unwrap();
         assert!(config.onesignal_app_id.is_none());
+    }
+
+    #[test]
+    fn trusted_proxies_parsing_and_validation() {
+        let base = [
+            ("SECRET_KEY", Some("clave-de-pruebas-suficientemente-larga")),
+            ("APP_ENV", Some("development")),
+        ];
+        // Sin configurar, queda vacío (fail-closed).
+        assert!(
+            with_env(&base, WebConfig::from_env)
+                .unwrap()
+                .trusted_proxies
+                .is_empty()
+        );
+
+        let mut valid = base.to_vec();
+        valid.push(("TRUSTED_PROXIES", Some("127.0.0.1, ::1, 127.0.0.1 # caddy")));
+        let cfg = with_env(&valid, WebConfig::from_env).unwrap();
+        assert_eq!(
+            cfg.trusted_proxies,
+            vec![
+                "127.0.0.1".parse::<IpAddr>().unwrap(),
+                "::1".parse::<IpAddr>().unwrap(),
+            ]
+        );
+
+        let mut invalid = base.to_vec();
+        invalid.push(("TRUSTED_PROXIES", Some("127.0.0.1, no-es-ip")));
+        assert!(matches!(
+            with_env(&invalid, WebConfig::from_env),
+            Err(ConfigError::InvalidValue(_))
+        ));
     }
 
     #[test]

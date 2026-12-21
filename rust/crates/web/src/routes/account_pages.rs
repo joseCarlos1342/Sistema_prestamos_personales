@@ -5,6 +5,7 @@ use std::net::SocketAddr;
 
 use axum::Extension;
 use axum::extract::{ConnectInfo, Form, State};
+use axum::http::HeaderMap;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use loan_storage::user_repo::UserRepository;
 use serde::Deserialize;
@@ -112,12 +113,13 @@ pub async fn change_password(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(form): Form<PasswordForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
     let cost = state.config.bcrypt_cost;
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     if form.password != form.repeat {
         return password_error(
             &state,
@@ -201,13 +203,14 @@ pub async fn regenerate_backup_codes(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(form): Form<ConfirmForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
     let secret_key = state.config.secret_key.clone();
     let cost = state.config.bcrypt_cost;
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let code = form.code.trim().to_string();
     let config = state.config.clone();
     let rate_ip = ip.clone();
@@ -314,12 +317,14 @@ pub async fn start_setup(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(form): Form<ReauthForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
     let now = state.now();
     let config = state.config.clone();
-    let rate_ip = address.ip().to_string();
+    let rate_ip =
+        crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     // PAS-04: inscribir un factor nuevo exige re-autenticarse con rate limit;
     // si no, una sesión robada podría probar contraseñas o añadir su propio
     // autenticador y conservar acceso.
@@ -426,6 +431,7 @@ pub async fn confirm_setup(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(form): Form<ConfirmForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
@@ -433,7 +439,8 @@ pub async fn confirm_setup(
     let code = form.code;
     let now = state.now();
     let config = state.config.clone();
-    let rate_ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
+    let rate_ip = ip.clone();
     let ok = with_db(&state, move |db| {
         consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let repo = UserRepository::new(db.connection());
@@ -461,7 +468,6 @@ pub async fn confirm_setup(
     .await?;
 
     if ok {
-        let ip = address.ip().to_string();
         let session_id = user.session_id;
         with_db(&state, move |db| {
             // Revoca el resto de sesiones activas al activar 2FA (PAS-04).
@@ -502,12 +508,13 @@ pub async fn disable(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(form): Form<DisableForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
     let secret_key = state.config.secret_key.clone();
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
 
     // Lectura primero; bcrypt de contraseña y de código de respaldo se
     // verifica FUERA del lock; la escritura final vuelve a tomarlo.
@@ -665,6 +672,7 @@ mod tests {
             webauthn_origin: None,
             webauthn_rp_id: None,
             passkey_lock_minutes: 15,
+            trusted_proxies: Vec::new(),
         }
     }
 
@@ -754,6 +762,7 @@ mod tests {
             State(state.clone()),
             Extension(user(user_id)),
             address(),
+            HeaderMap::new(),
             Form(form("incorrecta", "nuevaClave99", "nuevaClave99")),
         )
         .await
@@ -774,6 +783,7 @@ mod tests {
                 State(state.clone()),
                 Extension(user(user_id)),
                 address(),
+                HeaderMap::new(),
                 Form(payload),
             )
             .await
@@ -792,6 +802,7 @@ mod tests {
             State(state.clone()),
             Extension(user(user_id)),
             address(),
+            HeaderMap::new(),
             Form(form("clave12345", "nuevaClave99", "nuevaClave99")),
         )
         .await

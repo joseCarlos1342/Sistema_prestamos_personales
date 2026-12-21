@@ -34,6 +34,7 @@ fn config() -> WebConfig {
         webauthn_origin: None,
         webauthn_rp_id: None,
         passkey_lock_minutes: 15,
+        trusted_proxies: Vec::new(),
     }
 }
 
@@ -6079,4 +6080,197 @@ async fn loan_detail_shows_installment_schedule_dialog() {
     );
     assert!(html.contains("schedule-item--pagada"));
     assert!(html.contains("schedule-item--pendiente"));
+}
+
+#[tokio::test]
+async fn trusted_proxy_logs_real_ip_and_isolates_rate_limit() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let mut cfg = config();
+    cfg.trusted_proxies = vec!["127.0.0.1".parse().unwrap()];
+    cfg.login_max_attempts = 2;
+    cfg.max_failed_attempts = 10;
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state.clone());
+
+    let post_with_xff = |body: &str, xff: &str| {
+        let mut req = post_form("/login", body, None);
+        req.headers_mut()
+            .insert("x-forwarded-for", xff.parse().unwrap());
+        req
+    };
+
+    // Dos intentos fallidos desde la IP atacante 198.51.100.10 (con cabecera
+    // falsificada a la izquierda que debe ignorarse).
+    for _ in 0..2 {
+        let resp = send(
+            &router,
+            post_with_xff(
+                "username=admin&password=incorrecta",
+                "1.2.3.4, 198.51.100.10",
+            ),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    }
+    // El tercer intento desde 198.51.100.10 queda limitado por rate limit.
+    let resp = send(
+        &router,
+        post_with_xff(
+            "username=admin&password=incorrecta",
+            "9.9.9.9, 198.51.100.10",
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    let body = body_text(resp).await;
+    assert!(body.contains("Demasiados intentos"), "{body}");
+
+    // El usuario legítimo desde 198.51.100.20 NO queda bloqueado y su IP real
+    // queda registrada en security_logs y active_sessions.
+    let resp = send(
+        &router,
+        post_with_xff("username=admin&password=clave123456789", "198.51.100.20"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    let db = state.db.lock().unwrap();
+    let success_ip: String = db
+        .connection()
+        .query_row(
+            "SELECT ip_address FROM security_logs WHERE action = 'login_success' ORDER BY id DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(success_ip, "198.51.100.20");
+
+    let session_ip: String = db
+        .connection()
+        .query_row(
+            "SELECT ip_address FROM active_sessions ORDER BY id DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(session_ip, "198.51.100.20");
+
+    let blocked_ip: String = db
+        .connection()
+        .query_row(
+            "SELECT ip_address FROM security_logs WHERE action = 'login_rate_limited' ORDER BY id DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(blocked_ip, "198.51.100.10");
+}
+
+#[tokio::test]
+async fn business_operations_are_audited_with_valid_hmac_chain() {
+    let (router, state) = app();
+    let cookie = login_cookie(&router).await;
+
+    // 1. Crear préstamo.
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000&interes=3&fecha=2024-01-01&cuotas=4&frecuencia=mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // 2. Editar préstamo.
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/1/editar",
+            "nombre_cliente=ana&monto=1200&interes=3&fecha=2024-01-01&cuotas=4&frecuencia=mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // 3. Registrar abono.
+    let html = body_text(
+        send(
+            &router,
+            post_form(
+                "/prestamos/1/abonos",
+                "monto=200&fecha=2024-02-01&observaciones=",
+                Some(&cookie),
+            ),
+        )
+        .await,
+    )
+    .await;
+    let key = html
+        .split("name=\"idempotency_key\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("clave de idempotencia")
+        .to_string();
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/1/abonos/confirmar",
+            &format!("monto=200&fecha=2024-02-01&observaciones=&idempotency_key={key}"),
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // 4. Condonar interés.
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/1/condonar",
+            "tipo=interes&monto=10",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // 5. Revertir abono.
+    let resp = send(
+        &router,
+        post_form("/prestamos/1/abonos/1/eliminar", "", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // Verificar todos los eventos en /admin/auditoria y la cadena HMAC íntegra.
+    let audit_html =
+        body_text(send(&router, get_with_cookie("/admin/auditoria", &cookie)).await).await;
+    for action in [
+        "PRESTAMO_CREADO",
+        "PRESTAMO_EDITADO",
+        "ABONO_REGISTRADO",
+        "CONDONACION",
+        "ABONO_ELIMINADO",
+    ] {
+        assert!(
+            audit_html.contains(action),
+            "falta {action} en /admin/auditoria"
+        );
+    }
+
+    let db = state.db.lock().unwrap();
+    let status = db.verify_audit_chain().unwrap();
+    assert!(
+        status.broken.is_empty(),
+        "cadena HMAC rota: {:?}",
+        status.broken
+    );
 }

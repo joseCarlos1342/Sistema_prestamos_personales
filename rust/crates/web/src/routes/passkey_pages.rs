@@ -129,6 +129,7 @@ pub async fn register_start(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(form): Json<RegisterStart>,
 ) -> Result<Response, WebError> {
     let Some(webauthn) = state.webauthn.clone() else {
@@ -140,7 +141,8 @@ pub async fn register_start(
     let user_id = user.user_id;
     let now = state.now();
     let config = state.config.clone();
-    let rate_ip = address.ip().to_string();
+    let rate_ip =
+        crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let stored: Option<String> = with_db(&state, move |db| {
         crate::routes::account_pages::consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let value = db
@@ -255,7 +257,7 @@ pub async fn register_complete(
     } else {
         form.name.trim().to_string()
     };
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let session_id = user.session_id;
     let user_agent = headers
         .get(axum::http::header::USER_AGENT)
@@ -325,7 +327,8 @@ pub async fn delete(
     let user_id = user.user_id;
     let now = state.now();
     let config = state.config.clone();
-    let rate_ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
+    let rate_ip = ip.clone();
     let stored: Option<String> = with_db(&state, move |db| {
         crate::routes::account_pages::consume_manage_rate(db.connection(), &config, &rate_ip, now)?;
         let value = db
@@ -348,7 +351,6 @@ pub async fn delete(
             "La contraseña no es correcta.",
         ));
     }
-    let ip = address.ip().to_string();
     let user_agent = headers
         .get(axum::http::header::USER_AGENT)
         .and_then(|value| value.to_str().ok())
@@ -450,7 +452,7 @@ pub async fn login_start(
     let user_id = hint_owner(&state, &headers)
         .await?
         .ok_or(WebError::Unauthorized)?;
-    start_authentication(state, user_id, address, true).await
+    start_authentication(state, user_id, address, &headers, true).await
 }
 
 /// POST /bloqueo/huella/iniciar
@@ -458,14 +460,16 @@ pub async fn unlock_start(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
 ) -> Result<Response, WebError> {
-    start_authentication(state, user.user_id, address, false).await
+    start_authentication(state, user.user_id, address, &headers, false).await
 }
 
 async fn start_authentication(
     state: AppState,
     user_id: i64,
     address: SocketAddr,
+    headers: &HeaderMap,
     login: bool,
 ) -> Result<Response, WebError> {
     let Some(webauthn) = state.webauthn.clone() else {
@@ -476,7 +480,7 @@ async fn start_authentication(
     };
 
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), headers, &state.config.trusted_proxies);
     let identifier = format!("{ip}|unlock");
     let passkeys = with_db(&state, {
         let identifier = identifier.clone();
@@ -599,7 +603,7 @@ async fn complete_authentication(
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default()
         .to_owned();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let authentication = match (session_id, state.challenges.take(&token, user_id, now)) {
         (Some(_), Some(passkey::PendingState::Authentication(auth)))
         | (None, Some(passkey::PendingState::Login(auth))) => auth,
@@ -789,12 +793,13 @@ pub async fn unlock_password(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(form): Form<UnlockPasswordForm>,
 ) -> Result<Response, WebError> {
     let user_id = user.user_id;
     let session_id = user.session_id;
     let now = state.now();
-    let ip = address.ip().to_string();
+    let ip = crate::middleware::client_ip(address.ip(), &headers, &state.config.trusted_proxies);
     let identifier = format!("{ip}|unlock-password");
     let window = state.config.login_window_minutes;
     let allowed = with_db(&state, {
