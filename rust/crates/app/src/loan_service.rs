@@ -17,6 +17,7 @@ use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::error::AppError;
+use crate::format::format_amount;
 use crate::normalization::normalize_client_name;
 
 /// Datos para crear un préstamo (tasa como fracción mensual, 0.03 = 3 %).
@@ -57,7 +58,7 @@ pub struct LoanWithBalance {
 pub struct LoanService;
 
 impl LoanService {
-    /// Valida y normaliza la entrada, y persiste el préstamo.
+    /// Valida y normaliza la entrada, y persiste el préstamo con auditoría.
     pub fn create(conn: &Connection, input: &CreateLoanInput) -> Result<i64, AppError> {
         let validated = validate_input(
             &input.client_name,
@@ -66,59 +67,117 @@ impl LoanService {
             input.installments,
             &input.frequency,
         )?;
-        // Todo préstamo pertenece a un cliente visible en el listado (M-4).
-        loan_storage::client_repo::ClientRepository::new(conn)
-            .get_or_create(&validated.client_name, input.start_date)?;
-        let id = LoanRepository::new(conn).create(&NewLoan {
-            client_name: validated.client_name,
-            principal: validated.principal,
-            monthly_rate: Rate::new(input.monthly_rate),
-            start_date: input.start_date,
-            notes: input.notes.trim().to_string(),
-            installments: validated.installments,
-            frequency: validated.frequency,
-            due_date: input.due_date,
-            status: LoanStatus::Active,
-        })?;
+        let tx = conn.unchecked_transaction()?;
+        let id = (|| -> Result<i64, AppError> {
+            // Todo préstamo pertenece a un cliente visible en el listado (M-4).
+            loan_storage::client_repo::ClientRepository::new(&tx)
+                .get_or_create(&validated.client_name, input.start_date)?;
+            let id = LoanRepository::new(&tx).create(&NewLoan {
+                client_name: validated.client_name.clone(),
+                principal: validated.principal,
+                monthly_rate: Rate::new(input.monthly_rate),
+                start_date: input.start_date,
+                notes: input.notes.trim().to_string(),
+                installments: validated.installments,
+                frequency: validated.frequency,
+                due_date: input.due_date,
+                status: LoanStatus::Active,
+            })?;
+            let rate_pct = input.monthly_rate * Decimal::ONE_HUNDRED;
+            let detail = format!(
+                "Préstamo #{id} para {} por ${} al {rate_pct} % mensual",
+                validated.client_name,
+                format_amount(validated.principal.value()),
+            );
+            let audit = serde_json::json!({
+                "prestamo_id": id,
+                "cliente": validated.client_name,
+                "monto": validated.principal.value().to_string(),
+                "tasa": input.monthly_rate.to_string(),
+                "fecha": input.start_date.to_string(),
+                "cuotas": validated.installments,
+                "frecuencia": validated.frequency.as_db(),
+            })
+            .to_string();
+            loan_storage::log_repo::LogRepository::new(&tx).append(
+                "PRESTAMO_CREADO",
+                &detail,
+                Some(&audit),
+            )?;
+            Ok(id)
+        })()?;
+        tx.commit()?;
         Ok(id)
     }
 
     /// Edita un préstamo activo sin abonos ni operaciones derivadas.
     pub fn update(conn: &Connection, input: &UpdateLoanInput) -> Result<bool, AppError> {
-        let repo = LoanRepository::new(conn);
-        let loan = repo.get(input.id)?.ok_or(AppError::NotFound("préstamo"))?;
-        if loan.status != LoanStatus::Active {
-            return Err(AppError::Business(
-                "Los préstamos cerrados solo pueden cambiarse mediante reversión".into(),
-            ));
+        let tx = conn.unchecked_transaction()?;
+        let changed = (|| -> Result<bool, AppError> {
+            let repo = LoanRepository::new(&tx);
+            let loan = repo.get(input.id)?.ok_or(AppError::NotFound("préstamo"))?;
+            if loan.status != LoanStatus::Active {
+                return Err(AppError::Business(
+                    "Los préstamos cerrados solo pueden cambiarse mediante reversión".into(),
+                ));
+            }
+            if PaymentRepository::new(&tx).has_payments(input.id)? {
+                return Err(AppError::Business(
+                    "No se pueden modificar las condiciones de un préstamo con abonos".into(),
+                ));
+            }
+            if repo.is_derived(input.id)? {
+                return Err(AppError::Business(
+                    "Los préstamos derivados solo se modifican mediante reversión".into(),
+                ));
+            }
+            let validated = validate_input(
+                &input.client_name,
+                input.principal,
+                input.monthly_rate,
+                input.installments,
+                &input.frequency,
+            )?;
+            let mut updated = loan;
+            updated.client_name = validated.client_name;
+            updated.principal = validated.principal;
+            updated.monthly_rate = Rate::new(input.monthly_rate);
+            updated.start_date = input.start_date;
+            updated.notes = input.notes.trim().to_string();
+            updated.installments = validated.installments;
+            updated.frequency = validated.frequency;
+            updated.due_date = input.due_date;
+            let ok = repo.update(&updated)?;
+            if ok {
+                let rate_pct = updated.monthly_rate.value() * Decimal::ONE_HUNDRED;
+                let detail = format!(
+                    "Préstamo #{} de {} actualizado (${}, {rate_pct} % mensual)",
+                    updated.id,
+                    updated.client_name,
+                    format_amount(updated.principal.value()),
+                );
+                let audit = serde_json::json!({
+                    "prestamo_id": updated.id,
+                    "cliente": updated.client_name,
+                    "monto": updated.principal.value().to_string(),
+                    "tasa": updated.monthly_rate.value().to_string(),
+                    "fecha": updated.start_date.to_string(),
+                    "cuotas": updated.installments,
+                    "frecuencia": updated.frequency.as_db(),
+                })
+                .to_string();
+                loan_storage::log_repo::LogRepository::new(&tx).append(
+                    "PRESTAMO_EDITADO",
+                    &detail,
+                    Some(&audit),
+                )?;
+            }
+            Ok(ok)
+        })()?;
+        if changed {
+            tx.commit()?;
         }
-        if PaymentRepository::new(conn).has_payments(input.id)? {
-            return Err(AppError::Business(
-                "No se pueden modificar las condiciones de un préstamo con abonos".into(),
-            ));
-        }
-        if repo.is_derived(input.id)? {
-            return Err(AppError::Business(
-                "Los préstamos derivados solo se modifican mediante reversión".into(),
-            ));
-        }
-        let validated = validate_input(
-            &input.client_name,
-            input.principal,
-            input.monthly_rate,
-            input.installments,
-            &input.frequency,
-        )?;
-        let mut updated = loan;
-        updated.client_name = validated.client_name;
-        updated.principal = validated.principal;
-        updated.monthly_rate = Rate::new(input.monthly_rate);
-        updated.start_date = input.start_date;
-        updated.notes = input.notes.trim().to_string();
-        updated.installments = validated.installments;
-        updated.frequency = validated.frequency;
-        updated.due_date = input.due_date;
-        Ok(repo.update(&updated)?)
+        Ok(changed)
     }
 
     /// Borra un préstamo activo sin historial de abonos ni derivados,
@@ -166,7 +225,26 @@ impl LoanService {
                 [loan_id],
             )?;
             tx.execute("DELETE FROM abonos WHERE prestamo_id = ?1", [loan_id])?;
-            repo.delete(loan_id)?
+            let removed = repo.delete(loan_id)?;
+            if removed {
+                let detail = format!(
+                    "Préstamo #{loan_id} de {} por ${} eliminado",
+                    loan.client_name,
+                    format_amount(loan.principal.value()),
+                );
+                let audit = serde_json::json!({
+                    "prestamo_id": loan_id,
+                    "cliente": loan.client_name,
+                    "monto": loan.principal.value().to_string(),
+                })
+                .to_string();
+                loan_storage::log_repo::LogRepository::new(&tx).append(
+                    "PRESTAMO_ELIMINADO",
+                    &detail,
+                    Some(&audit),
+                )?;
+            }
+            removed
         };
         tx.commit()?;
         Ok(deleted)
@@ -362,6 +440,28 @@ impl LoanService {
                     "La condonación cambió durante la operación".into(),
                 )));
             }
+            let concept = match kind {
+                StorageCondonationKind::Interest => "interés",
+                StorageCondonationKind::LateInterest => "mora",
+                _ => "capital",
+            };
+            let detail = format!(
+                "Condonación de {concept} por ${} en préstamo #{loan_id} ({})",
+                format_amount(amount.value()),
+                loan.client_name,
+            );
+            let audit = serde_json::json!({
+                "prestamo_id": loan_id,
+                "cliente": loan.client_name,
+                "concepto": concept,
+                "monto": amount.value().to_string(),
+            })
+            .to_string();
+            loan_storage::log_repo::LogRepository::new(&tx).append(
+                "CONDONACION",
+                &detail,
+                Some(&audit),
+            )?;
             Ok(true)
         })()?;
         if result {
@@ -376,14 +476,45 @@ impl LoanService {
         loan_id: i64,
         kind: Option<StorageCondonationKind>,
     ) -> Result<bool, AppError> {
-        let repo = LoanRepository::new(conn);
-        let Some(loan) = repo.get(loan_id)? else {
-            return Ok(false);
-        };
-        if loan.status != LoanStatus::Active {
-            return Ok(false);
+        let tx = conn.unchecked_transaction()?;
+        let result = (|| -> Result<bool, AppError> {
+            let repo = LoanRepository::new(&tx);
+            let Some(loan) = repo.get(loan_id)? else {
+                return Ok(false);
+            };
+            if loan.status != LoanStatus::Active {
+                return Ok(false);
+            }
+            let changed = repo.reset_condonations(loan_id, kind)?;
+            if changed {
+                let scope = match kind {
+                    Some(StorageCondonationKind::Interest) => "interés",
+                    Some(StorageCondonationKind::LateInterest) => "mora",
+                    Some(StorageCondonationKind::Capital) => "capital",
+                    None => "todas",
+                };
+                let detail = format!(
+                    "Condonaciones ({scope}) eliminadas en préstamo #{loan_id} ({})",
+                    loan.client_name,
+                );
+                let audit = serde_json::json!({
+                    "prestamo_id": loan_id,
+                    "cliente": loan.client_name,
+                    "alcance": scope,
+                })
+                .to_string();
+                loan_storage::log_repo::LogRepository::new(&tx).append(
+                    "CONDONACION_ELIMINADA",
+                    &detail,
+                    Some(&audit),
+                )?;
+            }
+            Ok(changed)
+        })()?;
+        if result {
+            tx.commit()?;
         }
-        Ok(repo.reset_condonations(loan_id, kind)?)
+        Ok(result)
     }
 
     /// Condonaciones actuales del préstamo.

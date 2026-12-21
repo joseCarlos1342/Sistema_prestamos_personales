@@ -160,6 +160,32 @@ impl PaymentService {
                     .refresh_stats(client.id, today)?;
             }
 
+            let detail = format!(
+                "Abono #{payment_id} en préstamo #{} ({}) por ${} ({})",
+                input.loan_id,
+                loan.client_name,
+                format_amount(split.amount.value()),
+                input.date,
+            );
+            let audit = serde_json::json!({
+                "abono_id": payment_id,
+                "prestamo_id": input.loan_id,
+                "cliente": loan.client_name,
+                "monto": split.amount.value().to_string(),
+                "capital": split.capital.value().to_string(),
+                "interes": split.interest.value().to_string(),
+                "mora": split.late_interest.value().to_string(),
+                "excedente": split.extra_interest.value().to_string(),
+                "fecha": input.date.to_string(),
+                "saldo_final": split.final_balance.value().to_string(),
+            })
+            .to_string();
+            loan_storage::log_repo::LogRepository::new(&tx).append(
+                "ABONO_REGISTRADO",
+                &detail,
+                Some(&audit),
+            )?;
+
             if let Some(key) = idempotency_key.filter(|key| !key.is_empty()) {
                 tx.execute(
                     "INSERT INTO idempotency_keys (key, scope, loan_id, amount, result_id)
@@ -213,12 +239,33 @@ impl PaymentService {
                 [payment_id],
             )?;
             let deleted = payments.delete(payment_id)?;
-            if deleted
-                && let Some(client) = loan_storage::client_repo::ClientRepository::new(&tx)
+            if deleted {
+                if let Some(client) = loan_storage::client_repo::ClientRepository::new(&tx)
                     .get_by_name(&loan.client_name)?
-            {
-                loan_storage::client_repo::ClientRepository::new(&tx)
-                    .refresh_stats(client.id, chrono::Local::now().date_naive())?;
+                {
+                    loan_storage::client_repo::ClientRepository::new(&tx)
+                        .refresh_stats(client.id, chrono::Local::now().date_naive())?;
+                }
+                let detail = format!(
+                    "Abono #{payment_id} de préstamo #{} ({}) por ${} ({}) revertido",
+                    payment.loan_id,
+                    loan.client_name,
+                    format_amount(payment.amount.value()),
+                    payment.date,
+                );
+                let audit = serde_json::json!({
+                    "abono_id": payment_id,
+                    "prestamo_id": payment.loan_id,
+                    "cliente": loan.client_name,
+                    "monto": payment.amount.value().to_string(),
+                    "fecha": payment.date.to_string(),
+                })
+                .to_string();
+                loan_storage::log_repo::LogRepository::new(&tx).append(
+                    "ABONO_ELIMINADO",
+                    &detail,
+                    Some(&audit),
+                )?;
             }
             Ok(deleted)
         })()?;

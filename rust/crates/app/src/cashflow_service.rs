@@ -573,30 +573,70 @@ impl CashflowService {
                 ));
             }
         };
-        conn.execute(
-            "INSERT INTO movimientos_flujo_caja
-             (fecha_movimiento, tipo_movimiento, concepto, monto, cliente_nombre,
-              observaciones, es_automatico, esta_obsoleto)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0)",
-            rusqlite::params![
-                date.to_string(),
-                kind,
+        let tx = conn.unchecked_transaction()?;
+        let id = (|| -> Result<i64, AppError> {
+            tx.execute(
+                "INSERT INTO movimientos_flujo_caja
+                 (fecha_movimiento, tipo_movimiento, concepto, monto, cliente_nombre,
+                  observaciones, es_automatico, esta_obsoleto)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0)",
+                rusqlite::params![
+                    date.to_string(),
+                    kind,
+                    concept.trim(),
+                    loan_storage::mappers::money_to_real(amount),
+                    client,
+                    notes,
+                ],
+            )?;
+            let id = tx.last_insert_rowid();
+            let detail = format!(
+                "{kind} manual #{id}: {} por ${} ({date})",
                 concept.trim(),
-                loan_storage::mappers::money_to_real(amount),
-                client,
-                notes,
-            ],
-        )?;
-        Ok(conn.last_insert_rowid())
+                crate::format::format_amount(amount.value()),
+            );
+            let audit = serde_json::json!({
+                "movimiento_id": id,
+                "tipo": kind,
+                "concepto": concept.trim(),
+                "monto": amount.value().to_string(),
+                "fecha": date.to_string(),
+                "cliente": client,
+            })
+            .to_string();
+            loan_storage::log_repo::LogRepository::new(&tx).append(
+                "MOVIMIENTO_FLUJO",
+                &detail,
+                Some(&audit),
+            )?;
+            Ok(id)
+        })()?;
+        tx.commit()?;
+        Ok(id)
     }
 
     /// Elimina un movimiento manual (los automáticos no se borran).
     pub fn delete_movement(conn: &Connection, id: i64) -> Result<bool, AppError> {
-        let changed = conn.execute(
-            "DELETE FROM movimientos_flujo_caja WHERE id = ?1 AND es_automatico = 0",
-            [id],
-        )?;
-        Ok(changed > 0)
+        let tx = conn.unchecked_transaction()?;
+        let changed = (|| -> Result<bool, AppError> {
+            let deleted = tx.execute(
+                "DELETE FROM movimientos_flujo_caja WHERE id = ?1 AND es_automatico = 0",
+                [id],
+            )? > 0;
+            if deleted {
+                let audit = serde_json::json!({ "movimiento_id": id }).to_string();
+                loan_storage::log_repo::LogRepository::new(&tx).append(
+                    "MOVIMIENTO_FLUJO_ELIMINADO",
+                    &format!("Movimiento manual #{id} eliminado"),
+                    Some(&audit),
+                )?;
+            }
+            Ok(deleted)
+        })()?;
+        if changed {
+            tx.commit()?;
+        }
+        Ok(changed)
     }
 
     /// Alertas persistidas sin leer.
