@@ -66,6 +66,16 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "audit_checkpoints",
         sql: include_str!("../migrations/0010_audit_checkpoints.sql"),
     },
+    Migration {
+        version: 11,
+        name: "client_identity_and_portal",
+        sql: include_str!("../migrations/0011_client_identity_and_portal.sql"),
+    },
+    Migration {
+        version: 12,
+        name: "payment_proofs",
+        sql: include_str!("../migrations/0012_payment_proofs.sql"),
+    },
 ];
 
 /// Resultado de aplicar migraciones.

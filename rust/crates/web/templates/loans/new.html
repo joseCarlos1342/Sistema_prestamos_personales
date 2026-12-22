@@ -33,10 +33,19 @@
   <div class="field">
     <label class="field__label" for="nombre_cliente">Nombre del cliente</label>
     <input class="input" id="nombre_cliente" name="nombre_cliente" type="text"
-           required maxlength="200" autocomplete="name"
+           required maxlength="200" autocomplete="name" list="existing-clients"
            placeholder="Nombre completo del cliente"
            value="{{ values.nombre_cliente or '' }}"
-           {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
+           aria-describedby="{% if error %}form-error {% endif %}cliente-hint"
+           {% if error %}aria-invalid="true"{% endif %}>
+    <span class="field__hint" id="cliente-hint">Si existe otro cliente con nombre parecido, verifica su celular o alias antes de continuar.</span>
+    {% if existing_clients %}
+    <datalist id="existing-clients">
+      {% for item in existing_clients %}
+      <option value="{{ item.name }}">{% if item.hint %}{{ item.hint }}{% endif %}</option>
+      {% endfor %}
+    </datalist>
+    {% endif %}
   </div>
 
   <div class="form-row">

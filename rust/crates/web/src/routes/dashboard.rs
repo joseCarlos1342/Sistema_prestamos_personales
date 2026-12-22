@@ -18,28 +18,42 @@ pub async fn index(
     Extension(user): Extension<CurrentUser>,
 ) -> Result<Html<String>, WebError> {
     let today = state.today();
-    let (metrics, earnings, recent_clients) = with_db(&state, move |db| {
-        let metrics = DashboardService::metrics(db.connection(), today, 7, 5)?;
-        let earnings = loan_storage::payment_repo::PaymentRepository::new(db.connection())
-            .monthly_earnings(6, today)?;
-        // Cliente de cada abono reciente para enlazar al perfil.
-        let recent_clients: Vec<Option<String>> = metrics
-            .recent_payments
-            .iter()
-            .map(|payment| {
-                db.connection()
-                    .query_row(
-                        "SELECT nombre_cliente FROM prestamos WHERE id = ?1",
-                        [payment.loan_id],
-                        |row| row.get(0),
-                    )
-                    .optional()
-                    .unwrap_or(None)
-            })
-            .collect();
-        Ok((metrics, earnings, recent_clients))
-    })
-    .await?;
+    let (metrics, earnings, recent_clients, pending_requests, pending_proofs) =
+        with_db(&state, move |db| {
+            let metrics = DashboardService::metrics(db.connection(), today, 7, 5)?;
+            let earnings = loan_storage::payment_repo::PaymentRepository::new(db.connection())
+                .monthly_earnings(6, today)?;
+            // Cliente de cada abono reciente para enlazar al perfil.
+            let recent_clients: Vec<Option<String>> = metrics
+                .recent_payments
+                .iter()
+                .map(|payment| {
+                    db.connection()
+                        .query_row(
+                            "SELECT nombre_cliente FROM prestamos WHERE id = ?1",
+                            [payment.loan_id],
+                            |row| row.get(0),
+                        )
+                        .optional()
+                        .unwrap_or(None)
+                })
+                .collect();
+            let pending_requests =
+                loan_storage::portal_repo::PortalRepository::new(db.connection())
+                    .count_pending_requests()
+                    .unwrap_or(0);
+            let pending_proofs = loan_storage::proof_repo::ProofRepository::new(db.connection())
+                .count_pending()
+                .unwrap_or(0);
+            Ok((
+                metrics,
+                earnings,
+                recent_clients,
+                pending_requests,
+                pending_proofs,
+            ))
+        })
+        .await?;
 
     let max_earning = earnings
         .iter()
@@ -110,6 +124,8 @@ pub async fn index(
             "upcoming": upcoming,
             "recent_payments": recent,
             "earnings": earnings_json,
+            "pending_requests": pending_requests,
+            "pending_proofs": pending_proofs,
         }),
     )
 }

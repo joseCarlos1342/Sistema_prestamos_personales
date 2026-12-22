@@ -3,6 +3,7 @@
 
 use axum::Extension;
 use axum::extract::{Form, Path, Query, State};
+use axum::http::HeaderMap;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use loan_app::client_service::ClientService;
 use loan_app::loan_service::LoanService;
@@ -38,14 +39,59 @@ pub struct ScoreForm {
     pub motivo: Option<String>,
 }
 
+/// Formulario de tope personalizado de cupo (vacío = usar tope global).
+#[derive(Debug, Deserialize)]
+pub struct ClientCapForm {
+    #[serde(default)]
+    pub tope: String,
+}
+
+fn analysis_to_json(
+    analysis: Option<loan_app::risk_service::ClientCreditAnalysis>,
+) -> (Option<serde_json::Value>, Option<serde_json::Value>) {
+    match analysis {
+        Some(value) => (
+            Some(json!({
+                "suggested": value.limit.suggested,
+                "personal_available": value.limit.personal_available,
+                "total_ceiling": value.limit.total_ceiling,
+                "proven_baseline": value.limit.max_paid,
+                "active_debt": value.limit.active_debt,
+                "multiplier": format!("{:.2}", value.limit.effective_multiplier),
+                "confidence": value.limit.confidence,
+                "eligible": value.limit.eligible,
+                "limited_by_liquidity": value.limit.limited_by_liquidity,
+                "growth_frozen": value.limit.growth_frozen,
+                "block_reason": value.limit.block_reason,
+                "justification": value.limit.justification,
+                "tips": value.limit.tips,
+            })),
+            Some(json!({
+                "score": value.breakdown.score,
+                "band": value.breakdown.band.label(),
+                "risk": value.breakdown.risk_category,
+                "base_score": value.breakdown.base_score,
+                "total_penalty": value.breakdown.total_penalty,
+                "factors": value.breakdown.factors,
+                "penalties": value.breakdown.penalties,
+            })),
+        ),
+        None => (None, None),
+    }
+}
+
 /// GET /clientes
 pub async fn list(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     Query(query): Query<ClientQuery>,
 ) -> Result<Html<String>, WebError> {
-    let clients = with_db(&state, |db| {
-        Ok(ClientService::list(db.connection(), 500, 0)?)
+    let (clients, identities) = with_db(&state, |db| {
+        let clients = ClientService::list(db.connection(), 500, 0)?;
+        let identities = loan_storage::portal_repo::PortalRepository::new(db.connection())
+            .identity_map()
+            .unwrap_or_default();
+        Ok((clients, identities))
     })
     .await?;
     let search = query
@@ -58,14 +104,28 @@ pub async fn list(
         .iter()
         .filter(|client| match &search {
             Some(search) => {
-                loan_domain::normalization::normalize_string(&client.name).contains(search)
+                let name_match =
+                    loan_domain::normalization::normalize_string(&client.name).contains(search);
+                let id_match = identities.get(&client.id).is_some_and(|summary| {
+                    summary.phone.as_deref().is_some_and(|p| p.contains(search))
+                        || loan_domain::normalization::normalize_string(&summary.alias)
+                            .contains(search)
+                });
+                name_match || id_match
             }
             None => true,
         })
         .map(|client| {
+            let summary = identities.get(&client.id);
+            let phone = summary.and_then(|s| s.phone.clone());
+            let alias = summary.map(|s| s.alias.clone()).unwrap_or_default();
+            let portal_enabled = summary.is_some_and(|s| s.portal_enabled);
             json!({
                 "id": client.id,
                 "name": client.name,
+                "phone": phone,
+                "alias": alias,
+                "portal_enabled": portal_enabled,
                 "score": client.credit_score,
                 "level": client.confidence_level(),
                 "risk": client.risk_category.as_db(),
@@ -89,6 +149,7 @@ pub async fn detail(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
     Path(name): Path<String>,
+    headers: HeaderMap,
     Query(query): Query<ClientQuery>,
 ) -> Result<Html<String>, WebError> {
     let today = state.today();
@@ -127,10 +188,13 @@ pub async fn detail(
             })?;
         let history = ClientRepository::new(db.connection()).score_history(client.id)?;
         let analysis = RiskService::analyze_client(db.connection(), &name_for_db, today)?;
-        Ok((client, loans, history, analysis))
+        let cap_override = RiskService::client_cap_override(db.connection(), client.id);
+        let identity = loan_storage::portal_repo::PortalRepository::new(db.connection())
+            .identity(client.id)?;
+        Ok((client, loans, history, analysis, cap_override, identity))
     })
     .await?;
-    let (client, loans, history, analysis) = data;
+    let (client, loans, history, analysis, cap_override, identity) = data;
 
     let loans_json: Vec<_> = loans
         .iter()
@@ -156,35 +220,50 @@ pub async fn detail(
         })
         .collect();
 
-    let (credit_limit_json, breakdown_json) = match analysis {
-        Some(value) => (
-            Some(json!({
-                "suggested": value.limit.suggested,
-                "personal_available": value.limit.personal_available,
-                "total_ceiling": value.limit.total_ceiling,
-                "proven_baseline": value.limit.max_paid,
-                "active_debt": value.limit.active_debt,
-                "multiplier": format!("{:.2}", value.limit.effective_multiplier),
-                "confidence": value.limit.confidence,
-                "eligible": value.limit.eligible,
-                "limited_by_liquidity": value.limit.limited_by_liquidity,
-                "growth_frozen": value.limit.growth_frozen,
-                "block_reason": value.limit.block_reason,
-                "justification": value.limit.justification,
-                "tips": value.limit.tips,
-            })),
-            Some(json!({
-                "score": value.breakdown.score,
-                "band": value.breakdown.band.label(),
-                "risk": value.breakdown.risk_category,
-                "base_score": value.breakdown.base_score,
-                "total_penalty": value.breakdown.total_penalty,
-                "factors": value.breakdown.factors,
-                "penalties": value.breakdown.penalties,
-            })),
-        ),
-        None => (None, None),
-    };
+    let (credit_limit_json, breakdown_json) = analysis_to_json(analysis);
+    let origin = crate::routes::portal_pages::public_origin(&state.config, &headers);
+    let identity_json = identity.map(|id| {
+        let portal_path = id
+            .portal_token
+            .as_deref()
+            .filter(|_| id.portal_enabled)
+            .map(|tok| format!("/p/{tok}"));
+        let portal_full_url = portal_path.as_ref().map(|path| {
+            if origin.is_empty() {
+                path.clone()
+            } else {
+                format!("{origin}{path}")
+            }
+        });
+        let whatsapp_url = match (&portal_full_url, id.whatsapp_digits()) {
+            (Some(link), Some(wa)) => {
+                let first = id
+                    .client_name
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or(&id.client_name);
+                let msg = format!(
+                    "Hola {first}, aquí puedes consultar tu crédito, tus cuotas y tu cupo disponible (instálalo como app en tu celular): {link} — Para entrar ingresa los últimos 4 dígitos de tu celular."
+                );
+                Some(format!(
+                    "https://wa.me/{wa}?text={}",
+                    crate::routes::loan_pages::encode_query_public(&msg)
+                ))
+            }
+            _ => None,
+        };
+        json!({
+            "phone": id.phone,
+            "phone_last4": id.phone_last4(),
+            "alias": id.alias,
+            "portal_enabled": id.portal_enabled,
+            "has_custom_pin": id.has_custom_pin,
+            "portal_path": portal_path,
+            "portal_url": portal_full_url,
+            "whatsapp_url": whatsapp_url,
+            "last_access": id.portal_last_access,
+        })
+    });
 
     render(
         &state.templates,
@@ -204,6 +283,8 @@ pub async fn detail(
             "history": history_json,
             "credit_limit": credit_limit_json,
             "score_breakdown": breakdown_json,
+            "cap_override": cap_override.map(|v| v.round() as i64),
+            "identity": identity_json,
             "ok": query.ok,
             "error": query.error,
         }),
@@ -241,6 +322,7 @@ pub async fn analysis(
         }
         let history = ClientRepository::new(conn).score_history(client.id)?;
         let recommendations = RiskService::recommendations(conn, &name_for_db, today)?;
+        let analysis = RiskService::analyze_client(conn, &name_for_db, today)?;
         let mut stmt = conn.prepare(
             "SELECT c.id, c.fecha_consolidacion, c.total_prestamos_originales,
                     c.total_saldo_original, c.nuevo_capital, c.nueva_tasa_interes,
@@ -271,10 +353,12 @@ pub async fn analysis(
             history,
             recommendations,
             consolidations,
+            analysis,
         ))
     })
     .await?;
-    let (client, loans, payments, history, recommendations, consolidations) = data;
+    let (client, loans, payments, history, recommendations, consolidations, analysis) = data;
+    let (credit_limit_json, breakdown_json) = analysis_to_json(analysis);
 
     let principal = loans
         .iter()
@@ -364,6 +448,8 @@ pub async fn analysis(
             "recommendations": recommendations_json,
             "consolidations": consolidations_json,
             "history": history_json,
+            "credit_limit": credit_limit_json,
+            "score_breakdown": breakdown_json,
         }),
     )
 }
@@ -539,6 +625,52 @@ pub async fn recalculate_score(
     {
         Ok(true) => Ok(back(&name, true, "Puntaje recalculado")),
         Ok(false) => Err(WebError::NotFound),
+        Err(error) => Ok(back(&name, false, &error.user_message())),
+    }
+}
+
+/// POST /clientes/{name}/tope (solo admin)
+pub async fn update_cap(
+    State(state): State<AppState>,
+    Extension(_user): Extension<CurrentUser>,
+    Path(name): Path<String>,
+    Form(form): Form<ClientCapForm>,
+) -> Result<Response, WebError> {
+    let today = state.today();
+    let raw = form.tope.trim();
+    let cap: Option<f64> = if raw.is_empty() {
+        None
+    } else {
+        match raw.replace(',', ".").parse::<f64>() {
+            Ok(v) if v.is_finite() && v > 0.0 => Some(v),
+            _ => {
+                return Ok(back(
+                    &name,
+                    false,
+                    "El tope personalizado debe ser un número positivo (o vacío para usar el global)",
+                ));
+            }
+        }
+    };
+    let name_for_db = name.clone();
+    match with_db(&state, move |db| {
+        let Some(client) = ClientService::get_by_name(db.connection(), &name_for_db)? else {
+            return Err(WebError::NotFound);
+        };
+        RiskService::set_client_cap(db.connection(), client.id, &client.name, cap, today)?;
+        Ok(())
+    })
+    .await
+    {
+        Ok(()) => Ok(back(
+            &name,
+            true,
+            if cap.is_some() {
+                "Tope personalizado guardado"
+            } else {
+                "Tope personalizado restablecido al global"
+            },
+        )),
         Err(error) => Ok(back(&name, false, &error.user_message())),
     }
 }

@@ -86,6 +86,127 @@ impl RiskService {
         policy
     }
 
+    /// Persiste la política de riesgo y cupos en `config_riesgo` con auditoría.
+    pub fn save_policy(
+        conn: &Connection,
+        policy: &CreditPolicy,
+        today: NaiveDate,
+    ) -> Result<(), AppError> {
+        let tx = conn.unchecked_transaction()?;
+        let entries: [(&str, f64, &str); 8] = [
+            (
+                "dias_mora_bloqueo",
+                f64::from(policy.max_overdue_days_block.max(1)),
+                "Días de mora activa para bloquear cupo a $0",
+            ),
+            (
+                "max_prestamos_activos",
+                f64::from(policy.max_active_loans.max(1)),
+                "Máximo de préstamos activos simultáneos",
+            ),
+            (
+                "pct_amortizacion_primer_credito",
+                f64::from(policy.first_loan_min_amortization_pct.clamp(1, 100)),
+                "Porcentaje mínimo amortizado en primer crédito sin mora",
+            ),
+            (
+                "dias_pausa_refinanciamiento",
+                policy.refinance_freeze_days.max(0) as f64,
+                "Días de pausa en aumentos de cupo tras refinanciamiento",
+            ),
+            (
+                "multiplicador_maximo",
+                policy.max_multiplier.clamp(1.0, 3.0),
+                "Multiplicador máximo de cupo para clientes excelentes",
+            ),
+            (
+                "tope_maximo_cliente",
+                policy.global_client_cap.max(0.0),
+                "Tope máximo de exposición por cliente",
+            ),
+            (
+                "monto_minimo_sugerido",
+                policy.min_suggested_amount.max(0.0),
+                "Monto mínimo sugerible de cupo",
+            ),
+            (
+                "multiplo_redondeo",
+                policy.rounding_step.max(1.0),
+                "Múltiplo de redondeo hacia abajo del cupo sugerido",
+            ),
+        ];
+        let date_str = today.to_string();
+        for (name, value, desc) in entries {
+            tx.execute("DELETE FROM config_riesgo WHERE nombre = ?1", [name])?;
+            tx.execute(
+                "INSERT INTO config_riesgo (nombre, valor, descripcion, fecha_actualizacion)
+                 VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![name, value, desc, date_str],
+            )?;
+        }
+        let audit = serde_json::to_string(policy).ok();
+        loan_storage::log_repo::LogRepository::new(&tx).append(
+            "CONFIG_RIESGO",
+            &format!(
+                "Política de riesgo actualizada: mora>={}d, máx activos={}, mult={:.2}x, tope=${:.0}",
+                policy.max_overdue_days_block,
+                policy.max_active_loans,
+                policy.max_multiplier,
+                policy.global_client_cap
+            ),
+            audit.as_deref(),
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Tope personalizado de cupo para un cliente (`None` = usa el tope global).
+    pub fn client_cap_override(conn: &Connection, client_id: i64) -> Option<f64> {
+        let key = format!("tope_cliente:{client_id}");
+        conn.query_row(
+            "SELECT valor FROM config_riesgo WHERE nombre = ?1 ORDER BY id DESC LIMIT 1",
+            [&key],
+            |row| row.get::<_, f64>(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .filter(|v| v.is_finite() && *v >= 0.0)
+    }
+
+    /// Define o elimina el tope personalizado de un cliente en `config_riesgo`.
+    pub fn set_client_cap(
+        conn: &Connection,
+        client_id: i64,
+        client_name: &str,
+        cap: Option<f64>,
+        today: NaiveDate,
+    ) -> Result<(), AppError> {
+        let key = format!("tope_cliente:{client_id}");
+        let tx = conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM config_riesgo WHERE nombre = ?1", [&key])?;
+        let detail = if let Some(value) = cap.filter(|v| v.is_finite() && *v > 0.0) {
+            tx.execute(
+                "INSERT INTO config_riesgo (nombre, valor, descripcion, fecha_actualizacion)
+                 VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![
+                    &key,
+                    value,
+                    format!("Tope personalizado para {client_name}"),
+                    today.to_string(),
+                ],
+            )?;
+            format!("Tope personalizado para {client_name} (#{client_id}): ${value:.0}")
+        } else {
+            format!(
+                "Tope personalizado eliminado para {client_name} (#{client_id}); usa tope global"
+            )
+        };
+        loan_storage::log_repo::LogRepository::new(&tx).append("CONFIG_RIESGO", &detail, None)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Evalúa un préstamo individual a una fecha de referencia.
     pub fn evaluate(
         conn: &Connection,

@@ -50,8 +50,18 @@ pub struct WebConfig {
     pub backup_dir: PathBuf,
     /// Clave Fernet de backup explícita (si falta se deriva como el CLI).
     pub backup_key: Option<String>,
+    /// Directorio privado fuera del árbol público para comprobantes subidos.
+    pub uploads_dir: PathBuf,
+    /// API key de Google Gemini para análisis IA de comprobantes de pago.
+    pub gemini_api_key: Option<String>,
+    /// Modelo de visión de Gemini (por defecto `gemini-2.5-flash`).
+    pub vision_model: String,
+    /// Cuenta/nombre destinatario esperado para cruce de comprobantes (opcional).
+    pub expected_recipient: Option<String>,
     /// App ID de OneSignal; si falta, el SDK web no se carga.
     pub onesignal_app_id: Option<String>,
+    /// REST API key de OneSignal para avisar al admin ante solicitudes del portal.
+    pub onesignal_rest_api_key: Option<String>,
     /// Origen público HTTPS para WebAuthn (p. ej. `https://prestamos.example.com`).
     /// Si falta, el acceso con huella queda deshabilitado (la app funciona igual).
     pub webauthn_origin: Option<String>,
@@ -152,6 +162,22 @@ impl WebConfig {
             ));
         }
 
+        let uploads_dir = env::var("UPLOADS_DIR")
+            .ok()
+            .filter(|dir| !dir.trim().is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                database_path
+                    .parent()
+                    .filter(|parent| !parent.as_os_str().is_empty())
+                    .map(|parent| parent.join("comprobantes"))
+                    .unwrap_or_else(|| PathBuf::from("comprobantes"))
+            });
+        let vision_model = env::var("VISION_MODEL")
+            .ok()
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| "gemini-2.5-flash".to_string());
+
         Ok(Self {
             environment,
             bind_address: env::var("BIND_ADDRESS").unwrap_or_else(|_| "127.0.0.1:8080".to_string()),
@@ -179,9 +205,20 @@ impl WebConfig {
             backup_key: env::var("BACKUP_KEY")
                 .ok()
                 .filter(|key| !key.trim().is_empty()),
+            uploads_dir,
+            gemini_api_key: env::var("GEMINI_API_KEY")
+                .ok()
+                .filter(|key| !key.trim().is_empty()),
+            vision_model,
+            expected_recipient: env::var("EXPECTED_RECIPIENT")
+                .ok()
+                .filter(|val| !val.trim().is_empty()),
             onesignal_app_id: env::var("ONESIGNAL_APP_ID")
                 .ok()
                 .filter(|app_id| !app_id.trim().is_empty()),
+            onesignal_rest_api_key: env::var("ONESIGNAL_REST_API_KEY")
+                .ok()
+                .filter(|key| !key.trim().is_empty()),
             webauthn_origin: env::var("WEBAUTHN_ORIGIN")
                 .ok()
                 .filter(|origin| !origin.trim().is_empty()),
@@ -224,7 +261,12 @@ mod tests {
         "BCRYPT_COST",
         "BACKUP_DIR",
         "BACKUP_KEY",
+        "UPLOADS_DIR",
+        "GEMINI_API_KEY",
+        "VISION_MODEL",
+        "EXPECTED_RECIPIENT",
         "ONESIGNAL_APP_ID",
+        "ONESIGNAL_REST_API_KEY",
         "TRUSTED_PROXIES",
     ];
 

@@ -1,0 +1,48 @@
+{% extends "portal/base.html" %}
+{% block title %}Verificar acceso · Mi Crédito{% endblock %}
+{% block subtitle %}Verificación de identidad{% endblock %}
+{% block content %}
+<section class="panel portal-verify" aria-labelledby="verify-title">
+  <div class="panel__head">
+    <h1 id="verify-title">Hola, {{ first_name }}</h1>
+    <span class="badge badge--info">Acceso privado</span>
+  </div>
+
+  {% if ok %}
+  <div class="alert alert--success" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  <p class="text-muted">
+    {% if has_custom_pin %}
+    Ingresa tu <strong>PIN personal de 4 dígitos</strong> para consultar tus créditos activos y tu cupo disponible.
+    {% else %}
+    Para proteger tu privacidad, ingresa los <strong>últimos 4 dígitos de tu número de celular (WhatsApp)</strong> registrado.
+    {% endif %}
+  </p>
+
+  <form class="form" method="post" action="/p/{{ token | urlpath }}/verificar">
+    <div class="field">
+      <label class="field__label" for="portal-code">
+        {% if has_custom_pin %}PIN de 4 dígitos{% else %}Últimos 4 dígitos de tu celular{% endif %}
+      </label>
+      <input class="input num portal-pin-input" id="portal-code" name="codigo"
+             type="password" inputmode="numeric" pattern="[0-9]{4}"
+             minlength="4" maxlength="4" required autocomplete="one-time-code"
+             placeholder="••••" autofocus>
+    </div>
+    <button class="button button--primary button--block" type="submit">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-shield"/></svg>
+      <span>Entrar a mi crédito</span>
+    </button>
+  </form>
+</section>
+{% endblock %}

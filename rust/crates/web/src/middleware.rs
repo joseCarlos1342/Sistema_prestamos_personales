@@ -201,6 +201,7 @@ pub async fn security_headers(
     next: Next,
 ) -> Response {
     let secure = state.config.cookie_secure;
+    let is_portal = request.uri().path().starts_with("/p/");
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     let set =
@@ -227,8 +228,19 @@ pub async fn security_headers(
     set(
         headers,
         axum::http::header::REFERRER_POLICY,
-        "strict-origin-when-cross-origin",
+        if is_portal {
+            "same-origin"
+        } else {
+            "strict-origin-when-cross-origin"
+        },
     );
+    if is_portal {
+        set(
+            headers,
+            axum::http::HeaderName::from_static("x-robots-tag"),
+            "noindex, nofollow",
+        );
+    }
     set(
         headers,
         axum::http::HeaderName::from_static("permissions-policy"),

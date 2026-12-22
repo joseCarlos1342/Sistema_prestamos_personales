@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="robots" content="noindex, nofollow">
+  <script src="/static/js/theme.js"></script>
+  <link rel="manifest" href="/p/{{ token | urlpath }}/manifest.webmanifest">
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <title>{% block title %}Mi Crédito{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/pwa.js" defer></script>
+</head>
+<body class="portal-body">
+  {% include "partials/icons.html" %}
+  <div class="portal-shell">
+    <header class="portal-header">
+      <div class="portal-brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"/></svg>
+        </span>
+        <div>
+          <p class="portal-brand__title">Mi Crédito</p>
+          <p class="portal-brand__sub">{% block subtitle %}Portal personal{% endblock %}</p>
+        </div>
+      </div>
+      <div class="portal-header__actions">
+        <button class="icon-link" type="button" data-theme-toggle aria-label="Cambiar tema claro u oscuro">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+        </button>
+        {% block header_actions %}{% endblock %}
+      </div>
+    </header>
+
+    <main id="main-content" class="portal-main">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="portal-footer">
+      <p>Acceso privado · Solo tú puedes consultar tu información.</p>
+    </footer>
+  </div>
+</body>
+</html>

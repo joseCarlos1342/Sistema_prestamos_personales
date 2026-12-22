@@ -69,8 +69,9 @@ impl LoanService {
         )?;
         let tx = conn.unchecked_transaction()?;
         let id = (|| -> Result<i64, AppError> {
-            // Todo préstamo pertenece a un cliente visible en el listado (M-4).
-            loan_storage::client_repo::ClientRepository::new(&tx)
+            // Todo préstamo pertenece a un cliente visible en el listado (M-4)
+            // y guarda su referencia relacional inmutable `cliente_id`.
+            let client_id = loan_storage::client_repo::ClientRepository::new(&tx)
                 .get_or_create(&validated.client_name, input.start_date)?;
             let id = LoanRepository::new(&tx).create(&NewLoan {
                 client_name: validated.client_name.clone(),
@@ -83,6 +84,11 @@ impl LoanService {
                 due_date: input.due_date,
                 status: LoanStatus::Active,
             })?;
+            // Enlace relacional (si la columna `cliente_id` ya existe en esquema).
+            let _ = tx.execute(
+                "UPDATE prestamos SET cliente_id = ?1 WHERE id = ?2",
+                rusqlite::params![client_id, id],
+            );
             let rate_pct = input.monthly_rate * Decimal::ONE_HUNDRED;
             let detail = format!(
                 "Préstamo #{id} para {} por ${} al {rate_pct} % mensual",

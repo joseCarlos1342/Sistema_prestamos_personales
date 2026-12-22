@@ -159,6 +159,33 @@ pub async fn new_form(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
 ) -> Result<Html<String>, WebError> {
+    let existing_clients = with_db(&state, |db| {
+        let clients = loan_app::client_service::ClientService::list(db.connection(), 500, 0)?;
+        let identities = loan_storage::portal_repo::PortalRepository::new(db.connection())
+            .identity_map()
+            .unwrap_or_default();
+        let rows: Vec<_> = clients
+            .into_iter()
+            .map(|c| {
+                let summary = identities.get(&c.id);
+                let mut label_parts = Vec::new();
+                if let Some(phone) = summary.and_then(|s| s.phone.as_deref()) {
+                    label_parts.push(phone.to_string());
+                }
+                if let Some(alias) = summary.map(|s| s.alias.as_str()).filter(|a| !a.is_empty()) {
+                    label_parts.push(alias.to_string());
+                }
+                json!({
+                    "name": c.name,
+                    "hint": label_parts.join(" · "),
+                })
+            })
+            .collect();
+        Ok(rows)
+    })
+    .await
+    .unwrap_or_default();
+
     render(
         &state.templates,
         "loans/new.html",
@@ -168,6 +195,7 @@ pub async fn new_form(
             "today": state.today().to_string(),
             "error": null,
             "values": {},
+            "existing_clients": existing_clients,
         }),
     )
 }
@@ -369,7 +397,7 @@ pub async fn detail(
 /// genera con capital constante y el total abonado se aplica cuota a cuota en
 /// orden, con una tolerancia del 1 % por redondeos. Un préstamo pagado (o con
 /// saldo ≤ 0,01) marca todas las cuotas como pagadas.
-fn installment_schedule(
+pub(crate) fn installment_schedule(
     loan: &loan_domain::entities::Loan,
     total_pending: Money,
     payments: &[loan_domain::entities::Payment],
