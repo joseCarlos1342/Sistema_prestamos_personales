@@ -90,7 +90,7 @@ fn score_recalculation_updates_client_and_history() {
         .unwrap()
         .expect("cliente existe");
     assert_eq!(result.previous, 500);
-    assert!((300..=850).contains(&result.current));
+    assert!((0..=1000).contains(&result.current));
     let client = ClientService::get_by_name(db.connection(), "Ana")
         .unwrap()
         .unwrap();
@@ -113,17 +113,60 @@ fn score_recalculation_updates_client_and_history() {
 
 #[test]
 fn credit_limit_respects_score_and_debt() {
-    let db = db();
-    loan(&db, "Ana");
-    ClientService::get_or_create(db.connection(), "Ana", date(2026, 12, 8)).unwrap();
-    let limit = RiskService::credit_limit(db.connection(), "Ana", date(2026, 12, 8))
+    let database = db();
+    loan(&database, "Ana");
+    ClientService::get_or_create(database.connection(), "Ana", date(2026, 12, 8)).unwrap();
+    // Préstamo de 2024-01-01 con vencimiento 2024-02-01 evaluado en 2026-12-08:
+    // mora activa → bloqueo duro a $0 (motor v2).
+    let overdue_limit = RiskService::credit_limit(database.connection(), "Ana", date(2026, 12, 8))
         .unwrap()
         .unwrap();
-    // Sin préstamo pagado: base 100000 * 0.9 (puntaje 500) - 1000 de deuda.
-    assert_eq!(limit.suggested, 89_000.0);
-    assert_eq!(limit.confidence, 58);
+    assert_eq!(overdue_limit.suggested, 0.0);
+    assert!(!overdue_limit.eligible);
     assert!(
-        RiskService::credit_limit(db.connection(), "Nadie", date(2026, 12, 8))
+        overdue_limit
+            .block_reason
+            .as_deref()
+            .unwrap()
+            .contains("mora activa")
+    );
+
+    // Al liquidar el préstamo en fecha, desbloquea cupo limpio.
+    let db2 = db();
+    let paid_id = LoanService::create(
+        db2.connection(),
+        &CreateLoanInput {
+            client_name: "Luis".into(),
+            principal: Decimal::from(500_000),
+            monthly_rate: Decimal::new(5, 2),
+            start_date: date(2026, 1, 1),
+            notes: String::new(),
+            installments: Some(1),
+            frequency: "mensual".into(),
+            due_date: Some(date(2026, 2, 1)),
+        },
+    )
+    .unwrap();
+    PaymentService::register(
+        db2.connection(),
+        &RegisterPaymentInput {
+            loan_id: paid_id,
+            amount: Decimal::from(526_000),
+            date: date(2026, 2, 1),
+            notes: String::new(),
+        },
+        date(2026, 2, 1),
+    )
+    .unwrap();
+    let limit = RiskService::credit_limit(db2.connection(), "Luis", date(2026, 2, 2))
+        .unwrap()
+        .unwrap();
+    assert!(limit.eligible);
+    assert!(limit.suggested >= 500_000.0);
+    assert_eq!(limit.suggested % 50_000.0, 0.0);
+
+    assert!(
+        RiskService::credit_limit(database.connection(), "Nadie", date(2026, 12, 8))
             .unwrap()
             .is_none()
     );

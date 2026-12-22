@@ -68,7 +68,7 @@ impl PaymentService {
         }
 
         let tx = conn.unchecked_transaction()?;
-        let payment_id = (|| -> Result<i64, AppError> {
+        let (payment_id, refresh_client) = (|| -> Result<(i64, Option<String>), AppError> {
             let loans = LoanRepository::new(&tx);
             let payments = PaymentRepository::new(&tx);
             let loan = loans
@@ -92,7 +92,7 @@ impl PaymentService {
                         && stored_amount.as_deref()
                             == Some(split.amount.value().to_string().as_str());
                     match (same_operation, stored_result) {
-                        (true, Some(result)) => return Ok(result),
+                        (true, Some(result)) => return Ok((result, None)),
                         _ => {
                             return Err(AppError::Storage(StorageError::Conflict(
                                 "clave de idempotencia reutilizada para otra operación".into(),
@@ -202,9 +202,17 @@ impl PaymentService {
                     ],
                 )?;
             }
-            Ok(payment_id)
+            Ok((payment_id, Some(loan.client_name)))
         })()?;
         tx.commit()?;
+        if let Some(client_name) = refresh_client {
+            let _ = crate::risk_service::RiskService::recalculate_if_changed(
+                conn,
+                &client_name,
+                today,
+                "Actualización automática tras abono",
+            );
+        }
         Ok(payment_id)
     }
 
@@ -213,10 +221,10 @@ impl PaymentService {
     /// operación financiera.
     pub fn revert(conn: &Connection, payment_id: i64) -> Result<bool, AppError> {
         let tx = conn.unchecked_transaction()?;
-        let result = (|| -> Result<bool, AppError> {
+        let (result, refresh_client) = (|| -> Result<(bool, Option<String>), AppError> {
             let payments = PaymentRepository::new(&tx);
             let Some(payment) = payments.get(payment_id)? else {
-                return Ok(false);
+                return Ok((false, None));
             };
             let loan = LoanRepository::new(&tx)
                 .get(payment.loan_id)?
@@ -267,10 +275,18 @@ impl PaymentService {
                     Some(&audit),
                 )?;
             }
-            Ok(deleted)
+            Ok((deleted, deleted.then_some(loan.client_name)))
         })()?;
         if result {
             tx.commit()?;
+            if let Some(client_name) = refresh_client {
+                let _ = crate::risk_service::RiskService::recalculate_if_changed(
+                    conn,
+                    &client_name,
+                    chrono::Local::now().date_naive(),
+                    "Actualización automática tras reversión de abono",
+                );
+            }
         }
         Ok(result)
     }

@@ -563,6 +563,12 @@ impl ConsolidationService {
             })
         })()?;
         tx.commit()?;
+        let _ = crate::risk_service::RiskService::recalculate_if_changed(
+            conn,
+            &input.client_name,
+            today,
+            "Actualización automática tras consolidación",
+        );
         Ok(result)
     }
 
@@ -814,7 +820,7 @@ impl RefinancingService {
         // calculan íntegramente dentro para que ningún escritor concurrente
         // pueda cambiar el estado entre la lectura y la liquidación (FIN-03).
         let tx = conn.unchecked_transaction()?;
-        let result = (|| -> Result<RefinanceResult, AppError> {
+        let (result, client_name) = (|| -> Result<(RefinanceResult, String), AppError> {
             let (loan, balance) = balance_of(&tx, input.loan_id, today)?;
             if loan.status != LoanStatus::Active {
                 return Err(AppError::Business(format!(
@@ -947,18 +953,27 @@ impl RefinancingService {
                 ),
             )?;
 
-            Ok(RefinanceResult {
-                new_loan_id,
-                original_loan_id: input.loan_id,
-                previous_amount: base,
-                additional_amount: Money::new(input.additional_capital),
-                new_amount: new_total,
-                previous_rate: loan.monthly_rate.value(),
-                new_rate,
-                installments: input.installments,
-            })
+            Ok((
+                RefinanceResult {
+                    new_loan_id,
+                    original_loan_id: input.loan_id,
+                    previous_amount: base,
+                    additional_amount: Money::new(input.additional_capital),
+                    new_amount: new_total,
+                    previous_rate: loan.monthly_rate.value(),
+                    new_rate,
+                    installments: input.installments,
+                },
+                loan.client_name,
+            ))
         })()?;
         tx.commit()?;
+        let _ = crate::risk_service::RiskService::recalculate_if_changed(
+            conn,
+            &client_name,
+            today,
+            "Actualización automática tras refinanciamiento",
+        );
         Ok(result)
     }
 

@@ -126,11 +126,11 @@ pub async fn detail(
                 ..Default::default()
             })?;
         let history = ClientRepository::new(db.connection()).score_history(client.id)?;
-        let limit = RiskService::credit_limit(db.connection(), &name_for_db, today)?;
-        Ok((client, loans, history, limit))
+        let analysis = RiskService::analyze_client(db.connection(), &name_for_db, today)?;
+        Ok((client, loans, history, analysis))
     })
     .await?;
-    let (client, loans, history, limit) = data;
+    let (client, loans, history, analysis) = data;
 
     let loans_json: Vec<_> = loans
         .iter()
@@ -156,6 +156,36 @@ pub async fn detail(
         })
         .collect();
 
+    let (credit_limit_json, breakdown_json) = match analysis {
+        Some(value) => (
+            Some(json!({
+                "suggested": value.limit.suggested,
+                "personal_available": value.limit.personal_available,
+                "total_ceiling": value.limit.total_ceiling,
+                "proven_baseline": value.limit.max_paid,
+                "active_debt": value.limit.active_debt,
+                "multiplier": format!("{:.2}", value.limit.effective_multiplier),
+                "confidence": value.limit.confidence,
+                "eligible": value.limit.eligible,
+                "limited_by_liquidity": value.limit.limited_by_liquidity,
+                "growth_frozen": value.limit.growth_frozen,
+                "block_reason": value.limit.block_reason,
+                "justification": value.limit.justification,
+                "tips": value.limit.tips,
+            })),
+            Some(json!({
+                "score": value.breakdown.score,
+                "band": value.breakdown.band.label(),
+                "risk": value.breakdown.risk_category,
+                "base_score": value.breakdown.base_score,
+                "total_penalty": value.breakdown.total_penalty,
+                "factors": value.breakdown.factors,
+                "penalties": value.breakdown.penalties,
+            })),
+        ),
+        None => (None, None),
+    };
+
     render(
         &state.templates,
         "clients/detail.html",
@@ -172,11 +202,8 @@ pub async fn detail(
             "average_days": client.average_payment_days,
             "loans": loans_json,
             "history": history_json,
-            "credit_limit": limit.map(|value| json!({
-                "suggested": value.suggested,
-                "confidence": value.confidence,
-                "justification": value.justification,
-            })),
+            "credit_limit": credit_limit_json,
+            "score_breakdown": breakdown_json,
             "ok": query.ok,
             "error": query.error,
         }),

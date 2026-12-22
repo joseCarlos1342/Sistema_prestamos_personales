@@ -403,13 +403,13 @@ impl LoanService {
         reference: NaiveDate,
     ) -> Result<bool, AppError> {
         let tx = conn.unchecked_transaction()?;
-        let result = (|| -> Result<bool, AppError> {
+        let result = (|| -> Result<Option<String>, AppError> {
             let repo = LoanRepository::new(&tx);
             let Some(loan) = repo.get(loan_id)? else {
-                return Ok(false);
+                return Ok(None);
             };
             if loan.status != LoanStatus::Active {
-                return Ok(false);
+                return Ok(None);
             }
             let entries = PaymentRepository::new(&tx).entries_by_loan(loan_id)?;
             let balance = pending_balance(&loan, &entries, reference);
@@ -423,11 +423,11 @@ impl LoanService {
                 _ => balance.capital_pending,
             };
             if limit.value() <= Decimal::ZERO {
-                return Ok(false);
+                return Ok(None);
             }
             let amount = normalize_condonation_amount(amount, limit)?;
             if amount.value() <= Decimal::ZERO {
-                return Ok(false);
+                return Ok(None);
             }
             let current = repo.condonations(loan_id)?;
             let previous = match kind {
@@ -457,17 +457,25 @@ impl LoanService {
                 "monto": amount.value().to_string(),
             })
             .to_string();
+            let client_name = loan.client_name.clone();
             loan_storage::log_repo::LogRepository::new(&tx).append(
                 "CONDONACION",
                 &detail,
                 Some(&audit),
             )?;
-            Ok(true)
+            Ok(Some(client_name))
         })()?;
-        if result {
+        if let Some(client_name) = result {
             tx.commit()?;
+            let _ = crate::risk_service::RiskService::recalculate_if_changed(
+                conn,
+                &client_name,
+                reference,
+                "Actualización automática tras condonación",
+            );
+            return Ok(true);
         }
-        Ok(result)
+        Ok(false)
     }
 
     /// Elimina condonaciones registradas (tipo `None` = todas).
@@ -477,13 +485,13 @@ impl LoanService {
         kind: Option<StorageCondonationKind>,
     ) -> Result<bool, AppError> {
         let tx = conn.unchecked_transaction()?;
-        let result = (|| -> Result<bool, AppError> {
+        let result = (|| -> Result<Option<String>, AppError> {
             let repo = LoanRepository::new(&tx);
             let Some(loan) = repo.get(loan_id)? else {
-                return Ok(false);
+                return Ok(None);
             };
             if loan.status != LoanStatus::Active {
-                return Ok(false);
+                return Ok(None);
             }
             let changed = repo.reset_condonations(loan_id, kind)?;
             if changed {
@@ -508,13 +516,21 @@ impl LoanService {
                     &detail,
                     Some(&audit),
                 )?;
+                return Ok(Some(loan.client_name));
             }
-            Ok(changed)
+            Ok(None)
         })()?;
-        if result {
+        if let Some(client_name) = result {
             tx.commit()?;
+            let _ = crate::risk_service::RiskService::recalculate_if_changed(
+                conn,
+                &client_name,
+                chrono::Local::now().date_naive(),
+                "Actualización automática tras eliminar condonaciones",
+            );
+            return Ok(true);
         }
-        Ok(result)
+        Ok(false)
     }
 
     /// Condonaciones actuales del préstamo.

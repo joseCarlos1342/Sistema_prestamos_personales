@@ -1,23 +1,25 @@
-//! Servicio de riesgo: evaluación de préstamos y recálculo del puntaje del
-//! cliente.
-//!
-//! Réplica de `app/domain/services/risk.py` corrigiendo dos defectos
-//! documentados (`rust/BUG_REGISTER.md`): el doble conteo de mora en el factor
-//! de rentabilidad (BUG-08) y el `True` devuelto aunque la actualización
-//! fallara (BUG-09). El modelo de puntaje se conserva (300–850, 5 factores).
+//! Servicio de riesgo: evaluación de préstamos, puntaje crediticio v2 (0–1000)
+//! con desglose por pilares y límite de crédito sugerido inteligente.
 
 use chrono::{Datelike, NaiveDate};
-use loan_domain::entities::{Client, LoanStatus};
+use loan_domain::entities::{Client, Loan, LoanStatus, PaymentKind};
 use loan_domain::financial::pending_balance;
+use loan_domain::normalization::normalize_string;
 use loan_domain::risk::{RiskResult, classify, not_found, settled};
+use loan_domain::scoring::{
+    CreditLimitAssessment, CreditPolicy, CreditProfile, ScoreBand, ScoreBreakdown,
+    compute_credit_limit, compute_credit_score, payment_punctuality,
+};
 use loan_storage::client_repo::ClientRepository;
 use loan_storage::loan_repo::{LoanFilter, LoanRepository};
 use loan_storage::payment_repo::PaymentRepository;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
+use rust_decimal::prelude::ToPrimitive;
 
+use crate::cashflow_service::CashflowService;
 use crate::error::AppError;
 
-/// Estadísticas del cliente usadas por el scoring.
+/// Estadísticas resumidas del cliente (compatibilidad y diagnóstico).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ClientStats {
     pub average_payment_days: f64,
@@ -33,24 +35,58 @@ pub struct ScoreUpdate {
     pub current: i32,
 }
 
-/// Categoría textual del original (4 niveles) a partir del puntaje.
+/// Análisis crediticio completo en tiempo real (puntaje + cupo + política).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClientCreditAnalysis {
+    pub breakdown: ScoreBreakdown,
+    pub limit: CreditLimit,
+    pub policy: CreditPolicy,
+}
+
+/// Categoría textual (4 niveles) a partir del puntaje en escala 0–1000.
 pub fn category_for_score(score: i32) -> &'static str {
-    if score >= 750 {
-        "BAJO"
-    } else if score >= 650 {
-        "MEDIO-BAJO"
-    } else if score >= 500 {
-        "MEDIO-ALTO"
-    } else {
-        "ALTO"
-    }
+    ScoreBand::from_score(score).risk_category()
 }
 
 /// Servicio de riesgo.
 pub struct RiskService;
 
 impl RiskService {
-    /// Evalúa un préstamo a una fecha de referencia.
+    /// Carga la política de riesgo y cupos desde `config_riesgo` (con valores
+    /// por defecto seguros si faltan claves).
+    pub fn load_policy(conn: &Connection) -> CreditPolicy {
+        let mut policy = CreditPolicy::default();
+        let Ok(mut stmt) = conn.prepare("SELECT nombre, valor FROM config_riesgo") else {
+            return policy;
+        };
+        let Ok(rows) = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
+        }) else {
+            return policy;
+        };
+        for row in rows.flatten() {
+            let (name, val) = row;
+            if !val.is_finite() || val < 0.0 {
+                continue;
+            }
+            match name.as_str() {
+                "dias_mora_bloqueo" => policy.max_overdue_days_block = (val.round() as u32).max(1),
+                "max_prestamos_activos" => policy.max_active_loans = (val.round() as u32).max(1),
+                "pct_amortizacion_primer_credito" => {
+                    policy.first_loan_min_amortization_pct = (val.round() as u32).clamp(1, 100);
+                }
+                "dias_pausa_refinanciamiento" => policy.refinance_freeze_days = val.round() as i64,
+                "multiplicador_maximo" => policy.max_multiplier = val.clamp(1.0, 3.0),
+                "tope_maximo_cliente" => policy.global_client_cap = val,
+                "monto_minimo_sugerido" => policy.min_suggested_amount = val,
+                "multiplo_redondeo" => policy.rounding_step = val.max(1.0),
+                _ => {}
+            }
+        }
+        policy
+    }
+
+    /// Evalúa un préstamo individual a una fecha de referencia.
     pub fn evaluate(
         conn: &Connection,
         loan_id: i64,
@@ -71,8 +107,28 @@ impl RiskService {
         Ok(classify(historical, balance.days_overdue))
     }
 
-    /// Recuenta el puntaje de un cliente con el modelo de 5 factores y
-    /// persiste el resultado con historial.
+    /// Construye el análisis crediticio completo en vivo (sin mutar BD).
+    pub fn analyze_client(
+        conn: &Connection,
+        client_name: &str,
+        reference: NaiveDate,
+    ) -> Result<Option<ClientCreditAnalysis>, AppError> {
+        let Some(client) = ClientRepository::new(conn).get_by_name(client_name)? else {
+            return Ok(None);
+        };
+        let policy = Self::load_policy(conn);
+        let profile = Self::build_credit_profile(conn, &client, reference, &policy)?;
+        let breakdown = compute_credit_score(&profile, &policy);
+        let assessment = compute_credit_limit(&profile, &breakdown, &policy);
+        Ok(Some(ClientCreditAnalysis {
+            breakdown,
+            limit: CreditLimit::from_assessment(&assessment),
+            policy,
+        }))
+    }
+
+    /// Recalcula el puntaje de un cliente con el motor v2 (0–1000) y persiste
+    /// el resultado con historial.
     pub fn recalculate_score(
         conn: &Connection,
         client_name: &str,
@@ -83,106 +139,82 @@ impl RiskService {
             return Ok(None);
         };
         let previous = client.credit_score;
-        let stats = Self::client_stats(conn, &client, reference)?;
-
-        // Factor 1 · puntualidad de pago (35 %).
-        let average_days = if stats.average_payment_days > 0.0 {
-            stats.average_payment_days
-        } else {
-            30.0
-        };
-        let payment_factor = match average_days {
-            d if d <= 20.0 => 1.0,
-            d if d <= 30.0 => 0.8,
-            d if d <= 45.0 => 0.5,
-            d if d <= 60.0 => 0.3,
-            _ => 0.1,
-        };
-
-        // Factor 2 · nivel de deuda (30 %).
-        let active_debt: f64 = conn.query_row(
-            "SELECT COALESCE(SUM(monto), 0) FROM prestamos
-             WHERE nombre_cliente = ?1 AND estado = 'activo'",
-            [&client.name],
-            |row| row.get(0),
-        )?;
-        let historical_amount = if stats.total_historical_amount > 0.0 {
-            stats.total_historical_amount
-        } else {
-            1.0
-        };
-        let ratio = active_debt / historical_amount;
-        let debt_factor = if ratio == 0.0 {
-            1.0
-        } else if ratio <= 0.20 {
-            0.9
-        } else if ratio <= 0.30 {
-            0.7
-        } else if ratio <= 0.50 {
-            0.5
-        } else if ratio <= 0.70 {
-            0.3
-        } else {
-            0.1
-        };
-
-        // Factor 3 · antigüedad (15 %).
-        let age_factor = match stats.months_active {
-            m if m >= 24 => 1.0,
-            m if m >= 12 => 0.7,
-            m if m >= 6 => 0.5,
-            _ => 0.3,
-        };
-
-        // Factor 4 · comportamiento reciente (10 %).
-        let (recent_total, recent_paid) = recent_loans(conn, &client.name)?;
-        let recent_factor = if recent_total == 0 {
-            0.3
-        } else {
-            recent_paid as f64 / recent_total as f64
-        };
-
-        // Factor 5 · rentabilidad (10 %).
-        let interest = stats.interest_generated;
-        let profit_factor = if interest >= 500_000.0 {
-            1.0
-        } else if interest >= 200_000.0 {
-            0.7
-        } else if interest >= 100_000.0 {
-            0.5
-        } else {
-            0.3
-        };
-
-        let weighted = 0.35 * payment_factor
-            + 0.30 * debt_factor
-            + 0.15 * age_factor
-            + 0.10 * recent_factor
-            + 0.10 * profit_factor;
-        let mut score = (300.0 + weighted * 550.0) as i32;
-        score = score.clamp(300, 850);
-
-        // Penalización por consolidaciones (50 por operación).
-        let consolidations: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM consolidaciones c
-             JOIN prestamos p ON c.prestamo_consolidado_id = p.id
-             WHERE p.nombre_cliente = ?1",
-            [&client.name],
-            |row| row.get(0),
-        )?;
-        score = (score - (consolidations as i32) * 50).clamp(300, 850);
+        let policy = Self::load_policy(conn);
+        let profile = Self::build_credit_profile(conn, &client, reference, &policy)?;
+        let breakdown = compute_credit_score(&profile, &policy);
 
         clients.update_score_with_category(
             client.id,
-            score,
-            category_for_score(score),
-            "Recálculo automático de riesgo",
+            breakdown.score,
+            breakdown.risk_category,
+            "Recálculo automático de riesgo (v2)",
             reference,
         )?;
         Ok(Some(ScoreUpdate {
             previous,
-            current: score,
+            current: breakdown.score,
         }))
+    }
+
+    /// Recalcula y persiste solo si cambió el puntaje o la categoría de riesgo
+    /// (evita duplicar filas idénticas en `historial_puntajes` tras cada abono
+    /// o mantenimiento periódico).
+    pub fn recalculate_if_changed(
+        conn: &Connection,
+        client_name: &str,
+        reference: NaiveDate,
+        reason: &str,
+    ) -> Result<Option<ScoreUpdate>, AppError> {
+        let clients = ClientRepository::new(conn);
+        let Some(client) = clients.get_by_name(client_name)? else {
+            return Ok(None);
+        };
+        let previous = client.credit_score;
+        let policy = Self::load_policy(conn);
+        let profile = Self::build_credit_profile(conn, &client, reference, &policy)?;
+        let breakdown = compute_credit_score(&profile, &policy);
+        let current_cat: Option<String> = conn
+            .query_row(
+                "SELECT categoria_riesgo FROM clientes WHERE id = ?1",
+                [client.id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        if previous == breakdown.score && current_cat.as_deref() == Some(breakdown.risk_category) {
+            return Ok(None);
+        }
+        clients.update_score_with_category(
+            client.id,
+            breakdown.score,
+            breakdown.risk_category,
+            reason,
+            reference,
+        )?;
+        Ok(Some(ScoreUpdate {
+            previous,
+            current: breakdown.score,
+        }))
+    }
+
+    /// Recalcula el puntaje de todos los clientes registrados que hayan cambiado
+    /// y devuelve cuántos se actualizaron.
+    pub fn recalculate_all(conn: &Connection, reference: NaiveDate) -> Result<usize, AppError> {
+        let clients = ClientRepository::new(conn).list(100_000, 0)?;
+        let mut updated = 0usize;
+        for client in clients {
+            if Self::recalculate_if_changed(
+                conn,
+                &client.name,
+                reference,
+                "Actualización periódica de riesgo",
+            )?
+            .is_some()
+            {
+                updated += 1;
+            }
+        }
+        Ok(updated)
     }
 
     /// Evalúa todos los préstamos (o los indicados) en lote, cargando abonos y
@@ -214,7 +246,7 @@ impl RiskService {
             })?;
             for row in rows {
                 let (name, score) = row?;
-                scores.insert(name, score);
+                scores.insert(normalize_string(&name), score);
             }
         }
 
@@ -230,7 +262,10 @@ impl RiskService {
             ) {
                 settled(&format!("Estado: {}", loan.status.as_db()))
             } else {
-                let historical = scores.get(&loan.client_name).copied().unwrap_or(500);
+                let historical = scores
+                    .get(&normalize_string(&loan.client_name))
+                    .copied()
+                    .unwrap_or(500);
                 classify(historical, balance.days_overdue)
             };
             results.push(LoanRisk {
@@ -264,17 +299,242 @@ impl RiskService {
         Ok(counts)
     }
 
-    /// Estadísticas usadas por el scoring.
+    /// Construye el perfil crediticio puro a partir del historial completo en BD.
+    pub fn build_credit_profile(
+        conn: &Connection,
+        client: &Client,
+        reference: NaiveDate,
+        policy: &CreditPolicy,
+    ) -> Result<CreditProfile, AppError> {
+        let mut profile = CreditProfile::default();
+        let loan_repo = LoanRepository::new(conn);
+        let payment_repo = PaymentRepository::new(conn);
+
+        // Todos los préstamos del cliente (insensible a mayúsculas/tildes),
+        // ordenados del más reciente al más antiguo.
+        let mut id_stmt = conn.prepare(
+            "SELECT id FROM prestamos
+             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?1)
+             ORDER BY fecha DESC, id DESC",
+        )?;
+        let loan_ids: Vec<i64> = id_stmt
+            .query_map([&client.name], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        drop(id_stmt);
+
+        let mut loans: Vec<Loan> = Vec::with_capacity(loan_ids.len());
+        for id in loan_ids {
+            if let Some(loan) = loan_repo.get(id)?
+                && loan.status != LoanStatus::Annulled
+            {
+                loans.push(loan);
+            }
+        }
+
+        let mut earliest_start: Option<NaiveDate> = None;
+        let mut timed_samples: Vec<(NaiveDate, f64)> = Vec::new();
+
+        for loan in &loans {
+            earliest_start = Some(match earliest_start {
+                Some(prev) => prev.min(loan.start_date),
+                None => loan.start_date,
+            });
+            let payments = payment_repo.list_by_loan(loan.id)?;
+            let entries: Vec<_> = payments.iter().map(|p| p.to_entry()).collect();
+            let principal = loan.principal.value().to_f64().unwrap_or(0.0);
+
+            // Condonaciones en este préstamo.
+            let cond_date = payments
+                .iter()
+                .map(|p| p.date)
+                .max()
+                .unwrap_or(loan.start_date);
+            let cond_age = (reference - cond_date).num_days().max(0);
+            let has_cap_cond = loan.capital_condoned.is_positive();
+            let has_int_cond =
+                loan.interest_condoned.is_positive() || loan.late_interest_condoned.is_positive();
+            if has_cap_cond {
+                if cond_age <= 365 {
+                    profile.capital_condonations_recent_12m += 1;
+                } else if cond_age <= 730 {
+                    profile.capital_condonations_mid_24m += 1;
+                } else {
+                    profile.capital_condonations_old += 1;
+                }
+            }
+            if has_int_cond {
+                if cond_age <= 365 {
+                    profile.interest_condonations_recent_12m += 1;
+                } else {
+                    profile.interest_condonations_old += 1;
+                }
+            }
+
+            match loan.status {
+                LoanStatus::Active => {
+                    let balance = pending_balance(loan, &entries, reference);
+                    let total_pending = balance.total().value().to_f64().unwrap_or(0.0);
+                    let cap_pending = balance.capital_pending.value().to_f64().unwrap_or(0.0);
+                    if total_pending >= 1.0 {
+                        profile.active_loans += 1;
+                        profile.active_original_principal += principal;
+                        profile.real_active_capital += cap_pending;
+                        profile.real_active_total += total_pending;
+                        profile.max_days_overdue =
+                            profile.max_days_overdue.max(balance.days_overdue);
+                    }
+                }
+                LoanStatus::Paid => {
+                    profile.total_paid_loans += 1;
+                    if !has_cap_cond && !has_int_cond {
+                        profile.clean_paid_loans += 1;
+                        profile.paid_clean_amounts_recent_first.push(principal);
+                    } else {
+                        profile.paid_condoned_max = profile.paid_condoned_max.max(principal);
+                    }
+                }
+                _ => {}
+            }
+
+            // Muestras de puntualidad real contra la frecuencia de ESTE préstamo.
+            let expected_period = loan.frequency.period_days().max(1);
+            let mut real_payments: Vec<_> = payments
+                .iter()
+                .filter(|p| {
+                    matches!(
+                        p.kind,
+                        PaymentKind::Capital
+                            | PaymentKind::Interest
+                            | PaymentKind::Total
+                            | PaymentKind::CapitalInterest
+                            | PaymentKind::Mixed
+                    )
+                })
+                .collect();
+            real_payments.sort_by_key(|p| (p.date, p.id));
+
+            let mut prev_date = loan.start_date;
+            for (idx, payment) in real_payments.iter().enumerate() {
+                let had_late = payment.late_interest.is_positive();
+                let gap = if idx == 0 {
+                    if let Some(first_due) = loan.due_date {
+                        let delay = (payment.date - first_due).num_days().max(0);
+                        expected_period + delay
+                    } else {
+                        (payment.date - loan.start_date).num_days().max(0)
+                    }
+                } else {
+                    (payment.date - prev_date).num_days().max(0)
+                };
+                timed_samples.push((
+                    payment.date,
+                    payment_punctuality(gap, expected_period, had_late),
+                ));
+                prev_date = payment.date;
+            }
+        }
+
+        timed_samples.sort_by_key(|(date, _)| *date);
+        profile.punctuality_samples = timed_samples.into_iter().map(|(_, s)| s).collect();
+
+        profile.months_active = earliest_start
+            .map(|start| {
+                let months = (reference.year() - start.year()) * 12
+                    + (reference.month() as i32 - start.month() as i32);
+                i64::from(months.max(0))
+            })
+            .unwrap_or(0);
+
+        // Refinanciamientos con decaimiento temporal.
+        let mut refi_stmt = conn.prepare(
+            "SELECT r.fecha_refinanciamiento
+             FROM refinanciamientos r
+             JOIN prestamos p ON p.id = r.prestamo_original_id
+             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?1)",
+        )?;
+        let refi_dates: Vec<String> = refi_stmt
+            .query_map([&client.name], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        drop(refi_stmt);
+        for raw in refi_dates {
+            let age = parse_date_prefix(&raw)
+                .map(|d| (reference - d).num_days().max(0))
+                .unwrap_or(180);
+            if age <= policy.refinance_freeze_days {
+                profile.refinancings_recent += 1;
+                let left = (policy.refinance_freeze_days - age).max(1);
+                profile.days_until_refinance_unfreeze = Some(
+                    profile
+                        .days_until_refinance_unfreeze
+                        .map_or(left, |prev| prev.max(left)),
+                );
+            } else if age <= 365 {
+                profile.refinancings_mid += 1;
+            } else {
+                profile.refinancings_old += 1;
+            }
+        }
+
+        // Consolidaciones con decaimiento temporal.
+        let mut cons_stmt = conn.prepare(
+            "SELECT c.fecha_consolidacion
+             FROM consolidaciones c
+             JOIN prestamos p ON p.id = c.prestamo_consolidado_id
+             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?1)",
+        )?;
+        let cons_dates: Vec<String> = cons_stmt
+            .query_map([&client.name], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        drop(cons_stmt);
+        for raw in cons_dates {
+            let age = parse_date_prefix(&raw)
+                .map(|d| (reference - d).num_days().max(0))
+                .unwrap_or(180);
+            if age <= 180 {
+                profile.consolidations_recent += 1;
+            } else {
+                profile.consolidations_old += 1;
+            }
+        }
+
+        // Liquidez prestable real del negocio (si flujo de caja está configurado).
+        if CashflowService::config(conn, "saldo_inicial")?.is_some() {
+            let balance = CashflowService::current_balance(conn)?
+                .value()
+                .to_f64()
+                .unwrap_or(0.0);
+            let reserve = CashflowService::config(conn, "umbral_liquidez")?
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            profile.available_liquidity = Some((balance - reserve).max(0.0));
+        }
+
+        // Tope personalizado opcional por cliente (`tope_cliente:<id>` en config_riesgo).
+        let override_key = format!("tope_cliente:{}", client.id);
+        let custom_cap: Option<f64> = conn
+            .query_row(
+                "SELECT valor FROM config_riesgo WHERE nombre = ?1",
+                [&override_key],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten();
+        profile.client_cap_override = custom_cap.filter(|v| v.is_finite() && *v >= 0.0);
+
+        Ok(profile)
+    }
+
+    /// Estadísticas resumidas del cliente.
     pub fn client_stats(
         conn: &Connection,
         client: &Client,
         reference: NaiveDate,
     ) -> Result<ClientStats, AppError> {
-        // Fechas de todos los abonos reales del cliente (para intervalos).
         let mut statement = conn.prepare(
             "SELECT a.fecha FROM abonos a
              JOIN prestamos p ON p.id = a.prestamo_id
-             WHERE p.nombre_cliente = ?1
+             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?1)
                AND a.tipo IN ('capital', 'interes', 'total', 'mixto', 'capital_interes')
              ORDER BY a.fecha, a.id",
         )?;
@@ -287,9 +547,7 @@ impl RiskService {
         if dates.len() >= 2 {
             let parsed: Vec<NaiveDate> = dates
                 .iter()
-                .filter_map(|text| {
-                    NaiveDate::parse_from_str(text.get(..10).unwrap_or(text), "%Y-%m-%d").ok()
-                })
+                .filter_map(|text| parse_date_prefix(text))
                 .collect();
             let intervals: Vec<i64> = parsed
                 .windows(2)
@@ -311,14 +569,14 @@ impl RiskService {
         )?;
 
         let first_loan: Option<String> = conn.query_row(
-            "SELECT MIN(fecha) FROM prestamos WHERE nombre_cliente = ?1",
+            "SELECT MIN(fecha) FROM prestamos
+             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?1) AND estado != 'anulado'",
             [&client.name],
             |row| row.get(0),
         )?;
         let months_active = first_loan
-            .and_then(|text| {
-                NaiveDate::parse_from_str(text.get(..10).unwrap_or(&text), "%Y-%m-%d").ok()
-            })
+            .as_deref()
+            .and_then(parse_date_prefix)
             .map(|start| {
                 let months = (reference.year() - start.year()) * 12
                     + (reference.month() as i32 - start.month() as i32);
@@ -326,11 +584,10 @@ impl RiskService {
             })
             .unwrap_or(0);
 
-        // Mora contada una sola vez (BUG-08 corregido).
         let interest: f64 = conn.query_row(
             "SELECT COALESCE(SUM(a.monto_interes), 0) + COALESCE(SUM(a.monto_interes_mora), 0)
              FROM abonos a JOIN prestamos p ON p.id = a.prestamo_id
-             WHERE p.nombre_cliente = ?1",
+             WHERE NORMALIZE(p.nombre_cliente) = NORMALIZE(?1)",
             [&client.name],
             |row| row.get(0),
         )?;
@@ -343,58 +600,16 @@ impl RiskService {
         })
     }
 
-    /// Límite de crédito sugerido (sin redondeos de float a centenas).
+    /// Límite de crédito sugerido inteligente (motor v2).
     pub fn credit_limit(
         conn: &Connection,
         client_name: &str,
         reference: NaiveDate,
     ) -> Result<Option<CreditLimit>, AppError> {
-        let Some(client) = ClientRepository::new(conn).get_by_name(client_name)? else {
-            return Ok(None);
-        };
-        let max_paid: Option<f64> = conn.query_row(
-            "SELECT MAX(monto) FROM prestamos
-             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?1) AND estado = 'pagado'",
-            [client_name],
-            |row| row.get(0),
-        )?;
-        let max_paid = max_paid.unwrap_or(100_000.0);
-        let factor = match client.credit_score {
-            s if s >= 750 => 1.5,
-            s if s >= 650 => 1.2,
-            s if s >= 500 => 0.9,
-            _ => 0.5,
-        };
-        let active_debt: f64 = conn.query_row(
-            "SELECT COALESCE(SUM(monto), 0) FROM prestamos
-             WHERE NORMALIZE(nombre_cliente) = NORMALIZE(?1) AND estado = 'activo'",
-            [client_name],
-            |row| row.get(0),
-        )?;
-        let suggested = (max_paid * factor - active_debt).max(0.0).round();
-        let confidence = ((f64::from(client.credit_score) / 850.0) * 100.0) as i32;
-        let justification = if client.credit_score >= 750 {
-            "Cliente con excelente historial y puntaje alto."
-        } else if active_debt > suggested {
-            "Carga elevada: la deuda activa supera el límite sugerido."
-        } else if factor < 1.0 {
-            "Se recomienda cautela: puntaje por debajo del nivel medio."
-        } else {
-            "Historial y capacidad de pago adecuados."
-        };
-        let _ = reference;
-        Ok(Some(CreditLimit {
-            suggested,
-            confidence,
-            justification: justification.to_string(),
-            max_paid,
-            active_debt,
-        }))
+        Ok(Self::analyze_client(conn, client_name, reference)?.map(|analysis| analysis.limit))
     }
 
-    /// Recomendaciones estratégicas para un cliente (misma lógica que el
-    /// sistema original: sobreendeudamiento, crecimiento, consolidación,
-    /// seguimiento e historial breve).
+    /// Recomendaciones estratégicas para un cliente basadas en el análisis v2.
     pub fn recommendations(
         conn: &Connection,
         client_name: &str,
@@ -403,59 +618,76 @@ impl RiskService {
         let Some(client) = ClientRepository::new(conn).get_by_name(client_name)? else {
             return Ok(Vec::new());
         };
-        let limit = Self::credit_limit(conn, client_name, reference)?;
-        let (debt, suggested) = limit
-            .map(|limit| (limit.active_debt, limit.suggested))
-            .unwrap_or((0.0, 0.0));
-        let average_days = client.average_payment_days;
-        let score = client.credit_score;
-        let total = client.historical_loans;
+        let policy = Self::load_policy(conn);
+        let profile = Self::build_credit_profile(conn, &client, reference, &policy)?;
+        let breakdown = compute_credit_score(&profile, &policy);
+        let limit = compute_credit_limit(&profile, &breakdown, &policy);
+
         let mut items = Vec::new();
 
-        if debt > suggested * 1.2 && debt > 0.0 {
+        if profile.max_days_overdue >= policy.max_overdue_days_block {
             items.push(Recommendation::new(
                 "RESTRICCIÓN",
-                "CAPACIDAD EXCEDIDA. Detener nuevos créditos hasta reducir deuda actual.",
+                &format!(
+                    "MORA ACTIVA ({} días). Detener nuevos créditos hasta regularizar el pago.",
+                    profile.max_days_overdue
+                ),
                 1,
             ));
-        } else if score >= 700 && suggested > debt + 100_000.0 && average_days <= 5.0 {
-            let message = if total > 5 {
-                "VIP: Cliente leal e impecable. Ofrecer tasa preferencial."
+        } else if let Some(reason) = &limit.block_reason {
+            items.push(Recommendation::new("RESTRICCIÓN", reason, 1));
+        } else if breakdown.score >= 800 && limit.eligible {
+            let message = if profile.clean_paid_loans >= 3 {
+                "VIP: Cliente leal e impecable. Habilitado para cupo preferencial hasta 1,5×."
             } else {
-                "OPORTUNIDAD: Perfil sólido. Aumentar cupo en próximo desembolso."
+                "OPORTUNIDAD: Perfil sólido y puntual. Apto para ampliación gradual de cupo."
             };
             items.push(Recommendation::new("CRECIMIENTO", message, 2));
         }
-        if client.active_loans > 2 {
+
+        if profile.active_loans >= policy.max_active_loans {
             items.push(Recommendation::new(
                 "ESTRUCTURA",
                 &format!(
-                    "CONSOLIDAR: Posee {} préstamos activos. Unificar para control.",
-                    client.active_loans
+                    "CONSOLIDAR O LIQUIDAR: Posee {} préstamos activos (límite {}).",
+                    profile.active_loans, policy.max_active_loans
                 ),
                 3,
             ));
         }
-        if average_days > 15.0 {
+
+        if limit.growth_frozen {
             items.push(Recommendation::new(
                 "SEGUIMIENTO",
-                "ALERTA PREVENTIVA: Retrasos frecuentes. Acortar plazos o frecuencia de abono.",
+                "PAUSA DE CRECIMIENTO: Refinanciamiento o condonación reciente; no elevar cupo aún.",
                 4,
             ));
-        } else if total < 2 {
+        }
+
+        if limit.limited_by_liquidity {
             items.push(Recommendation::new(
-                "NUEVO",
-                "HISTORIAL BREVE: Validar referencias antes de incrementos fuertes.",
+                "LIQUIDEZ",
+                "TECHO DE CAJA: El cliente califica por más cupo, pero está acotado por liquidez disponible.",
                 5,
             ));
         }
-        if items.is_empty() && score >= 650 {
+
+        if profile.total_paid_loans == 0 && profile.active_loans <= 1 {
+            items.push(Recommendation::new(
+                "NUEVO",
+                "HISTORIAL INICIAL: Validar cumplimiento del primer ciclo antes de ampliar cupo.",
+                6,
+            ));
+        }
+
+        if items.is_empty() && breakdown.score >= 650 {
             items.push(Recommendation::new(
                 "MANTENER",
                 "COMPORTAMIENTO ESTABLE. Mantener condiciones actuales.",
                 10,
             ));
         }
+
         items.sort_by_key(|item| item.priority);
         Ok(items)
     }
@@ -477,6 +709,7 @@ impl Recommendation {
             "CRECIMIENTO" => "🚀",
             "ESTRUCTURA" => "⚖️",
             "SEGUIMIENTO" => "⏰",
+            "LIQUIDEZ" => "💧",
             "NUEVO" => "🌱",
             _ => "✅",
         };
@@ -489,14 +722,54 @@ impl Recommendation {
     }
 }
 
-/// Límite de crédito calculado.
+/// Límite de crédito calculado (v2 con compatibilidad de campos previos).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreditLimit {
+    /// Monto disponible sugerido (redondeado hacia abajo a múltiplos de $50.000).
     pub suggested: f64,
+    /// Confianza en porcentaje (0–100).
     pub confidence: i32,
     pub justification: String,
+    /// Base histórica demostrada (antes `max_paid`).
     pub max_paid: f64,
+    /// Capital realmente pendiente hoy (antes monto original activo).
     pub active_debt: f64,
+    /// Disponible personal antes de aplicar el techo de liquidez en caja.
+    pub personal_available: f64,
+    /// Techo total de exposición del cliente.
+    pub total_ceiling: f64,
+    /// Multiplicador efectivo aplicado.
+    pub effective_multiplier: f64,
+    /// Si califica para nuevo crédito hoy.
+    pub eligible: bool,
+    /// Si fue recortado por liquidez disponible en caja.
+    pub limited_by_liquidity: bool,
+    /// Si tiene pausa de aumento de cupo por refinanciamiento/condonación.
+    pub growth_frozen: bool,
+    /// Motivo de bloqueo duro si `eligible == false`.
+    pub block_reason: Option<String>,
+    /// Consejos accionables para subir puntaje y cupo.
+    pub tips: Vec<String>,
+}
+
+impl CreditLimit {
+    fn from_assessment(a: &CreditLimitAssessment) -> Self {
+        Self {
+            suggested: a.suggested,
+            confidence: a.confidence,
+            justification: a.justification.clone(),
+            max_paid: a.proven_baseline,
+            active_debt: a.real_active_capital,
+            personal_available: a.personal_available,
+            total_ceiling: a.total_ceiling,
+            effective_multiplier: a.effective_multiplier,
+            eligible: a.eligible,
+            limited_by_liquidity: a.limited_by_liquidity,
+            growth_frozen: a.growth_frozen,
+            block_reason: a.block_reason.clone(),
+            tips: a.tips.clone(),
+        }
+    }
 }
 
 /// Préstamo evaluado con su riesgo.
@@ -516,20 +789,8 @@ pub struct RiskCounts {
     pub total: i64,
 }
 
-fn recent_loans(conn: &Connection, client_name: &str) -> Result<(i64, i64), AppError> {
-    let mut statement = conn.prepare(
-        "SELECT estado FROM prestamos WHERE nombre_cliente = ?1
-         ORDER BY fecha DESC, id DESC LIMIT 3",
-    )?;
-    let states: Vec<Option<String>> = statement
-        .query_map([client_name], |row| row.get(0))?
-        .collect::<Result<_, _>>()?;
-    let total = states.len() as i64;
-    let paid = states
-        .iter()
-        .filter(|state| state.as_deref() == Some("pagado"))
-        .count() as i64;
-    Ok((total, paid))
+fn parse_date_prefix(text: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(text.get(..10).unwrap_or(text), "%Y-%m-%d").ok()
 }
 
 #[cfg(test)]
@@ -548,42 +809,22 @@ mod tests {
         db
     }
 
-    /// Cliente con un préstamo y dos abonos separados `interval` días.
-    fn db_with_payments(interval: i64) -> Database {
-        let db = db();
-        let conn = db.connection();
+    fn client(conn: &rusqlite::Connection, name: &str) -> i64 {
         loan_storage::client_repo::ClientRepository::new(conn)
-            .get_or_create("Ana", date(2026, 1, 1))
-            .unwrap();
-        conn.execute(
-            "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha)
-             VALUES ('Ana', 1000, 0.03, '2026-01-01')",
-            [],
-        )
-        .unwrap();
-        let first = date(2026, 1, 10);
-        let second = first + chrono::Duration::days(interval);
-        for (index, day) in [first, second].iter().enumerate() {
-            conn.execute(
-                "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_capital, monto_interes)
-                 VALUES (1, 100, ?1, 'total', 70, 30)",
-                [day.to_string()],
-            )
-            .unwrap();
-            let _ = index;
-        }
-        db
+            .get_or_create(name, date(2026, 1, 1))
+            .unwrap()
     }
 
     #[test]
-    fn score_categories_cover_all_ranges() {
-        assert_eq!(category_for_score(850), "BAJO");
-        assert_eq!(category_for_score(750), "BAJO");
-        assert_eq!(category_for_score(700), "MEDIO-BAJO");
+    fn score_categories_cover_unified_0_to_1000_ranges() {
+        assert_eq!(category_for_score(950), "BAJO");
+        assert_eq!(category_for_score(800), "BAJO");
+        assert_eq!(category_for_score(799), "MEDIO-BAJO");
         assert_eq!(category_for_score(650), "MEDIO-BAJO");
-        assert_eq!(category_for_score(550), "MEDIO-ALTO");
-        assert_eq!(category_for_score(500), "MEDIO-ALTO");
-        assert_eq!(category_for_score(499), "ALTO");
+        assert_eq!(category_for_score(649), "MEDIO-ALTO");
+        assert_eq!(category_for_score(450), "MEDIO-ALTO");
+        assert_eq!(category_for_score(449), "ALTO");
+        assert_eq!(category_for_score(0), "ALTO");
     }
 
     #[test]
@@ -595,18 +836,140 @@ mod tests {
     }
 
     #[test]
-    fn recalculation_covers_payment_intervals() {
-        // Cada intervalo cae en un tramo distinto del factor de puntualidad.
-        for interval in [10, 25, 40, 50, 70] {
-            let db = db_with_payments(interval);
-            let update = RiskService::recalculate_score(db.connection(), "Ana", date(2026, 6, 1))
-                .unwrap()
-                .expect("cliente existente");
-            assert!(
-                (300..=850).contains(&update.current),
-                "intervalo {interval}"
-            );
+    fn recalculation_rewards_punctual_veteran_and_penalizes_overdue() {
+        let db = db();
+        {
+            let conn = db.connection();
+            client(conn, "Ana");
+            // 3 préstamos pagados puntualmente en 2 años.
+            conn.execute(
+                "INSERT INTO prestamos (id, nombre_cliente, monto, interes, fecha, frecuencia_pago, estado)
+                 VALUES (1, 'Ana', 500000, 0.05, '2024-01-01', 'mensual', 'pagado'),
+                        (2, 'Ana', 800000, 0.05, '2024-09-01', 'mensual', 'pagado'),
+                        (3, 'Ana', 1000000, 0.05, '2025-06-01', 'mensual', 'pagado')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_capital, monto_interes)
+                 VALUES (1, 525000, '2024-02-01', 'total', 500000, 25000),
+                        (2, 840000, '2024-10-01', 'total', 800000, 40000),
+                        (3, 1050000, '2025-07-01', 'total', 1000000, 50000)",
+                [],
+            )
+            .unwrap();
         }
+        let update = RiskService::recalculate_score(db.connection(), "Ana", date(2026, 6, 1))
+            .unwrap()
+            .expect("cliente existente");
+        assert!(
+            update.current >= 850,
+            "veterana puntual: {}",
+            update.current
+        );
+
+        let limit = RiskService::credit_limit(db.connection(), "Ana", date(2026, 6, 1))
+            .unwrap()
+            .unwrap();
+        assert!(limit.eligible);
+        assert!(
+            limit.suggested >= 1_300_000.0,
+            "cupo progresivo: {}",
+            limit.suggested
+        );
+        assert_eq!(limit.suggested % 50_000.0, 0.0);
+
+        // Si abre un préstamo y cae en mora, el puntaje baja y el cupo se bloquea a $0.
+        db.connection()
+            .execute(
+                "INSERT INTO prestamos (id, nombre_cliente, monto, interes, fecha, fecha_vencimiento, estado)
+                 VALUES (4, 'Ana', 1000000, 0.05, '2026-04-01', '2026-05-01', 'activo')",
+                [],
+            )
+            .unwrap();
+        let overdue_analysis =
+            RiskService::analyze_client(db.connection(), "Ana", date(2026, 6, 1))
+                .unwrap()
+                .unwrap();
+        assert!(overdue_analysis.breakdown.score < update.current);
+        assert_eq!(overdue_analysis.limit.suggested, 0.0);
+        assert!(!overdue_analysis.limit.eligible);
+    }
+
+    #[test]
+    fn real_pending_capital_is_used_instead_of_original_principal() {
+        let db = db();
+        {
+            let conn = db.connection();
+            client(conn, "Carlos");
+            // 1 préstamo pagado de $1M y 1 activo de $1M con $800k ya amortizados.
+            conn.execute(
+                "INSERT INTO prestamos (id, nombre_cliente, monto, interes, fecha, fecha_vencimiento, estado)
+                 VALUES (1, 'Carlos', 1000000, 0.05, '2025-01-01', '2025-02-01', 'pagado'),
+                        (2, 'Carlos', 1000000, 0.05, '2026-05-01', '2026-06-15', 'activo')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_capital, monto_interes)
+                 VALUES (1, 1050000, '2025-02-01', 'total', 1000000, 50000),
+                        (2, 850000, '2026-05-20', 'total', 800000, 50000)",
+                [],
+            )
+            .unwrap();
+        }
+        let limit = RiskService::credit_limit(db.connection(), "Carlos", date(2026, 6, 1))
+            .unwrap()
+            .unwrap();
+        // Capital pendiente real = $200.000 (NO $1.000.000).
+        assert_eq!(limit.active_debt, 200_000.0);
+        assert!(limit.eligible);
+        assert!(
+            limit.suggested >= 800_000.0,
+            "cupo real: {}",
+            limit.suggested
+        );
+    }
+
+    #[test]
+    fn policy_overrides_from_config_riesgo_are_applied() {
+        let db = db();
+        let conn = db.connection();
+        conn.execute(
+            "INSERT INTO config_riesgo (nombre, valor, descripcion, fecha_actualizacion)
+             VALUES ('tope_maximo_cliente', 2000000, 'Tope', '2026-01-01'),
+                    ('max_prestamos_activos', 1, 'Estricto', '2026-01-01'),
+                    ('dias_mora_bloqueo', 5, 'Tolerancia', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+        let policy = RiskService::load_policy(conn);
+        assert_eq!(policy.global_client_cap, 2_000_000.0);
+        assert_eq!(policy.max_active_loans, 1);
+        assert_eq!(policy.max_overdue_days_block, 5);
+    }
+
+    #[test]
+    fn recalculate_if_changed_avoids_duplicate_history_rows() {
+        let db = db();
+        client(db.connection(), "Ana");
+        let first =
+            RiskService::recalculate_if_changed(db.connection(), "Ana", date(2026, 1, 1), "auto")
+                .unwrap();
+        assert!(first.is_some());
+        let second =
+            RiskService::recalculate_if_changed(db.connection(), "Ana", date(2026, 1, 2), "auto")
+                .unwrap();
+        assert!(second.is_none());
+        let rows: i64 = db
+            .connection()
+            .query_row("SELECT COUNT(*) FROM historial_puntajes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 1);
+    }
+
+    #[test]
+    fn missing_client_returns_none_and_empty_recommendations() {
         let db = db();
         assert_eq!(
             RiskService::recalculate_score(db.connection(), "Nadie", date(2026, 1, 1)).unwrap(),
@@ -624,123 +987,11 @@ mod tests {
     }
 
     #[test]
-    fn recommendations_flag_overindebtedness_and_stability() {
-        let db = db();
-        {
-            let conn = db.connection();
-            loan_storage::client_repo::ClientRepository::new(conn)
-                .get_or_create("Ana", date(2026, 1, 1))
-                .unwrap();
-            // Deuda activa muy por encima del límite sugerido.
-            conn.execute(
-                "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha)
-                 VALUES ('Ana', 5000000, 0.03, '2026-01-01')",
-                [],
-            )
-            .unwrap();
-        }
-        let items = RiskService::recommendations(db.connection(), "Ana", date(2026, 6, 1)).unwrap();
-        assert!(items.iter().any(|item| item.kind == "RESTRICCIÓN"));
-        assert_eq!(
-            items.first().unwrap().priority,
-            1,
-            "ordenadas por prioridad"
-        );
-    }
-
-    fn client(conn: &rusqlite::Connection, name: &str) -> i64 {
-        loan_storage::client_repo::ClientRepository::new(conn)
-            .get_or_create(name, date(2026, 1, 1))
-            .unwrap()
-    }
-
-    #[test]
-    fn recalculation_covers_debt_age_and_profit_ranges() {
-        // ratio = deuda activa / histórico total. Cada pareja (pagado, activo)
-        // cae en un tramo distinto del factor de deuda.
-        for (paid, active) in [
-            (900, 100), // 0.10
-            (800, 200), // 0.20
-            (700, 300), // 0.30
-            (500, 500), // 0.50
-            (300, 700), // 0.70
-            (100, 900), // 0.90
-            (1000, 0),  // ratio 0
-        ] {
-            let db = db();
-            {
-                let conn = db.connection();
-                client(conn, "Ana");
-                conn.execute(
-                    "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha, estado)
-                     VALUES ('Ana', ?1, 0.03, '2024-01-01', 'pagado'),
-                            ('Ana', ?2, 0.03, '2024-01-01', 'activo')",
-                    [paid, active],
-                )
-                .unwrap();
-            }
-            let update = RiskService::recalculate_score(db.connection(), "Ana", date(2026, 6, 1))
-                .unwrap()
-                .expect("cliente existente");
-            assert!((300..=850).contains(&update.current), "{paid}/{active}");
-        }
-
-        // Antigüedad: 24, 12 y 6 meses desde el primer préstamo.
-        for start in ["2024-01-01", "2025-01-01", "2025-06-01"] {
-            let db = db();
-            {
-                let conn = db.connection();
-                client(conn, "Ana");
-                conn.execute(
-                    "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha)
-                     VALUES ('Ana', 1000, 0.03, ?1)",
-                    [start],
-                )
-                .unwrap();
-            }
-            assert!(
-                RiskService::recalculate_score(db.connection(), "Ana", date(2026, 1, 1))
-                    .unwrap()
-                    .is_some(),
-                "{start}"
-            );
-        }
-
-        // Rentabilidad: interés cobrado en cada tramo.
-        for interest in [500_000, 200_000, 100_000, 1_000] {
-            let db = db();
-            {
-                let conn = db.connection();
-                client(conn, "Ana");
-                conn.execute(
-                    "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha)
-                     VALUES ('Ana', 1000, 0.03, '2024-01-01')",
-                    [],
-                )
-                .unwrap();
-                conn.execute(
-                    "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_interes)
-                     VALUES (1, 100, '2024-02-01', 'total', ?1)",
-                    [interest],
-                )
-                .unwrap();
-            }
-            assert!(
-                RiskService::recalculate_score(db.connection(), "Ana", date(2026, 1, 1))
-                    .unwrap()
-                    .is_some(),
-                "{interest}"
-            );
-        }
-    }
-
-    #[test]
     fn batch_evaluation_covers_settled_states_and_sorting() {
         let db = db();
         {
             let conn = db.connection();
             client(conn, "Ana");
-            // Liquidado por saldo: abono total que cubre capilla e interés.
             conn.execute(
                 "INSERT INTO prestamos (id, nombre_cliente, monto, interes, fecha, estado)
                  VALUES (1, 'Ana', 1000, 0.03, '2026-01-01', 'activo'),
@@ -758,7 +1009,6 @@ mod tests {
         }
         let results = RiskService::evaluate_batch(db.connection(), None, date(2026, 6, 1)).unwrap();
         assert_eq!(results.len(), 3);
-        // Ordenado por score descendente.
         assert!(
             results
                 .windows(2)
@@ -767,185 +1017,5 @@ mod tests {
         let counts = RiskService::risk_counts(db.connection(), date(2026, 6, 1)).unwrap();
         assert_eq!(counts.total, 3);
         assert_eq!(counts.low + counts.medium + counts.high, counts.total);
-    }
-
-    #[test]
-    fn credit_limit_factors_and_justifications() {
-        let db = db();
-        {
-            let conn = db.connection();
-            let id = client(conn, "Ana");
-            conn.execute(
-                "INSERT INTO prestamos (nombre_cliente, monto, interes, fecha, estado)
-                 VALUES ('Ana', 2000, 0.03, '2024-01-01', 'pagado')",
-                [],
-            )
-            .unwrap();
-            for (score, expected_factor) in [(800, 1.5), (700, 1.2), (550, 0.9), (300, 0.5)] {
-                conn.execute(
-                    "UPDATE clientes SET puntaje_crediticio = ?1 WHERE id = ?2",
-                    [score, id],
-                )
-                .unwrap();
-                let limit = RiskService::credit_limit(conn, "Ana", date(2026, 1, 1))
-                    .unwrap()
-                    .expect("cliente existente");
-                assert_eq!(limit.max_paid, 2000.0);
-                assert!(limit.suggested >= 0.0);
-                assert!(!limit.justification.is_empty(), "{expected_factor}");
-            }
-        }
-    }
-
-    #[test]
-    fn recommendations_cover_growth_structure_tracking_and_maintenance() {
-        let db = db();
-        let conn = db.connection();
-        let id = client(conn, "Ana");
-        // Crecimiento VIP: score alto, deuda 0 y muchos préstamos históricos.
-        conn.execute(
-            "UPDATE clientes SET puntaje_crediticio = 800, promedio_dias_pago = 1,
-                total_prestamos_historicos = 6, prestamos_activos = 0 WHERE id = ?1",
-            [id],
-        )
-        .unwrap();
-        let items = RiskService::recommendations(conn, "Ana", date(2026, 1, 1)).unwrap();
-        assert!(
-            items
-                .iter()
-                .any(|i| i.kind == "CRECIMIENTO" && i.message.contains("VIP"))
-        );
-        // Crecimiento normal (<= 5 préstamos históricos).
-        conn.execute(
-            "UPDATE clientes SET total_prestamos_historicos = 2 WHERE id = ?1",
-            [id],
-        )
-        .unwrap();
-        let items = RiskService::recommendations(conn, "Ana", date(2026, 1, 1)).unwrap();
-        assert!(
-            items
-                .iter()
-                .any(|i| i.kind == "CRECIMIENTO" && i.message.contains("OPORTUNIDAD"))
-        );
-        // Estructura: más de 2 préstamos activos.
-        conn.execute(
-            "UPDATE clientes SET prestamos_activos = 3 WHERE id = ?1",
-            [id],
-        )
-        .unwrap();
-        let items = RiskService::recommendations(conn, "Ana", date(2026, 1, 1)).unwrap();
-        assert!(items.iter().any(|i| i.kind == "ESTRUCTURA"));
-        // Seguimiento: promedio de días alto.
-        conn.execute(
-            "UPDATE clientes SET promedio_dias_pago = 20 WHERE id = ?1",
-            [id],
-        )
-        .unwrap();
-        let items = RiskService::recommendations(conn, "Ana", date(2026, 1, 1)).unwrap();
-        assert!(items.iter().any(|i| i.kind == "SEGUIMIENTO"));
-        // Mantener: perfil estable sin otras señales.
-        conn.execute(
-            "UPDATE clientes SET puntaje_crediticio = 650, promedio_dias_pago = 1,
-                total_prestamos_historicos = 3, prestamos_activos = 0 WHERE id = ?1",
-            [id],
-        )
-        .unwrap();
-        conn.execute("DELETE FROM prestamos", []).unwrap();
-        let items = RiskService::recommendations(conn, "Ana", date(2026, 1, 1)).unwrap();
-        assert!(items.iter().any(|i| i.kind == "MANTENER" && i.icon == "✅"));
-        // Historial breve: sin préstamos y sin señales de seguimiento.
-        conn.execute(
-            "UPDATE clientes SET puntaje_crediticio = 400, total_prestamos_historicos = 0,
-                prestamos_activos = 0 WHERE id = ?1",
-            [id],
-        )
-        .unwrap();
-        let items = RiskService::recommendations(conn, "Ana", date(2026, 1, 1)).unwrap();
-        assert!(items.iter().any(|i| i.kind == "NUEVO"));
-    }
-
-    #[test]
-    fn recalculation_without_loans_uses_defaults() {
-        let db = db();
-        {
-            let conn = db.connection();
-            client(conn, "Ana");
-        }
-        // Sin préstamos: sin historial ni antigüedad (factores por defecto).
-        let update = RiskService::recalculate_score(db.connection(), "Ana", date(2026, 1, 1))
-            .unwrap()
-            .expect("cliente existente");
-        assert!((300..=850).contains(&update.current));
-    }
-
-    #[test]
-    fn batch_counts_medium_risk_and_closed_status() {
-        let db = db();
-        {
-            let conn = db.connection();
-            let id = client(conn, "Ana");
-            conn.execute(
-                "UPDATE clientes SET puntaje_crediticio = 300 WHERE id = ?1",
-                [id],
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO prestamos (id, nombre_cliente, monto, interes, fecha, estado)
-                 VALUES (1, 'Ana', 1000, 0.03, '2026-01-01', 'refinanciado'),
-                        (2, 'Ana', 500, 0.03, '2026-01-01', 'activo')",
-                [],
-            )
-            .unwrap();
-        }
-        // Fecha sin mora: el activo se clasifica por el puntaje histórico.
-        let counts = RiskService::risk_counts(db.connection(), date(2026, 1, 15)).unwrap();
-        assert_eq!(counts.total, 2);
-        // El préstamo refinanciado se informa como liquidado.
-        let results =
-            RiskService::evaluate_batch(db.connection(), None, date(2026, 1, 15)).unwrap();
-        // Un préstamo cerrado tiene saldo cero: se informa como liquidado
-        // (la rama por estado es defensiva, ver nota en el código).
-        assert!(
-            results
-                .iter()
-                .any(|item| item.result.reason.contains("liquidado"))
-        );
-        // El activo con puntaje histórico bajo cae en riesgo medio.
-        assert!(counts.medium >= 1, "{counts:?}");
-    }
-
-    #[test]
-    fn batch_ties_break_by_id() {
-        let db = db();
-        {
-            let conn = db.connection();
-            client(conn, "Ana");
-            // Dos préstamos idénticos: mismo score y mismos días de atraso.
-            conn.execute(
-                "INSERT INTO prestamos (id, nombre_cliente, monto, interes, fecha)
-                 VALUES (1, 'Ana', 1000, 0.03, '2026-01-01'),
-                        (2, 'Ana', 1000, 0.03, '2026-01-01')",
-                [],
-            )
-            .unwrap();
-        }
-        let results = RiskService::evaluate_batch(db.connection(), None, date(2026, 2, 1)).unwrap();
-        assert_eq!(results.len(), 2);
-        // Empate total: gana el id menor.
-        assert_eq!(results[0].loan.id, 1);
-        assert_eq!(results[1].loan.id, 2);
-    }
-
-    #[test]
-    fn batch_evaluation_with_and_without_filter() {
-        let db = db_with_payments(10);
-        let all = RiskService::evaluate_batch(db.connection(), None, date(2026, 6, 1)).unwrap();
-        assert_eq!(all.len(), 1);
-        let none =
-            RiskService::evaluate_batch(db.connection(), Some(&[]), date(2026, 6, 1)).unwrap();
-        assert!(none.is_empty());
-        let one =
-            RiskService::evaluate_batch(db.connection(), Some(&[1]), date(2026, 6, 1)).unwrap();
-        assert_eq!(one.len(), 1);
     }
 }

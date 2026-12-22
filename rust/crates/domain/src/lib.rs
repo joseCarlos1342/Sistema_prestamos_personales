@@ -19,6 +19,7 @@ pub mod financial;
 pub mod money;
 pub mod normalization;
 pub mod risk;
+pub mod scoring;
 pub mod totp;
 pub mod validators;
 

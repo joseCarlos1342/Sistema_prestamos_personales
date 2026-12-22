@@ -2099,3 +2099,91 @@ html.has-dialog {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ================ Desglose de puntaje y cupo v2 ===================== */
+.limit-meta {
+  margin-top: var(--space-3);
+}
+
+.limit-tips {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.limit-tips h3,
+.score-penalties h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-subtle);
+}
+
+.limit-tips ul {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.score-factors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.score-factor {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.score-factor__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.score-factor__name {
+  font-weight: var(--weight-medium);
+}
+
+.score-factor__summary {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.score-bar {
+  display: block;
+  width: 100%;
+  height: 5px;
+}
+
+.score-bar__track {
+  fill: var(--color-border);
+}
+
+.score-bar__fill--good {
+  fill: var(--color-success);
+}
+
+.score-bar__fill--mid {
+  fill: var(--color-warning);
+}
+
+.score-bar__fill--low {
+  fill: var(--color-danger);
+}
+
+.score-penalties {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
