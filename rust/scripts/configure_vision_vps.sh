@@ -3,13 +3,12 @@
 # `/etc/loan/loan.env` del VPS sin pasar la API key por chat, historial de bash,
 # argumentos de proceso (`ps`) ni archivos del repositorio.
 #
-# Uso:
-#   ./rust/scripts/configure_vision_vps.sh
+# La validación contra `https://api.subq.ai/v1/models` se ejecuta directamente
+# desde el VPS por SSH (evita cortes de DNS locales y verifica salida a internet
+# del propio servidor) antes de escribir `/etc/loan/loan.env`.
 #
-# Variables opcionales para saltar preguntas de conexión:
-#   LOAN_VPS_HOST=mi-servidor.ejemplo.com
-#   LOAN_VPS_USER=mesaops
-#   LOAN_SSH_KEY=~/.ssh/id_ed25519_vps_new_20260423
+# Uso:
+#   LOAN_VPS_HOST=157.254.174.232 ~/Documents/Paginas_web/Sistema_prestamos_personales/rust/scripts/configure_vision_vps.sh
 set -euo pipefail
 
 ENV_FILE="${LOAN_ENV_FILE:-/etc/loan/loan.env}"
@@ -18,7 +17,7 @@ VPS_HOST="${LOAN_VPS_HOST:-}"
 SSH_KEY="${LOAN_SSH_KEY:-$HOME/.ssh/id_ed25519_vps_new_20260423}"
 
 echo "=== Configuración segura de IA de comprobantes (SubQ Savant) ==="
-echo "La clave se lee de forma oculta y se envía solo por stdin cifrado (SSH)."
+echo "La clave se lee de forma oculta y se valida + guarda por SSH cifrado."
 echo
 
 if [[ -z "$VPS_HOST" ]]; then
@@ -43,7 +42,7 @@ fi
 
 read -rsp "Pega tu SUBQ_API_KEY (entrada oculta): " SUBQ_API_KEY
 echo
-SUBQ_API_KEY="${SUBQ_API_KEY//$'\r'/}"
+SUBQ_API_KEY="$(printf '%s' "$SUBQ_API_KEY" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 if [[ -z "$SUBQ_API_KEY" ]]; then
   echo "error: SUBQ_API_KEY no puede estar vacía." >&2
   exit 1
@@ -54,30 +53,53 @@ if [[ "$SUBQ_API_KEY" == *$'\n'* ]]; then
 fi
 
 read -rp "Modelo de visión [subq-savant-1.5]: " VISION_MODEL
+VISION_MODEL="$(printf '%s' "$VISION_MODEL" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 VISION_MODEL="${VISION_MODEL:-subq-savant-1.5}"
 
 read -rp "Destinatario esperado (tu número Nequi o nombre, opcional): " EXPECTED_RECIPIENT
+EXPECTED_RECIPIENT="$(printf '%s' "$EXPECTED_RECIPIENT" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 
 echo
-echo "· Verificando la clave contra https://api.subq.ai/v1/models ..."
+echo "· Validando clave y guardando $ENV_FILE desde ${VPS_USER}@${VPS_HOST} ..."
 export SUBQ_API_KEY VISION_MODEL EXPECTED_RECIPIENT
-python3 - <<'PY'
-import json, os, sys, urllib.error, urllib.request
+python3 - <<'PY' | ssh -i "$SSH_KEY" -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" "sudo python3 - '$ENV_FILE'"
+import json, os
 
-key = os.environ["SUBQ_API_KEY"]
-model = os.environ["VISION_MODEL"]
-req = urllib.request.Request(
-    "https://api.subq.ai/v1/models",
-    headers={"Authorization": f"Bearer {key}"},
-)
-try:
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        payload = json.loads(resp.read().decode())
-except urllib.error.HTTPError as err:
-    print(f"error: SubQ rechazó la clave (HTTP {err.code}). Verifica que esté activa.", file=sys.stderr)
-    sys.exit(1)
-except Exception as err:
-    print(f"error: no se pudo contactar a api.subq.ai ({err}).", file=sys.stderr)
+data = {
+    "UPLOADS_DIR": "/var/lib/loan/comprobantes",
+    "SUBQ_API_KEY": os.environ["SUBQ_API_KEY"],
+    "VISION_MODEL": os.environ["VISION_MODEL"],
+    "EXPECTED_RECIPIENT": os.environ.get("EXPECTED_RECIPIENT", "").strip(),
+}
+
+remote_body = r'''
+import json, os, stat, sys, tempfile, time, urllib.error, urllib.request
+
+env_path = sys.argv[1]
+key = updates["SUBQ_API_KEY"]
+model = updates["VISION_MODEL"]
+
+# 1. Validar la clave desde el propio VPS (hasta 3 intentos ante red lenta).
+last_err = None
+payload = None
+for attempt in range(3):
+    try:
+        req = urllib.request.Request(
+            "https://api.subq.ai/v1/models",
+            headers={"Authorization": f"Bearer {key}"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode())
+            break
+    except urllib.error.HTTPError as err:
+        print(f"error: SubQ rechazó la clave (HTTP {err.code}). Verifica que esté activa.", file=sys.stderr)
+        sys.exit(1)
+    except Exception as err:
+        last_err = err
+        if attempt < 2:
+            time.sleep(2)
+if payload is None:
+    print(f"error: el VPS no pudo contactar a api.subq.ai ({last_err}).", file=sys.stderr)
     sys.exit(1)
 
 ids = [m.get("id", "") for m in payload.get("data", [])]
@@ -85,28 +107,11 @@ if not ids:
     print("error: la cuenta respondió sin modelos habilitados.", file=sys.stderr)
     sys.exit(1)
 if model not in ids:
-    print(f"aviso: el modelo '{model}' no figura en {ids}; revisa el nombre antes de continuar.", file=sys.stderr)
+    print(f"error: el modelo '{model}' no figura en los modelos habilitados: {ids}", file=sys.stderr)
     sys.exit(1)
-print(f"  OK: clave válida y modelo '{model}' disponible ({len(ids)} modelos activos).")
-PY
+print(f"  OK: clave verificada desde el VPS y modelo '{model}' activo ({len(ids)} modelos).")
 
-echo "· Actualizando $ENV_FILE en ${VPS_USER}@${VPS_HOST} (preservando permisos 600) ..."
-python3 - <<'PY' | ssh -i "$SSH_KEY" -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" "sudo python3 - '$ENV_FILE'"
-import json, os, sys
-
-# Emite un payload JSON por stdin hacia el VPS (nunca en argumentos CLI).
-data = {
-    "UPLOADS_DIR": "/var/lib/loan/comprobantes",
-    "SUBQ_API_KEY": os.environ["SUBQ_API_KEY"],
-    "VISION_MODEL": os.environ["VISION_MODEL"],
-    "EXPECTED_RECIPIENT": os.environ.get("EXPECTED_RECIPIENT", "").strip(),
-}
-remote_script = r'''
-import json, os, stat, sys, tempfile
-
-env_path = sys.argv[1]
-updates = json.load(sys.stdin)
-
+# 2. Actualizar /etc/loan/loan.env de forma atómica preservando permisos 600 y dueño.
 st = os.stat(env_path)
 with open(env_path, "r", encoding="utf-8") as f:
     lines = f.read().splitlines()
@@ -152,16 +157,12 @@ except Exception:
         pass
     raise
 
-print("OK: variables actualizadas en", env_path)
-print("Claves presentes (sin valores):", ", ".join(k for k in keys if updates[k]))
+print("  OK: variables actualizadas en", env_path)
+print("  Claves configuradas (sin valores):", ", ".join(k for k in keys if updates[k]))
 '''
-# Enviamos primero el script? No: el comando remoto ejecuta python3 - sobre stdin.
-# Mejor: este bloque imprime un script python autocontenido con los datos serializados
-# únicamente en el stream cifrado de SSH stdin (sin tocar discos locales).
-print("import json, os, stat, sys, tempfile")
+print("import json")
 print(f"updates = json.loads({json.dumps(json.dumps(data))})")
-print("env_path = sys.argv[1]")
-print(remote_script.split("updates = json.load(sys.stdin)\n", 1)[1])
+print(remote_body)
 PY
 
 unset SUBQ_API_KEY
