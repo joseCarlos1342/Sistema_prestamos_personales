@@ -103,9 +103,14 @@ fn client_back(name: &str, ok: bool, message: &str) -> Response {
 }
 
 pub(crate) fn portal_back(token: &str, ok: bool, message: &str) -> Response {
+    portal_back_tab(token, None, ok, message)
+}
+
+pub(crate) fn portal_back_tab(token: &str, tab: Option<&str>, ok: bool, message: &str) -> Response {
     let key = if ok { "ok" } else { "error" };
+    let tab_param = tab.map(|t| format!("tab={t}&")).unwrap_or_default();
     Redirect::to(&format!(
-        "/p/{}?{key}={}",
+        "/p/{}?{tab_param}{key}={}",
         encode_query_public(token),
         encode_query_public(message)
     ))
@@ -143,6 +148,7 @@ pub struct FlashQuery {
     pub ok: Option<String>,
     pub error: Option<String>,
     pub estado: Option<String>,
+    pub tab: Option<String>,
 }
 
 /// Formulario de identidad del cliente (celular WhatsApp + alias privado).
@@ -639,16 +645,48 @@ pub async fn portal_home(
         })
         .collect();
 
+    let active_tab = match query.tab.as_deref() {
+        Some("creditos") => "creditos",
+        Some("cupo") => "cupo",
+        Some("cuenta") => "cuenta",
+        _ => "inicio",
+    };
+
+    let initials = {
+        let words: Vec<&str> = identity.client_name.split_whitespace().collect();
+        let first = words.first().and_then(|w| w.chars().next()).unwrap_or('C');
+        let second = words
+            .last()
+            .filter(|_| words.len() > 1)
+            .and_then(|w| w.chars().next());
+        match second {
+            Some(ch) => format!("{}{}", first.to_uppercase(), ch.to_uppercase()),
+            None => first.to_uppercase().to_string(),
+        }
+    };
+
+    let max_overdue_days = loan_cards
+        .iter()
+        .filter_map(|card| card["days_overdue"].as_i64())
+        .max()
+        .unwrap_or(0);
+
+    let pending_proofs_count = proofs.iter().filter(|p| p.status == "pendiente").count();
+
     render(
         &state.templates,
         "portal/dashboard.html",
         json!({
             "token": token,
             "today": today.to_string(),
+            "active_tab": active_tab,
             "client_name": identity.client_name,
             "first_name": first_name,
+            "initials": initials,
             "has_custom_pin": identity.has_custom_pin,
             "loans": loan_cards,
+            "max_overdue_days": max_overdue_days,
+            "pending_proofs_count": pending_proofs_count,
             "total_pending": loan_domain::money::Money::new(total_pending_sum).to_string(),
             "total_paid_active": loan_domain::money::Money::new(total_paid_active_sum).to_string(),
             "next_due_date": next_due_date.map(|d| d.to_string()),
@@ -938,8 +976,9 @@ pub async fn portal_request_loan(
         });
     }
 
-    Ok(portal_back(
+    Ok(portal_back_tab(
         &token,
+        Some("cupo"),
         true,
         "¡Solicitud enviada! Te avisaremos en cuanto sea revisada.",
     ))
@@ -960,14 +999,20 @@ pub async fn portal_set_pin(
     }
     let pin = form.pin.trim();
     if pin.len() != 4 || !pin.chars().all(|c| c.is_ascii_digit()) {
-        return Ok(portal_back(
+        return Ok(portal_back_tab(
             &token,
+            Some("cuenta"),
             false,
             "El PIN debe tener exactamente 4 dígitos numéricos.",
         ));
     }
     if pin != form.confirmar_pin.trim() {
-        return Ok(portal_back(&token, false, "Los dos PIN no coinciden."));
+        return Ok(portal_back_tab(
+            &token,
+            Some("cuenta"),
+            false,
+            "Los dos PIN no coinciden.",
+        ));
     }
     let hashed = crate::password::hash_password(pin, 8)
         .map_err(|e| WebError::Internal(format!("bcrypt pin: {e}")))?;
@@ -977,8 +1022,9 @@ pub async fn portal_set_pin(
         Ok(())
     })
     .await?;
-    Ok(portal_back(
+    Ok(portal_back_tab(
         &token,
+        Some("cuenta"),
         true,
         "PIN de 4 dígitos guardado correctamente.",
     ))

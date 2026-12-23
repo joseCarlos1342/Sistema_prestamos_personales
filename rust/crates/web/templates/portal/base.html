@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="robots" content="noindex, nofollow">
   <script src="/static/js/theme.js"></script>
   <link rel="manifest" href="/p/{{ token | urlpath }}/manifest.webmanifest">
@@ -14,35 +16,38 @@
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
   <script src="/static/js/pwa.js" defer></script>
+  <script src="/static/js/portal.js" defer></script>
 </head>
-<body class="portal-body">
+<body class="portal-body{% block body_class %}{% endblock %}">
   {% include "partials/icons.html" %}
-  <div class="portal-shell">
-    <header class="portal-header">
-      <div class="portal-brand">
-        <span class="brand__mark" aria-hidden="true">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"/></svg>
-        </span>
-        <div>
-          <p class="portal-brand__title">Mi Crédito</p>
-          <p class="portal-brand__sub">{% block subtitle %}Portal personal{% endblock %}</p>
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
+
+  <div class="portal-app">
+    <header class="portal-topbar">
+      <div class="portal-topbar__inner">
+        <div class="portal-brand">
+          <span class="portal-brand__mark" aria-hidden="true">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"/></svg>
+          </span>
+          <div class="portal-brand__copy">
+            <p class="portal-brand__title">{% block header_title %}Mi Crédito{% endblock %}</p>
+            <p class="portal-brand__sub">{% block subtitle %}Portal personal{% endblock %}</p>
+          </div>
         </div>
-      </div>
-      <div class="portal-header__actions">
-        <button class="icon-link" type="button" data-theme-toggle aria-label="Cambiar tema claro u oscuro">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
-        </button>
-        {% block header_actions %}{% endblock %}
+        <div class="portal-topbar__actions">
+          <button class="icon-link" type="button" data-theme-toggle aria-label="Cambiar tema claro u oscuro">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+          </button>
+          {% block header_actions %}{% endblock %}
+        </div>
       </div>
     </header>
 
-    <main id="main-content" class="portal-main">
+    <main id="main-content" class="portal-main" tabindex="-1">
       {% block content %}{% endblock %}
     </main>
 
-    <footer class="portal-footer">
-      <p>Acceso privado · Solo tú puedes consultar tu información.</p>
-    </footer>
+    {% block bottom_nav %}{% endblock %}
   </div>
 </body>
 </html>

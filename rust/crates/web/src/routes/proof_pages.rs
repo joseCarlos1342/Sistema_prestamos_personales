@@ -31,7 +31,9 @@ use serde_json::json;
 use crate::auth::CurrentUser;
 use crate::error::WebError;
 use crate::routes::loan_pages::encode_query_public;
-use crate::routes::portal_pages::{load_portal_context, portal_back, public_origin};
+use crate::routes::portal_pages::{
+    load_portal_context, portal_back, portal_back_tab, public_origin,
+};
 use crate::state::{AppState, with_db};
 use crate::templates::render;
 use crate::vision::{
@@ -453,8 +455,9 @@ pub async fn portal_upload_proof(
         );
     }
 
-    Ok(portal_back(
+    Ok(portal_back_tab(
         &token,
+        Some("creditos"),
         true,
         "Comprobante recibido. Te avisaremos en cuanto confirmemos tu abono.",
     ))
