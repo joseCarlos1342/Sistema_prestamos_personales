@@ -76,7 +76,7 @@ Dejar el sistema de préstamos operando de forma prácticamente autónoma antes 
 
 ## Checklist para el 29 de diciembre (despliegue a producción)
 
-1. Verificar en logs de Dropbox del VPS que la purga automática `> 15 días` eliminó copias del 13–14 dic.
+1. Verificar en logs de Dropbox del VPS que la purga automática `> 12 días` eliminó copias antiguas en `/backups/rust`.
 2. Congelar Python: crear tag `archive/python-final`, rama `legacy/python-freeze` y eliminar el árbol Python en PR/commit limpio (y cerrar entradas históricas Python en `rust/BUG_REGISTER.md`).
 3. Ejecutar `loan-cli risk simulate` sobre una copia local de la BD para confirmar puntajes/cupos con nombres reales.
 4. Fusionar `feat/smart-scoring-v2` → `main`, compilar `release` (`loan-web` + `loan-cli`) y desplegar al VPS (`157.254.174.232`).
