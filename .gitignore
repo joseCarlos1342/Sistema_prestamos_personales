@@ -280,3 +280,4 @@ test_error.txt
 # Dependencias y configuración local del agente
 node_modules/
 .opencode/
+.kiro/

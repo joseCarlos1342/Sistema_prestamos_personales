@@ -37,10 +37,13 @@ Dejar el sistema de préstamos operando de forma prácticamente autónoma antes 
   - Aislamiento estricto: tabla `portal_sessions` y cookie propia (`__Host-portal` / `portal_session`) que nunca conceden acceso a rutas administrativas; cabeceras `Referrer-Policy: same-origin`, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`.
   - Privacidad estricta: solo muestra créditos activos, tabla interactiva de cuotas, historial saneado de abonos, puntaje/cupo/consejos; oculta `alias`, `observaciones`, `observaciones_cliente` y notas internas de abonos.
   - Gestión completa desde `/clientes/{name}`: guardar WhatsApp/alias, activar portal, copiar enlace, compartir directo por WhatsApp, rotar enlace (invalida el anterior al instante), resetear PIN y desactivar portal.
-- **Bandeja de solicitudes (`/solicitudes`) + Push OneSignal:**
+- **Bandeja de solicitudes (`/solicitudes`) + Push OneSignal + Recordatorios a clientes:**
   - Envío desde PWA con validación contra cupo sugerido y bloqueo de solicitudes duplicadas.
-  - Push inmediato al admin vía OneSignal (`ONESIGNAL_REST_API_KEY`) + aviso en Dashboard `/`.
+  - Push inmediato al admin vía OneSignal (`ONESIGNAL_REST_API_KEY`) estrictamente aislado de clientes (`role != "client"`) + aviso en Dashboard `/`.
   - Aprobación en `/solicitudes/{id}/aprobar` que crea el préstamo real vía `LoanService::create` o rechazo con motivo visible al cliente.
+  - **Recordatorios de pago al cliente (doble vía):**
+    - Botón **WhatsApp en 1 toque** en `/alertas` con mensaje prellenado (saldo, fecha y enlace privado al portal).
+    - **Push automático desde `loan-cli notify`** (3 días antes, día de vencimiento y mora) dirigido únicamente al alias `cliente:<id>` suscrito desde la pestaña *Cuenta* de su PWA (`role = "client"`), con deduplicación diaria y deep-link directo a `/p/<token>?tab=creditos`.
 
 ### C. Comprobantes de Pago + IA de Visión + Confirmación en 1 Toque (Fase 4 · Completada)
 - **Migración `0012_payment_proofs.sql` (`comprobantes_pago`)** y `ProofRepository`.
