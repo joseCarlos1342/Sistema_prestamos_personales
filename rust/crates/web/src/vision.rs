@@ -281,70 +281,117 @@ fn recipient_matches(expected: &str, found: &str) -> bool {
     !tokens.is_empty() && tokens.iter().any(|t| found_norm.contains(t))
 }
 
-/// Envía una captura a Google Gemini Vision y devuelve el JSON estructurado.
-pub async fn analyze_receipt_with_gemini(
+/// Envía una captura al proveedor de visión configurado (OpenAI-compatible como
+/// SubQ `subq-savant-1.5` cuando `api_base` es `Some`, o Google Gemini nativo
+/// cuando `api_base` es `None`) y devuelve el JSON estructurado.
+#[allow(clippy::too_many_arguments)]
+pub async fn analyze_receipt(
     api_key: &str,
+    api_base: Option<&str>,
     model: &str,
     mime: &str,
     image_bytes: &[u8],
     declared_amount: Money,
     declared_date: NaiveDate,
+    today: NaiveDate,
     channel: &str,
 ) -> Result<VisionExtraction, String> {
     let encoded = base64::engine::general_purpose::STANDARD.encode(image_bytes);
     let prompt = format!(
         "Eres un analista antifraude experto en comprobantes bancarios de Colombia \
          (Nequi, Daviplata, Bancolombia, Transfiya, PSE, Bre-B, Davivienda, Nu, Banco de Bogotá).\n\
+         Fecha actual del servidor: {today}.\n\
          El cliente declara haber pagado ${declared_amount} COP el {declared_date} por canal «{channel}».\n\
          Inspecciona la imagen con rigor forense:\n\
-         1. Verifica si es un comprobante real de pago EXITOSO/ENVIADO (no pendiente, no rechazado, no borrador ni foto cualquiera).\n\
-         2. Revisa signos de edición (fuentes distintas en el monto, números desalineados, parches de color, hora inconsistente).\n\
-         3. Extrae monto numérico exacto en pesos colombianos (sin puntos de miles; ej. 150000 para $150.000,00), fecha en YYYY-MM-DD, banco/app, número de referencia/comprobante, remitente y destinatario.\n\
-         Responde ÚNICAMENTE con un objeto JSON válido con estas claves exactas:\n\
+         1. Verifica si es un comprobante real de pago EXITOSO/ENVIADO/RECIBIDO (no pendiente, no rechazado, no borrador ni imagen sin interfaz bancaria).\n\
+         2. Revisa signos reales de edición (fuentes distintas en el monto, números desalineados, parches de color, hora inconsistente).\n\
+         3. Extrae monto numérico exacto en pesos colombianos (sin puntos de miles; ej. 150000 para $150.000,00), fecha en YYYY-MM-DD, banco/app, número de referencia/comprobante, remitente y destinatario (deja \"\" si un campo no aparece en pantalla).\n\
+         4. Deja \"alertas\" vacío [] si el comprobante se ve legítimo y sin anomalías reales; agrega alertas SOLO ante señales concretas de fraude, edición o estado no exitoso.\n\
+         Responde ÚNICAMENTE con un objeto JSON válido (sin texto adicional) con estas claves exactas:\n\
          {{\"es_comprobante_valido\": boolean, \"confianza_0_100\": integer, \"banco_o_app\": string, \
            \"monto\": number|null, \"fecha\": \"YYYY-MM-DD\"|null, \"referencia\": string, \
            \"remitente\": string, \"destinatario\": string, \"posible_edicion\": boolean, \
            \"alertas\": [string], \"resumen\": string}}"
     );
 
-    let url = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    );
-    let payload = json!({
-        "contents": [{
-            "parts": [
-                { "text": prompt },
-                { "inline_data": { "mime_type": mime, "data": encoded } }
-            ]
-        }],
-        "generationConfig": {
-            "temperature": 0.1,
-            "responseMimeType": "application/json"
-        }
-    });
-
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
+        .timeout(std::time::Duration::from_secs(90))
         .build()
         .map_err(|e| format!("no se pudo crear cliente HTTP: {e}"))?;
-    let resp = client
-        .post(&url)
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|e| format!("error de red llamando a Gemini: {e}"))?;
-    if !resp.status().is_success() {
-        let code = resp.status();
-        return Err(format!("Gemini respondió HTTP {code}"));
-    }
-    let body: serde_json::Value = resp
-        .json()
-        .await
-        .map_err(|e| format!("respuesta JSON ilegible de Gemini: {e}"))?;
-    let text = body["candidates"][0]["content"]["parts"][0]["text"]
-        .as_str()
-        .ok_or_else(|| "Gemini no devolvió texto en la respuesta".to_string())?;
-    parse_vision_json(text)
+
+    let text = if let Some(base) = api_base {
+        let url = format!("{}/chat/completions", base.trim_end_matches('/'));
+        let data_url = format!("data:{mime};base64,{encoded}");
+        // Omitimos `temperature`: los modelos de razonamiento como `subq-savant-1.5`
+        // rechazan valores distintos de 1; `reasoning.effort = "low"` mantiene
+        // precisión forense reduciendo la latencia de ~80s a ~15-20s.
+        let payload = json!({
+            "model": model,
+            "reasoning": { "effort": "low" },
+            "messages": [{
+                "role": "user",
+                "content": [
+                    { "type": "text", "text": prompt },
+                    { "type": "image_url", "image_url": { "url": data_url } }
+                ]
+            }]
+        });
+        let resp = client
+            .post(&url)
+            .header("Authorization", format!("Bearer {api_key}"))
+            .json(&payload)
+            .send()
+            .await
+            .map_err(|e| format!("error de red llamando al proveedor de visión: {e}"))?;
+        if !resp.status().is_success() {
+            let code = resp.status();
+            return Err(format!("el proveedor de visión respondió HTTP {code}"));
+        }
+        let body: serde_json::Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("respuesta JSON ilegible del proveedor de visión: {e}"))?;
+        body["choices"][0]["message"]["content"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| "el proveedor de visión no devolvió texto en la respuesta".to_string())?
+    } else {
+        let url = format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        );
+        let payload = json!({
+            "contents": [{
+                "parts": [
+                    { "text": prompt },
+                    { "inline_data": { "mime_type": mime, "data": encoded } }
+                ]
+            }],
+            "generationConfig": {
+                "temperature": 0.1,
+                "responseMimeType": "application/json"
+            }
+        });
+        let resp = client
+            .post(&url)
+            .json(&payload)
+            .send()
+            .await
+            .map_err(|e| format!("error de red llamando a Gemini: {e}"))?;
+        if !resp.status().is_success() {
+            let code = resp.status();
+            return Err(format!("Gemini respondió HTTP {code}"));
+        }
+        let body: serde_json::Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("respuesta JSON ilegible de Gemini: {e}"))?;
+        body["candidates"][0]["content"]["parts"][0]["text"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| "Gemini no devolvió texto en la respuesta".to_string())?
+    };
+
+    parse_vision_json(&text)
 }
 
 /// Envía una notificación push no bloqueante al administrador vía OneSignal.

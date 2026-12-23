@@ -52,7 +52,7 @@ Dejar el sistema de préstamos operando de forma prácticamente autónoma antes 
   - Detección inmediata y determinista de imágenes duplicadas por `SHA-256` y referencias bancarias repetidas (funciona incluso sin API key de IA).
   - Anti-spam (máx. 3 comprobantes pendientes por préstamo activo) y verificación estricta de propiedad del crédito.
 - **Análisis forense por IA de visión (`vision.rs`):**
-  - Integración opcional vía Google Gemini (`GEMINI_API_KEY`, modelo configurable `VISION_MODEL=gemini-2.5-flash`) especializada en comprobantes colombianos (Nequi, Daviplata, Bancolombia, Transfiya, Bre-B, PSE).
+  - Integración opcional con **SubQ (`SUBQ_API_KEY`, modelo `subq-savant-1.5` por defecto)**, cualquier proveedor OpenAI-compatible (`VISION_API_KEY` + `VISION_API_BASE`) o Google Gemini (`GEMINI_API_KEY`), especializada en comprobantes colombianos (Nequi, Daviplata, Bancolombia, Transfiya, Bre-B, PSE).
   - Cruces antifraude en servidor: duplicado SHA-256, referencia duplicada, signos de edición, discrepancia de monto o fecha, verificación de cuenta destinataria (`EXPECTED_RECIPIENT`) y cruce positivo con los últimos 4 dígitos del celular del cliente.
   - Aviso push automático por OneSignal al admin con veredicto IA y enlace directo a `/comprobantes`.
 - **Cola de confirmación en 1 toque (`/comprobantes`):**
@@ -81,7 +81,7 @@ Dejar el sistema de préstamos operando de forma prácticamente autónoma antes 
 3. Ejecutar `loan-cli risk simulate` sobre una copia local de la BD para confirmar puntajes/cupos con nombres reales.
 4. Fusionar `feat/smart-scoring-v2` → `main`, compilar `release` (`loan-web` + `loan-cli`) y desplegar al VPS (`157.254.174.232`).
 5. Configurar en `/etc/loan/loan.env` del VPS:
-   - `GEMINI_API_KEY=...` (Google AI Studio — capa gratuita / Flash muy económico)
+   - `SUBQ_API_KEY=...` (SubQ `subq-savant-1.5`, o `GEMINI_API_KEY` como alternativa)
    - `EXPECTED_RECIPIENT=...` (tu número Nequi o nombre titular para el cruce antifraude)
    - Verificar que `ONESIGNAL_REST_API_KEY` ya está presente para que lleguen los push de solicitudes y comprobantes.
 6. Al reiniciar `loan-web`, las migraciones `0011` y `0012` se aplican automáticamente (aditivas e idempotentes). Ejecutar `loan-cli risk recalc` para inicializar los puntajes v2 de todos los clientes existentes.

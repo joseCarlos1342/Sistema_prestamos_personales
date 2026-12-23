@@ -52,9 +52,11 @@ pub struct WebConfig {
     pub backup_key: Option<String>,
     /// Directorio privado fuera del árbol público para comprobantes subidos.
     pub uploads_dir: PathBuf,
-    /// API key de Google Gemini para análisis IA de comprobantes de pago.
-    pub gemini_api_key: Option<String>,
-    /// Modelo de visión de Gemini (por defecto `gemini-2.5-flash`).
+    /// API key de visión IA (`SUBQ_API_KEY`, `VISION_API_KEY` o `GEMINI_API_KEY`).
+    pub vision_api_key: Option<String>,
+    /// URL base OpenAI-compatible (ej. `https://api.subq.ai/v1`). `None` usa Gemini nativo.
+    pub vision_api_base: Option<String>,
+    /// Modelo de visión (`subq-savant-1.5` para SubQ/OpenAI o `gemini-2.5-flash` para Gemini).
     pub vision_model: String,
     /// Cuenta/nombre destinatario esperado para cruce de comprobantes (opcional).
     pub expected_recipient: Option<String>,
@@ -173,10 +175,24 @@ impl WebConfig {
                     .map(|parent| parent.join("comprobantes"))
                     .unwrap_or_else(|| PathBuf::from("comprobantes"))
             });
-        let vision_model = env::var("VISION_MODEL")
-            .ok()
-            .filter(|m| !m.trim().is_empty())
-            .unwrap_or_else(|| "gemini-2.5-flash".to_string());
+        let non_empty = |key: &str| {
+            env::var(key)
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        };
+        let (vision_api_key, vision_api_base, default_vision_model) =
+            if let Some(key) = non_empty("VISION_API_KEY").or_else(|| non_empty("SUBQ_API_KEY")) {
+                let base = non_empty("VISION_API_BASE")
+                    .unwrap_or_else(|| "https://api.subq.ai/v1".to_string());
+                (Some(key), Some(base), "subq-savant-1.5")
+            } else if let Some(key) = non_empty("GEMINI_API_KEY") {
+                (Some(key), None, "gemini-2.5-flash")
+            } else {
+                (None, None, "subq-savant-1.5")
+            };
+        let vision_model =
+            non_empty("VISION_MODEL").unwrap_or_else(|| default_vision_model.to_string());
 
         Ok(Self {
             environment,
@@ -206,9 +222,8 @@ impl WebConfig {
                 .ok()
                 .filter(|key| !key.trim().is_empty()),
             uploads_dir,
-            gemini_api_key: env::var("GEMINI_API_KEY")
-                .ok()
-                .filter(|key| !key.trim().is_empty()),
+            vision_api_key,
+            vision_api_base,
             vision_model,
             expected_recipient: env::var("EXPECTED_RECIPIENT")
                 .ok()
@@ -262,6 +277,9 @@ mod tests {
         "BACKUP_DIR",
         "BACKUP_KEY",
         "UPLOADS_DIR",
+        "SUBQ_API_KEY",
+        "VISION_API_KEY",
+        "VISION_API_BASE",
         "GEMINI_API_KEY",
         "VISION_MODEL",
         "EXPECTED_RECIPIENT",
@@ -531,5 +549,31 @@ mod tests {
             ),
             Err(ConfigError::InvalidValue(_))
         ));
+    }
+
+    #[test]
+    fn vision_provider_supports_subq_and_gemini_defaults() {
+        let base = [
+            ("SECRET_KEY", Some("clave-de-pruebas-suficientemente-larga")),
+            ("APP_ENV", Some("development")),
+        ];
+        // SubQ por defecto apunta a api.subq.ai/v1 y subq-savant-1.5.
+        let mut subq = base.to_vec();
+        subq.push(("SUBQ_API_KEY", Some("sk-proj-test")));
+        let cfg = with_env(&subq, WebConfig::from_env).unwrap();
+        assert_eq!(cfg.vision_api_key.as_deref(), Some("sk-proj-test"));
+        assert_eq!(
+            cfg.vision_api_base.as_deref(),
+            Some("https://api.subq.ai/v1")
+        );
+        assert_eq!(cfg.vision_model, "subq-savant-1.5");
+
+        // Gemini como alternativa nativa (sin api_base OpenAI).
+        let mut gem = base.to_vec();
+        gem.push(("GEMINI_API_KEY", Some("AIza-test")));
+        let cfg = with_env(&gem, WebConfig::from_env).unwrap();
+        assert_eq!(cfg.vision_api_key.as_deref(), Some("AIza-test"));
+        assert!(cfg.vision_api_base.is_none());
+        assert_eq!(cfg.vision_model, "gemini-2.5-flash");
     }
 }

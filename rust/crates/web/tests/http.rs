@@ -32,8 +32,9 @@ fn config() -> WebConfig {
         backup_key: None,
         uploads_dir: std::env::temp_dir()
             .join(format!("loan_test_uploads_{}", uuid::Uuid::new_v4())),
-        gemini_api_key: None,
-        vision_model: "gemini-2.5-flash".into(),
+        vision_api_key: None,
+        vision_api_base: None,
+        vision_model: "subq-savant-1.5".into(),
         expected_recipient: None,
         onesignal_app_id: None,
         onesignal_rest_api_key: None,

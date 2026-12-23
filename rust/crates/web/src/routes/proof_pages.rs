@@ -37,8 +37,8 @@ use crate::routes::portal_pages::{
 use crate::state::{AppState, with_db};
 use crate::templates::render;
 use crate::vision::{
-    CrossCheckContext, MAX_PROOF_BYTES, analyze_receipt_with_gemini, cross_check_extraction,
-    detect_image_type, sha256_hex, spawn_admin_push,
+    CrossCheckContext, MAX_PROOF_BYTES, analyze_receipt, cross_check_extraction, detect_image_type,
+    sha256_hex, spawn_admin_push,
 };
 
 const MAX_PENDING_PROOFS_PER_LOAN: i64 = 3;
@@ -384,8 +384,9 @@ pub async fn portal_upload_proof(
     };
     let amount_fmt = format_amount(declared_amount.value());
 
-    if let Some(api_key) = state.config.gemini_api_key.clone() {
+    if let Some(api_key) = state.config.vision_api_key.clone() {
         let state_bg = state.clone();
+        let api_base = state.config.vision_api_base.clone();
         let model = state.config.vision_model.clone();
         let expected_recipient = state.config.expected_recipient.clone();
         let app_id = state.config.onesignal_app_id.clone();
@@ -398,6 +399,7 @@ pub async fn portal_upload_proof(
             let analysis = run_vision_pipeline(
                 &state_bg,
                 &api_key,
+                api_base.as_deref(),
                 &model,
                 expected_recipient.as_deref(),
                 &uploads_dir,
@@ -407,6 +409,7 @@ pub async fn portal_upload_proof(
                 &sha256,
                 declared_amount,
                 declared_date,
+                today,
                 &channel_bg,
                 client_phone.as_deref(),
             )
@@ -467,6 +470,7 @@ pub async fn portal_upload_proof(
 async fn run_vision_pipeline(
     state: &AppState,
     api_key: &str,
+    api_base: Option<&str>,
     model: &str,
     expected_recipient: Option<&str>,
     uploads_dir: &std::path::Path,
@@ -476,6 +480,7 @@ async fn run_vision_pipeline(
     sha256: &str,
     declared_amount: Money,
     declared_date: NaiveDate,
+    today: NaiveDate,
     channel: &str,
     client_phone: Option<&str>,
 ) -> Result<AiProofAnalysis, String> {
@@ -485,20 +490,22 @@ async fn run_vision_pipeline(
         .await
         .map_err(|e| format!("no se pudo leer la imagen: {e}"))?;
 
-    let extraction = match analyze_receipt_with_gemini(
+    let extraction = match analyze_receipt(
         api_key,
+        api_base,
         model,
         mime,
         &bytes,
         declared_amount,
         declared_date,
+        today,
         channel,
     )
     .await
     {
         Ok(ext) => ext,
         Err(err) => {
-            tracing::warn!(proof_id, %err, "falló el análisis de visión Gemini");
+            tracing::warn!(proof_id, %err, "falló el análisis de visión IA");
             let fallback = AiProofAnalysis {
                 status: "error".into(),
                 summary: "No se pudo analizar automáticamente; revisa la captura manualmente."
@@ -629,7 +636,7 @@ pub async fn admin_list(
             "proofs": rows,
             "pending_count": pending_count,
             "estado": filter.unwrap_or_default(),
-            "ai_configured": state.config.gemini_api_key.is_some(),
+            "ai_configured": state.config.vision_api_key.is_some(),
             "ok": query.ok,
             "error": query.error,
         }),
@@ -790,10 +797,10 @@ pub async fn reanalyze(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Response, WebError> {
-    let Some(api_key) = state.config.gemini_api_key.clone() else {
+    let Some(api_key) = state.config.vision_api_key.clone() else {
         return Ok(proofs_back(
             false,
-            "Configura GEMINI_API_KEY en el servidor para habilitar el análisis IA de comprobantes.",
+            "Configura SUBQ_API_KEY (o GEMINI_API_KEY) en el servidor para habilitar el análisis IA.",
         ));
     };
     let proof = with_db(&state, move |db| {
@@ -805,6 +812,7 @@ pub async fn reanalyze(
     match run_vision_pipeline(
         &state,
         &api_key,
+        state.config.vision_api_base.as_deref(),
         &state.config.vision_model,
         state.config.expected_recipient.as_deref(),
         &state.config.uploads_dir,
@@ -814,6 +822,7 @@ pub async fn reanalyze(
         &proof.image_sha256,
         proof.declared_amount,
         proof.declared_date,
+        state.today(),
         &proof.channel,
         proof.client_phone.as_deref(),
     )
