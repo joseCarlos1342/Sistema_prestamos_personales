@@ -14,6 +14,25 @@ pub struct IdentitySummary {
     pub portal_enabled: bool,
 }
 
+/// Datos mínimos de contacto para recordatorios por WhatsApp o push de cliente.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReminderContact {
+    pub client_id: i64,
+    pub phone: Option<String>,
+    pub portal_token: Option<String>,
+    pub portal_enabled: bool,
+}
+
+/// Convierte un teléfono normalizado en dígitos listos para `https://wa.me/<digits>`.
+pub fn whatsapp_digits(phone: &str) -> String {
+    let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() == 10 && digits.starts_with('3') {
+        format!("57{digits}")
+    } else {
+        digits
+    }
+}
+
 /// Datos de identidad y acceso al portal PWA de un cliente.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClientIdentity {
@@ -522,6 +541,39 @@ impl<'a> PortalRepository<'a> {
         for row in rows {
             let (id, summary) = row?;
             map.insert(id, summary);
+        }
+        Ok(map)
+    }
+
+    /// Mapa indexado por nombre normalizado del cliente con teléfono y portal
+    /// (usado en `/alertas` para WhatsApp en 1 toque y en `loan-cli notify` para
+    /// enviar recordatorios push directos a cada cliente).
+    pub fn reminder_contacts(
+        &self,
+    ) -> Result<std::collections::HashMap<String, ReminderContact>, StorageError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, nombre, telefono, portal_token, portal_enabled FROM clientes")?;
+        let mut map = std::collections::HashMap::new();
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(1)?,
+                ReminderContact {
+                    client_id: row.get(0)?,
+                    phone: row
+                        .get::<_, Option<String>>(2)?
+                        .filter(|v| !v.trim().is_empty()),
+                    portal_token: row
+                        .get::<_, Option<String>>(3)?
+                        .filter(|v| !v.trim().is_empty()),
+                    portal_enabled: row.get::<_, Option<i64>>(4)?.unwrap_or(0) != 0,
+                },
+            ))
+        })?;
+        for row in rows {
+            let (name, contact) = row?;
+            let key = loan_domain::normalization::normalize_string(&name);
+            map.entry(key).or_insert(contact);
         }
         Ok(map)
     }

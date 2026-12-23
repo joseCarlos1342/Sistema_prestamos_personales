@@ -6908,3 +6908,103 @@ async fn client_portal_payment_proof_upload_duplicate_detection_and_one_tap_appr
     // Limpiar directorio temporal de pruebas.
     let _ = std::fs::remove_dir_all(&state.config.uploads_dir);
 }
+
+#[tokio::test]
+async fn alerts_render_one_tap_whatsapp_reminders_and_portal_exposes_client_push_alias() {
+    let mut cfg = config();
+    cfg.onesignal_app_id = Some("11111111-2222-3333-4444-555555555555".into());
+    cfg.webauthn_origin = Some("https://prestamos.example.com".into());
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state.clone());
+    let admin_cookie = login_cookie(&router).await;
+
+    let today = state.today();
+    let overdue_start = (today - chrono::Duration::days(45)).to_string();
+    let overdue_due = (today - chrono::Duration::days(10)).to_string();
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            &format!(
+                "nombre_cliente=Sofia+Mora&monto=300000&interes=5&fecha={overdue_start}&fecha_vencimiento={overdue_due}&cuotas=3&frecuencia=mensual"
+            ),
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    let _ = send(
+        &router,
+        post_form(
+            "/clientes/Sofia%20Mora/identidad",
+            "telefono=3124567890&alias=Tienda+centro",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    let _ = send(
+        &router,
+        post_form(
+            "/clientes/Sofia%20Mora/portal/activar",
+            "",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+
+    let token: String = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT portal_token FROM clientes WHERE nombre = 'Sofia Mora'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+
+    // 1. /alertas incluye botón WhatsApp en 1 toque con el enlace privado del portal.
+    let alerts_html =
+        body_text(send(&router, get_with_cookie("/alertas", &admin_cookie)).await).await;
+    assert!(
+        alerts_html.contains("wa.me") && alerts_html.contains("573124567890?text="),
+        "alerts_html:\n{alerts_html}"
+    );
+    assert!(alerts_html.contains(&token));
+    assert!(alerts_html.contains(">WhatsApp<"));
+
+    // 2. Portal PWA verificado incluye OneSignal con alias aislado `cliente:<id>`.
+    let verify = send(
+        &router,
+        post_form(&format!("/p/{token}/verificar"), "codigo=7890", None),
+    )
+    .await;
+    let portal_cookie = verify
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .find_map(|v| {
+            let s = v.to_str().ok()?;
+            s.starts_with("portal_session=")
+                .then(|| s.split(';').next().unwrap().to_string())
+        })
+        .unwrap();
+    let portal_html = body_text(
+        send(
+            &router,
+            get_with_cookie(&format!("/p/{token}"), &portal_cookie),
+        )
+        .await,
+    )
+    .await;
+    assert!(portal_html.contains("name=\"portal-push-alias\" content=\"cliente:1\""));
+    assert!(portal_html.contains("/static/js/portal_push.js"));
+    assert!(portal_html.contains("id=\"portal-push-enable\""));
+}

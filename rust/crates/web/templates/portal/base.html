@@ -17,6 +17,12 @@
   <script src="/static/js/app.js" defer></script>
   <script src="/static/js/pwa.js" defer></script>
   <script src="/static/js/portal.js" defer></script>
+  {% if onesignal_app_id and portal_push_alias %}
+  <meta name="onesignal-app-id" content="{{ onesignal_app_id }}">
+  <meta name="portal-push-alias" content="{{ portal_push_alias }}">
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script src="/static/js/portal_push.js" defer></script>
+  {% endif %}
 </head>
 <body class="portal-body{% block body_class %}{% endblock %}">
   {% include "partials/icons.html" %}

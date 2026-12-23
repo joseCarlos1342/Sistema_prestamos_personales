@@ -366,7 +366,7 @@ pub fn spawn_admin_push(
         let payload = json!({
             "app_id": app_id,
             "target_channel": "push",
-            "included_segments": ["Active Subscriptions"],
+            "filters": [{ "field": "tag", "key": "role", "relation": "!=", "value": "client" }],
             "headings": { "es": heading, "en": heading },
             "contents": { "es": message, "en": message },
             "url": target_url,

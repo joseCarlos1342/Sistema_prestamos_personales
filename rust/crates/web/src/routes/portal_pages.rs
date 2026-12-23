@@ -12,7 +12,6 @@
 //!   real (`TRUSTED_PROXIES`).
 
 use std::net::SocketAddr;
-use std::time::Duration;
 
 use axum::Extension;
 use axum::extract::{ConnectInfo, Form, Path, Query, State};
@@ -47,7 +46,6 @@ const PORTAL_COOKIE: &str = "portal_session";
 const HOST_PORTAL_COOKIE: &str = "__Host-portal";
 const PORTAL_SESSION_DAYS: i64 = 30;
 const PORTAL_VERIFY_ENDPOINT: &str = "portal_verify";
-const ONESIGNAL_API: &str = "https://api.onesignal.com/notifications";
 
 fn portal_cookie_name(config: &WebConfig) -> &'static str {
     if config.cookie_secure {
@@ -695,6 +693,8 @@ pub async fn portal_home(
             "has_pending_request": has_pending,
             "requests": requests_json,
             "proofs": proofs_json,
+            "onesignal_app_id": state.config.onesignal_app_id,
+            "portal_push_alias": format!("cliente:{}", identity.client_id),
             "ok": query.ok,
             "error": query.error,
         }),
@@ -930,51 +930,23 @@ pub async fn portal_request_loan(
         Err(error) => return Ok(portal_back(&token, false, &error.user_message())),
     };
 
-    // Notificación push inmediata al administrador vía OneSignal (no bloqueante).
-    if let (Some(app_id), Some(api_key)) = (
+    // Notificación push inmediata al administrador vía OneSignal (aislada de clientes).
+    let origin = public_origin(&state.config, &headers);
+    let target_url = if origin.is_empty() {
+        "/solicitudes".to_string()
+    } else {
+        format!("{origin}/solicitudes")
+    };
+    let amount_fmt = format_amount(Decimal::from(amount as i64));
+    crate::vision::spawn_admin_push(
         state.config.onesignal_app_id.clone(),
         state.config.onesignal_rest_api_key.clone(),
-    ) {
-        let origin = public_origin(&state.config, &headers);
-        let target_url = if origin.is_empty() {
-            "/solicitudes".to_string()
-        } else {
-            format!("{origin}/solicitudes")
-        };
-        let amount_fmt = format_amount(Decimal::from(amount as i64));
-        tokio::spawn(async move {
-            let client = match reqwest::Client::builder()
-                .timeout(Duration::from_secs(10))
-                .build()
-            {
-                Ok(c) => c,
-                Err(_) => return,
-            };
-            let body = json!({
-                "app_id": app_id,
-                "target_channel": "push",
-                "headings": {
-                    "es": "Nueva solicitud de préstamo",
-                    "en": "Nueva solicitud de préstamo"
-                },
-                "contents": {
-                    "es": format!("{client_name} solicitó ${amount_fmt} en {installments} cuota(s) ({frequency}) · #{req_id}"),
-                    "en": format!("{client_name} solicitó ${amount_fmt} en {installments} cuota(s) ({frequency}) · #{req_id}")
-                },
-                "url": target_url,
-                "included_segments": ["Active Subscriptions"],
-            });
-            if let Err(error) = client
-                .post(ONESIGNAL_API)
-                .header("Authorization", format!("Key {api_key}"))
-                .json(&body)
-                .send()
-                .await
-            {
-                tracing::warn!(%error, req_id, "no se pudo enviar push OneSignal de solicitud");
-            }
-        });
-    }
+        "Nueva solicitud de préstamo".to_string(),
+        format!(
+            "{client_name} solicitó ${amount_fmt} en {installments} cuota(s) ({frequency}) · #{req_id}"
+        ),
+        target_url,
+    );
 
     Ok(portal_back_tab(
         &token,

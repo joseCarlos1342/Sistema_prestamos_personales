@@ -113,9 +113,15 @@ enum Command {
             default_value = "https://vps30781.cubepath.net/alertas"
         )]
         url: String,
-        /// Días de anticipación además de hoy y las cuotas vencidas.
+        /// Días de anticipación además de hoy y las cuotas vencidas (para el admin).
         #[arg(long, default_value_t = 0)]
         window_days: i64,
+        /// Días de anticipación para recordatorios push enviados a clientes PWA.
+        #[arg(long, default_value_t = 3)]
+        client_window_days: i64,
+        /// Desactiva los recordatorios push dirigidos a clientes PWA.
+        #[arg(long)]
+        no_client_reminders: bool,
         /// No envía nada: muestra los avisos que se enviarían.
         #[arg(long)]
         dry_run: bool,
@@ -582,6 +588,8 @@ fn run(cli: Cli) -> Result<(), CliError> {
             api_key,
             url,
             window_days,
+            client_window_days,
+            no_client_reminders,
             dry_run,
             force,
             test,
@@ -592,6 +600,8 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 api_key,
                 url,
                 window_days,
+                client_window_days,
+                send_client_reminders: !no_client_reminders,
                 dry_run,
                 force,
                 test,
