@@ -46,6 +46,10 @@ const PORTAL_COOKIE: &str = "portal_session";
 const HOST_PORTAL_COOKIE: &str = "__Host-portal";
 const PORTAL_SESSION_DAYS: i64 = 30;
 const PORTAL_VERIFY_ENDPOINT: &str = "portal_verify";
+const PORTAL_VERIFY_GLOBAL_ENDPOINT: &str = "portal_verify_global";
+const PORTAL_GLOBAL_MAX_ATTEMPTS: i64 = 15;
+const PORTAL_GLOBAL_WINDOW_SECS: f64 = 3600.0;
+const PORTAL_PIN_CHANGE_ENDPOINT: &str = "portal_pin_change";
 
 fn portal_cookie_name(config: &WebConfig) -> &'static str {
     if config.cookie_secure {
@@ -178,6 +182,8 @@ pub struct PortalLoanRequestForm {
 /// Formulario de cambio de PIN en la PWA del cliente.
 #[derive(Debug, Deserialize)]
 pub struct PortalPinForm {
+    #[serde(default)]
+    pub codigo_actual: String,
     pub pin: String,
     pub confirmar_pin: String,
 }
@@ -731,21 +737,30 @@ pub async fn portal_verify(
                 return Err(WebError::NotFound);
             };
             let rate_key = format!("{ip}|portal:{}", identity.client_id);
+            let global_key = format!("portal_global:{}", identity.client_id);
             let now_epoch = now.and_utc().timestamp() as f64;
             let since_epoch = now_epoch - (config.login_window_minutes.max(1) as f64) * 60.0;
-            let attempts = UserRepository::new(conn).record_rate_event(
+            let user_repo = UserRepository::new(conn);
+            let attempts = user_repo.record_rate_event(
                 &rate_key,
                 PORTAL_VERIFY_ENDPOINT,
                 now_epoch,
                 since_epoch,
             )?;
-            let allowed = attempts <= config.login_max_attempts;
-            Ok((identity, pin_hash, allowed, rate_key))
+            let global_attempts = user_repo.record_rate_event(
+                &global_key,
+                PORTAL_VERIFY_GLOBAL_ENDPOINT,
+                now_epoch,
+                now_epoch - PORTAL_GLOBAL_WINDOW_SECS,
+            )?;
+            let allowed = attempts <= config.login_max_attempts
+                && global_attempts <= PORTAL_GLOBAL_MAX_ATTEMPTS;
+            Ok((identity, pin_hash, allowed, rate_key, global_key))
         }
     })
     .await?;
 
-    let (identity, pin_hash, allowed, rate_key) = loaded;
+    let (identity, pin_hash, allowed, rate_key, global_key) = loaded;
     if !allowed {
         return Ok(portal_back(
             &token,
@@ -754,8 +769,13 @@ pub async fn portal_verify(
         ));
     }
 
-    let valid = if let Some(stored_hash) = pin_hash.as_deref().filter(|v| !v.is_empty()) {
-        crate::password::verify_password(&code, stored_hash)
+    let valid = if let Some(stored_hash) = pin_hash.filter(|v| !v.is_empty()) {
+        let candidate = code.clone();
+        tokio::task::spawn_blocking(move || {
+            crate::password::verify_password(&candidate, &stored_hash)
+        })
+        .await
+        .unwrap_or(false)
     } else if let Some(last4) = identity.phone_last4() {
         ct_eq(&code, last4)
     } else {
@@ -800,7 +820,9 @@ pub async fn portal_verify(
             expires_at,
         )?;
         let _ = PortalRepository::new(conn).touch_access(client_id, now);
-        let _ = UserRepository::new(conn).clear_rate_events(&rate_key, PORTAL_VERIFY_ENDPOINT);
+        let user_repo = UserRepository::new(conn);
+        let _ = user_repo.clear_rate_events(&rate_key, PORTAL_VERIFY_ENDPOINT);
+        let _ = user_repo.clear_rate_events(&global_key, PORTAL_VERIFY_GLOBAL_ENDPOINT);
         crate::audit::record(
             conn,
             crate::audit::actions::PORTAL_VERIFY_SUCCESS,
@@ -964,12 +986,20 @@ pub async fn portal_set_pin(
     Form(form): Form<PortalPinForm>,
 ) -> Result<Response, WebError> {
     let now = state.now();
-    let (identity, _pin_hash, verified) =
-        load_portal_context(&state, &token, &headers, now).await?;
+    let (identity, pin_hash, verified) = load_portal_context(&state, &token, &headers, now).await?;
     if !verified {
         return Ok(portal_back(&token, false, "Verifica tu acceso primero."));
     }
-    let pin = form.pin.trim();
+    let current_code = form.codigo_actual.trim().to_string();
+    if current_code.len() != 4 || !current_code.chars().all(|c| c.is_ascii_digit()) {
+        return Ok(portal_back_tab(
+            &token,
+            Some("cuenta"),
+            false,
+            "Ingresa tu código actual de 4 dígitos para confirmar el cambio.",
+        ));
+    }
+    let pin = form.pin.trim().to_string();
     if pin.len() != 4 || !pin.chars().all(|c| c.is_ascii_digit()) {
         return Ok(portal_back_tab(
             &token,
@@ -986,11 +1016,72 @@ pub async fn portal_set_pin(
             "Los dos PIN no coinciden.",
         ));
     }
-    let hashed = crate::password::hash_password(pin, 8)
-        .map_err(|e| WebError::Internal(format!("bcrypt pin: {e}")))?;
+
     let client_id = identity.client_id;
+    let rate_key = format!("portal_pin:{client_id}");
+    let max_attempts = state.config.login_max_attempts;
+    let window_secs = (state.config.login_window_minutes.max(1) as f64) * 60.0;
+    let allowed = with_db(&state, {
+        let rate_key = rate_key.clone();
+        move |db| {
+            let now_epoch = now.and_utc().timestamp() as f64;
+            let attempts = UserRepository::new(db.connection()).record_rate_event(
+                &rate_key,
+                PORTAL_PIN_CHANGE_ENDPOINT,
+                now_epoch,
+                now_epoch - window_secs,
+            )?;
+            Ok(attempts <= max_attempts)
+        }
+    })
+    .await?;
+    if !allowed {
+        return Ok(portal_back_tab(
+            &token,
+            Some("cuenta"),
+            false,
+            "Demasiados intentos de cambio de PIN. Espera unos minutos.",
+        ));
+    }
+
+    let current_valid = if let Some(stored_hash) = pin_hash.filter(|v| !v.is_empty()) {
+        let candidate = current_code.clone();
+        tokio::task::spawn_blocking(move || {
+            crate::password::verify_password(&candidate, &stored_hash)
+        })
+        .await
+        .unwrap_or(false)
+    } else if let Some(last4) = identity.phone_last4() {
+        ct_eq(&current_code, last4)
+    } else {
+        false
+    };
+    if !current_valid {
+        return Ok(portal_back_tab(
+            &token,
+            Some("cuenta"),
+            false,
+            "El código actual no coincide. Verifica e inténtalo de nuevo.",
+        ));
+    }
+
+    let pin_cost = state.config.bcrypt_cost.clamp(4, 10);
+    let hashed =
+        tokio::task::spawn_blocking(move || crate::password::hash_password(&pin, pin_cost))
+            .await
+            .map_err(|e| WebError::Internal(format!("bcrypt pin join: {e}")))?
+            .map_err(|e| WebError::Internal(format!("bcrypt pin: {e}")))?;
+    let current_session_hash =
+        crate::middleware::cookie_value(&headers, portal_cookie_name(&state.config))
+            .map(|raw| hash_token(&raw));
     with_db(&state, move |db| {
-        PortalRepository::new(db.connection()).set_pin_hash(client_id, Some(&hashed))?;
+        let conn = db.connection();
+        let repo = PortalRepository::new(conn);
+        repo.set_pin_hash(client_id, Some(&hashed))?;
+        if let Some(ref keep_hash) = current_session_hash {
+            let _ = repo.revoke_other_sessions(client_id, keep_hash);
+        }
+        let _ = UserRepository::new(conn).clear_rate_events(&rate_key, PORTAL_PIN_CHANGE_ENDPOINT);
         Ok(())
     })
     .await?;
@@ -998,7 +1089,7 @@ pub async fn portal_set_pin(
         &token,
         Some("cuenta"),
         true,
-        "PIN de 4 dígitos guardado correctamente.",
+        "PIN de 4 dígitos guardado. Se cerraron otras sesiones por seguridad.",
     ))
 }
 

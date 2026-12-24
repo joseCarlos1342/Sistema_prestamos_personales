@@ -351,6 +351,22 @@ impl<'a> PortalRepository<'a> {
         Ok(())
     }
 
+    /// Revoca todas las demás sesiones activas del cliente salvo la actual
+    /// (por ejemplo, al cambiar el PIN de acceso).
+    pub fn revoke_other_sessions(
+        &self,
+        client_id: i64,
+        keep_token_hash: &str,
+    ) -> Result<usize, StorageError> {
+        let count = self.conn.execute(
+            "UPDATE portal_sessions
+             SET is_active = 0
+             WHERE cliente_id = ?1 AND token_hash <> ?2 AND is_active = 1",
+            params![client_id, keep_token_hash],
+        )?;
+        Ok(count)
+    }
+
     /// Registra una solicitud de crédito enviada desde la PWA del cliente.
     pub fn create_request(&self, req: &NewLoanRequest) -> Result<i64, StorageError> {
         self.conn.execute(

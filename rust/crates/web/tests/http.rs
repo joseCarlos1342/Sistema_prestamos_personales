@@ -6694,7 +6694,10 @@ async fn client_portal_payment_proof_upload_duplicate_detection_and_one_tap_appr
     .await;
     assert_eq!(gate_resp.status(), StatusCode::OK);
     assert_eq!(gate_resp.headers()[header::REFERRER_POLICY], "same-origin");
-    assert_eq!(gate_resp.headers()["x-robots-tag"], "noindex, nofollow");
+    assert_eq!(
+        gate_resp.headers()["x-robots-tag"],
+        "noindex, nofollow, noarchive"
+    );
 
     let manifest_body = body_text(
         send(
@@ -7109,4 +7112,244 @@ async fn client_actions_with_spaces_and_accents_redirect_without_404() {
             "Se esperaba '{expected_msg}' en {location}"
         );
     }
+}
+
+#[tokio::test]
+async fn security_hardening_robots_global_rate_limit_pin_and_image_sandbox() {
+    let mut cfg = config();
+    cfg.trusted_proxies = vec!["127.0.0.1".parse().unwrap()];
+    cfg.uploads_dir =
+        std::env::temp_dir().join(format!("loan_sec_test_{}", uuid::Uuid::new_v4().simple()));
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state.clone());
+    let admin_cookie = login_cookie(&router).await;
+
+    // 1. /robots.txt y X-Robots-Tag global (incluyendo /login).
+    let robots_resp = send(
+        &router,
+        Request::builder()
+            .uri("/robots.txt")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(robots_resp.status(), StatusCode::OK);
+    assert_eq!(
+        robots_resp.headers()["x-robots-tag"],
+        "noindex, nofollow, noarchive"
+    );
+    let robots_txt = body_text(robots_resp).await;
+    assert!(robots_txt.contains("Disallow: /"));
+
+    let login_resp = send(
+        &router,
+        Request::builder()
+            .uri("/login")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        login_resp.headers()["x-robots-tag"],
+        "noindex, nofollow, noarchive"
+    );
+
+    // Preparar cliente con crédito activo y portal activado.
+    let today = state.today();
+    let start = (today - chrono::Duration::days(10)).to_string();
+    let _ = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            &format!(
+                "nombre_cliente=Carlos+Ruiz&monto=300000&interes=5&fecha={start}&cuotas=3&frecuencia=mensual"
+            ),
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    let _ = send(
+        &router,
+        post_form(
+            "/clientes/Carlos%20Ruiz/identidad",
+            "telefono=3112224321&alias=Sur",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    let _ = send(
+        &router,
+        post_form(
+            "/clientes/Carlos%20Ruiz/portal/activar",
+            "",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    let token: String = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT portal_token FROM clientes WHERE nombre = 'Carlos Ruiz'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+
+    // 2. Cambio de PIN exige código actual y revoca otras sesiones activas.
+    let extract_portal_cookie = |resp: &axum::response::Response| -> String {
+        resp.headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .find_map(|v| {
+                let s = v.to_str().ok()?;
+                s.starts_with("portal_session=")
+                    .then(|| s.split(';').next().unwrap().to_string())
+            })
+            .unwrap()
+    };
+    let s1 = extract_portal_cookie(
+        &send(
+            &router,
+            post_form(&format!("/p/{token}/verificar"), "codigo=4321", None),
+        )
+        .await,
+    );
+    let s2 = extract_portal_cookie(
+        &send(
+            &router,
+            post_form(&format!("/p/{token}/verificar"), "codigo=4321", None),
+        )
+        .await,
+    );
+
+    // Código actual incorrecto es rechazado.
+    let bad_pin = send(
+        &router,
+        post_form(
+            &format!("/p/{token}/pin"),
+            "codigo_actual=0000&pin=2468&confirmar_pin=2468",
+            Some(&s1),
+        ),
+    )
+    .await;
+    assert!(
+        bad_pin.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("error=")
+    );
+
+    // Código actual correcto guarda PIN y revoca s2 manteniendo s1 viva.
+    let ok_pin = send(
+        &router,
+        post_form(
+            &format!("/p/{token}/pin"),
+            "codigo_actual=4321&pin=2468&confirmar_pin=2468",
+            Some(&s1),
+        ),
+    )
+    .await;
+    assert!(
+        ok_pin.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("ok=")
+    );
+    let s1_home =
+        body_text(send(&router, get_with_cookie(&format!("/p/{token}"), &s1)).await).await;
+    assert!(s1_home.contains("Mi cuenta"));
+    let s2_home =
+        body_text(send(&router, get_with_cookie(&format!("/p/{token}"), &s2)).await).await;
+    assert!(
+        s2_home.contains("Ingresa tu PIN") || s2_home.contains("codigo"),
+        "s2 debía haber sido revocada al cambiar PIN"
+    );
+
+    // 3. Rate limit global por cliente bloquea fuerza bruta incluso rotando 16 IPs distintas.
+    for i in 1..=16u8 {
+        let mut req = post_form(&format!("/p/{token}/verificar"), "codigo=9999", None);
+        req.headers_mut().insert(
+            header::HeaderName::from_static("x-forwarded-for"),
+            axum::http::HeaderValue::from_str(&format!("198.51.100.{i}")).unwrap(),
+        );
+        let resp = send(&router, req).await;
+        let loc = resp.headers()[header::LOCATION].to_str().unwrap();
+        if i <= 15 {
+            assert!(
+                loc.contains("no+coincide"),
+                "Intento {i} debía fallar por código, loc={loc}"
+            );
+        } else {
+            assert!(
+                loc.contains("Demasiados+intentos"),
+                "Intento 16 debía disparar límite global por cliente, loc={loc}"
+            );
+        }
+    }
+
+    // 4. Imagen de comprobante sirve CSP sandbox + nosniff.
+    let png_bytes: Vec<u8> = vec![
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xDE,
+    ];
+    let boundary = "----SecHardeningBoundary";
+    let mut mp_body = Vec::new();
+    for (k, v) in [("prestamo_id", "1"), ("monto", "50000"), ("canal", "Nequi")] {
+        mp_body.extend_from_slice(
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n")
+                .as_bytes(),
+        );
+    }
+    mp_body.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"comprobante\"; filename=\"pago.png\"\r\nContent-Type: image/png\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    mp_body.extend_from_slice(&png_bytes);
+    mp_body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    let upload = send(
+        &router,
+        Request::builder()
+            .method(axum::http::Method::POST)
+            .uri(format!("/p/{token}/comprobante"))
+            .header(header::HOST, "localhost")
+            .header(header::ORIGIN, "http://localhost")
+            .header(header::COOKIE, &s1)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .body(Body::from(mp_body))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(upload.status(), StatusCode::SEE_OTHER);
+
+    let img_resp = send(
+        &router,
+        get_with_cookie("/comprobantes/1/imagen", &admin_cookie),
+    )
+    .await;
+    assert_eq!(img_resp.status(), StatusCode::OK);
+    assert_eq!(
+        img_resp.headers()[header::CONTENT_SECURITY_POLICY],
+        "default-src 'none'; sandbox"
+    );
+    assert_eq!(img_resp.headers()[header::CONTENT_TYPE], "image/png");
+    assert_eq!(
+        img_resp.headers()[header::X_CONTENT_TYPE_OPTIONS],
+        "nosniff"
+    );
+
+    let _ = std::fs::remove_dir_all(&state.config.uploads_dir);
 }

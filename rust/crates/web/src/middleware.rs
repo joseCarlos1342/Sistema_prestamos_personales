@@ -208,17 +208,19 @@ pub async fn security_headers(
         |headers: &mut axum::http::HeaderMap, name: axum::http::HeaderName, value: &'static str| {
             headers.insert(name, axum::http::HeaderValue::from_static(value));
         };
-    set(
-        headers,
-        axum::http::header::CONTENT_SECURITY_POLICY,
-        "default-src 'self'; \
-         script-src 'self' https://cdn.onesignal.com; style-src 'self'; \
-         img-src 'self' data: https://onesignal.com https://cdn.onesignal.com; \
-         font-src 'self'; \
-         connect-src 'self' https://api.onesignal.com https://onesignal.com; \
-         frame-ancestors 'none'; base-uri 'self'; form-action 'self'; \
-         object-src 'none'",
-    );
+    if !headers.contains_key(axum::http::header::CONTENT_SECURITY_POLICY) {
+        set(
+            headers,
+            axum::http::header::CONTENT_SECURITY_POLICY,
+            "default-src 'self'; \
+             script-src 'self' https://cdn.onesignal.com; style-src 'self'; \
+             img-src 'self' data: https://onesignal.com https://cdn.onesignal.com; \
+             font-src 'self'; \
+             connect-src 'self' https://api.onesignal.com https://onesignal.com; \
+             frame-ancestors 'none'; base-uri 'self'; form-action 'self'; \
+             object-src 'none'",
+        );
+    }
     set(
         headers,
         axum::http::header::X_CONTENT_TYPE_OPTIONS,
@@ -234,13 +236,11 @@ pub async fn security_headers(
             "strict-origin-when-cross-origin"
         },
     );
-    if is_portal {
-        set(
-            headers,
-            axum::http::HeaderName::from_static("x-robots-tag"),
-            "noindex, nofollow",
-        );
-    }
+    set(
+        headers,
+        axum::http::HeaderName::from_static("x-robots-tag"),
+        "noindex, nofollow, noarchive",
+    );
     set(
         headers,
         axum::http::HeaderName::from_static("permissions-policy"),

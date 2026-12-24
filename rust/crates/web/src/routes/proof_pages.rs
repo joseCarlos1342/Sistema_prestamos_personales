@@ -13,7 +13,10 @@ use std::path::PathBuf;
 
 use axum::Extension;
 use axum::extract::{Form, Multipart, Path, Query, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, CONTENT_TYPE,
+    X_CONTENT_TYPE_OPTIONS,
+};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use chrono::NaiveDate;
@@ -24,6 +27,7 @@ use loan_domain::money::Money;
 use loan_storage::loan_repo::LoanRepository;
 use loan_storage::log_repo::LogRepository;
 use loan_storage::proof_repo::{AiProofAnalysis, NewPaymentProof, PaymentProof, ProofRepository};
+use loan_storage::user_repo::UserRepository;
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::json;
@@ -42,6 +46,9 @@ use crate::vision::{
 };
 
 const MAX_PENDING_PROOFS_PER_LOAN: i64 = 3;
+const PORTAL_UPLOAD_ENDPOINT: &str = "portal_upload_proof";
+const PORTAL_UPLOAD_MAX_PER_HOUR: i64 = 6;
+const PORTAL_UPLOAD_WINDOW_SECS: f64 = 3600.0;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct ProofsQuery {
@@ -295,6 +302,20 @@ pub async fn portal_upload_proof(
                         .into(),
                 )));
             }
+            let upload_key = format!("portal_upload:{client_id}");
+            let now_epoch = now.and_utc().timestamp() as f64;
+            let upload_attempts = UserRepository::new(conn).record_rate_event(
+                &upload_key,
+                PORTAL_UPLOAD_ENDPOINT,
+                now_epoch,
+                now_epoch - PORTAL_UPLOAD_WINDOW_SECS,
+            )?;
+            if upload_attempts > PORTAL_UPLOAD_MAX_PER_HOUR {
+                return Err(WebError::App(loan_app::AppError::Business(
+                    "Has enviado demasiados comprobantes en la última hora. Espera un momento."
+                        .into(),
+                )));
+            }
 
             // Persistimos la imagen en disco antes de registrar la fila.
             write_proof_file(&uploads_dir, &filename, &bytes)?;
@@ -384,7 +405,11 @@ pub async fn portal_upload_proof(
     };
     let amount_fmt = format_amount(declared_amount.value());
 
-    if let Some(api_key) = state.config.vision_api_key.clone() {
+    // Si ya es duplicado exacto (SHA-256), no gastamos créditos de IA y
+    // alertamos de inmediato al administrador.
+    if dup_hash.is_none()
+        && let Some(api_key) = state.config.vision_api_key.clone()
+    {
         let state_bg = state.clone();
         let api_base = state.config.vision_api_base.clone();
         let model = state.config.vision_model.clone();
@@ -662,9 +687,18 @@ pub async fn serve_image(
 
     let mut response = (StatusCode::OK, bytes).into_response();
     let headers = response.headers_mut();
-    if let Ok(ct) = HeaderValue::from_str(&proof.image_mime) {
-        headers.insert(CONTENT_TYPE, ct);
-    }
+    let safe_mime: &'static str = match proof.image_mime.as_str() {
+        "image/jpeg" => "image/jpeg",
+        "image/png" => "image/png",
+        "image/webp" => "image/webp",
+        _ => "application/octet-stream",
+    };
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static(safe_mime));
+    headers.insert(CONTENT_DISPOSITION, HeaderValue::from_static("inline"));
+    headers.insert(
+        CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'; sandbox"),
+    );
     headers.insert(CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     Ok(response)

@@ -17,6 +17,7 @@ use serde_json::json;
 /// Rutas PWA (públicas).
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .route("/robots.txt", get(robots))
         .route("/manifest.webmanifest", get(manifest))
         .route("/sw.js", get(service_worker))
         .route(
@@ -24,6 +25,16 @@ pub fn routes() -> Router<AppState> {
             get(onesignal_worker),
         )
         .route("/offline", get(offline))
+}
+
+/// GET /robots.txt — impide la indexación del dominio por buscadores.
+pub async fn robots() -> Response {
+    let mut response = asset("text/plain; charset=utf-8", "User-agent: *\nDisallow: /\n");
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("public, max-age=3600"),
+    );
+    response
 }
 
 fn asset(content_type: &'static str, body: &'static str) -> Response {
