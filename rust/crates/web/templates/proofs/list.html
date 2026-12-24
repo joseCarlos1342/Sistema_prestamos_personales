@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Comprobantes de pago{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <h1>Comprobantes de pago</h1>
+    <p class="page-head__meta">
+      Capturas subidas por tus clientes desde su PWA, con verificación antifraude y confirmación en un toque.
+    </p>
+  </div>
+  <div class="form-actions">
+    <a class="button button--{{ 'primary' if estado == 'pendiente' else 'secondary' }}" href="/comprobantes?estado=pendiente">
+      Pendientes ({{ pending_count }})
+    </a>
+    <a class="button button--{{ 'primary' if estado == '' else 'secondary' }}" href="/comprobantes">
+      Todos
+    </a>
+    <a class="button button--{{ 'primary' if estado == 'aprobado' else 'secondary' }}" href="/comprobantes?estado=aprobado">
+      Aprobados
+    </a>
+    <a class="button button--{{ 'primary' if estado == 'rechazado' else 'secondary' }}" href="/comprobantes?estado=rechazado">
+      Rechazados
+    </a>
+  </div>
+</div>
+
+<div class="stack">
+  {% if ok %}
+  <div class="alert alert--success" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+  {% if not ai_configured %}
+  <div class="alert alert--info" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-info"/></svg>
+    <span>La detección automática de duplicados está activa. Para activar la lectura y validación forense con IA agrega <code>SUBQ_API_KEY</code> (o <code>GEMINI_API_KEY</code>) en el entorno del servidor.</span>
+  </div>
+  {% endif %}
+
+  {% if proofs %}
+  {% for p in proofs %}
+  <article class="panel proof-card">
+    <div class="panel__head">
+      <div>
+        <h2>
+          Comprobante #{{ p.id }} ·
+          <a href="/clientes/{{ p.client_name | urlpath }}">{{ p.client_name }}</a>
+        </h2>
+        <p class="text-muted">
+          <a href="/prestamos/{{ p.loan_id }}">Crédito #{{ p.loan_id }}</a> ·
+          Subido el {{ p.created_at }} · {{ p.channel }}
+          {% if p.client_phone %} · <span class="mono">{{ p.client_phone }}</span>{% endif %}
+        </p>
+      </div>
+      <div class="cell-actions">
+        {% if p.ai_status == 'verificado' %}
+        <span class="badge badge--success">IA Verificado{% if p.ai_confidence %} {{ p.ai_confidence }}%{% endif %}</span>
+        {% elif p.ai_status == 'rechazado_ia' %}
+        <span class="badge badge--danger">IA Alerta crítica</span>
+        {% elif p.ai_status == 'dudoso' %}
+        <span class="badge badge--warning">IA Revisar{% if p.ai_confidence %} {{ p.ai_confidence }}%{% endif %}</span>
+        {% elif p.ai_status == 'error' %}
+        <span class="badge badge--warning">IA sin respuesta</span>
+        {% else %}
+        <span class="badge badge--info">Revisión manual</span>
+        {% endif %}
+
+        {% if p.status == 'pendiente' %}
+        <span class="badge badge--warning">Pendiente</span>
+        {% elif p.status == 'aprobado' %}
+        <span class="badge badge--success">Aprobado</span>
+        {% else %}
+        <span class="badge badge--danger">Rechazado</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="proof-layout">
+      <div class="proof-media">
+        <button type="button" class="proof-thumb-btn" data-dialog-open="proof-dialog-{{ p.id }}"
+                aria-label="Ampliar captura del comprobante #{{ p.id }}">
+          <img class="proof-thumb" src="/comprobantes/{{ p.id }}/imagen"
+               alt="Captura de pago #{{ p.id }} de {{ p.client_name }}" loading="lazy">
+          <span class="proof-thumb__hint">Tocar para ampliar</span>
+        </button>
+      </div>
+
+      <div class="proof-details stack">
+        <dl class="detail-list">
+          <div><dt>Monto declarado</dt><dd><strong>${{ p.declared_amount | money }}</strong></dd></div>
+          <div><dt>Fecha declarada</dt><dd class="mono">{{ p.declared_date }}</dd></div>
+          {% if p.declared_reference %}
+          <div><dt>Referencia declarada</dt><dd class="mono">{{ p.declared_reference }}</dd></div>
+          {% endif %}
+          {% if p.ai_amount %}
+          <div><dt>Monto leído por IA</dt><dd><strong>${{ p.ai_amount | money }}</strong></dd></div>
+          {% endif %}
+          {% if p.ai_date %}
+          <div><dt>Fecha leída por IA</dt><dd class="mono">{{ p.ai_date }}</dd></div>
+          {% endif %}
+          {% if p.ai_bank %}
+          <div><dt>Banco / App</dt><dd>{{ p.ai_bank }}</dd></div>
+          {% endif %}
+          {% if p.ai_reference %}
+          <div><dt>Referencia IA</dt><dd class="mono">{{ p.ai_reference }}</dd></div>
+          {% endif %}
+          {% if p.ai_sender %}
+          <div><dt>Remitente</dt><dd>{{ p.ai_sender }}</dd></div>
+          {% endif %}
+          {% if p.ai_recipient %}
+          <div><dt>Destinatario</dt><dd>{{ p.ai_recipient }}</dd></div>
+          {% endif %}
+          {% if p.created_payment_id %}
+          <div><dt>Abono registrado</dt><dd><a href="/prestamos/{{ p.loan_id }}">#{{ p.created_payment_id }} en crédito #{{ p.loan_id }}</a></dd></div>
+          {% endif %}
+          {% if p.admin_notes %}
+          <div><dt>Nota</dt><dd>{{ p.admin_notes }}</dd></div>
+          {% endif %}
+        </dl>
+
+        {% if p.ai_summary %}
+        <p class="text-muted">{{ p.ai_summary }}</p>
+        {% endif %}
+
+        {% if p.ai_alerts %}
+        <div class="alert alert--danger proof-alerts" role="alert">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+          <div>
+            <strong>Alertas detectadas:</strong>
+            <ul>
+              {% for alert in p.ai_alerts %}
+              <li>{{ alert }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if p.status == 'pendiente' and is_admin %}
+    <div class="request-actions stack">
+      <form class="form" method="post" action="/comprobantes/{{ p.id }}/aprobar">
+        <div class="form-row">
+          <div class="field">
+            <label class="field__label" for="ap-monto-{{ p.id }}">Monto a abonar</label>
+            <input class="input num" id="ap-monto-{{ p.id }}" name="monto" type="text"
+                   inputmode="decimal" required value="{{ p.prefill_amount }}">
+          </div>
+          <div class="field">
+            <label class="field__label" for="ap-fecha-{{ p.id }}">Fecha del abono</label>
+            <input class="input" id="ap-fecha-{{ p.id }}" name="fecha" type="date"
+                   required value="{{ p.declared_date }}">
+          </div>
+          <div class="field">
+            <label class="field__label" for="ap-nota-{{ p.id }}">Nota opcional</label>
+            <input class="input" id="ap-nota-{{ p.id }}" name="notas_admin" type="text"
+                   maxlength="200" placeholder="Ej. Confirmado en Nequi">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="button button--primary" type="submit">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+            <span>Confirmar y registrar abono</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="form-actions">
+        {% if ai_configured %}
+        <form class="inline-form" method="post" action="/comprobantes/{{ p.id }}/analizar">
+          <button class="button button--secondary button--small" type="submit">Re-analizar con IA</button>
+        </form>
+        {% endif %}
+        <details class="inline-reject">
+          <summary class="button button--danger button--small">Rechazar comprobante</summary>
+          <form class="form portal-request-form" method="post" action="/comprobantes/{{ p.id }}/rechazar">
+            <div class="field">
+              <label class="field__label" for="rej-nota-{{ p.id }}">Motivo visible para el cliente</label>
+              <input class="input" id="rej-nota-{{ p.id }}" name="notas_admin" type="text"
+                     maxlength="240" placeholder="Ej. Captura borrosa o transferencia aún pendiente">
+            </div>
+            <button class="button button--danger button--small" type="submit">Confirmar rechazo</button>
+          </form>
+        </details>
+      </div>
+    </div>
+    {% endif %}
+  </article>
+
+  <dialog id="proof-dialog-{{ p.id }}" class="sheet-dialog proof-lightbox" aria-labelledby="proof-dialog-title-{{ p.id }}">
+    <div class="sheet-dialog__head">
+      <div>
+        <h2 id="proof-dialog-title-{{ p.id }}">Comprobante #{{ p.id }} · {{ p.client_name }}</h2>
+        <p class="sheet-dialog__sub">${{ p.declared_amount | money }} · {{ p.declared_date }} · {{ p.channel }}</p>
+      </div>
+      <button type="button" class="icon-link" data-dialog-close aria-label="Cerrar imagen">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-x"/></svg>
+      </button>
+    </div>
+    <div class="sheet-dialog__body proof-lightbox__body">
+      <img class="proof-lightbox__img" src="/comprobantes/{{ p.id }}/imagen"
+           alt="Imagen completa del comprobante #{{ p.id }}">
+    </div>
+  </dialog>
+  {% endfor %}
+  {% else %}
+  <div class="panel">
+    <div class="empty-state">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+      <p>No hay comprobantes en esta vista.</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

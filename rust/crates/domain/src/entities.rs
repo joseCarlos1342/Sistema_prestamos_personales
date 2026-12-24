@@ -341,12 +341,7 @@ pub struct Client {
 impl Client {
     /// Nivel de confianza derivado del puntaje crediticio.
     pub fn confidence_level(&self) -> &'static str {
-        match self.credit_score {
-            s if s >= 800 => "Excelente",
-            s if s >= 600 => "Bueno",
-            s if s >= 400 => "Regular",
-            _ => "Bajo",
-        }
+        crate::scoring::ScoreBand::from_score(self.credit_score).label()
     }
 }
 
@@ -568,6 +563,6 @@ mod tests {
         client.credit_score = 450;
         assert_eq!(client.confidence_level(), "Regular");
         client.credit_score = 100;
-        assert_eq!(client.confidence_level(), "Bajo");
+        assert_eq!(client.confidence_level(), "Restringido");
     }
 }

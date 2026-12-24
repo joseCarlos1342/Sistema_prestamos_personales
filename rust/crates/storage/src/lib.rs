@@ -13,6 +13,8 @@ pub mod log_repo;
 pub mod mappers;
 pub mod notification_repo;
 pub mod payment_repo;
+pub mod portal_repo;
+pub mod proof_repo;
 pub mod user_repo;
 
 pub use db::{AppliedMigration, Database};

@@ -1,0 +1,701 @@
+{% extends "portal/base.html" %}
+{% block title %}Mi Crédito · {{ first_name }}{% endblock %}
+{% block body_class %} portal-body--app{% endblock %}
+{% block header_title %}Hola, {{ first_name }}{% endblock %}
+{% block subtitle %}{{ client_name }}{% endblock %}
+
+{% block content %}
+<div class="portal-views" data-portal-tabs data-initial-tab="{{ active_tab or 'inicio' }}">
+  {% if ok %}
+  <div class="alert alert--success portal-toast" role="status" aria-live="polite">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert--danger portal-toast" role="alert" aria-live="assertive">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  {# ======================== PESTAÑA 1: INICIO ======================== #}
+  <section id="panel-inicio" class="portal-panel" role="tabpanel" aria-labelledby="tab-inicio"
+           data-portal-panel="inicio" {% if active_tab != 'inicio' %}hidden{% endif %}>
+    <article class="portal-hero" aria-labelledby="hero-balance-label">
+      <div class="portal-hero__top">
+        <span class="portal-hero__label" id="hero-balance-label">Saldo pendiente hoy</span>
+        {% if max_overdue_days > 0 %}
+        <span class="portal-pill portal-pill--danger">
+          <svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+          <span>{{ max_overdue_days }} d en mora</span>
+        </span>
+        {% elif loans %}
+        <span class="portal-pill portal-pill--success">
+          <svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+          <span>Al día</span>
+        </span>
+        {% else %}
+        <span class="portal-pill portal-pill--success">Sin deuda</span>
+        {% endif %}
+      </div>
+
+      <p class="portal-hero__amount num">${{ total_pending | money }}</p>
+      <p class="portal-hero__meta">
+        {% if loans %}
+          {{ loans | length }} {{ 'crédito activo' if (loans | length) == 1 else 'créditos activos' }}
+          {% if next_due_date %} · Vence <strong class="mono">{{ next_due_date }}</strong>{% endif %}
+        {% else %}
+          Estás al día · No tienes créditos activos
+        {% endif %}
+      </p>
+
+      {% if loans %}
+      <div class="portal-hero__actions">
+        <button type="button" class="portal-action-btn portal-action-btn--primary"
+                data-dialog-open="proof-sheet" data-proof-loan="{{ loans[0].id }}">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+          <span>Reportar pago</span>
+        </button>
+        {% if loans | length == 1 and loans[0].schedule %}
+        <button type="button" class="portal-action-btn portal-action-btn--ghost"
+                data-dialog-open="schedule-dialog-{{ loans[0].id }}">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg>
+          <span>Ver cuotas</span>
+        </button>
+        {% else %}
+        <button type="button" class="portal-action-btn portal-action-btn--ghost"
+                data-portal-go="creditos">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-portfolio"/></svg>
+          <span>Mis créditos</span>
+        </button>
+        {% endif %}
+      </div>
+      {% elif credit_limit and credit_limit.eligible and not has_pending_request %}
+      <div class="portal-hero__actions">
+        <button type="button" class="portal-action-btn portal-action-btn--primary"
+                data-dialog-open="request-sheet">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+          <span>Solicitar préstamo</span>
+        </button>
+      </div>
+      {% endif %}
+    </article>
+
+    {% if max_overdue_days > 0 %}
+    <div class="alert alert--danger" role="status">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+      <span>Tienes un pago vencido. Sube tu comprobante en <strong>Reportar pago</strong> para ponerte al día.</span>
+    </div>
+    {% endif %}
+
+    {% if pending_proofs_count > 0 %}
+    <button type="button" class="portal-banner-btn" data-portal-go="creditos">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-clock"/></svg>
+      <span>Tienes {{ pending_proofs_count }} {{ 'comprobante en revisión' if pending_proofs_count == 1 else 'comprobantes en revisión' }}</span>
+      <svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
+    </button>
+    {% endif %}
+
+    {% if has_pending_request %}
+    <button type="button" class="portal-banner-btn" data-portal-go="cupo">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-clock"/></svg>
+      <span>Tu solicitud de crédito está en revisión</span>
+      <svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
+    </button>
+    {% endif %}
+
+    <div class="portal-glance" aria-label="Resumen rápido">
+      {% if score_breakdown %}
+      <button type="button" class="portal-tile" data-portal-go="cupo">
+        <span class="portal-tile__label">Mi puntaje</span>
+        <span class="portal-tile__value num">{{ score_breakdown.score }}<small>/1000</small></span>
+        <span class="badge badge--{{ 'success' if score_breakdown.score >= 800 else ('info' if score_breakdown.score >= 650 else ('warning' if score_breakdown.score >= 450 else 'danger')) }}">
+          {{ score_breakdown.band }}
+        </span>
+      </button>
+      {% endif %}
+
+      {% if credit_limit %}
+      <button type="button" class="portal-tile" data-portal-go="cupo">
+        <span class="portal-tile__label">Cupo disponible</span>
+        <span class="portal-tile__value num">${{ credit_limit.suggested | money }}</span>
+        {% if credit_limit.eligible %}
+        <span class="badge badge--success">Disponible</span>
+        {% else %}
+        <span class="badge badge--warning">No disponible</span>
+        {% endif %}
+      </button>
+      {% endif %}
+    </div>
+
+    {% if loans %}
+    <div class="portal-section-head">
+      <h2>Próximo crédito</h2>
+      <button type="button" class="portal-text-btn" data-portal-go="creditos">Ver todos</button>
+    </div>
+    {% set first_loan = loans[0] %}
+    <article class="panel portal-compact-loan">
+      <div class="portal-compact-loan__top">
+        <div>
+          <strong>Crédito #{{ first_loan.id }}</strong>
+          <p class="text-muted">
+            {% if first_loan.schedule %}{{ first_loan.schedule.paid }} de {{ first_loan.schedule.count }} cuotas pagadas{% else %}{{ first_loan.frequency }}{% endif %}
+          </p>
+        </div>
+        <span class="portal-compact-loan__amt num">${{ first_loan.total_pending | money }}</span>
+      </div>
+      {% if first_loan.schedule %}
+      {% set pct0 = ((first_loan.schedule.paid / first_loan.schedule.count) * 100) | round(0) %}
+      <svg class="schedule-progress" viewBox="0 0 100 6" preserveAspectRatio="none"
+           role="img" aria-label="{{ first_loan.schedule.paid }} de {{ first_loan.schedule.count }} cuotas pagadas">
+        <rect class="schedule-progress__track" x="0" y="0" width="100" height="6" rx="3"/>
+        <rect class="schedule-progress__fill" x="0" y="0" width="{{ pct0 }}" height="6" rx="3"/>
+      </svg>
+      {% endif %}
+    </article>
+    {% endif %}
+  </section>
+
+  {# ======================== PESTAÑA 2: CRÉDITOS ======================== #}
+  <section id="panel-creditos" class="portal-panel" role="tabpanel" aria-labelledby="tab-creditos"
+           data-portal-panel="creditos" {% if active_tab != 'creditos' %}hidden{% endif %}>
+    <div class="portal-section-head">
+      <h1 class="portal-view-title">Tus créditos activos</h1>
+      {% if loans %}
+      <span class="badge badge--info">{{ loans | length }}</span>
+      {% endif %}
+    </div>
+
+    {% if loans %}
+    {% for loan in loans %}
+    <article class="panel portal-loan-card">
+      <div class="portal-loan-card__head">
+        <div>
+          <h2>Crédito #{{ loan.id }}</h2>
+          <p class="text-muted">{{ loan.frequency }} · Vence {{ loan.due_date or "—" }}</p>
+        </div>
+        {% if loan.late_positive %}
+        <span class="badge badge--danger">{{ loan.days_overdue }} d mora</span>
+        {% else %}
+        <span class="badge badge--success">Al día</span>
+        {% endif %}
+      </div>
+
+      <div class="portal-loan-card__total">
+        <span class="text-muted">Total pendiente hoy</span>
+        <strong class="num">${{ loan.total_pending | money }}</strong>
+      </div>
+
+      <dl class="portal-mini-stats">
+        <div><dt>Capital</dt><dd class="num">${{ loan.capital_pending | money }}</dd></div>
+        <div><dt>Interés</dt><dd class="num">${{ loan.interest_pending | money }}</dd></div>
+        {% if loan.late_positive %}
+        <div><dt>Mora</dt><dd class="num text-danger">${{ loan.late_interest | money }}</dd></div>
+        {% else %}
+        <div><dt>Abonado</dt><dd class="num text-success">${{ loan.paid_total | money }}</dd></div>
+        {% endif %}
+      </dl>
+
+      {% if loan.schedule %}
+      {% set sched_pct = ((loan.schedule.paid / loan.schedule.count) * 100) | round(0) %}
+      <div class="portal-loan-card__progress">
+        <div class="portal-loan-card__progress-meta">
+          <span>Cuotas</span>
+          <strong>{{ loan.schedule.paid }}/{{ loan.schedule.count }} pagadas</strong>
+        </div>
+        <svg class="schedule-progress" viewBox="0 0 100 6" preserveAspectRatio="none"
+             role="img" aria-label="{{ loan.schedule.paid }} de {{ loan.schedule.count }} cuotas pagadas">
+          <rect class="schedule-progress__track" x="0" y="0" width="100" height="6" rx="3"/>
+          <rect class="schedule-progress__fill" x="0" y="0" width="{{ sched_pct }}" height="6" rx="3"/>
+        </svg>
+      </div>
+      {% endif %}
+
+      <div class="portal-loan-card__actions">
+        {% if loan.schedule %}
+        <button type="button" class="button button--secondary"
+                data-dialog-open="schedule-dialog-{{ loan.id }}"
+                aria-haspopup="dialog" aria-controls="schedule-dialog-{{ loan.id }}">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg>
+          <span>Ver cuotas</span>
+        </button>
+        {% endif %}
+        <button type="button" class="button button--primary"
+                data-dialog-open="proof-sheet" data-proof-loan="{{ loan.id }}"
+                aria-haspopup="dialog" aria-controls="proof-sheet">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cash"/></svg>
+          <span>Reportar pago</span>
+        </button>
+      </div>
+
+      <details class="portal-disclosure">
+        <summary>
+          <span>Condiciones y abonos ({{ loan.payments | length }})</span>
+          <svg class="icon icon--sm portal-disclosure__chev" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
+        </summary>
+        <div class="portal-disclosure__body stack">
+          <dl class="detail-list">
+            <div><dt>Capital original</dt><dd class="num">${{ loan.principal | money }}</dd></div>
+            <div><dt>Tasa mensual</dt><dd>{{ loan.rate_percent }} %</dd></div>
+            <div><dt>Otorgado el</dt><dd class="mono">{{ loan.start_date }}</dd></div>
+            <div><dt>Total abonado</dt><dd class="num text-success">${{ loan.paid_total | money }}</dd></div>
+          </dl>
+          {% if loan.payments %}
+          <div class="table-wrapper" tabindex="0">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th class="num">Total</th>
+                  <th class="num">Capital</th>
+                  <th class="num">Interés</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in loan.payments %}
+                <tr>
+                  <td class="mono">{{ p.date }}</td>
+                  <td class="num"><strong>${{ p.amount | money }}</strong></td>
+                  <td class="num">${{ p.capital | money }}</td>
+                  <td class="num">${{ p.interest | money }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-muted">Aún no hay abonos registrados en este crédito.</p>
+          {% endif %}
+        </div>
+      </details>
+    </article>
+    {% endfor %}
+    {% else %}
+    <div class="panel">
+      <div class="empty-state">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+        <p>¡Estás al día! No tienes créditos activos en este momento.</p>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if proofs %}
+    <section class="panel" aria-labelledby="portal-proof-history-title">
+      <div class="panel__head">
+        <h2 id="portal-proof-history-title">Tus comprobantes enviados</h2>
+      </div>
+      <ul class="list">
+        {% for pr in proofs %}
+        <li class="list__item">
+          <span class="list__main">
+            <strong>${{ pr.amount | money }}</strong> · Crédito #{{ pr.loan_id }} ({{ pr.channel }})
+          </span>
+          <span class="list__meta">
+            <span class="badge badge--{{ 'success' if pr.status == 'aprobado' else ('danger' if pr.status == 'rechazado' else 'warning') }}">
+              {{ 'Aprobado' if pr.status == 'aprobado' else ('Rechazado' if pr.status == 'rechazado' else 'En revisión') }}
+            </span>
+            <span class="mono">{{ pr.date }}</span>
+            {% if pr.admin_notes %}· {{ pr.admin_notes }}{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </section>
+
+  {# ======================== PESTAÑA 3: MI CUPO ======================== #}
+  <section id="panel-cupo" class="portal-panel" role="tabpanel" aria-labelledby="tab-cupo"
+           data-portal-panel="cupo" {% if active_tab != 'cupo' %}hidden{% endif %}>
+    <h1 class="portal-view-title">Mi cupo y puntaje</h1>
+
+    {% if credit_limit %}
+    <section class="panel portal-limit-card" aria-labelledby="portal-limit-title">
+      <div class="panel__head">
+        <h2 id="portal-limit-title">Cupo disponible</h2>
+        {% if credit_limit.eligible %}
+        <span class="badge badge--success">Disponible</span>
+        {% else %}
+        <span class="badge badge--warning">No disponible hoy</span>
+        {% endif %}
+      </div>
+
+      <p class="portal-limit-card__amount num">${{ credit_limit.suggested | money }}</p>
+      <p class="text-muted">{{ credit_limit.justification }}</p>
+
+      {% if has_pending_request %}
+      <div class="alert alert--info" role="status">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-clock"/></svg>
+        <span>Ya tienes una solicitud en revisión. Te avisaremos pronto.</span>
+      </div>
+      {% elif credit_limit.eligible %}
+      <button type="button" class="button button--primary button--block portal-cta-lg"
+              data-dialog-open="request-sheet" aria-haspopup="dialog" aria-controls="request-sheet">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg>
+        <span>Solicitar préstamo</span>
+      </button>
+      {% endif %}
+
+      {% if credit_limit.tips %}
+      <div class="limit-tips">
+        <h3>Cómo subir tu cupo</h3>
+        <ul>
+          {% for tip in credit_limit.tips %}
+          <li>{{ tip }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if score_breakdown %}
+    <section class="panel" aria-labelledby="portal-score-title">
+      <div class="panel__head">
+        <h2 id="portal-score-title">Tu puntaje crediticio</h2>
+        <span class="badge badge--{{ 'success' if score_breakdown.score >= 800 else ('info' if score_breakdown.score >= 650 else ('warning' if score_breakdown.score >= 450 else 'danger')) }}">
+          {{ score_breakdown.band }}
+        </span>
+      </div>
+
+      <p class="portal-score-num num">{{ score_breakdown.score }}<small> / 1000</small></p>
+
+      <ul class="score-factors score-factors--compact">
+        {% for factor in score_breakdown.factors %}
+        <li class="score-factor">
+          <div class="score-factor__head">
+            <span class="score-factor__name">{{ factor.label }}</span>
+            <span class="mono">{{ factor.rating_pct }} %</span>
+          </div>
+          <svg class="score-bar" viewBox="0 0 100 5" preserveAspectRatio="none" role="img" aria-label="{{ factor.label }}: {{ factor.rating_pct }} %">
+            <rect class="score-bar__track" x="0" y="0" width="100" height="5" rx="2.5"/>
+            <rect class="score-bar__fill score-bar__fill--{{ 'good' if factor.rating_pct >= 75 else ('mid' if factor.rating_pct >= 45 else 'low') }}" x="0" y="0" width="{{ factor.rating_pct }}" height="5" rx="2.5"/>
+          </svg>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <details class="portal-disclosure">
+        <summary>
+          <span>¿Cómo se calcula mi puntaje?</span>
+          <svg class="icon icon--sm portal-disclosure__chev" aria-hidden="true" focusable="false"><use href="#icon-chevron-right"/></svg>
+        </summary>
+        <div class="portal-disclosure__body">
+          <ul class="portal-factor-notes">
+            {% for factor in score_breakdown.factors %}
+            <li><strong>{{ factor.label }}:</strong> {{ factor.summary }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </details>
+    </section>
+    {% endif %}
+
+    {% if requests %}
+    <section class="panel" aria-labelledby="portal-req-history-title">
+      <div class="panel__head">
+        <h2 id="portal-req-history-title">Tus solicitudes</h2>
+      </div>
+      <ul class="list">
+        {% for req in requests %}
+        <li class="list__item">
+          <span class="list__main">
+            <strong>${{ req.amount | money }}</strong> · {{ req.installments }} cuota(s) ({{ req.frequency }})
+          </span>
+          <span class="list__meta">
+            <span class="badge badge--{{ 'success' if req.status == 'aprobada' else ('danger' if req.status == 'rechazada' else 'warning') }}">{{ req.status }}</span>
+            <span class="mono">{{ req.created_at }}</span>
+            {% if req.admin_notes %}· {{ req.admin_notes }}{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </section>
+
+  {# ======================== PESTAÑA 4: CUENTA ======================== #}
+  <section id="panel-cuenta" class="portal-panel" role="tabpanel" aria-labelledby="tab-cuenta"
+           data-portal-panel="cuenta" {% if active_tab != 'cuenta' %}hidden{% endif %}>
+    <h1 class="portal-view-title">Mi cuenta</h1>
+
+    <section class="panel portal-profile">
+      <span class="portal-avatar" aria-hidden="true">{{ initials }}</span>
+      <div>
+        <h2 class="portal-profile__name">{{ client_name }}</h2>
+        <p class="text-muted">Acceso privado verificado</p>
+      </div>
+    </section>
+
+    <section class="panel stack" aria-labelledby="pwa-install-title">
+      <h2 id="pwa-install-title">Instalar como app</h2>
+      <p class="text-muted">Guarda tu acceso en la pantalla de inicio para abrirlo como cualquier app.</p>
+      <button type="button" class="button button--primary button--block" data-pwa-install hidden>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
+        <span>Instalar en este celular</span>
+      </button>
+      <ul class="portal-install-steps">
+        <li><strong>Android (Chrome):</strong> menú ⋮ → <em>Añadir a pantalla de inicio</em>.</li>
+        <li><strong>iPhone (Safari):</strong> botón Compartir → <em>Añadir a inicio</em>.</li>
+      </ul>
+    </section>
+
+    {% if onesignal_app_id %}
+    <section class="panel stack" aria-labelledby="portal-push-title">
+      <h2 id="portal-push-title">Recordatorios de pago</h2>
+      <p id="portal-push-status" class="text-muted" role="status">
+        Recibe un aviso en tu celular antes de cada fecha de pago.
+      </p>
+      <button type="button" id="portal-push-enable" class="button button--primary button--block">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bell"/></svg>
+        <span>Activar recordatorios</span>
+      </button>
+    </section>
+    {% endif %}
+
+    <section class="panel" aria-labelledby="pin-section-title">
+      <h2 id="pin-section-title">{% if has_custom_pin %}Cambiar PIN de acceso{% else %}Crear PIN de 4 dígitos{% endif %}</h2>
+      <p class="text-muted">Opcional: úsalo en lugar de los últimos 4 dígitos de tu celular.</p>
+      <form class="form" method="post" action="/p/{{ token | urlpath }}/pin">
+        <div class="form-row">
+          <div class="field">
+            <label class="field__label" for="new-pin">Nuevo PIN</label>
+            <input class="input num portal-pin-field" id="new-pin" name="pin" type="password"
+                   inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required placeholder="••••">
+          </div>
+          <div class="field">
+            <label class="field__label" for="confirm-pin">Confirmar PIN</label>
+            <input class="input num portal-pin-field" id="confirm-pin" name="confirmar_pin" type="password"
+                   inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required placeholder="••••">
+          </div>
+        </div>
+        <button class="button button--secondary button--block" type="submit">Guardar PIN</button>
+      </form>
+    </section>
+
+    <section class="panel stack" aria-label="Preferencias y sesión">
+      <button class="button button--secondary button--block" type="button" data-theme-toggle>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+        <span>Cambiar tema claro / oscuro</span>
+      </button>
+      <form method="post" action="/p/{{ token | urlpath }}/salir">
+        <button class="button button--danger button--block" type="submit">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-power"/></svg>
+          <span>Cerrar sesión en este dispositivo</span>
+        </button>
+      </form>
+    </section>
+  </section>
+</div>
+
+{# ======================== HOJAS INFERIORES (MODALES NATIVOS) ======================== #}
+
+{% if loans %}
+<dialog id="proof-sheet" class="sheet-dialog" aria-labelledby="proof-sheet-title">
+  <div class="sheet-dialog__head">
+    <div>
+      <h2 id="proof-sheet-title">Reportar pago</h2>
+      <p class="sheet-dialog__sub">Sube la captura de tu transferencia</p>
+    </div>
+    <button type="button" class="icon-link" data-dialog-close aria-label="Cerrar formulario de pago">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-x"/></svg>
+    </button>
+  </div>
+  <div class="sheet-dialog__body">
+    <form class="form" method="post" action="/p/{{ token | urlpath }}/comprobante" enctype="multipart/form-data">
+      {% if loans | length > 1 %}
+      <div class="field">
+        <label class="field__label" for="proof-loan-select">Crédito a pagar</label>
+        <select class="select" id="proof-loan-select" name="prestamo_id" required>
+          {% for loan in loans %}
+          <option value="{{ loan.id }}">Crédito #{{ loan.id }} · Saldo ${{ loan.total_pending | money }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% else %}
+      <input type="hidden" id="proof-loan-select" name="prestamo_id" value="{{ loans[0].id }}">
+      {% endif %}
+
+      <div class="form-row">
+        <div class="field">
+          <label class="field__label" for="proof-monto">Monto pagado</label>
+          <input class="input num" id="proof-monto" name="monto" type="text"
+                 inputmode="decimal" required placeholder="Ej. 150000">
+        </div>
+        <div class="field">
+          <label class="field__label" for="proof-fecha">Fecha del pago</label>
+          <input class="input" id="proof-fecha" name="fecha" type="date" required value="{{ today }}">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label class="field__label" for="proof-canal">Medio de pago</label>
+          <select class="select" id="proof-canal" name="canal">
+            <option value="Nequi">Nequi</option>
+            <option value="Daviplata">Daviplata</option>
+            <option value="Bancolombia">Bancolombia</option>
+            <option value="Transfiya">Transfiya</option>
+            <option value="Bre-B">Bre-B</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="proof-ref">Referencia (opcional)</label>
+          <input class="input" id="proof-ref" name="referencia" type="text" maxlength="60" placeholder="Ej. M123456">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="proof-img">Captura del comprobante</label>
+        <input class="input" id="proof-img" name="comprobante" type="file"
+               accept="image/jpeg,image/png,image/webp" required>
+        <span class="field__hint">JPG, PNG o WebP · máximo 5 MB.</span>
+      </div>
+
+      <button class="button button--primary button--block portal-cta-lg" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+        <span>Enviar comprobante</span>
+      </button>
+    </form>
+  </div>
+</dialog>
+{% endif %}
+
+{% if credit_limit and credit_limit.eligible and not has_pending_request %}
+<dialog id="request-sheet" class="sheet-dialog" aria-labelledby="request-sheet-title">
+  <div class="sheet-dialog__head">
+    <div>
+      <h2 id="request-sheet-title">Solicitar préstamo</h2>
+      <p class="sheet-dialog__sub">Cupo máximo hoy: ${{ credit_limit.suggested | money }}</p>
+    </div>
+    <button type="button" class="icon-link" data-dialog-close aria-label="Cerrar solicitud">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-x"/></svg>
+    </button>
+  </div>
+  <div class="sheet-dialog__body">
+    <form class="form" method="post" action="/p/{{ token | urlpath }}/solicitar">
+      <div class="field">
+        <label class="field__label" for="req-monto">Monto a solicitar</label>
+        <input class="input num" id="req-monto" name="monto" type="number"
+               min="50000" max="{{ credit_limit.suggested | round(0) }}" step="50000"
+               required value="{{ credit_limit.suggested | round(0) }}">
+        <span class="field__hint">Múltiplos de $50.000 hasta ${{ credit_limit.suggested | money }}.</span>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label class="field__label" for="req-cuotas">Cuotas</label>
+          <input class="input num" id="req-cuotas" name="cuotas" type="number" min="1" max="24" required value="4">
+        </div>
+        <div class="field">
+          <label class="field__label" for="req-freq">Frecuencia</label>
+          <select class="select" id="req-freq" name="frecuencia">
+            <option value="mensual">Mensual</option>
+            <option value="quincenal">Quincenal</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field__label" for="req-motivo">Comentario (opcional)</label>
+        <input class="input" id="req-motivo" name="motivo" type="text" maxlength="200" placeholder="Ej. Para esta semana">
+      </div>
+      <button class="button button--primary button--block portal-cta-lg" type="submit">
+        <span>Enviar solicitud</span>
+      </button>
+    </form>
+  </div>
+</dialog>
+{% endif %}
+
+{% for loan in loans %}
+{% if loan.schedule %}
+{% set sched_pct = ((loan.schedule.paid / loan.schedule.count) * 100) | round(0) %}
+<dialog id="schedule-dialog-{{ loan.id }}" class="sheet-dialog" aria-labelledby="schedule-title-{{ loan.id }}">
+  <div class="sheet-dialog__head">
+    <div>
+      <h2 id="schedule-title-{{ loan.id }}">Tabla de cuotas · Crédito #{{ loan.id }}</h2>
+      <p class="sheet-dialog__sub">Capital constante · {{ loan.frequency }}</p>
+    </div>
+    <button type="button" class="icon-link" data-dialog-close aria-label="Cerrar tabla de cuotas">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-x"/></svg>
+    </button>
+  </div>
+  <div class="sheet-dialog__body">
+    <div class="schedule-summary">
+      <div class="schedule-summary__stat"><span class="schedule-summary__num schedule-summary__num--paid">{{ loan.schedule.paid }}</span><span>Pagadas</span></div>
+      <div class="schedule-summary__stat"><span class="schedule-summary__num schedule-summary__num--partial">{{ loan.schedule.partial }}</span><span>Parciales</span></div>
+      <div class="schedule-summary__stat"><span class="schedule-summary__num">{{ loan.schedule.pending }}</span><span>Pendientes</span></div>
+    </div>
+    <svg class="schedule-progress" viewBox="0 0 100 6" preserveAspectRatio="none"
+         role="img" aria-label="{{ loan.schedule.paid }} de {{ loan.schedule.count }} cuotas pagadas">
+      <rect class="schedule-progress__track" x="0" y="0" width="100" height="6" rx="3"/>
+      <rect class="schedule-progress__fill" x="0" y="0" width="{{ sched_pct }}" height="6" rx="3"/>
+    </svg>
+    <ol class="schedule-list">
+      {% for row in loan.schedule.rows %}
+      <li class="schedule-item schedule-item--{{ row.state }}">
+        <div class="schedule-item__head">
+          <span class="schedule-item__num">Cuota {{ row.number }}/{{ loan.schedule.count }}</span>
+          <span class="schedule-item__date mono">{{ row.date }}</span>
+          <span class="badge badge--{{ 'success' if row.state == 'pagada' else ('warning' if row.state == 'parcial' else 'info') }}">{{ row.state }}</span>
+        </div>
+        <dl class="schedule-item__grid">
+          <div><dt>Capital</dt><dd>${{ row.capital | money }}</dd></div>
+          <div><dt>Interés</dt><dd>${{ row.interest | money }}</dd></div>
+          <div><dt>Cuota</dt><dd class="schedule-item__total">${{ row.total | money }}</dd></div>
+          <div><dt>Saldo después</dt><dd>${{ row.balance | money }}</dd></div>
+        </dl>
+        {% if row.state == 'parcial' %}
+        <p class="schedule-item__note">Abonado ${{ row.covered | money }} de ${{ row.total | money }}</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  <dl class="sheet-dialog__foot">
+    <div><dt>Capital</dt><dd>${{ loan.schedule.total_capital | money }}</dd></div>
+    <div><dt>Interés</dt><dd>${{ loan.schedule.total_interest | money }}</dd></div>
+    <div><dt>Total plan</dt><dd>${{ loan.schedule.total | money }}</dd></div>
+  </dl>
+</dialog>
+{% endif %}
+{% endfor %}
+{% endblock %}
+
+{% block bottom_nav %}
+<nav class="portal-tabbar" aria-label="Navegación de Mi Crédito">
+  <div class="portal-tabbar__list" role="tablist">
+    <button type="button" id="tab-inicio" class="portal-tab" role="tab"
+            aria-controls="panel-inicio" aria-selected="{{ 'true' if active_tab == 'inicio' else 'false' }}"
+            tabindex="{{ '0' if active_tab == 'inicio' else '-1' }}" data-portal-tab="inicio">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg>
+      <span>Inicio</span>
+    </button>
+    <button type="button" id="tab-creditos" class="portal-tab" role="tab"
+            aria-controls="panel-creditos" aria-selected="{{ 'true' if active_tab == 'creditos' else 'false' }}"
+            tabindex="{{ '0' if active_tab == 'creditos' else '-1' }}" data-portal-tab="creditos">
+      <span class="portal-tab__icon-wrap">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-portfolio"/></svg>
+        {% if max_overdue_days > 0 or pending_proofs_count > 0 %}<span class="portal-tab__dot" aria-hidden="true"></span>{% endif %}
+      </span>
+      <span>Créditos</span>
+    </button>
+    <button type="button" id="tab-cupo" class="portal-tab" role="tab"
+            aria-controls="panel-cupo" aria-selected="{{ 'true' if active_tab == 'cupo' else 'false' }}"
+            tabindex="{{ '0' if active_tab == 'cupo' else '-1' }}" data-portal-tab="cupo">
+      <span class="portal-tab__icon-wrap">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"/></svg>
+        {% if credit_limit and credit_limit.eligible and not has_pending_request %}<span class="portal-tab__dot portal-tab__dot--ok" aria-hidden="true"></span>{% endif %}
+      </span>
+      <span>Mi cupo</span>
+    </button>
+    <button type="button" id="tab-cuenta" class="portal-tab" role="tab"
+            aria-controls="panel-cuenta" aria-selected="{{ 'true' if active_tab == 'cuenta' else 'false' }}"
+            tabindex="{{ '0' if active_tab == 'cuenta' else '-1' }}" data-portal-tab="cuenta">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-shield"/></svg>
+      <span>Cuenta</span>
+    </button>
+  </div>
+</nav>
+{% endblock %}

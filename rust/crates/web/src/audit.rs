@@ -28,6 +28,8 @@ pub mod actions {
     pub const PASSKEY_REMOVED: &str = "passkey_removed";
     pub const PASSKEY_UNLOCK_SUCCESS: &str = "passkey_unlock_success";
     pub const PASSKEY_UNLOCK_FAILED: &str = "passkey_unlock_failed";
+    pub const PORTAL_VERIFY_SUCCESS: &str = "portal_verify_success";
+    pub const PORTAL_VERIFY_FAILED: &str = "portal_verify_failed";
 }
 
 /// Registra un evento de seguridad (mejor esfuerzo, nunca propaga el error).

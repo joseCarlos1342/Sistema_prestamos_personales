@@ -27,6 +27,12 @@
         serviceWorkerPath: "/push/onesignal/OneSignalSDKWorker.js",
         serviceWorkerParam: { scope: "/push/onesignal/" },
       });
+      // Marca este dispositivo como administrador para aislarlo de los clientes PWA.
+      try {
+        OneSignal.User.addTag("role", "admin");
+      } catch {
+        /* etiqueta diferida hasta suscripción */
+      }
     } catch (error) {
       console.error("OneSignal no pudo inicializar:", error);
     }

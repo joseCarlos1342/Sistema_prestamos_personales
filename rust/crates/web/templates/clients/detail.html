@@ -166,6 +166,17 @@
             <span>Recalcular automáticamente</span>
           </button>
         </form>
+        {% if is_admin %}
+        <hr>
+        <form method="post" action="/clientes/{{ name | urlpath }}/tope" class="form">
+          <div class="field">
+            <label class="field__label" for="client-cap">Tope personalizado de cupo (vacío = global)</label>
+            <input class="input num" id="client-cap" name="tope" type="number" min="0" step="50000"
+                   placeholder="Usar tope global" value="{{ cap_override or '' }}">
+          </div>
+          <button class="button button--secondary button--block" type="submit">Guardar tope del cliente</button>
+        </form>
+        {% endif %}
       </div>
     </section>
 
@@ -174,10 +185,70 @@
       <section class="panel" aria-labelledby="limit-title">
         <div class="panel__head">
           <h2 id="limit-title">Límite de crédito sugerido</h2>
-          <span class="badge badge--info">Confianza {{ credit_limit.confidence }} %</span>
+          {% if credit_limit.eligible %}
+          <span class="badge badge--success">Apto · {{ credit_limit.multiplier }}×</span>
+          {% else %}
+          <span class="badge badge--danger">Bloqueado</span>
+          {% endif %}
         </div>
         <p class="kpi__value kpi__value--lg">${{ credit_limit.suggested | money }}</p>
         <p class="text-muted">{{ credit_limit.justification }}</p>
+        {% if credit_limit.limited_by_liquidity %}
+        <p class="field__hint">Cupo personal: <strong>${{ credit_limit.personal_available | money }}</strong> (acotado por liquidez disponible en caja).</p>
+        {% endif %}
+        <dl class="detail-list limit-meta">
+          <div><dt>Base demostrada</dt><dd>${{ credit_limit.proven_baseline | money }}</dd></div>
+          <div><dt>Techo total aprobado</dt><dd>${{ credit_limit.total_ceiling | money }}</dd></div>
+          <div><dt>Capital pendiente real</dt><dd>${{ credit_limit.active_debt | money }}</dd></div>
+          <div><dt>Confianza</dt><dd>{{ credit_limit.confidence }} %</dd></div>
+        </dl>
+        {% if credit_limit.tips %}
+        <div class="limit-tips">
+          <h3>Consejos para el cliente</h3>
+          <ul>
+            {% for tip in credit_limit.tips %}
+            <li>{{ tip }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {% if score_breakdown %}
+      <section class="panel" aria-labelledby="breakdown-title">
+        <div class="panel__head">
+          <h2 id="breakdown-title">Desglose del puntaje (en vivo)</h2>
+          <span class="badge badge--{{ 'success' if score_breakdown.score >= 800 else ('info' if score_breakdown.score >= 650 else ('warning' if score_breakdown.score >= 450 else 'danger')) }}">{{ score_breakdown.score }} / 1000 · {{ score_breakdown.band }}</span>
+        </div>
+        <ul class="score-factors">
+          {% for factor in score_breakdown.factors %}
+          <li class="score-factor">
+            <div class="score-factor__head">
+              <span class="score-factor__name">{{ factor.label }} <span class="text-muted">({{ factor.weight_pct }} %)</span></span>
+              <span class="mono">{{ factor.rating_pct }} %</span>
+            </div>
+            <svg class="score-bar" viewBox="0 0 100 5" preserveAspectRatio="none" role="img" aria-label="{{ factor.label }}: {{ factor.rating_pct }} %">
+              <rect class="score-bar__track" x="0" y="0" width="100" height="5" rx="2.5"/>
+              <rect class="score-bar__fill score-bar__fill--{{ 'good' if factor.rating_pct >= 75 else ('mid' if factor.rating_pct >= 45 else 'low') }}" x="0" y="0" width="{{ factor.rating_pct }}" height="5" rx="2.5"/>
+            </svg>
+            <p class="score-factor__summary">{{ factor.summary }}</p>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if score_breakdown.penalties %}
+        <div class="score-penalties">
+          <h3>Penalizaciones activas (-{{ score_breakdown.total_penalty }} pts)</h3>
+          <ul class="list">
+            {% for pen in score_breakdown.penalties %}
+            <li class="list__item">
+              <span class="list__main">{{ pen.label }}</span>
+              <span class="list__meta"><span class="badge badge--danger">-{{ pen.points }} pts</span> {{ pen.detail }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
       </section>
       {% endif %}
 
@@ -200,5 +271,89 @@
       </section>
     </div>
   </div>
+
+  {% if is_admin and identity %}
+  <div class="split">
+    <section class="panel" aria-labelledby="identity-title">
+      <div class="panel__head">
+        <h2 id="identity-title">Identidad y contacto (sin CC)</h2>
+        {% if identity.phone %}
+        <span class="badge badge--success">WhatsApp registrado</span>
+        {% else %}
+        <span class="badge badge--warning">Sin celular</span>
+        {% endif %}
+      </div>
+      <form class="form" method="post" action="/clientes/{{ name | urlpath }}/identidad">
+        <div class="field">
+          <label class="field__label" for="id-phone">Celular WhatsApp (único por cliente)</label>
+          <input class="input mono" id="id-phone" name="telefono" type="tel" inputmode="tel"
+                 maxlength="25" placeholder="Ej. 3001234567" value="{{ identity.phone or '' }}">
+          <p class="field__hint">Distingue homónimos y sirve para verificar el acceso a la PWA con los últimos 4 dígitos.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="id-alias">Alias o referencia interna (privado, nunca lo ve el cliente)</label>
+          <input class="input" id="id-alias" name="alias" type="text" maxlength="120"
+                 placeholder="Ej. Del taller · referido por Juan" value="{{ identity.alias or '' }}">
+        </div>
+        <button class="button button--primary" type="submit">Guardar identidad</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="portal-admin-title">
+      <div class="panel__head">
+        <h2 id="portal-admin-title">Portal PWA del cliente</h2>
+        {% if identity.portal_enabled %}
+        <span class="badge badge--success">Activo</span>
+        {% else %}
+        <span class="badge">Inactivo</span>
+        {% endif %}
+      </div>
+      <div class="stack">
+        {% if identity.portal_enabled and identity.portal_url %}
+        <p class="text-muted">
+          Enlace privado instalable como app en el celular del cliente.
+          {% if identity.has_custom_pin %}El cliente usa PIN propio de 4 dígitos.{% elif identity.phone_last4 %}Acceso con últimos 4 dígitos: <strong class="mono">{{ identity.phone_last4 }}</strong>.{% endif %}
+        </p>
+        <div class="portal-link-box">
+          <input class="input mono" type="text" readonly value="{{ identity.portal_url }}" aria-label="Enlace privado del portal PWA">
+        </div>
+        <div class="form-actions">
+          {% if identity.whatsapp_url %}
+          <a class="button button--primary" href="{{ identity.whatsapp_url }}" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+          {% endif %}
+          <a class="button button--secondary" href="{{ identity.portal_path }}" target="_blank" rel="noopener noreferrer">Abrir vista previa</a>
+        </div>
+        {% if identity.last_access %}
+        <p class="field__hint">Último acceso: <span class="mono">{{ identity.last_access }}</span></p>
+        {% endif %}
+        <hr>
+        <div class="form-actions">
+          <form class="inline-form" method="post" action="/clientes/{{ name | urlpath }}/portal/rotar"
+                data-confirm="¿Generar un nuevo enlace? El enlace anterior dejará de funcionar y cerrará sesiones abiertas.">
+            <button class="button button--secondary button--small" type="submit">Rotar enlace</button>
+          </form>
+          {% if identity.has_custom_pin %}
+          <form class="inline-form" method="post" action="/clientes/{{ name | urlpath }}/portal/reset-pin"
+                data-confirm="¿Restablecer el PIN del cliente a los últimos 4 dígitos de su celular?">
+            <button class="button button--secondary button--small" type="submit">Restablecer PIN</button>
+          </form>
+          {% endif %}
+          <form class="inline-form" method="post" action="/clientes/{{ name | urlpath }}/portal/desactivar"
+                data-confirm="¿Desactivar el portal PWA para {{ name }}?">
+            <button class="button button--danger-outline button--small" type="submit">Desactivar</button>
+          </form>
+        </div>
+        {% elif identity.phone %}
+        <p class="text-muted">Activa el portal privado para que {{ name }} pueda ver sus créditos activos, cuotas, puntaje y solicitar préstamos desde su celular.</p>
+        <form method="post" action="/clientes/{{ name | urlpath }}/portal/activar">
+          <button class="button button--primary" type="submit">Activar portal PWA</button>
+        </form>
+        {% else %}
+        <p class="text-muted">Registra primero el número de <strong>WhatsApp</strong> del cliente para habilitar su portal PWA con verificación segura de 4 dígitos.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

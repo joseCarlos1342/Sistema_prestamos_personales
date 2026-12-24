@@ -10,6 +10,7 @@ pub mod password;
 pub mod routes;
 pub mod state;
 pub mod templates;
+pub mod vision;
 
 // El cifrado de secretos TOTP vive en `loan-app` para que también lo use el CLI
 // (re-cifrado masivo); se reexporta para no cambiar las rutas internas.

@@ -8,7 +8,7 @@ authors.workspace = true
 
 [dependencies]
 anyhow = "1"
-axum = "0.8"
+axum = { version = "0.8", features = ["multipart"] }
 base64 = "0.22"
 bcrypt = "0.17"
 chrono = "0.4"
@@ -22,6 +22,7 @@ loan-storage = { version = "0.3.3", path = "../storage" }
 minijinja = { version = "2", features = ["loader"] }
 qrcode = { version = "0.14", features = ["svg"] }
 rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rusqlite = { version = "0.43", features = ["bundled", "backup", "functions"] }
 rust_decimal = "1"
 serde = { version = "1", features = ["derive"] }

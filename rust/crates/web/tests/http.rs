@@ -30,7 +30,14 @@ fn config() -> WebConfig {
         require_2fa: false,
         backup_dir: PathBuf::from("secure_backups"),
         backup_key: None,
+        uploads_dir: std::env::temp_dir()
+            .join(format!("loan_test_uploads_{}", uuid::Uuid::new_v4())),
+        vision_api_key: None,
+        vision_api_base: None,
+        vision_model: "subq-savant-1.5".into(),
+        expected_recipient: None,
         onesignal_app_id: None,
+        onesignal_rest_api_key: None,
         webauthn_origin: None,
         webauthn_rp_id: None,
         passkey_lock_minutes: 15,
@@ -6273,4 +6280,732 @@ async fn business_operations_are_audited_with_valid_hmac_chain() {
         "cadena HMAC rota: {:?}",
         status.broken
     );
+}
+
+#[tokio::test]
+async fn risk_policy_and_client_breakdown_views() {
+    let (router, _) = app();
+    let cookie = login_cookie(&router).await;
+
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=500000&interes=5&fecha=2026-01-01&cuotas=4&frecuencia=mensual",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // Actualizar política de riesgo desde /riesgo/politica y recalcular.
+    let resp = send(
+        &router,
+        post_form(
+            "/riesgo/politica",
+            "dias_mora_bloqueo=2&max_prestamos_activos=2&pct_amortizacion_primer_credito=60\
+             &dias_pausa_refinanciamiento=90&multiplicador_maximo=1.5\
+             &tope_maximo_cliente=4000000&multiplo_redondeo=50000",
+            Some(&cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    let resp = send(&router, post_form("/riesgo/recalcular", "", Some(&cookie))).await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // Tope personalizado por cliente.
+    let resp = send(
+        &router,
+        post_form("/clientes/Ana/tope", "tope=2500000", Some(&cookie)),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // Tanto /clientes/Ana como /clientes/Ana/detalle muestran el desglose v2.
+    let detail_html =
+        body_text(send(&router, get_with_cookie("/clientes/Ana", &cookie)).await).await;
+    assert!(detail_html.contains("Desglose del puntaje (en vivo)"));
+    assert!(detail_html.contains("Puntualidad de pagos"));
+    assert!(detail_html.contains("Portal PWA del cliente"));
+
+    let analysis_html =
+        body_text(send(&router, get_with_cookie("/clientes/Ana/detalle", &cookie)).await).await;
+    assert!(analysis_html.contains("Desglose del puntaje (en vivo)"));
+    assert!(analysis_html.contains("Cupo sugerido"));
+}
+
+#[tokio::test]
+async fn client_portal_pwa_isolation_verification_and_loan_request_flow() {
+    let (router, state) = app();
+    let admin_cookie = login_cookie(&router).await;
+
+    // 1. Préstamo pagado limpio ($1.000.000) + préstamo activo ($400.000) con nota privada.
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=1000000&interes=5&fecha=2025-10-01&cuotas=1&frecuencia=mensual&observaciones=HISTORICO",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    // Marcar préstamo 1 como pagado con abono puntual en fecha.
+    {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .execute("UPDATE prestamos SET estado = 'pagado' WHERE id = 1", [])
+            .unwrap();
+        db.connection()
+            .execute(
+                "INSERT INTO abonos (prestamo_id, monto, fecha, tipo, monto_capital, monto_interes, observaciones)
+                 VALUES (1, 1050000, '2025-11-01', 'total', 1000000, 50000, 'PAGO INTERNO')",
+                [],
+            )
+            .unwrap();
+    }
+
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            "nombre_cliente=ana&monto=400000&interes=5&fecha=2026-12-01&cuotas=4&frecuencia=mensual\
+             &fecha_vencimiento=2027-01-01&observaciones=NOTA_INTERNA_SECRETA",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // 2. Activar portal sin celular falla con aviso claro.
+    let resp = send(
+        &router,
+        post_form("/clientes/Ana/portal/activar", "", Some(&admin_cookie)),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert!(
+        resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("error=")
+    );
+
+    // 3. Registrar WhatsApp + alias privado y activar portal PWA.
+    let resp = send(
+        &router,
+        post_form(
+            "/clientes/Ana/identidad",
+            "telefono=%2B57+300+555+8899&alias=ALIAS_PRIVADO_SECRETO",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    let resp = send(
+        &router,
+        post_form("/clientes/Ana/portal/activar", "", Some(&admin_cookie)),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert!(
+        resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("ok=")
+    );
+
+    let portal_token: String = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT portal_token FROM clientes WHERE nombre = 'Ana'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+
+    // 4. Manifest PWA dinámico por cliente.
+    let manifest_resp = send(
+        &router,
+        get(&format!("/p/{portal_token}/manifest.webmanifest")),
+    )
+    .await;
+    assert_eq!(manifest_resp.status(), StatusCode::OK);
+    let manifest_text = body_text(manifest_resp).await;
+    assert!(manifest_text.contains(&format!("/p/{portal_token}")));
+    assert!(manifest_text.contains("\"standalone\""));
+
+    // 5. Sin cookie de portal muestra verificación y NO filtra datos.
+    let locked_html = body_text(send(&router, get(&format!("/p/{portal_token}"))).await).await;
+    assert!(locked_html.contains("últimos 4 dígitos"));
+    assert!(!locked_html.contains("400.000"));
+    assert!(!locked_html.contains("NOTA_INTERNA_SECRETA"));
+
+    // 6. Código incorrecto rechazado; últimos 4 dígitos (8899) conceden sesión portal.
+    let bad_resp = send(
+        &router,
+        post_form(&format!("/p/{portal_token}/verificar"), "codigo=0000", None),
+    )
+    .await;
+    assert!(
+        bad_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("error=")
+    );
+
+    let ok_resp = send(
+        &router,
+        post_form(&format!("/p/{portal_token}/verificar"), "codigo=8899", None),
+    )
+    .await;
+    assert_eq!(ok_resp.status(), StatusCode::SEE_OTHER);
+    let portal_cookie = ok_resp
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .find_map(|v| {
+            let s = v.to_str().ok()?;
+            s.starts_with("portal_session=")
+                .then(|| s.split(';').next().unwrap().to_string())
+        })
+        .expect("cookie de portal emitida");
+
+    // 7. Aislamiento estricto: la cookie del portal NUNCA da acceso a rutas admin.
+    for admin_path in ["/prestamos", "/clientes", "/admin", "/solicitudes"] {
+        let probe = send(&router, get_with_cookie(admin_path, &portal_cookie)).await;
+        assert_eq!(
+            probe.status(),
+            StatusCode::SEE_OTHER,
+            "portal_cookie no debe acceder a {admin_path}"
+        );
+        assert_eq!(probe.headers()[header::LOCATION], "/login");
+    }
+
+    // 8. Dashboard del cliente: ve crédito activo, cuotas, puntaje y cupo; CERO notas privadas.
+    let dash_html = body_text(
+        send(
+            &router,
+            get_with_cookie(&format!("/p/{portal_token}"), &portal_cookie),
+        )
+        .await,
+    )
+    .await;
+    assert!(dash_html.contains("Tus créditos activos"));
+    assert!(dash_html.contains("Tu puntaje crediticio"));
+    assert!(dash_html.contains("data-dialog-open=\"schedule-dialog-2\""));
+    assert!(dash_html.contains("Solicitar préstamo"));
+    assert!(!dash_html.contains("NOTA_INTERNA_SECRETA"));
+    assert!(!dash_html.contains("ALIAS_PRIVADO_SECRETO"));
+    assert!(!dash_html.contains("PAGO INTERNO"));
+
+    // 9. Cliente envía solicitud de préstamo desde la PWA.
+    let req_resp = send(
+        &router,
+        post_form(
+            &format!("/p/{portal_token}/solicitar"),
+            "monto=200000&cuotas=3&frecuencia=mensual&motivo=Mercancia",
+            Some(&portal_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(req_resp.status(), StatusCode::SEE_OTHER);
+    assert!(
+        req_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("ok=")
+    );
+
+    // Segunda solicitud simultánea bloqueada.
+    let dup_resp = send(
+        &router,
+        post_form(
+            &format!("/p/{portal_token}/solicitar"),
+            "monto=100000&cuotas=2&frecuencia=mensual&motivo=Otro",
+            Some(&portal_cookie),
+        ),
+    )
+    .await;
+    assert!(
+        dup_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("error=")
+    );
+
+    // 10. Admin revisa /solicitudes y aprueba -> crea el préstamo #3.
+    let inbox_html =
+        body_text(send(&router, get_with_cookie("/solicitudes", &admin_cookie)).await).await;
+    assert!(inbox_html.contains("Mercancia"));
+    assert!(inbox_html.contains("Aprobar y crear préstamo"));
+
+    let approve_resp = send(
+        &router,
+        post_form(
+            "/solicitudes/1/aprobar",
+            "monto=200000&interes=5&cuotas=3&frecuencia=mensual&fecha=2026-12-09&notas_admin=Aprobado",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(approve_resp.status(), StatusCode::SEE_OTHER);
+    assert!(
+        approve_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .starts_with("/prestamos/3")
+    );
+
+    // 11. Rotar enlace invalida el enlace anterior al instante.
+    let rotate_resp = send(
+        &router,
+        post_form("/clientes/Ana/portal/rotar", "", Some(&admin_cookie)),
+    )
+    .await;
+    assert_eq!(rotate_resp.status(), StatusCode::SEE_OTHER);
+    let old_link = send(
+        &router,
+        get_with_cookie(&format!("/p/{portal_token}"), &portal_cookie),
+    )
+    .await;
+    assert_eq!(old_link.status(), StatusCode::NOT_FOUND);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn multipart_proof_request(
+    uri: &str,
+    cookie: &str,
+    loan_id: i64,
+    amount: &str,
+    date: &str,
+    channel: &str,
+    reference: &str,
+    filename: &str,
+    file_mime: &str,
+    file_bytes: &[u8],
+) -> Request<Body> {
+    let boundary = "----LoanProofTestBoundary987654";
+    let mut body = Vec::new();
+    let mut add_field = |name: &str, value: &str| {
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+            )
+            .as_bytes(),
+        );
+    };
+    add_field("prestamo_id", &loan_id.to_string());
+    add_field("monto", amount);
+    add_field("fecha", date);
+    add_field("canal", channel);
+    add_field("referencia", reference);
+    body.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"comprobante\"; filename=\"{filename}\"\r\nContent-Type: {file_mime}\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(file_bytes);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+
+    Request::builder()
+        .method(axum::http::Method::POST)
+        .uri(uri)
+        .header(header::HOST, "localhost")
+        .header(header::ORIGIN, "http://localhost")
+        .header(header::COOKIE, cookie)
+        .header(
+            header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(Body::from(body))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn client_portal_payment_proof_upload_duplicate_detection_and_one_tap_approval() {
+    let (router, state) = app();
+    let admin_cookie = login_cookie(&router).await;
+    let today = state.today();
+    let start_date = (today - chrono::Duration::days(15)).to_string();
+    let today_str = today.to_string();
+
+    // 1. Crear préstamo activo y habilitar portal del cliente.
+    let loan_resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            &format!(
+                "nombre_cliente=Carlos+Ruiz&monto=500000&interes=5&fecha={start_date}&cuotas=4&frecuencia=mensual"
+            ),
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(loan_resp.status(), StatusCode::SEE_OTHER);
+
+    let id_resp = send(
+        &router,
+        post_form(
+            "/clientes/Carlos%20Ruiz/identidad",
+            "telefono=3105559876&alias=Taller+norte",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(id_resp.status(), StatusCode::SEE_OTHER);
+
+    let enable_resp = send(
+        &router,
+        post_form(
+            "/clientes/Carlos%20Ruiz/portal/activar",
+            "",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(enable_resp.status(), StatusCode::SEE_OTHER);
+
+    let portal_token: String = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT portal_token FROM clientes WHERE nombre = 'Carlos Ruiz'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+
+    // Verificar cabeceras de privacidad del portal y manifest con iconos reales.
+    let gate_resp = send(
+        &router,
+        Request::builder()
+            .uri(format!("/p/{portal_token}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(gate_resp.status(), StatusCode::OK);
+    assert_eq!(gate_resp.headers()[header::REFERRER_POLICY], "same-origin");
+    assert_eq!(gate_resp.headers()["x-robots-tag"], "noindex, nofollow");
+
+    let manifest_body = body_text(
+        send(
+            &router,
+            Request::builder()
+                .uri(format!("/p/{portal_token}/manifest.webmanifest"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await,
+    )
+    .await;
+    assert!(manifest_body.contains("/static/icons/icon-192x192.png"));
+
+    // Verificar sesión del cliente con los últimos 4 dígitos del celular.
+    let verify_resp = send(
+        &router,
+        post_form(&format!("/p/{portal_token}/verificar"), "codigo=9876", None),
+    )
+    .await;
+    assert_eq!(verify_resp.status(), StatusCode::SEE_OTHER);
+    let portal_cookie = verify_resp
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .find_map(|v| {
+            let s = v.to_str().ok()?;
+            s.starts_with("portal_session=")
+                .then(|| s.split(';').next().unwrap().to_string())
+        })
+        .expect("cookie de portal emitida");
+
+    // 2. Rechazo de archivo falso (no es imagen real aunque declare image/png).
+    let fake_resp = send(
+        &router,
+        multipart_proof_request(
+            &format!("/p/{portal_token}/comprobante"),
+            &portal_cookie,
+            1,
+            "150000",
+            &today_str,
+            "Nequi",
+            "REF001",
+            "fake.png",
+            "image/png",
+            b"<html><script>alert(1)</script></html>",
+        ),
+    )
+    .await;
+    assert_eq!(fake_resp.status(), StatusCode::SEE_OTHER);
+    assert!(
+        fake_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("error=")
+    );
+
+    // 3. Subida de PNG válido por $150.000.
+    let valid_png: &[u8] = &[
+        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D',
+        b'R', 0x00, 0x00, 0x00, 0x01,
+    ];
+    let ok_resp = send(
+        &router,
+        multipart_proof_request(
+            &format!("/p/{portal_token}/comprobante"),
+            &portal_cookie,
+            1,
+            "150000",
+            &today_str,
+            "Nequi",
+            "M11223344",
+            "pago.png",
+            "image/png",
+            valid_png,
+        ),
+    )
+    .await;
+    assert_eq!(ok_resp.status(), StatusCode::SEE_OTHER);
+    assert!(
+        ok_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("ok=")
+    );
+
+    // 4. Re-subir exactamente la misma imagen dispara alerta automática de duplicado.
+    let dup_resp = send(
+        &router,
+        multipart_proof_request(
+            &format!("/p/{portal_token}/comprobante"),
+            &portal_cookie,
+            1,
+            "150000",
+            &today_str,
+            "Nequi",
+            "M99999999",
+            "pago_dup.png",
+            "image/png",
+            valid_png,
+        ),
+    )
+    .await;
+    assert_eq!(dup_resp.status(), StatusCode::SEE_OTHER);
+
+    // 5. Aislamiento de seguridad: cookie del portal NO accede a /comprobantes ni imagen.
+    for path in ["/comprobantes", "/comprobantes/1/imagen"] {
+        let blocked = send(&router, get_with_cookie(path, &portal_cookie)).await;
+        assert_eq!(blocked.status(), StatusCode::SEE_OTHER);
+        assert_eq!(blocked.headers()[header::LOCATION], "/login");
+    }
+
+    // 6. Dashboard del admin muestra el aviso de comprobantes pendientes.
+    let dash_admin = body_text(send(&router, get_with_cookie("/", &admin_cookie)).await).await;
+    assert!(dash_admin.contains("Revisar comprobantes (2)"));
+
+    // 7. Admin revisa /comprobantes: ve alerta de duplicado en #2 y puede abrir imagen #1.
+    let list_html =
+        body_text(send(&router, get_with_cookie("/comprobantes", &admin_cookie)).await).await;
+    assert!(list_html.contains("Carlos Ruiz"));
+    assert!(list_html.contains("Comprobante #1"));
+    assert!(list_html.contains("ya fue subida en el comprobante #1"));
+
+    let img_resp = send(
+        &router,
+        get_with_cookie("/comprobantes/1/imagen", &admin_cookie),
+    )
+    .await;
+    assert_eq!(img_resp.status(), StatusCode::OK);
+    assert_eq!(img_resp.headers()[header::CONTENT_TYPE], "image/png");
+    assert_eq!(
+        img_resp.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+    let img_bytes = axum::body::to_bytes(img_resp.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    assert_eq!(&img_bytes[..], valid_png);
+
+    // 8. Admin rechaza el duplicado #2 y aprueba el #1 en 1 toque.
+    let rej_resp = send(
+        &router,
+        post_form(
+            "/comprobantes/2/rechazar",
+            "notas_admin=Captura+duplicada",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(rej_resp.status(), StatusCode::SEE_OTHER);
+
+    let ap_resp = send(
+        &router,
+        post_form(
+            "/comprobantes/1/aprobar",
+            &format!("monto=150000&fecha={today_str}&notas_admin=OK+Nequi"),
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(ap_resp.status(), StatusCode::SEE_OTHER);
+    assert!(
+        ap_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("ok=")
+    );
+
+    // Doble aprobación bloqueada.
+    let replay_resp = send(
+        &router,
+        post_form(
+            "/comprobantes/1/aprobar",
+            &format!("monto=150000&fecha={today_str}"),
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert!(
+        replay_resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .contains("error=")
+    );
+
+    // Verificar en BD que el abono real fue creado y registrado.
+    let payment_count: i64 = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT COUNT(*) FROM abonos WHERE prestamo_id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(payment_count, 1);
+
+    // 9. El cliente ve el estado actualizado de ambos comprobantes en su portal PWA.
+    let portal_html = body_text(
+        send(
+            &router,
+            get_with_cookie(&format!("/p/{portal_token}"), &portal_cookie),
+        )
+        .await,
+    )
+    .await;
+    assert!(portal_html.contains("Tus comprobantes enviados"));
+    assert!(portal_html.contains("Aprobado"));
+    assert!(portal_html.contains("Captura duplicada"));
+
+    // Limpiar directorio temporal de pruebas.
+    let _ = std::fs::remove_dir_all(&state.config.uploads_dir);
+}
+
+#[tokio::test]
+async fn alerts_render_one_tap_whatsapp_reminders_and_portal_exposes_client_push_alias() {
+    let mut cfg = config();
+    cfg.onesignal_app_id = Some("11111111-2222-3333-4444-555555555555".into());
+    cfg.webauthn_origin = Some("https://prestamos.example.com".into());
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let state = AppState::new(db, cfg);
+    let router = loan_web::routes::router(state.clone());
+    let admin_cookie = login_cookie(&router).await;
+
+    let today = state.today();
+    let overdue_start = (today - chrono::Duration::days(45)).to_string();
+    let overdue_due = (today - chrono::Duration::days(10)).to_string();
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            &format!(
+                "nombre_cliente=Sofia+Mora&monto=300000&interes=5&fecha={overdue_start}&fecha_vencimiento={overdue_due}&cuotas=3&frecuencia=mensual"
+            ),
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    let _ = send(
+        &router,
+        post_form(
+            "/clientes/Sofia%20Mora/identidad",
+            "telefono=3124567890&alias=Tienda+centro",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    let _ = send(
+        &router,
+        post_form(
+            "/clientes/Sofia%20Mora/portal/activar",
+            "",
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+
+    let token: String = {
+        let db = state.db.lock().unwrap();
+        db.connection()
+            .query_row(
+                "SELECT portal_token FROM clientes WHERE nombre = 'Sofia Mora'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+
+    // 1. /alertas incluye botón WhatsApp en 1 toque con el enlace privado del portal.
+    let alerts_html =
+        body_text(send(&router, get_with_cookie("/alertas", &admin_cookie)).await).await;
+    assert!(
+        alerts_html.contains("wa.me") && alerts_html.contains("573124567890?text="),
+        "alerts_html:\n{alerts_html}"
+    );
+    assert!(alerts_html.contains(&token));
+    assert!(alerts_html.contains(">WhatsApp<"));
+
+    // 2. Portal PWA verificado incluye OneSignal con alias aislado `cliente:<id>`.
+    let verify = send(
+        &router,
+        post_form(&format!("/p/{token}/verificar"), "codigo=7890", None),
+    )
+    .await;
+    let portal_cookie = verify
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .find_map(|v| {
+            let s = v.to_str().ok()?;
+            s.starts_with("portal_session=")
+                .then(|| s.split(';').next().unwrap().to_string())
+        })
+        .unwrap();
+    let portal_html = body_text(
+        send(
+            &router,
+            get_with_cookie(&format!("/p/{token}"), &portal_cookie),
+        )
+        .await,
+    )
+    .await;
+    assert!(portal_html.contains("name=\"portal-push-alias\" content=\"cliente:1\""));
+    assert!(portal_html.contains("/static/js/portal_push.js"));
+    assert!(portal_html.contains("id=\"portal-push-enable\""));
 }

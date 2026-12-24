@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex, nofollow">
+  <script src="/static/js/theme.js"></script>
+  <link rel="manifest" href="/p/{{ token | urlpath }}/manifest.webmanifest">
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <title>{% block title %}Mi Crédito{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/pwa.js" defer></script>
+  <script src="/static/js/portal.js" defer></script>
+  {% if onesignal_app_id and portal_push_alias %}
+  <meta name="onesignal-app-id" content="{{ onesignal_app_id }}">
+  <meta name="portal-push-alias" content="{{ portal_push_alias }}">
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script src="/static/js/portal_push.js" defer></script>
+  {% endif %}
+</head>
+<body class="portal-body{% block body_class %}{% endblock %}">
+  {% include "partials/icons.html" %}
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
+
+  <div class="portal-app">
+    <header class="portal-topbar">
+      <div class="portal-topbar__inner">
+        <div class="portal-brand">
+          <span class="portal-brand__mark" aria-hidden="true">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"/></svg>
+          </span>
+          <div class="portal-brand__copy">
+            <p class="portal-brand__title">{% block header_title %}Mi Crédito{% endblock %}</p>
+            <p class="portal-brand__sub">{% block subtitle %}Portal personal{% endblock %}</p>
+          </div>
+        </div>
+        <div class="portal-topbar__actions">
+          <button class="icon-link" type="button" data-theme-toggle aria-label="Cambiar tema claro u oscuro">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-theme"/></svg>
+          </button>
+          {% block header_actions %}{% endblock %}
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="portal-main" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+
+    {% block bottom_nav %}{% endblock %}
+  </div>
+</body>
+</html>

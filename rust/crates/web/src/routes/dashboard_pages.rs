@@ -3,14 +3,19 @@
 use axum::Extension;
 use axum::Json;
 use axum::extract::{Query, State};
+use axum::http::HeaderMap;
 use axum::response::Html;
 use chrono::{Datelike, NaiveDate};
+use loan_app::format::format_amount;
 use loan_app::statistics_service::StatisticsService;
+use loan_storage::portal_repo::{PortalRepository, whatsapp_digits};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::auth::CurrentUser;
 use crate::error::WebError;
+use crate::routes::loan_pages::encode_query_public;
+use crate::routes::portal_pages::public_origin;
 use crate::state::{AppState, with_db};
 use crate::templates::render;
 
@@ -85,28 +90,74 @@ pub async fn calendar(
 pub async fn alerts(
     State(state): State<AppState>,
     Extension(user): Extension<CurrentUser>,
+    headers: HeaderMap,
 ) -> Result<Html<String>, WebError> {
     let today = state.today();
+    let origin = public_origin(&state.config, &headers);
     let data = with_db(&state, move |db| {
         let (upcoming, overdue) = StatisticsService::due_alerts(db.connection(), today, 7)?;
         let kpis = StatisticsService::alert_kpis(db.connection(), today)?;
-        Ok((upcoming, overdue, kpis))
+        let contacts = PortalRepository::new(db.connection())
+            .reminder_contacts()
+            .unwrap_or_default();
+        Ok((upcoming, overdue, kpis, contacts))
     })
     .await?;
-    let (upcoming, overdue, kpis) = data;
+    let (upcoming, overdue, kpis, contacts) = data;
     let rows = |alerts: &[loan_app::statistics_service::DueAlert], overdue: bool| {
         alerts
             .iter()
             .map(|alert| {
+                let norm = loan_domain::normalization::normalize_string(&alert.client);
+                let contact = contacts.get(&norm);
+                let whatsapp_url = contact
+                    .and_then(|c| c.phone.as_deref())
+                    .map(whatsapp_digits)
+                    .filter(|digits| digits.len() >= 10)
+                    .map(|digits| {
+                        let first_name = alert
+                            .client
+                            .split_whitespace()
+                            .next()
+                            .unwrap_or(&alert.client);
+                        let amount_fmt = format_amount(alert.pending.value());
+                        let due_fmt = alert.due_date.format("%d/%m/%Y");
+                        let portal_part = contact
+                            .filter(|c| c.portal_enabled)
+                            .and_then(|c| c.portal_token.as_deref())
+                            .filter(|_| !origin.is_empty())
+                            .map(|tok| {
+                                format!(
+                                    " Consulta tus cuotas y sube tu comprobante aquí: {origin}/p/{tok}"
+                                )
+                            })
+                            .unwrap_or_default();
+                        let msg = if overdue {
+                            format!(
+                                "Hola {first_name}, te recordamos que tienes un saldo pendiente de ${amount_fmt} (venció el {due_fmt}).{portal_part}"
+                            )
+                        } else if alert.days == 0 {
+                            format!(
+                                "Hola {first_name}, te recordamos que hoy ({due_fmt}) vence tu pago de ${amount_fmt}.{portal_part}"
+                            )
+                        } else {
+                            format!(
+                                "Hola {first_name}, te recordamos que en {} día(s) ({due_fmt}) vence tu pago de ${amount_fmt}.{portal_part}",
+                                alert.days.abs()
+                            )
+                        };
+                        format!("https://wa.me/{digits}?text={}", encode_query_public(&msg))
+                    });
                 json!({
-                        "loan_id": alert.loan_id,
-                        "client": alert.client,
-                        "due_date": alert.due_date.to_string(),
-                        "days": alert.days,
-                "days_abs": alert.days.abs(),
-                        "pending": alert.pending.to_string(),
-                        "overdue": overdue,
-                    })
+                    "loan_id": alert.loan_id,
+                    "client": alert.client,
+                    "due_date": alert.due_date.to_string(),
+                    "days": alert.days,
+                    "days_abs": alert.days.abs(),
+                    "pending": alert.pending.to_string(),
+                    "overdue": overdue,
+                    "whatsapp_url": whatsapp_url,
+                })
             })
             .collect::<Vec<_>>()
     };

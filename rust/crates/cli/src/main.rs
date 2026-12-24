@@ -93,6 +93,11 @@ enum Command {
         #[command(subcommand)]
         command: BenchCommand,
     },
+    /// Evaluación, simulación y recálculo del puntaje crediticio v2.
+    Risk {
+        #[command(subcommand)]
+        command: RiskCommand,
+    },
     /// Avisos push de pagos pendientes (OneSignal).
     Notify {
         /// App ID de OneSignal (público).
@@ -108,9 +113,15 @@ enum Command {
             default_value = "https://vps30781.cubepath.net/alertas"
         )]
         url: String,
-        /// Días de anticipación además de hoy y las cuotas vencidas.
+        /// Días de anticipación además de hoy y las cuotas vencidas (para el admin).
         #[arg(long, default_value_t = 0)]
         window_days: i64,
+        /// Días de anticipación para recordatorios push enviados a clientes PWA.
+        #[arg(long, default_value_t = 3)]
+        client_window_days: i64,
+        /// Desactiva los recordatorios push dirigidos a clientes PWA.
+        #[arg(long)]
+        no_client_reminders: bool,
         /// No envía nada: muestra los avisos que se enviarían.
         #[arg(long)]
         dry_run: bool,
@@ -130,6 +141,18 @@ enum BenchCommand {
         #[arg(long, default_value_t = 50)]
         iterations: u32,
     },
+}
+
+#[derive(Subcommand)]
+enum RiskCommand {
+    /// Simula (solo lectura) el puntaje y cupo v2 frente al estado almacenado.
+    Simulate {
+        /// Oculta nombres reales de clientes (Cliente #01, #02...).
+        #[arg(long)]
+        anonymize: bool,
+    },
+    /// Recalcula y persiste los puntajes crediticios v2 de todos los clientes.
+    Recalc,
 }
 
 #[derive(Subcommand)]
@@ -367,6 +390,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 "Eventos de rate limit eliminados: {}",
                 report.deleted_rate_events
             );
+            println!("Puntajes actualizados: {}", report.updated_scores);
         }
         Command::Dropbox { command } => {
             let client = DropboxClient::new(DropboxConfig::from_env()?)?;
@@ -467,11 +491,105 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 );
             }
         },
+        Command::Risk { command } => {
+            let db = loan_storage::db::Database::open(&cli.database)?;
+            let today = chrono::Local::now().date_naive();
+            match command {
+                RiskCommand::Simulate { anonymize } => {
+                    let clients =
+                        loan_app::client_service::ClientService::list(db.connection(), 10_000, 0)?;
+                    let policy = loan_app::risk_service::RiskService::load_policy(db.connection());
+                    println!(
+                        "{:<14} | {:>5} | {:>5} | {:<11} | {:>3} | {:>3} | {:>4} | {:>12} | {:>12} | Estado / Motivo",
+                        "Cliente",
+                        "Ant.",
+                        "Nuevo",
+                        "Banda",
+                        "Pag",
+                        "Act",
+                        "Mora",
+                        "Cap.Pend.",
+                        "Cupo v2",
+                    );
+                    println!("{}", "-".repeat(115));
+                    let mut eligible_count = 0usize;
+                    let mut total_suggested = 0.0_f64;
+                    for (idx, client) in clients.iter().enumerate() {
+                        let profile = loan_app::risk_service::RiskService::build_credit_profile(
+                            db.connection(),
+                            client,
+                            today,
+                            &policy,
+                        )?;
+                        let breakdown =
+                            loan_domain::scoring::compute_credit_score(&profile, &policy);
+                        let limit = loan_domain::scoring::compute_credit_limit(
+                            &profile, &breakdown, &policy,
+                        );
+                        if limit.eligible {
+                            eligible_count += 1;
+                            total_suggested += limit.suggested;
+                        }
+                        let label = if anonymize {
+                            format!("Cliente #{:02}", idx + 1)
+                        } else {
+                            client.name.chars().take(14).collect()
+                        };
+                        let note = if let Some(ref reason) = limit.block_reason {
+                            format!("BLOQ: {reason}")
+                        } else if !limit.eligible {
+                            format!(
+                                "{:.2}x (cupo cubierto por saldo)",
+                                limit.effective_multiplier
+                            )
+                        } else if limit.limited_by_liquidity {
+                            format!(
+                                "{:.2}x (caja; pers. ${:.0})",
+                                limit.effective_multiplier, limit.personal_available
+                            )
+                        } else if limit.growth_frozen {
+                            format!("{:.2}x (pausa refi/cond)", limit.effective_multiplier)
+                        } else {
+                            format!("{:.2}x OK", limit.effective_multiplier)
+                        };
+                        println!(
+                            "{:<14} | {:>5} | {:>5} | {:<11} | {:>3} | {:>3} | {:>4} | {:>12.0} | {:>12.0} | {}",
+                            label,
+                            client.credit_score,
+                            breakdown.score,
+                            breakdown.band.label(),
+                            profile.clean_paid_loans,
+                            profile.active_loans,
+                            profile.max_days_overdue,
+                            profile.real_active_capital,
+                            limit.suggested,
+                            note,
+                        );
+                    }
+                    println!("{}", "-".repeat(115));
+                    println!(
+                        "Total clientes: {} · Aptos hoy: {} · Suma cupos sugeridos: ${:.0}",
+                        clients.len(),
+                        eligible_count,
+                        total_suggested
+                    );
+                }
+                RiskCommand::Recalc => {
+                    let updated = loan_app::risk_service::RiskService::recalculate_all(
+                        db.connection(),
+                        today,
+                    )?;
+                    println!("Puntajes recalculados y actualizados: {updated}");
+                }
+            }
+        }
         Command::Notify {
             app_id,
             api_key,
             url,
             window_days,
+            client_window_days,
+            no_client_reminders,
             dry_run,
             force,
             test,
@@ -482,6 +600,8 @@ fn run(cli: Cli) -> Result<(), CliError> {
                 api_key,
                 url,
                 window_days,
+                client_window_days,
+                send_client_reminders: !no_client_reminders,
                 dry_run,
                 force,
                 test,

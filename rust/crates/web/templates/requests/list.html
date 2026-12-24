@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Solicitudes de préstamo{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <h1>Solicitudes de clientes</h1>
+    <p class="page-head__meta">
+      <span class="badge badge--{{ 'warning' if pending_count > 0 else 'success' }}">{{ pending_count }} pendiente(s)</span>
+      <span>Solicitudes enviadas desde el portal PWA de clientes.</span>
+    </p>
+  </div>
+  <div class="form-actions">
+    <a class="button button--secondary" href="/solicitudes">Todas</a>
+    <a class="button button--secondary" href="/solicitudes?estado=pendiente">Pendientes</a>
+    <a class="button button--secondary" href="/solicitudes?estado=aprobada">Aprobadas</a>
+    <a class="button button--secondary" href="/solicitudes?estado=rechazada">Rechazadas</a>
+  </div>
+</div>
+
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
+
+<div class="stack">
+  {% if requests %}
+  {% for req in requests %}
+  <article class="panel">
+    <div class="panel__head">
+      <div>
+        <h2>
+          <a href="/clientes/{{ req.client_name | urlpath }}">{{ req.client_name }}</a>
+          <span class="mono">#{{ req.id }}</span>
+        </h2>
+        <p class="text-muted">
+          Enviada el <span class="mono">{{ req.created_at }}</span>
+          {% if req.client_phone %} · WhatsApp <span class="mono">{{ req.client_phone }}</span>{% endif %}
+          · Puntaje <strong>{{ req.score }}</strong> · Cupo al solicitar: <strong>${{ req.limit | money }}</strong>
+        </p>
+      </div>
+      <span class="badge badge--{{ 'success' if req.status == 'aprobada' else ('danger' if req.status == 'rechazada' else 'warning') }}">{{ req.status }}</span>
+    </div>
+
+    <dl class="detail-list">
+      <div><dt>Monto solicitado</dt><dd><strong>${{ req.amount | money }}</strong></dd></div>
+      <div><dt>Cuotas y frecuencia</dt><dd>{{ req.installments }} cuota(s) · {{ req.frequency }}</dd></div>
+      {% if req.reason %}
+      <div><dt>Comentario del cliente</dt><dd>{{ req.reason }}</dd></div>
+      {% endif %}
+      {% if req.created_loan_id %}
+      <div><dt>Préstamo creado</dt><dd><a href="/prestamos/{{ req.created_loan_id }}">Ver préstamo #{{ req.created_loan_id }}</a></dd></div>
+      {% endif %}
+      {% if req.admin_notes %}
+      <div><dt>Respuesta registrada</dt><dd>{{ req.admin_notes }}</dd></div>
+      {% endif %}
+    </dl>
+
+    {% if req.status == "pendiente" and is_admin %}
+    <div class="split request-actions">
+      <form class="form" method="post" action="/solicitudes/{{ req.id }}/aprobar">
+        <h3>Aprobar y desembolsar</h3>
+        <div class="form-row">
+          <div class="field">
+            <label class="field__label" for="ap-monto-{{ req.id }}">Monto ($)</label>
+            <input class="input num" id="ap-monto-{{ req.id }}" name="monto" type="number" min="1" step="1000" required value="{{ req.amount_int }}">
+          </div>
+          <div class="field">
+            <label class="field__label" for="ap-tasa-{{ req.id }}">Tasa mensual (%)</label>
+            <input class="input num" id="ap-tasa-{{ req.id }}" name="interes" type="text" inputmode="decimal" required value="5">
+          </div>
+          <div class="field">
+            <label class="field__label" for="ap-cuotas-{{ req.id }}">Cuotas</label>
+            <input class="input num" id="ap-cuotas-{{ req.id }}" name="cuotas" type="number" min="1" max="360" required value="{{ req.installments }}">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label class="field__label" for="ap-freq-{{ req.id }}">Frecuencia</label>
+            <select class="select" id="ap-freq-{{ req.id }}" name="frecuencia">
+              <option value="mensual"{% if req.frequency == 'mensual' %} selected{% endif %}>Mensual</option>
+              <option value="quincenal"{% if req.frequency == 'quincenal' %} selected{% endif %}>Quincenal</option>
+              <option value="semanal"{% if req.frequency == 'semanal' %} selected{% endif %}>Semanal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field__label" for="ap-fecha-{{ req.id }}">Fecha desembolso</label>
+            <input class="input" id="ap-fecha-{{ req.id }}" name="fecha" type="date" required value="{{ today }}">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="ap-notas-{{ req.id }}">Nota para el cliente (opcional)</label>
+          <input class="input" id="ap-notas-{{ req.id }}" name="notas_admin" type="text" maxlength="200" placeholder="Ej. Aprobado, te transfiero hoy.">
+        </div>
+        <button class="button button--primary" type="submit">Aprobar y crear préstamo</button>
+      </form>
+
+      <form class="form" method="post" action="/solicitudes/{{ req.id }}/rechazar"
+            data-confirm="¿Rechazar la solicitud #{{ req.id }} de {{ req.client_name }}?">
+        <h3>Rechazar solicitud</h3>
+        <div class="field">
+          <label class="field__label" for="rej-notas-{{ req.id }}">Motivo (visible para el cliente)</label>
+          <input class="input" id="rej-notas-{{ req.id }}" name="notas_admin" type="text" maxlength="200" placeholder="Ej. En este momento no podemos aprobar este monto.">
+        </div>
+        <button class="button button--danger-outline" type="submit">Rechazar solicitud</button>
+      </form>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+  {% else %}
+  <div class="panel">
+    <div class="empty-state">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-file"/></svg>
+      <p>No hay solicitudes de préstamo registradas{% if estado %} con estado «{{ estado }}»{% endif %}.</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

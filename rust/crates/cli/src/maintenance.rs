@@ -39,6 +39,7 @@ pub struct MaintenanceReport {
     pub deleted_logs: usize,
     pub deleted_sessions: usize,
     pub deleted_rate_events: usize,
+    pub updated_scores: usize,
 }
 
 /// Ejecuta el mantenimiento completo.
@@ -114,6 +115,18 @@ pub fn run(options: &MaintenanceOptions) -> Result<MaintenanceReport, CliError> 
         [cutoff],
     )?;
     report.deleted_rate_events = rate_deleted;
+
+    // Recálculo automático de puntajes crediticios para reflejar mora diaria.
+    let has_clients: i64 = db.connection().query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'clientes'",
+        [],
+        |row| row.get(0),
+    )?;
+    if has_clients > 0 {
+        report.updated_scores =
+            loan_app::risk_service::RiskService::recalculate_all(db.connection(), today)
+                .unwrap_or(0);
+    }
 
     Ok(report)
 }

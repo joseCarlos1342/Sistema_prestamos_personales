@@ -31,6 +31,33 @@
 {% if act_pct < 0 %}{% set act_pct = 0 %}{% endif %}
 
 <div class="stack">
+  {% if pending_proofs > 0 or pending_requests > 0 %}
+  <section class="panel dashboard-inbox" aria-label="Pendientes del portal de clientes">
+    <div class="dashboard-inbox__row">
+      <div>
+        <strong>Tienes actividad nueva del portal de clientes</strong>
+        <p class="text-muted">
+          {% if pending_proofs > 0 %}{{ pending_proofs }} comprobante(s) por confirmar{% endif %}
+          {% if pending_proofs > 0 and pending_requests > 0 %} · {% endif %}
+          {% if pending_requests > 0 %}{{ pending_requests }} solicitud(es) de crédito pendiente(s){% endif %}
+        </p>
+      </div>
+      <div class="form-actions">
+        {% if pending_proofs > 0 %}
+        <a class="button button--primary button--small" href="/comprobantes?estado=pendiente">
+          Revisar comprobantes ({{ pending_proofs }})
+        </a>
+        {% endif %}
+        {% if pending_requests > 0 %}
+        <a class="button button--secondary button--small" href="/solicitudes?estado=pendiente">
+          Ver solicitudes ({{ pending_requests }})
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
   <section class="ledger-summary" aria-labelledby="balance-title">
     <div class="ledger-summary__top">
       <div>

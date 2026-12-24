@@ -14,6 +14,7 @@ use loan_app::statistics_service::{DueAlert, StatisticsService};
 use loan_domain::money::Money;
 use loan_storage::db::Database;
 use loan_storage::notification_repo::NotificationRepository;
+use loan_storage::portal_repo::PortalRepository;
 use serde_json::json;
 
 use crate::error::CliError;
@@ -29,8 +30,12 @@ pub struct NotifyOptions {
     pub api_key: String,
     /// URL que abre la notificación al pulsarla.
     pub url: String,
-    /// Días de anticipación además de hoy y las cuotas vencidas.
+    /// Días de anticipación además de hoy y las cuotas vencidas (para el admin).
     pub window_days: i64,
+    /// Días de anticipación para recordatorios push enviados directamente al cliente.
+    pub client_window_days: i64,
+    /// Si es `true`, envía también recordatorios personalizados a clientes suscritos en su PWA.
+    pub send_client_reminders: bool,
     pub dry_run: bool,
     pub force: bool,
     pub test: bool,
@@ -98,7 +103,57 @@ pub fn build_message(
     }
 }
 
-/// Envía una notificación push a todos los suscriptores del app.
+/// Construye título y cuerpo del recordatorio push personalizado para el cliente.
+pub fn build_client_message(
+    client: &str,
+    total: Money,
+    overdue: bool,
+    earliest_due: NaiveDate,
+    today: NaiveDate,
+) -> (String, String) {
+    let first_name = client.split_whitespace().next().unwrap_or(client);
+    let amount = format_amount(total.value());
+    let due_str = earliest_due.format("%d/%m/%Y");
+    if overdue {
+        (
+            "Pago pendiente".to_string(),
+            format!(
+                "Hola {first_name}, tienes un saldo pendiente de ${amount} desde el {due_str}. Toca aquí para ponerte al día y cuidar tu cupo."
+            ),
+        )
+    } else if earliest_due == today {
+        (
+            "Hoy vence tu cuota".to_string(),
+            format!(
+                "Hola {first_name}, hoy vence tu pago de ${amount}. Cuando pagues, sube tu comprobante aquí en un toque."
+            ),
+        )
+    } else {
+        (
+            "Recordatorio de pago".to_string(),
+            format!(
+                "Hola {first_name}, tu pago de ${amount} vence el {due_str}. Toca aquí para ver tus cuotas o reportar tu pago."
+            ),
+        )
+    }
+}
+
+/// Extrae el origen (`https://host[:puerto]`) de una URL completa para armar enlaces `/p/{token}`.
+fn url_origin(url: &str) -> String {
+    let trimmed = url.trim();
+    let Some((scheme, rest)) = trimmed.split_once("://") else {
+        return String::new();
+    };
+    let host = rest.split('/').next().unwrap_or_default();
+    if host.is_empty() {
+        String::new()
+    } else {
+        format!("{scheme}://{host}")
+    }
+}
+
+/// Envía una notificación push exclusivamente al administrador (excluye dispositivos
+/// etiquetados como `role=client` desde la PWA de clientes).
 fn send_push(
     endpoint: &str,
     options: &NotifyOptions,
@@ -117,7 +172,7 @@ fn send_push(
             "headings": { "en": heading, "es": heading },
             "contents": { "en": content, "es": content },
             "url": options.url,
-            "included_segments": ["Active Subscriptions"],
+            "filters": [{ "field": "tag", "key": "role", "relation": "!=", "value": "client" }],
         }))
         .send()?;
     let status = response.status();
@@ -133,6 +188,59 @@ fn send_push(
         )));
     }
     Ok(())
+}
+
+/// Envía un recordatorio push dirigido únicamente a un cliente concreto mediante
+/// su alias `cliente:<id>`. Devuelve `Ok(false)` si el cliente aún no ha activado
+/// las notificaciones en su dispositivo (no se considera error operativo).
+fn send_client_push(
+    endpoint: &str,
+    options: &NotifyOptions,
+    client_id: i64,
+    heading: &str,
+    content: &str,
+    target_url: &str,
+) -> Result<bool, CliError> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()?;
+    let alias = format!("cliente:{client_id}");
+    let response = client
+        .post(endpoint)
+        .header("Authorization", format!("Key {}", options.api_key))
+        .json(&json!({
+            "app_id": options.app_id,
+            "target_channel": "push",
+            "include_aliases": { "external_id": [alias] },
+            "headings": { "en": heading, "es": heading },
+            "contents": { "en": content, "es": content },
+            "url": target_url,
+        }))
+        .send()?;
+    let status = response.status();
+    let body: serde_json::Value = response.json().unwrap_or(serde_json::Value::Null);
+    let errors = body.get("errors").filter(|value| !value.is_null());
+    if !status.is_success() {
+        let detail = errors
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| "sin detalle".to_string());
+        return Err(CliError::Remote(format!(
+            "OneSignal rechazó el recordatorio del cliente #{client_id} ({status}): {detail}"
+        )));
+    }
+    if let Some(err_val) = errors {
+        let text = err_val.to_string().to_lowercase();
+        if text.contains("not subscribed")
+            || text.contains("invalid_aliases")
+            || text.contains("no subscribers")
+        {
+            return Ok(false);
+        }
+        return Err(CliError::Remote(format!(
+            "OneSignal rechazó el recordatorio del cliente #{client_id}: {err_val}"
+        )));
+    }
+    Ok(true)
 }
 
 /// Ejecuta el envío diario (o una prueba).
@@ -202,6 +310,84 @@ pub fn run_with_endpoint(
             Err(error) => {
                 eprintln!("Fallo al enviar a {}: {error}", due.client);
                 report.failed += 1;
+            }
+        }
+    }
+
+    // Recordatorios push directos a clientes con portal PWA habilitado.
+    if options.send_client_reminders {
+        let client_window = options.client_window_days.max(0);
+        let (c_upcoming, c_overdue) =
+            StatisticsService::due_alerts(db.connection(), today, client_window)?;
+        let client_dues = group_alerts(c_upcoming.into_iter().chain(c_overdue));
+        let contacts = PortalRepository::new(db.connection()).reminder_contacts()?;
+        let base_origin = url_origin(&options.url);
+
+        for due in client_dues {
+            let norm = loan_domain::normalization::normalize_string(&due.client);
+            let Some(contact) = contacts.get(&norm) else {
+                continue;
+            };
+            if !contact.portal_enabled {
+                continue;
+            }
+            let Some(ref token) = contact.portal_token else {
+                continue;
+            };
+            let kind = if due.overdue {
+                "client_overdue"
+            } else if due.earliest_due == today {
+                "client_today"
+            } else {
+                "client_upcoming"
+            };
+            let key = format!("client_push|{}|{}|{}", contact.client_id, today, kind);
+            if !options.force && repo.was_sent(&key)? {
+                report.skipped += 1;
+                continue;
+            }
+            let (heading, content) =
+                build_client_message(&due.client, due.total, due.overdue, due.earliest_due, today);
+            let target_url = if base_origin.is_empty() {
+                format!("/p/{token}?tab=creditos")
+            } else {
+                format!("{base_origin}/p/{token}?tab=creditos")
+            };
+            if options.dry_run {
+                println!(
+                    "[dry-run cliente #{}] {heading}: {content} ({key})",
+                    contact.client_id
+                );
+                report.skipped += 1;
+                continue;
+            }
+            match send_client_push(
+                endpoint,
+                options,
+                contact.client_id,
+                &heading,
+                &content,
+                &target_url,
+            ) {
+                Ok(true) => {
+                    repo.mark_sent(
+                        &key,
+                        &due.client,
+                        kind,
+                        &format_amount(due.total.value()),
+                        &today.to_string(),
+                    )?;
+                    println!("Recordatorio cliente enviado: {}", due.client);
+                    report.sent += 1;
+                }
+                Ok(false) => {
+                    // Cliente aún no ha activado notificaciones push en su celular.
+                    report.skipped += 1;
+                }
+                Err(error) => {
+                    eprintln!("Fallo recordatorio cliente {}: {error}", due.client);
+                    report.failed += 1;
+                }
             }
         }
     }
@@ -295,6 +481,8 @@ mod tests {
             api_key: String::new(),
             url: "https://example.com/alertas".into(),
             window_days: 0,
+            client_window_days: 3,
+            send_client_reminders: true,
             dry_run: false,
             force: false,
             test: false,
@@ -348,5 +536,72 @@ mod tests {
         opts.force = true;
         let forced = run_with_endpoint(&opts, &ep).unwrap();
         assert_eq!((forced.sent, forced.skipped, forced.failed), (0, 0, 1));
+    }
+
+    #[test]
+    fn client_reminders_target_portal_clients_and_skip_unsubscribed() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("client_notify.sqlite");
+        let mut db = Database::open(&db_path).unwrap();
+        db.migrate().unwrap();
+        let today = Local::now().date_naive();
+        let due_soon = today + chrono::Duration::days(2);
+        let start = due_soon - chrono::Duration::days(30);
+        db.connection()
+            .execute(
+                "INSERT INTO clientes (nombre, puntaje_crediticio, fecha_registro, telefono, portal_token, portal_enabled)
+                 VALUES ('Laura Cliente', 800, ?1, '3001234567', 'tok-laura', 1)",
+                [start.to_string()],
+            )
+            .unwrap();
+        let client_id = db.connection().last_insert_rowid();
+        db.connection()
+            .execute(
+                "INSERT INTO prestamos (nombre_cliente, cliente_id, monto, interes, fecha, fecha_vencimiento, estado, cuotas, frecuencia_pago)
+                 VALUES ('Laura Cliente', ?1, 200000, 0.05, ?2, ?3, 'activo', 2, 'mensual')",
+                rusqlite::params![client_id, start.to_string(), due_soon.to_string()],
+            )
+            .unwrap();
+        drop(db);
+
+        // Con window_days=0 el admin no recibe nada hoy, pero el cliente (ventana 3d) SÍ.
+        let opts = NotifyOptions {
+            database_path: db_path.clone(),
+            app_id: "app-1".into(),
+            api_key: "secret".into(),
+            url: "https://prestamos.example.com/alertas".into(),
+            window_days: 0,
+            client_window_days: 3,
+            send_client_reminders: true,
+            dry_run: false,
+            force: false,
+            test: false,
+        };
+
+        // 1) Cliente no suscrito aún -> OneSignal responde not subscribed -> omitido sin error.
+        let ep1 = mock_onesignal(vec![(
+            "200 OK",
+            r#"{"errors":["All included players are not subscribed"]}"#,
+        )]);
+        let r1 = run_with_endpoint(&opts, &ep1).unwrap();
+        assert_eq!((r1.sent, r1.skipped, r1.failed), (0, 1, 0));
+
+        // 2) Cliente suscrito -> enviado 1 y deduplicado al reejecutar.
+        let ep2 = mock_onesignal(vec![("200 OK", r#"{"id":"client-push-1"}"#)]);
+        let r2 = run_with_endpoint(&opts, &ep2).unwrap();
+        assert_eq!((r2.sent, r2.skipped, r2.failed), (1, 0, 0));
+        let r3 = run_with_endpoint(&opts, &ep2).unwrap();
+        assert_eq!((r3.sent, r3.skipped, r3.failed), (0, 1, 0));
+
+        // Verificar formato del mensaje amigable.
+        let (h, c) = build_client_message(
+            "Laura Cliente",
+            Money::parse("200000").unwrap(),
+            false,
+            due_soon,
+            today,
+        );
+        assert_eq!(h, "Recordatorio de pago");
+        assert!(c.contains("Hola Laura"));
     }
 }

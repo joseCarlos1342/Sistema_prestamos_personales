@@ -49,7 +49,17 @@
             <span class="badge badge--danger">{{ item.days_abs }} días mora</span>
           </span>
           <span class="list__amount">${{ item.pending | money }}</span>
-          <a class="button button--subtle button--small list__cta" href="/prestamos/{{ item.loan_id }}#registrar-abono">Abonar</a>
+          <div class="cell-actions list__cta">
+            {% if item.whatsapp_url %}
+            <a class="button button--secondary button--small" href="{{ item.whatsapp_url }}"
+               target="_blank" rel="noopener noreferrer"
+               aria-label="Enviar recordatorio por WhatsApp a {{ item.client }}">WhatsApp</a>
+            {% else %}
+            <a class="button button--subtle button--small" href="/clientes/{{ item.client | urlpath }}"
+               aria-label="Agregar celular de {{ item.client }}">Sin tel.</a>
+            {% endif %}
+            <a class="button button--subtle button--small" href="/prestamos/{{ item.loan_id }}#registrar-abono">Abonar</a>
+          </div>
         </li>
         {% endfor %}
       </ul>
@@ -79,7 +89,17 @@
             <span class="badge badge--info">En {{ item.days_abs }} días</span>
           </span>
           <span class="list__amount">${{ item.pending | money }}</span>
-          <a class="button button--subtle button--small list__cta" href="/prestamos/{{ item.loan_id }}#registrar-abono">Abonar</a>
+          <div class="cell-actions list__cta">
+            {% if item.whatsapp_url %}
+            <a class="button button--secondary button--small" href="{{ item.whatsapp_url }}"
+               target="_blank" rel="noopener noreferrer"
+               aria-label="Enviar recordatorio por WhatsApp a {{ item.client }}">WhatsApp</a>
+            {% else %}
+            <a class="button button--subtle button--small" href="/clientes/{{ item.client | urlpath }}"
+               aria-label="Agregar celular de {{ item.client }}">Sin tel.</a>
+            {% endif %}
+            <a class="button button--subtle button--small" href="/prestamos/{{ item.loan_id }}#registrar-abono">Abonar</a>
+          </div>
         </li>
         {% endfor %}
       </ul>

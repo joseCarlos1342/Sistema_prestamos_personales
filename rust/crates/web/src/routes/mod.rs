@@ -12,6 +12,8 @@ pub mod dashboard_pages;
 pub mod export_pages;
 pub mod loan_pages;
 pub mod passkey_pages;
+pub mod portal_pages;
+pub mod proof_pages;
 pub mod pwa;
 pub mod refinancing_pages;
 pub mod report_pages;
@@ -205,6 +207,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/calendario", get(dashboard_pages::calendar))
         .route("/alertas", get(dashboard_pages::alerts))
+        .route("/solicitudes", get(portal_pages::requests_list))
+        .route("/comprobantes", get(proof_pages::admin_list))
+        .route("/comprobantes/{id}/imagen", get(proof_pages::serve_image))
         .route("/buscar", get(dashboard_pages::search))
         .route("/api/search", get(dashboard_pages::search_api))
         .route("/htmx/search", get(dashboard_pages::htmx_search))
@@ -273,6 +278,40 @@ pub fn router(state: AppState) -> Router {
             get(admin_pages::audit_export),
         )
         .route("/admin/backups", get(admin_pages::backups))
+        .route("/riesgo/politica", post(risk_pages::save_policy))
+        .route("/riesgo/recalcular", post(risk_pages::recalculate_all))
+        .route("/clientes/{name}/tope", post(client_pages::update_cap))
+        .route(
+            "/clientes/{name}/identidad",
+            post(portal_pages::update_identity),
+        )
+        .route(
+            "/clientes/{name}/portal/activar",
+            post(portal_pages::enable_portal),
+        )
+        .route(
+            "/clientes/{name}/portal/rotar",
+            post(portal_pages::rotate_portal),
+        )
+        .route(
+            "/clientes/{name}/portal/desactivar",
+            post(portal_pages::disable_portal),
+        )
+        .route(
+            "/clientes/{name}/portal/reset-pin",
+            post(portal_pages::reset_portal_pin),
+        )
+        .route(
+            "/solicitudes/{id}/aprobar",
+            post(portal_pages::approve_request),
+        )
+        .route(
+            "/solicitudes/{id}/rechazar",
+            post(portal_pages::reject_request),
+        )
+        .route("/comprobantes/{id}/aprobar", post(proof_pages::approve))
+        .route("/comprobantes/{id}/rechazar", post(proof_pages::reject))
+        .route("/comprobantes/{id}/analizar", post(proof_pages::reanalyze))
         .route("/admin/backups/crear", post(admin_pages::create_backup))
         .route(
             "/admin/backups/{filename}/verificar",
@@ -307,6 +346,24 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/logout", post(auth_routes::logout))
         .route("/api/ping", get(api::ping))
+        // Portal PWA aislado para clientes (sin sesión ni rutas administrativas).
+        .route("/p/{token}", get(portal_pages::portal_home))
+        .route(
+            "/p/{token}/manifest.webmanifest",
+            get(portal_pages::manifest),
+        )
+        .route("/p/{token}/verificar", post(portal_pages::portal_verify))
+        .route(
+            "/p/{token}/solicitar",
+            post(portal_pages::portal_request_loan),
+        )
+        .route(
+            "/p/{token}/comprobante",
+            post(proof_pages::portal_upload_proof)
+                .layer(axum::extract::DefaultBodyLimit::max(6 * 1024 * 1024)),
+        )
+        .route("/p/{token}/pin", post(portal_pages::portal_set_pin))
+        .route("/p/{token}/salir", post(portal_pages::portal_logout))
         .merge(pwa::routes())
         .nest_service(
             "/static",

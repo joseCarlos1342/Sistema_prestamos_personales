@@ -89,6 +89,11 @@ pub fn environment() -> Environment<'static> {
     register!("alerts/index.html");
     register!("search/index.html");
     register!("offline.html");
+    register!("portal/base.html");
+    register!("portal/verify.html");
+    register!("portal/dashboard.html");
+    register!("requests/list.html");
+    register!("proofs/list.html");
     env
 }
 

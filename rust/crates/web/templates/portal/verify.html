@@ -1,0 +1,49 @@
+{% extends "portal/base.html" %}
+{% block title %}Verificar acceso · Mi Crédito{% endblock %}
+{% block body_class %} portal-body--verify{% endblock %}
+{% block subtitle %}Acceso privado{% endblock %}
+{% block content %}
+<section class="panel portal-verify" aria-labelledby="verify-title">
+  <div class="portal-verify__icon" aria-hidden="true">
+    <svg class="icon icon--lg" focusable="false"><use href="#icon-shield"/></svg>
+  </div>
+  <div class="portal-verify__head">
+    <h1 id="verify-title">Hola, {{ first_name }}</h1>
+    <p class="text-muted">
+      {% if has_custom_pin %}
+      Ingresa tu PIN personal de 4 dígitos para continuar.
+      {% else %}
+      Ingresa los <strong>últimos 4 dígitos de tu celular</strong> para entrar.
+      {% endif %}
+    </p>
+  </div>
+
+  {% if ok %}
+  <div class="alert alert--success" role="status">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+    <span>{{ ok }}</span>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="alert alert--danger" role="alert">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  <form class="form" method="post" action="/p/{{ token | urlpath }}/verificar">
+    <div class="field">
+      <label class="field__label" for="portal-code">
+        {% if has_custom_pin %}PIN de 4 dígitos{% else %}Últimos 4 dígitos de tu celular{% endif %}
+      </label>
+      <input class="input num portal-pin-input" id="portal-code" name="codigo"
+             type="password" inputmode="numeric" pattern="[0-9]{4}"
+             minlength="4" maxlength="4" required autocomplete="one-time-code"
+             placeholder="••••" autofocus>
+    </div>
+    <button class="button button--primary button--block portal-cta-lg" type="submit">
+      <span>Entrar a mi cuenta</span>
+    </button>
+  </form>
+</section>
+{% endblock %}

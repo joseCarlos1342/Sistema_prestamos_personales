@@ -7,6 +7,14 @@
     <p class="page-head__meta">Evaluación automática sobre saldo real, días en mora y puntaje del cliente ({{ total }} préstamos).</p>
   </div>
   <div class="form-actions">
+    {% if is_admin %}
+    <form class="inline-form" method="post" action="/riesgo/recalcular">
+      <button class="button button--primary" type="submit">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
+        <span>Recalcular puntajes (v2)</span>
+      </button>
+    </form>
+    {% endif %}
     <a class="button button--secondary" href="/exportar/riesgo.pdf">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"/></svg>
       <span>Informe de riesgo (PDF)</span>
@@ -14,6 +22,19 @@
     <a class="button button--secondary" href="/clientes">Ver clientes</a>
   </div>
 </div>
+
+{% if ok %}
+<div class="alert alert--success" role="status">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-check"/></svg>
+  <span>{{ ok }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert--danger" role="alert">
+  <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-alert"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
 
 {% set r_tot = (low + medium + high) if (low + medium + high) > 0 else 1 %}
 {% set p_low = ((low / r_tot) * 100) | round(1) %}
@@ -49,6 +70,52 @@
       </svg>
     </div>
   </section>
+
+  {% if is_admin and policy %}
+  <details class="panel">
+    <summary class="panel__head">
+      <span>Política de puntaje y cupo sugerido (v2)</span>
+      <span class="badge badge--info">Tope ${{ policy.global_client_cap | money }} · Máx {{ policy.max_multiplier }}×</span>
+    </summary>
+    <form class="form" method="post" action="/riesgo/politica">
+      <div class="form-row">
+        <div class="field">
+          <label class="field__label" for="pol-mora">Días de mora para bloqueo ($0)</label>
+          <input class="input num" id="pol-mora" name="dias_mora_bloqueo" type="number" min="1" max="365" required value="{{ policy.max_overdue_days_block }}">
+        </div>
+        <div class="field">
+          <label class="field__label" for="pol-activos">Máx. préstamos activos simultáneos</label>
+          <input class="input num" id="pol-activos" name="max_prestamos_activos" type="number" min="1" max="10" required value="{{ policy.max_active_loans }}">
+        </div>
+        <div class="field">
+          <label class="field__label" for="pol-primero">% mínimo primer crédito sin mora</label>
+          <input class="input num" id="pol-primero" name="pct_amortizacion_primer_credito" type="number" min="1" max="100" required value="{{ policy.first_loan_min_amortization_pct }}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label class="field__label" for="pol-refi">Días pausa tras refinanciamiento</label>
+          <input class="input num" id="pol-refi" name="dias_pausa_refinanciamiento" type="number" min="0" max="365" required value="{{ policy.refinance_freeze_days }}">
+        </div>
+        <div class="field">
+          <label class="field__label" for="pol-mult">Multiplicador máximo (1.0–3.0)</label>
+          <input class="input num" id="pol-mult" name="multiplicador_maximo" type="text" inputmode="decimal" required value="{{ policy.max_multiplier }}">
+        </div>
+        <div class="field">
+          <label class="field__label" for="pol-tope">Tope máximo por cliente ($)</label>
+          <input class="input num" id="pol-tope" name="tope_maximo_cliente" type="number" min="0" step="50000" required value="{{ policy.global_client_cap }}">
+        </div>
+        <div class="field">
+          <label class="field__label" for="pol-step">Múltiplo de redondeo ($)</label>
+          <input class="input num" id="pol-step" name="multiplo_redondeo" type="number" min="1000" step="10000" required value="{{ policy.rounding_step }}">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="button button--primary" type="submit">Guardar política</button>
+      </div>
+    </form>
+  </details>
+  {% endif %}
 
   {% if truncated %}
   <div class="alert" role="status">

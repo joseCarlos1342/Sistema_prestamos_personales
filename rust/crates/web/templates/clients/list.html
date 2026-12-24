@@ -66,9 +66,16 @@
       </thead>
       <tbody>
         {% for client in clients %}
-        <tr data-filter-group="clients" data-filter-text="{{ client.name }} {{ client.risk }} {{ client.level }}">
+        <tr data-filter-group="clients" data-filter-text="{{ client.name }} {{ client.phone or '' }} {{ client.alias or '' }} {{ client.risk }} {{ client.level }}">
           <td class="cell-primary">
             <a href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+            {% if client.phone or client.alias or client.portal_enabled %}
+            <span class="table__sub">
+              {% if client.phone %}<span class="mono">{{ client.phone }}</span>{% endif %}
+              {% if client.alias %} · {{ client.alias }}{% endif %}
+              {% if client.portal_enabled %} · <span class="badge badge--info">PWA</span>{% endif %}
+            </span>
+            {% endif %}
           </td>
           <td>
             <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
@@ -96,10 +103,12 @@
   <section class="panel panel--flush" aria-label="Listado móvil de clientes">
     <ul class="list">
       {% for client in clients %}
-      <li class="list__item list__item--actionable" data-filter-group="clients" data-filter-text="{{ client.name }} {{ client.risk }} {{ client.level }}">
-        <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}</a>
+      <li class="list__item list__item--actionable" data-filter-group="clients" data-filter-text="{{ client.name }} {{ client.phone or '' }} {{ client.alias or '' }} {{ client.risk }} {{ client.level }}">
+        <a class="list__main" href="/clientes/{{ client.name | urlpath }}">{{ client.name }}{% if client.alias %} <span class="text-muted">({{ client.alias }})</span>{% endif %}</a>
         <span class="list__meta">
           <span class="badge badge--{{ 'danger' if client.risk == 'ALTO' else ('success' if client.risk == 'BAJO' else 'warning') }}">{{ client.risk }}</span>
+          {% if client.phone %}<span class="mono">{{ client.phone }}</span>{% endif %}
+          {% if client.portal_enabled %}<span class="badge badge--info">PWA</span>{% endif %}
           <span>Puntaje <strong>{{ client.score }}</strong></span>
           <span>· {{ client.active_loans }} act. / {{ client.finished_loans }} fin.</span>
         </span>

@@ -14,6 +14,8 @@ const PRECACHE = [
   "/static/fonts/chivo-mono-latin.woff2",
   "/static/js/theme.js",
   "/static/js/app.js",
+  "/static/js/portal.js",
+  "/static/js/portal_push.js",
   "/static/icons/icon-192x192.png",
   "/static/icons/icon-512x512.png",
   OFFLINE_URL,
