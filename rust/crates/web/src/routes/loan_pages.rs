@@ -238,6 +238,20 @@ pub fn encode_query_public(message: &str) -> String {
     encode_query(message)
 }
 
+/// Codifica un segmento de ruta URL según RFC 3986 (`%20` para espacios en
+/// lugar de `+`, que en rutas HTTP es literal).
+pub fn encode_path_segment(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
 fn encode_query(message: &str) -> String {
     message
         .bytes()

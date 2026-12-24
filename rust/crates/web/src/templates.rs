@@ -25,15 +25,7 @@ pub fn environment() -> Environment<'static> {
         }
     });
     env.add_filter("urlpath", |value: String| -> String {
-        value
-            .bytes()
-            .map(|byte| match byte {
-                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                    (byte as char).to_string()
-                }
-                other => format!("%{other:02X}"),
-            })
-            .collect()
+        crate::routes::loan_pages::encode_path_segment(&value)
     });
     macro_rules! register {
         ($name:literal) => {

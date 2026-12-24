@@ -38,7 +38,7 @@ use serde_json::json;
 use crate::auth::{CurrentUser, generate_token, hash_token};
 use crate::config::WebConfig;
 use crate::error::WebError;
-use crate::routes::loan_pages::{encode_query_public, installment_schedule};
+use crate::routes::loan_pages::{encode_path_segment, encode_query_public, installment_schedule};
 use crate::state::{AppState, with_db};
 use crate::templates::render;
 
@@ -94,7 +94,7 @@ fn client_back(name: &str, ok: bool, message: &str) -> Response {
     let key = if ok { "ok" } else { "error" };
     Redirect::to(&format!(
         "/clientes/{}?{key}={}",
-        encode_query_public(name),
+        encode_path_segment(name),
         encode_query_public(message)
     ))
     .into_response()
@@ -109,7 +109,7 @@ pub(crate) fn portal_back_tab(token: &str, tab: Option<&str>, ok: bool, message:
     let tab_param = tab.map(|t| format!("tab={t}&")).unwrap_or_default();
     Redirect::to(&format!(
         "/p/{}?{tab_param}{key}={}",
-        encode_query_public(token),
+        encode_path_segment(token),
         encode_query_public(message)
     ))
     .into_response()
@@ -815,7 +815,7 @@ pub async fn portal_verify(
     })
     .await?;
 
-    let mut response = Redirect::to(&format!("/p/{}", encode_query_public(&token))).into_response();
+    let mut response = Redirect::to(&format!("/p/{}", encode_path_segment(&token))).into_response();
     if let Ok(value) = HeaderValue::from_str(&portal_cookie_header(&state.config, &session_token)) {
         response.headers_mut().append(SET_COOKIE, value);
     }

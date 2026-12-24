@@ -247,7 +247,7 @@ pub async fn detail(
                 );
                 Some(format!(
                     "https://wa.me/{wa}?text={}",
-                    crate::routes::loan_pages::encode_query_public(&msg)
+                    crate::routes::loan_pages::encode_path_segment(&msg)
                 ))
             }
             _ => None,
@@ -679,7 +679,7 @@ fn back(name: &str, success: bool, message: &str) -> Response {
     let key = if success { "ok" } else { "error" };
     Redirect::to(&format!(
         "/clientes/{}?{key}={}",
-        crate::routes::loan_pages::encode_query_public(name),
+        crate::routes::loan_pages::encode_path_segment(name),
         crate::routes::loan_pages::encode_query_public(message)
     ))
     .into_response()

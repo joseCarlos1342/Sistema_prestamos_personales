@@ -7009,3 +7009,104 @@ async fn alerts_render_one_tap_whatsapp_reminders_and_portal_exposes_client_push
     assert!(portal_html.contains("/static/js/portal_push.js"));
     assert!(portal_html.contains("id=\"portal-push-enable\""));
 }
+
+#[tokio::test]
+async fn client_actions_with_spaces_and_accents_redirect_without_404() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let hash = loan_web::password::hash_password("clave123456789", 4).unwrap();
+    UserRepository::new(db.connection())
+        .create_with_role("admin", &hash, true)
+        .unwrap();
+    let state = AppState::new(db, config());
+    let router = loan_web::routes::router(state.clone());
+    let admin_cookie = login_cookie(&router).await;
+
+    let today = state.today();
+    let start = (today - chrono::Duration::days(15)).to_string();
+    let resp = send(
+        &router,
+        post_form(
+            "/prestamos/nuevo",
+            &format!(
+                "nombre_cliente=Mar%C3%ADa+Jos%C3%A9+L%C3%B3pez&monto=400000&interes=5&fecha={start}&cuotas=4&frecuencia=mensual"
+            ),
+            Some(&admin_cookie),
+        ),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    let accented_path = "Mar%C3%ADa%20Jos%C3%A9%20L%C3%B3pez";
+    let normalized_path = "Maria%20Jose%20Lopez";
+    let detail_resp = send(
+        &router,
+        get_with_cookie(&format!("/clientes/{accented_path}"), &admin_cookie),
+    )
+    .await;
+    assert_eq!(detail_resp.status(), StatusCode::OK);
+    let detail_html = body_text(detail_resp).await;
+    assert!(
+        detail_html.contains(&format!("action=\"/clientes/{normalized_path}/puntaje\"")),
+        "puntaje form action debe usar %20"
+    );
+    assert!(
+        detail_html.contains(&format!(
+            "action=\"/clientes/{normalized_path}/recalcular\""
+        )),
+        "recalcular form action debe usar %20"
+    );
+
+    // Todas las acciones POST sobre el perfil deben redirigir con %20 (nunca `+` en la ruta).
+    let actions = [
+        (
+            format!("/clientes/{normalized_path}/puntaje"),
+            "puntaje=777&motivo=Prueba+manual",
+            "Puntaje actualizado",
+        ),
+        (
+            format!("/clientes/{normalized_path}/recalcular"),
+            "",
+            "Puntaje recalculado",
+        ),
+        (
+            format!("/clientes/{normalized_path}/tope"),
+            "tope=900000",
+            "Tope personalizado guardado",
+        ),
+        (
+            format!("/clientes/{normalized_path}/identidad"),
+            "telefono=3109876543&alias=Centro",
+            "Celular y alias actualizados",
+        ),
+        (
+            format!("/clientes/{normalized_path}/portal/activar"),
+            "",
+            "Portal PWA activado para el cliente",
+        ),
+    ];
+
+    for (path, body, expected_msg) in actions {
+        let resp = send(&router, post_form(&path, body, Some(&admin_cookie))).await;
+        assert_eq!(resp.status(), StatusCode::SEE_OTHER, "POST {path}");
+        let location = resp.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            location.starts_with(&format!("/clientes/{normalized_path}?")),
+            "Location inválida para {path}: {location}"
+        );
+        let followed = send(&router, get_with_cookie(&location, &admin_cookie)).await;
+        assert_eq!(
+            followed.status(),
+            StatusCode::OK,
+            "Seguir redirección {location} devolvió error"
+        );
+        let html = body_text(followed).await;
+        assert!(
+            html.contains(expected_msg),
+            "Se esperaba '{expected_msg}' en {location}"
+        );
+    }
+}

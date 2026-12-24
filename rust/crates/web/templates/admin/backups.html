@@ -66,13 +66,13 @@
             <td>
               <div class="cell-actions">
                 <a class="button button--secondary button--small"
-                   href="/admin/backups/{{ entry.filename }}/descargar"
+                   href="/admin/backups/{{ entry.filename | urlpath }}/descargar"
                    aria-label="Descargar el backup {{ entry.filename }}">Descargar</a>
-                <form class="inline-form" method="post" action="/admin/backups/{{ entry.filename }}/verificar">
+                <form class="inline-form" method="post" action="/admin/backups/{{ entry.filename | urlpath }}/verificar">
                   <button class="button button--secondary button--small" type="submit"
                           aria-label="Verificar el backup {{ entry.filename }}">Verificar</button>
                 </form>
-                <form class="inline-form" method="post" action="/admin/backups/{{ entry.filename }}/eliminar"
+                <form class="inline-form" method="post" action="/admin/backups/{{ entry.filename | urlpath }}/eliminar"
                       data-confirm="¿Eliminar el backup {{ entry.filename }}?">
                   <button class="button button--danger-outline button--small" type="submit"
                           aria-label="Eliminar el backup {{ entry.filename }}">Eliminar</button>

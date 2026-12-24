@@ -14,7 +14,7 @@ use serde_json::json;
 
 use crate::auth::CurrentUser;
 use crate::error::WebError;
-use crate::routes::loan_pages::encode_query_public;
+use crate::routes::loan_pages::encode_path_segment;
 use crate::routes::portal_pages::public_origin;
 use crate::state::{AppState, with_db};
 use crate::templates::render;
@@ -146,7 +146,7 @@ pub async fn alerts(
                                 alert.days.abs()
                             )
                         };
-                        format!("https://wa.me/{digits}?text={}", encode_query_public(&msg))
+                        format!("https://wa.me/{digits}?text={}", encode_path_segment(&msg))
                     });
                 json!({
                     "loan_id": alert.loan_id,

@@ -143,7 +143,7 @@
         <h2 id="score-title">Gestión del puntaje</h2>
       </div>
       <div class="stack">
-        <form method="post" action="/clientes/{{ name }}/puntaje" class="form">
+        <form method="post" action="/clientes/{{ name | urlpath }}/puntaje" class="form">
           <div class="form-row">
             <div class="field">
               <label class="field__label" for="puntaje">Nuevo puntaje (0–1000)</label>
@@ -159,7 +159,7 @@
           <button class="button button--primary button--block" type="submit">Guardar ajuste manual</button>
         </form>
         <hr>
-        <form method="post" action="/clientes/{{ name }}/recalcular" class="form">
+        <form method="post" action="/clientes/{{ name | urlpath }}/recalcular" class="form">
           <p class="field__hint">Recalcula el puntaje automáticamente con el motor de riesgo a partir del historial real de pagos.</p>
           <button class="button button--secondary button--block" type="submit">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg>
